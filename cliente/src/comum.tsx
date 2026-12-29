@@ -1,0 +1,96 @@
+import { useEffect, useId, useRef, useState, type FormEvent, type InputHTMLAttributes, type ReactNode } from 'react';
+import { mensagemDe, Recusa } from './servidor';
+
+/** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
+export function Titulo({ children }: { children: ReactNode }) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => titulo.current?.focus(), []);
+  return (
+    <h1 ref={titulo} tabIndex={-1}>
+      {children}
+    </h1>
+  );
+}
+
+export function Erro({ erro }: { erro: unknown }) {
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (erro) caixa.current?.focus();
+  }, [erro]);
+  if (!erro) return null;
+  const campos = erro instanceof Recusa ? Object.entries(erro.campos) : [];
+  return (
+    <div ref={caixa} role="alert" tabIndex={-1} className="erro">
+      <p>{erro instanceof Error && erro.name === 'Aviso' ? erro.message : mensagemDe(erro)}</p>
+      {campos.length > 0 && (
+        <ul>
+          {campos.map(([campo, mensagem]) => (
+            <li key={campo}>
+              {campo}: {mensagem}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Um erro detectado pela própria interface, com o texto a mostrar. */
+export function aviso(mensagem: string) {
+  return Object.assign(new Error(mensagem), { name: 'Aviso' });
+}
+
+/**
+ * Uma acção do utilizador e o seu erro. Não se usa a cache de mutações: guardaria palavras-passe.
+ */
+export function useAccao() {
+  const [aDecorrer, setADecorrer] = useState(false);
+  const [erro, setErro] = useState<unknown>(null);
+  async function executar(accao: () => Promise<void>) {
+    setADecorrer(true);
+    setErro(null);
+    try {
+      await accao();
+    } catch (falha) {
+      setErro(falha);
+    } finally {
+      setADecorrer(false);
+    }
+  }
+  return { aDecorrer, erro, executar };
+}
+
+export function Formulario(props: {
+  botao: string;
+  enviar: (dados: (nome: string) => string, formulario: HTMLFormElement) => Promise<void>;
+  children: ReactNode;
+}) {
+  const { aDecorrer, erro, executar } = useAccao();
+  function submeter(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    const formulario = evento.currentTarget;
+    const dados = new FormData(formulario);
+    void executar(() => props.enviar((nome) => String(dados.get(nome) ?? ''), formulario));
+  }
+  return (
+    // A validação é do servidor, que responde em português; a do navegador viria na língua do sistema.
+    <form noValidate onSubmit={submeter}>
+      <Erro erro={erro} />
+      {props.children}
+      <button type="submit" disabled={aDecorrer}>
+        {props.botao}
+      </button>
+    </form>
+  );
+}
+
+export function Campo({ rotulo, ajuda, ...input }: InputHTMLAttributes<HTMLInputElement> & { rotulo: string; ajuda?: string }) {
+  const id = useId();
+  return (
+    <div className="campo">
+      <label htmlFor={id}>{rotulo}</label>
+      <input id={id} aria-describedby={ajuda && `${id}-ajuda`} autoComplete="off" spellCheck={false} {...input} />
+      {ajuda && <small id={`${id}-ajuda`}>{ajuda}</small>}
+    </div>
+  );
+}

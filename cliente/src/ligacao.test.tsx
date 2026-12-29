@@ -1,0 +1,102 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+import { Aplicacao } from './Aplicacao';
+import type { CodigoFalhaLigacao } from './ligacao/contrato';
+import { MENSAGENS_LIGACAO } from './servidor';
+import { Simulador } from './testes/simulador';
+
+const impressao = 'b'.repeat(64);
+
+async function indicar(simulador: Simulador) {
+  const utilizador = userEvent.setup();
+  render(<Aplicacao ligacao={simulador} />);
+  await utilizador.type(await screen.findByLabelText('Endereço do servidor'), 'https://10.0.0.2:8443');
+  await utilizador.type(screen.getByLabelText('Impressão digital do certificado'), impressao);
+  await utilizador.click(screen.getByRole('button', { name: 'Ligar' }));
+  return utilizador;
+}
+
+function semServidor() {
+  const simulador = new Simulador();
+  simulador.ligacao = null;
+  return simulador;
+}
+
+it('sem ligação, pede o endereço e a impressão digital e liga ao que o utilizador indicou', async () => {
+  const simulador = semServidor();
+  await indicar(simulador);
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+  expect(simulador.ligacao).toEqual({ endereco: 'https://10.0.0.2:8443', impressaoDigital: impressao });
+});
+
+it.each(Object.keys(MENSAGENS_LIGACAO) as CodigoFalhaLigacao[])('a falha %s tem a sua mensagem', async (codigo) => {
+  const simulador = semServidor();
+  simulador.falhaAoDefinir = codigo;
+  await indicar(simulador);
+  const alerta = await screen.findByRole('alert');
+  expect(alerta).toHaveTextContent(MENSAGENS_LIGACAO[codigo]);
+  expect(alerta).toHaveFocus();
+  expect(simulador.ligacao).toBeNull();
+});
+
+it('as mensagens das falhas são todas diferentes', () => {
+  const mensagens = Object.values(MENSAGENS_LIGACAO);
+  expect(new Set(mensagens).size).toBe(mensagens.length);
+});
+
+it('um certificado inesperado é um alarme sem forma de o aceitar', async () => {
+  const simulador = new Simulador();
+  simulador.falha = 'CERTIFICADO_INESPERADO';
+  const utilizador = userEvent.setup();
+  render(<Aplicacao ligacao={simulador} />);
+  const alarme = await screen.findByRole('alertdialog', { name: 'Perigo: certificado do servidor inesperado' });
+  expect(alarme).toHaveTextContent(MENSAGENS_LIGACAO.CERTIFICADO_INESPERADO);
+  expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual([
+    'Tentar novamente',
+    'Indicar a ligação de novo',
+  ]);
+  // Voltar a indicar começa do zero: nada vem preenchido com o que o servidor apresentou.
+  await utilizador.click(screen.getByRole('button', { name: 'Indicar a ligação de novo' }));
+  expect(screen.getByLabelText('Impressão digital do certificado')).toHaveValue('');
+});
+
+it('o alarme do certificado só sai quando o utilizador tenta de novo e o certificado está certo', async () => {
+  const simulador = new Simulador();
+  simulador.falha = 'CERTIFICADO_INESPERADO';
+  const utilizador = userEvent.setup();
+  render(<Aplicacao ligacao={simulador} />);
+  await screen.findByRole('alertdialog');
+  simulador.falha = null;
+  await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+});
+
+it('com o servidor inacessível pára a operação e retoma quando ele volta', async () => {
+  const simulador = new Simulador();
+  simulador.falha = 'SERVIDOR_INACESSIVEL';
+  const utilizador = userEvent.setup();
+  render(<Aplicacao ligacao={simulador} />);
+  const aviso = await screen.findByRole('alertdialog', { name: 'Servidor indisponível' });
+  expect(aviso).toHaveTextContent('Não é possível vender nem registar');
+  simulador.falha = null;
+  await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+});
+
+it('com a base de dados indisponível pára a operação', async () => {
+  const simulador = new Simulador();
+  simulador.rotas['GET /saude'] = () => ({
+    estado: 503,
+    corpo: { servidor: 'OK', baseDados: 'INDISPONIVEL', versao: '0.1.0' },
+  });
+  render(<Aplicacao ligacao={simulador} />);
+  expect(await screen.findByRole('alertdialog', { name: 'Base de dados indisponível' })).toBeVisible();
+});
+
+it('não opera com um servidor de outra versão', async () => {
+  const simulador = new Simulador();
+  simulador.rotas['GET /saude'] = () => ({ estado: 200, corpo: { servidor: 'OK', baseDados: 'OK', versao: '0.2.0' } });
+  render(<Aplicacao ligacao={simulador} />);
+  expect(await screen.findByRole('alertdialog', { name: 'Versão diferente do servidor' })).toHaveTextContent('0.2.0');
+});
