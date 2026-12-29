@@ -35,10 +35,10 @@ escuta() {
 
 # Um arranque recusado não passa por sucesso, nem quando o serviço já está a tentar outra vez.
 esperar_arranque() {
-  local desde=$1
+  local cursor=$1
   for _ in $(seq 120); do
     if escuta; then return 0; fi
-    registos=$(journalctl -u "$NOME" --since "@$desde" --no-pager 2>/dev/null || true)
+    registos=$(journalctl -u "$NOME" --after-cursor="$cursor" --no-pager 2>/dev/null || true)
     case $registos in
       *"Application run failed"* | *"APPLICATION FAILED TO START"*) break ;;
     esac
@@ -57,8 +57,8 @@ case "${1:-}" in
       useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin gestpro
     exigir_de_root "$PROGRAMA"
     exigir_de_root /etc/gestpro
-    # Reinstalar por cima de um serviço a correr: pára-se antes de lhe trocar o programa.
-    if systemctl is-active --quiet "$NOME"; then systemctl stop "$NOME"; fi
+    # Pára-se antes de lhe trocar o programa, também à espera de um reinício: aí o serviço não conta como activo.
+    if systemctl cat "$NOME" >/dev/null 2>&1; then systemctl stop "$NOME"; fi
     install -d -m 755 -o root -g root "$PROGRAMA" /etc/gestpro
     install -m 644 "$jar" "$PROGRAMA/servidor.jar"
     install -m 640 -o root -g gestpro "$config" /etc/gestpro/servidor.properties
@@ -67,9 +67,11 @@ case "${1:-}" in
     systemctl enable "$NOME"
     ;;
   arrancar)
-    desde=$(date +%s)
+    # O cursor e não a hora: no mesmo segundo pode estar a falha do arranque anterior.
+    journalctl --sync
+    cursor=$(journalctl -n 1 --show-cursor --no-pager | sed -n 's/^-- cursor: //p')
     systemctl start "$NOME" # sem efeito se já estiver a correr
-    esperar_arranque "$desde"
+    esperar_arranque "$cursor"
     ;;
   parar) systemctl stop "$NOME" ;;
   estado) systemctl status "$NOME" --no-pager -n 20 || true ;;
