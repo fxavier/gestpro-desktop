@@ -13,6 +13,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -65,6 +66,8 @@ class Erros {
         for (var causa = e; causa != null; causa = causa.getCause()) {
             if (causa instanceof SQLTransientConnectionException || causa instanceof SQLNonTransientConnectionException) return true;
             if (causa instanceof SQLException s && s.getSQLState() != null && (s.getSQLState().startsWith("08") || s.getSQLState().startsWith("57P"))) return true;
+            // Sem ligação o «rollback» também falha, e a causa verdadeira fica guardada à parte.
+            if (causa instanceof TransactionSystemException t && t.getApplicationException() != null && semBaseDeDados(t.getApplicationException())) return true;
         }
         return false;
     }

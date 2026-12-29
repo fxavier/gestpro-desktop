@@ -180,7 +180,11 @@ async function entrar() {
 
 async function importar(nome, esperado) {
   await ligacao('Licença');
-  const campo = await elemento('//label[contains(.,"Importar Licença")]/input[not(@disabled)]');
+  // O campo de ficheiro está transparente debaixo do rótulo: basta que exista.
+  const campo = await ate('haver campo de ficheiro', async () => {
+    const using = { using: 'xpath', value: '//label[contains(.,"Importar Licença")]/input[not(@disabled)]' };
+    return Object.values((await janela('POST', '/elements', using))[0] ?? {})[0];
+  });
   await janela('POST', `/element/${campo}/value`, { text: ficheiro(nome) });
   await ver(esperado);
 }
