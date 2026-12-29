@@ -7,6 +7,7 @@ import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import mz.gestpro.BaseDadosTeste;
@@ -54,6 +55,9 @@ class SaudeSemBaseDeDadosTest {
         } finally {
             retransmissor.repor();
         }
+        // A recuperação não é instantânea: o conjunto de ligações espaça as tentativas depois de uma falha.
+        var prazo = System.nanoTime() + Duration.ofSeconds(60).toNanos();
+        while (ClienteFixado.pedir(dados, porto, "/api/v1/saude").statusCode() != 200 && System.nanoTime() < prazo) Thread.sleep(500);
         assertSaude(200, "OK");
     }
 
