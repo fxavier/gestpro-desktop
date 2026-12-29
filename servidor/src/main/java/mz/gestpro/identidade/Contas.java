@@ -6,12 +6,14 @@ import static mz.gestprobd.Tables.UTILIZADOR;
 import static mz.gestprobd.Tables.UTILIZADOR_PAPEL;
 
 import java.time.Clock;
+import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestprobd.tables.records.UtilizadorRecord;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
@@ -39,6 +41,16 @@ class Contas {
 
     boolean existeAlguma() {
         return bd.fetchExists(UTILIZADOR);
+    }
+
+    static String normalizarNome(String nomeUtilizador) {
+        return nomeUtilizador == null ? "" : nomeUtilizador.strip().toLowerCase(Locale.ROOT);
+    }
+
+    /** Nulo se não existe. */
+    UtilizadorRecord porNome(String nomeUtilizador) {
+        if (!NOME_UTILIZADOR.matcher(nomeUtilizador).matches()) return null;
+        return bd.selectFrom(UTILIZADOR).where(UTILIZADOR.NOME_UTILIZADOR.eq(nomeUtilizador)).fetchOne();
     }
 
     UUID inserir(String nomeUtilizador, String nome, String resumo, Set<String> papeis) {

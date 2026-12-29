@@ -33,11 +33,19 @@ class ApoioDeIdentidade {
 
     /** A Instalação já com o seu primeiro administrador, criado como em produção. */
     static class Instalacao {
-        final String nomeAdministrador = "administrador";
-        String codigoRecuperacao;
+        private volatile String codigoRecuperacao;
 
         Instalacao(Acesso acesso, Ficheiros ficheiros) {
-            codigoRecuperacao = acesso.criarPrimeiroAdministrador(codigoDeArranque(ficheiros), nomeAdministrador, "Administrador", PALAVRA_PASSE);
+            codigoRecuperacao = acesso.criarPrimeiroAdministrador(codigoDeArranque(ficheiros), "administrador", "Administrador", PALAVRA_PASSE);
+        }
+
+        // Por métodos: a injecção preguiçosa dá um proxy, que não tem os campos.
+        String codigoRecuperacao() {
+            return codigoRecuperacao;
+        }
+
+        void trocarCodigo(String novo) {
+            codigoRecuperacao = novo;
         }
     }
 

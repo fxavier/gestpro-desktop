@@ -4,7 +4,6 @@ import static mz.gestprobd.Tables.CODIGO_RECUPERACAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
 
 import java.time.Clock;
-import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
@@ -78,7 +77,7 @@ public class Acesso {
     }
 
     public SessaoAberta entrar(String nomeUtilizador, String palavraPasse) {
-        var nome = nomeUtilizador == null ? "" : nomeUtilizador.strip().toLowerCase(Locale.ROOT);
+        var nome = Contas.normalizarNome(nomeUtilizador);
         var conta = Contas.NOME_UTILIZADOR.matcher(nome).matches() ? contarTentativaPorNome(nome) : null;
         var certa = palavrasPasse.confere(palavraPasse, conta == null ? null : conta.resumo());
         var sessao = propria.execute(t -> {
@@ -91,6 +90,69 @@ public class Acesso {
         });
         if (sessao == null) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
         return sessao;
+    }
+
+    /** Termina as outras sessões e mantém esta. Uma palavra-passe actual errada conta para o bloqueio. */
+    public void mudarPalavraPasse(String testemunho, String actual, String nova) {
+        var id = sessoes.porTestemunho(testemunho).orElseThrow(() -> new Recusa(CodigoErro.SESSAO_INVALIDA)).id();
+        PalavrasPasse.exigirValida(nova);
+        var conta = contarTentativa(UTILIZADOR.ID.eq(id));
+        var resumo = palavrasPasse.confere(actual, conta.resumo()) ? palavrasPasse.cifrar(nova) : null;
+        var mudada = propria.execute(t -> {
+            if (resumo == null || !confirmar(conta)) {
+                registarFalha(Accao.MUDANCA_FALHADA, conta, id);
+                return false;
+            }
+            bd.update(UTILIZADOR).set(UTILIZADOR.PALAVRA_PASSE, resumo).where(UTILIZADOR.ID.eq(id)).execute();
+            sessoes.terminarOutras(id, testemunho);
+            registo.acrescentar(Accao.PALAVRA_PASSE_MUDADA, id, id);
+            return true;
+        });
+        if (!mudada) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
+    }
+
+    /**
+     * Só repõe o acesso de um administrador activo: reactivar outro contornaria o limite da Licença. Sem
+     * bloqueio por tentativas, porque o código tem 120 bits e bloqueá-lo deixaria qualquer um trancar a
+     * última saída do cliente.
+     *
+     * @return o Código de recuperação novo, que não volta a ser mostrado
+     */
+    public String recuperarAdministrador(String codigoRecuperacao, String nomeUtilizador, String palavraPasse) {
+        PalavrasPasse.exigirValida(palavraPasse);
+        var guardado = resumoDoCodigoDeRecuperacao();
+        var certo = palavrasPasse.confere(Codigo.normalizar(codigoRecuperacao), guardado);
+        var novo = Codigo.gerar(6);
+        var resumoNovo = certo ? palavrasPasse.cifrar(Codigo.normalizar(novo)) : null;
+        var resumo = certo ? palavrasPasse.cifrar(palavraPasse) : null;
+        var motivo = propria.execute(t -> {
+            contas.trancar();
+            var alvo = contas.porNome(Contas.normalizarNome(nomeUtilizador));
+            // Relê-se com a tranca: outro pedido pode ter gasto o código durante a comparação.
+            var recusa = !certo || !guardado.equals(resumoDoCodigoDeRecuperacao()) ? CodigoErro.CODIGO_RECUPERACAO_INVALIDO
+                : alvo == null || !alvo.getActivo() || !contas.papeis(alvo.getId()).contains(Contas.ADMIN) ? CodigoErro.NAO_ENCONTRADO
+                : null;
+            if (recusa != null) {
+                registo.acrescentar(Accao.RECUPERACAO_FALHADA, alvo == null ? null : alvo.getId(), null);
+                return recusa;
+            }
+            bd.update(CODIGO_RECUPERACAO)
+                .set(CODIGO_RECUPERACAO.CODIGO, resumoNovo)
+                .set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant())
+                .execute();
+            bd.update(UTILIZADOR).set(UTILIZADOR.PALAVRA_PASSE, resumo).where(UTILIZADOR.ID.eq(alvo.getId())).execute();
+            gravarFalhas(alvo.getId(), Falhas.NENHUMA);
+            sessoes.terminarTodas(alvo.getId());
+            registo.acrescentar(Accao.ACESSO_RECUPERADO, alvo.getId(), null);
+            return null;
+        });
+        if (motivo != null) throw new Recusa(motivo);
+        return novo;
+    }
+
+    /** Nulo antes de haver administrador. */
+    private String resumoDoCodigoDeRecuperacao() {
+        return bd.select(CODIGO_RECUPERACAO.CODIGO).from(CODIGO_RECUPERACAO).fetchOne(CODIGO_RECUPERACAO.CODIGO);
     }
 
     /** Junta-se à transacção de quem chama. Sair duas vezes não é erro. */
