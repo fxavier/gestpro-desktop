@@ -34,18 +34,15 @@ class FicheiroIlegivelTest {
             return new Ficheiros() {
                 @Override
                 public Optional<byte[]> ler(String caminho) {
-                    throw new UncheckedIOException(new IOException("acesso negado"));
+                    if (caminho.equals(LicencaDaInstalacao.FICHEIRO)) throw new UncheckedIOException(new IOException("acesso negado"));
+                    return Optional.empty();
                 }
 
                 @Override
-                public void gravar(String caminho, byte[] conteudo) {
-                    throw new UnsupportedOperationException();
-                }
+                public void gravar(String caminho, byte[] conteudo) {}
 
                 @Override
-                public void apagar(String caminho) {
-                    throw new UnsupportedOperationException();
-                }
+                public void apagar(String caminho) {}
             };
         }
     }
