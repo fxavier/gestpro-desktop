@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Campo, Erro, Formulario, Titulo } from './comum';
 import { Ligado } from './Ligado';
 import type { Ligacao, LigacaoNativa } from './ligacao/contrato';
@@ -7,6 +7,8 @@ export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
   // undefined: ainda se está a ler; null: falta indicar o servidor.
   const [servidor, setServidor] = useState<Ligacao | null | undefined>(undefined);
   const [falha, setFalha] = useState<unknown>(null);
+
+  const mudarServidor = useCallback(() => setServidor(null), []);
 
   useEffect(() => {
     ligacao.obterLigacao().then(setServidor, (erro: unknown) => {
@@ -28,7 +30,7 @@ export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
       />
     );
   }
-  return <Ligado nativa={ligacao} servidor={servidor} mudarServidor={() => setServidor(null)} />;
+  return <Ligado nativa={ligacao} servidor={servidor} mudarServidor={mudarServidor} />;
 }
 
 function EcraLigacao({ falha, definir }: { falha: unknown; definir: (ligacao: Ligacao) => Promise<void> }) {

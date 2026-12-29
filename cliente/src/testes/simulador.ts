@@ -1,4 +1,4 @@
-import type { paths } from '../api/esquema';
+import type { components, paths } from '../api/esquema';
 import type { Ligacao, LigacaoNativa, Pedido, Resposta } from '../ligacao/contrato';
 
 /** Uma rota do OpenAPI: um caminho errado nos testes não compila. */
@@ -42,3 +42,30 @@ export class Simulador implements LigacaoNativa {
     throw new Error(`Rota não simulada: ${pedido.metodo} ${pedido.caminho}`);
   }
 }
+
+type Esquemas = components['schemas'];
+
+export const recusa = (codigo: Esquemas['CodigoErro'], estado = 400, campos?: Record<string, string>): Resposta =>
+  resposta(estado, { type: 'about:blank', title: codigo, status: estado, codigo, campos } satisfies Esquemas['Erro']);
+
+export const ADMIN: Esquemas['UtilizadorAutenticado'] = {
+  id: '11111111-1111-1111-1111-111111111111',
+  nomeUtilizador: 'ana',
+  nome: 'Ana Admin',
+  papeis: ['ADMIN'],
+  permissoes: [
+    'admin:ver_utilizadores',
+    'admin:gerir_utilizadores',
+    'core_tenancy:ver',
+    'core_tenancy:configurar',
+    'core_tenancy:modulos:configurar',
+  ],
+};
+
+export const OPERADOR: Esquemas['UtilizadorAutenticado'] = {
+  id: '22222222-2222-2222-2222-222222222222',
+  nomeUtilizador: 'rui',
+  nome: 'Rui Caixa',
+  papeis: ['OPERADOR'],
+  permissoes: [],
+};

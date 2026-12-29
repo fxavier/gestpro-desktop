@@ -12,6 +12,18 @@ export function Titulo({ children }: { children: ReactNode }) {
   );
 }
 
+const ROTULOS: Record<string, string> = {
+  codigoArranque: 'Código de arranque',
+  codigoRecuperacao: 'Código de recuperação',
+  nomeUtilizador: 'Nome de utilizador',
+  nome: 'Nome',
+  palavraPasse: 'Palavra-passe',
+  actual: 'Palavra-passe actual',
+  nova: 'Nova palavra-passe',
+  papeis: 'Papéis',
+  ficheiro: 'Ficheiro',
+};
+
 export function Erro({ erro }: { erro: unknown }) {
   const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -26,7 +38,7 @@ export function Erro({ erro }: { erro: unknown }) {
         <ul>
           {campos.map(([campo, mensagem]) => (
             <li key={campo}>
-              {campo}: {mensagem}
+              {ROTULOS[campo] ?? campo}: {mensagem}
             </li>
           ))}
         </ul>
@@ -92,5 +104,21 @@ export function Campo({ rotulo, ajuda, ...input }: InputHTMLAttributes<HTMLInput
       <input id={id} aria-describedby={ajuda && `${id}-ajuda`} autoComplete="off" spellCheck={false} {...input} />
       {ajuda && <small id={`${id}-ajuda`}>{ajuda}</small>}
     </div>
+  );
+}
+
+/** Confirmação escrita duas vezes, para um erro de dedo não deixar ninguém de fora. */
+export function palavraPasseRepetida(dados: (nome: string) => string) {
+  const palavraPasse = dados('palavraPasse');
+  if (palavraPasse !== dados('repetida')) throw aviso('As palavras-passe não são iguais.');
+  return palavraPasse;
+}
+
+export function CamposDePalavraPasse({ rotulo = 'Palavra-passe' }: { rotulo?: string }) {
+  return (
+    <>
+      <Campo rotulo={rotulo} name="palavraPasse" type="password" autoComplete="new-password" ajuda="10 a 128 caracteres" />
+      <Campo rotulo="Repetir a palavra-passe" name="repetida" type="password" autoComplete="new-password" />
+    </>
   );
 }
