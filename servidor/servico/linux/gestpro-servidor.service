@@ -1,0 +1,40 @@
+[Unit]
+Description=Servidor GestPro
+After=network.target postgresql.service
+StartLimitIntervalSec=0
+
+[Service]
+User=gestpro
+Group=gestpro
+ExecStart="@JAVA@" -jar /opt/gestpro/servidor.jar --spring.config.import=file:/etc/gestpro/servidor.properties --gestpro.dados=/var/lib/gestpro/dados
+# A JVM sai com 143 quando lhe pedem para parar.
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=5
+
+StateDirectory=gestpro
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+LockPersonality=yes
+SystemCallArchitectures=native
+# Sem MemoryDenyWriteExecute: o compilador JIT da JVM precisa de memória executável.
+
+[Install]
+WantedBy=multi-user.target

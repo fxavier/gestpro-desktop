@@ -104,6 +104,8 @@ class FicheirosNaPastaTest {
     @Test
     @EnabledOnOs({OS.LINUX, OS.MAC})
     void recusaUmaPastaQueNaoConsegueProtegerEDizPorque() {
+        // Como root conseguiria mudar as permissões de /usr.
+        org.junit.jupiter.api.Assumptions.assumeFalse(System.getProperty("user.name").equals("root"));
         assertThatThrownBy(() -> PastaDeDados.abrir(Path.of("/usr")))
             .isInstanceOf(IllegalStateException.class).hasMessageContaining("/usr").hasMessageContaining("conta do serviço");
     }
