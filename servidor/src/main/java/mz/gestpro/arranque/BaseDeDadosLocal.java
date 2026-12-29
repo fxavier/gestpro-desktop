@@ -24,6 +24,8 @@ class BaseDeDadosLocal {
         + "(:\\d{1,5})?/[A-Za-z0-9_-]+(\\?(?<parametros>.*))?");
     private static final Set<String> PARAMETROS = Set.of(
         "ApplicationName", "connectTimeout", "socketTimeout", "loginTimeout", "tcpKeepAlive", "sslmode", "currentSchema");
+    /** Não muda o destino da ligação: só cala os pormenores dos erros nos registos. */
+    private static final Set<Object> INOFENSIVAS = Set.of("logServerErrorDetail");
 
     @Bean
     static BeanPostProcessor soComBaseDeDadosLocal(Environment ambiente) {
@@ -42,7 +44,7 @@ class BaseDeDadosLocal {
 
     private static boolean ligaSoAEstaMaquina(HikariDataSource h) {
         return h.getDataSourceClassName() == null && h.getDataSource() == null && h.getDataSourceJNDI() == null
-            && h.getDataSourceProperties().isEmpty() && h.getJdbcUrl() != null && eLocal(h.getJdbcUrl());
+            && INOFENSIVAS.containsAll(h.getDataSourceProperties().keySet()) && h.getJdbcUrl() != null && eLocal(h.getJdbcUrl());
     }
 
     static boolean eLocal(String url) {

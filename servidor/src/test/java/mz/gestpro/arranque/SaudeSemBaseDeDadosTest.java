@@ -52,6 +52,9 @@ class SaudeSemBaseDeDadosTest {
         retransmissor.cortar();
         try {
             assertSaude(503, "INDISPONIVEL");
+            var recusa = ClienteFixado.pedir(dados, porto, "/api/v1/arranque");
+            assertThat(recusa.statusCode()).isEqualTo(503);
+            assertThat(recusa.body()).contains("\"codigo\":\"BASE_DADOS_INDISPONIVEL\"");
         } finally {
             retransmissor.repor();
         }
