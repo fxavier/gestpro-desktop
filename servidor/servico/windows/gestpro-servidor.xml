@@ -3,7 +3,7 @@
   <name>Servidor GestPro</name>
   <description>Servidor GestPro desta Instalação.</description>
   <executable>@JAVA@</executable>
-  <arguments>-jar "%BASE%\servidor.jar" "--spring.config.import=file:%ProgramData%\GestPro\servidor.properties" "--gestpro.dados=%ProgramData%\GestPro\dados"</arguments>
+  <arguments>-XX:+ExitOnOutOfMemoryError -jar "%BASE%\servidor.jar" "--spring.config.import=file:%ProgramData%\GestPro\servidor.properties" "--gestpro.dados=%ProgramData%\GestPro\dados"</arguments>
   <startmode>Automatic</startmode>
   <delayedAutoStart>true</delayedAutoStart>
   <onfailure action="restart" delay="10 sec"/>

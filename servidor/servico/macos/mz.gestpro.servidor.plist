@@ -8,6 +8,7 @@
     <key>ProgramArguments</key>
     <array>
         <string>@JAVA@</string>
+        <string>-XX:+ExitOnOutOfMemoryError</string>
         <string>-jar</string>
         <string>/Library/Application Support/GestPro/programa/servidor.jar</string>
         <string>--spring.config.import=file:/Library/Application Support/GestPro/servidor.properties</string>

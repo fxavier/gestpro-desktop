@@ -23,6 +23,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 class ServidorHttpsTest {
     @LocalServerPort int porto;
     @Value("${gestpro.dados}") String dados;
+    @Value("${server.tomcat.max-connections}") int maximoDeLigacoes;
     @Autowired Ficheiros ficheiros;
     @Autowired IdentidadeDaInstalacao identidade;
 
@@ -44,6 +45,8 @@ class ServidorHttpsTest {
     /** Uma máquina da rede, sem sessão, que começa pedidos e nunca os acaba não pode parar os Postos. */
     @Test
     void ligacoesParadasAMeioDoPedidoNaoParamOServidor() throws Exception {
+        // Sem este limite, milhares delas esgotavam a memória e o servidor morria de vez.
+        assertThat(maximoDeLigacoes).isEqualTo(1000);
         var paradas = new ArrayList<Socket>();
         try (var cliente = ClienteFixado.cliente(dados)) {
             var fabrica = cliente.sslContext().getSocketFactory();
