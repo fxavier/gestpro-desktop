@@ -2,7 +2,7 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: N0, N1 e N2 fechados. Pistas A, C e D integradas; B a corrigir, E em revisão, N3 escrito.
+estado: N0, N1 e N2 fechados. Pistas A, B, C e D integradas; E a corrigir, N3 em revisão.
 commit-base das pistas: 01d06c8b878e71b235eb4f719bb37e07987e762a
 próximo passo: G4 e G5 de cada pista à medida que acaba; integrar uma a uma.
 
@@ -31,11 +31,11 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | fechado | 2 |
 | N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | fechado | 2 |
 | A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | integrada | 1 |
-| B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | a corrigir (G5) | 2 |
+| B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | integrada | 2 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | integrada | 3 |
 | D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | integrada | 1 |
-| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | em revisão (bf7ed90); prova do serviço ligada ao CI | 1 |
-| N3 | ponto único de aplicação | #7 | main | fase-0/ponto-unico | A B | não | G4 G5 G6 | escrito (93f97ed), à espera da B corrigida | 1 |
+| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | a corrigir (G5) | 2 |
+| N3 | ponto único de aplicação | #7 | main | fase-0/ponto-unico | A B | não | G4 G5 G6 | em revisão (709abac) | 1 |
 | N4 | ponta a ponta | #10 | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
 | N5 | fecho e PR em rascunho | #10 | main | fase-0/integracao | N4 | não | G6 G7 | pendente | 0 |
 
@@ -57,8 +57,14 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G5 | C | REQUEST-CHANGES | 370decd: saída lenta ou tardia, alarme do certificado substituível, mudar de servidor sem regresso, limpeza da cache sem prova | revisor de contexto limpo |
 | G5 | C | PASS | as cinco falhas fechadas em 2685f54; os dois acertos da 2.ª revisão conferidos no diff de 9f9247a pela thread principal | revisor de contexto limpo |
 | G4 | C | PASS local | lint, 92 testes e build verdes depois de integrar | máquina |
+| G5 | B | PASS | APPROVE em 691e3bd; tabela `falha_entrada` igual para todos os nomes | revisor de contexto limpo |
+| G4 | B | PASS local | 165 testes no servidor depois de integrar (164 na suite; o último, um duplo de teste corrigido, à parte) | máquina |
+| G5 | E | REQUEST-CHANGES | bf7ed90: donos e ACL no Windows, programa em pasta do utilizador no macOS, chave com dono errado dada como corrompida, código de arranque ilegível no Windows | revisor de contexto limpo |
 
 ## Limites conhecidos
+- Um nome bloqueado revela-se activo a quem espere e repita: acertar apaga a contagem (aceite). Os nomes em `falha_entrada` são SHA-256 sem segredo, reversíveis por dicionário, até à purga.
+- Quem estiver na rede local pode manter bloqueada uma conta conhecida; o Código de recuperação repõe um administrador.
+- Faltam no contrato: repor a palavra-passe de outro utilizador, mudar nome e papéis, e um código para «servidor ocupado» (hoje ERRO_INTERNO).
 - Atrasar o relógio faz uma licença expirada voltar a VALIDA para escritas que não emitem. É o que diz o contrato; decisão do utilizador no G7.
 - O relógio grava-se no máximo uma vez por minuto: um recuo até cerca de 6 minutos pode passar.
 - Apagar a base de dados inteira apaga também a maior Revisão e o último instante visto: aceitar-se-ia uma licença antiga, assinada por nós para a mesma chave, à custa de todos os dados. Coerente com «Limites da protecção» na análise.
