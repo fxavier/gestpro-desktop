@@ -106,11 +106,32 @@ describe('alarme do certificado', () => {
       await act(() => vi.advanceTimersByTimeAsync(15_000));
       simulador.rotas['GET /licenca'] = certificadoErrado;
       await utilizador.click(screen.getByRole('link', { name: 'Licença' }));
+      expect(alarme()).toBeVisible();
+      simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_VALIDA);
       await act(async () => emCurso.entregar(resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' })));
       expect(alarme()).toBeVisible();
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('levantado durante uma nova tentativa, não é apagado pelo sucesso dela', async () => {
+    const simulador = instalacao();
+    const utilizador = abrir(simulador);
+    await entrar(utilizador);
+    const paralelo = adiada();
+    simulador.rotas['GET /modulos'] = () => paralelo.promessa;
+    simulador.rotas['GET /licenca'] = semRede;
+    await utilizador.click(screen.getByRole('link', { name: 'Licença' }));
+    const tentativa = adiada();
+    simulador.rotas['GET /saude'] = () => tentativa.promessa;
+    await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    await act(async () => paralelo.falhar({ codigo: 'CERTIFICADO_INESPERADO' }));
+    // Nada volta a levantar o alarme: só a protecção o pode segurar.
+    simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_VALIDA);
+    simulador.rotas['GET /modulos'] = () => resposta(200, modulos());
+    await act(async () => tentativa.entregar(resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' })));
+    expect(alarme()).toBeVisible();
   });
 
   it('leva o foco quando substitui outro aviso', async () => {
@@ -171,6 +192,28 @@ describe('mudar de servidor', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('não deixa voltar enquanto está a ligar', async () => {
+    const simulador = instalacao();
+    let concluir!: () => void;
+    simulador.definirLigacao = () => new Promise<void>((feito) => (concluir = feito));
+    const utilizador = abrir(simulador);
+    await utilizador.click(await screen.findByRole('button', { name: 'Mudar de servidor' }));
+    await utilizador.click(screen.getByRole('button', { name: 'Ligar' }));
+    expect(voltar()).toBeDisabled();
+    await act(async () => concluir());
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+  });
+
+  it('volta a deixar voltar se a ligação falhar', async () => {
+    const simulador = instalacao();
+    simulador.falhaAoDefinir = 'SERVIDOR_INACESSIVEL';
+    const utilizador = abrir(simulador);
+    await utilizador.click(await screen.findByRole('button', { name: 'Mudar de servidor' }));
+    await utilizador.click(screen.getByRole('button', { name: 'Ligar' }));
+    await screen.findByRole('alert');
+    expect(voltar()).toBeEnabled();
   });
 
   it('ao ligar a outro servidor começa sem sessão', async () => {

@@ -80,6 +80,7 @@ function EcraLigacao({
       <Erro erro={falha} />
       <Formulario
         botao="Ligar"
+        desistir={voltar && { botao: 'Voltar à ligação guardada', aoDesistir: voltar }}
         enviar={(dados) =>
           definir({ endereco: dados('endereco').trim(), impressaoDigital: dados('impressao').trim() })
         }
@@ -87,11 +88,6 @@ function EcraLigacao({
         <Campo rotulo="Endereço do servidor" name="endereco" type="url" ajuda="Por exemplo https://192.168.1.10:8443" />
         <Campo rotulo="Impressão digital do certificado" name="impressao" ajuda="64 algarismos e letras de A a F" />
       </Formulario>
-      {voltar && (
-        <button type="button" className="secundario" onClick={voltar}>
-          Voltar à ligação guardada
-        </button>
-      )}
     </main>
   );
 }

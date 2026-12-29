@@ -76,6 +76,8 @@ export function Formulario(props: {
   botao: string;
   enviar: (dados: (nome: string) => string, formulario: HTMLFormElement) => Promise<void>;
   children: ReactNode;
+  /** Desistir do formulário. Não se pode enquanto se envia: o que já foi pedido acontece na mesma. */
+  desistir?: { botao: string; aoDesistir: () => void };
 }) {
   const { aDecorrer, erro, executar } = useAccao();
   function submeter(evento: FormEvent<HTMLFormElement>) {
@@ -92,6 +94,13 @@ export function Formulario(props: {
       <button type="submit" disabled={aDecorrer}>
         {props.botao}
       </button>
+      {props.desistir && (
+        <div className="accoes">
+          <button type="button" className="secundario" disabled={aDecorrer} onClick={props.desistir.aoDesistir}>
+            {props.desistir.botao}
+          </button>
+        </div>
+      )}
     </form>
   );
 }
