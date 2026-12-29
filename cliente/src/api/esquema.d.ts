@@ -11,6 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** @description Responde mesmo sem base de dados, por isso não abre transacção. */
         get: operations["consultarSaude"];
         put?: never;
         post?: never;
