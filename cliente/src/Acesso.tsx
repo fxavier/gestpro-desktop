@@ -1,0 +1,182 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Campo, CamposDePalavraPasse, Erro, Formulario, palavraPasseRepetida, Titulo } from './comum';
+import { usePedir } from './contexto';
+import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
+import type { operations } from './api/esquema';
+
+export type SessaoAberta = operations['entrar']['responses'][201]['content']['application/json'];
+
+interface Props {
+  recado: string | null;
+  recordar: (recado: string | null) => void;
+  mudarServidor: () => void;
+  entrou: (sessao: SessaoAberta) => void;
+  /** Cresce de cada vez que o servidor volta depois de um bloqueio. */
+  retomas: number;
+}
+
+type Passo = 'arranque' | 'entrar' | 'recuperar';
+
+/** Tudo o que se faz antes de haver sessão. */
+export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Props) {
+  const pedir = usePedir();
+  const [passo, setPasso] = useState<Passo | null>(null);
+  const [erro, setErro] = useState<unknown>(null);
+  // Mostrado uma só vez: vive apenas neste estado.
+  const [codigo, setCodigo] = useState<string | null>(null);
+
+  const consultarArranque = useCallback(() => {
+    setErro(null);
+    pedir<{ faltaAdministrador: boolean }>('GET', '/arranque').then(
+      (arranque) => setPasso(arranque.faltaAdministrador ? 'arranque' : 'entrar'),
+      setErro,
+    );
+  }, [pedir]);
+  // Só enquanto não se sabe o passo: mais tarde tiraria do ecrã o Código de recuperação.
+  const porSaber = passo === null;
+  useEffect(() => {
+    if (porSaber) consultarArranque();
+  }, [consultarArranque, porSaber, retomas]);
+
+  const irPara = (novo: Passo) => {
+    recordar(null);
+    setPasso(novo);
+  };
+
+  if (codigo) {
+    return (
+      <CodigoDeRecuperacao
+        codigo={codigo}
+        continuar={() => {
+          setCodigo(null);
+          irPara('entrar');
+        }}
+      />
+    );
+  }
+
+  if (!passo) {
+    return (
+      <main className="cartao">
+        <Erro erro={erro} />
+        {erro ? (
+          <button type="button" onClick={consultarArranque}>
+            Tentar novamente
+          </button>
+        ) : (
+          <p role="status">A contactar o servidor…</p>
+        )}
+      </main>
+    );
+  }
+
+  return (
+    <main className="cartao">
+      {passo === 'arranque' && (
+        <>
+          <Titulo key={passo}>Criar o primeiro administrador</Titulo>
+          <p>
+            O código de arranque está no servidor, no ficheiro «arranque/codigo-administrador.txt» da pasta de dados.
+          </p>
+          <Formulario
+            botao="Criar administrador"
+            enviar={async (dados) => {
+              const corpo = {
+                codigoArranque: dados('codigoArranque'),
+                nomeUtilizador: dados('nomeUtilizador'),
+                nome: dados('nome'),
+                palavraPasse: palavraPasseRepetida(dados),
+              };
+              try {
+                const criado = await pedir<Esquemas['CodigoRecuperacao']>('POST', '/arranque/administrador', corpo);
+                setCodigo(criado.codigoRecuperacao);
+              } catch (falha) {
+                if (!(falha instanceof Recusa && falha.codigo === 'ARRANQUE_JA_FEITO')) throw falha;
+                recordar(MENSAGENS_ERRO.ARRANQUE_JA_FEITO);
+                setPasso('entrar');
+              }
+            }}
+          >
+            <Campo rotulo="Código de arranque" name="codigoArranque" />
+            <Campo rotulo="Nome de utilizador" name="nomeUtilizador" ajuda="3 a 64 letras minúsculas, números, . _ -" />
+            <Campo rotulo="Nome" name="nome" />
+            <CamposDePalavraPasse />
+          </Formulario>
+        </>
+      )}
+      {passo === 'entrar' && (
+        <>
+          <Titulo key={passo}>Entrar</Titulo>
+          {recado && <p role="status">{recado}</p>}
+          <Formulario
+            botao="Entrar"
+            enviar={async (dados) =>
+              entrou(
+                await pedir<SessaoAberta>('POST', '/sessao', {
+                  nomeUtilizador: dados('nomeUtilizador'),
+                  palavraPasse: dados('palavraPasse'),
+                }),
+              )
+            }
+          >
+            <Campo rotulo="Nome de utilizador" name="nomeUtilizador" autoComplete="username" />
+            <Campo rotulo="Palavra-passe" name="palavraPasse" type="password" autoComplete="current-password" />
+          </Formulario>
+          <div className="accoes">
+            <button type="button" className="secundario" onClick={() => irPara('recuperar')}>
+              Repor o acesso do administrador
+            </button>
+            <button type="button" className="secundario" onClick={mudarServidor}>
+              Mudar de servidor
+            </button>
+          </div>
+        </>
+      )}
+      {passo === 'recuperar' && (
+        <>
+          <Titulo key={passo}>Repor o acesso do administrador</Titulo>
+          <p>Precisa do Código de recuperação entregue quando o GestPro foi instalado.</p>
+          <Formulario
+            botao="Repor o acesso"
+            enviar={async (dados) => {
+              const novo = await pedir<Esquemas['CodigoRecuperacao']>('POST', '/recuperacao', {
+                codigoRecuperacao: dados('codigoRecuperacao'),
+                nomeUtilizador: dados('nomeUtilizador'),
+                palavraPasse: palavraPasseRepetida(dados),
+              });
+              setCodigo(novo.codigoRecuperacao);
+            }}
+          >
+            <Campo rotulo="Código de recuperação" name="codigoRecuperacao" />
+            <Campo rotulo="Nome de utilizador" name="nomeUtilizador" />
+            <CamposDePalavraPasse rotulo="Nova palavra-passe" />
+          </Formulario>
+          <button type="button" className="secundario" onClick={() => irPara('entrar')}>
+            Voltar
+          </button>
+        </>
+      )}
+    </main>
+  );
+}
+
+function CodigoDeRecuperacao({ codigo, continuar }: { codigo: string; continuar: () => void }) {
+  const [guardado, setGuardado] = useState(false);
+  return (
+    <main className="cartao">
+      <Titulo>Guarde o Código de recuperação</Titulo>
+      <p>
+        <strong>Não volta a ser mostrado.</strong> Escreva-o num papel e guarde-o em lugar seguro: repõe o acesso do
+        administrador. O código anterior deixou de valer, se existia.
+      </p>
+      <p className="codigo">{codigo}</p>
+      <label className="opcao">
+        <input type="checkbox" checked={guardado} onChange={(e) => setGuardado(e.target.checked)} />
+        Já guardei o Código de recuperação
+      </label>
+      <button type="button" disabled={!guardado} onClick={continuar}>
+        Continuar
+      </button>
+    </main>
+  );
+}

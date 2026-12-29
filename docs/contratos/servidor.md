@@ -1,0 +1,65 @@
+# Contratos internos do servidor
+
+O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação assumem uns dos outros. As interfaces estão em `mz.gestpro.contratos`.
+
+| Interface | Implementa | Usa |
+| --- | --- | --- |
+| `Autenticacao` | identidade | ponto único |
+| `UtilizadoresActivos` | identidade | ponto único |
+| `DireitoAosModulos` | licenciamento | ponto único |
+| `Ficheiros` | arranque | licenciamento, identidade |
+| `IdentidadeDaInstalacao` | arranque | licenciamento |
+| `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
+| `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
+
+Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
+
+## Transacções
+
+- `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
+- O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+
+## Quem pode gerir quem
+
+Igual ao gespro (`user-admin.service.ts`), recusado com `SEM_PERMISSAO`:
+
+- ninguém atribui um papel com permissões que não tem;
+- ninguém activa, desactiva ou altera um utilizador com permissões que não tem.
+
+Um GESTOR tem `admin:gerir_utilizadores`, mas não pode criar nem desactivar um ADMIN. Os serviços de identidade recebem sempre o autor e verificam as permissões **do papel** lidas da base no momento, não as da sessão nem as filtradas pelo estado dos módulos.
+
+## Limite de utilizadores
+
+O ponto único compara `UtilizadoresActivos.contar()` com `Direito.utilizadores()` ao criar e ao activar, dentro da transacção e depois de um `pg_advisory_xact_lock`, para dois pedidos simultâneos não passarem o limite. É também ele que compõe `excedida`. Em Leitura, `excedida` é falso: o limite não se aplica porque nada se acrescenta.
+
+## Primeiro administrador
+
+É tudo de `identidade`, através de `Ficheiros`:
+
+- quando o servidor fica pronto e não há utilizadores, cria `arranque/codigo-administrador.txt`, se ainda não existir;
+- o código tem quatro grupos de quatro caracteres de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, separados por `-`; ao comparar, ignora maiúsculas, espaços e hífenes, em tempo constante;
+- apaga o ficheiro depois de criar o administrador. O código nunca vai para os registos.
+
+O Código de recuperação tem o mesmo formato, com seis grupos.
+
+## Chaves públicas da licença
+
+`licenciamento` lê-as do recurso embebido `/licenciamento/chaves-publicas.json` (`{ "<kid>": "<SubjectPublicKeyInfo em base64>" }`) para um bean público `ChavesDeLicenca`. **Nenhuma propriedade, variável de ambiente ou ficheiro externo as altera**: isso deixaria o cliente confiar na sua própria chave. Os testes substituem o bean. Até haver chaves de produção, o recurso é `{}` e nenhuma licença é aceite.
+
+## Chaves e certificado da Instalação
+
+São de `arranque`, na pasta de dados:
+
+- **Chave da Instalação:** Ed25519. Prova quem é a Instalação; é a ela que a Licença se liga.
+- **Certificado HTTPS:** outra chave, ECDSA P-256, em certificado próprio. É desta que se tira a impressão digital.
+- A impressão digital fica em `impressao-digital.txt` e é escrita nos registos em cada arranque. Não é secreta: é o que o utilizador indica no Posto.
+
+O `id` da Instalação não se guarda em lado nenhum: calcula-se da chave pública (ver `licenca-v1.md`). A mesma chave dá sempre o mesmo `id`, mesmo depois de perder ou repor a base de dados.
+
+- **Sem ficheiro da chave** (instalação nova, ou base reposta noutra máquina): cria-se uma chave. O servidor arranca, a licença anterior passa a ser de outra Instalação e fica tudo em Leitura, com os documentos acessíveis. A licença nova pode começar na Revisão 1. O Período provisório (ADR 0002) vem com as cópias de segurança.
+- **Ficheiro presente mas ilegível ou corrompido:** nunca se substitui, porque isso invalidaria uma licença boa. O servidor não arranca e a mensagem diz que ficheiro é e o que fazer: repô-lo, ou mudar-lhe o nome para começar com outra identidade.
+
+## Ficheiro da licença
+
+O ficheiro grava-se dentro da transacção que regista a Revisão, e os dois podem divergir se o `COMMIT` falhar. Por isso, ao verificar o ficheiro guardado, uma Revisão válida que não esteja na base é acrescentada (`ON CONFLICT DO NOTHING`: a tabela recusa `UPDATE`).

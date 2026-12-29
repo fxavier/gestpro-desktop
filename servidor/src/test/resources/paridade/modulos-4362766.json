@@ -1,0 +1,164 @@
+[
+ {
+  "codigo": "NUCLEO",
+  "nome": "Núcleo",
+  "dependeDe": [],
+  "prefixosPermissao": [
+   "core_tenancy",
+   "admin",
+   "assinatura",
+   "clientes",
+   "fornecedores",
+   "produtos",
+   "financas",
+   "compras:conta-pagar",
+   "compras:pagamento"
+  ]
+ },
+ {
+  "codigo": "FATURACAO",
+  "nome": "Faturação",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "faturacao"
+  ]
+ },
+ {
+  "codigo": "INVENTARIO",
+  "nome": "Inventário",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "inventario"
+  ]
+ },
+ {
+  "codigo": "ATIVOS",
+  "nome": "Activos",
+  "dependeDe": [
+   "INVENTARIO"
+  ],
+  "prefixosPermissao": [
+   "ativos"
+  ]
+ },
+ {
+  "codigo": "CAIXA",
+  "nome": "Caixa",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "caixa"
+  ]
+ },
+ {
+  "codigo": "VENDAS_POS",
+  "nome": "Vendas e POS",
+  "dependeDe": [
+   "CAIXA",
+   "FATURACAO",
+   "INVENTARIO"
+  ],
+  "prefixosPermissao": [
+   "vendas",
+   "pos",
+   "comissoes"
+  ]
+ },
+ {
+  "codigo": "COMPRAS",
+  "nome": "Compras",
+  "dependeDe": [
+   "INVENTARIO"
+  ],
+  "prefixosPermissao": [
+   "compras"
+  ]
+ },
+ {
+  "codigo": "SERVICOS",
+  "nome": "Serviços",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "servicos"
+  ]
+ },
+ {
+  "codigo": "TESOURARIA",
+  "nome": "Tesouraria",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "financas:tesouraria",
+   "financas:conciliar",
+   "financas:banca:reconciliacao"
+  ]
+ },
+ {
+  "codigo": "RH",
+  "nome": "Recursos Humanos",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "rh"
+  ]
+ },
+ {
+  "codigo": "PROJETOS",
+  "nome": "Projectos",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "projetos"
+  ]
+ },
+ {
+  "codigo": "PRODUCAO",
+  "nome": "Produção",
+  "dependeDe": [
+   "INVENTARIO"
+  ],
+  "prefixosPermissao": [
+   "producao"
+  ]
+ },
+ {
+  "codigo": "TRANSPORTE",
+  "nome": "Transporte",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "transporte"
+  ]
+ },
+ {
+  "codigo": "TICKETS",
+  "nome": "Tickets",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "tickets"
+  ]
+ },
+ {
+  "codigo": "ANALYTICS",
+  "nome": "Analytics",
+  "dependeDe": [
+   "NUCLEO"
+  ],
+  "prefixosPermissao": [
+   "analytics"
+  ]
+ }
+]

@@ -1,0 +1,22 @@
+spring:
+  application.name: gestpro-servidor
+  datasource:
+    url: ${GESTPRO_BD_URL}
+    username: ${GESTPRO_BD_UTILIZADOR}
+    password: ${GESTPRO_BD_PALAVRA_PASSE}
+    hikari:
+      connection-timeout: 3000
+      # Os pormenores do PostgreSQL trazem valores das linhas: não podem chegar aos registos.
+      data-source-properties.logServerErrorDetail: false
+  # Com um número fixo de fios, 200 ligações paradas a meio de um pedido, sem sessão, paravam todos os Postos.
+  threads.virtual.enabled: true
+  # Menos do que os 30 s que o Windows dá ao serviço para parar.
+  lifecycle.timeout-per-shutdown-phase: 15s
+  # Nada responde nem lê o corpo fora dos controladores.
+  mvc.formcontent.filter.enabled: false
+  web.resources.add-mappings: false
+server:
+  port: ${GESTPRO_PORTO:8443}
+  # Cada pedido parado ocupa uns 200 KB: as 8192 ligações por omissão esgotavam a memória de um PC com 4 GB.
+  tomcat.max-connections: 1000
+gestpro.dados: ${GESTPRO_DADOS}

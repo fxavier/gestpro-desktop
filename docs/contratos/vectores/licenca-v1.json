@@ -1,0 +1,445 @@
+{
+  "descricao": "Vectores do contrato licenca-v1. Chaves efémeras: as privadas não foram guardadas.",
+  "chaves": {
+    "teste-1": "MCowBQYDK2VwAyEAEXKBUViYbeEOTi+0pJb7jjBAFtKfYQgNOtU3eg8xH/4=",
+    "teste-2": "MCowBQYDK2VwAyEAi4p4o9JlP942jnmDLWiCBj3No3IhLdZR+Q+P9857/ng="
+  },
+  "instalacao": {
+    "id": "GP-7F3K-92QX",
+    "chavePublica": "MCowBQYDK2VwAyEAZrdk5LuNi+Zb+X+2kniaS7mAxfdQdFkYSI9mLWGJ1zI="
+  },
+  "casos": [
+    {
+      "nome": "válida",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "válida, assinada pela segunda chave",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMiIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.JPzV8PAdb8ZSMhyK3t3h9lKk-pXwv91Cr0IyC2kFEeKru2NvIiceqBQeqS3tbXRsV77b_TBZZArfQw6O1-SgDw",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "espaços e mudança de linha nas pontas",
+      "tipo": "licenca",
+      "jws": "  eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg\n",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "último instante válido",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-07-15T21:59:59Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "primeiro segundo da Tolerância",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-07-15T22:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "TOLERANCIA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "último segundo da Tolerância",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-07-30T21:59:59Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "TOLERANCIA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "fim da Tolerância",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-07-30T22:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "LEITURA",
+        "modulos": []
+      }
+    },
+    {
+      "nome": "Revisão superior",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjQsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.Wlss0JTCBnYALQOsDFD-mlpIO9n4flNX1M2JmnRRjSJy4fRCo9qzjW5UC3P8E7DfLaX4fZqC0-o_Zg-gVBUCBg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": 3,
+      "jwsDaMaiorRevisao": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "a mesma licença outra vez",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": 3,
+      "jwsDaMaiorRevisao": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "sem limites",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjpudWxsLCJwb3N0b3MiOm51bGwsImFybWF6ZW5zIjpudWxsfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.6KZDTlOxPqhlLapm_3vreHF_s0Jkuqoos1NrJKCtiFSlvsAFnqEXPK--6BHrzJdZch80Eup3rPf67Jp0qiAUAw",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "campo desconhecido ignora-se",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiIsIm5vdmlkYWRlIjp0cnVlfQ.0pSzNbZBP6hhhy2vu16KN6XoUJ6KL8kVWTMFuQ-Rd9sbr1g9e7tPyowRrvEIWB1tYT2Wlpg3ajXLEi1UypgbBQ",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "FATURACAO",
+          "INVENTARIO",
+          "CAIXA",
+          "VENDAS_POS"
+        ]
+      }
+    },
+    {
+      "nome": "módulo desconhecido não dá direito",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJSSCIsIk1PRFVMT19GVVRVUk8iXSwibGltaXRlcyI6eyJ1dGlsaXphZG9yZXMiOjUsInBvc3RvcyI6MywiYXJtYXplbnMiOjF9LCJlbWl0aWRhRW0iOiIyMDI3LTAxLTE1VDA5OjAwOjAwWiIsInZhbGlkYUF0ZSI6IjIwMjctMDctMTVUMjE6NTk6NTlaIn0.eZ4PLxTn2yLZu53-SXxnqQlNa1eaeWu8clz_OroNf-mioOVv13gbNF9Nvm875XgdZIra6yBXymqUhKPssVBYDg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "situacao": "VALIDA",
+        "modulos": [
+          "RH"
+        ]
+      }
+    },
+    {
+      "nome": "conteúdo alterado",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIiwiUkgiXSwibGltaXRlcyI6eyJ1dGlsaXphZG9yZXMiOjUsInBvc3RvcyI6MywiYXJtYXplbnMiOjF9LCJlbWl0aWRhRW0iOiIyMDI3LTAxLTE1VDA5OjAwOjAwWiIsInZhbGlkYUF0ZSI6IjIwMjctMDctMTVUMjE6NTk6NTlaIn0.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "ASSINATURA_INVALIDA"
+      }
+    },
+    {
+      "nome": "assinada por outra chave com kid conhecido",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.8MjGHBhGTdX7BGSnZzvI17MwXoKmCJo9CQeTFFj9Abg_zyLg52agsy1X6LYw7Ov6fGQsS1xVrZGqH7dajbhHAw",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "ASSINATURA_INVALIDA"
+      }
+    },
+    {
+      "nome": "assinatura vazia",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "ASSINATURA_INVALIDA"
+      }
+    },
+    {
+      "nome": "sem a parte da assinatura",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "LICENCA_ILEGIVEL"
+      }
+    },
+    {
+      "nome": "alg none",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJub25lIn0.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "kid desconhecido",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoib3V0cmEiLCJ0eXAiOiJnZXN0cHJvLWxpY2VuY2ErandzIn0.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.R93bms_MMSd50U78IY3TK-Zcl3_PLuRvZPZ1OP71AHvNBKJ5BH9D2YgJzonv1hnqx3cIzBCYcoRp-8t94TKpBw",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "cabeçalho com espaços",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiAiRWQyNTUxOSIsImtpZCI6InRlc3RlLTEiLCJ0eXAiOiJnZXN0cHJvLWxpY2VuY2ErandzIn0.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.NtUDjy0GqYGzdr_8cKCN91_dYO2gN27zwY3xWVa9E6KeKR_PTKmjib5cGrwNDQRdtOqcCl0Bid26Nm5RwiIuAA",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "um desbloqueio não serve de licença",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tZGVzYmxvcXVlaW8randzIn0.eyJ2ZXJzYW8iOjEsImRlc2Jsb3F1ZWlvSWQiOiIwMTkzZjJjNC03YTEwLTdjM2UtOWIxZC01ZjBhMmU4YzRkMjIiLCJpbnN0YWxhY2FvIjp7ImlkIjoiR1AtN0YzSy05MlFYIiwiY2hhdmVQdWJsaWNhIjoiTUNvd0JRWURLMlZ3QXlFQVpyZGs1THVOaStaYitYKzJrbmlhUzdtQXhmZFFkRmtZU0k5bUxXR0oxekk9In0sImluc3RhbnRlIjoiMjAyNy0wMy0wMVQwODowMDowMFoiLCJlbWl0aWRvRW0iOiIyMDI3LTAzLTAxVDA4OjAwOjAwWiJ9.gOSDT7MBjx9CbXEZdAJ1v2ryYSFIJxhQqKH_lF2nayYjNc499m6FTPV-uoGz3IU665pzzdNW71oqCaFZZw0rCA",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "versão 2",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjIsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.REuHQPCgZE7Szc2wSXYv8EC9bRj4CkMFcXVPB0D1Je7C0afUmbGkdXWl16lb5n0M90iXQZdkjNEPK6A8v6gIAg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "VERSAO_NAO_SUPORTADA"
+      }
+    },
+    {
+      "nome": "sem validaAte",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoifQ.S4Y9pac9nVxy9cyrqZhcU-mRljWxnpYxuWNpcbZgclbw1mUrekh01w1wQn_tcXY_R5TNh-M-FYRr09gdAHzCBQ",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "SEM_VALIDADE"
+      }
+    },
+    {
+      "nome": "validaAte nulo",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOm51bGx9.TTPRRB-sbfuwZ-xcoRyuSND1Gu9dn6iqqpbxK4IL2WTLvoE-pizwk1DgnP1QumauBHRPLkCdRzj93W7P1TPCDQ",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "SEM_VALIDADE"
+      }
+    },
+    {
+      "nome": "validaAte que não é instante",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiJudW5jYSJ9.cM6ZjoWPli-LPiXdh9P6Fk_Y5o2lWT97YIwHmfJVEDCpdHsCq1lmIa2YpYa07lVfYEgUYfwDQ35B3JsUSqbADw",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "LICENCA_ILEGIVEL"
+      }
+    },
+    {
+      "nome": "sem módulos",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibGltaXRlcyI6eyJ1dGlsaXphZG9yZXMiOjUsInBvc3RvcyI6MywiYXJtYXplbnMiOjF9LCJlbWl0aWRhRW0iOiIyMDI3LTAxLTE1VDA5OjAwOjAwWiIsInZhbGlkYUF0ZSI6IjIwMjctMDctMTVUMjE6NTk6NTlaIn0.saM2gHWR8NT5pRM3fQeq3vLvCH1xG-kZO3WbAUlTYcO9Nzznl5gia6mA2MmoRZN1PRb9jNxTQPsv_QgQYnU7Cg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "LICENCA_ILEGIVEL"
+      }
+    },
+    {
+      "nome": "limite zero",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjowLCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.N8GraStHZBhTPePQ_WDVhQytrFEfIr8GGVSoTRibySz5dBHGknSOUm-mQuL664LFbkNAParlJhbILnQdR_mGBA",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "LICENCA_ILEGIVEL"
+      }
+    },
+    {
+      "nome": "conteúdo que não é JSON",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.b2zDoQ.-ChQ7q754ThDCwuvob2OVIzSbH7eoRoLn-PBosAA7KImLtJjX1ztfW6mZ9rtdQ05s1bxng9H60Mk3TA36D2ZBg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "LICENCA_ILEGIVEL"
+      }
+    },
+    {
+      "nome": "id de outra Instalação",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC0yMjIyLTIyMjIiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.bDyKUVrVWyXcW5C4DWiSMewYxSPx1wSep1l3vOrt9nDqb5H16_AMUfd1SWlcw30Hg2MhztQXHfi5WvysflQdCQ",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "OUTRA_INSTALACAO"
+      }
+    },
+    {
+      "nome": "mesmo id com outra chave",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBVkVmd05GZElBNXg0TDNSYnJ3cEhORUk0N00rR1BjMkFCYk9CUW1RRjh4QT0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.n4DuZJ-kUA21_v9iEDNgkHUaiXTyIybz35yXRMc4h-aCcKFs57h_4V7hX0h6CEAM83z68zSI1-woTKsGbRUgCQ",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": null,
+      "jwsDaMaiorRevisao": null,
+      "resultado": {
+        "codigo": "OUTRA_INSTALACAO"
+      }
+    },
+    {
+      "nome": "Revisão inferior",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjIsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.qZ7Hsp0rDxXTIqigylYoMgL72D03wS7_2sIhAf7ZyWreHd_a0EduBIKRfV02cR61Sl7qC4bhkRDKsdVNOOYXAQ",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": 3,
+      "jwsDaMaiorRevisao": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "resultado": {
+        "codigo": "REVISAO_INFERIOR"
+      }
+    },
+    {
+      "nome": "mesma Revisão com outro conteúdo",
+      "tipo": "licenca",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIiwiUkgiXSwibGltaXRlcyI6eyJ1dGlsaXphZG9yZXMiOjUsInBvc3RvcyI6MywiYXJtYXplbnMiOjF9LCJlbWl0aWRhRW0iOiIyMDI3LTAxLTE1VDA5OjAwOjAwWiIsInZhbGlkYUF0ZSI6IjIwMjctMDctMTVUMjE6NTk6NTlaIn0.mTYYQeYKXACDZLXb4hcSl8GjyFPJa_b-YaGfFHsOMhgiuPt9v_FTBbzNU9qMTKX_i9oU32wnU5oblB9yPC0HAg",
+      "agora": "2027-03-01T10:00:00Z",
+      "maiorRevisao": 3,
+      "jwsDaMaiorRevisao": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "resultado": {
+        "codigo": "REVISAO_EM_CONFLITO"
+      }
+    },
+    {
+      "nome": "desbloqueio válido",
+      "tipo": "desbloqueio",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tZGVzYmxvcXVlaW8randzIn0.eyJ2ZXJzYW8iOjEsImRlc2Jsb3F1ZWlvSWQiOiIwMTkzZjJjNC03YTEwLTdjM2UtOWIxZC01ZjBhMmU4YzRkMjIiLCJpbnN0YWxhY2FvIjp7ImlkIjoiR1AtN0YzSy05MlFYIiwiY2hhdmVQdWJsaWNhIjoiTUNvd0JRWURLMlZ3QXlFQVpyZGs1THVOaStaYitYKzJrbmlhUzdtQXhmZFFkRmtZU0k5bUxXR0oxekk9In0sImluc3RhbnRlIjoiMjAyNy0wMy0wMVQwODowMDowMFoiLCJlbWl0aWRvRW0iOiIyMDI3LTAzLTAxVDA4OjAwOjAwWiJ9.gOSDT7MBjx9CbXEZdAJ1v2ryYSFIJxhQqKH_lF2nayYjNc499m6FTPV-uoGz3IU665pzzdNW71oqCaFZZw0rCA",
+      "agora": "2027-03-01T10:00:00Z",
+      "resultado": {
+        "ultimoInstante": "2027-03-01T08:00:00Z"
+      }
+    },
+    {
+      "nome": "uma licença não serve de desbloqueio",
+      "tipo": "desbloqueio",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsImxpY2VuY2FJZCI6IjAxOTNmMmM0LTdhMTAtN2MzZS05YjFkLTVmMGEyZThjNGQxMSIsInJldmlzYW8iOjMsInRpcG8iOiJQUk9EVUNBTyIsImVkaWNhbyI6IkFfTUVESURBIiwicGVyaW9kaWNpZGFkZSI6IlNFTUVTVFJBTCIsImNsaWVudGUiOnsibm9tZSI6IkV4ZW1wbG8sIExkYS4iLCJudWl0IjoiNDAwMDAwMDAwIn0sImluc3RhbGFjYW8iOnsiaWQiOiJHUC03RjNLLTkyUVgiLCJjaGF2ZVB1YmxpY2EiOiJNQ293QlFZREsyVndBeUVBWnJkazVMdU5pK1piK1grMmtuaWFTN21BeGZkUWRGa1lTSTltTFdHSjF6ST0ifSwibW9kdWxvcyI6WyJGQVRVUkFDQU8iLCJJTlZFTlRBUklPIiwiQ0FJWEEiLCJWRU5EQVNfUE9TIl0sImxpbWl0ZXMiOnsidXRpbGl6YWRvcmVzIjo1LCJwb3N0b3MiOjMsImFybWF6ZW5zIjoxfSwiZW1pdGlkYUVtIjoiMjAyNy0wMS0xNVQwOTowMDowMFoiLCJ2YWxpZGFBdGUiOiIyMDI3LTA3LTE1VDIxOjU5OjU5WiJ9.ArCgAa6jIYvdkgUXKsCg035RNwODiJmXkLLTuFQIg1eFhhSVsKDUQSpm2nPGow8AST_F-njZjU4y8XSu9zvvAg",
+      "agora": "2027-03-01T10:00:00Z",
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "desbloqueio de outra Instalação",
+      "tipo": "desbloqueio",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGVzdGUtMSIsInR5cCI6Imdlc3Rwcm8tZGVzYmxvcXVlaW8randzIn0.eyJ2ZXJzYW8iOjEsImRlc2Jsb3F1ZWlvSWQiOiIwMTkzZjJjNC03YTEwLTdjM2UtOWIxZC01ZjBhMmU4YzRkMjIiLCJpbnN0YWxhY2FvIjp7ImlkIjoiR1AtMjIyMi0yMjIyIiwiY2hhdmVQdWJsaWNhIjoiTUNvd0JRWURLMlZ3QXlFQVpyZGs1THVOaStaYitYKzJrbmlhUzdtQXhmZFFkRmtZU0k5bUxXR0oxekk9In0sImluc3RhbnRlIjoiMjAyNy0wMy0wMVQwODowMDowMFoiLCJlbWl0aWRvRW0iOiIyMDI3LTAzLTAxVDA4OjAwOjAwWiJ9.0PAeT3rgRyidYo8MJXHr9nFPv0ea1K7XdBhwfs3C2bGgG3PQ1g5r42CpZi17FHkldCMNm7M0B2DZwZ63-FVVDw",
+      "agora": "2027-03-01T10:00:00Z",
+      "resultado": {
+        "codigo": "OUTRA_INSTALACAO"
+      }
+    }
+  ]
+}

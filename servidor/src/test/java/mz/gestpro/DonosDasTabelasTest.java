@@ -1,0 +1,67 @@
+package mz.gestpro;
+
+import static java.util.Map.entry;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.tngtech.archunit.core.domain.JavaClasses;
+import com.tngtech.archunit.core.importer.ClassFileImporter;
+import com.tngtech.archunit.core.importer.ImportOption;
+import java.util.Map;
+import java.util.TreeSet;
+import mz.gestprobd.DefaultSchema;
+import mz.gestprobd.Tables;
+import org.junit.jupiter.api.Test;
+
+/** Nenhum módulo lê ou escreve as tabelas de outro: pede ao dono, pelas suas interfaces. */
+class DonosDasTabelasTest {
+    static final Map<String, String> DONOS = Map.ofEntries(
+        entry("licenca_revisao", "licenciamento"),
+        entry("relogio", "licenciamento"),
+        entry("desbloqueio_aplicado", "licenciamento"),
+        entry("modulo_desligado", "licenciamento"),
+        entry("utilizador", "identidade"),
+        entry("falha_entrada", "identidade"),
+        entry("permissao", "identidade"),
+        entry("papel", "identidade"),
+        entry("papel_permissao", "identidade"),
+        entry("utilizador_papel", "identidade"),
+        entry("sessao", "identidade"),
+        entry("codigo_recuperacao", "identidade"),
+        entry("registo_acesso", "identidade"));
+
+    @Test
+    void todasAsTabelasTemDono() {
+        assertThat(DefaultSchema.DEFAULT_SCHEMA.getTables().stream().map(t -> t.getName())).containsExactlyInAnyOrderElementsOf(DONOS.keySet());
+    }
+
+    @Test
+    void soODonoUsaCadaTabela() {
+        assertThat(intrusoes(new ClassFileImporter().withImportOption(new ImportOption.DoNotIncludeTests()).importPackages("mz.gestpro"))).isEmpty();
+    }
+
+    /** Esta própria classe de teste usa uma tabela que não é sua: prova que a regra apanha o caso. */
+    @Test
+    void usarATabelaDeOutroEDetectado() {
+        assertThat(Tables.SESSAO.getName()).isEqualTo("sessao");
+        assertThat(intrusoes(new ClassFileImporter().importClasses(DonosDasTabelasTest.class))).anyMatch(i -> i.endsWith("sessao"));
+    }
+
+    private static TreeSet<String> intrusoes(JavaClasses classes) {
+        var encontradas = new TreeSet<String>();
+        for (var classe : classes) {
+            var resto = classe.getPackageName().substring("mz.gestpro".length());
+            var modulo = resto.isEmpty() ? "" : resto.substring(1).split("\\.")[0];
+            var usadas = new TreeSet<String>();
+            for (var acesso : classe.getFieldAccessesFromSelf())
+                if (acesso.getTargetOwner().getName().equals("mz.gestprobd.Tables")) usadas.add(acesso.getName().toLowerCase());
+            for (var dependencia : classe.getDirectDependenciesFromSelf())
+                for (var tabela : DefaultSchema.DEFAULT_SCHEMA.getTables()) {
+                    var alvo = dependencia.getTargetClass().getName();
+                    if (alvo.equals(tabela.getClass().getName()) || alvo.equals(tabela.getRecordType().getName())) usadas.add(tabela.getName());
+                }
+            for (var tabela : usadas)
+                if (!modulo.equals(DONOS.get(tabela))) encontradas.add(classe.getName() + " usa " + tabela);
+        }
+        return encontradas;
+    }
+}

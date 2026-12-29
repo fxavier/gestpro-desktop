@@ -1,0 +1,570 @@
+mod servidor;
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::{Duration, Instant};
+
+use gestpro_cliente::ligacao::{Falha, Ligacao, Limites, Pedido, Servidor};
+use serde_json::{Value, json};
+use servidor::{Comportamento, ServidorDeTeste, impressao, json as resposta, nova_chave};
+
+/// Folgados, para uma máquina lenta não falhar os testes; os do tempo encurtam-nos.
+const LIMITES: Limites = Limites {
+    ligar: Duration::from_secs(5),
+    pedido: Duration::from_secs(10),
+    resposta: 2000,
+};
+
+/// Pasta própria de cada teste, apagada no fim.
+struct Pasta(PathBuf);
+
+impl Pasta {
+    fn nova() -> Self {
+        static N: AtomicU32 = AtomicU32::new(0);
+        let n = N.fetch_add(1, Ordering::Relaxed);
+        let nome = format!("gestpro-ligacao-{}-{n}", std::process::id());
+        Self(std::env::temp_dir().join(nome))
+    }
+}
+
+impl Drop for Pasta {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+fn pedido(valor: Value) -> Pedido {
+    serde_json::from_value(valor).expect("pedido do contrato")
+}
+
+#[tokio::test]
+async fn fala_com_o_servidor_do_certificado_fixado() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("201 Created", r#"{"ok":true}"#)).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+
+    let resposta = cliente
+        .pedir(pedido(json!({
+            "metodo": "POST", "caminho": "/sessao?de=ecr%C3%A3", "testemunho": "abc", "corpo": { "a": 1 }
+        })))
+        .await
+        .expect("resposta");
+
+    assert_eq!(
+        serde_json::to_value(resposta).expect("json"),
+        json!({ "estado": 201, "corpo": { "ok": true } })
+    );
+    let recebido = servidor.recebido();
+    assert!(recebido.contains("POST /api/v1/sessao?de=ecr%C3%A3 HTTP/1.1\r\n"));
+    assert!(recebido.contains("authorization: Bearer abc\r\n"));
+    assert!(recebido.contains("content-type: application/json\r\n"));
+    assert!(recebido.ends_with(r#"{"a":1}"#));
+}
+
+fn consulta() -> Pedido {
+    pedido(json!({ "metodo": "GET", "caminho": "/sessao", "testemunho": "segredo" }))
+}
+
+#[tokio::test]
+async fn recusa_outro_certificado_sem_enviar_nada() {
+    for versao in rustls::ALL_VERSIONS {
+        let pasta = Pasta::nova();
+        let servidor = ServidorDeTeste::com_versoes(resposta("200 OK", "{}"), &[versao]).await;
+        let cliente = Servidor::abrir(&pasta.0, LIMITES);
+        cliente.definir(servidor.ligacao()).await.expect("ligação");
+        cliente.pedir(consulta()).await.expect("certo");
+        let antes = servidor.recebido();
+
+        let outra = nova_chave();
+        servidor.apresentar(&outra, &outra);
+
+        assert_eq!(
+            cliente.pedir(consulta()).await.err(),
+            Some(Falha::CertificadoInesperado)
+        );
+        assert_eq!(servidor.recebido(), antes, "nada pode chegar ao servidor");
+    }
+}
+
+#[tokio::test]
+async fn recusa_o_certificado_fixado_sem_a_chave_privada() {
+    for versao in rustls::ALL_VERSIONS {
+        let pasta = Pasta::nova();
+        let servidor = ServidorDeTeste::com_versoes(resposta("200 OK", "{}"), &[versao]).await;
+        let cliente = Servidor::abrir(&pasta.0, LIMITES);
+        cliente.definir(servidor.ligacao()).await.expect("ligação");
+        let antes = servidor.recebido();
+
+        servidor.apresentar(servidor.chave(), &nova_chave());
+
+        assert_eq!(
+            cliente.pedir(consulta()).await.err(),
+            Some(Falha::CertificadoInesperado)
+        );
+        assert_eq!(servidor.recebido(), antes, "nada pode chegar ao servidor");
+    }
+}
+
+#[tokio::test]
+async fn so_define_a_ligacao_depois_de_confirmar_o_certificado() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    let mut errada = servidor.ligacao();
+    errada.impressao_digital = impressao(&nova_chave());
+
+    assert_eq!(
+        cliente.definir(errada).await,
+        Err(Falha::CertificadoInesperado)
+    );
+    assert_eq!(cliente.obter(), None);
+    assert_eq!(servidor.recebido(), "");
+
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    assert_eq!(cliente.obter(), Some(servidor.ligacao()));
+    assert!(servidor.recebido().starts_with("GET /api/v1/saude "));
+}
+
+#[tokio::test]
+async fn sem_ligacao_definida_nao_ha_pedido() {
+    let pasta = Pasta::nova();
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+
+    assert_eq!(
+        cliente.pedir(consulta()).await.err(),
+        Some(Falha::SemLigacao)
+    );
+}
+
+#[tokio::test]
+async fn recusa_ligacoes_mal_escritas() {
+    let pasta = Pasta::nova();
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    let boa = "a".repeat(64);
+    for (endereco, impressao) in [
+        ("http://127.0.0.1:1", boa.as_str()),
+        ("127.0.0.1:1", &boa),
+        ("", &boa),
+        ("https://", &boa),
+        ("https://eu@127.0.0.1:1", &boa),
+        ("https://:segredo@127.0.0.1:1", &boa),
+        ("https://127.0.0.1:1/api", &boa),
+        ("https://127.0.0.1:1/?a", &boa),
+        ("https://127.0.0.1:1/#a", &boa),
+        ("https:\\\\127.0.0.1:1", &boa),
+        ("https://127.0.0.1:1", ""),
+        ("https://127.0.0.1:1", &boa[1..]),
+        ("https://127.0.0.1:1", &"g".repeat(64)),
+        ("https://127.0.0.1:1", &"é".repeat(32)),
+        ("https://127.0.0.1:1", &format!("{boa}aa")),
+    ] {
+        let ligacao = Ligacao {
+            endereco: endereco.to_owned(),
+            impressao_digital: impressao.to_owned(),
+        };
+        assert_eq!(
+            cliente.definir(ligacao).await,
+            Err(Falha::LigacaoInvalida),
+            "{endereco} {impressao}"
+        );
+    }
+    assert_eq!(cliente.obter(), None);
+}
+
+#[tokio::test]
+async fn arruma_a_ligacao_escrita_a_mao() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    let certa = servidor.ligacao();
+    let pares: Vec<&str> = (0..32)
+        .map(|i| &certa.impressao_digital[2 * i..2 * i + 2])
+        .collect();
+
+    cliente
+        .definir(Ligacao {
+            endereco: format!(" {}/ ", certa.endereco.replace("https", "HTTPS")),
+            impressao_digital: format!(" {}\n", pares.join(": ").to_uppercase()),
+        })
+        .await
+        .expect("ligação");
+
+    assert_eq!(cliente.obter(), Some(certa));
+}
+
+#[tokio::test]
+async fn recusa_o_que_sai_da_api_sem_enviar_nada() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    let antes = servidor.recebido();
+
+    for caminho in [
+        "",
+        "sessao",
+        "/../../admin",
+        "/a/../sessao",
+        "/./sessao",
+        "/..",
+        "/%2e%2e/admin",
+        "/%2E./admin",
+        "/a%2f..%2fadmin",
+        "/%252e%252e/admin",
+        "/%5c..%5cadmin",
+        "/..;/admin",
+        "/..%3b/admin",
+        "/\\..\\admin",
+        "/.\t./admin",
+        "/%00",
+        "/%0d%0aX: y",
+        "/%7f",
+        "/%zz",
+        "/%+f",
+        "/a%",
+        "//outro.servidor/api/v1/sessao",
+        "https://outro.servidor/api/v1/sessao",
+        "@outro.servidor/",
+        ":1@outro.servidor/",
+        ".outro.servidor/",
+        "/sessao#a",
+        "/sessao?a#b",
+        "/ses sao",
+        "/sessao\r\nX: y",
+    ] {
+        let resultado = cliente
+            .pedir(pedido(json!({ "metodo": "GET", "caminho": caminho })))
+            .await;
+        assert_eq!(resultado.err(), Some(Falha::PedidoRecusado), "{caminho:?}");
+    }
+    for metodo in [
+        "", "get", "PATCH", "HEAD", "CONNECT", "TRACE", "OPTIONS", "GET /x",
+    ] {
+        let resultado = cliente
+            .pedir(pedido(json!({ "metodo": metodo, "caminho": "/sessao" })))
+            .await;
+        assert_eq!(resultado.err(), Some(Falha::PedidoRecusado), "{metodo:?}");
+    }
+    let resultado = cliente
+        .pedir(pedido(json!({
+            "metodo": "GET", "caminho": "/sessao", "testemunho": "a\r\nX: y"
+        })))
+        .await;
+    assert_eq!(resultado.err(), Some(Falha::PedidoRecusado));
+    assert_eq!(servidor.recebido(), antes);
+}
+
+#[tokio::test]
+async fn deixa_passar_os_caminhos_e_metodos_da_api() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+
+    for (metodo, caminho, linha) in [
+        ("GET", "/modulos", "GET /api/v1/modulos "),
+        (
+            "PUT",
+            "/modulos/VENDAS_POS/ligacao",
+            "PUT /api/v1/modulos/VENDAS_POS/ligacao ",
+        ),
+        (
+            "DELETE",
+            "/clientes/Jo%C3%A3o%20S.",
+            "DELETE /api/v1/clientes/Jo%C3%A3o%20S. ",
+        ),
+        (
+            "POST",
+            "/x?nome=d'Ajuda&em=../%2F",
+            "POST /api/v1/x?nome=d%27Ajuda&em=../%2F ",
+        ),
+    ] {
+        let resultado = cliente
+            .pedir(pedido(json!({ "metodo": metodo, "caminho": caminho })))
+            .await;
+        assert_eq!(resultado.err(), None, "{caminho}");
+        assert!(servidor.recebido().contains(linha), "{linha}");
+    }
+}
+
+/// O que o cliente devolve quando o servidor certo se comporta assim.
+async fn consultar(comportamento: Comportamento) -> Result<Value, Falha> {
+    consultar_com(LIMITES, comportamento).await
+}
+
+async fn consultar_com(limites: Limites, comportamento: Comportamento) -> Result<Value, Falha> {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(comportamento).await;
+    let cliente = Servidor::abrir(&pasta.0, limites);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    // Sem isto, perder um limite pendurava os testes em vez de os falhar.
+    let resposta = tokio::time::timeout(limites.pedido * 2, cliente.pedir(consulta()))
+        .await
+        .expect("o cliente tem de desistir sozinho")?;
+    Ok(serde_json::to_value(resposta).expect("json"))
+}
+
+fn em_bruto(resposta: &str) -> Comportamento {
+    Comportamento::Responde(resposta.as_bytes().to_vec())
+}
+
+#[tokio::test]
+async fn devolve_as_recusas_do_servidor_e_os_corpos_vazios() {
+    assert_eq!(
+        consultar(resposta(
+            "401 Unauthorized",
+            r#"{"codigo":"SESSAO_INVALIDA"}"#
+        ))
+        .await,
+        Ok(json!({ "estado": 401, "corpo": { "codigo": "SESSAO_INVALIDA" } }))
+    );
+    assert_eq!(
+        consultar(em_bruto("HTTP/1.1 204 No Content\r\n\r\n")).await,
+        Ok(json!({ "estado": 204, "corpo": null }))
+    );
+}
+
+#[tokio::test]
+async fn nao_segue_redireccionamentos() {
+    let destino = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let desvio = format!(
+        "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{}/api/v1/sessao\r\nContent-Length: 0\r\n\r\n",
+        destino.morada
+    );
+
+    assert_eq!(
+        consultar(em_bruto(&desvio)).await,
+        Ok(json!({ "estado": 307, "corpo": null }))
+    );
+    assert_eq!(destino.ligacoes(), 0);
+}
+
+#[tokio::test]
+async fn recusa_corpos_que_nao_sao_json() {
+    for corpo in ["<html></html>", "{", "{} {}", "\u{0}"] {
+        assert_eq!(
+            consultar(resposta("200 OK", corpo)).await,
+            Err(Falha::RespostaInvalida),
+            "{corpo}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn aceita_ate_ao_limite_e_recusa_um_byte_a_mais() {
+    let no_limite = format!("\"{}\"", "a".repeat(LIMITES.resposta - 2));
+    let acima = format!("\"{}\"", "a".repeat(LIMITES.resposta - 1));
+
+    assert!(consultar(resposta("200 OK", &no_limite)).await.is_ok());
+    assert_eq!(
+        consultar(resposta("200 OK", &acima)).await,
+        Err(Falha::RespostaInvalida)
+    );
+}
+
+#[tokio::test]
+async fn deixa_de_ler_uma_resposta_sem_fim() {
+    let inicio = Instant::now();
+    assert_eq!(
+        consultar(Comportamento::SemFim).await,
+        Err(Falha::RespostaInvalida)
+    );
+    assert!(inicio.elapsed() < LIMITES.pedido, "parou pelo tamanho");
+}
+
+#[tokio::test]
+async fn desiste_de_um_servidor_que_nao_responde() {
+    let limites = Limites {
+        pedido: Duration::from_secs(1),
+        ..LIMITES
+    };
+    for comportamento in [
+        Comportamento::Cala,
+        // O corpo fica a meio.
+        em_bruto("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}"),
+    ] {
+        assert_eq!(
+            consultar_com(limites, comportamento).await,
+            Err(Falha::ServidorInacessivel)
+        );
+    }
+}
+
+#[tokio::test]
+async fn servidor_em_baixo_ou_que_nao_fala_tls() {
+    let pasta = Pasta::nova();
+    let cliente = Servidor::abrir(
+        &pasta.0,
+        Limites {
+            ligar: Duration::from_millis(500),
+            ..LIMITES
+        },
+    );
+    let porto = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("porto");
+    let ligacao = Ligacao {
+        endereco: format!("https://{}", porto.local_addr().expect("morada")),
+        impressao_digital: "a".repeat(64),
+    };
+
+    // Aceita a ligação TCP e nunca responde ao TLS.
+    let inicio = Instant::now();
+    assert_eq!(
+        cliente.definir(ligacao.clone()).await,
+        Err(Falha::ServidorInacessivel)
+    );
+    assert!(inicio.elapsed() < LIMITES.pedido, "conta o limite de ligar");
+
+    drop(porto);
+    assert_eq!(
+        cliente.definir(ligacao).await,
+        Err(Falha::ServidorInacessivel)
+    );
+}
+
+#[tokio::test]
+async fn nao_usa_o_proxy_do_sistema() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("porto");
+    let morada = format!("http://{}", proxy.local_addr().expect("morada"));
+
+    // As variáveis só se podem mudar noutro processo: repete-se nele o primeiro teste.
+    let filho = tokio::process::Command::new(std::env::current_exe().expect("teste"))
+        .args(["--exact", "fala_com_o_servidor_do_certificado_fixado"])
+        .envs(["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"].map(|v| (v, &morada)))
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
+        .kill_on_drop(true)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("processo");
+
+    tokio::select! {
+        saida = filho.wait_with_output() => {
+            let saida = String::from_utf8_lossy(&saida.expect("saída").stdout).into_owned();
+            assert!(saida.contains("1 passed"), "o teste repetido tem de existir e passar: {saida}");
+        }
+        _ = proxy.accept() => panic!("o pedido foi ao proxy"),
+    }
+}
+
+#[test]
+fn os_limites_e_as_falhas_sao_os_do_contrato() {
+    assert_eq!(Limites::CONTRATO.ligar, Duration::from_secs(5));
+    assert_eq!(Limites::CONTRATO.pedido, Duration::from_secs(30));
+    assert_eq!(Limites::CONTRATO.resposta, 10_000_000);
+    for (falha, codigo) in [
+        (Falha::SemLigacao, "SEM_LIGACAO"),
+        (Falha::LigacaoInvalida, "LIGACAO_INVALIDA"),
+        (Falha::ServidorInacessivel, "SERVIDOR_INACESSIVEL"),
+        (Falha::CertificadoInesperado, "CERTIFICADO_INESPERADO"),
+        (Falha::RespostaInvalida, "RESPOSTA_INVALIDA"),
+        (Falha::PedidoRecusado, "PEDIDO_RECUSADO"),
+        (Falha::LigacaoNaoGuardada, "LIGACAO_NAO_GUARDADA"),
+    ] {
+        assert_eq!(
+            serde_json::to_value(falha).expect("json"),
+            json!({ "codigo": codigo })
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_ligacao_sobrevive_ao_fecho_e_o_testemunho_nao() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    cliente.pedir(consulta()).await.expect("resposta");
+    drop(cliente);
+
+    let reaberto = Servidor::abrir(&pasta.0, LIMITES);
+    assert_eq!(reaberto.obter(), Some(servidor.ligacao()));
+    reaberto.pedir(consulta()).await.expect("resposta");
+
+    let ficheiros: Vec<_> = std::fs::read_dir(&pasta.0)
+        .expect("pasta")
+        .map(|f| f.expect("ficheiro").path())
+        .collect();
+    assert_eq!(ficheiros, [pasta.0.join("ligacao.json")]);
+    let guardado: Value =
+        serde_json::from_slice(&std::fs::read(&ficheiros[0]).expect("conteúdo")).expect("json");
+    let Ligacao {
+        endereco,
+        impressao_digital,
+    } = servidor.ligacao();
+    assert_eq!(
+        guardado,
+        json!({ "endereco": endereco, "impressaoDigital": impressao_digital })
+    );
+}
+
+#[tokio::test]
+async fn uma_ligacao_recusada_deixa_a_anterior() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    let mut errada = servidor.ligacao();
+    errada.impressao_digital = impressao(&nova_chave());
+
+    cliente.definir(errada).await.expect_err("recusada");
+
+    assert_eq!(cliente.obter(), Some(servidor.ligacao()));
+    assert_eq!(
+        Servidor::abrir(&pasta.0, LIMITES).obter(),
+        Some(servidor.ligacao())
+    );
+}
+
+#[tokio::test]
+async fn um_ficheiro_estragado_vale_como_nenhum_e_volta_a_definir_se() {
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let Ligacao {
+        endereco,
+        impressao_digital,
+    } = servidor.ligacao();
+    let em_http = endereco.replace("https", "http");
+    for conteudo in [
+        String::new(),
+        "{\"endereco\":".to_owned(),
+        json!({ "endereco": endereco }).to_string(),
+        json!({ "endereco": endereco, "impressaoDigital": "" }).to_string(),
+        json!({ "endereco": em_http, "impressaoDigital": impressao_digital }).to_string(),
+    ] {
+        let pasta = Pasta::nova();
+        std::fs::create_dir_all(&pasta.0).expect("pasta");
+        std::fs::write(pasta.0.join("ligacao.json"), &conteudo).expect("ficheiro");
+        let cliente = Servidor::abrir(&pasta.0, LIMITES);
+
+        assert_eq!(cliente.obter(), None, "{conteudo}");
+        assert_eq!(
+            cliente.pedir(consulta()).await.err(),
+            Some(Falha::SemLigacao)
+        );
+        cliente.definir(servidor.ligacao()).await.expect("ligação");
+        assert_eq!(
+            Servidor::abrir(&pasta.0, LIMITES).obter(),
+            Some(servidor.ligacao())
+        );
+    }
+}
+
+#[tokio::test]
+async fn se_nao_conseguir_guardar_nao_fica_definida() {
+    let pasta = Pasta::nova();
+    std::fs::write(&pasta.0, "não é uma pasta").expect("ficheiro");
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+
+    assert_eq!(
+        cliente.definir(servidor.ligacao()).await,
+        Err(Falha::LigacaoNaoGuardada)
+    );
+    assert_eq!(cliente.obter(), None);
+    std::fs::remove_file(&pasta.0).expect("limpeza");
+}
