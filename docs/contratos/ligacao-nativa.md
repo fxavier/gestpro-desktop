@@ -18,11 +18,13 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 | `CERTIFICADO_INESPERADO` | O certificado apresentado não é o fixado. Nenhum dado chega a ser enviado |
 | `RESPOSTA_INVALIDA` | O corpo passa de 10 MB ou não é JSON |
 | `PEDIDO_RECUSADO` | O caminho sai de `/api/v1` ou o método não é permitido |
+| `LIGACAO_NAO_GUARDADA` | O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua |
 
 ## Regras
 
 - O certificado reconhece-se só pelo SHA-256 do SubjectPublicKeyInfo. A cadeia, o nome e a validade não contam, porque é a própria Instalação que o cria. A posse da chave privada é provada no TLS.
 - Nunca se aceita sozinho o primeiro certificado visto. É o utilizador que indica a impressão digital, lida no servidor em `impressao-digital.txt` (ver `servidor.md`).
+- No caminho (não na consulta) recusam-se `//`, `;` e os códigos de `.`, `/`, `\`, `;` e `%`. Um identificador que os possa ter, como «FT 2026/1», vai na consulta ou no corpo.
 - Não se seguem redireccionamentos nem se usa o proxy do sistema.
 - Limites: 5 s para ligar, 30 s por pedido, 10 MB por resposta.
 - O testemunho da sessão vive na memória da interface. O Rust não o guarda nem o regista.

@@ -116,7 +116,8 @@ impl ServidorDeTeste {
                         }
                     }
                     let comportamento = if pedido.starts_with(b"GET /api/v1/saude ") {
-                        json("200 OK", "{}")
+                        // Base de dados em baixo: não impede de definir a ligação.
+                        json("503 Service Unavailable", "{}")
                     } else {
                         comportamento
                     };

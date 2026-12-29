@@ -32,7 +32,8 @@ export type CodigoFalhaLigacao =
   | 'SERVIDOR_INACESSIVEL'
   | 'CERTIFICADO_INESPERADO'
   | 'RESPOSTA_INVALIDA'
-  | 'PEDIDO_RECUSADO';
+  | 'PEDIDO_RECUSADO'
+  | 'LIGACAO_NAO_GUARDADA';
 
 /** Com que as promessas falham quando não chega a haver resposta HTTP. */
 export interface FalhaLigacao {

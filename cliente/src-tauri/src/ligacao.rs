@@ -47,6 +47,7 @@ pub enum Falha {
     CertificadoInesperado,
     RespostaInvalida,
     PedidoRecusado,
+    LigacaoNaoGuardada,
 }
 
 #[derive(Clone, Copy)]
@@ -101,7 +102,7 @@ impl Servidor {
 
     pub async fn definir(&self, ligacao: Ligacao) -> Result<(), Falha> {
         let nova = Activa::nova(&ligacao, self.limites)?;
-        // Qualquer resposta serve: o que se confirma é o certificado.
+        // Qualquer estado serve, mesmo 503: o que se confirma é o certificado. O corpo tem de ser JSON ou vazio.
         nova.pedir(Pedido {
             metodo: "GET".to_owned(),
             caminho: "/saude".to_owned(),
@@ -110,8 +111,8 @@ impl Servidor {
         })
         .await?;
         let mut activa = self.activa();
-        // O contrato não tem código para o disco; este é o que descreve o resultado.
-        self.guardar(&nova.ligacao).map_err(|_| Falha::SemLigacao)?;
+        self.guardar(&nova.ligacao)
+            .map_err(|_| Falha::LigacaoNaoGuardada)?;
         *activa = Some(nova);
         Ok(())
     }

@@ -109,7 +109,7 @@ async fn recusa_o_certificado_fixado_sem_a_chave_privada() {
 #[tokio::test]
 async fn so_define_a_ligacao_depois_de_confirmar_o_certificado() {
     let pasta = Pasta::nova();
-    let servidor = ServidorDeTeste::novo(resposta("503 Service Unavailable", "{}")).await;
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
     let cliente = Servidor::abrir(&pasta.0, LIMITES);
     let mut errada = servidor.ligacao();
     errada.impressao_digital = impressao(&nova_chave());
@@ -432,19 +432,22 @@ async fn nao_usa_o_proxy_do_sistema() {
     let morada = format!("http://{}", proxy.local_addr().expect("morada"));
 
     // As variáveis só se podem mudar noutro processo: repete-se nele o primeiro teste.
-    let mut filho = tokio::process::Command::new(std::env::current_exe().expect("teste"))
+    let filho = tokio::process::Command::new(std::env::current_exe().expect("teste"))
         .args(["--exact", "fala_com_o_servidor_do_certificado_fixado"])
         .envs(["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"].map(|v| (v, &morada)))
         .env_remove("NO_PROXY")
         .env_remove("no_proxy")
         .kill_on_drop(true)
-        .stdout(std::process::Stdio::null())
+        .stdout(std::process::Stdio::piped())
         .stderr(std::process::Stdio::null())
         .spawn()
         .expect("processo");
 
     tokio::select! {
-        estado = filho.wait() => assert!(estado.expect("estado").success()),
+        saida = filho.wait_with_output() => {
+            let saida = String::from_utf8_lossy(&saida.expect("saída").stdout).into_owned();
+            assert!(saida.contains("1 passed"), "o teste repetido tem de existir e passar: {saida}");
+        }
         _ = proxy.accept() => panic!("o pedido foi ao proxy"),
     }
 }
@@ -461,6 +464,7 @@ fn os_limites_e_as_falhas_sao_os_do_contrato() {
         (Falha::CertificadoInesperado, "CERTIFICADO_INESPERADO"),
         (Falha::RespostaInvalida, "RESPOSTA_INVALIDA"),
         (Falha::PedidoRecusado, "PEDIDO_RECUSADO"),
+        (Falha::LigacaoNaoGuardada, "LIGACAO_NAO_GUARDADA"),
     ] {
         assert_eq!(
             serde_json::to_value(falha).expect("json"),
@@ -559,7 +563,7 @@ async fn se_nao_conseguir_guardar_nao_fica_definida() {
 
     assert_eq!(
         cliente.definir(servidor.ligacao()).await,
-        Err(Falha::SemLigacao)
+        Err(Falha::LigacaoNaoGuardada)
     );
     assert_eq!(cliente.obter(), None);
     std::fs::remove_file(&pasta.0).expect("limpeza");
