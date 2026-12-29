@@ -1,0 +1,121 @@
+package mz.gestpro.api;
+
+import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
+import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
+import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.List;
+import mz.gestpro.contratos.DireitoAosModulos.Situacao;
+import mz.gestpro.contratos.IdentidadeDaInstalacao;
+import mz.gestpro.contratos.Modulo;
+import mz.gestpro.contratos.Operacao;
+import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.contratos.UtilizadoresActivos;
+import mz.gestpro.licenciamento.EstadoDoModulo;
+import mz.gestpro.licenciamento.InformacaoDaLicenca;
+import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
+import mz.gestpro.licenciamento.InformacaoDaLicenca.Motivo;
+import mz.gestpro.licenciamento.LicencaDaInstalacao;
+import mz.gestpro.licenciamento.ModulosDaInstalacao;
+import mz.gestpro.licenciamento.RelogioDaInstalacao;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1")
+class OperacoesDeLicenciamento {
+    record EstadoDeUmModulo(Modulo codigo, String nome, EstadoDoModulo estado, boolean licenciado, List<Modulo> dependeDe) {}
+
+    record PedidoDeLicenca(int versao, String id, String chavePublica) {}
+
+    record FicheiroAssinado(@NotNull(message = "É obrigatório.") @Size(max = 20_000, message = "É demasiado grande.") String ficheiro) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Licenca(Situacao situacao, boolean relogioRecuado, boolean excedida, Motivo motivo, Integer revisao, String cliente,
+        Instant validaAte, Instant toleranciaAte, Integer diasRestantes, Limites limites) {}
+
+    private final LicencaDaInstalacao licenca;
+    private final ModulosDaInstalacao modulos;
+    private final RelogioDaInstalacao relogio;
+    private final IdentidadeDaInstalacao instalacao;
+    private final UtilizadoresActivos activos;
+
+    OperacoesDeLicenciamento(LicencaDaInstalacao licenca, ModulosDaInstalacao modulos, RelogioDaInstalacao relogio,
+            IdentidadeDaInstalacao instalacao, UtilizadoresActivos activos) {
+        this.licenca = licenca;
+        this.modulos = modulos;
+        this.relogio = relogio;
+        this.instalacao = instalacao;
+        this.activos = activos;
+    }
+
+    @GetMapping("/modulos")
+    @Operacao(classe = CONSULTA)
+    List<EstadoDeUmModulo> listarModulos() {
+        return modulos.listar().stream()
+            .map(m -> new EstadoDeUmModulo(m.codigo(), m.codigo().nome(), m.estado(), m.licenciado(), m.codigo().dependeDe())).toList();
+    }
+
+    @PutMapping("/modulos/{codigo}/ligacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operacao(classe = ESCRITA, permissao = "core_tenancy:modulos:configurar")
+    void ligarModulo(@PathVariable Modulo codigo) {
+        modulos.ligar(codigo);
+    }
+
+    @DeleteMapping("/modulos/{codigo}/ligacao")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operacao(classe = ESCRITA, permissao = "core_tenancy:modulos:configurar")
+    void desligarModulo(@RequestAttribute(PontoUnico.UTILIZADOR) UtilizadorAutenticado autor, @PathVariable Modulo codigo) {
+        modulos.desligar(codigo, autor.id());
+    }
+
+    @GetMapping("/instalacao")
+    @Operacao(classe = CONSULTA, permissao = "core_tenancy:ver")
+    PedidoDeLicenca consultarInstalacao() {
+        return new PedidoDeLicenca(1, instalacao.id(), Base64.getEncoder().encodeToString(instalacao.chavePublica()));
+    }
+
+    @GetMapping("/licenca")
+    @Operacao(classe = CONSULTA)
+    Licenca consultarLicenca() {
+        return paraFora(licenca.consultar());
+    }
+
+    @PutMapping("/licenca")
+    @Operacao(classe = MANUTENCAO, permissao = "core_tenancy:configurar")
+    Licenca importarLicenca(@Valid @RequestBody FicheiroAssinado p) {
+        return paraFora(licenca.importar(p.ficheiro()));
+    }
+
+    @PutMapping("/licenca/desbloqueio")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operacao(classe = MANUTENCAO, permissao = "core_tenancy:configurar")
+    void importarDesbloqueio(@Valid @RequestBody FicheiroAssinado p) {
+        relogio.desbloquear(p.ficheiro());
+    }
+
+    private Licenca paraFora(InformacaoDaLicenca i) {
+        var dias = i.diasRestantes().isPresent() ? i.diasRestantes().getAsInt() : null;
+        if (i.licenca().isEmpty())
+            return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null);
+        var l = i.licenca().get();
+        var limite = l.limites().utilizadores();
+        var excedida = i.situacao() != Situacao.LEITURA && limite != null && activos.contar() > limite;
+        return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites());
+    }
+}
