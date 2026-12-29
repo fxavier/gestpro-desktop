@@ -1,0 +1,73 @@
+# GestPro Desktop
+
+A edição do GestPro que corre num servidor do próprio cliente, com ou sem internet. Os termos de negócio que não estão aqui mantêm o sentido do glossário do `gespro-frontend`.
+
+## Instalação e postos
+
+**Instalação**:
+Um servidor GestPro de uma só empresa, com um só NUIT. Um cliente com duas empresas tem duas Instalações.
+_Evitar_: Tenant, instância
+
+**Posto**:
+Um computador emparelhado com a Instalação. A Licença limita quantos podem estar activos.
+_Evitar_: Terminal, cliente, máquina
+
+**Terminal POS**:
+Um ponto de venda, com as suas próprias sessões de caixa. Mantém o histórico quando se troca o Posto onde funciona.
+_Evitar_: Posto, caixa
+
+**Emparelhamento**:
+O acto de juntar um Posto à Instalação, autorizado por um administrador com um código de uso único.
+_Evitar_: Registo, activação
+
+## Licenciamento
+
+**Licença**:
+O direito, assinado por nós e com data de fim, de uma Instalação usar uma lista exacta de Módulos dentro de certos limites. Há uma só activa por Instalação.
+_Evitar_: Assinatura, subscrição, plano
+
+**Revisão**:
+A versão numerada de uma Licença. Uma Revisão superior substitui por inteiro a anterior.
+
+**Licenciador**:
+A ferramenta interna com que emitimos Licenças. O cliente nunca a recebe.
+
+**Tolerância**:
+Os 15 dias depois do fim da Licença em que tudo continua activo.
+_Evitar_: Período provisório, carência
+
+**Período provisório**:
+Os 7 dias em que uma Instalação reposta noutro servidor pode operar com a Licença anterior, uma vez por Revisão.
+_Evitar_: Tolerância
+
+**Leitura**:
+O estado da Instalação inteira sem Licença válida, passada a Tolerância. Consulta-se, exporta-se e fecha-se o que ficou a meio; não se inicia nem se emite nada.
+_Evitar_: Bloqueado, suspenso, expirado
+
+**Módulo em Leitura**:
+Um só Módulo já usado que perdeu o direito ou uma dependência, enquanto o resto da Instalação continua a gravar.
+_Evitar_: Leitura (sem qualificar)
+
+**Excedido**:
+Uma Instalação com mais do que a Licença permite, por exemplo depois de renovar com limites mais baixos. Continua a usar o que tem e não pode acrescentar mais.
+
+## Documentos fiscais e cópias
+
+**Série de contingência**:
+A série onde se registam as facturas passadas em papel durante uma paragem, com o número e a data originais.
+_Evitar_: Série manual
+
+**Registo externo de séries**:
+A prova, guardada fora da base de dados, do último número emitido em cada série. Só ela permite continuar uma série depois de um restauro.
+
+**Código de recuperação**:
+O código impresso, entregue ao cliente na instalação, que abre as cópias de segurança e repõe o acesso do administrador.
+_Evitar_: Palavra-passe mestra
+
+**Segunda via**:
+Qualquer impressão de um documento fiscal depois da primeira bem-sucedida, marcada como «2.ª via».
+_Evitar_: Cópia, duplicado
+
+**Pacote de taxas**:
+O conjunto de taxas legais (IVA, IRPS, INSS) com datas de vigência, assinado por nós. O cliente instala-o, mas não o altera.
+_Evitar_: Tabela fiscal, actualização
