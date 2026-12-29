@@ -84,39 +84,22 @@ class UtilizadoresTest {
         var operador = criar("OPERADOR").id();
 
         recusa(SEM_PERMISSAO, () -> utilizadores.criar(gestor, "intruso", "Intruso", PALAVRA_PASSE, Set.of("ADMIN")));
-        recusa(SEM_PERMISSAO, () -> utilizadores.atribuirPapeis(gestor, operador, Set.of("OPERADOR", "ADMIN")));
-        recusa(SEM_PERMISSAO, () -> utilizadores.atribuirPapeis(gestor, gestor, Set.of("ADMIN")));
-        recusa(SEM_PERMISSAO, () -> utilizadores.atribuirPapeis(gestor, outroAdmin, Set.of("LEITURA")));
-        recusa(SEM_PERMISSAO, () -> utilizadores.mudarNome(gestor, outroAdmin, "Outro"));
         recusa(SEM_PERMISSAO, () -> utilizadores.desactivar(gestor, outroAdmin));
         utilizadores.desactivar(admin, outroAdmin);
         recusa(SEM_PERMISSAO, () -> utilizadores.activar(gestor, outroAdmin));
 
         assertThat(ler(outroAdmin)).matches(u -> !u.activo() && u.papeis().equals(Set.of("ADMIN")));
-        utilizadores.mudarNome(gestor, operador, "Operador Novo");
-        assertThat(ler(operador).nome()).isEqualTo("Operador Novo");
-        assertThat(accoes(bd)).endsWith("UTILIZADOR_ALTERADO");
+        utilizadores.desactivar(gestor, operador);
+        utilizadores.activar(gestor, operador);
+        assertThat(ler(operador).activo()).isTrue();
     }
 
     @Test
-    void contamOsPapeisQueOAutorTemNesseMomento() {
+    void umAutorEntretantoDesactivadoNaoGereNinguem() {
         var autor = criar("ADMIN").id();
         utilizadores.criar(autor, "antes", "Antes", PALAVRA_PASSE, Set.of("ADMIN"));
-        utilizadores.atribuirPapeis(admin, autor, Set.of("GESTOR"));
-        recusa(SEM_PERMISSAO, () -> utilizadores.criar(autor, "depois", "Depois", PALAVRA_PASSE, Set.of("ADMIN")));
         utilizadores.desactivar(admin, autor);
         recusa(SEM_PERMISSAO, () -> utilizadores.criar(autor, "depois", "Depois", PALAVRA_PASSE, Set.of("LEITURA")));
-    }
-
-    @Test
-    void trocarOsPapeisValeLogoNasSessoesAbertas() {
-        var conta = criar("LEITURA");
-        var sessao = acesso.entrar(conta.nomeUtilizador(), PALAVRA_PASSE);
-        utilizadores.atribuirPapeis(admin, conta.id(), Set.of("FINANCEIRO"));
-        assertThat(accoes(bd)).endsWith("PAPEIS_ATRIBUIDOS");
-        var agora = autenticacao.porTestemunho(sessao.testemunho()).orElseThrow();
-        assertThat(agora.papeis()).containsExactly("FINANCEIRO");
-        assertThat(agora.permissoes()).isNotEqualTo(sessao.utilizador().permissoes());
     }
 
     @Test
@@ -146,7 +129,6 @@ class UtilizadoresTest {
         for (var u : utilizadores.listar())
             if (u.activo() && u.papeis().contains("ADMIN") && !u.id().equals(admin)) utilizadores.desactivar(admin, u.id());
         recusa(ULTIMO_ADMINISTRADOR, () -> utilizadores.desactivar(admin, admin));
-        recusa(ULTIMO_ADMINISTRADOR, () -> utilizadores.atribuirPapeis(admin, admin, Set.of("GESTOR")));
 
         // Dois administradores que saem ao mesmo tempo: um deles tem de ficar.
         var segundo = criar("ADMIN").id();

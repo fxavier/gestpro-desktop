@@ -6,6 +6,7 @@ import static mz.gestpro.identidade.ApoioDeIdentidade.PALAVRA_PASSE;
 import static mz.gestpro.identidade.ApoioDeIdentidade.accoes;
 import static mz.gestpro.identidade.ApoioDeIdentidade.aoMesmoTempo;
 import static mz.gestpro.identidade.ApoioDeIdentidade.recusa;
+import static mz.gestprobd.Tables.FALHA_ENTRADA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.Duration;
@@ -13,19 +14,25 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.LongStream;
 import mz.gestpro.identidade.ApoioDeIdentidade.Instalacao;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Lazy;
 
 @TesteDeIdentidade
 class BloqueioTest {
     private static final int LIMITE = 10;
 
+    @Autowired ApplicationContext contexto;
     @Autowired Acesso acesso;
+    @Autowired PalavrasPasse palavrasPasse;
     @Autowired Utilizadores utilizadores;
     @Autowired RelogioDeTeste relogio;
     @Autowired DSLContext bd;
@@ -85,6 +92,68 @@ class BloqueioTest {
         assertThat(Collections.frequency(resultados, "CREDENCIAIS_INVALIDAS")).isEqualTo(LIMITE);
         assertThat(Collections.frequency(resultados, "CONTA_BLOQUEADA")).isEqualTo(30 - LIMITE);
         assertThat(accoes(bd).stream().filter("CONTA_BLOQUEADA"::equals)).isNotEmpty();
+    }
+
+    /** Reiniciar ou inundar o servidor não pode separar as contas verdadeiras das outras. */
+    @Test
+    void depoisDeReiniciarContasENomesInexistentesRespondemOMesmo() {
+        criar("ulisses");
+        for (var nome : List.of("ulisses", "miragem", "Nome Inválido")) {
+            falhar(nome, LIMITE - 1);
+            var reiniciado = contexto.getAutowireCapableBeanFactory().createBean(Acesso.class);
+            recusa(CREDENCIAIS_INVALIDAS, () -> reiniciado.entrar(nome, "palavra-passe errada"));
+            recusa(CONTA_BLOQUEADA, () -> reiniciado.entrar(nome, "palavra-passe errada"));
+        }
+    }
+
+    @Test
+    void asFalhasEsquecemSeQuinzeMinutosDepoisDaUltima() {
+        criar("xenia");
+        for (var nome : List.of("xenia", "sombra")) {
+            falhar(nome, 1);
+            relogio.avancar(Duration.ofMinutes(10));
+            falhar(nome, LIMITE - 2);
+            relogio.avancar(Duration.ofMinutes(15));
+            falhar(nome, LIMITE - 1);
+            relogio.avancar(Duration.ofMinutes(15).minusSeconds(1));
+            falhar(nome, 1);
+            recusa(CONTA_BLOQUEADA, () -> acesso.entrar(nome, PALAVRA_PASSE));
+        }
+    }
+
+    @Test
+    void asFalhasEsquecidasApagamSeEONomeEscritoNaoSeGuarda() {
+        for (var i = 0; i < 5; i++) falhar("passageiro" + i, 1);
+        relogio.avancar(Duration.ofMinutes(15));
+        falhar("ultimo", 1);
+        assertThat(bd.fetchCount(FALHA_ENTRADA)).isEqualTo(1);
+        assertThat(bd.fetchValue(FALHA_ENTRADA.NOME_SHA256)).hasSize(32);
+    }
+
+    /** Com os lugares do Argon2id todos ocupados recusa-se depressa, sem gastar tentativas de ninguém. */
+    @Test
+    void semLugarParaCompararRecusaSemContarATentativa() throws Exception {
+        criar("zulmira");
+        var fim = new CountDownLatch(1);
+        var ocupados = new CountDownLatch(4);
+        try (var executor = Executors.newFixedThreadPool(4)) {
+            try {
+                for (var i = 0; i < 4; i++) executor.submit(() -> palavrasPasse.comLugar(() -> {
+                    ocupados.countDown();
+                    try {
+                        return fim.await(60, TimeUnit.SECONDS);
+                    } catch (InterruptedException e) {
+                        throw new IllegalStateException(e);
+                    }
+                }));
+                assertThat(ocupados.await(10, TimeUnit.SECONDS)).isTrue();
+                assertThat(aoMesmoTempo(LIMITE, () -> acesso.entrar("zulmira", PALAVRA_PASSE))).containsOnly("ERRO_INTERNO");
+            } finally {
+                fim.countDown();
+            }
+        }
+        falhar("zulmira", LIMITE - 1);
+        acesso.entrar("zulmira", PALAVRA_PASSE);
     }
 
     /** Se só as contas verdadeiras bloqueassem, bastava insistir num nome para saber se existe. */

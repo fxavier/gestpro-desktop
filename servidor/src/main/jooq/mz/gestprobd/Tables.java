@@ -6,6 +6,7 @@ package mz.gestprobd;
 
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.DesbloqueioAplicado;
+import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.Papel;
@@ -33,6 +34,11 @@ public class Tables {
      * The table <code>desbloqueio_aplicado</code>.
      */
     public static final DesbloqueioAplicado DESBLOQUEIO_APLICADO = DesbloqueioAplicado.DESBLOQUEIO_APLICADO;
+
+    /**
+     * The table <code>falha_entrada</code>.
+     */
+    public static final FalhaEntrada FALHA_ENTRADA = FalhaEntrada.FALHA_ENTRADA;
 
     /**
      * The table <code>licenca_revisao</code>.
