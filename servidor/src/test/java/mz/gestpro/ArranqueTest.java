@@ -3,10 +3,6 @@ package mz.gestpro;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse.BodyHandlers;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -15,6 +11,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 @TesteDoServidor
 class ArranqueTest {
     @LocalServerPort int porto;
+    @org.springframework.beans.factory.annotation.Value("${gestpro.dados}") String dados;
     @Autowired Flyway flyway;
     @Autowired org.jooq.DSLContext bd;
 
@@ -44,8 +41,6 @@ class ArranqueTest {
     }
 
     private java.net.http.HttpResponse<String> pedir(String caminho) throws Exception {
-        try (var cliente = HttpClient.newHttpClient()) {
-            return cliente.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porto + caminho)).build(), BodyHandlers.ofString());
-        }
+        return mz.gestpro.arranque.ClienteFixado.pedir(dados, porto, caminho);
     }
 }

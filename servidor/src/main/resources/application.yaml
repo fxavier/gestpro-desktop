@@ -12,3 +12,4 @@ spring:
   mvc.formcontent.filter.enabled: false
   web.resources.add-mappings: false
 server.port: ${GESTPRO_PORTO:8443}
+gestpro.dados: ${GESTPRO_DADOS}

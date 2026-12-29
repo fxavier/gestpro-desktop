@@ -1,11 +1,15 @@
 package mz.gestpro;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.UUID;
 import org.springframework.context.ApplicationContextInitializer;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.MapPropertySource;
+import org.springframework.util.FileSystemUtils;
 
 /**
  * Cria uma base de dados vazia por contexto de teste no PostgreSQL indicado pelas variáveis
@@ -19,7 +23,18 @@ public class BaseDadosTeste implements ApplicationContextInitializer<Configurabl
         executar("CREATE DATABASE " + nome);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> executar("DROP DATABASE IF EXISTS " + nome + " WITH (FORCE)")));
         contexto.getEnvironment().getPropertySources().addFirst(
-            new MapPropertySource("base-dados-teste", java.util.Map.of("spring.datasource.url", url(nome))));
+            new MapPropertySource("base-dados-teste", java.util.Map.of("spring.datasource.url", url(nome), "gestpro.dados", pastaDeDados())));
+    }
+
+    /** Uma pasta de dados por contexto, que o servidor cria e que se apaga no fim. */
+    private static String pastaDeDados() {
+        try {
+            var temporaria = Files.createTempDirectory("gestpro-teste");
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> FileSystemUtils.deleteRecursively(temporaria.toFile())));
+            return temporaria.resolve("dados").toString();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     public static String url(String base) {
