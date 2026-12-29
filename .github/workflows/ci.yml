@@ -55,6 +55,9 @@ jobs:
         run: |
           ./gradlew gerarJooq --console=plain
           git add -A . && git diff --cached --exit-code
+      - name: Serviço do sistema (instalar, arrancar, responder, parar, remover)
+        working-directory: servidor
+        run: servico/provar.sh
 
   cliente:
     name: Cliente · ${{ matrix.alvo }}
