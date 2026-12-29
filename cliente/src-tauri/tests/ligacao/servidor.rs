@@ -1,6 +1,7 @@
 //! Servidor TLS verdadeiro em 127.0.0.1, com chaves criadas em cada teste.
 
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use gestpro_cliente::ligacao::Ligacao;
@@ -22,8 +23,13 @@ fn criptografia() -> Arc<rustls::crypto::CryptoProvider> {
 
 #[derive(Clone)]
 pub enum Comportamento {
+    // A tudo menos a /saude, que responde sempre.
     /// Devolve estes bytes, tal e qual, e fecha.
     Responde(Vec<u8>),
+    /// Devolve os cabeçalhos e nunca pára de enviar o corpo.
+    SemFim,
+    /// Recebe o pedido e nunca responde.
+    Cala,
 }
 
 pub struct ServidorDeTeste {
@@ -31,6 +37,7 @@ pub struct ServidorDeTeste {
     chave: KeyPair,
     apresenta: Arc<Apresenta>,
     recebido: Arc<Mutex<Vec<u8>>>,
+    ligacoes: Arc<AtomicUsize>,
 }
 
 #[derive(Debug)]
@@ -83,8 +90,11 @@ impl ServidorDeTeste {
         let recebido = Arc::new(Mutex::new(Vec::new()));
         let aceitador = TlsAcceptor::from(Arc::new(configuracao));
         let registo = recebido.clone();
+        let ligacoes = Arc::new(AtomicUsize::new(0));
+        let contador = ligacoes.clone();
         tokio::spawn(async move {
             while let Ok((tcp, _)) = escuta.accept().await {
+                contador.fetch_add(1, Ordering::SeqCst);
                 let (aceitador, registo, comportamento) =
                     (aceitador.clone(), registo.clone(), comportamento.clone());
                 tokio::spawn(async move {
@@ -105,11 +115,21 @@ impl ServidorDeTeste {
                             _ => return,
                         }
                     }
+                    let comportamento = if pedido.starts_with(b"GET /api/v1/saude ") {
+                        json("200 OK", "{}")
+                    } else {
+                        comportamento
+                    };
                     match comportamento {
                         Comportamento::Responde(bytes) => {
                             let _ = tls.write_all(&bytes).await;
                             let _ = tls.shutdown().await;
                         }
+                        Comportamento::SemFim => {
+                            let _ = tls.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await;
+                            while tls.write_all(&[b' '; 1024]).await.is_ok() {}
+                        }
+                        Comportamento::Cala => std::future::pending().await,
                     }
                 });
             }
@@ -119,6 +139,7 @@ impl ServidorDeTeste {
             chave,
             apresenta,
             recebido,
+            ligacoes,
         }
     }
 
@@ -140,6 +161,11 @@ impl ServidorDeTeste {
             .0
             .lock()
             .unwrap_or_else(PoisonError::into_inner) = certificado(do_certificado, que_assina);
+    }
+
+    /// Quantas ligações TCP recebeu.
+    pub fn ligacoes(&self) -> usize {
+        self.ligacoes.load(Ordering::SeqCst)
     }
 
     /// Tudo o que chegou já decifrado, de todas as ligações.

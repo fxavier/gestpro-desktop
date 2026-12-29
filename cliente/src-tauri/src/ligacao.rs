@@ -6,6 +6,7 @@ use std::path::Path;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use reqwest::redirect::Policy;
 use reqwest::{Client, Method};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -67,6 +68,7 @@ impl Limites {
 struct Activa {
     ligacao: Ligacao,
     http: Client,
+    limite_da_resposta: usize,
 }
 
 pub struct Servidor {
@@ -117,7 +119,11 @@ impl Activa {
             ler_impressao(&ligacao.impressao_digital).ok_or(Falha::LigacaoInvalida)?;
         let http = Client::builder()
             .tls_backend_preconfigured(configurar_tls(impressao))
+            .https_only(true)
+            .no_proxy()
+            .redirect(Policy::none())
             .connect_timeout(limites.ligar)
+            .timeout(limites.pedido)
             .build()
             .expect("configuração HTTP fixa");
         Ok(Self {
@@ -126,6 +132,7 @@ impl Activa {
                 impressao_digital,
             },
             http,
+            limite_da_resposta: limites.resposta,
         })
     }
 
@@ -146,9 +153,20 @@ impl Activa {
         if let Some(corpo) = pedido.corpo {
             http = http.json(&corpo);
         }
-        let resposta = http.send().await.map_err(classificar)?;
+        let mut resposta = http.send().await.map_err(classificar)?;
         let estado = resposta.status().as_u16();
-        let corpo = resposta.json().await.map_err(|_| Falha::RespostaInvalida)?;
+        let mut bytes = Vec::new();
+        while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
+            if bytes.len() + bloco.len() > self.limite_da_resposta {
+                return Err(Falha::RespostaInvalida);
+            }
+            bytes.extend_from_slice(&bloco);
+        }
+        let corpo = if bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&bytes).map_err(|_| Falha::RespostaInvalida)?
+        };
         Ok(Resposta { estado, corpo })
     }
 }

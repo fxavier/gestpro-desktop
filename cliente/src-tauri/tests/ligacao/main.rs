@@ -2,15 +2,16 @@ mod servidor;
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gestpro_cliente::ligacao::{Falha, Ligacao, Limites, Pedido, Servidor};
 use serde_json::{Value, json};
-use servidor::{ServidorDeTeste, impressao, json as resposta, nova_chave};
+use servidor::{Comportamento, ServidorDeTeste, impressao, json as resposta, nova_chave};
 
+/// Folgados, para uma máquina lenta não falhar os testes; os do tempo encurtam-nos.
 const LIMITES: Limites = Limites {
-    ligar: Duration::from_millis(500),
-    pedido: Duration::from_millis(1000),
+    ligar: Duration::from_secs(5),
+    pedido: Duration::from_secs(10),
     resposta: 2000,
 };
 
@@ -284,5 +285,186 @@ async fn deixa_passar_os_caminhos_e_metodos_da_api() {
             .await;
         assert_eq!(resultado.err(), None, "{caminho}");
         assert!(servidor.recebido().contains(linha), "{linha}");
+    }
+}
+
+/// O que o cliente devolve quando o servidor certo se comporta assim.
+async fn consultar(comportamento: Comportamento) -> Result<Value, Falha> {
+    consultar_com(LIMITES, comportamento).await
+}
+
+async fn consultar_com(limites: Limites, comportamento: Comportamento) -> Result<Value, Falha> {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(comportamento).await;
+    let cliente = Servidor::abrir(&pasta.0, limites);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    // Sem isto, perder um limite pendurava os testes em vez de os falhar.
+    let resposta = tokio::time::timeout(limites.pedido * 2, cliente.pedir(consulta()))
+        .await
+        .expect("o cliente tem de desistir sozinho")?;
+    Ok(serde_json::to_value(resposta).expect("json"))
+}
+
+fn em_bruto(resposta: &str) -> Comportamento {
+    Comportamento::Responde(resposta.as_bytes().to_vec())
+}
+
+#[tokio::test]
+async fn devolve_as_recusas_do_servidor_e_os_corpos_vazios() {
+    assert_eq!(
+        consultar(resposta(
+            "401 Unauthorized",
+            r#"{"codigo":"SESSAO_INVALIDA"}"#
+        ))
+        .await,
+        Ok(json!({ "estado": 401, "corpo": { "codigo": "SESSAO_INVALIDA" } }))
+    );
+    assert_eq!(
+        consultar(em_bruto("HTTP/1.1 204 No Content\r\n\r\n")).await,
+        Ok(json!({ "estado": 204, "corpo": null }))
+    );
+}
+
+#[tokio::test]
+async fn nao_segue_redireccionamentos() {
+    let destino = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let desvio = format!(
+        "HTTP/1.1 307 Temporary Redirect\r\nLocation: https://{}/api/v1/sessao\r\nContent-Length: 0\r\n\r\n",
+        destino.morada
+    );
+
+    assert_eq!(
+        consultar(em_bruto(&desvio)).await,
+        Ok(json!({ "estado": 307, "corpo": null }))
+    );
+    assert_eq!(destino.ligacoes(), 0);
+}
+
+#[tokio::test]
+async fn recusa_corpos_que_nao_sao_json() {
+    for corpo in ["<html></html>", "{", "{} {}", "\u{0}"] {
+        assert_eq!(
+            consultar(resposta("200 OK", corpo)).await,
+            Err(Falha::RespostaInvalida),
+            "{corpo}"
+        );
+    }
+}
+
+#[tokio::test]
+async fn aceita_ate_ao_limite_e_recusa_um_byte_a_mais() {
+    let no_limite = format!("\"{}\"", "a".repeat(LIMITES.resposta - 2));
+    let acima = format!("\"{}\"", "a".repeat(LIMITES.resposta - 1));
+
+    assert!(consultar(resposta("200 OK", &no_limite)).await.is_ok());
+    assert_eq!(
+        consultar(resposta("200 OK", &acima)).await,
+        Err(Falha::RespostaInvalida)
+    );
+}
+
+#[tokio::test]
+async fn deixa_de_ler_uma_resposta_sem_fim() {
+    let inicio = Instant::now();
+    assert_eq!(
+        consultar(Comportamento::SemFim).await,
+        Err(Falha::RespostaInvalida)
+    );
+    assert!(inicio.elapsed() < LIMITES.pedido, "parou pelo tamanho");
+}
+
+#[tokio::test]
+async fn desiste_de_um_servidor_que_nao_responde() {
+    let limites = Limites {
+        pedido: Duration::from_secs(1),
+        ..LIMITES
+    };
+    for comportamento in [
+        Comportamento::Cala,
+        // O corpo fica a meio.
+        em_bruto("HTTP/1.1 200 OK\r\nContent-Length: 10\r\n\r\n{}"),
+    ] {
+        assert_eq!(
+            consultar_com(limites, comportamento).await,
+            Err(Falha::ServidorInacessivel)
+        );
+    }
+}
+
+#[tokio::test]
+async fn servidor_em_baixo_ou_que_nao_fala_tls() {
+    let pasta = Pasta::nova();
+    let cliente = Servidor::abrir(
+        &pasta.0,
+        Limites {
+            ligar: Duration::from_millis(500),
+            ..LIMITES
+        },
+    );
+    let porto = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("porto");
+    let ligacao = Ligacao {
+        endereco: format!("https://{}", porto.local_addr().expect("morada")),
+        impressao_digital: "a".repeat(64),
+    };
+
+    // Aceita a ligação TCP e nunca responde ao TLS.
+    let inicio = Instant::now();
+    assert_eq!(
+        cliente.definir(ligacao.clone()).await,
+        Err(Falha::ServidorInacessivel)
+    );
+    assert!(inicio.elapsed() < LIMITES.pedido, "conta o limite de ligar");
+
+    drop(porto);
+    assert_eq!(
+        cliente.definir(ligacao).await,
+        Err(Falha::ServidorInacessivel)
+    );
+}
+
+#[tokio::test]
+async fn nao_usa_o_proxy_do_sistema() {
+    let proxy = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("porto");
+    let morada = format!("http://{}", proxy.local_addr().expect("morada"));
+
+    // As variáveis só se podem mudar noutro processo: repete-se nele o primeiro teste.
+    let mut filho = tokio::process::Command::new(std::env::current_exe().expect("teste"))
+        .args(["--exact", "fala_com_o_servidor_do_certificado_fixado"])
+        .envs(["HTTPS_PROXY", "https_proxy", "ALL_PROXY", "all_proxy"].map(|v| (v, &morada)))
+        .env_remove("NO_PROXY")
+        .env_remove("no_proxy")
+        .kill_on_drop(true)
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("processo");
+
+    tokio::select! {
+        estado = filho.wait() => assert!(estado.expect("estado").success()),
+        _ = proxy.accept() => panic!("o pedido foi ao proxy"),
+    }
+}
+
+#[test]
+fn os_limites_e_as_falhas_sao_os_do_contrato() {
+    assert_eq!(Limites::CONTRATO.ligar, Duration::from_secs(5));
+    assert_eq!(Limites::CONTRATO.pedido, Duration::from_secs(30));
+    assert_eq!(Limites::CONTRATO.resposta, 10_000_000);
+    for (falha, codigo) in [
+        (Falha::SemLigacao, "SEM_LIGACAO"),
+        (Falha::LigacaoInvalida, "LIGACAO_INVALIDA"),
+        (Falha::ServidorInacessivel, "SERVIDOR_INACESSIVEL"),
+        (Falha::CertificadoInesperado, "CERTIFICADO_INESPERADO"),
+        (Falha::RespostaInvalida, "RESPOSTA_INVALIDA"),
+        (Falha::PedidoRecusado, "PEDIDO_RECUSADO"),
+    ] {
+        assert_eq!(
+            serde_json::to_value(falha).expect("json"),
+            json!({ "codigo": codigo })
+        );
     }
 }
