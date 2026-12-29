@@ -55,6 +55,10 @@ jobs:
         run: |
           ./gradlew gerarJooq --console=plain
           git add -A . && git diff --cached --exit-code
+      - name: Critérios contra o servidor verdadeiro
+        run: |
+          (cd servidor && ./gradlew prepararServidorDeProva --console=plain)
+          SO_API=1 node cliente/e2e/janela.mjs
       - name: Serviço do sistema (instalar, arrancar, responder, parar, remover)
         working-directory: servidor
         run: servico/provar.sh
@@ -95,3 +99,33 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
           cargo build --locked
+
+  ponta-a-ponta:
+    name: Ponta a ponta · Ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dependências do Tauri e da automação da janela
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with: { cache-provider: basic }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: cliente/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: cliente/pnpm-lock.yaml }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: cliente/src-tauri }
+      - name: PostgreSQL 18
+        run: .github/scripts/postgres.sh
+      - name: Compilar o servidor de prova e a janela
+        run: |
+          (cd servidor && ./gradlew prepararServidorDeProva --console=plain) & servidor=$!
+          (cd cliente && pnpm install --frozen-lockfile && pnpm tauri build --debug --no-bundle)
+          wait "$servidor"
+      - name: A janela verdadeira contra o servidor verdadeiro
+        run: xvfb-run -a node cliente/e2e/janela.mjs

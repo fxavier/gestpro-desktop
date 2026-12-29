@@ -1,0 +1,389 @@
+// Prova ponta a ponta: a janela Tauri verdadeira contra o servidor verdadeiro, por HTTPS, com PostgreSQL 18.
+// Só em Linux: usa o WebKitWebDriver (pacote webkit2gtk-driver). Precisa das variáveis GESTPRO_BD_* e, antes, de
+//   servidor/gradlew prepararServidorDeProva   e   pnpm tauri build --debug --no-bundle
+// Corre com: xvfb-run -a node e2e/janela.mjs   (SO_API=1 prova só o servidor, em qualquer sistema)
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import https from 'node:https';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import process from 'node:process';
+import { createInterface } from 'node:readline';
+import { setTimeout as esperar } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+
+const raiz = fileURLToPath(new URL('../..', import.meta.url));
+const pasta = mkdtempSync(path.join(tmpdir(), 'gestpro-prova-'));
+const DRIVER = 'http://127.0.0.1:4444';
+const DIA = 86_400;
+const PALAVRA_PASSE = 'palavra-passe boa';
+const soApi = process.env.SO_API === '1';
+const passo = (texto) => console.log(`✓ ${texto}`);
+
+// ---------------------------------------------------------------- servidor
+
+function arrancarServidor() {
+  const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';
+  const processo = spawn(java, [`@${path.join(raiz, 'servidor/build/servidor-de-prova.args')}`, pasta], {
+    cwd: path.join(raiz, 'servidor'),
+    stdio: ['ignore', 'pipe', 'inherit'],
+  });
+  const linhas = [];
+  const pronto = new Promise((resolver, rejeitar) => {
+    processo.once('error', rejeitar);
+    processo.once('exit', (codigo) => rejeitar(new Error(`O servidor terminou (${codigo}):\n${linhas.join('\n')}`)));
+    createInterface({ input: processo.stdout }).on('line', (linha) => {
+      linhas.push(linha);
+      if (linha.startsWith('PRONTO ')) resolver(JSON.parse(linha.slice(7)));
+    });
+  });
+  return { processo, pronto, linhas };
+}
+
+/** Um pedido directo à API, só ao servidor com a impressão digital esperada. */
+function pedir(metodo, caminho, { testemunho, corpo } = {}) {
+  return new Promise((resolver, rejeitar) => {
+    const texto = corpo === undefined ? undefined : JSON.stringify(corpo);
+    const pedido = https.request(
+      `${endereco}/api/v1${caminho}`,
+      {
+        method: metodo,
+        agent: false,
+        timeout: 30_000,
+        rejectUnauthorized: false, // confirma-se a impressão digital, antes de enviar seja o que for
+        headers: {
+          'Content-Type': 'application/json',
+          'Content-Length': Buffer.byteLength(texto ?? ''),
+          ...(testemunho && { Authorization: `Bearer ${testemunho}` }),
+        },
+      },
+      (resposta) => {
+        let recebido = '';
+        resposta.setEncoding('utf8').on('data', (parte) => (recebido += parte));
+        resposta.on('end', () =>
+          resolver({ estado: resposta.statusCode, corpo: recebido ? JSON.parse(recebido) : null }),
+        );
+      },
+    );
+    pedido.on('socket', (ligacao) =>
+      ligacao.once('secureConnect', () => {
+        const chave = ligacao.getPeerX509Certificate().publicKey.export({ type: 'spki', format: 'der' });
+        if (createHash('sha256').update(chave).digest('hex') !== impressao) pedido.destroy(new Error('Outro certificado'));
+        else pedido.end(texto);
+      }),
+    );
+    pedido.on('timeout', () => pedido.destroy(new Error(`Sem resposta: ${metodo} ${caminho}`)));
+    pedido.on('error', rejeitar);
+  });
+}
+
+async function sessaoDirecta() {
+  const { estado, corpo } = await pedir('POST', '/sessao', {
+    corpo: { nomeUtilizador: 'dona.ana', palavraPasse: PALAVRA_PASSE },
+  });
+  assert.equal(estado, 201);
+  return corpo.testemunho;
+}
+
+/** Confirma o que a API responde: null se aceitou, ou o código da recusa. */
+async function confirmar(testemunho, metodo, caminho, codigo) {
+  const { estado, corpo } = await pedir(metodo, caminho, { testemunho });
+  assert.equal(estado < 300 ? null : corpo?.codigo, codigo, `${metodo} ${caminho}`);
+}
+
+const adiantar = (segundos) => writeFileSync(path.join(pasta, 'adianto'), String(segundos));
+const ficheiro = (nome) => path.join(pasta, `${nome}.lic`);
+
+// ---------------------------------------------------------------- janela
+
+let sessao;
+
+async function webdriver(metodo, caminho, corpo) {
+  const resposta = await fetch(`${DRIVER}${caminho}`, { method: metodo, body: corpo && JSON.stringify(corpo) });
+  const { value } = await resposta.json();
+  if (!resposta.ok) throw new Error(`${metodo} ${caminho}: ${value.error} ${value.message}`);
+  return value;
+}
+const janela = (metodo, caminho, corpo) => webdriver(metodo, `/session/${sessao}${caminho}`, corpo);
+const texto = () => janela('POST', '/execute/sync', { script: 'return document.body.innerText', args: [] });
+
+async function ate(descricao, tentativa) {
+  const prazo = Date.now() + 30_000;
+  let ultima;
+  while (Date.now() < prazo) {
+    try {
+      const valor = await tentativa();
+      if (valor) return valor;
+    } catch (erro) {
+      ultima = erro;
+    }
+    await esperar(150);
+  }
+  throw new Error(`Não aconteceu: ${descricao}${ultima ? ` (${ultima.message})` : ''}\n--- no ecrã ---\n${await texto()}`);
+}
+
+const ver = (esperado) => ate(`ver «${esperado}»`, async () => (await texto()).includes(esperado));
+
+/** O elemento visível: os ecrãs escondidos continuam montados. */
+const elemento = (xpath) =>
+  ate(`encontrar ${xpath}`, async () => {
+    for (const encontrado of await janela('POST', '/elements', { using: 'xpath', value: xpath })) {
+      const id = Object.values(encontrado)[0];
+      if (await janela('GET', `/element/${id}/displayed`)) return id;
+    }
+  });
+const clicar = async (xpath) => janela('POST', `/element/${await elemento(xpath)}/click`, {});
+const botao = (nome) => clicar(`//button[normalize-space()="${nome}" and not(@disabled)]`);
+const ligacao = (nome) => clicar(`//nav//a[normalize-space()="${nome}"]`);
+
+async function preencher(campos) {
+  for (const [rotulo, valor] of Object.entries(campos)) {
+    const id = await elemento(`//input[@id=//label[normalize-space()="${rotulo}"]/@for]`);
+    await janela('POST', `/element/${id}/clear`, {});
+    await janela('POST', `/element/${id}/value`, { text: valor });
+  }
+}
+
+async function abrirJanela() {
+  const binary = path.join(raiz, 'cliente/src-tauri/target/debug/gestpro-cliente');
+  const criada = await quandoEscutar(() =>
+    webdriver('POST', '/session', {
+      capabilities: { alwaysMatch: { 'webkitgtk:browserOptions': { binary, args: [] } } },
+    }),
+  );
+  sessao = criada.sessionId;
+}
+
+/** O driver leva um momento a escutar. */
+async function quandoEscutar(tentativa) {
+  for (let i = 0; ; i++) {
+    try {
+      return await tentativa();
+    } catch (erro) {
+      if (i === 40 || erro.cause?.code !== 'ECONNREFUSED') throw erro;
+      await esperar(250);
+    }
+  }
+}
+
+async function fecharJanela() {
+  await webdriver('DELETE', `/session/${sessao}`);
+  sessao = undefined;
+}
+
+async function entrar() {
+  await preencher({ 'Nome de utilizador': 'dona.ana', 'Palavra-passe': PALAVRA_PASSE });
+  await botao('Entrar');
+}
+
+async function importar(nome, esperado) {
+  await ligacao('Licença');
+  const campo = await elemento('//label[contains(.,"Importar Licença")]/input[not(@disabled)]');
+  await janela('POST', `/element/${campo}/value`, { text: ficheiro(nome) });
+  await ver(esperado);
+}
+
+const menu = () =>
+  janela('POST', '/execute/sync', {
+    script: `return [...document.querySelectorAll('nav[aria-label="Módulos"] li')].map((li) => li.textContent)`,
+    args: [],
+  });
+const verMenu = (esperado) =>
+  ate(`menu ${esperado.join(', ')}`, async () => JSON.stringify(await menu()) === JSON.stringify(esperado));
+
+// ---------------------------------------------------------------- a prova
+
+let endereco;
+let impressao;
+const servidor = arrancarServidor();
+let driver;
+let falhou = false;
+try {
+  const { porto, dados } = await servidor.pronto;
+  endereco = `https://127.0.0.1:${porto}`;
+  impressao = readFileSync(path.join(dados, 'impressao-digital.txt'), 'utf8').trim();
+  const codigoArranque = readFileSync(path.join(dados, 'arranque/codigo-administrador.txt'), 'utf8').trim();
+  assert.equal((await pedir('GET', '/saude')).corpo.baseDados, 'OK');
+  passo('O servidor responde por HTTPS com a impressão digital da pasta de dados');
+
+  if (soApi) {
+    const corpo = { codigoArranque, nomeUtilizador: 'dona.ana', nome: 'Ana', palavraPasse: PALAVRA_PASSE };
+    assert.equal((await pedir('POST', '/arranque/administrador', { corpo })).estado, 201);
+  } else {
+    driver = spawn('WebKitWebDriver', ['--port=4444', '--host=127.0.0.1'], {
+      stdio: 'inherit',
+      env: { ...process.env, TAURI_WEBVIEW_AUTOMATION: 'true', XDG_CONFIG_HOME: pasta, XDG_DATA_HOME: pasta },
+    });
+    await abrirJanela();
+    await ver('Ligar ao servidor');
+    await preencher({ 'Endereço do servidor': endereco, 'Impressão digital do certificado': '0'.repeat(64) });
+    await botao('Ligar');
+    await ver('O certificado apresentado não é o desta Instalação.');
+    passo('Critério 10: a janela recusa um certificado que não é o fixado');
+
+    await preencher({ 'Impressão digital do certificado': impressao });
+    await botao('Ligar');
+    await ver('Criar o primeiro administrador');
+    await preencher({
+      'Código de arranque': codigoArranque,
+      'Nome de utilizador': 'dona.ana',
+      Nome: 'Ana',
+      'Palavra-passe': PALAVRA_PASSE,
+      'Repetir a palavra-passe': PALAVRA_PASSE,
+    });
+    await botao('Criar administrador');
+    await ver('Guarde o Código de recuperação');
+    await clicar('//label[contains(.,"Já guardei")]/input');
+    await botao('Continuar');
+    await preencher({ 'Nome de utilizador': 'dona.ana', 'Palavra-passe': 'não é esta' });
+    await botao('Entrar');
+    await ver('Nome de utilizador ou palavra-passe errados.');
+    await entrar();
+    await ver('Escolha um módulo no menu.');
+    passo('Critério 9: primeiro administrador criado e login local feito na janela');
+  }
+
+  let directa = await sessaoDirecta();
+  const importarNaApi = async (nome) => {
+    const { estado, corpo } = await pedir('PUT', '/licenca', {
+      testemunho: directa,
+      corpo: { ficheiro: readFileSync(ficheiro(nome), 'utf8') },
+    });
+    return estado === 200 ? null : corpo.codigo;
+  };
+  const aplicar = async (nome) =>
+    soApi ? assert.equal(await importarNaApi(nome), null) : importar(nome, 'Licença aplicada.');
+
+  const semLicenca = async () => {
+    await confirmar(directa, 'GET', '/teste/RH', null);
+    await confirmar(directa, 'POST', '/teste/RH', 'INSTALACAO_EM_LEITURA');
+    await confirmar(directa, 'POST', '/teste/emissao', 'INSTALACAO_EM_LEITURA');
+    if (soApi) return;
+    await ligacao('Início');
+    await ver('Instalação em Leitura.');
+    await ver('Ainda não há Licença.');
+  };
+  await semLicenca();
+  passo('Critério 5: sem licença só se consulta');
+
+  const conjuntos = [
+    ['revisao-1', ['Núcleo', 'Faturação', 'Recursos Humanos (só leitura)'], ['FATURACAO']],
+    [
+      'revisao-2',
+      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Recursos Humanos (só leitura)'],
+      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'VENDAS_POS'],
+    ],
+    ['revisao-3', ['Núcleo', 'Tesouraria', 'Recursos Humanos'], ['TESOURARIA', 'RH']],
+    [
+      'revisao-4',
+      ['Núcleo', 'Faturação', 'Inventário', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
+      ['FATURACAO', 'INVENTARIO', 'COMPRAS', 'PRODUCAO'],
+    ],
+  ];
+  const VENDIDOS =
+    'FATURACAO INVENTARIO ATIVOS CAIXA VENDAS_POS COMPRAS SERVICOS TESOURARIA RH PROJETOS PRODUCAO TRANSPORTE TICKETS ANALYTICS';
+  for (const [nome, visiveis, comDireito] of conjuntos) {
+    await aplicar(nome);
+    if (!soApi) await verMenu(visiveis);
+    for (const modulo of VENDIDOS.split(' ')) {
+      const recusa = comDireito.includes(modulo) ? null : modulo === 'RH' ? 'MODULO_EM_LEITURA' : 'MODULO_INDISPONIVEL';
+      await confirmar(directa, 'POST', `/teste/${modulo}`, recusa);
+    }
+  }
+  assert.equal(servidor.processo.exitCode, null);
+  passo('Critérios 3 e 6: quatro licenças, quatro conjuntos de módulos, o mesmo processo; a API recusa o resto');
+
+  const recusas = {
+    alterada: ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
+    'sem-assinatura': ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
+    'kid-desconhecido': ['CHAVE_DESCONHECIDA', 'O ficheiro não foi emitido para este produto'],
+    'outra-instalacao': ['OUTRA_INSTALACAO', 'O ficheiro pertence a outra Instalação.'],
+    'sem-validade': ['SEM_VALIDADE', 'A Licença do ficheiro não tem data de fim.'],
+    'revisao-1': ['REVISAO_INFERIOR', 'Já foi aplicada uma Revisão mais recente da Licença.'],
+  };
+  for (const [nome, [codigo, mensagem]] of Object.entries(recusas)) {
+    assert.equal(await importarNaApi(nome), codigo, nome);
+    if (!soApi) await importar(nome, mensagem);
+  }
+  await confirmar(directa, 'POST', '/teste/PRODUCAO', null);
+  passo('Critério 7: as seis licenças más são recusadas e a boa continua');
+
+  // As sessões acabam com o salto no tempo: entra-se de novo, como faria o utilizador.
+  const saltarPara = async (segundos) => {
+    adiantar(segundos);
+    directa = await sessaoDirecta();
+    if (soApi) return;
+    await ligacao('Início');
+    await ver('A sessão terminou. Entre novamente.');
+    await entrar();
+    await ver('Escolha um módulo no menu.');
+  };
+  await saltarPara(60 * DIA + 3600);
+  await confirmar(directa, 'POST', '/teste/FATURACAO', null);
+  await confirmar(directa, 'POST', '/teste/emissao', null);
+  if (!soApi) await ver('para a Instalação passar a Leitura.');
+  await saltarPara(75 * DIA + 3600);
+  await confirmar(directa, 'POST', '/teste/FATURACAO', 'INSTALACAO_EM_LEITURA');
+  await confirmar(directa, 'GET', '/teste/RH', null);
+  if (!soApi) await ver('A Licença terminou e a Tolerância passou.');
+  await aplicar('revisao-5');
+  await confirmar(directa, 'POST', '/teste/FATURACAO', null);
+  if (!soApi) await verMenu(conjuntos[3][1]);
+  assert.equal(servidor.processo.exitCode, null);
+  passo('Critério 4: Tolerância, Leitura e volta à escrita com a Revisão superior, sem reiniciar');
+
+  adiantar(75 * DIA);
+  await confirmar(directa, 'POST', '/teste/emissao', 'RELOGIO_RECUADO');
+  await confirmar(directa, 'GET', '/teste/FATURACAO', null);
+  if (!soApi) {
+    await ligacao('Início');
+    await ver('O relógio do servidor está atrasado');
+  }
+  adiantar(75 * DIA + 3600);
+  await confirmar(directa, 'POST', '/teste/emissao', null);
+  passo('Critério 8: com o relógio recuado a emissão pára e a leitura continua');
+
+  rmSync(path.join(dados, 'licenca/licenca.lic'));
+  await semLicenca();
+  await aplicar('revisao-5');
+  await confirmar(directa, 'POST', '/teste/FATURACAO', null);
+  passo('Critério 5: apagar o ficheiro da licença não desbloqueia nada');
+
+  if (!soApi) {
+    await fecharJanela();
+    await esperar(1000);
+    assert.equal((await pedir('GET', '/saude')).estado, 200);
+    await abrirJanela();
+    await ver('Repor o acesso do administrador');
+    passo('Critério 2: o servidor responde com a janela fechada, e a janela volta a ligar-se sozinha');
+  }
+
+  for (let i = 0; i < 10; i++) {
+    const corpo = { nomeUtilizador: 'dona.ana', palavraPasse: 'não é esta' };
+    assert.equal((await pedir('POST', '/sessao', { corpo })).corpo.codigo, 'CREDENCIAIS_INVALIDAS');
+  }
+  const certa = { nomeUtilizador: 'dona.ana', palavraPasse: PALAVRA_PASSE };
+  assert.equal((await pedir('POST', '/sessao', { corpo: certa })).corpo.codigo, 'CONTA_BLOQUEADA');
+  if (!soApi) {
+    await entrar();
+    await ver('Esta conta está bloqueada');
+  }
+  passo('Critério 9: ao fim de 10 falhas a conta bloqueia, mesmo com a palavra-passe certa');
+} catch (erro) {
+  falhou = true;
+  console.error(erro);
+  console.error(`--- fim dos registos do servidor ---\n${servidor.linhas.slice(-40).join('\n')}`);
+} finally {
+  if (sessao) await fecharJanela().catch(() => undefined);
+  driver?.kill();
+  servidor.processo.removeAllListeners('exit');
+  if (servidor.processo.exitCode === null) {
+    const terminou = new Promise((resolver) => servidor.processo.once('exit', resolver));
+    servidor.processo.kill();
+    await terminou;
+  }
+  rmSync(pasta, { recursive: true, force: true });
+}
+process.exitCode = falhou ? 1 : 0;

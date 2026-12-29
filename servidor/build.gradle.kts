@@ -64,3 +64,14 @@ tasks.test {
     useJUnitPlatform()
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed", "skipped") }
 }
+
+tasks.register("prepararServidorDeProva") {
+    description = "Compila o servidor de prova e escreve os argumentos de java para o arrancar (cliente/e2e/janela.mjs)."
+    val classes = sourceSets.test.get().runtimeClasspath
+    val argumentos = layout.buildDirectory.file("servidor-de-prova.args")
+    inputs.files(classes)
+    outputs.file(argumentos)
+    doLast {
+        argumentos.get().asFile.writeText("-cp \"${classes.asPath.replace("\\", "\\\\")}\"\nendpointsdeteste.ServidorDeProva\n")
+    }
+}
