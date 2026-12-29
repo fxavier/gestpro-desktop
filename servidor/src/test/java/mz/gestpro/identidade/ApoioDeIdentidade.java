@@ -52,7 +52,7 @@ class ApoioDeIdentidade {
     /** Preguiçoso: só depois de o servidor ficar pronto é que há código de arranque. */
     @Bean
     @Lazy
-    Instalacao instalacao(Acesso acesso, Ficheiros ficheiros) {
+    Instalacao instalacaoComAdministrador(Acesso acesso, Ficheiros ficheiros) {
         return new Instalacao(acesso, ficheiros);
     }
 
