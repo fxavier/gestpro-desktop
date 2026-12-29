@@ -90,16 +90,6 @@ public class Utilizador extends TableImpl<UtilizadorRecord> {
     public final TableField<UtilizadorRecord, Boolean> ACTIVO = createField(DSL.name("activo"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("true"), SQLDataType.BOOLEAN)), this, "");
 
     /**
-     * The column <code>utilizador.tentativas_falhadas</code>.
-     */
-    public final TableField<UtilizadorRecord, Integer> TENTATIVAS_FALHADAS = createField(DSL.name("tentativas_falhadas"), SQLDataType.INTEGER.nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.INTEGER)), this, "");
-
-    /**
-     * The column <code>utilizador.bloqueado_ate</code>.
-     */
-    public final TableField<UtilizadorRecord, Instant> BLOQUEADO_ATE = createField(DSL.name("bloqueado_ate"), SQLDataType.INSTANT, this, "");
-
-    /**
      * The column <code>utilizador.criado_em</code>.
      */
     public final TableField<UtilizadorRecord, Instant> CRIADO_EM = createField(DSL.name("criado_em"), SQLDataType.INSTANT.nullable(false), this, "");
@@ -243,8 +233,7 @@ public class Utilizador extends TableImpl<UtilizadorRecord> {
     public List<Check<UtilizadorRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("utilizador_nome_check"), "(((length(btrim(nome)) >= 1) AND (length(btrim(nome)) <= 120)))", true),
-            Internal.createCheck(this, DSL.name("utilizador_nome_utilizador_check"), "(((nome_utilizador = lower(nome_utilizador)) AND (nome_utilizador ~ '^[a-z0-9._-]{3,64}$'::text)))", true),
-            Internal.createCheck(this, DSL.name("utilizador_tentativas_falhadas_check"), "((tentativas_falhadas >= 0))", true)
+            Internal.createCheck(this, DSL.name("utilizador_nome_utilizador_check"), "(((nome_utilizador = lower(nome_utilizador)) AND (nome_utilizador ~ '^[a-z0-9._-]{3,64}$'::text)))", true)
         );
     }
 

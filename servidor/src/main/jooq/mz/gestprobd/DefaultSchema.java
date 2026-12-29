@@ -9,6 +9,7 @@ import java.util.List;
 
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.DesbloqueioAplicado;
+import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.Papel;
@@ -48,6 +49,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>desbloqueio_aplicado</code>.
      */
     public final DesbloqueioAplicado DESBLOQUEIO_APLICADO = DesbloqueioAplicado.DESBLOQUEIO_APLICADO;
+
+    /**
+     * The table <code>falha_entrada</code>.
+     */
+    public final FalhaEntrada FALHA_ENTRADA = FalhaEntrada.FALHA_ENTRADA;
 
     /**
      * The table <code>licenca_revisao</code>.
@@ -117,6 +123,7 @@ public class DefaultSchema extends SchemaImpl {
         return Arrays.asList(
             CodigoRecuperacao.CODIGO_RECUPERACAO,
             DesbloqueioAplicado.DESBLOQUEIO_APLICADO,
+            FalhaEntrada.FALHA_ENTRADA,
             LicencaRevisao.LICENCA_REVISAO,
             ModuloDesligado.MODULO_DESLIGADO,
             Papel.PAPEL,

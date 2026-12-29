@@ -4,7 +4,6 @@ import static mz.gestprobd.Tables.PAPEL;
 import static mz.gestprobd.Tables.UTILIZADOR;
 import static mz.gestprobd.Tables.UTILIZADOR_PAPEL;
 
-import java.time.Clock;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -25,18 +24,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class Utilizadores implements UtilizadoresActivos {
     private final DSLContext bd;
-    private final Clock relogio;
     private final Contas contas;
     private final Sessoes sessoes;
     private final PalavrasPasse palavrasPasse;
+    private final Falhas falhas;
     private final RegistoAcesso registo;
 
-    Utilizadores(DSLContext bd, Clock relogio, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, RegistoAcesso registo) {
+    Utilizadores(DSLContext bd, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, Falhas falhas, RegistoAcesso registo) {
         this.bd = bd;
-        this.relogio = relogio;
         this.contas = contas;
         this.sessoes = sessoes;
         this.palavrasPasse = palavrasPasse;
+        this.falhas = falhas;
         this.registo = registo;
     }
 
@@ -47,38 +46,20 @@ public class Utilizadores implements UtilizadoresActivos {
 
     public List<Utilizador> listar() {
         var papeis = bd.selectFrom(UTILIZADOR_PAPEL).fetchGroups(UTILIZADOR_PAPEL.UTILIZADOR, UTILIZADOR_PAPEL.PAPEL);
-        return bd.selectFrom(UTILIZADOR).orderBy(UTILIZADOR.NOME_UTILIZADOR)
-            .fetch(u -> paraFora(u, Set.copyOf(papeis.getOrDefault(u.getId(), List.of()))));
+        var contas = bd.selectFrom(UTILIZADOR).orderBy(UTILIZADOR.NOME_UTILIZADOR).fetch();
+        var bloqueados = falhas.bloqueados(contas.intoSet(UTILIZADOR.NOME_UTILIZADOR));
+        return contas.map(u -> paraFora(u, Set.copyOf(papeis.getOrDefault(u.getId(), List.of())), bloqueados));
     }
 
     public Utilizador criar(UUID autor, String nomeUtilizador, String nome, String palavraPasse, Set<String> papeis) {
         exigirPapeis(papeis);
+        // Antes da tranca, para não parar a gestão das contas durante o Argon2id.
+        var resumo = palavrasPasse.cifrar(palavraPasse);
         contas.trancar();
         exigirDominio(autor, contas.permissoesDosPapeis(papeis));
-        var id = contas.inserir(nomeUtilizador, nome, palavrasPasse.cifrar(palavraPasse), papeis);
+        var id = contas.inserir(nomeUtilizador, nome, resumo, papeis);
         registo.acrescentar(Accao.UTILIZADOR_CRIADO, id, autor);
-        return paraFora(ler(id), Set.copyOf(papeis));
-    }
-
-    public void mudarNome(UUID autor, UUID id, String nome) {
-        var novo = Contas.nomeValido(nome);
-        contas.trancar();
-        exigirDominio(autor, ler(id));
-        bd.update(UTILIZADOR).set(UTILIZADOR.NOME, novo).where(UTILIZADOR.ID.eq(id)).execute();
-        registo.acrescentar(Accao.UTILIZADOR_ALTERADO, id, autor);
-    }
-
-    /** Substitui os papéis todos. Vale logo nas sessões abertas, que os lêem da base em cada pedido. */
-    public void atribuirPapeis(UUID autor, UUID id, Set<String> papeis) {
-        exigirPapeis(papeis);
-        contas.trancar();
-        var alvo = ler(id);
-        exigirDominio(autor, contas.permissoesDosPapeis(papeis));
-        if (!papeis.contains(Contas.ADMIN)) exigirOutroAdministrador(alvo);
-        exigirDominio(autor, alvo);
-        bd.deleteFrom(UTILIZADOR_PAPEL).where(UTILIZADOR_PAPEL.UTILIZADOR.eq(id)).execute();
-        contas.darPapeis(id, papeis);
-        registo.acrescentar(Accao.PAPEIS_ATRIBUIDOS, id, autor);
+        return paraFora(ler(id), papeis, falhas.bloqueados(Set.of(nomeUtilizador)));
     }
 
     public void activar(UUID autor, UUID id) {
@@ -128,8 +109,7 @@ public class Utilizadores implements UtilizadoresActivos {
         if (!haOutro) throw new Recusa(CodigoErro.ULTIMO_ADMINISTRADOR);
     }
 
-    private Utilizador paraFora(UtilizadorRecord u, Set<String> papeis) {
-        var bloqueado = new Falhas(u.getTentativasFalhadas(), u.getBloqueadoAte()).bloqueiam(relogio.instant());
-        return new Utilizador(u.getId(), u.getNomeUtilizador(), u.getNome(), papeis, u.getActivo(), bloqueado);
+    private static Utilizador paraFora(UtilizadorRecord u, Set<String> papeis, Set<String> bloqueados) {
+        return new Utilizador(u.getId(), u.getNomeUtilizador(), u.getNome(), Set.copyOf(papeis), u.getActivo(), bloqueados.contains(u.getNomeUtilizador()));
     }
 }

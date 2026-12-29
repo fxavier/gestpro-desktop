@@ -1,7 +1,9 @@
 package mz.gestpro.identidade;
 
+import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
@@ -17,7 +19,8 @@ import org.springframework.stereotype.Component;
 class PalavrasPasse {
     private final Argon2PasswordEncoder argon2 = new Argon2PasswordEncoder(16, 32, 1, 19 * 1024, 2);
     /** Quem não tem sessão pode provocar resumos: 4 de cada vez são 76 MiB no máximo, e não a memória toda. */
-    private final Semaphore lugares = new Semaphore(4);
+    private final Semaphore lugares = new Semaphore(4, true);
+    private static final Duration ESPERA = Duration.ofSeconds(5);
     private final String deNinguem = argon2.encode(UUID.randomUUID().toString());
 
     static void exigirValida(String palavraPasse) {
@@ -32,12 +35,25 @@ class PalavrasPasse {
 
     /** Sem resumo com que comparar demora o mesmo e devolve falso. */
     boolean confere(String palavraPasse, String resumo) {
-        var igual = comLugar(() -> argon2.matches(palavraPasse, resumo == null ? deNinguem : resumo));
-        return igual && resumo != null;
+        return comLugar(() -> igual(palavraPasse, resumo));
     }
 
-    private <T> T comLugar(Supplier<T> conta) {
-        lugares.acquireUninterruptibly();
+    /** A comparação em si. Só dentro de {@link #comLugar}. */
+    boolean igual(String palavraPasse, String resumo) {
+        return argon2.matches(palavraPasse, resumo == null ? deNinguem : resumo) && resumo != null;
+    }
+
+    /**
+     * Espera pouco por um lugar, para uma enxurrada não prender os fios todos do servidor. A recusa é
+     * ERRO_INTERNO: é o único código do contrato que não acusa a palavra-passe nem a base de dados.
+     */
+    <T> T comLugar(Supplier<T> conta) {
+        try {
+            if (!lugares.tryAcquire(ESPERA.toMillis(), TimeUnit.MILLISECONDS)) throw new Recusa(CodigoErro.ERRO_INTERNO);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new Recusa(CodigoErro.ERRO_INTERNO);
+        }
         try {
             return conta.get();
         } finally {

@@ -4,6 +4,7 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Sessao;
 
@@ -23,6 +24,7 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index FALHA_ENTRADA_ULTIMA_EM = Internal.createIndex(DSL.name("falha_entrada_ultima_em"), FalhaEntrada.FALHA_ENTRADA, new OrderField[] { FalhaEntrada.FALHA_ENTRADA.ULTIMA_EM }, false);
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);
     public static final Index SESSAO_UTILIZADOR = Internal.createIndex(DSL.name("sessao_utilizador"), Sessao.SESSAO, new OrderField[] { Sessao.SESSAO.UTILIZADOR }, false);
 }

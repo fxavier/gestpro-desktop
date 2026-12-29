@@ -3,9 +3,6 @@ package mz.gestpro.identidade;
 import static mz.gestprobd.Tables.SESSAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
 
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,7 +37,7 @@ class Sessoes implements Autenticacao {
     @Transactional
     public Optional<UtilizadorAutenticado> porTestemunho(String testemunho) {
         if (testemunho == null) return Optional.empty();
-        var sha = sha256(testemunho);
+        var sha = Sha256.de(testemunho);
         var agora = relogio.instant();
         var sessao = bd.select(SESSAO.UTILIZADOR, SESSAO.ULTIMO_USO_EM)
             .from(SESSAO).join(UTILIZADOR).on(UTILIZADOR.ID.eq(SESSAO.UTILIZADOR))
@@ -62,7 +59,7 @@ class Sessoes implements Autenticacao {
         var expiraEm = agora.plus(DURACAO);
         bd.deleteFrom(SESSAO).where(SESSAO.EXPIRA_EM.le(agora)).execute();
         bd.insertInto(SESSAO)
-            .set(SESSAO.TESTEMUNHO_SHA256, sha256(testemunho))
+            .set(SESSAO.TESTEMUNHO_SHA256, Sha256.de(testemunho))
             .set(SESSAO.UTILIZADOR, utilizador)
             .set(SESSAO.CRIADA_EM, agora)
             .set(SESSAO.ULTIMO_USO_EM, agora)
@@ -73,23 +70,15 @@ class Sessoes implements Autenticacao {
 
     /** @return de quem era; vazio se já não existia */
     Optional<UUID> terminar(String testemunho) {
-        return bd.deleteFrom(SESSAO).where(SESSAO.TESTEMUNHO_SHA256.eq(sha256(testemunho)))
+        return bd.deleteFrom(SESSAO).where(SESSAO.TESTEMUNHO_SHA256.eq(Sha256.de(testemunho)))
             .returningResult(SESSAO.UTILIZADOR).fetchOptional(SESSAO.UTILIZADOR);
     }
 
     void terminarOutras(UUID utilizador, String testemunho) {
-        bd.deleteFrom(SESSAO).where(SESSAO.UTILIZADOR.eq(utilizador), SESSAO.TESTEMUNHO_SHA256.ne(sha256(testemunho))).execute();
+        bd.deleteFrom(SESSAO).where(SESSAO.UTILIZADOR.eq(utilizador), SESSAO.TESTEMUNHO_SHA256.ne(Sha256.de(testemunho))).execute();
     }
 
     void terminarTodas(UUID utilizador) {
         bd.deleteFrom(SESSAO).where(SESSAO.UTILIZADOR.eq(utilizador)).execute();
-    }
-
-    private static byte[] sha256(String testemunho) {
-        try {
-            return MessageDigest.getInstance("SHA-256").digest(testemunho.getBytes(StandardCharsets.UTF_8));
-        } catch (NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
-        }
     }
 }

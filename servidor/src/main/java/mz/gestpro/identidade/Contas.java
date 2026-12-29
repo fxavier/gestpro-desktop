@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 @Component
 class Contas {
     static final String ADMIN = "ADMIN";
-    static final Pattern NOME_UTILIZADOR = Pattern.compile("[a-z0-9._-]{3,64}");
+    private static final Pattern NOME_UTILIZADOR = Pattern.compile("[a-z0-9._-]{3,64}");
 
     private final DSLContext bd;
     private final Clock relogio;
@@ -65,16 +65,12 @@ class Contas {
             .onConflict(UTILIZADOR.NOME_UTILIZADOR).doNothing()
             .execute();
         if (inseridas == 0) throw new Recusa(CodigoErro.NOME_UTILIZADOR_EM_USO);
-        darPapeis(id, papeis);
+        for (var papel : papeis)
+            bd.insertInto(UTILIZADOR_PAPEL).set(UTILIZADOR_PAPEL.UTILIZADOR, id).set(UTILIZADOR_PAPEL.PAPEL, papel).execute();
         return id;
     }
 
-    void darPapeis(UUID id, Set<String> papeis) {
-        for (var papel : papeis)
-            bd.insertInto(UTILIZADOR_PAPEL).set(UTILIZADOR_PAPEL.UTILIZADOR, id).set(UTILIZADOR_PAPEL.PAPEL, papel).execute();
-    }
-
-    static String nomeValido(String nome) {
+    private static String nomeValido(String nome) {
         var limpo = nome == null ? "" : nome.strip();
         if (limpo.isEmpty() || limpo.codePointCount(0, limpo.length()) > 120 || limpo.chars().anyMatch(Character::isISOControl))
             throw new Recusa(CodigoErro.PEDIDO_INVALIDO);

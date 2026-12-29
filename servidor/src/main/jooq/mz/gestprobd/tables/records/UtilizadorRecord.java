@@ -92,45 +92,17 @@ public class UtilizadorRecord extends UpdatableRecordImpl<UtilizadorRecord> {
     }
 
     /**
-     * Setter for <code>utilizador.tentativas_falhadas</code>.
-     */
-    public void setTentativasFalhadas(Integer value) {
-        set(5, value);
-    }
-
-    /**
-     * Getter for <code>utilizador.tentativas_falhadas</code>.
-     */
-    public Integer getTentativasFalhadas() {
-        return (Integer) get(5);
-    }
-
-    /**
-     * Setter for <code>utilizador.bloqueado_ate</code>.
-     */
-    public void setBloqueadoAte(Instant value) {
-        set(6, value);
-    }
-
-    /**
-     * Getter for <code>utilizador.bloqueado_ate</code>.
-     */
-    public Instant getBloqueadoAte() {
-        return (Instant) get(6);
-    }
-
-    /**
      * Setter for <code>utilizador.criado_em</code>.
      */
     public void setCriadoEm(Instant value) {
-        set(7, value);
+        set(5, value);
     }
 
     /**
      * Getter for <code>utilizador.criado_em</code>.
      */
     public Instant getCriadoEm() {
-        return (Instant) get(7);
+        return (Instant) get(5);
     }
 
     // -------------------------------------------------------------------------
@@ -156,7 +128,7 @@ public class UtilizadorRecord extends UpdatableRecordImpl<UtilizadorRecord> {
     /**
      * Create a detached, initialised UtilizadorRecord
      */
-    public UtilizadorRecord(UUID id, String nomeUtilizador, String nome, String palavraPasse, Boolean activo, Integer tentativasFalhadas, Instant bloqueadoAte, Instant criadoEm) {
+    public UtilizadorRecord(UUID id, String nomeUtilizador, String nome, String palavraPasse, Boolean activo, Instant criadoEm) {
         super(Utilizador.UTILIZADOR);
 
         setId(id);
@@ -164,8 +136,6 @@ public class UtilizadorRecord extends UpdatableRecordImpl<UtilizadorRecord> {
         setNome(nome);
         setPalavraPasse(palavraPasse);
         setActivo(activo);
-        setTentativasFalhadas(tentativasFalhadas);
-        setBloqueadoAte(bloqueadoAte);
         setCriadoEm(criadoEm);
         resetTouchedOnNotNull();
     }
