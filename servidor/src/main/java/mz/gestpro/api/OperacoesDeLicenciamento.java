@@ -64,7 +64,7 @@ class OperacoesDeLicenciamento {
     }
 
     @GetMapping("/modulos")
-    @Operacao(classe = CONSULTA)
+    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO)
     List<EstadoDeUmModulo> listarModulos() {
         return modulos.listar().stream()
             .map(m -> new EstadoDeUmModulo(m.codigo(), m.codigo().nome(), m.estado(), m.licenciado(), m.codigo().dependeDe())).toList();
@@ -72,39 +72,39 @@ class OperacoesDeLicenciamento {
 
     @PutMapping("/modulos/{codigo}/ligacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = ESCRITA, permissao = "core_tenancy:modulos:configurar")
+    @Operacao(classe = ESCRITA, modulo = Modulo.NUCLEO, permissao = "core_tenancy:modulos:configurar")
     void ligarModulo(@PathVariable Modulo codigo) {
         modulos.ligar(codigo);
     }
 
     @DeleteMapping("/modulos/{codigo}/ligacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = ESCRITA, permissao = "core_tenancy:modulos:configurar")
-    void desligarModulo(@RequestAttribute(PontoUnico.UTILIZADOR) UtilizadorAutenticado autor, @PathVariable Modulo codigo) {
+    @Operacao(classe = ESCRITA, modulo = Modulo.NUCLEO, permissao = "core_tenancy:modulos:configurar")
+    void desligarModulo(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable Modulo codigo) {
         modulos.desligar(codigo, autor.id());
     }
 
     @GetMapping("/instalacao")
-    @Operacao(classe = CONSULTA, permissao = "core_tenancy:ver")
+    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO, permissao = "core_tenancy:ver")
     PedidoDeLicenca consultarInstalacao() {
         return new PedidoDeLicenca(1, instalacao.id(), Base64.getEncoder().encodeToString(instalacao.chavePublica()));
     }
 
     @GetMapping("/licenca")
-    @Operacao(classe = CONSULTA)
+    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO)
     Licenca consultarLicenca() {
         return paraFora(licenca.consultar());
     }
 
     @PutMapping("/licenca")
-    @Operacao(classe = MANUTENCAO, permissao = "core_tenancy:configurar")
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.NUCLEO, permissao = "core_tenancy:configurar")
     Licenca importarLicenca(@Valid @RequestBody FicheiroAssinado p) {
         return paraFora(licenca.importar(p.ficheiro()));
     }
 
     @PutMapping("/licenca/desbloqueio")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = MANUTENCAO, permissao = "core_tenancy:configurar")
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.NUCLEO, permissao = "core_tenancy:configurar")
     void importarDesbloqueio(@Valid @RequestBody FicheiroAssinado p) {
         relogio.desbloquear(p.ficheiro());
     }

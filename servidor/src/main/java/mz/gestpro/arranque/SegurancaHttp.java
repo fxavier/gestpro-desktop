@@ -18,6 +18,8 @@ class SegurancaHttp {
             .authorizeHttpRequests(p -> p.anyRequest().permitAll())
             // Sem cookies: a sessão viaja no cabeçalho Authorization, por isso não há CSRF a defender.
             .csrf(c -> c.disable())
+            // Senão o Spring Security responde ele próprio a /logout.
+            .logout(l -> l.disable())
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .build();
     }

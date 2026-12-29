@@ -14,7 +14,8 @@ import java.lang.annotation.Target;
 public @interface Operacao {
     Classe classe();
 
-    Modulo modulo() default Modulo.NUCLEO;
+    /** Sem valor por omissão: esquecê-lo num módulo vendido saltaria a verificação do direito. */
+    Modulo modulo();
 
     /** Vazia: basta a sessão. */
     String permissao() default "";

@@ -2,6 +2,7 @@ package mz.gestpro.api;
 
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import endpointsdeteste.EndpointsDeTeste;
 import java.net.URI;
@@ -30,6 +31,7 @@ import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.UsoDoModulo;
 import mz.gestpro.licenciamento.ChavesDeLicenca;
 import mz.gestpro.licenciamento.Emissor;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,6 +64,7 @@ class PontoUnicoTest {
     @Autowired Ficheiros ficheiros;
     @Autowired Relogio relogio;
     @Autowired EndpointsDeTeste.TransaccoesDeTeste transaccoes;
+    @Autowired DSLContext bd;
     private String admin;
 
     record R(int estado, JsonNode corpo, String tipo) {
@@ -179,8 +182,24 @@ class PontoUnicoTest {
 
         assertThat(pedir("PUT", "/modulos/NAO_HA/ligacao", admin, null).codigo()).isEqualTo(PEDIDO_INVALIDO);
         assertThat(pedir("PUT", "/utilizadores/1/activacao", admin, null).codigo()).isEqualTo(PEDIDO_INVALIDO);
-        assertThat(pedir("PUT", "/licenca", admin, Map.of("ficheiro", "x".repeat(70_000))).codigo()).isEqualTo(PEDIDO_INVALIDO);
         assertThat(pedir("PUT", "/licenca", admin, Map.of("ficheiro", "lixo")).codigo()).isEqualTo(LICENCA_ILEGIVEL);
+    }
+
+    /** O espaço em branco não conta para o tamanho do campo: só o limite do corpo o pode recusar. */
+    @Test
+    void umCorpoDemasiadoGrandeERecusadoAntesDaSessao() {
+        var grande = "{\"ficheiro\":\"lixo\"" + " ".repeat(LimiteDoCorpo.MAXIMO) + "}";
+        assertThat(enviar("PUT", "/licenca", null, BodyPublishers.ofString(grande)).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        assertThat(enviar("PUT", "/licenca", admin, BodyPublishers.ofInputStream(() -> new java.io.ByteArrayInputStream("{}".getBytes()))).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        assertThat(enviar("PUT", "/licenca", admin, BodyPublishers.ofString(grande.substring(0, 60_000) + "}")).codigo()).isEqualTo(LICENCA_ILEGIVEL);
+    }
+
+    @Test
+    void osPormenoresDoPostgresqlNaoChegamAosRegistos() {
+        assertThatThrownBy(() -> bd.execute("INSERT INTO permissao SELECT * FROM permissao WHERE codigo = 'rh:ver'"))
+            .hasStackTraceContaining("duplicate key").satisfies(e -> {
+                for (Throwable c = e; c != null; c = c.getCause()) assertThat(c.getMessage()).doesNotContain("(rh:ver)");
+            });
     }
 
     @Test
@@ -301,8 +320,12 @@ class PontoUnicoTest {
     }
 
     private R pedir(String metodo, String caminho, String testemunho, Object corpo) {
+        return enviar(metodo, caminho, testemunho, corpo == null ? BodyPublishers.noBody() : BodyPublishers.ofString(JsonMapper.shared().writeValueAsString(corpo)));
+    }
+
+    private R enviar(String metodo, String caminho, String testemunho, HttpRequest.BodyPublisher corpo) {
         var pedido = HttpRequest.newBuilder(URI.create("http://localhost:" + porto + "/api/v1" + caminho))
-            .method(metodo, corpo == null ? BodyPublishers.noBody() : BodyPublishers.ofString(JsonMapper.shared().writeValueAsString(corpo)))
+            .method(metodo, corpo).version(HttpClient.Version.HTTP_1_1)
             .header("Content-Type", "application/json");
         if (testemunho != null) pedido.header("Authorization", "Bearer " + testemunho);
         try (var cliente = HttpClient.newHttpClient()) {

@@ -11,6 +11,7 @@ import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Operacao.Classe;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.licenciamento.ModulosDaInstalacao;
 import mz.gestpro.licenciamento.RelogioDaInstalacao;
 import org.springframework.http.HttpHeaders;
@@ -24,10 +25,7 @@ import org.springframework.web.servlet.HandlerInterceptor;
  */
 @Component
 class PontoUnico implements HandlerInterceptor {
-    static final String UTILIZADOR = "gestpro.utilizador";
     static final String TESTEMUNHO = "gestpro.testemunho";
-    /** Chega para o maior corpo do contrato, um ficheiro de licença, e impede encher a memória sem sessão. */
-    private static final int MAIOR_CORPO = 64 * 1024;
 
     private final Autenticacao autenticacao;
     private final DireitoAosModulos direito;
@@ -44,8 +42,6 @@ class PontoUnico implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest pedido, HttpServletResponse resposta, Object destino) {
         var operacao = operacao(destino).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
-        if (pedido.getContentLengthLong() > MAIOR_CORPO || pedido.getHeader(HttpHeaders.TRANSFER_ENCODING) != null)
-            throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         if (operacao.publica()) return true;
 
         var testemunho = testemunho(pedido);
@@ -54,7 +50,7 @@ class PontoUnico implements HandlerInterceptor {
         if (!operacao.permissao().isEmpty() && !utilizador.permissoes().contains(operacao.permissao()))
             throw new Recusa(CodigoErro.SEM_PERMISSAO);
 
-        pedido.setAttribute(UTILIZADOR, utilizador);
+        pedido.setAttribute(UtilizadorAutenticado.ATRIBUTO, utilizador);
         pedido.setAttribute(TESTEMUNHO, testemunho);
         return true;
     }

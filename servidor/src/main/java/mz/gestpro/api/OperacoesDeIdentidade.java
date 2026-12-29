@@ -1,5 +1,6 @@
 package mz.gestpro.api;
 
+import static mz.gestpro.contratos.Modulo.NUCLEO;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
 import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
@@ -91,69 +92,69 @@ class OperacoesDeIdentidade {
     }
 
     @GetMapping("/arranque")
-    @Operacao(classe = CONSULTA, publica = true)
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, publica = true)
     Arranque consultarArranque() {
         return new Arranque(acesso.faltaAdministrador());
     }
 
     @PostMapping("/arranque/administrador")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = MANUTENCAO, publica = true, transaccaoPropria = true)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
     CodigoRecuperacao criarPrimeiroAdministrador(@Valid @RequestBody NovoAdministrador p) {
         return new CodigoRecuperacao(acesso.criarPrimeiroAdministrador(p.codigoArranque(), p.nomeUtilizador(), p.nome(), p.palavraPasse()));
     }
 
     @PostMapping("/recuperacao")
-    @Operacao(classe = MANUTENCAO, publica = true, transaccaoPropria = true)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
     CodigoRecuperacao recuperarAdministrador(@Valid @RequestBody Recuperacao p) {
         return new CodigoRecuperacao(acesso.recuperarAdministrador(p.codigoRecuperacao(), p.nomeUtilizador(), p.palavraPasse()));
     }
 
     @PostMapping("/sessao")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = MANUTENCAO, publica = true, transaccaoPropria = true)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
     Sessao entrar(@Valid @RequestBody Credenciais p) {
         var aberta = acesso.entrar(p.nomeUtilizador(), p.palavraPasse());
         return new Sessao(aberta.testemunho(), aberta.expiraEm(), autenticado(aberta.utilizador()));
     }
 
     @GetMapping("/sessao")
-    @Operacao(classe = CONSULTA)
-    Autenticado consultarSessao(@RequestAttribute(PontoUnico.UTILIZADOR) UtilizadorAutenticado utilizador) {
+    @Operacao(classe = CONSULTA, modulo = NUCLEO)
+    Autenticado consultarSessao(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado utilizador) {
         return autenticado(utilizador);
     }
 
     @DeleteMapping("/sessao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = MANUTENCAO)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO)
     void sair(@RequestAttribute(PontoUnico.TESTEMUNHO) String testemunho) {
         acesso.sair(testemunho);
     }
 
     @PutMapping("/sessao/palavra-passe")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = MANUTENCAO, transaccaoPropria = true)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, transaccaoPropria = true)
     void mudarPalavraPasse(@RequestAttribute(PontoUnico.TESTEMUNHO) String testemunho, @Valid @RequestBody MudancaDePalavraPasse p) {
         acesso.mudarPalavraPasse(testemunho, p.actual(), p.nova());
     }
 
     @GetMapping("/utilizadores")
-    @Operacao(classe = CONSULTA, permissao = "admin:ver_utilizadores")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "admin:ver_utilizadores")
     List<Utilizador> listarUtilizadores() {
         return utilizadores.listar();
     }
 
     @PostMapping("/utilizadores")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = ESCRITA, permissao = "admin:gerir_utilizadores")
-    Utilizador criarUtilizador(@RequestAttribute(PontoUnico.UTILIZADOR) UtilizadorAutenticado autor, @Valid @RequestBody NovoUtilizador p) {
+    @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "admin:gerir_utilizadores")
+    Utilizador criarUtilizador(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody NovoUtilizador p) {
         return dentroDoLimite(() -> utilizadores.criar(autor.id(), p.nomeUtilizador(), p.nome(), p.palavraPasse(), p.papeis()));
     }
 
     @PutMapping("/utilizadores/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = ESCRITA, permissao = "admin:gerir_utilizadores")
-    void activarUtilizador(@RequestAttribute(PontoUnico.UTILIZADOR) UtilizadorAutenticado autor, @PathVariable UUID id) {
+    @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "admin:gerir_utilizadores")
+    void activarUtilizador(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
         dentroDoLimite(() -> {
             utilizadores.activar(autor.id(), id);
             return id;
@@ -162,8 +163,8 @@ class OperacoesDeIdentidade {
 
     @DeleteMapping("/utilizadores/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = MANUTENCAO, permissao = "admin:gerir_utilizadores")
-    void desactivarUtilizador(@RequestAttribute(PontoUnico.UTILIZADOR) UtilizadorAutenticado autor, @PathVariable UUID id) {
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "admin:gerir_utilizadores")
+    void desactivarUtilizador(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
         utilizadores.desactivar(autor.id(), id);
     }
 

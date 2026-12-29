@@ -9,13 +9,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletionStage;
+import java.util.stream.BaseStream;
 import mz.gestpro.TesteDoServidor;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController;
+import org.springframework.security.web.FilterChainProxy;
+import org.springframework.web.context.request.async.DeferredResult;
 import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.function.support.RouterFunctionMapping;
+import org.springframework.web.servlet.handler.AbstractUrlHandlerMapping;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseBodyEmitter;
+import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
 import org.yaml.snakeyaml.Yaml;
 
@@ -27,19 +36,50 @@ class OperacoesDoContratoTest {
     @Autowired RequestMappingHandlerMapping rotas;
     @Autowired List<HandlerMapping> mapeamentos;
     @Autowired ServletContext servlets;
+    @Autowired FilterChainProxy seguranca;
 
     @Test
     void todosOsEndpointsDeclaramAOperacao() {
         rotas.getHandlerMethods().forEach((rota, metodo) -> {
-            if (metodo.getBeanType() != BasicErrorController.class)
-                assertThat(metodo.getMethodAnnotation(Operacao.class)).as("%s em %s", rota, metodo).isNotNull();
+            if (metodo.getBeanType() == BasicErrorController.class) return;
+            var operacao = metodo.getMethodAnnotation(Operacao.class);
+            assertThat(operacao).as("%s em %s", rota, metodo).isNotNull();
+            // Sem verbo, a rota escaparia à comparação com o contrato.
+            if (metodo.getBeanType() != OperacaoDesconhecida.class) assertThat(rota.getMethodsCondition().getMethods()).as("%s", rota).isNotEmpty();
+            if (!operacao.permissao().isEmpty()) assertThat(PermissoesEfectivas.modulo(operacao.permissao())).as("%s", rota).contains(operacao.modulo());
+            // Uma resposta produzida mais tarde correria fora da transacção.
+            assertThat(metodo.getReturnType().getParameterType()).as("%s", rota).satisfies(t -> {
+                for (var tardia : List.of(Callable.class, CompletionStage.class, DeferredResult.class, ResponseBodyEmitter.class, StreamingResponseBody.class, BaseStream.class))
+                    assertThat(tardia.isAssignableFrom(t)).isFalse();
+            });
         });
     }
 
     @Test
     void nadaRespondeForaDosControladores() {
-        // Um segundo servlet, ou recursos estáticos, não passariam pelo interceptor.
         assertThat(servlets.getServletRegistrations().keySet()).containsExactly("dispatcherServlet");
+        for (var m : mapeamentos)
+            switch (m) {
+                case RequestMappingHandlerMapping r -> assertThat(r).isSameAs(rotas);
+                case RouterFunctionMapping r -> assertThat(r.getRouterFunction()).isNull();
+                case AbstractUrlHandlerMapping u -> {
+                    assertThat(u.getHandlerMap()).as("%s", u).isEmpty();
+                    assertThat(u.getRootHandler()).as("%s", u).isNull();
+                    assertThat(u.getDefaultHandler()).as("%s", u).isNull();
+                }
+                default -> throw new AssertionError("Mapeamento desconhecido: " + m);
+            }
+    }
+
+    /** Um filtro corre antes do ponto único. Acrescentar um é uma decisão, por isso a lista está à vista. */
+    @Test
+    void osFiltrosSaoOsConhecidos() {
+        assertThat(servlets.getFilterRegistrations().keySet())
+            .containsExactlyInAnyOrder("limiteDoCorpo", "characterEncodingFilter", "requestContextFilter", "springSecurityFilterChain", "Tomcat WebSocket (JSR356) Filter");
+        assertThat(seguranca.getFilterChains()).singleElement().satisfies(c -> assertThat(c.getFilters().stream().map(f -> f.getClass().getSimpleName()))
+            .containsExactly("DisableEncodeUrlFilter", "WebAsyncManagerIntegrationFilter", "SecurityContextHolderFilter", "HeaderWriterFilter",
+                "RequestCacheAwareFilter", "SecurityContextHolderAwareRequestFilter", "AnonymousAuthenticationFilter", "SessionManagementFilter",
+                "ExceptionTranslationFilter", "AuthorizationFilter"));
     }
 
     @Test
@@ -48,6 +88,7 @@ class OperacoesDoContratoTest {
         rotas.getHandlerMethods().forEach((rota, metodo) -> {
             var o = metodo.getMethodAnnotation(Operacao.class);
             if (o == null || metodo.getBeanType() == OperacaoDesconhecida.class) return;
+            // O contrato da fase 0 só tem operações do Núcleo; o primeiro módulo vendido traz um x-modulo.
             assertThat(o.modulo()).isEqualTo(Modulo.NUCLEO);
             for (var caminho : rota.getPatternValues())
                 for (var verbo : rota.getMethodsCondition().getMethods())

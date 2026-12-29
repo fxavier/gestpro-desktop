@@ -70,8 +70,8 @@ public class EndpointsDeTeste {
         }
 
         @PostMapping("/grava-e-recusa")
-        @Operacao(classe = ESCRITA)
-        void gravaERecusa(@RequestAttribute("gestpro.utilizador") UtilizadorAutenticado autor) {
+        @Operacao(classe = ESCRITA, modulo = Modulo.NUCLEO)
+        void gravaERecusa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor) {
             dentro.set(TransactionSynchronizationManager.isActualTransactionActive());
             utilizadores.criar(autor.id(), "desfeito", "Desfeito", "palavra-passe boa", java.util.Set.of("OPERADOR"));
             throw new Recusa(CodigoErro.NAO_ENCONTRADO);
@@ -83,7 +83,7 @@ public class EndpointsDeTeste {
         }
 
         @GetMapping("/rebenta")
-        @Operacao(classe = CONSULTA)
+        @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO)
         void rebenta() {
             throw new IllegalArgumentException("segredo interno");
         }
