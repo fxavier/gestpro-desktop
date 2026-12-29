@@ -20,7 +20,10 @@ import java.util.Optional;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.Ficheiros;
 
-/** {@link Ficheiros} do desktop: dentro da pasta de dados. */
+/**
+ * {@link Ficheiros} do desktop: dentro da pasta de dados. Um de cada vez: o Windows recusa substituir um ficheiro que
+ * outro pedido esteja a ler, e a licença lê-se em todos os pedidos.
+ */
 class FicheirosNaPasta implements Ficheiros {
     private static final Pattern SEGMENTO = Pattern.compile("[a-z0-9._-]+");
     // Em Windows estes nomes são dispositivos, com ou sem extensão. Recusam-se em todos os sistemas.
@@ -33,7 +36,7 @@ class FicheirosNaPasta implements Ficheiros {
     }
 
     @Override
-    public Optional<byte[]> ler(String caminho) {
+    public synchronized Optional<byte[]> ler(String caminho) {
         try {
             return Optional.of(Files.readAllBytes(resolver(caminho)));
         } catch (NoSuchFileException e) {
@@ -44,7 +47,7 @@ class FicheirosNaPasta implements Ficheiros {
     }
 
     @Override
-    public void gravar(String caminho, byte[] conteudo) {
+    public synchronized void gravar(String caminho, byte[] conteudo) {
         var destino = resolver(caminho);
         try {
             criarPasta(destino.getParent());
@@ -55,7 +58,7 @@ class FicheirosNaPasta implements Ficheiros {
     }
 
     @Override
-    public void apagar(String caminho) {
+    public synchronized void apagar(String caminho) {
         var destino = resolver(caminho);
         try {
             if (Files.deleteIfExists(destino)) sincronizar(destino.getParent());

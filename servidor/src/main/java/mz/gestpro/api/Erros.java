@@ -10,9 +10,11 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.transaction.TransactionSystemException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -48,7 +50,7 @@ class Erros {
     ResponseEntity<Erro> inesperado(Exception e) {
         if (e instanceof ErrorResponse r && r.getStatusCode().is4xxClientError()) return responder(CodigoErro.PEDIDO_INVALIDO, null);
         if (semBaseDeDados(e)) {
-            REGISTO.warn("Base de dados indisponível");
+            REGISTO.warn("Base de dados indisponível: {}", NestedExceptionUtils.getMostSpecificCause(e).toString());
             return responder(CodigoErro.BASE_DADOS_INDISPONIVEL, null);
         }
         REGISTO.error("Erro inesperado", e);
@@ -65,6 +67,8 @@ class Erros {
         for (var causa = e; causa != null; causa = causa.getCause()) {
             if (causa instanceof SQLTransientConnectionException || causa instanceof SQLNonTransientConnectionException) return true;
             if (causa instanceof SQLException s && s.getSQLState() != null && (s.getSQLState().startsWith("08") || s.getSQLState().startsWith("57P"))) return true;
+            // Sem ligação o «rollback» também falha, e a causa verdadeira fica guardada à parte.
+            if (causa instanceof TransactionSystemException t && t.getApplicationException() != null && semBaseDeDados(t.getApplicationException())) return true;
         }
         return false;
     }

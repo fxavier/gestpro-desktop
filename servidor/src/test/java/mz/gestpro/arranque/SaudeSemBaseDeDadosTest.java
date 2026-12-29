@@ -49,12 +49,12 @@ class SaudeSemBaseDeDadosTest {
     @Test
     void distingueABaseDeDadosEmBaixoERecupera() throws Exception {
         assertSaude(200, "OK");
+        assertThat(arranque()).startsWith("200");
         retransmissor.cortar();
         try {
+            // Logo a seguir ao corte, com ligações que o conjunto ainda julga boas, e depois já sem nenhuma.
+            for (int i = 0; i < 12; i++) assertThat(arranque()).isEqualTo("503 BASE_DADOS_INDISPONIVEL");
             assertSaude(503, "INDISPONIVEL");
-            var recusa = ClienteFixado.pedir(dados, porto, "/api/v1/arranque");
-            assertThat(recusa.statusCode()).isEqualTo(503);
-            assertThat(recusa.body()).contains("\"codigo\":\"BASE_DADOS_INDISPONIVEL\"");
         } finally {
             retransmissor.repor();
         }
@@ -62,6 +62,12 @@ class SaudeSemBaseDeDadosTest {
         var prazo = System.nanoTime() + Duration.ofSeconds(60).toNanos();
         while (ClienteFixado.pedir(dados, porto, "/api/v1/saude").statusCode() != 200 && System.nanoTime() < prazo) Thread.sleep(500);
         assertSaude(200, "OK");
+    }
+
+    private String arranque() throws Exception {
+        var resposta = ClienteFixado.pedir(dados, porto, "/api/v1/arranque");
+        var codigo = java.util.regex.Pattern.compile("\"codigo\":\"(\\w+)\"").matcher(resposta.body());
+        return resposta.statusCode() + (codigo.find() ? " " + codigo.group(1) : "");
     }
 
     private void assertSaude(int estado, String baseDados) throws Exception {
