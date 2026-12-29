@@ -2,9 +2,9 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: N0 a N3 fechados. Pistas A, B, C e D integradas; E a corrigir (3.ª iteração); N4 em curso no ramo fase-0/ponta-a-ponta.
+estado: todos os nós fechados. À espera do G7: decisão e merge do utilizador no PR em rascunho #16.
 commit-base das pistas: 01d06c8b878e71b235eb4f719bb37e07987e762a
-próximo passo: PR e merge da pista E depois do G5; PR do N4 quando a janela passar no CI; N5.
+próximo passo: o utilizador decide o PR #16. A fase 1 é outra execução.
 regra nova do utilizador: cada worktree terminado leva commit, PR e merge para fase-0/integracao. main continua a ser dele.
 
 ## Preflight (G0)
@@ -35,10 +35,10 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | integrada | 2 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | integrada | 3 |
 | D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | integrada | 1 |
-| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | a corrigir (G5) | 3 |
+| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | integrado (PR #12) | 3 |
 | N3 | ponto único de aplicação | #7 | main | fase-0/ponto-unico | A B | não | G4 G5 G6 | integrado (PR #11) | 2 |
-| N4 | ponta a ponta | #10 | main | fase-0/ponta-a-ponta | C D E N3 | não | G4 G5 | em curso | 1 |
-| N5 | fecho e PR em rascunho | #10 | main | fase-0/integracao | N4 | não | G6 G7 | pendente | 0 |
+| N4 | ponta a ponta | #10 | main | fase-0/ponta-a-ponta | C D E N3 | não | G4 G5 | integrado (PR #14) | 3 |
+| N5 | fecho e PR em rascunho | #10 | main | fase-0/fecho | N4 | não | G6 G7 | integrado (PR #17) | 2 |
 
 ## Gates
 | gate | node | verdict | evidence | decided by |
@@ -66,8 +66,18 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G4 | N3 | PASS local | 184 testes no servidor; o passo «Interface» falhou no CI (tipos gerados por actualizar), corrigido em a1b3a8b | máquina |
 | G4 | E | PASS | 857bdcc: `provar.sh` verde nos quatro alvos do servidor, https://github.com/fxavier/gestpro-desktop/actions/runs/52589538656 | máquina |
 | G5 | E | REQUEST-CHANGES | 857bdcc: não instala num Windows em português; `arrancar` dá sucesso com o servidor em ciclo de recusa | o mesmo revisor |
+| G4 G5 G6 | E | PASS | f3c74b5: `provar.sh` verde nos quatro sistemas, execução 52593861281; APPROVE | máquina e revisor |
+| G5 | N4 | REQUEST-CHANGES | f489487: janela vermelha; os 15 dias e a Leitura no Núcleo sem prova | revisor de contexto limpo |
+| G5 | N4 | PASS | APPROVE em 961e4a2; duas mutações passam a falhar | o mesmo revisor |
+| G4 | N4 | PASS | d179602 verde nos quatro sistemas e na janela: https://github.com/fxavier/gestpro-desktop/actions/runs/52600317988 | máquina |
+| G6 | N5 | REQUEST-CHANGES | d179602: 200 pedidos parados, sem sessão, param o servidor; em 0889cc5, milhares matavam-no de vez | revisor de contexto limpo |
+| G6 | N5 | PASS | PASS em ab38ea9, com as sondas repetidas | o mesmo revisor |
+| G4 | N5 | PASS | ab38ea9 verde nos quatro sistemas e na janela: https://github.com/fxavier/gestpro-desktop/actions/runs/52608783181 (3.ª tentativa; antes não houve máquina Apple Silicon) | máquina |
 
 ## Limites conhecidos
+- Uma máquina da rede pode ocupar as 1000 ligações enquanto as segurar (#15).
+- «Exportar» do critério 5 não está provado: não há exportações na fase 0.
+- A janela só foi aberta em Ubuntu. O reinício por falta de memória não foi visto num serviço verdadeiro.
 - O limite do corpo conta com HTTP/1.1; com HTTP/2 é preciso contar os bytes lidos.
 - Algumas mensagens do PostgreSQL ainda citam valores nos registos, mesmo sem os pormenores.
 - Um nome bloqueado revela-se activo a quem espere e repita: acertar apaga a contagem (aceite). Os nomes em `falha_entrada` são SHA-256 sem segredo, reversíveis por dicionário, até à purga.
