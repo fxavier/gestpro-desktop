@@ -4,5 +4,11 @@ spring:
     url: ${GESTPRO_BD_URL}
     username: ${GESTPRO_BD_UTILIZADOR}
     password: ${GESTPRO_BD_PALAVRA_PASSE}
-    hikari.connection-timeout: 3000
+    hikari:
+      connection-timeout: 3000
+      # Os pormenores do PostgreSQL trazem valores das linhas: não podem chegar aos registos.
+      data-source-properties.logServerErrorDetail: false
+  # Nada responde nem lê o corpo fora dos controladores.
+  mvc.formcontent.filter.enabled: false
+  web.resources.add-mappings: false
 server.port: ${GESTPRO_PORTO:8443}

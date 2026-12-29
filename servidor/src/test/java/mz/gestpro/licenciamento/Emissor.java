@@ -16,16 +16,16 @@ import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import tools.jackson.databind.json.JsonMapper;
 
 /** Faz o papel do Licenciador com uma chave que só existe durante o teste. */
-final class Emissor {
+public final class Emissor {
     static final String KID = "efemera-1";
     private static final Base64.Encoder B64 = Base64.getUrlEncoder().withoutPadding();
     private final KeyPair chave = parDeChaves();
 
-    ChavesDeLicenca chaves() {
+    public ChavesDeLicenca chaves() {
         return new ChavesDeLicenca(Map.of(KID, chave.getPublic()));
     }
 
-    String licenca(IdentidadeDaInstalacao para, int revisao, Instant emitidaEm, Instant validaAte, Consumer<Map<String, Object>> alteracao) {
+    public String licenca(IdentidadeDaInstalacao para, int revisao, Instant emitidaEm, Instant validaAte, Consumer<Map<String, Object>> alteracao) {
         var c = new LinkedHashMap<String, Object>();
         c.put("versao", 1);
         c.put("licencaId", UUID.randomUUID().toString());
@@ -47,7 +47,7 @@ final class Emissor {
         return assinar("gestpro-licenca+jws", c);
     }
 
-    String desbloqueio(IdentidadeDaInstalacao para, Instant instante) {
+    public String desbloqueio(IdentidadeDaInstalacao para, Instant instante) {
         return assinar("gestpro-desbloqueio+jws", Map.of("versao", 1, "desbloqueioId", UUID.randomUUID().toString(),
             "instalacao", instalacao(para), "instante", instante.toString(), "emitidoEm", instante.toString()));
     }

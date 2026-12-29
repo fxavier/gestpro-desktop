@@ -24,8 +24,10 @@ paths:
   /saude:
     get:
       operationId: consultarSaude
+      description: Responde mesmo sem base de dados, por isso não abre transacção.
       security: []
       x-classe: CONSULTA
+      x-transaccao: propria
       responses:
         '200': { description: Tudo a funcionar, content: { application/json: { schema: { $ref: '#/components/schemas/Saude' } } } }
         '503': { description: Base de dados indisponível, content: { application/json: { schema: { $ref: '#/components/schemas/Saude' } } } }
