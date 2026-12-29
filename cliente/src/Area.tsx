@@ -10,9 +10,11 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { Avisos } from './Avisos';
 import { Espera, Titulo } from './comum';
 import { useModulos } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
+import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
 import type { Esquemas } from './servidor';
 
@@ -43,6 +45,7 @@ function criarRouter() {
       rota('/', Inicio),
       rota('/modulo/$codigo', PaginaDoModulo),
       rota('/modulos', Modulos),
+      rota('/licenca', Licenca),
     ]),
     // Não há barra de endereço: o caminho não precisa de sair da memória.
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -75,10 +78,14 @@ function Moldura() {
             <li>
               <Link to="/modulos">Lista de módulos</Link>
             </li>
+            <li>
+              <Link to="/licenca">Licença</Link>
+            </li>
           </ul>
         </nav>
       </div>
       <main>
+        <Avisos />
         <Outlet />
       </main>
     </div>

@@ -1,0 +1,151 @@
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useState, type ChangeEvent } from 'react';
+import { data as formatar, PORQUE_LEITURA } from './Avisos';
+import { Erro, Espera, Titulo, useAccao } from './comum';
+import { useLicenca, useModulos } from './consultas';
+import { usePedir, useSessao } from './contexto';
+import { Recusa, type Esquemas } from './servidor';
+
+const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
+  VALIDA: 'Válida',
+  TOLERANCIA: 'Em Tolerância',
+  LEITURA: 'Leitura',
+};
+
+/** O maior ficheiro que o contrato aceita no pedido. */
+const MAXIMO = 20_000;
+
+export function Licenca() {
+  const { pode } = useSessao();
+  return (
+    <>
+      <Titulo>Licença</Titulo>
+      <Situacao />
+      {pode('core_tenancy:configurar') && <Importacao />}
+      {pode('core_tenancy:ver') && <PedidoDeLicenca />}
+    </>
+  );
+}
+
+function Situacao() {
+  const { data: licenca, error, refetch } = useLicenca();
+  const modulos = useModulos();
+  const titulo = useId();
+  if (!licenca) return <Espera erro={error} repetir={refetch} />;
+  const limite = (valor: number | null) => valor ?? 'Sem limite';
+  const linhas: [string, React.ReactNode][] = [
+    ['Situação', SITUACOES[licenca.situacao]],
+    ...(licenca.motivo ? [['Motivo', PORQUE_LEITURA[licenca.motivo]] as [string, string]] : []),
+    ['Cliente', licenca.cliente ?? '—'],
+    ['Revisão', licenca.revisao ?? '—'],
+    ['Válida até', formatar(licenca.validaAte)],
+    ['Fim da Tolerância', formatar(licenca.toleranciaAte)],
+    ['Dias restantes', licenca.diasRestantes ?? '—'],
+    ...(licenca.limites
+      ? ([
+          ['Utilizadores', limite(licenca.limites.utilizadores)],
+          ['Postos', limite(licenca.limites.postos)],
+          ['Armazéns', limite(licenca.limites.armazens)],
+        ] as [string, React.ReactNode][])
+      : []),
+  ];
+  return (
+    <>
+      <dl>
+        {linhas.map(([termo, valor]) => (
+          <div key={termo}>
+            <dt>{termo}</dt>
+            <dd>{valor}</dd>
+          </div>
+        ))}
+      </dl>
+      <h2 id={titulo}>Módulos incluídos</h2>
+      <ul aria-labelledby={titulo}>
+        {modulos.data
+          ?.filter((modulo) => modulo.licenciado)
+          .map((modulo) => <li key={modulo.codigo}>{modulo.nome}</li>)}
+      </ul>
+    </>
+  );
+}
+
+function Importacao() {
+  const pedir = usePedir();
+  const consultas = useQueryClient();
+  const { aDecorrer, erro, executar } = useAccao();
+  const [feito, setFeito] = useState<string | null>(null);
+
+  const importar = (caminho: string, sucesso: string) => (evento: ChangeEvent<HTMLInputElement>) => {
+    const campo = evento.currentTarget;
+    const ficheiro = campo.files?.[0];
+    if (!ficheiro) return;
+    setFeito(null);
+    void executar(async () => {
+      try {
+        if (ficheiro.size > MAXIMO) throw new Recusa(422, 'LICENCA_ILEGIVEL');
+        await pedir('PUT', caminho, { ficheiro: await ficheiro.text() });
+        await consultas.invalidateQueries();
+        setFeito(sucesso);
+      } finally {
+        // Sem isto, escolher outra vez o mesmo ficheiro não faria nada.
+        campo.value = '';
+      }
+    });
+  };
+
+  return (
+    <>
+      <h2>Importar</h2>
+      <Erro erro={erro} />
+      {feito && <p role="status">{feito}</p>}
+      <label className="campo">
+        Importar Licença (ficheiro .lic)
+        <input type="file" accept=".lic" disabled={aDecorrer} onChange={importar('/licenca', 'Licença aplicada.')} />
+      </label>
+      <label className="campo">
+        Importar desbloqueio do relógio (ficheiro .desbloqueio)
+        <input
+          type="file"
+          accept=".desbloqueio"
+          disabled={aDecorrer}
+          onChange={importar('/licenca/desbloqueio', 'Desbloqueio aplicado.')}
+        />
+      </label>
+    </>
+  );
+}
+
+function PedidoDeLicenca() {
+  const pedir = usePedir();
+  const { data, error, refetch } = useQuery({
+    queryKey: ['instalacao'],
+    queryFn: () => pedir<{ versao: 1; id: string; chavePublica: string }>('GET', '/instalacao'),
+  });
+  const [copia, setCopia] = useState<string | null>(null);
+  const texto = data ? JSON.stringify(data) : '';
+  return (
+    <>
+      <h2>Pedido de licença</h2>
+      <p>Para pedir ou mudar a Licença, envie-nos estes dados. Não são secretos.</p>
+      {!data ? (
+        <Espera erro={error} repetir={refetch} />
+      ) : (
+        <>
+          <textarea aria-label="Dados do pedido de licença" readOnly rows={4} value={texto} />
+          <button
+            type="button"
+            onClick={() =>
+              navigator.clipboard.writeText(texto).then(
+                () => setCopia('Copiado.'),
+                () => setCopia('Não foi possível copiar. Seleccione o texto e copie-o.'),
+              )
+            }
+          >
+            Copiar
+          </button>
+          {copia && <p role="status">{copia}</p>}
+        </>
+      )}
+    </>
+  );
+}
