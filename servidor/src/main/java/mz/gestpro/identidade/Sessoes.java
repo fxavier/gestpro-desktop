@@ -77,6 +77,10 @@ class Sessoes implements Autenticacao {
             .returningResult(SESSAO.UTILIZADOR).fetchOptional(SESSAO.UTILIZADOR);
     }
 
+    void terminarTodas(UUID utilizador) {
+        bd.deleteFrom(SESSAO).where(SESSAO.UTILIZADOR.eq(utilizador)).execute();
+    }
+
     private static byte[] sha256(String testemunho) {
         try {
             return MessageDigest.getInstance("SHA-256").digest(testemunho.getBytes(StandardCharsets.UTF_8));

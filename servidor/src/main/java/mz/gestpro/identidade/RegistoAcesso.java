@@ -12,7 +12,8 @@ import org.springframework.stereotype.Component;
 class RegistoAcesso {
     enum Accao {
         ADMINISTRADOR_CRIADO, ARRANQUE_RECUSADO,
-        ENTRADA, ENTRADA_FALHADA, SAIDA
+        ENTRADA, ENTRADA_FALHADA, SAIDA,
+        UTILIZADOR_CRIADO, UTILIZADOR_ALTERADO, UTILIZADOR_ACTIVADO, UTILIZADOR_DESACTIVADO, PAPEIS_ATRIBUIDOS
     }
 
     private final DSLContext bd;
