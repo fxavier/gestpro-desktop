@@ -1,6 +1,7 @@
 package mz.gestpro.identidade;
 
 import static mz.gestprobd.Tables.PAPEL;
+import static mz.gestprobd.Tables.PAPEL_PERMISSAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
 import static mz.gestprobd.Tables.UTILIZADOR_PAPEL;
 
@@ -10,6 +11,7 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UtilizadorAutenticado;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
 
@@ -65,5 +67,22 @@ class Contas {
         if (limpo.isEmpty() || limpo.codePointCount(0, limpo.length()) > 120 || limpo.chars().anyMatch(Character::isISOControl))
             throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         return limpo;
+    }
+
+    UtilizadorAutenticado autenticado(UUID id) {
+        var u = bd.select(UTILIZADOR.NOME_UTILIZADOR, UTILIZADOR.NOME).from(UTILIZADOR).where(UTILIZADOR.ID.eq(id)).fetchSingle();
+        return new UtilizadorAutenticado(id, u.value1(), u.value2(), papeis(id), permissoes(id));
+    }
+
+    Set<String> papeis(UUID id) {
+        return bd.select(UTILIZADOR_PAPEL.PAPEL).from(UTILIZADOR_PAPEL).where(UTILIZADOR_PAPEL.UTILIZADOR.eq(id)).fetchSet(UTILIZADOR_PAPEL.PAPEL);
+    }
+
+    Set<String> permissoes(UUID id) {
+        return permissoesDosPapeis(papeis(id));
+    }
+
+    Set<String> permissoesDosPapeis(Set<String> papeis) {
+        return bd.selectDistinct(PAPEL_PERMISSAO.PERMISSAO).from(PAPEL_PERMISSAO).where(PAPEL_PERMISSAO.PAPEL.in(papeis)).fetchSet(PAPEL_PERMISSAO.PERMISSAO);
     }
 }

@@ -17,6 +17,7 @@ import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.jooq.DSLContext;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.context.annotation.Primary;
 
 @TestConfiguration
@@ -28,6 +29,23 @@ class ApoioDeIdentidade {
     @Primary
     RelogioDeTeste relogioDeTeste() {
         return new RelogioDeTeste();
+    }
+
+    /** A Instalação já com o seu primeiro administrador, criado como em produção. */
+    static class Instalacao {
+        final String nomeAdministrador = "administrador";
+        String codigoRecuperacao;
+
+        Instalacao(Acesso acesso, Ficheiros ficheiros) {
+            codigoRecuperacao = acesso.criarPrimeiroAdministrador(codigoDeArranque(ficheiros), nomeAdministrador, "Administrador", PALAVRA_PASSE);
+        }
+    }
+
+    /** Preguiçoso: só depois de o servidor ficar pronto é que há código de arranque. */
+    @Bean
+    @Lazy
+    Instalacao instalacao(Acesso acesso, Ficheiros ficheiros) {
+        return new Instalacao(acesso, ficheiros);
     }
 
     static String codigoDeArranque(Ficheiros ficheiros) {
