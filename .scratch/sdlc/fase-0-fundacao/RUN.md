@@ -73,6 +73,9 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G6 | N5 | REQUEST-CHANGES | d179602: 200 pedidos parados, sem sessão, param o servidor; em 0889cc5, milhares matavam-no de vez | revisor de contexto limpo |
 | G6 | N5 | PASS | PASS em ab38ea9, com as sondas repetidas | o mesmo revisor |
 | G4 | N5 | PASS | ab38ea9 verde nos quatro sistemas e na janela: https://github.com/fxavier/gestpro-desktop/actions/runs/52608783181 (3.ª tentativa; antes não houve máquina Apple Silicon) | máquina |
+| G4 | N5 | FAIL | e5614ed: a execução 52615278974 falhou na prova do serviço em Ubuntu; `arrancar` lia a falha do arranque anterior no mesmo segundo | máquina |
+| G4 | N5 | PASS | PR #18: com o mesmo segundo forçado, 4 falsas recusas em 4 antes e 0 em 4 depois; servidor e janela verdes em Ubuntu, execução 52618389136 | máquina |
+| G7 | todos | APROVADO | o utilizador pediu o merge do PR #16 com o CI verde, e as decisões em aberto pelas recomendações (#19 e #15) | utilizador |
 
 ## Limites conhecidos
 - Uma máquina da rede pode ocupar as 1000 ligações enquanto as segurar (#15).
