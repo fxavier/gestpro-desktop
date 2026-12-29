@@ -1,0 +1,126 @@
+package mz.gestpro.arranque;
+
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import static java.nio.file.StandardOpenOption.READ;
+import static java.nio.file.StandardOpenOption.WRITE;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.Optional;
+import java.util.regex.Pattern;
+import mz.gestpro.contratos.Ficheiros;
+
+/** {@link Ficheiros} do desktop: dentro da pasta de dados. */
+class FicheirosNaPasta implements Ficheiros {
+    private static final Pattern SEGMENTO = Pattern.compile("[a-z0-9._-]+");
+    // Em Windows estes nomes são dispositivos, com ou sem extensão. Recusam-se em todos os sistemas.
+    private static final Pattern DISPOSITIVO = Pattern.compile("(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?");
+
+    private final Path raiz;
+
+    FicheirosNaPasta(Path raiz) {
+        this.raiz = raiz;
+    }
+
+    @Override
+    public Optional<byte[]> ler(String caminho) {
+        try {
+            return Optional.of(Files.readAllBytes(resolver(caminho)));
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void gravar(String caminho, byte[] conteudo) {
+        var destino = resolver(caminho);
+        try {
+            criarPasta(destino.getParent());
+            substituir(destino, conteudo);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    @Override
+    public void apagar(String caminho) {
+        var destino = resolver(caminho);
+        try {
+            if (Files.deleteIfExists(destino)) sincronizar(destino.getParent());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Quem lê vê o conteúdo anterior ou o novo, nunca parte; e o novo sobrevive a um corte de energia. */
+    static void substituir(Path destino, byte[] conteudo) throws IOException {
+        var temporario = Permissoes.criarTemporario(destino.getParent());
+        try {
+            try (var canal = FileChannel.open(temporario, WRITE)) {
+                var resto = ByteBuffer.wrap(conteudo);
+                while (resto.hasRemaining()) canal.write(resto);
+                canal.force(true);
+            }
+            Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING);
+        } finally {
+            Files.deleteIfExists(temporario);
+        }
+        sincronizar(destino.getParent());
+    }
+
+    /** Valida o caminho e recusa atravessar ligações simbólicas ou junções. */
+    private Path resolver(String caminho) {
+        var destino = raiz;
+        for (var segmento : caminho.split("/", -1)) {
+            if (!SEGMENTO.matcher(segmento).matches() || segmento.endsWith(".") || DISPOSITIVO.matcher(segmento).matches())
+                throw new IllegalArgumentException("Caminho inválido: " + caminho);
+            destino = destino.resolve(segmento);
+        }
+        var parte = raiz;
+        for (var segmento : raiz.relativize(destino)) {
+            parte = parte.resolve(segmento);
+            try {
+                var atributos = Files.readAttributes(parte, BasicFileAttributes.class, NOFOLLOW_LINKS);
+                // isOther apanha as junções de Windows, que não contam como ligações simbólicas.
+                if (atributos.isSymbolicLink() || atributos.isOther())
+                    throw new FileSystemException(parte.toString(), null, "é uma ligação para outro sítio");
+            } catch (NoSuchFileException e) {
+                break;
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        return destino;
+    }
+
+    private void criarPasta(Path pasta) throws IOException {
+        if (Files.isDirectory(pasta, NOFOLLOW_LINKS)) return;
+        criarPasta(pasta.getParent());
+        try {
+            Permissoes.criarDirectorio(pasta);
+        } catch (FileAlreadyExistsException e) {
+            if (!Files.isDirectory(pasta, NOFOLLOW_LINKS)) throw e; // senão, outro pedido criou-a primeiro
+        }
+        sincronizar(pasta.getParent());
+    }
+
+    /** O nome novo só está em disco depois de sincronizar a pasta. Windows não o permite (nem precisa: NTFS regista-o). */
+    private static void sincronizar(Path pasta) throws IOException {
+        if (!Permissoes.posix(pasta)) return;
+        try (var canal = FileChannel.open(pasta, READ)) {
+            canal.force(true);
+        }
+    }
+}
