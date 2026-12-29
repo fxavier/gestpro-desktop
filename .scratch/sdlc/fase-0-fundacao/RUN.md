@@ -2,9 +2,10 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: N0, N1 e N2 fechados. Pistas A, B, C e D integradas; E a corrigir, N3 em revisão.
+estado: N0 a N3 fechados. Pistas A, B, C e D integradas; E a corrigir (3.ª iteração); N4 em curso no ramo fase-0/ponta-a-ponta.
 commit-base das pistas: 01d06c8b878e71b235eb4f719bb37e07987e762a
-próximo passo: G4 e G5 de cada pista à medida que acaba; integrar uma a uma.
+próximo passo: PR e merge da pista E depois do G5; PR do N4 quando a janela passar no CI; N5.
+regra nova do utilizador: cada worktree terminado leva commit, PR e merge para fase-0/integracao. main continua a ser dele.
 
 ## Preflight (G0)
 - Execução numa máquina local macOS Intel (16 CPU lógicos, 16 GB RAM, 99 GB livres), não na nuvem. `~/preparacao.log` não existe nem se aplica.
@@ -34,9 +35,9 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | integrada | 2 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | integrada | 3 |
 | D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | integrada | 1 |
-| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | a corrigir (G5) | 2 |
-| N3 | ponto único de aplicação | #7 | main | fase-0/ponto-unico | A B | não | G4 G5 G6 | em revisão (709abac) | 1 |
-| N4 | ponta a ponta | #10 | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
+| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | a corrigir (G5) | 3 |
+| N3 | ponto único de aplicação | #7 | main | fase-0/ponto-unico | A B | não | G4 G5 G6 | integrado (PR #11) | 2 |
+| N4 | ponta a ponta | #10 | main | fase-0/ponta-a-ponta | C D E N3 | não | G4 G5 | em curso | 1 |
 | N5 | fecho e PR em rascunho | #10 | main | fase-0/integracao | N4 | não | G6 G7 | pendente | 0 |
 
 ## Gates
@@ -60,8 +61,15 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G5 | B | PASS | APPROVE em 691e3bd; tabela `falha_entrada` igual para todos os nomes | revisor de contexto limpo |
 | G4 | B | PASS local | 165 testes no servidor depois de integrar (164 na suite; o último, um duplo de teste corrigido, à parte) | máquina |
 | G5 | E | REQUEST-CHANGES | bf7ed90: donos e ACL no Windows, programa em pasta do utilizador no macOS, chave com dono errado dada como corrompida, código de arranque ilegível no Windows | revisor de contexto limpo |
+| G5 G6 | N3 | REQUEST-CHANGES | 709abac: teste de arquitectura contornável, corpo de 100 MB lido sem sessão, `/logout` do Spring | revisor de contexto limpo |
+| G5 G6 | N3 | PASS | APPROVE em 3cf3d97; as sondas repetidas falham todas | o mesmo revisor |
+| G4 | N3 | PASS local | 184 testes no servidor; o passo «Interface» falhou no CI (tipos gerados por actualizar), corrigido em a1b3a8b | máquina |
+| G4 | E | PASS | 857bdcc: `provar.sh` verde nos quatro alvos do servidor, https://github.com/fxavier/gestpro-desktop/actions/runs/52589538656 | máquina |
+| G5 | E | REQUEST-CHANGES | 857bdcc: não instala num Windows em português; `arrancar` dá sucesso com o servidor em ciclo de recusa | o mesmo revisor |
 
 ## Limites conhecidos
+- O limite do corpo conta com HTTP/1.1; com HTTP/2 é preciso contar os bytes lidos.
+- Algumas mensagens do PostgreSQL ainda citam valores nos registos, mesmo sem os pormenores.
 - Um nome bloqueado revela-se activo a quem espere e repita: acertar apaga a contagem (aceite). Os nomes em `falha_entrada` são SHA-256 sem segredo, reversíveis por dicionário, até à purga.
 - Quem estiver na rede local pode manter bloqueada uma conta conhecida; o Código de recuperação repõe um administrador.
 - Faltam no contrato: repor a palavra-passe de outro utilizador, mudar nome e papéis, e um código para «servidor ocupado» (hoje ERRO_INTERNO).
@@ -82,6 +90,9 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 - 2026-12-29 Um só build pesado de cada vez: a máquina está muito carregada por outro trabalho do utilizador.
 - 2026-12-29 `consultarSaude` declara `x-transaccao: propria`: tem de responder sem base de dados.
 - 2026-12-29 N3: a tranca do limite não tem teste que a prove; a da identidade já basta. Fica por ser do contrato.
+- 2026-12-29 As execuções da integração apareciam canceladas porque o vigia do CI relançava uma execução antiga no mesmo grupo de concorrência. Corrigido: só relança a mais recente do ramo.
+- 2026-12-29 N4 apanhou dois conflitos entre N3 e E que nenhum ramo via sozinho: a verificação da base local recusava `logServerErrorDetail`, e um bean de teste repetia o nome `instalacao`.
+- 2026-12-29 Os servidores de teste ocupam 127.0.0.1: em todas as interfaces, o macOS deu um porto que outro programa já usava e a suite ficou presa.
 
 ## Para o N3 e o N4
 - N3: chamar `DireitoAosModulos.actual()` antes de abrir a transacção (escreve o relógio e pode trancar a linha).
