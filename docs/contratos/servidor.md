@@ -12,7 +12,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
-Os testes com contexto Spring usam `@TesteDoServidor`, que dá duplos `@Fallback` destas peças: cedem assim que existir a verdadeira. O duplo de `IdentidadeDaInstalacao` é a Instalação dos vectores da licença; um teste que dependa dela declara o seu próprio bean `@Primary`, porque a verdadeira vai tomar o lugar do duplo.
+Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
 
 ## Transacções
 

@@ -8,6 +8,8 @@ spring:
       connection-timeout: 3000
       # Os pormenores do PostgreSQL trazem valores das linhas: não podem chegar aos registos.
       data-source-properties.logServerErrorDetail: false
+  # Com um número fixo de fios, 200 ligações paradas a meio de um pedido, sem sessão, paravam todos os Postos.
+  threads.virtual.enabled: true
   # Nada responde nem lê o corpo fora dos controladores.
   mvc.formcontent.filter.enabled: false
   web.resources.add-mappings: false

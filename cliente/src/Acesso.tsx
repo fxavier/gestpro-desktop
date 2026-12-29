@@ -167,7 +167,7 @@ function CodigoDeRecuperacao({ codigo, continuar }: { codigo: string; continuar:
       <Titulo>Guarde o Código de recuperação</Titulo>
       <p>
         <strong>Não volta a ser mostrado.</strong> Escreva-o num papel e guarde-o em lugar seguro: repõe o acesso do
-        administrador e abre as cópias de segurança. O código anterior deixou de valer, se existia.
+        administrador. O código anterior deixou de valer, se existia.
       </p>
       <p className="codigo">{codigo}</p>
       <label className="opcao">

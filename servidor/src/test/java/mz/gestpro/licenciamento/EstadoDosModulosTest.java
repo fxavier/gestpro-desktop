@@ -50,18 +50,26 @@ class EstadoDosModulosTest {
             .satisfies(r -> assertThat(r.values()).containsOnlyOnce(ACTIVO));
     }
 
+    /** O que o Licenciador tem de acrescentar à lista, sem o Núcleo, que está sempre incluído. */
+    private static Set<Modulo> emFalta(Set<Modulo> modulos) {
+        var falta = EstadoDosModulos.comDependencias(modulos);
+        falta.removeAll(modulos);
+        falta.remove(NUCLEO);
+        return falta;
+    }
+
     @Test
     void dizQueDependenciasFaltam() {
-        assertThat(EstadoDosModulos.emFalta(Set.of(VENDAS_POS, CAIXA))).containsExactlyInAnyOrder(FATURACAO, INVENTARIO);
-        assertThat(EstadoDosModulos.emFalta(Set.of(ATIVOS))).containsExactly(INVENTARIO);
-        assertThat(EstadoDosModulos.emFalta(Set.of(VENDAS_POS, CAIXA, FATURACAO, INVENTARIO, RH))).isEmpty();
+        assertThat(emFalta(Set.of(VENDAS_POS, CAIXA))).containsExactlyInAnyOrder(FATURACAO, INVENTARIO);
+        assertThat(emFalta(Set.of(ATIVOS))).containsExactly(INVENTARIO);
+        assertThat(emFalta(Set.of(VENDAS_POS, CAIXA, FATURACAO, INVENTARIO, RH))).isEmpty();
     }
 
     /** O número da análise: das 16 384 listas possíveis, só 5 632 se podem emitir. */
     @Test
     void so5632ListasRespeitamAsDependencias() {
         int completas = 0;
-        for (int n = 0; n < 1 << 14; n++) if (EstadoDosModulos.emFalta(mascara(n)).isEmpty()) completas++;
+        for (int n = 0; n < 1 << 14; n++) if (emFalta(mascara(n)).isEmpty()) completas++;
         assertThat(completas).isEqualTo(5632);
     }
 
