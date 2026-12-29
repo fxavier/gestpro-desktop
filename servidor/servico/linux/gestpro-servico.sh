@@ -2,7 +2,7 @@
 # Serviço systemd do servidor GestPro. Corre como root.
 #   gestpro-servico.sh instalar <servidor.jar> <java> <servidor.properties>
 #   gestpro-servico.sh arrancar | parar | estado | impressao | codigo | remover
-# O <java> indicado é de confiança: o serviço passa a executá-lo. Deve ser uma instalação que só root altera.
+# O serviço executa o <java> indicado: depois de resolvidas as ligações, ele e as pastas acima têm de ser de root.
 # A palavra-passe da base de dados vai no ficheiro de configuração, nunca na linha de comandos.
 set -euo pipefail
 
@@ -25,14 +25,22 @@ exigir_de_root() {
   done
 }
 
-# Só está arrancado quando o servidor o diz nos registos; um arranque recusado não passa por sucesso.
+# O porto só abre no fim do arranque: ter o processo do serviço à escuta é a prova de que o servidor arrancou,
+# mesmo num serviço que já corria há muito (e cujos registos antigos podem já não existir).
+escuta() {
+  local pid
+  pid=$(systemctl show -p MainPID --value "$NOME")
+  [ "$pid" != 0 ] && [[ $(ss -ltnpH) == *"pid=$pid,"* ]]
+}
+
+# Um arranque recusado não passa por sucesso, nem quando o serviço já está a tentar outra vez.
 esperar_arranque() {
   local desde=$1
   for _ in $(seq 120); do
+    if escuta; then return 0; fi
     registos=$(journalctl -u "$NOME" --since "@$desde" --no-pager 2>/dev/null || true)
     case $registos in
-      *"Application run failed"*) break ;;
-      *"Started GestProServidor in"*) return 0 ;;
+      *"Application run failed"* | *"APPLICATION FAILED TO START"*) break ;;
     esac
     sleep 1
   done
@@ -43,7 +51,8 @@ esperar_arranque() {
 
 case "${1:-}" in
   instalar)
-    jar=$2 java=$3 config=$4
+    jar=$2 java=$(readlink -f "$3") config=$4
+    exigir_de_root "$java"
     id gestpro >/dev/null 2>&1 ||
       useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin gestpro
     exigir_de_root "$PROGRAMA"
@@ -58,10 +67,8 @@ case "${1:-}" in
     systemctl enable "$NOME"
     ;;
   arrancar)
-    # Desde agora, ou desde o arranque em curso se o serviço já estiver a correr.
     desde=$(date +%s)
-    if systemctl is-active --quiet "$NOME"; then exit 0; fi
-    systemctl start "$NOME"
+    systemctl start "$NOME" # sem efeito se já estiver a correr
     esperar_arranque "$desde"
     ;;
   parar) systemctl stop "$NOME" ;;
