@@ -468,3 +468,99 @@ fn os_limites_e_as_falhas_sao_os_do_contrato() {
         );
     }
 }
+
+#[tokio::test]
+async fn a_ligacao_sobrevive_ao_fecho_e_o_testemunho_nao() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    cliente.pedir(consulta()).await.expect("resposta");
+    drop(cliente);
+
+    let reaberto = Servidor::abrir(&pasta.0, LIMITES);
+    assert_eq!(reaberto.obter(), Some(servidor.ligacao()));
+    reaberto.pedir(consulta()).await.expect("resposta");
+
+    let ficheiros: Vec<_> = std::fs::read_dir(&pasta.0)
+        .expect("pasta")
+        .map(|f| f.expect("ficheiro").path())
+        .collect();
+    assert_eq!(ficheiros, [pasta.0.join("ligacao.json")]);
+    let guardado: Value =
+        serde_json::from_slice(&std::fs::read(&ficheiros[0]).expect("conteúdo")).expect("json");
+    let Ligacao {
+        endereco,
+        impressao_digital,
+    } = servidor.ligacao();
+    assert_eq!(
+        guardado,
+        json!({ "endereco": endereco, "impressaoDigital": impressao_digital })
+    );
+}
+
+#[tokio::test]
+async fn uma_ligacao_recusada_deixa_a_anterior() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    let mut errada = servidor.ligacao();
+    errada.impressao_digital = impressao(&nova_chave());
+
+    cliente.definir(errada).await.expect_err("recusada");
+
+    assert_eq!(cliente.obter(), Some(servidor.ligacao()));
+    assert_eq!(
+        Servidor::abrir(&pasta.0, LIMITES).obter(),
+        Some(servidor.ligacao())
+    );
+}
+
+#[tokio::test]
+async fn um_ficheiro_estragado_vale_como_nenhum_e_volta_a_definir_se() {
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let Ligacao {
+        endereco,
+        impressao_digital,
+    } = servidor.ligacao();
+    let em_http = endereco.replace("https", "http");
+    for conteudo in [
+        String::new(),
+        "{\"endereco\":".to_owned(),
+        json!({ "endereco": endereco }).to_string(),
+        json!({ "endereco": endereco, "impressaoDigital": "" }).to_string(),
+        json!({ "endereco": em_http, "impressaoDigital": impressao_digital }).to_string(),
+    ] {
+        let pasta = Pasta::nova();
+        std::fs::create_dir_all(&pasta.0).expect("pasta");
+        std::fs::write(pasta.0.join("ligacao.json"), &conteudo).expect("ficheiro");
+        let cliente = Servidor::abrir(&pasta.0, LIMITES);
+
+        assert_eq!(cliente.obter(), None, "{conteudo}");
+        assert_eq!(
+            cliente.pedir(consulta()).await.err(),
+            Some(Falha::SemLigacao)
+        );
+        cliente.definir(servidor.ligacao()).await.expect("ligação");
+        assert_eq!(
+            Servidor::abrir(&pasta.0, LIMITES).obter(),
+            Some(servidor.ligacao())
+        );
+    }
+}
+
+#[tokio::test]
+async fn se_nao_conseguir_guardar_nao_fica_definida() {
+    let pasta = Pasta::nova();
+    std::fs::write(&pasta.0, "não é uma pasta").expect("ficheiro");
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+
+    assert_eq!(
+        cliente.definir(servidor.ligacao()).await,
+        Err(Falha::SemLigacao)
+    );
+    assert_eq!(cliente.obter(), None);
+    std::fs::remove_file(&pasta.0).expect("limpeza");
+}

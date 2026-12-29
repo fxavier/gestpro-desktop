@@ -2,7 +2,9 @@
 //!
 //! `Pedido` e `Resposta` não têm `Debug` de propósito: levam testemunhos e palavras-passe.
 
-use std::path::Path;
+use std::fs::{self, File};
+use std::io::{self, Write};
+use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
@@ -72,15 +74,24 @@ struct Activa {
 }
 
 pub struct Servidor {
+    ficheiro: PathBuf,
     limites: Limites,
     activa: Mutex<Option<Activa>>,
 }
 
 impl Servidor {
-    pub fn abrir(_pasta: &Path, limites: Limites) -> Self {
+    /// Um ficheiro em falta, ilegível ou inválido vale como «ainda não se indicou o servidor»:
+    /// o utilizador volta a indicar a impressão digital e nunca se confia sozinho em nenhuma.
+    pub fn abrir(pasta: &Path, limites: Limites) -> Self {
+        let ficheiro = pasta.join("ligacao.json");
+        let activa = fs::read(&ficheiro)
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .and_then(|ligacao| Activa::nova(&ligacao, limites).ok());
         Self {
+            ficheiro,
             limites,
-            activa: Mutex::new(None),
+            activa: Mutex::new(activa),
         }
     }
 
@@ -98,13 +109,29 @@ impl Servidor {
             corpo: None,
         })
         .await?;
-        *self.activa() = Some(nova);
+        let mut activa = self.activa();
+        // O contrato não tem código para o disco; este é o que descreve o resultado.
+        self.guardar(&nova.ligacao).map_err(|_| Falha::SemLigacao)?;
+        *activa = Some(nova);
         Ok(())
     }
 
     pub async fn pedir(&self, pedido: Pedido) -> Result<Resposta, Falha> {
         let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
         activa.pedir(pedido).await
+    }
+
+    /// Escreve ao lado e troca, para uma falha a meio nunca estragar a ligação anterior.
+    fn guardar(&self, ligacao: &Ligacao) -> io::Result<()> {
+        if let Some(pasta) = self.ficheiro.parent() {
+            fs::create_dir_all(pasta)?;
+        }
+        let novo = self.ficheiro.with_extension("novo");
+        let mut escrita = File::create(&novo)?;
+        escrita.write_all(&serde_json::to_vec(ligacao)?)?;
+        escrita.sync_all()?;
+        drop(escrita);
+        fs::rename(&novo, &self.ficheiro)
     }
 
     fn activa(&self) -> MutexGuard<'_, Option<Activa>> {
