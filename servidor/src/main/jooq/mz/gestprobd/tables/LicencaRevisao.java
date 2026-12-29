@@ -57,6 +57,11 @@ public class LicencaRevisao extends TableImpl<LicencaRevisaoRecord> {
     }
 
     /**
+     * The column <code>licenca_revisao.instalacao</code>.
+     */
+    public final TableField<LicencaRevisaoRecord, String> INSTALACAO = createField(DSL.name("instalacao"), SQLDataType.CLOB.nullable(false), this, "");
+
+    /**
      * The column <code>licenca_revisao.revisao</code>.
      */
     public final TableField<LicencaRevisaoRecord, Integer> REVISAO = createField(DSL.name("revisao"), SQLDataType.INTEGER.nullable(false), this, "");

@@ -45,6 +45,7 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G1 G2 G3 | — | PASS | «aprovado, começa pelo esqueleto», com os critérios, contratos, grafo e as oito recomendações | utilizador |
 | G5 | N0 N1 N2 | REQUEST-CHANGES | 11 lacunas de contrato em f5cb50f; corrigidas no commit seguinte, a confirmar pelo mesmo revisor | revisor de contexto limpo |
 | G6 | N0 N1 N2 | PASS | nenhum ADR contrariado; `contratos` passa o teste da remoção | revisor de contexto limpo |
+| G5 | N0 N1 N2 | REQUEST-CHANGES | as 11 fechadas em b253795; achado novo: histórico de Revisões prendia em Leitura após troca de chave. Corrigido no commit seguinte | o mesmo revisor |
 
 ## Changes
 - 2026-12-29 O ambiente é local, não na nuvem: caminhos e contentor adaptados; `gh` funciona.
@@ -53,6 +54,7 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 - 2026-12-29 A interface «base de dados» é `javax.sql.DataSource`, que já é a costura; não se criou outra por cima.
 - 2026-12-29 Módulo técnico `contratos` e teste de donos das tabelas, para cumprir «nenhum módulo lê as tabelas de outro».
 - 2026-12-29 CI: o runner Windows não tem `unzip` (execução 52557435764, falhou); usa-se o tar do sistema.
+- 2026-12-29 Retirada a tabela `instalacao`: o `id` deriva da chave pública e as Revisões contam por Instalação.
 
 ## Decisões de contrato tomadas no N2
 - O que as pistas do servidor assumem umas das outras está em `docs/contratos/servidor.md`.

@@ -6,7 +6,6 @@ package mz.gestprobd;
 
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.DesbloqueioAplicado;
-import mz.gestprobd.tables.Instalacao;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.Papel;
@@ -34,11 +33,6 @@ public class Tables {
      * The table <code>desbloqueio_aplicado</code>.
      */
     public static final DesbloqueioAplicado DESBLOQUEIO_APLICADO = DesbloqueioAplicado.DESBLOQUEIO_APLICADO;
-
-    /**
-     * The table <code>instalacao</code>.
-     */
-    public static final Instalacao INSTALACAO = Instalacao.INSTALACAO;
 
     /**
      * The table <code>licenca_revisao</code>.

@@ -15,7 +15,6 @@ import org.junit.jupiter.api.Test;
 /** Nenhum módulo lê ou escreve as tabelas de outro: pede ao dono, pelas suas interfaces. */
 class DonosDasTabelasTest {
     static final Map<String, String> DONOS = Map.ofEntries(
-        entry("instalacao", "arranque"),
         entry("licenca_revisao", "licenciamento"),
         entry("relogio", "licenciamento"),
         entry("desbloqueio_aplicado", "licenciamento"),

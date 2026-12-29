@@ -1,14 +1,15 @@
 -- O estado de cada módulo e a situação da licença calculam-se sempre: não há aqui coluna para eles.
 
--- Revisões aplicadas, só por acréscimo. A maior impede voltar a uma anterior, mesmo que o
+-- Revisões aplicadas, só por acréscimo e por Instalação: com outra chave, a contagem recomeça. A maior impede voltar a uma anterior, mesmo que o
 -- ficheiro da licença seja apagado.
 CREATE TABLE licenca_revisao (
-    revisao      integer     PRIMARY KEY CHECK (revisao > 0),
+    instalacao   text        NOT NULL,
+    revisao      integer     NOT NULL CHECK (revisao > 0),
     licenca_id   uuid        NOT NULL,
     sha256       bytea       NOT NULL CHECK (octet_length(sha256) = 32), -- do JWS completo
-    aplicada_em  timestamptz NOT NULL
+    aplicada_em  timestamptz NOT NULL,
+    PRIMARY KEY (instalacao, revisao)
 );
-
 CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON licenca_revisao EXECUTE FUNCTION recusar_alteracao();
 
 -- Último instante visto pela Instalação, para detectar um relógio recuado.

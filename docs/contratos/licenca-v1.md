@@ -59,7 +59,7 @@ Por esta ordem; a primeira falha decide o código:
 | 5 | `validaAte` presente | `SEM_VALIDADE` |
 | 6 | Restantes campos presentes e com a forma da tabela | `LICENCA_ILEGIVEL` |
 | 7 | `instalacao.id` e `instalacao.chavePublica` iguais aos desta Instalação | `OUTRA_INSTALACAO` |
-| 8 | `revisao` ≥ maior Revisão já aplicada | `REVISAO_INFERIOR` |
+| 8 | `revisao` ≥ maior Revisão já aplicada **nesta Instalação** (`instalacao.id`) | `REVISAO_INFERIOR` |
 | 9 | Se `revisao` = maior já aplicada, o JWS é idêntico | `REVISAO_EM_CONFLITO` |
 
 Voltar a importar o mesmo ficheiro tem sucesso: repõe-no se tiver sido apagado e não altera mais nada. Uma licença já expirada importa-se: a situação calcula-se a seguir. A maior Revisão fica na base de dados, e não só no ficheiro.
@@ -104,7 +104,7 @@ O que a Instalação dá ao cliente para enviar (`GET /api/v1/instalacao`). Não
 { "versao": 1, "id": "GP-7F3K-92QX", "chavePublica": "MCowBQYDK2VwAyEA..." }
 ```
 
-`id`: `GP-` e dois grupos de quatro caracteres de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, sem `I`, `O`, `0` nem `1`, para se ler ao telefone.
+`id`: `GP-` e dois grupos de quatro caracteres de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, sem `I`, `O`, `0` nem `1`, para se ler ao telefone. O servidor calcula-o da chave pública: os primeiros 40 bits do SHA-256 do SubjectPublicKeyInfo, em oito grupos de 5 bits, do mais para o menos significativo, cada um a indexar esse alfabeto. Quem verifica compara o `id` e a chave tal como vêm, sem o recalcular; nos vectores não corresponde à chave.
 
 ## Chaves
 

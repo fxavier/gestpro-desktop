@@ -9,7 +9,7 @@ import java.util.UUID;
 
 import mz.gestprobd.tables.LicencaRevisao;
 
-import org.jooq.Record1;
+import org.jooq.Record2;
 import org.jooq.impl.UpdatableRecordImpl;
 
 
@@ -22,59 +22,73 @@ public class LicencaRevisaoRecord extends UpdatableRecordImpl<LicencaRevisaoReco
     private static final long serialVersionUID = 1L;
 
     /**
+     * Setter for <code>licenca_revisao.instalacao</code>.
+     */
+    public void setInstalacao(String value) {
+        set(0, value);
+    }
+
+    /**
+     * Getter for <code>licenca_revisao.instalacao</code>.
+     */
+    public String getInstalacao() {
+        return (String) get(0);
+    }
+
+    /**
      * Setter for <code>licenca_revisao.revisao</code>.
      */
     public void setRevisao(Integer value) {
-        set(0, value);
+        set(1, value);
     }
 
     /**
      * Getter for <code>licenca_revisao.revisao</code>.
      */
     public Integer getRevisao() {
-        return (Integer) get(0);
+        return (Integer) get(1);
     }
 
     /**
      * Setter for <code>licenca_revisao.licenca_id</code>.
      */
     public void setLicencaId(UUID value) {
-        set(1, value);
+        set(2, value);
     }
 
     /**
      * Getter for <code>licenca_revisao.licenca_id</code>.
      */
     public UUID getLicencaId() {
-        return (UUID) get(1);
+        return (UUID) get(2);
     }
 
     /**
      * Setter for <code>licenca_revisao.sha256</code>.
      */
     public void setSha256(byte[] value) {
-        set(2, value);
+        set(3, value);
     }
 
     /**
      * Getter for <code>licenca_revisao.sha256</code>.
      */
     public byte[] getSha256() {
-        return (byte[]) get(2);
+        return (byte[]) get(3);
     }
 
     /**
      * Setter for <code>licenca_revisao.aplicada_em</code>.
      */
     public void setAplicadaEm(Instant value) {
-        set(3, value);
+        set(4, value);
     }
 
     /**
      * Getter for <code>licenca_revisao.aplicada_em</code>.
      */
     public Instant getAplicadaEm() {
-        return (Instant) get(3);
+        return (Instant) get(4);
     }
 
     // -------------------------------------------------------------------------
@@ -82,8 +96,8 @@ public class LicencaRevisaoRecord extends UpdatableRecordImpl<LicencaRevisaoReco
     // -------------------------------------------------------------------------
 
     @Override
-    public Record1<Integer> key() {
-        return (Record1) super.key();
+    public Record2<String, Integer> key() {
+        return (Record2) super.key();
     }
 
     // -------------------------------------------------------------------------
@@ -100,9 +114,10 @@ public class LicencaRevisaoRecord extends UpdatableRecordImpl<LicencaRevisaoReco
     /**
      * Create a detached, initialised LicencaRevisaoRecord
      */
-    public LicencaRevisaoRecord(Integer revisao, UUID licencaId, byte[] sha256, Instant aplicadaEm) {
+    public LicencaRevisaoRecord(String instalacao, Integer revisao, UUID licencaId, byte[] sha256, Instant aplicadaEm) {
         super(LicencaRevisao.LICENCA_REVISAO);
 
+        setInstalacao(instalacao);
         setRevisao(revisao);
         setLicencaId(licencaId);
         setSha256(sha256);

@@ -12,7 +12,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
-Os testes com contexto Spring usam `@TesteDoServidor`, que dá duplos `@Fallback` destas peças: cedem assim que existir a verdadeira. Os duplos de `Ficheiros` e `IdentidadeDaInstalacao` são os dos vectores da licença.
+Os testes com contexto Spring usam `@TesteDoServidor`, que dá duplos `@Fallback` destas peças: cedem assim que existir a verdadeira. O duplo de `IdentidadeDaInstalacao` é a Instalação dos vectores da licença; um teste que dependa dela declara o seu próprio bean `@Primary`, porque a verdadeira vai tomar o lugar do duplo.
 
 ## Transacções
 
@@ -55,4 +55,11 @@ São de `arranque`, na pasta de dados:
 - **Certificado HTTPS:** outra chave, ECDSA P-256, em certificado próprio. É desta que se tira a impressão digital.
 - A impressão digital fica em `impressao-digital.txt` e é escrita nos registos em cada arranque. Não é secreta: é o que o utilizador indica no Posto.
 
-O ficheiro da chave manda sobre a tabela `instalacao`. Se faltar ou não corresponder ao que a base diz (base reposta noutra máquina), o servidor **arranca na mesma**: usa a chave do ficheiro, ou cria uma, com um `id` novo, e actualiza a tabela. A licença deixa de pertencer a esta Instalação e ela fica em Leitura, com os documentos acessíveis. O Período provisório (ADR 0002) vem com as cópias de segurança.
+O `id` da Instalação não se guarda em lado nenhum: calcula-se da chave pública (ver `licenca-v1.md`). A mesma chave dá sempre o mesmo `id`, mesmo depois de perder ou repor a base de dados.
+
+- **Sem ficheiro da chave** (instalação nova, ou base reposta noutra máquina): cria-se uma chave. O servidor arranca, a licença anterior passa a ser de outra Instalação e fica tudo em Leitura, com os documentos acessíveis. A licença nova pode começar na Revisão 1. O Período provisório (ADR 0002) vem com as cópias de segurança.
+- **Ficheiro presente mas ilegível ou corrompido:** nunca se substitui, porque isso invalidaria uma licença boa. O servidor não arranca e a mensagem diz que ficheiro é e o que fazer: repô-lo, ou mudar-lhe o nome para começar com outra identidade.
+
+## Ficheiro da licença
+
+O ficheiro grava-se dentro da transacção que regista a Revisão, e os dois podem divergir se o `COMMIT` falhar. Por isso, ao verificar o ficheiro guardado, uma Revisão válida que não esteja na base é acrescentada (`ON CONFLICT DO NOTHING`: a tabela recusa `UPDATE`).
