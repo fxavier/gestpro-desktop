@@ -1,0 +1,2535 @@
+{
+ "permissoes": [
+  {
+   "codigo": "admin:gerir_integracoes",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "admin:gerir_permissoes",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "admin:gerir_roles",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "admin:gerir_utilizadores",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "admin:ver_auditoria",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "admin:ver_integracoes",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "admin:ver_utilizadores",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "analytics:exportar",
+   "modulo": "ANALYTICS",
+   "leitura": true
+  },
+  {
+   "codigo": "analytics:ver",
+   "modulo": "ANALYTICS",
+   "leitura": true
+  },
+  {
+   "codigo": "assinatura:gerir",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "assinatura:ver",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "ativos:admin",
+   "modulo": "ATIVOS",
+   "leitura": false
+  },
+  {
+   "codigo": "ativos:read",
+   "modulo": "ATIVOS",
+   "leitura": true
+  },
+  {
+   "codigo": "ativos:write",
+   "modulo": "ATIVOS",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:abertura",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:abrir",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:anular_transacao",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:cancelar",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:fechar",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:fecho",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:leitura",
+   "modulo": "CAIXA",
+   "leitura": true
+  },
+  {
+   "codigo": "caixa:operar",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:reforco",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:sangria",
+   "modulo": "CAIXA",
+   "leitura": false
+  },
+  {
+   "codigo": "caixa:ver",
+   "modulo": "CAIXA",
+   "leitura": true
+  },
+  {
+   "codigo": "clientes:criar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "clientes:desativar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "clientes:editar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "clientes:eliminar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "clientes:ver",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "comissoes:gerir",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "comissoes:pagar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:anular",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:aprovacao:decidir",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:aprovar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:configurar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:conta-pagar:cancelar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:conta-pagar:criar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:cotacao:adjudicar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:cotacao:cancelar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:cotacao:criar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:cotacao:enviar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:cotacao:resposta",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:criar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:editar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:pagamento:registar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:pedido:cancelar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:pedido:criar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:pedido:editar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:pedido:enviar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:receber",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:recebimento:registar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:requisicao:cancelar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:requisicao:criar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:requisicao:editar",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:requisicao:submeter",
+   "modulo": "COMPRAS",
+   "leitura": false
+  },
+  {
+   "codigo": "compras:ver",
+   "modulo": "COMPRAS",
+   "leitura": true
+  },
+  {
+   "codigo": "core_tenancy:configurar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "core_tenancy:modulos:configurar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "core_tenancy:ver",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "faturacao:anular",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:aprovar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:cotacao:converter",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:cotacao:criar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:cotacao:gerir",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:criar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:editar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:exportar",
+   "modulo": "FATURACAO",
+   "leitura": true
+  },
+  {
+   "codigo": "faturacao:fatura:emitir",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:fatura:gerir",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:fatura:pagar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:leitura",
+   "modulo": "FATURACAO",
+   "leitura": true
+  },
+  {
+   "codigo": "faturacao:nc:cancelar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:nc:emitir",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:nc:liquidar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:nd:cancelar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:nd:emitir",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:nd:liquidar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:proforma:cancelar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:proforma:converter",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:proforma:criar",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:proforma:gerir",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:series:escrita",
+   "modulo": "FATURACAO",
+   "leitura": false
+  },
+  {
+   "codigo": "faturacao:ver",
+   "modulo": "FATURACAO",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:banca:contas:escrita",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:banca:contas:leitura",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:banca:escrita",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:banca:reconciliacao",
+   "modulo": "TESOURARIA",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:centros-custo:escrita",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:conciliar",
+   "modulo": "TESOURARIA",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:configurar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:diarios:escrita",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:exercicio:abrir",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:exercicio:aplicar-resultado",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:exercicio:encerrar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:exercicio:encerrar-definitivo",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:exercicio:reabrir",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:exportar",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:fechar_caixa",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:fechar_periodo",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:fluxo-caixa:configurar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:fluxo-caixa:leitura",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:fluxo-caixa:validar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:iva:apurar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:iva:declarar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:iva:mapas",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:lancamentos:confirmar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:lancamentos:escrita",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:lancamentos:estornar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:lancar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:leitura",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:periodo:reabrir",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:plano-contas:escrita",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:relatorios:leitura",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:tesouraria:escrita",
+   "modulo": "TESOURARIA",
+   "leitura": false
+  },
+  {
+   "codigo": "financas:tesouraria:leitura",
+   "modulo": "TESOURARIA",
+   "leitura": true
+  },
+  {
+   "codigo": "financas:ver",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "fornecedores:arquivar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "fornecedores:avaliar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "fornecedores:criar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "fornecedores:editar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "fornecedores:eliminar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "fornecedores:ver",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "inventario:admin",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:ajustar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:configurar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:abrir",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:aprovar-discrepancia",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:cancelar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:concluir",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:justificar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:reconciliar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:registar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:contagens:ver",
+   "modulo": "INVENTARIO",
+   "leitura": true
+  },
+  {
+   "codigo": "inventario:exportar",
+   "modulo": "INVENTARIO",
+   "leitura": true
+  },
+  {
+   "codigo": "inventario:movimentar",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "inventario:ver",
+   "modulo": "INVENTARIO",
+   "leitura": true
+  },
+  {
+   "codigo": "inventario:write",
+   "modulo": "INVENTARIO",
+   "leitura": false
+  },
+  {
+   "codigo": "pos:operar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:anular",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:bom:create",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:bom:read",
+   "modulo": "PRODUCAO",
+   "leitura": true
+  },
+  {
+   "codigo": "producao:bom:update",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:centros:create",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:centros:update",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:concluir",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:criar",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:iniciar",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:ordens:create",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:ordens:read",
+   "modulo": "PRODUCAO",
+   "leitura": true
+  },
+  {
+   "codigo": "producao:ordens:update",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:roteiros:create",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:roteiros:read",
+   "modulo": "PRODUCAO",
+   "leitura": true
+  },
+  {
+   "codigo": "producao:roteiros:update",
+   "modulo": "PRODUCAO",
+   "leitura": false
+  },
+  {
+   "codigo": "producao:ver",
+   "modulo": "PRODUCAO",
+   "leitura": true
+  },
+  {
+   "codigo": "produtos:criar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "produtos:editar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "produtos:eliminar",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "produtos:ver",
+   "modulo": "NUCLEO",
+   "leitura": true
+  },
+  {
+   "codigo": "produtos:write",
+   "modulo": "NUCLEO",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:alocar_recursos",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:comunicacoes:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:comunicacoes:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:config:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:config:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:criar",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:editar",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:equipas:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:equipas:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:fechar",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:marcos:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:marcos:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:orcamentos:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:orcamentos:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:qualidade:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:qualidade:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:qualidade:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:relatorios:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:riscos:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:riscos:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:riscos:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:tarefas:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:tarefas:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:tarefas:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:timesheets:aprovar",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:timesheets:create",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:timesheets:read",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "projetos:update",
+   "modulo": "PROJETOS",
+   "leitura": false
+  },
+  {
+   "codigo": "projetos:ver",
+   "modulo": "PROJETOS",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:aprovar_ferias",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:assiduidade:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:assiduidade:read",
+   "modulo": "RH",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:ausencias:aprovar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:ausencias:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:avaliacoes:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:avaliacoes:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:beneficios:atribuir",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:beneficios:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:beneficios:delete",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:beneficios:read",
+   "modulo": "RH",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:beneficios:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:colaboradores:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:colaboradores:delete",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:colaboradores:read",
+   "modulo": "RH",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:colaboradores:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:criar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:editar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:ferias:aprovar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:ferias:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:ferias:solicitar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:formacoes:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:formacoes:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:payroll:cancelar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:payroll:pagar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:payroll:processar",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:payroll:read",
+   "modulo": "RH",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:payroll:tabelas",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:processar_salarios",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:admitir",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:candidatos:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:candidatos:delete",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:candidatos:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:candidaturas:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:candidaturas:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:entrevistas:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:read",
+   "modulo": "RH",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:recrutamento:vagas:create",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:recrutamento:vagas:update",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "rh:ver",
+   "modulo": "RH",
+   "leitura": true
+  },
+  {
+   "codigo": "rh:ver_salarios",
+   "modulo": "RH",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:agendamento:criar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:agendamento:editar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:agendamento:transitar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:arquivar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:avaliar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:configurar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:contrato:criar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:contrato:editar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:contrato:renovar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:criar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:editar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:fechar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:tecnicos:criar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:tecnicos:editar",
+   "modulo": "SERVICOS",
+   "leitura": false
+  },
+  {
+   "codigo": "servicos:ver",
+   "modulo": "SERVICOS",
+   "leitura": true
+  },
+  {
+   "codigo": "tickets:atribuir",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:avaliar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:base-conhecimento:criar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:base-conhecimento:editar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:base-conhecimento:listar",
+   "modulo": "TICKETS",
+   "leitura": true
+  },
+  {
+   "codigo": "tickets:categoria:criar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:categoria:editar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:comentar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:criar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:editar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:equipe:criar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:equipe:editar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:fechar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:listar",
+   "modulo": "TICKETS",
+   "leitura": true
+  },
+  {
+   "codigo": "tickets:transitar",
+   "modulo": "TICKETS",
+   "leitura": false
+  },
+  {
+   "codigo": "tickets:ver",
+   "modulo": "TICKETS",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:abastecimento:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:abastecimento:listar",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:atividade:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:atividade:editar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:atividade:listar",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:atividade:transitar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:entrega:comprovante",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:entrega:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:entrega:editar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:entrega:listar",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:entrega:transitar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:expedir",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:motorista:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:motorista:disponibilidade",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:motorista:documentos",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:motorista:editar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:motorista:listar",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:receber",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:rota:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:rota:editar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:rota:listar",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:rota:transitar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:ver",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:viatura:checklist",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:viatura:criar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:viatura:documentos",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:viatura:editar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:viatura:listar",
+   "modulo": "TRANSPORTE",
+   "leitura": true
+  },
+  {
+   "codigo": "transporte:viatura:manutencao",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "transporte:viatura:transitar",
+   "modulo": "TRANSPORTE",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:cancelar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:criar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:devolucoes:aprovar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:devolucoes:criar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:devolucoes:processar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:devolucoes:rejeitar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:devolucoes:ver",
+   "modulo": "VENDAS_POS",
+   "leitura": true
+  },
+  {
+   "codigo": "vendas:editar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:encomendas:cancelar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:encomendas:confirmar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:encomendas:converter",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:encomendas:criar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:encomendas:editar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:encomendas:ver",
+   "modulo": "VENDAS_POS",
+   "leitura": true
+  },
+  {
+   "codigo": "vendas:fechar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:trocas:criar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:trocas:ver",
+   "modulo": "VENDAS_POS",
+   "leitura": true
+  },
+  {
+   "codigo": "vendas:vendedores:criar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:vendedores:editar",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:vendedores:excluir",
+   "modulo": "VENDAS_POS",
+   "leitura": false
+  },
+  {
+   "codigo": "vendas:vendedores:ver",
+   "modulo": "VENDAS_POS",
+   "leitura": true
+  },
+  {
+   "codigo": "vendas:ver",
+   "modulo": "VENDAS_POS",
+   "leitura": true
+  }
+ ],
+ "papeis": {
+  "ADMIN": [
+   "admin:gerir_integracoes",
+   "admin:gerir_permissoes",
+   "admin:gerir_roles",
+   "admin:gerir_utilizadores",
+   "admin:ver_auditoria",
+   "admin:ver_integracoes",
+   "admin:ver_utilizadores",
+   "analytics:exportar",
+   "analytics:ver",
+   "assinatura:gerir",
+   "assinatura:ver",
+   "ativos:admin",
+   "ativos:read",
+   "ativos:write",
+   "caixa:abertura",
+   "caixa:abrir",
+   "caixa:anular_transacao",
+   "caixa:cancelar",
+   "caixa:fechar",
+   "caixa:fecho",
+   "caixa:leitura",
+   "caixa:operar",
+   "caixa:reforco",
+   "caixa:sangria",
+   "caixa:ver",
+   "clientes:criar",
+   "clientes:desativar",
+   "clientes:editar",
+   "clientes:eliminar",
+   "clientes:ver",
+   "comissoes:gerir",
+   "comissoes:pagar",
+   "compras:anular",
+   "compras:aprovacao:decidir",
+   "compras:aprovar",
+   "compras:configurar",
+   "compras:conta-pagar:cancelar",
+   "compras:conta-pagar:criar",
+   "compras:cotacao:adjudicar",
+   "compras:cotacao:cancelar",
+   "compras:cotacao:criar",
+   "compras:cotacao:enviar",
+   "compras:cotacao:resposta",
+   "compras:criar",
+   "compras:editar",
+   "compras:pagamento:registar",
+   "compras:pedido:cancelar",
+   "compras:pedido:criar",
+   "compras:pedido:editar",
+   "compras:pedido:enviar",
+   "compras:receber",
+   "compras:recebimento:registar",
+   "compras:requisicao:cancelar",
+   "compras:requisicao:criar",
+   "compras:requisicao:editar",
+   "compras:requisicao:submeter",
+   "compras:ver",
+   "core_tenancy:configurar",
+   "core_tenancy:modulos:configurar",
+   "core_tenancy:ver",
+   "faturacao:anular",
+   "faturacao:aprovar",
+   "faturacao:cotacao:converter",
+   "faturacao:cotacao:criar",
+   "faturacao:cotacao:gerir",
+   "faturacao:criar",
+   "faturacao:editar",
+   "faturacao:exportar",
+   "faturacao:fatura:emitir",
+   "faturacao:fatura:gerir",
+   "faturacao:fatura:pagar",
+   "faturacao:leitura",
+   "faturacao:nc:cancelar",
+   "faturacao:nc:emitir",
+   "faturacao:nc:liquidar",
+   "faturacao:nd:cancelar",
+   "faturacao:nd:emitir",
+   "faturacao:nd:liquidar",
+   "faturacao:proforma:cancelar",
+   "faturacao:proforma:converter",
+   "faturacao:proforma:criar",
+   "faturacao:proforma:gerir",
+   "faturacao:series:escrita",
+   "faturacao:ver",
+   "financas:banca:contas:escrita",
+   "financas:banca:contas:leitura",
+   "financas:banca:escrita",
+   "financas:banca:reconciliacao",
+   "financas:centros-custo:escrita",
+   "financas:conciliar",
+   "financas:configurar",
+   "financas:diarios:escrita",
+   "financas:exercicio:abrir",
+   "financas:exercicio:aplicar-resultado",
+   "financas:exercicio:encerrar",
+   "financas:exercicio:encerrar-definitivo",
+   "financas:exercicio:reabrir",
+   "financas:exportar",
+   "financas:fechar_caixa",
+   "financas:fechar_periodo",
+   "financas:fluxo-caixa:configurar",
+   "financas:fluxo-caixa:leitura",
+   "financas:fluxo-caixa:validar",
+   "financas:iva:apurar",
+   "financas:iva:declarar",
+   "financas:iva:mapas",
+   "financas:lancamentos:confirmar",
+   "financas:lancamentos:escrita",
+   "financas:lancamentos:estornar",
+   "financas:lancar",
+   "financas:leitura",
+   "financas:periodo:reabrir",
+   "financas:plano-contas:escrita",
+   "financas:relatorios:leitura",
+   "financas:tesouraria:escrita",
+   "financas:tesouraria:leitura",
+   "financas:ver",
+   "fornecedores:arquivar",
+   "fornecedores:avaliar",
+   "fornecedores:criar",
+   "fornecedores:editar",
+   "fornecedores:eliminar",
+   "fornecedores:ver",
+   "inventario:admin",
+   "inventario:ajustar",
+   "inventario:configurar",
+   "inventario:contagens:abrir",
+   "inventario:contagens:aprovar-discrepancia",
+   "inventario:contagens:cancelar",
+   "inventario:contagens:concluir",
+   "inventario:contagens:justificar",
+   "inventario:contagens:reconciliar",
+   "inventario:contagens:registar",
+   "inventario:contagens:ver",
+   "inventario:exportar",
+   "inventario:movimentar",
+   "inventario:ver",
+   "inventario:write",
+   "pos:operar",
+   "producao:anular",
+   "producao:bom:create",
+   "producao:bom:read",
+   "producao:bom:update",
+   "producao:centros:create",
+   "producao:centros:update",
+   "producao:concluir",
+   "producao:criar",
+   "producao:iniciar",
+   "producao:ordens:create",
+   "producao:ordens:read",
+   "producao:ordens:update",
+   "producao:roteiros:create",
+   "producao:roteiros:read",
+   "producao:roteiros:update",
+   "producao:ver",
+   "produtos:criar",
+   "produtos:editar",
+   "produtos:eliminar",
+   "produtos:ver",
+   "produtos:write",
+   "projetos:alocar_recursos",
+   "projetos:comunicacoes:create",
+   "projetos:comunicacoes:read",
+   "projetos:config:read",
+   "projetos:config:update",
+   "projetos:create",
+   "projetos:criar",
+   "projetos:editar",
+   "projetos:equipas:create",
+   "projetos:equipas:update",
+   "projetos:fechar",
+   "projetos:marcos:create",
+   "projetos:marcos:update",
+   "projetos:orcamentos:create",
+   "projetos:orcamentos:update",
+   "projetos:qualidade:create",
+   "projetos:qualidade:read",
+   "projetos:qualidade:update",
+   "projetos:read",
+   "projetos:relatorios:read",
+   "projetos:riscos:create",
+   "projetos:riscos:read",
+   "projetos:riscos:update",
+   "projetos:tarefas:create",
+   "projetos:tarefas:read",
+   "projetos:tarefas:update",
+   "projetos:timesheets:aprovar",
+   "projetos:timesheets:create",
+   "projetos:timesheets:read",
+   "projetos:update",
+   "projetos:ver",
+   "rh:aprovar_ferias",
+   "rh:assiduidade:create",
+   "rh:assiduidade:read",
+   "rh:ausencias:aprovar",
+   "rh:ausencias:create",
+   "rh:avaliacoes:create",
+   "rh:avaliacoes:update",
+   "rh:beneficios:atribuir",
+   "rh:beneficios:create",
+   "rh:beneficios:delete",
+   "rh:beneficios:read",
+   "rh:beneficios:update",
+   "rh:colaboradores:create",
+   "rh:colaboradores:delete",
+   "rh:colaboradores:read",
+   "rh:colaboradores:update",
+   "rh:criar",
+   "rh:editar",
+   "rh:ferias:aprovar",
+   "rh:ferias:create",
+   "rh:ferias:solicitar",
+   "rh:formacoes:create",
+   "rh:formacoes:update",
+   "rh:payroll:cancelar",
+   "rh:payroll:pagar",
+   "rh:payroll:processar",
+   "rh:payroll:read",
+   "rh:payroll:tabelas",
+   "rh:processar_salarios",
+   "rh:recrutamento:admitir",
+   "rh:recrutamento:candidatos:create",
+   "rh:recrutamento:candidatos:delete",
+   "rh:recrutamento:candidatos:update",
+   "rh:recrutamento:candidaturas:create",
+   "rh:recrutamento:candidaturas:update",
+   "rh:recrutamento:entrevistas:create",
+   "rh:recrutamento:read",
+   "rh:recrutamento:vagas:create",
+   "rh:recrutamento:vagas:update",
+   "rh:ver",
+   "rh:ver_salarios",
+   "servicos:agendamento:criar",
+   "servicos:agendamento:editar",
+   "servicos:agendamento:transitar",
+   "servicos:arquivar",
+   "servicos:avaliar",
+   "servicos:configurar",
+   "servicos:contrato:criar",
+   "servicos:contrato:editar",
+   "servicos:contrato:renovar",
+   "servicos:criar",
+   "servicos:editar",
+   "servicos:fechar",
+   "servicos:tecnicos:criar",
+   "servicos:tecnicos:editar",
+   "servicos:ver",
+   "tickets:atribuir",
+   "tickets:avaliar",
+   "tickets:base-conhecimento:criar",
+   "tickets:base-conhecimento:editar",
+   "tickets:base-conhecimento:listar",
+   "tickets:categoria:criar",
+   "tickets:categoria:editar",
+   "tickets:comentar",
+   "tickets:criar",
+   "tickets:editar",
+   "tickets:equipe:criar",
+   "tickets:equipe:editar",
+   "tickets:fechar",
+   "tickets:listar",
+   "tickets:transitar",
+   "tickets:ver",
+   "transporte:abastecimento:criar",
+   "transporte:abastecimento:listar",
+   "transporte:atividade:criar",
+   "transporte:atividade:editar",
+   "transporte:atividade:listar",
+   "transporte:atividade:transitar",
+   "transporte:criar",
+   "transporte:entrega:comprovante",
+   "transporte:entrega:criar",
+   "transporte:entrega:editar",
+   "transporte:entrega:listar",
+   "transporte:entrega:transitar",
+   "transporte:expedir",
+   "transporte:motorista:criar",
+   "transporte:motorista:disponibilidade",
+   "transporte:motorista:documentos",
+   "transporte:motorista:editar",
+   "transporte:motorista:listar",
+   "transporte:receber",
+   "transporte:rota:criar",
+   "transporte:rota:editar",
+   "transporte:rota:listar",
+   "transporte:rota:transitar",
+   "transporte:ver",
+   "transporte:viatura:checklist",
+   "transporte:viatura:criar",
+   "transporte:viatura:documentos",
+   "transporte:viatura:editar",
+   "transporte:viatura:listar",
+   "transporte:viatura:manutencao",
+   "transporte:viatura:transitar",
+   "vendas:cancelar",
+   "vendas:criar",
+   "vendas:devolucoes:aprovar",
+   "vendas:devolucoes:criar",
+   "vendas:devolucoes:processar",
+   "vendas:devolucoes:rejeitar",
+   "vendas:devolucoes:ver",
+   "vendas:editar",
+   "vendas:encomendas:cancelar",
+   "vendas:encomendas:confirmar",
+   "vendas:encomendas:converter",
+   "vendas:encomendas:criar",
+   "vendas:encomendas:editar",
+   "vendas:encomendas:ver",
+   "vendas:fechar",
+   "vendas:trocas:criar",
+   "vendas:trocas:ver",
+   "vendas:vendedores:criar",
+   "vendas:vendedores:editar",
+   "vendas:vendedores:excluir",
+   "vendas:vendedores:ver",
+   "vendas:ver"
+  ],
+  "GESTOR": [
+   "admin:gerir_roles",
+   "admin:gerir_utilizadores",
+   "admin:ver_auditoria",
+   "admin:ver_integracoes",
+   "admin:ver_utilizadores",
+   "analytics:exportar",
+   "analytics:ver",
+   "assinatura:gerir",
+   "assinatura:ver",
+   "ativos:read",
+   "ativos:write",
+   "caixa:abertura",
+   "caixa:abrir",
+   "caixa:anular_transacao",
+   "caixa:cancelar",
+   "caixa:fechar",
+   "caixa:fecho",
+   "caixa:leitura",
+   "caixa:operar",
+   "caixa:reforco",
+   "caixa:sangria",
+   "caixa:ver",
+   "clientes:criar",
+   "clientes:desativar",
+   "clientes:editar",
+   "clientes:eliminar",
+   "clientes:ver",
+   "comissoes:gerir",
+   "comissoes:pagar",
+   "compras:anular",
+   "compras:aprovacao:decidir",
+   "compras:aprovar",
+   "compras:configurar",
+   "compras:conta-pagar:cancelar",
+   "compras:conta-pagar:criar",
+   "compras:cotacao:adjudicar",
+   "compras:cotacao:cancelar",
+   "compras:cotacao:criar",
+   "compras:cotacao:enviar",
+   "compras:cotacao:resposta",
+   "compras:criar",
+   "compras:editar",
+   "compras:pagamento:registar",
+   "compras:pedido:cancelar",
+   "compras:pedido:criar",
+   "compras:pedido:editar",
+   "compras:pedido:enviar",
+   "compras:receber",
+   "compras:recebimento:registar",
+   "compras:requisicao:cancelar",
+   "compras:requisicao:criar",
+   "compras:requisicao:editar",
+   "compras:requisicao:submeter",
+   "compras:ver",
+   "core_tenancy:ver",
+   "faturacao:anular",
+   "faturacao:aprovar",
+   "faturacao:cotacao:converter",
+   "faturacao:cotacao:criar",
+   "faturacao:cotacao:gerir",
+   "faturacao:criar",
+   "faturacao:editar",
+   "faturacao:exportar",
+   "faturacao:fatura:emitir",
+   "faturacao:fatura:gerir",
+   "faturacao:fatura:pagar",
+   "faturacao:leitura",
+   "faturacao:nc:cancelar",
+   "faturacao:nc:emitir",
+   "faturacao:nc:liquidar",
+   "faturacao:nd:cancelar",
+   "faturacao:nd:emitir",
+   "faturacao:nd:liquidar",
+   "faturacao:proforma:cancelar",
+   "faturacao:proforma:converter",
+   "faturacao:proforma:criar",
+   "faturacao:proforma:gerir",
+   "faturacao:ver",
+   "financas:banca:contas:escrita",
+   "financas:banca:contas:leitura",
+   "financas:banca:escrita",
+   "financas:banca:reconciliacao",
+   "financas:centros-custo:escrita",
+   "financas:conciliar",
+   "financas:configurar",
+   "financas:diarios:escrita",
+   "financas:exportar",
+   "financas:fechar_caixa",
+   "financas:fluxo-caixa:leitura",
+   "financas:iva:apurar",
+   "financas:iva:mapas",
+   "financas:lancamentos:confirmar",
+   "financas:lancamentos:escrita",
+   "financas:lancar",
+   "financas:leitura",
+   "financas:relatorios:leitura",
+   "financas:tesouraria:escrita",
+   "financas:tesouraria:leitura",
+   "financas:ver",
+   "fornecedores:arquivar",
+   "fornecedores:avaliar",
+   "fornecedores:criar",
+   "fornecedores:editar",
+   "fornecedores:eliminar",
+   "fornecedores:ver",
+   "inventario:admin",
+   "inventario:ajustar",
+   "inventario:configurar",
+   "inventario:contagens:abrir",
+   "inventario:contagens:aprovar-discrepancia",
+   "inventario:contagens:cancelar",
+   "inventario:contagens:concluir",
+   "inventario:contagens:justificar",
+   "inventario:contagens:reconciliar",
+   "inventario:contagens:registar",
+   "inventario:contagens:ver",
+   "inventario:exportar",
+   "inventario:movimentar",
+   "inventario:ver",
+   "inventario:write",
+   "pos:operar",
+   "producao:anular",
+   "producao:bom:create",
+   "producao:bom:read",
+   "producao:bom:update",
+   "producao:centros:create",
+   "producao:centros:update",
+   "producao:concluir",
+   "producao:criar",
+   "producao:iniciar",
+   "producao:ordens:create",
+   "producao:ordens:read",
+   "producao:ordens:update",
+   "producao:roteiros:create",
+   "producao:roteiros:read",
+   "producao:roteiros:update",
+   "producao:ver",
+   "produtos:criar",
+   "produtos:editar",
+   "produtos:eliminar",
+   "produtos:ver",
+   "produtos:write",
+   "projetos:alocar_recursos",
+   "projetos:comunicacoes:create",
+   "projetos:comunicacoes:read",
+   "projetos:config:read",
+   "projetos:config:update",
+   "projetos:create",
+   "projetos:criar",
+   "projetos:editar",
+   "projetos:equipas:create",
+   "projetos:equipas:update",
+   "projetos:fechar",
+   "projetos:marcos:create",
+   "projetos:marcos:update",
+   "projetos:orcamentos:create",
+   "projetos:orcamentos:update",
+   "projetos:qualidade:create",
+   "projetos:qualidade:read",
+   "projetos:qualidade:update",
+   "projetos:read",
+   "projetos:relatorios:read",
+   "projetos:riscos:create",
+   "projetos:riscos:read",
+   "projetos:riscos:update",
+   "projetos:tarefas:create",
+   "projetos:tarefas:read",
+   "projetos:tarefas:update",
+   "projetos:timesheets:aprovar",
+   "projetos:timesheets:create",
+   "projetos:timesheets:read",
+   "projetos:update",
+   "projetos:ver",
+   "rh:aprovar_ferias",
+   "rh:assiduidade:create",
+   "rh:assiduidade:read",
+   "rh:ausencias:aprovar",
+   "rh:ausencias:create",
+   "rh:avaliacoes:create",
+   "rh:avaliacoes:update",
+   "rh:beneficios:atribuir",
+   "rh:beneficios:create",
+   "rh:beneficios:delete",
+   "rh:beneficios:read",
+   "rh:beneficios:update",
+   "rh:colaboradores:create",
+   "rh:colaboradores:read",
+   "rh:colaboradores:update",
+   "rh:criar",
+   "rh:editar",
+   "rh:ferias:aprovar",
+   "rh:ferias:create",
+   "rh:ferias:solicitar",
+   "rh:formacoes:create",
+   "rh:formacoes:update",
+   "rh:payroll:cancelar",
+   "rh:payroll:pagar",
+   "rh:payroll:processar",
+   "rh:payroll:read",
+   "rh:payroll:tabelas",
+   "rh:processar_salarios",
+   "rh:recrutamento:admitir",
+   "rh:recrutamento:candidatos:create",
+   "rh:recrutamento:candidatos:update",
+   "rh:recrutamento:candidaturas:create",
+   "rh:recrutamento:candidaturas:update",
+   "rh:recrutamento:entrevistas:create",
+   "rh:recrutamento:read",
+   "rh:recrutamento:vagas:create",
+   "rh:recrutamento:vagas:update",
+   "rh:ver",
+   "rh:ver_salarios",
+   "servicos:agendamento:criar",
+   "servicos:agendamento:editar",
+   "servicos:agendamento:transitar",
+   "servicos:arquivar",
+   "servicos:avaliar",
+   "servicos:configurar",
+   "servicos:contrato:criar",
+   "servicos:contrato:editar",
+   "servicos:contrato:renovar",
+   "servicos:criar",
+   "servicos:editar",
+   "servicos:fechar",
+   "servicos:tecnicos:criar",
+   "servicos:tecnicos:editar",
+   "servicos:ver",
+   "tickets:atribuir",
+   "tickets:avaliar",
+   "tickets:base-conhecimento:criar",
+   "tickets:base-conhecimento:editar",
+   "tickets:base-conhecimento:listar",
+   "tickets:categoria:criar",
+   "tickets:categoria:editar",
+   "tickets:comentar",
+   "tickets:criar",
+   "tickets:editar",
+   "tickets:equipe:criar",
+   "tickets:equipe:editar",
+   "tickets:fechar",
+   "tickets:listar",
+   "tickets:transitar",
+   "tickets:ver",
+   "transporte:abastecimento:criar",
+   "transporte:abastecimento:listar",
+   "transporte:atividade:criar",
+   "transporte:atividade:editar",
+   "transporte:atividade:listar",
+   "transporte:atividade:transitar",
+   "transporte:criar",
+   "transporte:entrega:comprovante",
+   "transporte:entrega:criar",
+   "transporte:entrega:editar",
+   "transporte:entrega:listar",
+   "transporte:entrega:transitar",
+   "transporte:expedir",
+   "transporte:motorista:criar",
+   "transporte:motorista:disponibilidade",
+   "transporte:motorista:documentos",
+   "transporte:motorista:editar",
+   "transporte:motorista:listar",
+   "transporte:receber",
+   "transporte:rota:criar",
+   "transporte:rota:editar",
+   "transporte:rota:listar",
+   "transporte:rota:transitar",
+   "transporte:ver",
+   "transporte:viatura:checklist",
+   "transporte:viatura:criar",
+   "transporte:viatura:documentos",
+   "transporte:viatura:editar",
+   "transporte:viatura:listar",
+   "transporte:viatura:manutencao",
+   "transporte:viatura:transitar",
+   "vendas:cancelar",
+   "vendas:criar",
+   "vendas:devolucoes:aprovar",
+   "vendas:devolucoes:criar",
+   "vendas:devolucoes:processar",
+   "vendas:devolucoes:rejeitar",
+   "vendas:devolucoes:ver",
+   "vendas:editar",
+   "vendas:encomendas:cancelar",
+   "vendas:encomendas:confirmar",
+   "vendas:encomendas:converter",
+   "vendas:encomendas:criar",
+   "vendas:encomendas:editar",
+   "vendas:encomendas:ver",
+   "vendas:fechar",
+   "vendas:trocas:criar",
+   "vendas:trocas:ver",
+   "vendas:vendedores:criar",
+   "vendas:vendedores:editar",
+   "vendas:vendedores:excluir",
+   "vendas:vendedores:ver",
+   "vendas:ver"
+  ],
+  "FINANCEIRO": [
+   "admin:ver_auditoria",
+   "admin:ver_integracoes",
+   "admin:ver_utilizadores",
+   "analytics:exportar",
+   "analytics:ver",
+   "assinatura:ver",
+   "ativos:read",
+   "caixa:abertura",
+   "caixa:abrir",
+   "caixa:anular_transacao",
+   "caixa:cancelar",
+   "caixa:fechar",
+   "caixa:fecho",
+   "caixa:leitura",
+   "caixa:operar",
+   "caixa:reforco",
+   "caixa:sangria",
+   "caixa:ver",
+   "clientes:ver",
+   "compras:conta-pagar:cancelar",
+   "compras:conta-pagar:criar",
+   "compras:pagamento:registar",
+   "compras:ver",
+   "core_tenancy:ver",
+   "faturacao:anular",
+   "faturacao:aprovar",
+   "faturacao:cotacao:converter",
+   "faturacao:cotacao:criar",
+   "faturacao:cotacao:gerir",
+   "faturacao:criar",
+   "faturacao:editar",
+   "faturacao:exportar",
+   "faturacao:fatura:emitir",
+   "faturacao:fatura:gerir",
+   "faturacao:fatura:pagar",
+   "faturacao:leitura",
+   "faturacao:nc:cancelar",
+   "faturacao:nc:emitir",
+   "faturacao:nc:liquidar",
+   "faturacao:nd:cancelar",
+   "faturacao:nd:emitir",
+   "faturacao:nd:liquidar",
+   "faturacao:proforma:cancelar",
+   "faturacao:proforma:converter",
+   "faturacao:proforma:criar",
+   "faturacao:proforma:gerir",
+   "faturacao:series:escrita",
+   "faturacao:ver",
+   "financas:banca:contas:escrita",
+   "financas:banca:contas:leitura",
+   "financas:banca:escrita",
+   "financas:banca:reconciliacao",
+   "financas:centros-custo:escrita",
+   "financas:conciliar",
+   "financas:configurar",
+   "financas:diarios:escrita",
+   "financas:exercicio:abrir",
+   "financas:exportar",
+   "financas:fechar_caixa",
+   "financas:fechar_periodo",
+   "financas:fluxo-caixa:configurar",
+   "financas:fluxo-caixa:leitura",
+   "financas:iva:apurar",
+   "financas:iva:declarar",
+   "financas:iva:mapas",
+   "financas:lancamentos:confirmar",
+   "financas:lancamentos:escrita",
+   "financas:lancamentos:estornar",
+   "financas:lancar",
+   "financas:leitura",
+   "financas:plano-contas:escrita",
+   "financas:relatorios:leitura",
+   "financas:tesouraria:escrita",
+   "financas:tesouraria:leitura",
+   "financas:ver",
+   "fornecedores:ver",
+   "inventario:contagens:ver",
+   "inventario:exportar",
+   "inventario:ver",
+   "producao:bom:read",
+   "producao:ordens:read",
+   "producao:roteiros:read",
+   "producao:ver",
+   "produtos:ver",
+   "projetos:comunicacoes:read",
+   "projetos:config:read",
+   "projetos:qualidade:read",
+   "projetos:read",
+   "projetos:relatorios:read",
+   "projetos:riscos:read",
+   "projetos:tarefas:read",
+   "projetos:timesheets:read",
+   "projetos:ver",
+   "rh:assiduidade:read",
+   "rh:beneficios:read",
+   "rh:colaboradores:read",
+   "rh:payroll:cancelar",
+   "rh:payroll:pagar",
+   "rh:payroll:processar",
+   "rh:payroll:read",
+   "rh:payroll:tabelas",
+   "rh:recrutamento:read",
+   "rh:ver",
+   "servicos:ver",
+   "tickets:base-conhecimento:listar",
+   "tickets:listar",
+   "tickets:ver",
+   "transporte:abastecimento:listar",
+   "transporte:atividade:listar",
+   "transporte:entrega:listar",
+   "transporte:motorista:listar",
+   "transporte:rota:listar",
+   "transporte:ver",
+   "transporte:viatura:listar",
+   "vendas:devolucoes:ver",
+   "vendas:encomendas:ver",
+   "vendas:trocas:ver",
+   "vendas:vendedores:ver",
+   "vendas:ver"
+  ],
+  "OPERADOR": [
+   "admin:ver_integracoes",
+   "analytics:exportar",
+   "analytics:ver",
+   "assinatura:ver",
+   "ativos:read",
+   "ativos:write",
+   "caixa:abertura",
+   "caixa:fecho",
+   "caixa:leitura",
+   "caixa:operar",
+   "caixa:reforco",
+   "caixa:sangria",
+   "caixa:ver",
+   "clientes:ver",
+   "compras:recebimento:registar",
+   "compras:requisicao:criar",
+   "compras:requisicao:editar",
+   "compras:requisicao:submeter",
+   "compras:ver",
+   "core_tenancy:ver",
+   "faturacao:exportar",
+   "faturacao:leitura",
+   "faturacao:ver",
+   "financas:banca:contas:leitura",
+   "financas:iva:mapas",
+   "financas:leitura",
+   "financas:relatorios:leitura",
+   "financas:tesouraria:leitura",
+   "financas:ver",
+   "fornecedores:ver",
+   "inventario:ajustar",
+   "inventario:configurar",
+   "inventario:contagens:abrir",
+   "inventario:contagens:cancelar",
+   "inventario:contagens:concluir",
+   "inventario:contagens:justificar",
+   "inventario:contagens:reconciliar",
+   "inventario:contagens:registar",
+   "inventario:contagens:ver",
+   "inventario:exportar",
+   "inventario:movimentar",
+   "inventario:ver",
+   "inventario:write",
+   "pos:operar",
+   "producao:anular",
+   "producao:bom:create",
+   "producao:bom:read",
+   "producao:bom:update",
+   "producao:centros:create",
+   "producao:centros:update",
+   "producao:concluir",
+   "producao:criar",
+   "producao:iniciar",
+   "producao:ordens:create",
+   "producao:ordens:read",
+   "producao:ordens:update",
+   "producao:roteiros:create",
+   "producao:roteiros:read",
+   "producao:roteiros:update",
+   "producao:ver",
+   "produtos:ver",
+   "produtos:write",
+   "projetos:comunicacoes:read",
+   "projetos:config:read",
+   "projetos:qualidade:read",
+   "projetos:read",
+   "projetos:relatorios:read",
+   "projetos:riscos:read",
+   "projetos:tarefas:create",
+   "projetos:tarefas:read",
+   "projetos:tarefas:update",
+   "projetos:timesheets:create",
+   "projetos:timesheets:read",
+   "projetos:ver",
+   "rh:assiduidade:create",
+   "rh:assiduidade:read",
+   "rh:ausencias:create",
+   "rh:beneficios:read",
+   "rh:colaboradores:read",
+   "rh:ferias:solicitar",
+   "rh:payroll:read",
+   "rh:recrutamento:read",
+   "rh:ver",
+   "servicos:agendamento:criar",
+   "servicos:agendamento:editar",
+   "servicos:agendamento:transitar",
+   "servicos:arquivar",
+   "servicos:criar",
+   "servicos:editar",
+   "servicos:fechar",
+   "servicos:ver",
+   "tickets:atribuir",
+   "tickets:avaliar",
+   "tickets:base-conhecimento:criar",
+   "tickets:base-conhecimento:editar",
+   "tickets:base-conhecimento:listar",
+   "tickets:categoria:criar",
+   "tickets:categoria:editar",
+   "tickets:comentar",
+   "tickets:criar",
+   "tickets:editar",
+   "tickets:equipe:criar",
+   "tickets:equipe:editar",
+   "tickets:fechar",
+   "tickets:listar",
+   "tickets:transitar",
+   "tickets:ver",
+   "transporte:abastecimento:criar",
+   "transporte:abastecimento:listar",
+   "transporte:atividade:criar",
+   "transporte:atividade:editar",
+   "transporte:atividade:listar",
+   "transporte:atividade:transitar",
+   "transporte:criar",
+   "transporte:entrega:comprovante",
+   "transporte:entrega:criar",
+   "transporte:entrega:editar",
+   "transporte:entrega:listar",
+   "transporte:entrega:transitar",
+   "transporte:expedir",
+   "transporte:motorista:criar",
+   "transporte:motorista:disponibilidade",
+   "transporte:motorista:documentos",
+   "transporte:motorista:editar",
+   "transporte:motorista:listar",
+   "transporte:receber",
+   "transporte:rota:criar",
+   "transporte:rota:editar",
+   "transporte:rota:listar",
+   "transporte:rota:transitar",
+   "transporte:ver",
+   "transporte:viatura:checklist",
+   "transporte:viatura:criar",
+   "transporte:viatura:documentos",
+   "transporte:viatura:editar",
+   "transporte:viatura:listar",
+   "transporte:viatura:manutencao",
+   "transporte:viatura:transitar",
+   "vendas:criar",
+   "vendas:devolucoes:ver",
+   "vendas:editar",
+   "vendas:encomendas:ver",
+   "vendas:trocas:ver",
+   "vendas:vendedores:ver",
+   "vendas:ver"
+  ],
+  "LEITURA": [
+   "admin:ver_auditoria",
+   "admin:ver_integracoes",
+   "admin:ver_utilizadores",
+   "analytics:exportar",
+   "analytics:ver",
+   "assinatura:ver",
+   "ativos:read",
+   "caixa:leitura",
+   "caixa:ver",
+   "clientes:ver",
+   "compras:ver",
+   "core_tenancy:ver",
+   "faturacao:exportar",
+   "faturacao:leitura",
+   "faturacao:ver",
+   "financas:banca:contas:leitura",
+   "financas:exportar",
+   "financas:fluxo-caixa:leitura",
+   "financas:iva:mapas",
+   "financas:leitura",
+   "financas:relatorios:leitura",
+   "financas:tesouraria:leitura",
+   "financas:ver",
+   "fornecedores:ver",
+   "inventario:contagens:ver",
+   "inventario:exportar",
+   "inventario:ver",
+   "producao:bom:read",
+   "producao:ordens:read",
+   "producao:roteiros:read",
+   "producao:ver",
+   "produtos:ver",
+   "projetos:comunicacoes:read",
+   "projetos:config:read",
+   "projetos:qualidade:read",
+   "projetos:read",
+   "projetos:relatorios:read",
+   "projetos:riscos:read",
+   "projetos:tarefas:read",
+   "projetos:timesheets:read",
+   "projetos:ver",
+   "rh:assiduidade:read",
+   "rh:beneficios:read",
+   "rh:colaboradores:read",
+   "rh:payroll:read",
+   "rh:recrutamento:read",
+   "rh:ver",
+   "servicos:ver",
+   "tickets:base-conhecimento:listar",
+   "tickets:listar",
+   "tickets:ver",
+   "transporte:abastecimento:listar",
+   "transporte:atividade:listar",
+   "transporte:entrega:listar",
+   "transporte:motorista:listar",
+   "transporte:rota:listar",
+   "transporte:ver",
+   "transporte:viatura:listar",
+   "vendas:devolucoes:ver",
+   "vendas:encomendas:ver",
+   "vendas:trocas:ver",
+   "vendas:vendedores:ver",
+   "vendas:ver"
+  ]
+ }
+}

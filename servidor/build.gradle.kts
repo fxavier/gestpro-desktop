@@ -14,6 +14,17 @@ repositories { mavenCentral() }
 // Num source set próprio porque o Modulith ignora as classes de teste.
 val fixtura = sourceSets.create("fixtura")
 
+// Gera src/main/jooq a partir das migrações. O resultado fica no repositório.
+val geracao = sourceSets.create("geracao")
+sourceSets.main { java.srcDir("src/main/jooq") }
+
+tasks.register<JavaExec>("gerarJooq") {
+    description = "Aplica as migrações numa base temporária e gera o código jOOQ (precisa das variáveis GESTPRO_BD_*)."
+    classpath = geracao.runtimeClasspath
+    mainClass = "GerarJooq"
+    args("src/main/resources/db/migration", "src/main/jooq")
+}
+
 dependencies {
     testImplementation(fixtura.output)
     implementation(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
@@ -29,6 +40,11 @@ dependencies {
     // Argon2id (Spring Security) e certificado próprio da Instalação.
     implementation("org.bouncycastle:bcpkix-jdk18on:1.84")
     runtimeOnly("org.postgresql:postgresql")
+
+    "geracaoImplementation"(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))
+    "geracaoImplementation"("org.jooq:jooq-codegen")
+    "geracaoImplementation"("org.flywaydb:flyway-database-postgresql")
+    "geracaoImplementation"("org.postgresql:postgresql")
 
     testImplementation("org.springframework.boot:spring-boot-starter-webmvc-test")
     testImplementation("org.springframework.boot:spring-boot-starter-security-test")

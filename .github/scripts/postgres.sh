@@ -25,7 +25,9 @@ case "$RUNNER_OS" in
       curl -fsSL --retry 3 "https://get.enterprisedb.com/postgresql/postgresql-$PACOTE-$alvo.zip" -o "$dir/pg.zip"
       obtida=$( (sha256sum "$dir/pg.zip" 2>/dev/null || shasum -a 256 "$dir/pg.zip") | cut -d' ' -f1 | tr -d '\\')
       [ "$obtida" = "$soma" ] || { echo "SHA-256 inesperado: $obtida"; exit 1; }
-      unzip -q "$dir/pg.zip" 'pgsql/bin/*' 'pgsql/lib/*' 'pgsql/share/*' -d "$dir"
+      # O runner Windows não tem unzip; o tar do sistema (bsdtar) abre zips nos dois.
+      tar=tar; [ "$RUNNER_OS" = Windows ] && tar=/c/Windows/System32/tar.exe
+      "$tar" -xf "$dir/pg.zip" -C "$dir" pgsql/bin pgsql/lib pgsql/share
       rm "$dir/pg.zip"
     fi
     dados="$RUNNER_TEMP/pg-dados"

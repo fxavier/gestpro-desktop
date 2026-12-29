@@ -2,8 +2,8 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: **À ESPERA DE APROVAÇÃO de G1+G2+G3.** Nenhum código escrito.
-próximo passo: depois de «aprovado», N0 em `fase-0/integracao`.
+estado: G1, G2 e G3 aprovados. N0, N1 e N2 escritos.
+próximo passo: CI verde nos quatro alvos e G5+G6 de N0 a N2; o commit resultante é o commit-base das pistas.
 
 ## Preflight (G0)
 - Execução numa máquina local macOS Intel (16 CPU lógicos, 16 GB RAM, 99 GB livres), não na nuvem. `~/preparacao.log` não existe nem se aplica.
@@ -19,33 +19,47 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 ## Verification
 | command | purpose | last result |
 | --- | --- | --- |
-| — | ainda não há código | a linha de base é estabelecida por N0 e N1 |
+| `cd servidor && ./gradlew build` (variáveis GESTPRO_BD_*) | compilar, 12 testes | verde local |
+| `cd cliente && pnpm lint && pnpm test && pnpm build` | interface | verde local |
+| `cd cliente/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | ligação nativa | a confirmar no CI |
 
 ## Nodes
 | id | node | issue | agent | branch | blocked-by | parallel | gate | status | iter |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | pendente | 0 |
-| N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | pendente | 0 |
-| N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | pendente | 0 |
+| N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | em revisão | 1 |
+| N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | em revisão | 1 |
+| N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | em revisão | 1 |
 | A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | pendente | 0 |
 | B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | pendente | 0 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | pendente | 0 |
 | D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | pendente | 0 |
-| E | serviço | a criar | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | pendente | 0 |
+| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | pendente | 0 |
 | N3 | ponto único de aplicação | #7 | main | fase-0/integracao | A B | não | G4 G5 G6 | pendente | 0 |
-| N4 | ponta a ponta | a criar | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
-| N5 | fecho e PR em rascunho | a criar | main | fase-0/integracao | N4 | não | G6 G7 | pendente | 0 |
+| N4 | ponta a ponta | #10 | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
+| N5 | fecho e PR em rascunho | #10 | main | fase-0/integracao | N4 | não | G6 G7 | pendente | 0 |
 
 ## Gates
 | gate | node | verdict | evidence | decided by |
 | --- | --- | --- | --- | --- |
 | G0 | — | PASS com ressalva | secção Preflight; sem comandos de verificação por não haver código | máquina |
+| G1 G2 G3 | — | PASS | «aprovado, começa pelo esqueleto», com os critérios, contratos, grafo e as oito recomendações | utilizador |
 
 ## Changes
 - 2026-12-29 O ambiente é local, não na nuvem: caminhos e contentor adaptados; `gh` funciona.
 - 2026-12-29 Reutilizam-se as issues #2 a #8 em vez de criar um PRD e fatias novas. O Emparelhamento, previsto na #8, fica fora desta execução; a #8 continua aberta.
+- 2026-12-29 TypeScript 5.9.3 e não 7: typescript-eslint e openapi-typescript ainda não o suportam.
+- 2026-12-29 A interface «base de dados» é `javax.sql.DataSource`, que já é a costura; não se criou outra por cima.
+- 2026-12-29 Módulo técnico `contratos` e teste de donos das tabelas, para cumprir «nenhum módulo lê as tabelas de outro».
+- 2026-12-29 CI: o runner Windows não tem `unzip` (execução 52557435764, falhou); usa-se o tar do sistema.
+
+## Decisões de contrato tomadas no N2
+- Código de arranque: ficheiro na pasta de dados (E escreve-o, B verifica-o por `Ficheiros`).
+- A e B entregam serviços, sem controladores: os endpoints são do N3.
+- Permissão dos módulos por prefixo mais comprido, já em `Modulo.prefixosPermissao()`.
 
 ## Actions
 | when | node | action | why | evidence |
 | --- | --- | --- | --- | --- |
 | 2026-12-29 | — | preflight e registo | retomar só com este ficheiro | este commit |
+| 2026-12-29 | N0 | esqueleto por TDD | base comum | vermelho: saúde 401 em vez de 200 (endpoint inexistente); verde: 5 testes |
+| 2026-12-29 | N2 | contratos, migrações, jOOQ, vectores | fechar o que as pistas partilham | vermelho: 20 módulos em vez de 19 (código gerado contava como módulo); verde: 12 testes |
