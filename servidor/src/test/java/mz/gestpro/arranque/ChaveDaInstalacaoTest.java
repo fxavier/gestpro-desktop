@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.StringReader;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyFactory;
@@ -16,6 +17,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Base64;
 import java.util.Collections;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
@@ -135,6 +137,16 @@ class ChaveDaInstalacaoTest {
                 for (var futuro : fios.invokeAll(Collections.nCopies(arranques, arranque))) ids.add(futuro.get());
                 assertThat(ids).hasSize(1).containsExactly(new ChaveDaInstalacao(pasta).id());
             }
+        }
+    }
+
+    /** O sistema de ficheiros de um zip não tem ligações físicas, como FAT32 e exFAT. */
+    @Test
+    void semLigacoesFisicasAMensagemDiLo() throws Exception {
+        try (var zip = FileSystems.newFileSystem(temp.resolve("disco.zip"), Map.of("create", "true"))) {
+            var pasta = Files.createDirectory(zip.getPath("/dados"));
+            assertThatThrownBy(() -> new ChaveDaInstalacao(pasta)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("chave-instalacao.pem").hasMessageContaining("ligações físicas");
         }
     }
 }
