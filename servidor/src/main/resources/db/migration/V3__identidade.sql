@@ -4,11 +4,19 @@ CREATE TABLE utilizador (
     nome                text        NOT NULL CHECK (length(btrim(nome)) BETWEEN 1 AND 120),
     palavra_passe       text        NOT NULL, -- Argon2id
     activo              boolean     NOT NULL DEFAULT true,
-    tentativas_falhadas integer     NOT NULL DEFAULT 0 CHECK (tentativas_falhadas >= 0),
-    bloqueado_ate       timestamptz,
     criado_em           timestamptz NOT NULL,
     CONSTRAINT utilizador_nome_unico UNIQUE (nome_utilizador)
 );
+
+-- Tentativas falhadas por nome escrito, exista a conta ou não: separá-las diria quais existem.
+-- Guarda-se o SHA-256 do nome, porque às vezes escreve-se ali a palavra-passe. Apagam-se passados 15 minutos.
+CREATE TABLE falha_entrada (
+    nome_sha256   bytea       PRIMARY KEY CHECK (octet_length(nome_sha256) = 32),
+    falhas        integer     NOT NULL CHECK (falhas > 0),
+    ultima_em     timestamptz NOT NULL,
+    bloqueado_ate timestamptz
+);
+CREATE INDEX falha_entrada_ultima_em ON falha_entrada (ultima_em);
 
 CREATE TABLE permissao (
     codigo    text PRIMARY KEY,
