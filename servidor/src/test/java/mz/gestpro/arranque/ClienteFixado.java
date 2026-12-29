@@ -22,6 +22,13 @@ public final class ClienteFixado {
     private ClienteFixado() {}
 
     public static HttpResponse<String> pedir(String pastaDeDados, int porto, String caminho, String... protocolos) throws Exception {
+        try (var cliente = cliente(pastaDeDados, protocolos)) {
+            var pedido = HttpRequest.newBuilder(URI.create("https://localhost:" + porto + caminho)).timeout(Duration.ofSeconds(30));
+            return cliente.send(pedido.build(), BodyHandlers.ofString());
+        }
+    }
+
+    public static HttpClient cliente(String pastaDeDados, String... protocolos) throws Exception {
         var esperada = Files.readString(Path.of(pastaDeDados, "impressao-digital.txt")).strip();
         var fixado = new X509TrustManager() {
             @Override
@@ -48,9 +55,6 @@ public final class ClienteFixado {
         tls.init(null, new TrustManager[] {fixado}, null);
         var parametros = new SSLParameters();
         if (protocolos.length > 0) parametros.setProtocols(protocolos);
-        try (var cliente = HttpClient.newBuilder().sslContext(tls).sslParameters(parametros).build()) {
-            var pedido = HttpRequest.newBuilder(URI.create("https://localhost:" + porto + caminho)).timeout(Duration.ofSeconds(30));
-            return cliente.send(pedido.build(), BodyHandlers.ofString());
-        }
+        return HttpClient.newBuilder().sslContext(tls).sslParameters(parametros).build();
     }
 }

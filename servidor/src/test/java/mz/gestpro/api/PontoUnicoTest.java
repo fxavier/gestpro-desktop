@@ -24,6 +24,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
 import mz.gestpro.TesteDoServidor;
+import mz.gestpro.arranque.ClienteFixado;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
@@ -36,6 +37,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
@@ -46,7 +48,7 @@ import org.springframework.context.annotation.Primary;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-/** O servidor por HTTP, com licenças verdadeiras de uma chave efémera, contas verdadeiras e só o relógio de teste. */
+/** O servidor por HTTPS com o certificado fixado, com licenças verdadeiras de uma chave efémera, contas verdadeiras e só o relógio de teste. */
 @TesteDoServidor
 @Import({PontoUnicoTest.Pecas.class, EndpointsDeTeste.ModulosDeTeste.class, EndpointsDeTeste.TransaccoesDeTeste.class})
 class PontoUnicoTest {
@@ -59,6 +61,7 @@ class PontoUnicoTest {
     private static int nomes;
 
     @LocalServerPort int porto;
+    @Value("${gestpro.dados}") String dados;
     @Autowired Emissor emissor;
     @Autowired IdentidadeDaInstalacao instalacao;
     @Autowired Ficheiros ficheiros;
@@ -324,11 +327,11 @@ class PontoUnicoTest {
     }
 
     private R enviar(String metodo, String caminho, String testemunho, HttpRequest.BodyPublisher corpo) {
-        var pedido = HttpRequest.newBuilder(URI.create("http://localhost:" + porto + "/api/v1" + caminho))
-            .method(metodo, corpo).version(HttpClient.Version.HTTP_1_1)
+        var pedido = HttpRequest.newBuilder(URI.create("https://localhost:" + porto + "/api/v1" + caminho))
+            .timeout(Duration.ofSeconds(30)).method(metodo, corpo).version(HttpClient.Version.HTTP_1_1)
             .header("Content-Type", "application/json");
         if (testemunho != null) pedido.header("Authorization", "Bearer " + testemunho);
-        try (var cliente = HttpClient.newHttpClient()) {
+        try (var cliente = ClienteFixado.cliente(dados)) {
             var r = cliente.send(pedido.build(), BodyHandlers.ofString());
             return new R(r.statusCode(), r.body().isEmpty() ? null : JsonMapper.shared().readTree(r.body()), r.headers().firstValue("Content-Type").orElse(null));
         } catch (Exception e) {

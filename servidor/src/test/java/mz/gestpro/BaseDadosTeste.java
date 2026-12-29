@@ -23,7 +23,9 @@ public class BaseDadosTeste implements ApplicationContextInitializer<Configurabl
         executar("CREATE DATABASE " + nome);
         Runtime.getRuntime().addShutdownHook(new Thread(() -> executar("DROP DATABASE IF EXISTS " + nome + " WITH (FORCE)")));
         contexto.getEnvironment().getPropertySources().addFirst(
-            new MapPropertySource("base-dados-teste", java.util.Map.of("spring.datasource.url", url(nome), "gestpro.dados", pastaDeDados())));
+            new MapPropertySource("base-dados-teste", java.util.Map.of("spring.datasource.url", url(nome), "gestpro.dados", pastaDeDados(),
+                // Em todas as interfaces, o macOS pode dar um porto que outro programa já ocupa em 127.0.0.1.
+                "server.address", "127.0.0.1")));
     }
 
     /** Uma pasta de dados por contexto, que o servidor cria e que se apaga no fim. */
