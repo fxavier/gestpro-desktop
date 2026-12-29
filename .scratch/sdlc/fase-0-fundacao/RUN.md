@@ -2,7 +2,7 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: N0, N1 e N2 fechados. Pista A em revisão; B, C, D e E em curso.
+estado: N0, N1 e N2 fechados. Pistas A e D integradas; B, C e E em curso.
 commit-base das pistas: 01d06c8b878e71b235eb4f719bb37e07987e762a
 próximo passo: G4 e G5 de cada pista à medida que acaba; integrar uma a uma.
 
@@ -30,10 +30,10 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | fechado | 2 |
 | N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | fechado | 2 |
 | N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | fechado | 2 |
-| A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | em revisão (437918f) | 1 |
+| A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | integrada | 1 |
 | B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | em curso | 1 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | em curso | 1 |
-| D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | em curso | 1 |
+| D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | integrada | 1 |
 | E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | em curso | 1 |
 | N3 | ponto único de aplicação | #7 | main | fase-0/integracao | A B | não | G4 G5 G6 | pendente | 0 |
 | N4 | ponta a ponta | #10 | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
@@ -49,8 +49,14 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G5 | N0 N1 N2 | REQUEST-CHANGES | as 11 fechadas em b253795; achado novo: histórico de Revisões prendia em Leitura após troca de chave. Corrigido no commit seguinte | o mesmo revisor |
 | G5 | N0 N1 N2 | PASS | APPROVE em 01d06c8 | o mesmo revisor |
 | G4 | N0 N1 N2 | PASS | quatro alvos verdes em 01d06c8: https://github.com/fxavier/gestpro-desktop/actions/runs/52561230470 (3.ª tentativa; as duas primeiras sem runner Apple Silicon) | máquina |
+| G4 | A | PASS local | 131 testes verdes depois de integrar; quatro alvos por provar no CI de integração | máquina |
+| G5 | A | PASS | APPROVE em 437918f, sem bloqueios; corrigidos os registos da recusa | revisor de contexto limpo |
+| G4 | D | PASS local | 22 testes, clippy, fmt e build; quatro alvos por provar no CI de integração; janela por provar no N4 | máquina |
+| G5 | D | PASS | APPROVE em b8699c1, sem bloqueios; reforçados os testes do proxy e do 503 | revisor de contexto limpo |
 
 ## Limites conhecidos
+- Atrasar o relógio faz uma licença expirada voltar a VALIDA para escritas que não emitem. É o que diz o contrato; decisão do utilizador no G7.
+- O relógio grava-se no máximo uma vez por minuto: um recuo até cerca de 6 minutos pode passar.
 - Apagar a base de dados inteira apaga também a maior Revisão e o último instante visto: aceitar-se-ia uma licença antiga, assinada por nós para a mesma chave, à custa de todos os dados. Coerente com «Limites da protecção» na análise.
 
 ## Changes
@@ -61,6 +67,13 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 - 2026-12-29 Módulo técnico `contratos` e teste de donos das tabelas, para cumprir «nenhum módulo lê as tabelas de outro».
 - 2026-12-29 CI: o runner Windows não tem `unzip` (execução 52557435764, falhou); usa-se o tar do sistema.
 - 2026-12-29 Retirada a tabela `instalacao`: o `id` deriva da chave pública e as Revisões contam por Instalação.
+
+- 2026-12-29 Contrato da ligação nativa: acrescentado LIGACAO_NAO_GUARDADA (compatível); escrito o que o caminho recusa.
+
+## Para o N3 e o N4
+- N3: chamar `DireitoAosModulos.actual()` antes de abrir a transacção (escreve o relógio e pode trancar a linha).
+- N4: provar na janela os nomes e argumentos dos três comandos Tauri.
+- Integração de C: falta-lhe a mensagem de LIGACAO_NAO_GUARDADA.
 
 ## Decisões de contrato tomadas no N2
 - O que as pistas do servidor assumem umas das outras está em `docs/contratos/servidor.md`.
