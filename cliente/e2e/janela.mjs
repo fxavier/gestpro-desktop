@@ -178,8 +178,15 @@ async function entrar() {
   await botao('Entrar');
 }
 
+/** Passa por outro ecrã: só uma mudança de ecrã pede dados novos e tira as mensagens antigas. */
+async function irPara(nome) {
+  await ligacao('Lista de módulos');
+  await elemento('//h1[normalize-space()="Lista de módulos"]');
+  await ligacao(nome);
+}
+
 async function importar(nome, esperado) {
-  await ligacao('Licença');
+  await irPara('Licença');
   // O campo de ficheiro está transparente debaixo do rótulo: basta que exista.
   const campo = await ate('haver campo de ficheiro', async () => {
     const using = { using: 'xpath', value: '//label[contains(.,"Importar Licença")]/input[not(@disabled)]' };
@@ -264,8 +271,9 @@ try {
     await confirmar(directa, 'GET', '/teste/RH', null);
     await confirmar(directa, 'POST', '/teste/RH', 'INSTALACAO_EM_LEITURA');
     await confirmar(directa, 'POST', '/teste/emissao', 'INSTALACAO_EM_LEITURA');
+    await confirmar(directa, 'POST', '/utilizadores', 'INSTALACAO_EM_LEITURA');
     if (soApi) return;
-    await ligacao('Início');
+    await irPara('Início');
     await ver('Instalação em Leitura.');
     await ver('Ainda não há Licença.');
   };
@@ -319,18 +327,34 @@ try {
     adiantar(segundos);
     directa = await sessaoDirecta();
     if (soApi) return;
-    await ligacao('Início');
+    await ligacao('Lista de módulos');
     await ver('A sessão terminou. Entre novamente.');
     await entrar();
     await ver('Escolha um módulo no menu.');
   };
+  const situacao = async (esperada, dias) => {
+    const { corpo } = await pedir('GET', '/licenca', { testemunho: directa });
+    assert.deepEqual([corpo.situacao, corpo.diasRestantes], [esperada, dias]);
+  };
+  const tudoActivo = async () => {
+    for (const modulo of conjuntos[3][2]) await confirmar(directa, 'POST', `/teste/${modulo}`, null);
+    await confirmar(directa, 'POST', '/teste/emissao', null);
+  };
   await saltarPara(60 * DIA + 3600);
-  await confirmar(directa, 'POST', '/teste/FATURACAO', null);
-  await confirmar(directa, 'POST', '/teste/emissao', null);
-  if (!soApi) await ver('para a Instalação passar a Leitura.');
+  await situacao('TOLERANCIA', 15);
+  await tudoActivo();
+  if (!soApi) await ver('Tolerância: faltam 15 dias para a Instalação passar a Leitura.');
+  adiantar(75 * DIA - 3600);
+  directa = await sessaoDirecta();
+  await situacao('TOLERANCIA', 1);
+  await tudoActivo();
   await saltarPara(75 * DIA + 3600);
-  await confirmar(directa, 'POST', '/teste/FATURACAO', 'INSTALACAO_EM_LEITURA');
+  await situacao('LEITURA', undefined);
+  for (const modulo of conjuntos[3][2]) await confirmar(directa, 'POST', `/teste/${modulo}`, 'INSTALACAO_EM_LEITURA');
+  await confirmar(directa, 'POST', '/teste/emissao', 'INSTALACAO_EM_LEITURA');
+  await confirmar(directa, 'POST', '/utilizadores', 'INSTALACAO_EM_LEITURA');
   await confirmar(directa, 'GET', '/teste/RH', null);
+  await confirmar(directa, 'GET', '/utilizadores', null);
   if (!soApi) await ver('A Licença terminou e a Tolerância passou.');
   await aplicar('revisao-5');
   await confirmar(directa, 'POST', '/teste/FATURACAO', null);
@@ -342,7 +366,7 @@ try {
   await confirmar(directa, 'POST', '/teste/emissao', 'RELOGIO_RECUADO');
   await confirmar(directa, 'GET', '/teste/FATURACAO', null);
   if (!soApi) {
-    await ligacao('Início');
+    await irPara('Início');
     await ver('O relógio do servidor está atrasado');
   }
   adiantar(75 * DIA + 3600);
@@ -374,6 +398,7 @@ try {
     await entrar();
     await ver('Esta conta está bloqueada');
   }
+  // Que se guarda com Argon2id prova-o PrimeiroAdministradorTest, que lê a base.
   passo('Critério 9: ao fim de 10 falhas a conta bloqueia, mesmo com a palavra-passe certa');
 } catch (erro) {
   falhou = true;

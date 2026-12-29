@@ -10,6 +10,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.NestedExceptionUtils;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -49,7 +50,7 @@ class Erros {
     ResponseEntity<Erro> inesperado(Exception e) {
         if (e instanceof ErrorResponse r && r.getStatusCode().is4xxClientError()) return responder(CodigoErro.PEDIDO_INVALIDO, null);
         if (semBaseDeDados(e)) {
-            REGISTO.warn("Base de dados indisponível");
+            REGISTO.warn("Base de dados indisponível: {}", NestedExceptionUtils.getMostSpecificCause(e).toString());
             return responder(CodigoErro.BASE_DADOS_INDISPONIVEL, null);
         }
         REGISTO.error("Erro inesperado", e);
