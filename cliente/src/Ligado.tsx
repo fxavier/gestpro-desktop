@@ -107,7 +107,6 @@ export function Ligado({
         } else {
           setBloqueio(null);
           setVerificado(true);
-          if (pedidoPeloUtilizador) void consultas.invalidateQueries();
         }
       } catch (erro) {
         const codigo = codigoDaFalha(erro) ?? 'SERVIDOR_INACESSIVEL';
@@ -115,8 +114,18 @@ export function Ligado({
         setBloqueio({ tipo: 'ligacao', codigo });
       }
     },
-    [nativa, consultas],
+    [nativa],
   );
+
+  const [retomas, setRetomas] = useState(0);
+  const bloqueado = useRef(false);
+  useEffect(() => {
+    if (bloqueado.current && !bloqueio) {
+      setRetomas((n) => n + 1);
+      void consultas.invalidateQueries();
+    }
+    bloqueado.current = bloqueio !== null;
+  }, [bloqueio, consultas]);
 
   const contextoSessao = useMemo(
     () =>
@@ -159,6 +168,7 @@ export function Ligado({
               ) : (
                 <Acesso
                   recado={recado}
+                  retomas={retomas}
                   recordar={setRecado}
                   mudarServidor={mudarServidor}
                   entrou={(aberta) => {

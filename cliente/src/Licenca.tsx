@@ -98,12 +98,12 @@ function Importacao() {
       <h2>Importar</h2>
       <Erro erro={erro} />
       {feito && <p role="status">{feito}</p>}
-      <label className="campo">
-        Importar Licença (ficheiro .lic)
+      <label className="ficheiro">
+        <span>Importar Licença (ficheiro .lic)</span>
         <input type="file" accept=".lic" disabled={aDecorrer} onChange={importar('/licenca', 'Licença aplicada.')} />
       </label>
-      <label className="campo">
-        Importar desbloqueio do relógio (ficheiro .desbloqueio)
+      <label className="ficheiro">
+        <span>Importar desbloqueio do relógio (ficheiro .desbloqueio)</span>
         <input
           type="file"
           accept=".desbloqueio"

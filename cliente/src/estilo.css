@@ -1,0 +1,272 @@
+/* Uma só folha. Contrastes de pelo menos 4,5:1 para texto sobre o seu fundo. */
+:root {
+  color-scheme: light;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  line-height: 1.45;
+  color: #16202a;
+  background: #f3f5f7;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+h1 {
+  font-size: 1.5rem;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin-top: 1.75rem;
+}
+
+h1:focus {
+  outline: none;
+}
+
+:focus-visible,
+.erro:focus {
+  outline: 3px solid #b45309;
+  outline-offset: 2px;
+}
+
+.cartao {
+  max-width: 32rem;
+  margin: 3rem auto;
+  padding: 1.5rem 2rem 2rem;
+  background: #fff;
+  border: 1px solid #c3ccd5;
+  border-radius: 8px;
+}
+
+.perigo {
+  border: 4px solid #991b1b;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 0.9rem;
+  max-width: 28rem;
+}
+
+input:not([type='checkbox'], [type='file']),
+textarea {
+  font: inherit;
+  padding: 0.5rem;
+  border: 1px solid #5b6b7a;
+  border-radius: 4px;
+  width: 100%;
+}
+
+textarea {
+  display: block;
+  margin-bottom: 0.5rem;
+  max-width: 40rem;
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+}
+
+small {
+  color: #47545f;
+}
+
+fieldset {
+  margin: 0 0 1rem;
+  max-width: 28rem;
+  border: 1px solid #c3ccd5;
+  border-radius: 4px;
+}
+
+.opcao {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin: 0.35rem 0;
+}
+
+button {
+  font: inherit;
+  padding: 0.5rem 1rem;
+  border: 1px solid #0b4f8a;
+  border-radius: 4px;
+  background: #0b4f8a;
+  color: #fff;
+  cursor: pointer;
+}
+
+button.secundario {
+  background: #fff;
+  color: #0b4f8a;
+}
+
+button:disabled {
+  border-color: #5b6b7a;
+  background: #e3e8ed;
+  color: #47545f;
+  cursor: default;
+}
+
+.accoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.erro,
+.aviso {
+  padding: 0.6rem 0.9rem;
+  border-left: 5px solid #92400e;
+  background: #fef3c7;
+  color: #451a03;
+}
+
+.aviso.forte {
+  border-width: 9px;
+  font-weight: 600;
+}
+
+.erro,
+.aviso.urgente {
+  border-color: #991b1b;
+  background: #fee2e2;
+  color: #7f1d1d;
+}
+
+.erro p {
+  margin: 0;
+}
+
+.codigo {
+  font: 700 1.3rem ui-monospace, Menlo, Consolas, monospace;
+  text-align: center;
+  padding: 1rem;
+  border: 2px dashed #16202a;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.moldura {
+  display: grid;
+  grid-template: 'topo topo' auto 'menu conteudo' 1fr / 15rem 1fr;
+  min-height: 100vh;
+}
+
+.moldura > header {
+  grid-area: topo;
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 0.6rem 1rem;
+  background: #fff;
+  border-bottom: 1px solid #c3ccd5;
+}
+
+.quem {
+  margin-left: auto;
+}
+
+.lateral {
+  grid-area: menu;
+  padding: 0.75rem;
+  background: #16324a;
+}
+
+.lateral ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lateral nav + nav {
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid #7d93a8;
+}
+
+.lateral a {
+  display: block;
+  padding: 0.4rem 0.6rem;
+  border-radius: 4px;
+  color: #fff;
+  text-decoration: none;
+}
+
+.lateral a:hover,
+.lateral a[aria-current='page'] {
+  background: #0b4f8a;
+  text-decoration: underline;
+}
+
+.lateral p {
+  color: #fff;
+}
+
+.moldura > main {
+  grid-area: conteudo;
+  padding: 1rem 2rem 3rem;
+  min-width: 0;
+}
+
+table {
+  border-collapse: collapse;
+  background: #fff;
+}
+
+th,
+td {
+  padding: 0.4rem 0.75rem;
+  border: 1px solid #c3ccd5;
+  text-align: left;
+}
+
+dl div {
+  display: grid;
+  grid-template-columns: 12rem 1fr;
+  padding: 0.2rem 0;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+}
+
+/* O botão nativo de ficheiro escreve na língua do sistema: fica o rótulo como botão. */
+.ficheiro {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.ficheiro input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.ficheiro span {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 1px solid #0b4f8a;
+  border-radius: 4px;
+  background: #fff;
+  color: #0b4f8a;
+  cursor: pointer;
+}
+
+.ficheiro:focus-within span {
+  outline: 3px solid #b45309;
+  outline-offset: 2px;
+}

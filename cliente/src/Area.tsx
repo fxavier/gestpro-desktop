@@ -12,11 +12,13 @@ import {
 import { useEffect, useState } from 'react';
 import { Avisos } from './Avisos';
 import { Espera, Titulo } from './comum';
+import { Conta } from './Conta';
 import { useModulos } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
 import type { Esquemas } from './servidor';
+import { Utilizadores } from './Utilizadores';
 
 /** O que se vê com sessão aberta. */
 export function Area() {
@@ -46,6 +48,8 @@ function criarRouter() {
       rota('/modulo/$codigo', PaginaDoModulo),
       rota('/modulos', Modulos),
       rota('/licenca', Licenca),
+      rota('/utilizadores', Utilizadores),
+      rota('/conta', Conta),
     ]),
     // Não há barra de endereço: o caminho não precisa de sair da memória.
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -53,7 +57,7 @@ function criarRouter() {
 }
 
 function Moldura() {
-  const { utilizador, sair } = useSessao();
+  const { utilizador, sair, pode } = useSessao();
   const consultas = useQueryClient();
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   // Cada mudança de ecrã relê o estado: é calculado pelo servidor no momento.
@@ -80,6 +84,14 @@ function Moldura() {
             </li>
             <li>
               <Link to="/licenca">Licença</Link>
+            </li>
+            {pode('admin:ver_utilizadores') && (
+              <li>
+                <Link to="/utilizadores">Utilizadores</Link>
+              </li>
+            )}
+            <li>
+              <Link to="/conta">A minha palavra-passe</Link>
             </li>
           </ul>
         </nav>

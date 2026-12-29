@@ -1,10 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { Aplicacao } from './Aplicacao';
 import type { CodigoFalhaLigacao } from './ligacao/contrato';
-import { MENSAGENS_LIGACAO } from './servidor';
-import { Simulador } from './testes/simulador';
+import { MENSAGENS_ERRO, MENSAGENS_LIGACAO } from './servidor';
+import { recusa, resposta, Simulador } from './testes/simulador';
 
 const impressao = 'b'.repeat(64);
 
@@ -99,4 +99,28 @@ it('não opera com um servidor de outra versão', async () => {
   simulador.rotas['GET /saude'] = () => ({ estado: 200, corpo: { servidor: 'OK', baseDados: 'OK', versao: '0.2.0' } });
   render(<Aplicacao ligacao={simulador} />);
   expect(await screen.findByRole('alertdialog', { name: 'Versão diferente do servidor' })).toHaveTextContent('0.2.0');
+});
+
+it('dá pela queda e pelo regresso do servidor sem o utilizador fazer nada', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const simulador = new Simulador();
+    let arranques = 0;
+    simulador.rotas['GET /arranque'] = () =>
+      ++arranques === 1 ? recusa('ERRO_INTERNO', 500) : resposta(200, { faltaAdministrador: false });
+    render(<Aplicacao ligacao={simulador} />);
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+
+    simulador.falha = 'SERVIDOR_INACESSIVEL';
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    expect(screen.getByRole('alertdialog', { name: 'Servidor indisponível' })).toBeVisible();
+
+    simulador.falha = null;
+    await act(() => vi.advanceTimersByTimeAsync(15_000));
+    // Volta sozinho e repete o que tinha falhado.
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  } finally {
+    vi.useRealTimers();
+  }
 });

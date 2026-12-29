@@ -11,12 +11,14 @@ interface Props {
   recordar: (recado: string | null) => void;
   mudarServidor: () => void;
   entrou: (sessao: SessaoAberta) => void;
+  /** Cresce de cada vez que o servidor volta depois de um bloqueio. */
+  retomas: number;
 }
 
 type Passo = 'arranque' | 'entrar' | 'recuperar';
 
 /** Tudo o que se faz antes de haver sessão. */
-export function Acesso({ recado, recordar, mudarServidor, entrou }: Props) {
+export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Props) {
   const pedir = usePedir();
   const [passo, setPasso] = useState<Passo | null>(null);
   const [erro, setErro] = useState<unknown>(null);
@@ -30,7 +32,11 @@ export function Acesso({ recado, recordar, mudarServidor, entrou }: Props) {
       setErro,
     );
   }, [pedir]);
-  useEffect(consultarArranque, [consultarArranque]);
+  // Só enquanto não se sabe o passo: mais tarde tiraria do ecrã o Código de recuperação.
+  const porSaber = passo === null;
+  useEffect(() => {
+    if (porSaber) consultarArranque();
+  }, [consultarArranque, porSaber, retomas]);
 
   const irPara = (novo: Passo) => {
     recordar(null);
