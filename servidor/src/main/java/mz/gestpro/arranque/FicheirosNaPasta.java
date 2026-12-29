@@ -66,6 +66,25 @@ class FicheirosNaPasta implements Ficheiros {
 
     /** Quem lê vê o conteúdo anterior ou o novo, nunca parte; e o novo sobrevive a um corte de energia. */
     static void substituir(Path destino, byte[] conteudo) throws IOException {
+        publicar(destino, conteudo, temporario -> Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING));
+    }
+
+    /** Como {@link #substituir}, mas nunca por cima: se o destino já existir, fica o que lá está. */
+    static void criarSemSubstituir(Path destino, byte[] conteudo) throws IOException {
+        publicar(destino, conteudo, temporario -> {
+            try {
+                Files.createLink(destino, temporario); // ao contrário de um «move», falha se o destino existir
+            } catch (FileAlreadyExistsException e) {
+                // Outro arranque criou-o primeiro.
+            }
+        });
+    }
+
+    private interface Publicacao {
+        void de(Path temporario) throws IOException;
+    }
+
+    private static void publicar(Path destino, byte[] conteudo, Publicacao publicacao) throws IOException {
         var temporario = Permissoes.criarTemporario(destino.getParent());
         try {
             try (var canal = FileChannel.open(temporario, WRITE)) {
@@ -73,7 +92,7 @@ class FicheirosNaPasta implements Ficheiros {
                 while (resto.hasRemaining()) canal.write(resto);
                 canal.force(true);
             }
-            Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING);
+            publicacao.de(temporario);
         } finally {
             Files.deleteIfExists(temporario);
         }

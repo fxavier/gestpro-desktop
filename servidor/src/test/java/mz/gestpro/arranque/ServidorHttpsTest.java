@@ -2,7 +2,6 @@ package mz.gestpro.arranque;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -30,12 +29,11 @@ class ServidorHttpsTest {
     }
 
     @Test
-    void semTlsNaoHaSaude() {
+    void semTlsNaoHaSaude() throws Exception {
         try (var cliente = HttpClient.newHttpClient()) {
             var resposta = cliente.send(HttpRequest.newBuilder(URI.create("http://localhost:" + porto + "/api/v1/saude")).build(), BodyHandlers.ofString());
             assertThat(resposta.statusCode()).isEqualTo(400);
-        } catch (IOException | InterruptedException recusado) {
-            // Fechar a ligação sem responder também serve.
+            assertThat(resposta.body()).contains("requires TLS").doesNotContain("baseDados");
         }
     }
 

@@ -12,11 +12,19 @@ import java.security.KeyFactory;
 import java.security.Signature;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Base64;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
 import java.util.function.UnaryOperator;
 import org.bouncycastle.util.io.pem.PemReader;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 
 class ChaveDaInstalacaoTest {
@@ -95,5 +103,38 @@ class ChaveDaInstalacaoTest {
         assertThatThrownBy(() -> new ChaveDaInstalacao(dados)).isInstanceOf(IllegalStateException.class)
             .hasMessageContaining(ficheiro.toString());
         assertThat(ficheiro).isDirectory();
+    }
+
+    /** Um problema de acesso não é uma chave estragada: mudar-lhe o nome deitava fora a identidade e a Licença. */
+    @Test
+    @EnabledOnOs({OS.LINUX, OS.MAC})
+    void umProblemaDeAcessoNaoSeFazPassarPorCorrupcao() throws IOException {
+        new ChaveDaInstalacao(dados);
+        Files.setPosixFilePermissions(dados, PosixFilePermissions.fromString("r-x------"));
+        try {
+            assertThatThrownBy(() -> new ChaveDaInstalacao(dados)).isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Não é possível proteger").hasMessageNotContaining("corrompido").hasMessageNotContaining("mude-lhe");
+        } finally {
+            Files.setPosixFilePermissions(dados, PosixFilePermissions.fromString("rwx------"));
+        }
+    }
+
+    /** Dois primeiros arranques sobre a mesma pasta: nenhum pode substituir a chave que o outro já usa. */
+    @Test
+    void doisPrimeirosArranquesFicamComAMesmaChave() throws Exception {
+        var arranques = 8;
+        try (var fios = Executors.newFixedThreadPool(arranques)) {
+            for (var vez = 0; vez < 20; vez++) {
+                var pasta = temp.resolve("corrida" + vez);
+                var partida = new CyclicBarrier(arranques);
+                Callable<String> arranque = () -> {
+                    partida.await();
+                    return new ChaveDaInstalacao(PastaDeDados.abrir(pasta).caminho()).id();
+                };
+                var ids = new HashSet<String>();
+                for (var futuro : fios.invokeAll(Collections.nCopies(arranques, arranque))) ids.add(futuro.get());
+                assertThat(ids).hasSize(1).containsExactly(new ChaveDaInstalacao(pasta).id());
+            }
+        }
     }
 }

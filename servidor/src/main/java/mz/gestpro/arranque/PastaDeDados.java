@@ -1,6 +1,7 @@
 package mz.gestpro.arranque;
 
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -11,7 +12,11 @@ record PastaDeDados(Path caminho) {
         try {
             if (!Files.isDirectory(caminho)) {
                 Files.createDirectories(caminho.getParent());
-                Permissoes.criarDirectorio(caminho);
+                try {
+                    Permissoes.criarDirectorio(caminho);
+                } catch (FileAlreadyExistsException e) {
+                    if (!Files.isDirectory(caminho)) throw e; // senão, outro arranque criou-a primeiro
+                }
             }
             caminho = caminho.toRealPath();
         } catch (IOException e) {

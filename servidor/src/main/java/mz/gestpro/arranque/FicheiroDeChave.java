@@ -1,11 +1,13 @@
 package mz.gestpro.arranque;
 
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 
 import java.io.IOException;
 import java.io.StringReader;
 import java.io.StringWriter;
 import java.io.UncheckedIOException;
+import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -31,11 +33,19 @@ final class FicheiroDeChave {
 
     static <T> T abrir(Path ficheiro, String tipoDoSegundo, Criacao criacao, Interpretacao<T> interpretacao, String oQueFazer) {
         if (Files.notExists(ficheiro, NOFOLLOW_LINKS)) criar(ficheiro, criacao);
+        String texto;
         try {
-            if (!Files.isRegularFile(ficheiro, NOFOLLOW_LINKS)) throw new IOException("Não é um ficheiro.");
-            Permissoes.proteger(ficheiro);
+            if (!Files.isRegularFile(ficheiro, NOFOLLOW_LINKS)) throw new FileSystemException(ficheiro.toString(), null, "não é um ficheiro");
+            Permissoes.proteger(ficheiro); // a sua recusa já diz o que corrigir: não é corrupção
+            texto = new String(Files.readAllBytes(ficheiro), US_ASCII);
+        } catch (IOException e) {
+            var motivo = e instanceof FileSystemException f && f.getReason() != null ? f.getReason() : e.getClass().getSimpleName();
+            throw new IllegalStateException("Não é possível ler «" + ficheiro + "»: " + motivo
+                + ". Corrija o acesso e arranque outra vez; não apague o ficheiro.");
+        }
+        try {
             var blocos = new ArrayList<PemObject>();
-            try (var leitor = new PemReader(new StringReader(Files.readString(ficheiro)))) {
+            try (var leitor = new PemReader(new StringReader(texto))) {
                 for (var bloco = leitor.readPemObject(); bloco != null; bloco = leitor.readPemObject()) blocos.add(bloco);
             }
             if (blocos.size() != 2 || !blocos.get(0).getType().equals("PRIVATE KEY") || !blocos.get(1).getType().equals(tipoDoSegundo))
@@ -53,7 +63,7 @@ final class FicheiroDeChave {
             try (var escritor = new PemWriter(texto)) {
                 for (var bloco : criacao.blocos()) escritor.writeObject(bloco);
             }
-            FicheirosNaPasta.substituir(ficheiro, texto.toString().getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            FicheirosNaPasta.criarSemSubstituir(ficheiro, texto.toString().getBytes(US_ASCII));
         } catch (IOException e) {
             throw new UncheckedIOException("Não é possível criar «" + ficheiro + "».", e);
         } catch (Exception e) {
