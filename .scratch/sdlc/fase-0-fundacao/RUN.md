@@ -2,8 +2,9 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: G1, G2 e G3 aprovados. N0, N1 e N2 escritos.
-próximo passo: CI verde nos quatro alvos e G5+G6 de N0 a N2; o commit resultante é o commit-base das pistas.
+estado: N0, N1 e N2 fechados. Pistas A, B e D em curso.
+commit-base das pistas: 01d06c8b878e71b235eb4f719bb37e07987e762a
+próximo passo: G4 e G5 de cada pista à medida que acaba; C e E entram quando houver lugar; integrar uma a uma.
 
 ## Preflight (G0)
 - Execução numa máquina local macOS Intel (16 CPU lógicos, 16 GB RAM, 99 GB livres), não na nuvem. `~/preparacao.log` não existe nem se aplica.
@@ -21,18 +22,18 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | --- | --- | --- |
 | `cd servidor && ./gradlew build` (variáveis GESTPRO_BD_*) | compilar, 12 testes | verde local |
 | `cd cliente && pnpm lint && pnpm test && pnpm build` | interface | verde local |
-| `cd cliente/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | ligação nativa | a confirmar no CI |
+| `cd cliente/src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test` | ligação nativa | verde no CI |
 
 ## Nodes
 | id | node | issue | agent | branch | blocked-by | parallel | gate | status | iter |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | em revisão | 2 |
-| N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | em revisão | 2 |
-| N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | em revisão | 2 |
-| A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | pendente | 0 |
-| B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | pendente | 0 |
+| N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | fechado | 2 |
+| N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | fechado | 2 |
+| N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | fechado | 2 |
+| A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | em curso | 1 |
+| B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | em curso | 1 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | pendente | 0 |
-| D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | pendente | 0 |
+| D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | em curso | 1 |
 | E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | pendente | 0 |
 | N3 | ponto único de aplicação | #7 | main | fase-0/integracao | A B | não | G4 G5 G6 | pendente | 0 |
 | N4 | ponta a ponta | #10 | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
@@ -46,6 +47,11 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | G5 | N0 N1 N2 | REQUEST-CHANGES | 11 lacunas de contrato em f5cb50f; corrigidas no commit seguinte, a confirmar pelo mesmo revisor | revisor de contexto limpo |
 | G6 | N0 N1 N2 | PASS | nenhum ADR contrariado; `contratos` passa o teste da remoção | revisor de contexto limpo |
 | G5 | N0 N1 N2 | REQUEST-CHANGES | as 11 fechadas em b253795; achado novo: histórico de Revisões prendia em Leitura após troca de chave. Corrigido no commit seguinte | o mesmo revisor |
+| G5 | N0 N1 N2 | PASS | APPROVE em 01d06c8 | o mesmo revisor |
+| G4 | N0 N1 N2 | PASS | quatro alvos verdes em 01d06c8: https://github.com/fxavier/gestpro-desktop/actions/runs/52561230470 (3.ª tentativa; as duas primeiras sem runner Apple Silicon) | máquina |
+
+## Limites conhecidos
+- Apagar a base de dados inteira apaga também a maior Revisão e o último instante visto: aceitar-se-ia uma licença antiga, assinada por nós para a mesma chave, à custa de todos os dados. Coerente com «Limites da protecção» na análise.
 
 ## Changes
 - 2026-12-29 O ambiente é local, não na nuvem: caminhos e contentor adaptados; `gh` funciona.
