@@ -2,9 +2,9 @@
 graph: feature   size: L   started: 2026-12-29   ub-tools: advisory (Gradle)
 request: Implementar a fase 0 (Fundação) do GestPro Desktop com executores em paralelo, até ficar pronta para merge humano. Pedido completo e regras: mensagem do utilizador de 2026-12-29.
 justification: contexto novo, vários módulos, contratos e schema.
-estado: N0, N1 e N2 fechados. Pistas A, B e D em curso.
+estado: N0, N1 e N2 fechados. Pista A em revisão; B, C, D e E em curso.
 commit-base das pistas: 01d06c8b878e71b235eb4f719bb37e07987e762a
-próximo passo: G4 e G5 de cada pista à medida que acaba; C e E entram quando houver lugar; integrar uma a uma.
+próximo passo: G4 e G5 de cada pista à medida que acaba; integrar uma a uma.
 
 ## Preflight (G0)
 - Execução numa máquina local macOS Intel (16 CPU lógicos, 16 GB RAM, 99 GB livres), não na nuvem. `~/preparacao.log` não existe nem se aplica.
@@ -30,11 +30,11 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | fechado | 2 |
 | N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | fechado | 2 |
 | N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | fechado | 2 |
-| A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | em curso | 1 |
+| A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | em revisão (437918f) | 1 |
 | B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | em curso | 1 |
-| C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | pendente | 0 |
+| C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | em curso | 1 |
 | D | ligação nativa | #8 (parte) | executor opus | fase-0/ligacao | N2 | onda 1 | G4 G5 | em curso | 1 |
-| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | pendente | 0 |
+| E | serviço | #9 | executor sonnet | fase-0/servico | N2 e a primeira pista a sair | onda 1 | G4 G5 | em curso | 1 |
 | N3 | ponto único de aplicação | #7 | main | fase-0/integracao | A B | não | G4 G5 G6 | pendente | 0 |
 | N4 | ponta a ponta | #10 | main | fase-0/integracao | C D E N3 | não | G4 G5 | pendente | 0 |
 | N5 | fecho e PR em rascunho | #10 | main | fase-0/integracao | N4 | não | G6 G7 | pendente | 0 |
