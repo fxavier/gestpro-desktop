@@ -66,7 +66,7 @@ Voltar a importar o mesmo ficheiro tem sucesso: repõe-no se tiver sido apagado 
 
 ## Situação da licença
 
-Calcula-se a cada pedido, nunca se grava:
+Calcula-se a cada pedido, nunca se grava. «Agora» é o mais recente de dois instantes: a hora do servidor e o último instante visto (ver Relógio). Atrasar o relógio não ressuscita uma licença expirada.
 
 | Situação | Quando |
 | --- | --- |
@@ -80,7 +80,9 @@ O ficheiro guardado volta a ser verificado (regras 1 a 9) no arranque e sempre q
 
 ## Relógio
 
-O servidor guarda o último instante visto, que nunca recua sozinho. `emitidaEm` de uma licença aceite também conta como instante visto. Com o relógio mais de **5 minutos** atrás dele, a emissão é recusada (`RELOGIO_RECUADO`) e tudo o resto continua.
+O servidor guarda o último instante visto, que nunca recua sozinho. `emitidaEm` de uma licença aceite também conta como instante visto. Com o relógio mais de **5 minutos** atrás dele, a emissão é recusada (`RELOGIO_RECUADO`). O resto depende da situação da licença, calculada com o último instante visto; consultar e exportar nunca param.
+
+Se o relógio tiver estado errado no futuro, para lá da validade e da Tolerância, a Instalação fica em `LEITURA` mesmo depois de o acertar. Um ficheiro de desbloqueio, que se importa em Leitura, repõe a situação sem reiniciar.
 
 ## Conteúdo do desbloqueio
 

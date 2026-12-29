@@ -71,18 +71,16 @@ public class LicencaDaInstalacao implements DireitoAosModulos {
 
     @Override
     public Direito actual() {
-        var agora = clock.instant();
         var licenca = guardada().licenca();
-        relogio.ver(agora);
+        var agora = relogio.ver(clock.instant());
         if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA) return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty());
         var utilizadores = licenca.limites().utilizadores();
         return new Direito(licenca.situacao(agora), licenca.modulos(), utilizadores == null ? OptionalInt.empty() : OptionalInt.of(utilizadores));
     }
 
     public InformacaoDaLicenca consultar() {
-        var agora = clock.instant();
         var guardada = guardada();
-        relogio.ver(agora);
+        var agora = relogio.ver(clock.instant());
         return guardada.licenca() != null ? informacao(guardada.licenca(), agora)
             : new InformacaoDaLicenca(Situacao.LEITURA, relogio.recuado(), Optional.of(guardada.motivo()), Optional.empty(), OptionalInt.empty());
     }
@@ -94,7 +92,7 @@ public class LicencaDaInstalacao implements DireitoAosModulos {
         aplicar(licenca).ifPresent(codigo -> { throw new Recusa(codigo); });
         // Dentro da transacção e com a tranca ainda presa: a última Revisão a gravar o ficheiro é a maior.
         ficheiros.gravar(FICHEIRO, licenca.jws().getBytes(StandardCharsets.US_ASCII));
-        return informacao(licenca, clock.instant());
+        return informacao(licenca, relogio.ver(clock.instant()));
     }
 
     private Guardada guardada() {
