@@ -2,7 +2,7 @@
 # Daemon launchd do servidor GestPro. Corre como root.
 #   gestpro-servico.sh instalar <servidor.jar> <java> <servidor.properties>
 #   gestpro-servico.sh arrancar | parar | estado | impressao | codigo | remover
-# O <java> indicado é de confiança: o serviço passa a executá-lo. Deve ser uma instalação que só root altera.
+# O serviço executa o <java> indicado: depois de resolvidas as ligações, ele e as pastas acima têm de ser de root.
 # A palavra-passe da base de dados vai no ficheiro de configuração, nunca na linha de comandos nem no plist.
 set -euo pipefail
 
@@ -57,14 +57,22 @@ criar_conta() {
   dscl . -create "/Users/$CONTA" IsHidden 1
 }
 
-# Só está arrancado quando o servidor o diz nos registos; um arranque recusado não passa por sucesso.
+# O porto só abre no fim do arranque: ter o processo do serviço à escuta é a prova de que o servidor arrancou,
+# mesmo num serviço que já corria há muito.
+escuta() {
+  local pid
+  pid=$(launchctl print "system/$NOME" 2>/dev/null | awk '$1 == "pid" {print $3}' || true)
+  [ -n "$pid" ] && lsof -nP -a -p "$pid" -iTCP -sTCP:LISTEN >/dev/null 2>&1
+}
+
+# Um arranque recusado não passa por sucesso, nem quando o serviço já está a tentar outra vez.
 esperar_arranque() {
   local desde=$1
   for _ in $(seq 120); do
+    if escuta; then return 0; fi
     registos=$(tail -c "+$((desde + 1))" "$REGISTO" 2>/dev/null || true)
     case $registos in
-      *"Application run failed"*) break ;;
-      *"Started GestProServidor in"*) return 0 ;;
+      *"Application run failed"* | *"APPLICATION FAILED TO START"*) break ;;
     esac
     sleep 1
   done
@@ -85,7 +93,8 @@ parar() {
 
 case "${1:-}" in
   instalar)
-    jar=$2 java=$3 config=$4
+    jar=$2 java=$(readlink -f "$3") config=$4
+    exigir_de_root "$java"
     exigir_de_root "$PROGRAMA"
     # Reinstalar por cima de um serviço a correr: pára-se antes de lhe trocar o programa.
     parar
@@ -101,9 +110,8 @@ case "${1:-}" in
     ;;
   arrancar)
     launchctl enable "system/$NOME"
-    if carregado; then exit 0; fi
     desde=$(stat -f %z "$REGISTO" 2>/dev/null || echo 0)
-    launchctl bootstrap system "$PLIST"
+    carregado || launchctl bootstrap system "$PLIST"
     esperar_arranque "$desde"
     ;;
   parar) parar ;;

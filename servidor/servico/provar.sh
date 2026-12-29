@@ -20,7 +20,9 @@ OUTRA=gestprova
 case "$RUNNER_OS" in
   Linux | macOS)
     # A conta do serviço não atravessa as pastas do utilizador do runner: o JDK vai para um sítio do sistema.
-    jdk=/usr/local/gestpro-jdk
+    # Numa pasta de root: /usr/local nos runners não é.
+    jdk=/usr/lib/gestpro-jdk
+    [ "$RUNNER_OS" = Linux ] || jdk=/Library/gestpro-jdk
     sudo rm -rf "$jdk" && sudo cp -RL "$JAVA_HOME" "$jdk"
     if [ "$RUNNER_OS" = Linux ]; then
       so=linux conta=gestpro dados=/var/lib/gestpro/dados config=/etc/gestpro/servidor.properties
@@ -112,6 +114,18 @@ esperar() {
   return 1
 }
 
+# Um java que outra conta possa alterar não se instala.
+if [ "$RUNNER_OS" = Windows ]; then
+  cp "$JAVA_HOME/bin/java.exe" "$tmp/java.exe"
+  MSYS_NO_PATHCONV=1 icacls "$(cygpath -w "$tmp/java.exe")" /setowner "$OUTRA" >/dev/null
+  if servico instalar -Jar "$(cygpath -w "$jar")" -Java "$(cygpath -w "$tmp/java.exe")" -Config "$(cygpath -w "$tmp/servidor.properties")"; then
+    echo "Aceitou o java de outra conta." >&2; exit 1
+  fi
+else
+  cp "$JAVA_HOME/bin/java" "$tmp/java"
+  if servico instalar "$jar" "$tmp/java" "$tmp/servidor.properties"; then echo "Aceitou um java que não é de root." >&2; exit 1; fi
+fi
+
 instalar
 # O processo que o lança termina logo; o serviço continua.
 (servico arrancar)
@@ -129,6 +143,7 @@ matar
 for _ in $(seq 30); do agora=$(processo || true); [ -n "$agora" ] && [ "$agora" != "$antes" ] && break; sleep 2; done
 esperar
 [ "$(processo)" != "$antes" ]
+servico arrancar # num serviço saudável que já corre, é sucesso
 
 servico parar
 if saude "$primeira" 2>/dev/null; then echo "Continua a responder depois de parado." >&2; exit 1; fi
@@ -161,13 +176,43 @@ servico arrancar
 esperar
 [ "$impressao" = "$primeira" ]
 
-# Um arranque recusado para sempre tem de se ver: arrancar falha e estado diz porquê.
-servico parar
+# Um arranque recusado para sempre tem de se ver, também quando o serviço já está a tentar outra vez.
+recusado() {
+  if servico arrancar; then echo "arrancar deu sucesso num servidor que não arranca." >&2; return 1; fi
+}
+sem_processo() {
+  for _ in $(seq 25); do # bem mais do que o atraso entre reinícios
+    if [ -n "$(processo || true)" ]; then echo "Voltou um processo depois de parar." >&2; return 1; fi
+    sleep 1
+  done
+}
 sed 's|^GESTPRO_BD_URL=.*|GESTPRO_BD_URL=jdbc:postgresql://192.0.2.1:5432/gestpro|' "$tmp/servidor.properties" >"$tmp/remoto.properties"
 instalar "$tmp/remoto.properties"
-if servico arrancar; then echo "arrancar deu sucesso num servidor que recusa arrancar." >&2; exit 1; fi
+recusado
+recusado
 servico estado >"$tmp/estado"
 [ -s "$tmp/estado" ]
+# Parar durante o ciclo de reinícios segura mesmo o serviço.
+servico parar
+sem_processo
+
+# Reinstalar durante o ciclo: nem executável preso, nem a configuração antiga.
+recusado
+instalar
+servico arrancar
+esperar
+[ "$impressao" = "$primeira" ]
+servico arrancar
+
+# Porto ocupado (pelo PostgreSQL): o Spring diz «APPLICATION FAILED TO START», e não se espera pelo limite.
+if [ "$RUNNER_OS" = Linux ]; then
+  sed 's|^GESTPRO_PORTO=.*|GESTPRO_PORTO=54318|' "$tmp/servidor.properties" >"$tmp/ocupado.properties"
+  instalar "$tmp/ocupado.properties"
+  antes=$SECONDS
+  recusado
+  [ $((SECONDS - antes)) -lt 60 ]
+fi
 
 servico remover
+sem_processo
 echo "Serviço provado em $RUNNER_OS."

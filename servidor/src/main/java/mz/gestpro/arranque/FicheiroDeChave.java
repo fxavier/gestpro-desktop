@@ -64,6 +64,10 @@ final class FicheiroDeChave {
                 for (var bloco : criacao.blocos()) escritor.writeObject(bloco);
             }
             FicheirosNaPasta.criarSemSubstituir(ficheiro, texto.toString().getBytes(US_ASCII));
+        } catch (UnsupportedOperationException | FileSystemException e) {
+            var motivo = e instanceof FileSystemException f && f.getReason() != null ? f.getReason() : e.getClass().getSimpleName();
+            throw new IllegalStateException("Não é possível criar «" + ficheiro + "»: " + motivo + ". O sistema de ficheiros "
+                + "da pasta de dados tem de permitir ligações físicas (hard links); FAT32 e exFAT não permitem.", e);
         } catch (IOException e) {
             throw new UncheckedIOException("Não é possível criar «" + ficheiro + "».", e);
         } catch (Exception e) {
