@@ -22,9 +22,11 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.boot.SpringApplication;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.TestPropertySource;
 
 /** Cada teste precisa de uma Instalação sem utilizadores, logo de um servidor e de uma base novos. */
 @TesteDeIdentidade
+@TestPropertySource(properties = "teste.contexto=instalacao-nova") // senão herdava o contexto de outra classe
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class PrimeiroAdministradorTest {
     @Autowired Acesso acesso;

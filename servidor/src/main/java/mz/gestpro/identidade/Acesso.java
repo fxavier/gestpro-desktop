@@ -10,6 +10,7 @@ import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.identidade.RegistoAcesso.Accao;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -31,6 +32,7 @@ public class Acesso {
     private final CodigoDeArranque codigoDeArranque;
     private final RegistoAcesso registo;
     private final TransactionTemplate propria;
+    private final NomesInexistentes inexistentes = new NomesInexistentes();
 
     Acesso(DSLContext bd, Clock relogio, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, CodigoDeArranque codigoDeArranque,
             RegistoAcesso registo, PlatformTransactionManager transaccoes) {
@@ -77,16 +79,14 @@ public class Acesso {
 
     public SessaoAberta entrar(String nomeUtilizador, String palavraPasse) {
         var nome = nomeUtilizador == null ? "" : nomeUtilizador.strip().toLowerCase(Locale.ROOT);
-        var conta = Contas.NOME_UTILIZADOR.matcher(nome).matches()
-            ? bd.select(UTILIZADOR.ID, UTILIZADOR.PALAVRA_PASSE).from(UTILIZADOR).where(UTILIZADOR.NOME_UTILIZADOR.eq(nome)).fetchOne()
-            : null;
-        var certa = palavrasPasse.confere(palavraPasse, conta == null ? null : conta.value2());
+        var conta = Contas.NOME_UTILIZADOR.matcher(nome).matches() ? contarTentativaPorNome(nome) : null;
+        var certa = palavrasPasse.confere(palavraPasse, conta == null ? null : conta.resumo());
         var sessao = propria.execute(t -> {
-            if (certa && confirmar(conta.value1(), conta.value2())) {
-                registo.acrescentar(Accao.ENTRADA, conta.value1(), conta.value1());
-                return sessoes.abrir(conta.value1());
+            if (certa && confirmar(conta)) {
+                registo.acrescentar(Accao.ENTRADA, conta.id(), conta.id());
+                return sessoes.abrir(conta.id());
             }
-            registo.acrescentar(Accao.ENTRADA_FALHADA, conta == null ? null : conta.value1(), null);
+            registarFalha(Accao.ENTRADA_FALHADA, conta, null);
             return null;
         });
         if (sessao == null) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
@@ -99,10 +99,55 @@ public class Acesso {
         sessoes.terminar(testemunho).ifPresent(id -> registo.acrescentar(Accao.SAIDA, id, id));
     }
 
-    /** Falso se a conta foi desactivada ou mudou de palavra-passe enquanto se fazia a comparação. Tranca a conta. */
-    private boolean confirmar(UUID id, String resumoConferido) {
-        return bd.select(UTILIZADOR.ID).from(UTILIZADOR)
-            .where(UTILIZADOR.ID.eq(id), UTILIZADOR.ACTIVO.isTrue(), UTILIZADOR.PALAVRA_PASSE.eq(resumoConferido))
+    /** Uma tentativa já contada, à espera de se saber se a palavra-passe está certa. */
+    private record Tentativa(UUID id, String resumo, boolean ultima) {}
+
+    /** Nulo se não há conta com este nome. */
+    private Tentativa contarTentativaPorNome(String nome) {
+        var tentativa = contarTentativa(UTILIZADOR.NOME_UTILIZADOR.eq(nome));
+        if (tentativa == null && !inexistentes.contarTentativa(nome, relogio.instant())) throw new Recusa(CodigoErro.CONTA_BLOQUEADA);
+        return tentativa;
+    }
+
+    /**
+     * Conta a tentativa como falhada ANTES de comparar a palavra-passe, e acertar apaga a contagem. Assim, de
+     * muitas tentativas simultâneas só chegam a ser comparadas as que o limite permite, sem prender uma
+     * ligação à base enquanto se faz o Argon2id.
+     */
+    private Tentativa contarTentativa(Condition qual) {
+        var agora = relogio.instant();
+        return propria.execute(t -> {
+            var conta = bd.selectFrom(UTILIZADOR).where(qual).forNoKeyUpdate().fetchOne();
+            if (conta == null) return null;
+            var falhas = new Falhas(conta.getTentativasFalhadas(), conta.getBloqueadoAte());
+            if (falhas.bloqueiam(agora)) throw new Recusa(CodigoErro.CONTA_BLOQUEADA);
+            var depois = falhas.comMaisUma(agora);
+            gravarFalhas(conta.getId(), depois);
+            return new Tentativa(conta.getId(), conta.getPalavraPasse(), depois.bloqueiam(agora));
+        });
+    }
+
+    private void gravarFalhas(UUID id, Falhas falhas) {
+        bd.update(UTILIZADOR)
+            .set(UTILIZADOR.TENTATIVAS_FALHADAS, falhas.tentativas())
+            .set(UTILIZADOR.BLOQUEADO_ATE, falhas.bloqueadoAte())
+            .where(UTILIZADOR.ID.eq(id)).execute();
+    }
+
+    private void registarFalha(Accao accao, Tentativa tentativa, UUID autor) {
+        registo.acrescentar(accao, tentativa == null ? null : tentativa.id(), autor);
+        if (tentativa != null && tentativa.ultima()) registo.acrescentar(Accao.CONTA_BLOQUEADA, tentativa.id(), autor);
+    }
+
+    /**
+     * A palavra-passe estava certa: apaga a contagem e tranca a conta até ao fim da transacção. Falso se
+     * entretanto a conta foi desactivada ou mudou de palavra-passe.
+     */
+    private boolean confirmar(Tentativa tentativa) {
+        var valida = bd.select(UTILIZADOR.ID).from(UTILIZADOR)
+            .where(UTILIZADOR.ID.eq(tentativa.id()), UTILIZADOR.ACTIVO.isTrue(), UTILIZADOR.PALAVRA_PASSE.eq(tentativa.resumo()))
             .forNoKeyUpdate().fetchOne() != null;
+        if (valida) gravarFalhas(tentativa.id(), Falhas.NENHUMA);
+        return valida;
     }
 }

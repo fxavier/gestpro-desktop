@@ -129,7 +129,7 @@ public class Utilizadores implements UtilizadoresActivos {
     }
 
     private Utilizador paraFora(UtilizadorRecord u, Set<String> papeis) {
-        var bloqueado = u.getBloqueadoAte() != null && relogio.instant().isBefore(u.getBloqueadoAte());
+        var bloqueado = new Falhas(u.getTentativasFalhadas(), u.getBloqueadoAte()).bloqueiam(relogio.instant());
         return new Utilizador(u.getId(), u.getNomeUtilizador(), u.getNome(), papeis, u.getActivo(), bloqueado);
     }
 }
