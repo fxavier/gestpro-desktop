@@ -4,7 +4,28 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-No application code exists yet, so there are no build, lint or test commands. Add them here when phase 0 scaffolds the project. Everything below is the decided target design, not a description of existing code.
+Phase 0 (foundation) is in progress; there are no business rules yet. The sections below describe the decided design, which may be ahead of the code.
+
+Server, in `servidor/` (Java 25; Gradle comes from the wrapper). Tests need a PostgreSQL 18 given by environment variables; each test context creates and drops its own database there:
+
+```bash
+docker run -d --name gestpro-pg -e POSTGRES_USER=gestpro -e POSTGRES_PASSWORD=gestpro -p 127.0.0.1:54318:5432 postgres:18
+export GESTPRO_BD_URL=jdbc:postgresql://127.0.0.1:54318/gestpro GESTPRO_BD_UTILIZADOR=gestpro GESTPRO_BD_PALAVRA_PASSE=gestpro
+./gradlew build                               # compile (warnings are errors) and run every test
+./gradlew test --tests '*ArranqueTest'        # one class; add .methodName for one test
+./gradlew bootRun                             # needs the same variables
+```
+
+Client, in `cliente/` (pnpm, Node 24):
+
+```bash
+pnpm install && pnpm lint && pnpm test && pnpm build
+pnpm vitest run src/Aplicacao.test.tsx        # one file; add -t 'name' for one test
+pnpm tauri dev                                # opens the window
+cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test   # run pnpm build first
+```
+
+CI runs both on Windows, Ubuntu, macOS Apple Silicon and macOS Intel. A system counts as green only with that run.
 
 Source: `docs/analise/analise-e-arquitectura.md` (Portuguese, with two diagrams); the `.docx` in `docs/` has the same text. Where this file, `GLOSSARY.md` or `docs/adr/` differ from it, they are newer and win.
 

@@ -1,0 +1,8 @@
+spring:
+  application.name: gestpro-servidor
+  datasource:
+    url: ${GESTPRO_BD_URL}
+    username: ${GESTPRO_BD_UTILIZADOR}
+    password: ${GESTPRO_BD_PALAVRA_PASSE}
+    hikari.connection-timeout: 3000
+server.port: ${GESTPRO_PORTO:8443}

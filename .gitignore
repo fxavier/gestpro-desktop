@@ -1,0 +1,11 @@
+.metrics/
+build/
+target/
+dist/
+node_modules/
+coverage/
+.gradle/
+.claude/worktrees/
+.DS_Store
+*.log
+cliente/src-tauri/gen/
