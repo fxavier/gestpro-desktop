@@ -29,7 +29,7 @@ cd src-tauri && cargo fmt --check && cargo clippy --all-targets -- -D warnings &
 
 CI runs both on Windows, Ubuntu, macOS Apple Silicon and macOS Intel. A system counts as green only with that run.
 
-Shared contracts live in `docs/contratos/` (licence format with test vectors, HTTP API, React–Rust commands) and in the Java package `mz.gestpro.contratos`. Every table has one owning module, declared in `DonosDasTabelasTest`.
+Shared contracts live in `docs/contratos/` (licence format with test vectors, HTTP API, what the server modules assume of each other, React–Rust commands) and in the Java package `mz.gestpro.contratos`. Every table has one owning module, declared in `DonosDasTabelasTest`. Tests that need the Spring context use `@TesteDoServidor`.
 
 Source: `docs/analise/analise-e-arquitectura.md` (Portuguese, with two diagrams); the `.docx` in `docs/` has the same text. Where this file, `GLOSSARY.md` or `docs/adr/` differ from it, they are newer and win.
 

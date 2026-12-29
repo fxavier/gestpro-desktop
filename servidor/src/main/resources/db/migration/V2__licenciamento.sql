@@ -9,6 +9,8 @@ CREATE TABLE licenca_revisao (
     aplicada_em  timestamptz NOT NULL
 );
 
+CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON licenca_revisao EXECUTE FUNCTION recusar_alteracao();
+
 -- Último instante visto pela Instalação, para detectar um relógio recuado.
 CREATE TABLE relogio (
     unica           boolean     PRIMARY KEY DEFAULT true CHECK (unica),

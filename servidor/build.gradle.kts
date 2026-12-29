@@ -60,6 +60,7 @@ tasks.withType<JavaCompile> {
 springBoot { buildInfo { excludes = setOf("time") } }
 
 tasks.test {
+    inputs.dir("../docs/contratos").withPropertyName("contratos").withPathSensitivity(PathSensitivity.RELATIVE)
     useJUnitPlatform()
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed", "skipped") }
 }

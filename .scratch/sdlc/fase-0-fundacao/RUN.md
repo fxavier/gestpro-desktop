@@ -26,9 +26,9 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 ## Nodes
 | id | node | issue | agent | branch | blocked-by | parallel | gate | status | iter |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | em revisão | 1 |
-| N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | em revisão | 1 |
-| N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | em revisão | 1 |
+| N0 | esqueleto | #2 | main | fase-0/integracao | G1+G2+G3 | não | G4 G5 G6 | em revisão | 2 |
+| N1 | CI nos quatro alvos | #2 | main | fase-0/integracao | N0 | não | G4 G5 G6 | em revisão | 2 |
+| N2 | contratos e migrações | #2 | main | fase-0/integracao | N1 | não | G4 G5 G6 | em revisão | 2 |
 | A | licenciamento | #3 #4 | executor opus | fase-0/licenciamento | N2 | onda 1 | G4 G5 | pendente | 0 |
 | B | identidade | #6 | executor opus | fase-0/identidade | N2 | onda 1 | G4 G5 | pendente | 0 |
 | C | interface | #8 (parte) | executor sonnet | fase-0/interface | N2 | onda 1 | G4 G5 | pendente | 0 |
@@ -43,6 +43,8 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 | --- | --- | --- | --- | --- |
 | G0 | — | PASS com ressalva | secção Preflight; sem comandos de verificação por não haver código | máquina |
 | G1 G2 G3 | — | PASS | «aprovado, começa pelo esqueleto», com os critérios, contratos, grafo e as oito recomendações | utilizador |
+| G5 | N0 N1 N2 | REQUEST-CHANGES | 11 lacunas de contrato em f5cb50f; corrigidas no commit seguinte, a confirmar pelo mesmo revisor | revisor de contexto limpo |
+| G6 | N0 N1 N2 | PASS | nenhum ADR contrariado; `contratos` passa o teste da remoção | revisor de contexto limpo |
 
 ## Changes
 - 2026-12-29 O ambiente é local, não na nuvem: caminhos e contentor adaptados; `gh` funciona.
@@ -53,7 +55,9 @@ Spring Boot 4.1.4, Modulith 2.1.3, jOOQ 3.21.10, Flyway 12.4.0, driver PostgreSQ
 - 2026-12-29 CI: o runner Windows não tem `unzip` (execução 52557435764, falhou); usa-se o tar do sistema.
 
 ## Decisões de contrato tomadas no N2
-- Código de arranque: ficheiro na pasta de dados (E escreve-o, B verifica-o por `Ficheiros`).
+- O que as pistas do servidor assumem umas das outras está em `docs/contratos/servidor.md`.
+- Código de arranque: tudo de B, através de `Ficheiros`.
+- `cliente/src/ligacao/` só muda na thread principal.
 - A e B entregam serviços, sem controladores: os endpoints são do N3.
 - Permissão dos módulos por prefixo mais comprido, já em `Modulo.prefixosPermissao()`.
 

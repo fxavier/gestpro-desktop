@@ -9,12 +9,9 @@ import java.util.HashSet;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.context.ContextConfiguration;
 
 /** As migrações deixam na base os mesmos papéis e permissões do gespro no commit 4362766. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ContextConfiguration(initializers = BaseDadosTeste.class)
+@TesteDoServidor
 class PapeisEPermissoesParidadeTest {
     @Autowired DSLContext bd;
 

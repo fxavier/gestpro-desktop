@@ -116,7 +116,7 @@ export interface paths {
         };
         get: operations["listarUtilizadores"];
         put?: never;
-        /** @description Recusado com LIMITE_DE_UTILIZADORES se a Licença não permitir mais utilizadores activos. */
+        /** @description Recusado com LIMITE_DE_UTILIZADORES se a Licença não permitir mais utilizadores activos, e com SEM_PERMISSAO se algum papel tiver permissões que o autor não tem. */
         post: operations["criarUtilizador"];
         delete?: never;
         options?: never;
@@ -134,9 +134,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** @description Mesmas recusas que criarUtilizador. */
         put: operations["activarUtilizador"];
         post?: never;
-        /** @description Termina as sessões do utilizador. Recusado com ULTIMO_ADMINISTRADOR se não ficar nenhum. */
+        /** @description Termina as sessões do utilizador. Recusado com ULTIMO_ADMINISTRADOR se não ficar nenhum, e com SEM_PERMISSAO se ele tiver permissões que o autor não tem. */
         delete: operations["desactivarUtilizador"];
         options?: never;
         head?: never;
@@ -252,6 +253,7 @@ export interface components {
             servidor: "OK";
             /** @enum {string} */
             baseDados: "OK" | "INDISPONIVEL";
+            /** @description Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) */
             versao: string;
         };
         NomeUtilizador: string;
@@ -285,6 +287,7 @@ export interface components {
             nome: string;
             /** @enum {string} */
             estado: "ACTIVO" | "DESLIGADO" | "LEITURA" | "INDISPONIVEL";
+            /** @description Está no direito actual. Falso para todos menos o Núcleo quando a Instalação está em Leitura */
             licenciado: boolean;
             dependeDe: components["schemas"]["CodigoModulo"][];
         };
@@ -305,7 +308,7 @@ export interface components {
             validaAte?: string;
             /** Format: date-time */
             toleranciaAte?: string;
-            /** @description Até validaAte ou */
+            /** @description Até validaAte ou, em Tolerância, até toleranciaAte. Períodos de 24 h, arredondados para cima. Ausente em LEITURA. A interface avisa os administradores a partir de 30, com mais destaque a partir de 15 e de 7, e sempre em Tolerância */
             diasRestantes?: number;
             limites?: {
                 utilizadores: number | null;

@@ -5,6 +5,6 @@ public interface IdentidadeDaInstalacao {
     /** Por exemplo GP-7F3K-92QX. */
     String id();
 
-    /** Ed25519, em SubjectPublicKeyInfo. A privada correspondente foi provada no arranque. */
+    /** Ed25519, em SubjectPublicKeyInfo. É a da chave privada que esta máquina tem de facto. */
     byte[] chavePublica();
 }

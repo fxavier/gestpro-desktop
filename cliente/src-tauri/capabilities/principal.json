@@ -3,5 +3,5 @@
   "identifier": "principal",
   "description": "O mínimo para a janela principal. Sem acesso a ficheiros, processos ou rede.",
   "windows": ["principal"],
-  "permissions": ["core:default"]
+  "permissions": []
 }

@@ -15,6 +15,7 @@ info:
     | EMISSAO | recusada | recusada |
 
     A verificação segue sempre a ordem: sessão, estado do módulo, permissão, transacção.
+    `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
 security:
@@ -51,6 +52,7 @@ paths:
         Devolve o Código de recuperação, que não volta a ser mostrado.
       security: []
       x-classe: MANUTENCAO
+      x-transaccao: propria
       requestBody:
         required: true
         content:
@@ -72,6 +74,7 @@ paths:
       description: Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo.
       security: []
       x-classe: MANUTENCAO
+      x-transaccao: propria
       requestBody:
         required: true
         content:
@@ -91,6 +94,7 @@ paths:
       operationId: entrar
       security: []
       x-classe: MANUTENCAO
+      x-transaccao: propria
       requestBody:
         required: true
         content:
@@ -131,6 +135,7 @@ paths:
       operationId: mudarPalavraPasse
       description: Muda a própria palavra-passe e termina as outras sessões.
       x-classe: MANUTENCAO
+      x-transaccao: propria
       requestBody:
         required: true
         content:
@@ -156,7 +161,7 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     post:
       operationId: criarUtilizador
-      description: Recusado com LIMITE_DE_UTILIZADORES se a Licença não permitir mais utilizadores activos.
+      description: Recusado com LIMITE_DE_UTILIZADORES se a Licença não permitir mais utilizadores activos, e com SEM_PERMISSAO se algum papel tiver permissões que o autor não tem.
       x-classe: ESCRITA
       x-permissao: admin:gerir_utilizadores
       requestBody:
@@ -178,6 +183,7 @@ paths:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     put:
       operationId: activarUtilizador
+      description: Mesmas recusas que criarUtilizador.
       x-classe: ESCRITA
       x-permissao: admin:gerir_utilizadores
       responses:
@@ -185,7 +191,7 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarUtilizador
-      description: Termina as sessões do utilizador. Recusado com ULTIMO_ADMINISTRADOR se não ficar nenhum.
+      description: Termina as sessões do utilizador. Recusado com ULTIMO_ADMINISTRADOR se não ficar nenhum, e com SEM_PERMISSAO se ele tiver permissões que o autor não tem.
       x-classe: MANUTENCAO
       x-permissao: admin:gerir_utilizadores
       responses:
@@ -335,7 +341,7 @@ components:
       properties:
         servidor: { type: string, enum: [OK] }
         baseDados: { type: string, enum: [OK, INDISPONIVEL] }
-        versao: { type: string }
+        versao: { type: string, description: Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) }
     NomeUtilizador: { type: string, pattern: '^[a-z0-9._-]{3,64}$' }
     PalavraPasse: { type: string, minLength: 10, maxLength: 128 }
     Papeis:
@@ -379,7 +385,7 @@ components:
         codigo: { $ref: '#/components/schemas/CodigoModulo' }
         nome: { type: string }
         estado: { type: string, enum: [ACTIVO, DESLIGADO, LEITURA, INDISPONIVEL] }
-        licenciado: { type: boolean }
+        licenciado: { type: boolean, description: Está no direito actual. Falso para todos menos o Núcleo quando a Instalação está em Leitura }
         dependeDe: { type: array, items: { $ref: '#/components/schemas/CodigoModulo' } }
     Licenca:
       type: object
@@ -396,7 +402,7 @@ components:
         cliente: { type: string }
         validaAte: { type: string, format: date-time }
         toleranciaAte: { type: string, format: date-time }
-        diasRestantes: { type: integer, description: Até validaAte ou, em Tolerância, até toleranciaAte }
+        diasRestantes: { type: integer, minimum: 0, description: 'Até validaAte ou, em Tolerância, até toleranciaAte. Períodos de 24 h, arredondados para cima. Ausente em LEITURA. A interface avisa os administradores a partir de 30, com mais destaque a partir de 15 e de 7, e sempre em Tolerância' }
         limites:
           type: object
           required: [utilizadores, postos, armazens]

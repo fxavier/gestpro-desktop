@@ -58,3 +58,4 @@ CREATE TABLE registo_acesso (
     autor      uuid        REFERENCES utilizador  -- quem o fez; nulo antes de haver sessão
 );
 CREATE INDEX registo_acesso_instante ON registo_acesso (instante);
+CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON registo_acesso EXECUTE FUNCTION recusar_alteracao();

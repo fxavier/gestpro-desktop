@@ -19,7 +19,7 @@ Exactamente estes octetos UTF-8, sem espaços e por esta ordem, só com o `kid` 
 {"alg":"Ed25519","kid":"<kid>","typ":"gestpro-desbloqueio+jws"}
 ```
 
-O verificador compara o texto inteiro com o esperado para cada chave que conhece; não interpreta o JSON. Isto fecha a troca de algoritmo e de tipo. `kid`: `[a-z0-9-]{1,32}`. O produto traz duas chaves públicas, para se poder substituir uma sem reinstalar.
+O verificador compara o texto inteiro com o esperado para cada chave que conhece; não interpreta o JSON. Isto fecha a troca de algoritmo e de tipo. `kid`: `[a-z0-9-]{1,32}`. O produto traz duas chaves públicas embebidas, para se poder substituir uma sem reinstalar. Nada fora do pacote as altera.
 
 ## Conteúdo da licença
 
@@ -54,7 +54,7 @@ Por esta ordem; a primeira falha decide o código:
 | --- | --- | --- |
 | 1 | Três partes, tamanho e base64url válidos | `LICENCA_ILEGIVEL` |
 | 2 | Cabeçalho igual ao esperado para uma chave conhecida | `CHAVE_DESCONHECIDA` |
-| 3 | Assinatura válida | `ASSINATURA_INVALIDA` |
+| 3 | Assinatura válida; uma vazia ou de tamanho errado também é inválida, não ilegível | `ASSINATURA_INVALIDA` |
 | 4 | `versao` = 1 | `VERSAO_NAO_SUPORTADA` |
 | 5 | `validaAte` presente | `SEM_VALIDADE` |
 | 6 | Restantes campos presentes e com a forma da tabela | `LICENCA_ILEGIVEL` |
@@ -62,7 +62,7 @@ Por esta ordem; a primeira falha decide o código:
 | 8 | `revisao` ≥ maior Revisão já aplicada | `REVISAO_INFERIOR` |
 | 9 | Se `revisao` = maior já aplicada, o JWS é idêntico | `REVISAO_EM_CONFLITO` |
 
-Voltar a importar o mesmo ficheiro tem sucesso e não altera nada. Uma licença já expirada importa-se: a situação calcula-se a seguir. A maior Revisão fica na base de dados, e não só no ficheiro.
+Voltar a importar o mesmo ficheiro tem sucesso: repõe-no se tiver sido apagado e não altera mais nada. Uma licença já expirada importa-se: a situação calcula-se a seguir. A maior Revisão fica na base de dados, e não só no ficheiro.
 
 ## Situação da licença
 

@@ -1,6 +1,7 @@
 package mz.gestpro;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -9,15 +10,13 @@ import java.net.http.HttpResponse.BodyHandlers;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.test.context.ContextConfiguration;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ContextConfiguration(initializers = BaseDadosTeste.class)
+@TesteDoServidor
 class ArranqueTest {
     @LocalServerPort int porto;
     @Autowired Flyway flyway;
+    @Autowired org.jooq.DSLContext bd;
 
     @Test
     void numaBaseVaziaAplicaAsMigracoesERespondeQueEstaBem() throws Exception {
@@ -30,6 +29,13 @@ class ArranqueTest {
     @Test
     void voltarAMigrarNaoAlteraNada() {
         assertThat(flyway.migrate().migrationsExecuted).isZero();
+    }
+
+    @Test
+    void osRegistosSoAceitamAcrescimos() {
+        for (var tabela : java.util.List.of("licenca_revisao", "registo_acesso"))
+            for (var sql : java.util.List.of("DELETE FROM " + tabela, "TRUNCATE " + tabela))
+                assertThatThrownBy(() -> bd.execute(sql)).hasMessageContaining("só aceita acréscimos");
     }
 
     @Test
