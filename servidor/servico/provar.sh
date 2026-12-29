@@ -37,10 +37,6 @@ case "$RUNNER_OS" in
     instalar() { servico instalar "$jar" "$jdk/bin/java" "${1:-$tmp/servidor.properties}"; }
     processo() { pgrep -f "$jar_instalado" | head -1; }
     matar() { sudo kill -9 "$(processo)"; }
-    plantar_codigo() {
-      sudo -u "$conta" mkdir -p "$dados/arranque"
-      printf '%s\n' "$1" | sudo -u "$conta" tee "$dados/arranque/codigo-administrador.txt" >/dev/null
-    }
     confirmar_privacidade() {
       sudo -u nobody cat /etc/hosts >/dev/null # a conta corre comandos: o que falha abaixo é por permissões
       for alvo in "$dados/chave-instalacao.pem" "$dados/impressao-digital.txt" "$config"; do
@@ -56,10 +52,6 @@ case "$RUNNER_OS" in
     instalar() { servico instalar -Jar "$(cygpath -w "$jar")" -Java "$(cygpath -w "$JAVA_HOME/bin/java.exe")" -Config "$(cygpath -w "${1:-$tmp/servidor.properties}")"; }
     processo() { pwsh -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object CommandLine -like '*GestPro*servidor.jar*' | Select-Object -First 1).ProcessId" | tr -d '\r'; }
     matar() { pwsh -NoProfile -Command "Stop-Process -Force -Id $(processo)"; }
-    plantar_codigo() {
-      printf '%s\n' "$1" >"$tmp/codigo-administrador.txt"
-      MSYS_NO_PATHCONV=1 robocopy "$(cygpath -w "$tmp")" "$(cygpath -w "$base/dados/arranque")" codigo-administrador.txt /B /R:0 /W:0 >/dev/null || [ $? -lt 8 ]
-    }
     # Corre um comando cmd como a outra conta; devolve o código de saída dele.
     como_outra() {
       COMANDO=$1 SENHA=$senha OUTRA=$OUTRA pwsh -NoProfile -Command '
@@ -153,14 +145,8 @@ esperar
 
 confirmar_privacidade
 
-# O ramo da identidade é que cria o código; sem ele, prova-se a mensagem e a leitura de um código posto à mão.
-if codigo=$(servico codigo 2>"$tmp/codigo.erro"); then
-  [ -n "$codigo" ]
-else
-  grep -q "Não há código de arranque" "$tmp/codigo.erro"
-  plantar_codigo ABCD-EFGH-JKLM-NPQR
-  [ "$(servico codigo)" = ABCD-EFGH-JKLM-NPQR ]
-fi
+# O servidor instalado criou o código de arranque, e o administrador consegue lê-lo.
+[[ $(servico codigo) =~ ^[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){3}$ ]]
 
 # Reinstalar com o serviço a correr: pára-o, e os dados continuam.
 instalar

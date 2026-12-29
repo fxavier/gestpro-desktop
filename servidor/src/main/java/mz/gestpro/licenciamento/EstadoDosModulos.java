@@ -35,12 +35,4 @@ public final class EstadoDosModulos {
     private static void juntar(Modulo m, Set<Modulo> todos) {
         if (todos.add(m)) m.dependeDe().forEach(d -> juntar(d, todos));
     }
-
-    /** Dependências que a lista não traz, sem o Núcleo, que está sempre incluído. Vazio = lista completa. */
-    public static Set<Modulo> emFalta(Set<Modulo> modulos) {
-        var falta = comDependencias(modulos);
-        falta.removeAll(modulos);
-        falta.remove(Modulo.NUCLEO);
-        return falta;
-    }
 }
