@@ -6,6 +6,7 @@ package mz.gestprobd;
 
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.DesbloqueioAplicado;
+import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.Papel;
@@ -18,6 +19,7 @@ import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
 import mz.gestprobd.tables.records.CodigoRecuperacaoRecord;
 import mz.gestprobd.tables.records.DesbloqueioAplicadoRecord;
+import mz.gestprobd.tables.records.FalhaEntradaRecord;
 import mz.gestprobd.tables.records.LicencaRevisaoRecord;
 import mz.gestprobd.tables.records.ModuloDesligadoRecord;
 import mz.gestprobd.tables.records.PapelPermissaoRecord;
@@ -50,6 +52,7 @@ public class Keys {
 
     public static final UniqueKey<CodigoRecuperacaoRecord> CODIGO_RECUPERACAO_PKEY = Internal.createUniqueKey(CodigoRecuperacao.CODIGO_RECUPERACAO, DSL.name("codigo_recuperacao_pkey"), new TableField[] { CodigoRecuperacao.CODIGO_RECUPERACAO.UNICA }, true);
     public static final UniqueKey<DesbloqueioAplicadoRecord> DESBLOQUEIO_APLICADO_PKEY = Internal.createUniqueKey(DesbloqueioAplicado.DESBLOQUEIO_APLICADO, DSL.name("desbloqueio_aplicado_pkey"), new TableField[] { DesbloqueioAplicado.DESBLOQUEIO_APLICADO.ID }, true);
+    public static final UniqueKey<FalhaEntradaRecord> FALHA_ENTRADA_PKEY = Internal.createUniqueKey(FalhaEntrada.FALHA_ENTRADA, DSL.name("falha_entrada_pkey"), new TableField[] { FalhaEntrada.FALHA_ENTRADA.NOME_SHA256 }, true);
     public static final UniqueKey<LicencaRevisaoRecord> LICENCA_REVISAO_PKEY = Internal.createUniqueKey(LicencaRevisao.LICENCA_REVISAO, DSL.name("licenca_revisao_pkey"), new TableField[] { LicencaRevisao.LICENCA_REVISAO.INSTALACAO, LicencaRevisao.LICENCA_REVISAO.REVISAO }, true);
     public static final UniqueKey<ModuloDesligadoRecord> MODULO_DESLIGADO_PKEY = Internal.createUniqueKey(ModuloDesligado.MODULO_DESLIGADO, DSL.name("modulo_desligado_pkey"), new TableField[] { ModuloDesligado.MODULO_DESLIGADO.MODULO }, true);
     public static final UniqueKey<PapelRecord> PAPEL_PKEY = Internal.createUniqueKey(Papel.PAPEL, DSL.name("papel_pkey"), new TableField[] { Papel.PAPEL.CODIGO }, true);

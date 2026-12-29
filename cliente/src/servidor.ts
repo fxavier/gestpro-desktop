@@ -1,0 +1,88 @@
+import type { components } from './api/esquema';
+import type { CodigoFalhaLigacao } from './ligacao/contrato';
+
+export type Esquemas = components['schemas'];
+export type CodigoErro = Esquemas['CodigoErro'];
+
+/** O servidor respondeu e recusou. */
+export class Recusa extends Error {
+  constructor(
+    readonly estado: number,
+    readonly codigo?: CodigoErro,
+    readonly campos: Record<string, string> = {},
+  ) {
+    super(codigo ?? `HTTP ${estado}`);
+  }
+}
+
+export const RELOGIO_CERTO =
+  'Se o relógio estiver certo, o que está errado é o último instante visto: peça-nos um ficheiro .desbloqueio.';
+
+/** Os tipos obrigam a uma mensagem por código: um código novo no contrato não compila sem ela. */
+export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
+  PEDIDO_INVALIDO: 'Há dados em falta ou inválidos. Corrija os campos indicados.',
+  NAO_ENCONTRADO: 'O que pediu não foi encontrado no servidor.',
+  ERRO_INTERNO: 'Ocorreu um erro no servidor. Tente de novo; se continuar, contacte o suporte.',
+  BASE_DADOS_INDISPONIVEL: 'A base de dados do servidor não está disponível.',
+  SESSAO_INVALIDA: 'A sessão terminou. Entre novamente.',
+  CREDENCIAIS_INVALIDAS: 'Nome de utilizador ou palavra-passe errados.',
+  CONTA_BLOQUEADA:
+    'Esta conta está bloqueada por demasiadas tentativas falhadas. Desbloqueia-se sozinha ao fim de 15 minutos; tente então de novo.',
+  CODIGO_ARRANQUE_INVALIDO:
+    'O código de arranque não está certo. Leia-o no ficheiro «arranque/codigo-administrador.txt», na pasta de dados do servidor.',
+  ARRANQUE_JA_FEITO: 'Esta Instalação já tem administrador. Entre com a sua conta.',
+  CODIGO_RECUPERACAO_INVALIDO: 'O Código de recuperação não está certo.',
+  SEM_PERMISSAO: 'Não tem permissão para esta operação.',
+  NOME_UTILIZADOR_EM_USO: 'Já existe um utilizador com esse nome de utilizador.',
+  ULTIMO_ADMINISTRADOR: 'A Instalação tem de manter pelo menos um administrador activo.',
+  LIMITE_DE_UTILIZADORES: 'A Licença não permite mais utilizadores activos.',
+  INSTALACAO_EM_LEITURA: 'A Instalação está em Leitura: pode consultar e exportar, mas não iniciar nem emitir.',
+  RELOGIO_RECUADO: `O relógio do servidor está atrasado. Acerte-o para voltar a emitir. ${RELOGIO_CERTO}`,
+  MODULO_DESLIGADO: 'Este módulo está desligado.',
+  MODULO_INDISPONIVEL: 'Este módulo não está disponível nesta Instalação.',
+  MODULO_EM_LEITURA: 'Este módulo está em Leitura: só pode consultar e exportar.',
+  MODULO_COM_DEPENDENTES: 'Há módulos ligados que precisam deste. Desligue-os primeiro.',
+  MODULO_SEM_DIREITO: 'A Licença não inclui este módulo.',
+  MODULO_DEPENDENCIA_INACTIVA: 'Falta activar um módulo de que este depende.',
+  NUCLEO_NAO_SE_DESLIGA: 'O Núcleo está sempre activo e não se desliga.',
+  LICENCA_ILEGIVEL: 'O ficheiro não é legível ou está incompleto. Peça que lho enviem de novo.',
+  CHAVE_DESCONHECIDA: 'O ficheiro não foi emitido para este produto, ou o GestPro está desactualizado.',
+  ASSINATURA_INVALIDA: 'O ficheiro foi alterado ou não é autêntico. Importe o ficheiro original.',
+  VERSAO_NAO_SUPORTADA: 'O ficheiro exige uma versão mais recente do GestPro.',
+  SEM_VALIDADE: 'A Licença do ficheiro não tem data de fim.',
+  OUTRA_INSTALACAO: 'O ficheiro pertence a outra Instalação. Envie os dados do pedido de licença desta.',
+  REVISAO_INFERIOR: 'Já foi aplicada uma Revisão mais recente da Licença.',
+  REVISAO_EM_CONFLITO: 'Já foi aplicada outra Licença com a mesma Revisão. Peça uma Revisão nova.',
+  DESBLOQUEIO_JA_USADO: 'Este ficheiro de desbloqueio já foi usado. Peça um novo.',
+};
+
+export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
+  SEM_LIGACAO: 'Ainda não se indicou o servidor.',
+  LIGACAO_INVALIDA:
+    'O endereço tem de começar por «https://», sem caminho, e a impressão digital tem 64 algarismos hexadecimais.',
+  SERVIDOR_INACESSIVEL:
+    'O servidor não responde. Confirme que está ligado, que o endereço está certo e que a rede funciona.',
+  CERTIFICADO_INESPERADO:
+    'O certificado apresentado não é o desta Instalação. Alguém pode estar a fazer-se passar pelo servidor. Nada foi enviado. Não continue e avise o administrador.',
+  RESPOSTA_INVALIDA: 'O servidor deu uma resposta que não se consegue ler. Confirme que o endereço é o do GestPro.',
+  PEDIDO_RECUSADO: 'A aplicação recusou fazer este pedido. Contacte o suporte.',
+  LIGACAO_NAO_GUARDADA:
+    'O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua.',
+};
+
+export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {
+  const codigo = (erro as { codigo?: unknown } | null)?.codigo;
+  return !(erro instanceof Recusa) && typeof codigo === 'string' && codigo in MENSAGENS_LIGACAO
+    ? (codigo as CodigoFalhaLigacao)
+    : undefined;
+}
+
+export function mensagemDe(erro: unknown): string {
+  if (erro instanceof Recusa) {
+    return erro.codigo && erro.codigo in MENSAGENS_ERRO
+      ? MENSAGENS_ERRO[erro.codigo]
+      : `O servidor recusou o pedido (estado ${erro.estado}).`;
+  }
+  const codigo = codigoDaFalha(erro);
+  return codigo ? MENSAGENS_LIGACAO[codigo] : 'Ocorreu um erro inesperado na aplicação.';
+}

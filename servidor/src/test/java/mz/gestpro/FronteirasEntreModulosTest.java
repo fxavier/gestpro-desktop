@@ -11,7 +11,7 @@ class FronteirasEntreModulosTest {
     @Test
     void nenhumModuloEntraNosInternosDeOutro() {
         var modulos = ApplicationModules.of(GestProServidor.class);
-        assertThat(modulos.stream().count()).isEqualTo(19); // 15 vendidos e 4 técnicos
+        assertThat(modulos.stream().count()).isEqualTo(20); // 15 vendidos e 5 técnicos
         modulos.verify();
     }
 

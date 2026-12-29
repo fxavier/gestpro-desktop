@@ -1,5 +1,7 @@
 package mz.gestpro.arranque;
 
+import mz.gestpro.contratos.Modulo;
+import mz.gestpro.contratos.Operacao;
 import org.jooq.DSLContext;
 import org.jooq.exception.DataAccessException;
 import org.springframework.boot.info.BuildProperties;
@@ -22,6 +24,7 @@ class SaudeController {
     }
 
     @GetMapping("/api/v1/saude")
+    @Operacao(classe = Operacao.Classe.CONSULTA, modulo = Modulo.NUCLEO, publica = true, transaccaoPropria = true)
     ResponseEntity<Saude> saude() {
         var baseDados = baseDados();
         return ResponseEntity.status(baseDados == Situacao.OK ? 200 : 503).body(new Saude(Situacao.OK, baseDados, versao));
