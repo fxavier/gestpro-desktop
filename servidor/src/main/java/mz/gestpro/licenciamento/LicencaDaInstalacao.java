@@ -43,6 +43,7 @@ public class LicencaDaInstalacao implements DireitoAosModulos {
     private record Verificada(byte[] conteudo, String instalacao, Licenca licenca) {}
 
     private volatile Verificada ultimaVerificada;
+    private volatile String ultimaRecusa;
     private final VerificadorDeFicheiros verificador;
     private final RelogioDaInstalacao relogio;
     private final IdentidadeDaInstalacao instalacao;
@@ -97,18 +98,36 @@ public class LicencaDaInstalacao implements DireitoAosModulos {
     }
 
     private Guardada guardada() {
-        while (true) {
-            var conteudo = ler();
-            if (conteudo.isEmpty()) return new Guardada(null, Motivo.SEM_FICHEIRO);
-            try {
-                var licenca = verificar(conteudo.get());
-                if (conferir(licenca).isEmpty()) return new Guardada(licenca, null);
-            } catch (Recusa e) {
-                // cai na recusa abaixo
+        try {
+            while (true) {
+                var conteudo = ficheiros.ler(FICHEIRO);
+                if (conteudo.isEmpty()) return new Guardada(null, Motivo.SEM_FICHEIRO);
+                CodigoErro codigo;
+                try {
+                    var licenca = verificar(conteudo.get());
+                    var recusa = conferir(licenca);
+                    if (recusa.isEmpty()) {
+                        ultimaRecusa = null;
+                        return new Guardada(licenca, null);
+                    }
+                    codigo = recusa.get();
+                } catch (Recusa e) {
+                    codigo = e.codigo();
+                }
+                // Uma importação pode ter trocado o ficheiro entre a leitura e a comparação com a base.
+                if (Arrays.equals(conteudo.get(), ficheiros.ler(FICHEIRO).orElse(null))) return recusada(codigo.name());
             }
-            // Uma importação pode ter trocado o ficheiro entre a leitura e a comparação com a base.
-            if (Arrays.equals(conteudo.get(), ler().orElse(null))) return new Guardada(null, Motivo.FICHEIRO_RECUSADO);
+        } catch (UncheckedIOException e) {
+            // Não impede a consulta dos documentos: vale como recusado.
+            return recusada("não se consegue ler (" + e.getCause() + ")");
         }
+    }
+
+    /** Corre a cada pedido: só vai aos registos quando a causa muda. */
+    private Guardada recusada(String causa) {
+        if (!causa.equals(ultimaRecusa)) REGISTO.warn("Licença guardada recusada: {}", causa);
+        ultimaRecusa = causa;
+        return new Guardada(null, Motivo.FICHEIRO_RECUSADO);
     }
 
     private Licenca verificar(byte[] conteudo) {
@@ -118,16 +137,6 @@ public class LicencaDaInstalacao implements DireitoAosModulos {
         var licenca = verificador.licenca(new String(conteudo, StandardCharsets.UTF_8));
         ultimaVerificada = new Verificada(conteudo, id, licenca);
         return licenca;
-    }
-
-    /** Um ficheiro que não se consegue ler não impede a consulta dos documentos: vale como recusado. */
-    private Optional<byte[]> ler() {
-        try {
-            return ficheiros.ler(FICHEIRO);
-        } catch (UncheckedIOException e) {
-            REGISTO.warn("O ficheiro da licença não se consegue ler", e);
-            return Optional.of(new byte[0]);
-        }
     }
 
     /** Regras 8 e 9 sobre o ficheiro guardado. Uma Revisão que falta na base (COMMIT falhado, base reposta) é acrescentada. */

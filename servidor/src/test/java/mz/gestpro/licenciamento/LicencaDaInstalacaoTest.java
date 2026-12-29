@@ -21,7 +21,10 @@ import mz.gestpro.contratos.Recusa;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Motivo;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 
 class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
     @Autowired DireitoAosModulos direito;
@@ -158,6 +161,19 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
             assertThat(direito.actual().situacao()).isEqualTo(LEITURA);
             assertThat(licenca.consultar().motivo()).contains(Motivo.FICHEIRO_RECUSADO);
         }
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void aRecusaDoFicheiroFicaNosRegistosUmaVezComOCodigo(CapturedOutput registos) {
+        ficheiros.gravar(LicencaDaInstalacao.FICHEIRO, "lixo".getBytes(US_ASCII));
+        for (int i = 0; i < 3; i++) direito.actual();
+        assertThat(registos.getOut()).containsOnlyOnce("Licença guardada recusada: LICENCA_ILEGIVEL");
+        licenca.importar(emitir(1));
+        direito.actual();
+        ficheiros.gravar(LicencaDaInstalacao.FICHEIRO, "lixo".getBytes(US_ASCII));
+        direito.actual();
+        assertThat(registos.getOut().split("recusada: LICENCA_ILEGIVEL", -1)).hasSize(3);
     }
 
     @Test

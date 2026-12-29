@@ -9,3 +9,4 @@ coverage/
 .DS_Store
 *.log
 cliente/src-tauri/gen/
+servidor/bin/
