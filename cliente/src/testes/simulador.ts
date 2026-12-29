@@ -69,3 +69,49 @@ export const OPERADOR: Esquemas['UtilizadorAutenticado'] = {
   papeis: ['OPERADOR'],
   permissoes: [],
 };
+
+const CATALOGO: Record<Esquemas['CodigoModulo'], string> = {
+  NUCLEO: 'Núcleo',
+  FATURACAO: 'Faturação',
+  INVENTARIO: 'Inventário',
+  ATIVOS: 'Activos',
+  CAIXA: 'Caixa',
+  VENDAS_POS: 'Vendas e POS',
+  COMPRAS: 'Compras',
+  SERVICOS: 'Serviços',
+  TESOURARIA: 'Tesouraria',
+  RH: 'Recursos Humanos',
+  PROJETOS: 'Projectos',
+  PRODUCAO: 'Produção',
+  TRANSPORTE: 'Transporte',
+  TICKETS: 'Tickets',
+  ANALYTICS: 'Analytics',
+};
+
+/** Os 15 módulos; o que não for indicado está Indisponível, e o Núcleo está sempre Activo. */
+export function modulos(
+  estados: Partial<Record<Esquemas['CodigoModulo'], Esquemas['Modulo']['estado']>> = {},
+): Esquemas['Modulo'][] {
+  return (Object.keys(CATALOGO) as Esquemas['CodigoModulo'][]).map((codigo) => {
+    const estado = codigo === 'NUCLEO' ? 'ACTIVO' : (estados[codigo] ?? 'INDISPONIVEL');
+    return {
+      codigo,
+      nome: CATALOGO[codigo],
+      estado,
+      licenciado: estado === 'ACTIVO' || estado === 'DESLIGADO',
+      dependeDe: codigo === 'NUCLEO' ? [] : ['NUCLEO'],
+    };
+  });
+}
+
+export const LICENCA_VALIDA: Esquemas['Licenca'] = {
+  situacao: 'VALIDA',
+  relogioRecuado: false,
+  excedida: false,
+  revisao: 3,
+  cliente: 'Exemplo, Lda.',
+  validaAte: '2027-07-15T21:59:59Z',
+  toleranciaAte: '2027-07-30T21:59:59Z',
+  diasRestantes: 198,
+  limites: { utilizadores: 5, postos: 3, armazens: null },
+};

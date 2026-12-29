@@ -16,7 +16,7 @@ type Bloqueio =
   | { tipo: 'baseDados' }
   | { tipo: 'versao'; servidor: string };
 
-/** Recusas que mostram que o estado dos módulos, a Licença ou as permissões mudaram entretanto. */
+/** Numa escrita, mostram que o estado dos módulos, a Licença ou as permissões mudaram entretanto. */
 const ESTADO_MUDOU: CodigoErro[] = [
   'SEM_PERMISSAO',
   'INSTALACAO_EM_LEITURA',
@@ -86,7 +86,7 @@ export function Ligado({
         terminarSessao(MENSAGENS_ERRO.SESSAO_INVALIDA);
       }
       if (recusa.codigo === 'BASE_DADOS_INDISPONIVEL') setBloqueio({ tipo: 'baseDados' });
-      if (recusa.codigo && ESTADO_MUDOU.includes(recusa.codigo)) void consultas.invalidateQueries();
+      if (metodo !== 'GET' && recusa.codigo && ESTADO_MUDOU.includes(recusa.codigo)) void consultas.invalidateQueries();
       throw recusa;
     },
     [nativa, mudarServidor, terminarSessao, consultas],

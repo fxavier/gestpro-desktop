@@ -122,3 +122,16 @@ export function CamposDePalavraPasse({ rotulo = 'Palavra-passe' }: { rotulo?: st
     </>
   );
 }
+
+/** O que mostrar enquanto uma consulta não tem dados. */
+export function Espera({ erro, repetir }: { erro: unknown; repetir: () => unknown }) {
+  if (!erro) return <p role="status">A carregar…</p>;
+  return (
+    <>
+      <Erro erro={erro} />
+      <button type="button" onClick={() => void repetir()}>
+        Tentar novamente
+      </button>
+    </>
+  );
+}
