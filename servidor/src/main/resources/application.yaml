@@ -6,3 +6,4 @@ spring:
     password: ${GESTPRO_BD_PALAVRA_PASSE}
     hikari.connection-timeout: 3000
 server.port: ${GESTPRO_PORTO:8443}
+gestpro.dados: ${GESTPRO_DADOS}
