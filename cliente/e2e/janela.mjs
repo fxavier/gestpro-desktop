@@ -110,7 +110,7 @@ const janela = (metodo, caminho, corpo) => webdriver(metodo, `/session/${sessao}
 const texto = () => janela('POST', '/execute/sync', { script: 'return document.body.innerText', args: [] });
 
 async function ate(descricao, tentativa) {
-  const prazo = Date.now() + 30_000;
+  const prazo = Date.now() + 90_000; // abrir a janela no CI chega a demorar 30 s
   let ultima;
   while (Date.now() < prazo) {
     try {
