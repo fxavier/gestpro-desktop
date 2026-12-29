@@ -15,6 +15,9 @@ export class Recusa extends Error {
   }
 }
 
+export const RELOGIO_CERTO =
+  'Se o relógio estiver certo, o que está errado é o último instante visto: peça-nos um ficheiro .desbloqueio.';
+
 /** Os tipos obrigam a uma mensagem por código: um código novo no contrato não compila sem ela. */
 export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PEDIDO_INVALIDO: 'Há dados em falta ou inválidos. Corrija os campos indicados.',
@@ -24,7 +27,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   SESSAO_INVALIDA: 'A sessão terminou. Entre novamente.',
   CREDENCIAIS_INVALIDAS: 'Nome de utilizador ou palavra-passe errados.',
   CONTA_BLOQUEADA:
-    'Esta conta está bloqueada por demasiadas tentativas falhadas. Aguarde e tente mais tarde, ou peça ajuda a um administrador.',
+    'Esta conta está bloqueada por demasiadas tentativas falhadas. Desbloqueia-se sozinha ao fim de 15 minutos; tente então de novo.',
   CODIGO_ARRANQUE_INVALIDO:
     'O código de arranque não está certo. Leia-o no ficheiro «arranque/codigo-administrador.txt», na pasta de dados do servidor.',
   ARRANQUE_JA_FEITO: 'Esta Instalação já tem administrador. Entre com a sua conta.',
@@ -34,7 +37,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   ULTIMO_ADMINISTRADOR: 'A Instalação tem de manter pelo menos um administrador activo.',
   LIMITE_DE_UTILIZADORES: 'A Licença não permite mais utilizadores activos.',
   INSTALACAO_EM_LEITURA: 'A Instalação está em Leitura: pode consultar e exportar, mas não iniciar nem emitir.',
-  RELOGIO_RECUADO: 'O relógio do servidor está atrasado. Acerte-o para voltar a emitir.',
+  RELOGIO_RECUADO: `O relógio do servidor está atrasado. Acerte-o para voltar a emitir. ${RELOGIO_CERTO}`,
   MODULO_DESLIGADO: 'Este módulo está desligado.',
   MODULO_INDISPONIVEL: 'Este módulo não está disponível nesta Instalação.',
   MODULO_EM_LEITURA: 'Este módulo está em Leitura: só pode consultar e exportar.',
@@ -63,6 +66,8 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
     'O certificado apresentado não é o desta Instalação. Alguém pode estar a fazer-se passar pelo servidor. Nada foi enviado. Não continue e avise o administrador.',
   RESPOSTA_INVALIDA: 'O servidor deu uma resposta que não se consegue ler. Confirme que o endereço é o do GestPro.',
   PEDIDO_RECUSADO: 'A aplicação recusou fazer este pedido. Contacte o suporte.',
+  LIGACAO_NAO_GUARDADA:
+    'O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua.',
 };
 
 export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {

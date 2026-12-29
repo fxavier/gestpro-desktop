@@ -68,7 +68,7 @@ function Moldura() {
       <header>
         <strong>GestPro</strong>
         <span className="quem">{utilizador.nome}</span>
-        <button type="button" className="secundario" onClick={() => void sair()}>
+        <button type="button" className="secundario" onClick={sair}>
           Sair
         </button>
       </header>

@@ -1,6 +1,6 @@
 import { useLicenca } from './consultas';
+import { mensagemDe, RELOGIO_CERTO, type Esquemas } from './servidor';
 import { useSessao } from './contexto';
-import type { Esquemas } from './servidor';
 
 export const data = (instante?: string) => (instante ? new Date(instante).toLocaleDateString('pt-PT') : '—');
 
@@ -11,16 +11,26 @@ export const PORQUE_LEITURA: Record<NonNullable<Esquemas['Licenca']['motivo']>, 
 
 /** Avisos sobre a Licença, visíveis em todos os ecrãs. */
 export function Avisos() {
-  const { data: licenca } = useLicenca();
+  const { data: licenca, error, refetch } = useLicenca();
   const { utilizador } = useSessao();
   const administrador = utilizador.papeis.includes('ADMIN');
   const dias = licenca?.diasRestantes;
 
   return (
     <section aria-label="Avisos" className="avisos">
+      {error && (
+        // Sem levar o foco: este aviso aparece em qualquer ecrã.
+        <div role="alert" className="erro">
+          <p>Não foi possível ler a situação da Licença. {mensagemDe(error)}</p>
+          <button type="button" className="secundario" onClick={() => void refetch()}>
+            Tentar novamente
+          </button>
+        </div>
+      )}
       {licenca?.relogioRecuado && (
         <p className="aviso urgente">
-          O relógio do servidor está atrasado: não se emitem documentos até o acertar. O resto continua a funcionar.
+          O relógio do servidor está atrasado: não se emitem documentos até o acertar. O resto continua a funcionar.{' '}
+          {RELOGIO_CERTO}
         </p>
       )}
       {licenca?.situacao === 'LEITURA' && (

@@ -7,7 +7,7 @@ import type { Esquemas } from './servidor';
 const ESTADOS: Record<Esquemas['Modulo']['estado'], string> = {
   ACTIVO: 'Activo',
   DESLIGADO: 'Desligado',
-  LEITURA: 'Leitura',
+  LEITURA: 'Módulo em Leitura',
   INDISPONIVEL: 'Indisponível',
 };
 

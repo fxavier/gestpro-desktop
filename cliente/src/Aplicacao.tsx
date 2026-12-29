@@ -1,39 +1,69 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Campo, Erro, Formulario, Titulo } from './comum';
 import { Ligado } from './Ligado';
 import type { Ligacao, LigacaoNativa } from './ligacao/contrato';
 
 export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
-  // undefined: ainda se está a ler; null: falta indicar o servidor.
-  const [servidor, setServidor] = useState<Ligacao | null | undefined>(undefined);
+  // undefined: ainda se está a ler; null: nunca se indicou o servidor.
+  const [servidor, setServidor] = useState<(Ligacao & { numero: number }) | null | undefined>(undefined);
   const [falha, setFalha] = useState<unknown>(null);
+  const [aMudar, setAMudar] = useState(false);
+  const deOndeVeio = useRef<HTMLElement | null>(null);
 
-  const mudarServidor = useCallback(() => setServidor(null), []);
+  const mudarServidor = useCallback(() => {
+    deOndeVeio.current = document.activeElement as HTMLElement | null;
+    setAMudar(true);
+  }, []);
 
   useEffect(() => {
-    ligacao.obterLigacao().then(setServidor, (erro: unknown) => {
-      setFalha(erro);
-      setServidor(null);
-    });
+    if (!aMudar) deOndeVeio.current?.focus();
+  }, [aMudar]);
+
+  useEffect(() => {
+    ligacao.obterLigacao().then(
+      (guardada) => setServidor(guardada && { ...guardada, numero: 0 }),
+      (erro: unknown) => {
+        setFalha(erro);
+        setServidor(null);
+      },
+    );
   }, [ligacao]);
 
   if (servidor === undefined) return <p role="status">A abrir…</p>;
-  if (servidor === null) {
-    return (
-      <EcraLigacao
-        falha={falha}
-        definir={async (nova) => {
-          await ligacao.definirLigacao(nova);
-          setFalha(null);
-          setServidor(nova);
-        }}
-      />
-    );
-  }
-  return <Ligado nativa={ligacao} servidor={servidor} mudarServidor={mudarServidor} />;
+  return (
+    <>
+      {(servidor === null || aMudar) && (
+        <EcraLigacao
+          falha={falha}
+          voltar={servidor ? () => setAMudar(false) : undefined}
+          definir={async (nova) => {
+            await ligacao.definirLigacao(nova);
+            setFalha(null);
+            setAMudar(false);
+            // Outro número, outro Ligado: a sessão e a cache do servidor anterior não passam.
+            setServidor({ ...nova, numero: (servidor?.numero ?? 0) + 1 });
+          }}
+        />
+      )}
+      {/* Fica montado enquanto se muda de servidor, para se poder voltar sem perder nada. */}
+      {servidor && (
+        <div hidden={aMudar}>
+          <Ligado key={servidor.numero} nativa={ligacao} servidor={servidor} mudarServidor={mudarServidor} />
+        </div>
+      )}
+    </>
+  );
 }
 
-function EcraLigacao({ falha, definir }: { falha: unknown; definir: (ligacao: Ligacao) => Promise<void> }) {
+function EcraLigacao({
+  falha,
+  definir,
+  voltar,
+}: {
+  falha: unknown;
+  definir: (ligacao: Ligacao) => Promise<void>;
+  voltar?: () => void;
+}) {
   return (
     <main className="cartao">
       <Titulo>Ligar ao servidor</Titulo>
@@ -41,6 +71,12 @@ function EcraLigacao({ falha, definir }: { falha: unknown; definir: (ligacao: Li
         Indique o servidor GestPro desta empresa. A impressão digital lê-se no próprio servidor, no ficheiro
         «impressao-digital.txt» da pasta de dados.
       </p>
+      {voltar && (
+        <p className="aviso">
+          Se ligar de novo, perde a sessão aberta, o que estiver por gravar e um Código de recuperação que esteja no
+          ecrã. «Voltar» deixa tudo como estava.
+        </p>
+      )}
       <Erro erro={falha} />
       <Formulario
         botao="Ligar"
@@ -51,6 +87,11 @@ function EcraLigacao({ falha, definir }: { falha: unknown; definir: (ligacao: Li
         <Campo rotulo="Endereço do servidor" name="endereco" type="url" ajuda="Por exemplo https://192.168.1.10:8443" />
         <Campo rotulo="Impressão digital do certificado" name="impressao" ajuda="64 algarismos e letras de A a F" />
       </Formulario>
+      {voltar && (
+        <button type="button" className="secundario" onClick={voltar}>
+          Voltar à ligação guardada
+        </button>
+      )}
     </main>
   );
 }

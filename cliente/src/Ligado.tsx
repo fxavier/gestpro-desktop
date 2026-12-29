@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Acesso } from './Acesso';
+import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
 import { ContextoPedir, ContextoSessao, type Pedir } from './contexto';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 import pacote from '../package.json?raw';
+import { useJaPassou } from './tempo';
 
 const VERSAO_DO_POSTO = (JSON.parse(pacote) as { version: string }).version;
 const INTERVALO_SAUDE_MS = 15_000;
@@ -46,11 +47,20 @@ export function Ligado({
 }) {
   const [bloqueio, setBloqueio] = useState<Bloqueio | null>(null);
   const [verificado, setVerificado] = useState(false);
+  // Com o alarme do certificado no ecrã, só uma acção do utilizador o tira.
   const alarme = useRef(false);
+  const alarmes = useRef(0);
+  const bloquear = useCallback((novo: Bloqueio | null) => {
+    if (novo?.tipo === 'ligacao' && novo.codigo === 'CERTIFICADO_INESPERADO') {
+      alarme.current = true;
+      alarmes.current++;
+    } else if (alarme.current) return;
+    setBloqueio(novo);
+  }, []);
   const [consultas] = useState(novasConsultas);
   // O testemunho só existe aqui, em memória.
   const testemunho = useRef<string | undefined>(undefined);
-  const [sessao, setSessao] = useState<{ utilizador: Esquemas['UtilizadorAutenticado']; numero: number } | null>(null);
+  const [sessao, setSessao] = useState<(SessaoAberta & { desde: number }) | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
 
   const terminarSessao = useCallback(
@@ -63,9 +73,8 @@ export function Ligado({
     [consultas],
   );
 
-  const pedir = useCallback(
-    async <T,>(...[metodo, caminho, corpo]: Parameters<Pedir>): Promise<T> => {
-      const usado = testemunho.current;
+  const enviar = useCallback(
+    async <T,>(usado: string | undefined, ...[metodo, caminho, corpo]: Parameters<Pedir>): Promise<T> => {
       let resposta;
       try {
         resposta = await nativa.pedir({ metodo, caminho, testemunho: usado, corpo });
@@ -73,8 +82,7 @@ export function Ligado({
         const codigo = codigoDaFalha(erro);
         if (codigo === 'SEM_LIGACAO') mudarServidor();
         if (codigo === 'SERVIDOR_INACESSIVEL' || codigo === 'CERTIFICADO_INESPERADO') {
-          alarme.current = codigo === 'CERTIFICADO_INESPERADO';
-          setBloqueio({ tipo: 'ligacao', codigo });
+          bloquear({ tipo: 'ligacao', codigo });
         }
         throw erro;
       }
@@ -85,36 +93,39 @@ export function Ligado({
       if (recusa.codigo === 'SESSAO_INVALIDA' && usado && usado === testemunho.current) {
         terminarSessao(MENSAGENS_ERRO.SESSAO_INVALIDA);
       }
-      if (recusa.codigo === 'BASE_DADOS_INDISPONIVEL') setBloqueio({ tipo: 'baseDados' });
+      if (recusa.codigo === 'BASE_DADOS_INDISPONIVEL') bloquear({ tipo: 'baseDados' });
       if (metodo !== 'GET' && recusa.codigo && ESTADO_MUDOU.includes(recusa.codigo)) void consultas.invalidateQueries();
       throw recusa;
     },
-    [nativa, mudarServidor, terminarSessao, consultas],
+    [nativa, mudarServidor, terminarSessao, consultas, bloquear],
+  );
+  const pedir = useCallback(
+    <T,>(...pedido: Parameters<Pedir>) => enviar<T>(testemunho.current, ...pedido),
+    [enviar],
   );
 
   const verificarSaude = useCallback(
     async (pedidoPeloUtilizador: boolean) => {
-      // O alarme do certificado não desaparece sozinho.
       if (alarme.current && !pedidoPeloUtilizador) return;
+      const antes = alarmes.current;
       try {
         const { corpo } = await nativa.pedir({ metodo: 'GET', caminho: '/saude' });
         const saude = corpo as Partial<Esquemas['Saude']> | null;
-        alarme.current = false;
-        if (saude?.baseDados === 'INDISPONIVEL') setBloqueio({ tipo: 'baseDados' });
-        else if (!saude?.versao) setBloqueio({ tipo: 'ligacao', codigo: 'RESPOSTA_INVALIDA' });
+        // O utilizador tentou de novo, o certificado está certo e não houve alarme entretanto.
+        if (pedidoPeloUtilizador && alarmes.current === antes) alarme.current = false;
+        if (saude?.baseDados === 'INDISPONIVEL') bloquear({ tipo: 'baseDados' });
+        else if (!saude?.versao) bloquear({ tipo: 'ligacao', codigo: 'RESPOSTA_INVALIDA' });
         else if (maiorMenor(saude.versao) !== maiorMenor(VERSAO_DO_POSTO)) {
-          setBloqueio({ tipo: 'versao', servidor: saude.versao });
-        } else {
-          setBloqueio(null);
+          bloquear({ tipo: 'versao', servidor: saude.versao });
+        } else if (!alarme.current) {
+          bloquear(null);
           setVerificado(true);
         }
       } catch (erro) {
-        const codigo = codigoDaFalha(erro) ?? 'SERVIDOR_INACESSIVEL';
-        alarme.current = codigo === 'CERTIFICADO_INESPERADO';
-        setBloqueio({ tipo: 'ligacao', codigo });
+        bloquear({ tipo: 'ligacao', codigo: codigoDaFalha(erro) ?? 'SERVIDOR_INACESSIVEL' });
       }
     },
-    [nativa],
+    [nativa, bloquear],
   );
 
   const [retomas, setRetomas] = useState(0);
@@ -131,14 +142,20 @@ export function Ligado({
     () =>
       sessao && {
         utilizador: sessao.utilizador,
-        sair: async () => {
-          // Sai-se sempre deste Posto, mesmo que o servidor não responda.
-          await pedir('DELETE', '/sessao').catch(() => undefined);
+        sair: () => {
+          const usado = testemunho.current;
+          // O Posto limpa-se já; avisar o servidor fica para trás e falhar não muda nada aqui.
           terminarSessao(null);
+          void enviar(usado, 'DELETE', '/sessao').catch(() => undefined);
         },
       },
-    [sessao, pedir, terminarSessao],
+    [sessao, enviar, terminarSessao],
   );
+
+  const expirou = useJaPassou(sessao?.expiraEm, sessao?.desde);
+  useEffect(() => {
+    if (expirou) terminarSessao(MENSAGENS_ERRO.SESSAO_INVALIDA);
+  }, [expirou, terminarSessao]);
 
   useEffect(() => {
     void verificarSaude(false);
@@ -163,7 +180,7 @@ export function Ligado({
             <ContextoPedir value={pedir as Pedir}>
               {sessao && contextoSessao ? (
                 <ContextoSessao value={contextoSessao}>
-                  <Area key={sessao.numero} />
+                  <Area />
                 </ContextoSessao>
               ) : (
                 <Acesso
@@ -174,7 +191,7 @@ export function Ligado({
                   entrou={(aberta) => {
                     testemunho.current = aberta.testemunho;
                     setRecado(null);
-                    setSessao((anterior) => ({ utilizador: aberta.utilizador, numero: (anterior?.numero ?? 0) + 1 }));
+                    setSessao({ ...aberta, desde: Date.now() });
                   }}
                 />
               )}
@@ -199,7 +216,8 @@ function EcraBloqueio({
   mudarServidor: () => void;
 }) {
   const caixa = useRef<HTMLElement>(null);
-  useEffect(() => caixa.current?.focus(), [bloqueio.tipo]);
+  const qual = bloqueio.tipo === 'ligacao' ? bloqueio.codigo : bloqueio.tipo;
+  useEffect(() => caixa.current?.focus(), [qual]);
   const perigo = bloqueio.tipo === 'ligacao' && bloqueio.codigo === 'CERTIFICADO_INESPERADO';
   const titulo = perigo
     ? 'Perigo: certificado do servidor inesperado'

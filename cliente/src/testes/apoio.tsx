@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { Aplicacao } from '../Aplicacao';
-import { ADMIN, LICENCA_VALIDA, modulos, resposta, Simulador } from './simulador';
+import { ADMIN, daqui, LICENCA_VALIDA, modulos, resposta, Simulador } from './simulador';
 import type { components } from '../api/esquema';
 
 export const abrir = (simulador: Simulador) => {
@@ -13,7 +13,7 @@ export const abrir = (simulador: Simulador) => {
 export function comSessao(simulador: Simulador, quem: components['schemas']['UtilizadorAutenticado'] = ADMIN) {
   let numero = 0;
   simulador.rotas['POST /sessao'] = () =>
-    resposta(201, { testemunho: `testemunho-${++numero}`, expiraEm: '2027-01-01T20:00:00Z', utilizador: quem });
+    resposta(201, { testemunho: `testemunho-${++numero}`, expiraEm: daqui(12), utilizador: quem });
   simulador.rotas['GET /sessao'] = () => resposta(200, quem);
   simulador.rotas['DELETE /sessao'] = () => resposta(204);
   simulador.rotas['GET /modulos'] ??= () => resposta(200, modulos());

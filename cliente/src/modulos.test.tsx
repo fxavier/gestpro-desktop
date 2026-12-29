@@ -74,7 +74,8 @@ it('a lista de módulos mostra os quatro estados e permite ligar e desligar', as
   const linha = async (nome: string) => (await screen.findByRole('rowheader', { name: nome })).parentElement;
   expect(await linha('Faturação')).toHaveTextContent('Activo');
   expect(await linha('Caixa')).toHaveTextContent('Desligado');
-  expect(await linha('Recursos Humanos')).toHaveTextContent('Leitura');
+  expect(await linha('Recursos Humanos')).toHaveTextContent('Módulo em Leitura');
+  expect(await linha('Vendas e POS')).toHaveTextContent('Caixa, Faturação, Inventário');
   expect(await linha('Tickets')).toHaveTextContent('Indisponível');
 
   await utilizador.click(screen.getByRole('button', { name: 'Desligar Faturação' }));

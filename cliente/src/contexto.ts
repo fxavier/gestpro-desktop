@@ -15,7 +15,7 @@ export function usePedir() {
 
 export interface Sessao {
   utilizador: Esquemas['UtilizadorAutenticado'];
-  sair: () => Promise<void>;
+  sair: () => void;
 }
 
 export const ContextoSessao = createContext<Sessao | null>(null);

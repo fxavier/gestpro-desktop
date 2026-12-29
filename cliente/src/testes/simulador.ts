@@ -4,9 +4,27 @@ import type { Ligacao, LigacaoNativa, Pedido, Resposta } from '../ligacao/contra
 /** Uma rota do OpenAPI: um caminho errado nos testes não compila. */
 export type Rota = `${Pedido['metodo']} ${keyof paths}`;
 
-type Tratar = (pedido: Pedido, parametro: string) => Resposta;
+type Json<R> = R extends { content: { 'application/json': infer Corpo } } ? Corpo : null;
 
-export const resposta = (estado: number, corpo: unknown = null): Resposta => ({ estado, corpo });
+/** Os corpos que o OpenAPI dá a uma rota quando corre bem (e o 503 de /saude), ou um Erro. */
+type CorpoDe<R> = R extends `${infer M} ${infer P}`
+  ? P extends keyof paths
+    ? paths[P][Lowercase<M> & keyof paths[P]] extends { responses: infer Respostas }
+      ? Json<Respostas[Extract<keyof Respostas, 200 | 201 | 204 | 503>]> | components['schemas']['Erro']
+      : never
+    : never
+  : never;
+
+type Tratar<R> = (pedido: Pedido, parametro: string) => RespostaCom<CorpoDe<R>> | Promise<Resposta>;
+
+interface RespostaCom<Corpo> extends Resposta {
+  corpo: Corpo;
+}
+
+// NoInfer: o corpo é verificado contra a rota, em vez de ser ele a dizer o tipo.
+export function resposta<Corpo>(estado: number, corpo?: NoInfer<Corpo>): RespostaCom<Corpo> {
+  return { estado, corpo: (corpo ?? null) as Corpo };
+}
 
 /** O servidor simulado, visto pela interface através de uma LigacaoNativa. */
 export class Simulador implements LigacaoNativa {
@@ -15,7 +33,7 @@ export class Simulador implements LigacaoNativa {
   falha: string | null = null;
   falhaAoDefinir: string | null = null;
   pedidos: Pedido[] = [];
-  rotas: Partial<Record<Rota, Tratar>> = {
+  rotas: { [R in Rota]?: Tratar<R> } = {
     'GET /saude': () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' }),
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
   };
@@ -33,7 +51,7 @@ export class Simulador implements LigacaoNativa {
   async pedir(pedido: Pedido): Promise<Resposta> {
     this.pedidos.push(structuredClone(pedido));
     if (this.falha) throw { codigo: this.falha };
-    for (const [rota, tratar] of Object.entries(this.rotas)) {
+    for (const [rota, tratar] of Object.entries(this.rotas) as [Rota, Tratar<Rota>][]) {
       const [metodo, caminho = ''] = rota.split(' ');
       const padrao = new RegExp(`^${caminho.replace(/\{\w+\}/, '([^/]+)')}$`);
       const encontrado = padrao.exec(pedido.caminho);
@@ -45,8 +63,8 @@ export class Simulador implements LigacaoNativa {
 
 type Esquemas = components['schemas'];
 
-export const recusa = (codigo: Esquemas['CodigoErro'], estado = 400, campos?: Record<string, string>): Resposta =>
-  resposta(estado, { type: 'about:blank', title: codigo, status: estado, codigo, campos } satisfies Esquemas['Erro']);
+export const recusa = (codigo: Esquemas['CodigoErro'], estado = 400, campos?: Record<string, string>) =>
+  resposta<Esquemas['Erro']>(estado, { type: 'about:blank', title: codigo, status: estado, codigo, campos });
 
 export const ADMIN: Esquemas['UtilizadorAutenticado'] = {
   id: '11111111-1111-1111-1111-111111111111',
@@ -88,6 +106,13 @@ const CATALOGO: Record<Esquemas['CodigoModulo'], string> = {
   ANALYTICS: 'Analytics',
 };
 
+const DEPENDENCIAS: Partial<Record<Esquemas['CodigoModulo'], Esquemas['CodigoModulo'][]>> = {
+  ATIVOS: ['INVENTARIO'],
+  VENDAS_POS: ['CAIXA', 'FATURACAO', 'INVENTARIO'],
+  COMPRAS: ['INVENTARIO'],
+  PRODUCAO: ['INVENTARIO'],
+};
+
 /** Os 15 módulos; o que não for indicado está Indisponível, e o Núcleo está sempre Activo. */
 export function modulos(
   estados: Partial<Record<Esquemas['CodigoModulo'], Esquemas['Modulo']['estado']>> = {},
@@ -99,7 +124,7 @@ export function modulos(
       nome: CATALOGO[codigo],
       estado,
       licenciado: estado === 'ACTIVO' || estado === 'DESLIGADO',
-      dependeDe: codigo === 'NUCLEO' ? [] : ['NUCLEO'],
+      dependeDe: codigo === 'NUCLEO' ? [] : (DEPENDENCIAS[codigo] ?? ['NUCLEO']),
     };
   });
 }
@@ -115,3 +140,17 @@ export const LICENCA_VALIDA: Esquemas['Licenca'] = {
   diasRestantes: 198,
   limites: { utilizadores: 5, postos: 3, armazens: null },
 };
+
+/** Uma resposta que o teste entrega quando quiser. */
+export function adiada() {
+  let entregar!: (valor: Resposta) => void;
+  let falhar!: (erro: unknown) => void;
+  const promessa = new Promise<Resposta>((sim, nao) => {
+    entregar = sim;
+    falhar = nao;
+  });
+  return { promessa, entregar, falhar };
+}
+
+/** Daqui a tantas horas, na forma do contrato. */
+export const daqui = (horas: number) => new Date(Date.now() + horas * 3_600_000).toISOString();

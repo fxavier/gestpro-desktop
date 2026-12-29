@@ -60,11 +60,17 @@ function Situacao() {
         ))}
       </dl>
       <h2 id={titulo}>Módulos incluídos</h2>
-      <ul aria-labelledby={titulo}>
-        {modulos.data
-          ?.filter((modulo) => modulo.licenciado)
-          .map((modulo) => <li key={modulo.codigo}>{modulo.nome}</li>)}
-      </ul>
+      {!modulos.data ? (
+        <Espera erro={modulos.error} repetir={modulos.refetch} />
+      ) : (
+        <ul aria-labelledby={titulo}>
+          {modulos.data
+            .filter((modulo) => modulo.licenciado)
+            .map((modulo) => (
+              <li key={modulo.codigo}>{modulo.nome}</li>
+            ))}
+        </ul>
+      )}
     </>
   );
 }
@@ -134,12 +140,15 @@ function PedidoDeLicenca() {
           <textarea aria-label="Dados do pedido de licença" readOnly rows={4} value={texto} />
           <button
             type="button"
-            onClick={() =>
-              navigator.clipboard.writeText(texto).then(
-                () => setCopia('Copiado.'),
-                () => setCopia('Não foi possível copiar. Seleccione o texto e copie-o.'),
-              )
-            }
+            onClick={async () => {
+              try {
+                // Sem contexto seguro, navigator.clipboard não existe e isto também falha.
+                await navigator.clipboard.writeText(texto);
+                setCopia('Copiado.');
+              } catch {
+                setCopia('Não foi possível copiar. Seleccione o texto e copie-o.');
+              }
+            }}
           >
             Copiar
           </button>
