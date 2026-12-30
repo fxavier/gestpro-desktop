@@ -6,13 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.Empresas;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @TestPropertySource(properties = "teste.contexto=empresa") // a empresa é uma só: quem a preenche não partilha a base
-class EmpresaTest extends CenarioDeCadastros {
+class EmpresaTest extends CenarioDaApi {
     @Autowired Empresas empresas;
 
     static Map<String, Object> empresa() {

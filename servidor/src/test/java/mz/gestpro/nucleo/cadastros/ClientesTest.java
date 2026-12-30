@@ -8,13 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.Clientes;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
-class ClientesTest extends CenarioDeCadastros {
+class ClientesTest extends CenarioDaApi {
     @Autowired Clientes clientes;
     @Autowired DSLContext bd;
 
@@ -39,6 +40,12 @@ class ClientesTest extends CenarioDeCadastros {
         assertThat(criado.texto("telefone")).isEqualTo("84 000");
         assertThat(criado.corpo().get("activo").asBoolean()).isTrue();
         assertThat(pedir("GET", "/clientes/" + criado.texto("id"), admin, null).corpo()).isEqualTo(criado.corpo());
+    }
+
+    @Test
+    void osTiposDoJsonSaoOsDoContrato() {
+        for (var errado : List.of(com(cliente(), "nome", 123), com(cliente(), "nome", true), com(cliente(), "nuit", 400000011), com(cliente(), "diasPagamento", "30"), com(cliente(), "diasPagamento", 30.5)))
+            assertThat(pedir("POST", "/clientes", admin, errado).codigo()).as("%s", errado).isEqualTo(PEDIDO_INVALIDO);
     }
 
     @Test

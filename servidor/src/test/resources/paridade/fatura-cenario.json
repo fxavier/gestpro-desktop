@@ -257,6 +257,24 @@
    }
   },
   {
+   "nome": "motivo só com espaço não separável",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Sem motivo",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "  ﻿"
+     }
+    ]
+   }
+  },
+  {
    "nome": "moeda estrangeira",
    "fatura": {
     "cliente": "A",
@@ -545,6 +563,39 @@
       "desconto": 0,
       "taxaIva": 0,
       "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "o que se apara no motivo e o IVA sobre a base arredondada",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-18T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "colado do Word",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": " ﻿Artigo 9 　"
+     },
+     {
+      "descricao": "separador de unidades",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "\u001fArtigo 9"
+     },
+     {
+      "descricao": "cêntimo",
+      "quantidade": 0.34,
+      "precoUnitario": 0.1,
+      "desconto": 0,
+      "taxaIva": 0.16
      }
     ]
    }

@@ -41,7 +41,7 @@ class LancamentosParidadeTest {
             bancada = JsonMapper.shared().readTree(new String(ficheiro.readAllBytes(), StandardCharsets.UTF_8));
         }
         var esperados = bancada.get("passos").valueStream().filter(p -> p.has("lancamento")).map(p -> p.get("lancamento")).toList();
-        assertThat(esperados).hasSize(12);
+        assertThat(esperados).hasSize(13);
         assertThat(bancada.get("balancetes")).hasSize(3);
 
         try (var api = new ApiDeTeste(dados, porto, ficheiros)) {

@@ -427,7 +427,8 @@ export interface paths {
          *     O `id` é escolhido pelo Posto. Repetir o pedido com o mesmo `id`, por exemplo depois de uma falha de rede, devolve a factura já emitida em vez de emitir outra. Com o mesmo `id` e outros dados, recusa com FATURA_JA_EMITIDA.
          *     Recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, TAXA_IVA_SEM_VIGENCIA, MOTIVO_ISENCAO_EM_FALTA,
          *     DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, SERIE_NAO_ENCONTRADA, DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE,
-         *     VALOR_DEMASIADO_GRANDE se o total do documento chegar a 10 000 000 000 000. O carácter nulo num texto dá PEDIDO_INVALIDO.
+         *     VALOR_DEMASIADO_GRANDE se o total do documento chegar a 10 000 000 000 000. O carácter nulo num texto e uma data fora dos anos 2000 a 2100 dão PEDIDO_INVALIDO.
+         *     Uma repetição também pode ser recusada antes de se procurar o `id` (sessão, permissão, Leitura, RELOGIO_RECUADO): isso não diz se a primeira ficou emitida. Confirma-se com GET /faturas/{id}.
          */
         post: operations["emitirFatura"];
         delete?: never;
@@ -443,7 +444,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Recalcula a cadeia de hashes de todas as séries. */
+        /** @description Recalcula a cadeia de hashes de todas as séries e confere cada fatura com o seu lançamento. */
         get: operations["verificarFaturas"];
         put?: never;
         post?: never;
@@ -480,7 +481,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
+        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
         get: operations["descarregarFatura"];
         put?: never;
         post?: never;
@@ -508,7 +509,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -783,11 +784,11 @@ export interface components {
         };
         Integridade: {
             verificadas: number;
-            /** @description Vazio se está tudo intacto */
+            /** @description Vazio se bate certo tudo o que o hash cobre. O que fica de fora está em servidor.md */
             falhas: {
                 numero: string;
                 /** @enum {string} */
-                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "TOTAIS_NAO_BATEM";
+                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "TOTAIS_NAO_BATEM" | "LANCAMENTO_NAO_BATE" | "FATURA_EM_FALTA";
             }[];
         };
     };
@@ -1321,7 +1322,7 @@ export interface operations {
     listarClientes: {
         parameters: {
             query?: {
-                /** @description Parte do nome ou do código, ou o NUIT */
+                /** @description Parte do nome ou do código, ou o NUIT completo */
                 pesquisa?: string;
                 pagina?: number;
             };

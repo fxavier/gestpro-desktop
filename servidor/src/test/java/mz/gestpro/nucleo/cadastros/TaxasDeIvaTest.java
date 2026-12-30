@@ -7,14 +7,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Set;
-import mz.gestpro.nucleo.TaxasDeIva;
+import mz.gestpro.CenarioDaApi; import mz.gestpro.nucleo.TaxasDeIva;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @TestPropertySource(properties = "teste.contexto=taxas") // muda as taxas em vigor
-class TaxasDeIvaTest extends CenarioDeCadastros {
+class TaxasDeIvaTest extends CenarioDaApi {
     @Autowired TaxasDeIva taxas;
     @Autowired DSLContext bd;
 

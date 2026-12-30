@@ -74,13 +74,15 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Empresas` | Quem emite: nome e NUIT do titular da Licença, resto da tabela `empresa` |
 | `Clientes`, `Produtos`, `TaxasDeIva` | Verificar o que uma fatura refere |
 | `Series` | Numerar sem falhas |
-| `Lancamentos` | Gravar um lançamento equilibrado |
+| `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
 
 **Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, série, diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
 
 **Uma fatura não sofre `UPDATE`**, nem durante a emissão: o id nasce no Posto, o lançamento grava-se antes dela e o PDF tem tabela própria.
 
-**PDF de uma fatura:** gera-se em memória, insere-se a linha em `fatura_pdf` com `ON CONFLICT DO NOTHING`, e só quem a inseriu grava o ficheiro, antes do `COMMIT`. Quem não inseriu lê o que ficou. De outro modo, dois pedidos simultâneos deixavam o SHA-256 de um com o ficheiro do outro, sem conserto possível.
+**PDF de uma fatura:** confere-se o hash da fatura e gera-se em memória, fora de qualquer transacção para não prender uma ligação; depois insere-se a linha em `fatura_pdf` com `ON CONFLICT DO NOTHING`, e só quem a inseriu grava o ficheiro, antes do `COMMIT`. Quem não inseriu lê o que ficou. De outro modo, dois pedidos simultâneos deixavam o SHA-256 de um com o ficheiro do outro, sem conserto possível.
+
+**O que a verificação de integridade não apanha**, se alguém desligar os triggers: na fatura, `data_vencimento`, `observacoes`, cliente, nome e morada do cliente, nome, morada, contacto e regime do emitente, `emitida_por` e `emitida_em`; na linha, `produto` e `conta_vendas`; no lançamento, tudo menos a ligação à fatura, o total e o equilíbrio; em `fatura_pdf`, trocar o SHA-256 e o ficheiro ao mesmo tempo. O hash do gespro também não cobre estes campos, e não se muda sem perder a paridade. Cobri-los exige um segundo hash, por decidir.
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.

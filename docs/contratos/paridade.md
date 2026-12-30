@@ -9,10 +9,12 @@ Cada uma tem o seu teste.
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
 | Período fechado | `PERIODO_FECHADO` | Ainda não há fecho. O teste salta este passo, senão a fatura saía e mudava os números seguintes |
-| Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda: é sempre MZN. O teste salta este passo |
+| Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda, é sempre MZN: mandá-la dá `PEDIDO_INVALIDO` |
 | Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
 | Taxa que não existe | `VALIDACAO` | `TAXA_IVA_SEM_VIGENCIA` |
 | Vencimento antes da emissão | `VALIDACAO` | `VENCIMENTO_ANTERIOR_A_EMISSAO` |
+| Campos das recusas `VALIDACAO` | Nomes do formulário do gespro | Outro código, sem campo |
+| Estado da fatura; tipo e estado do lançamento | `EMITIDA`; `AUTOMATICO`, `LANCADO` | Não se gravam: nesta fase só há um valor possível |
 | Datas no PDF | Dia em UTC, o fuso do servidor de produção | Dia em Maputo |
 | Emoji e caracteres de controlo no PDF | Conforme o tipo de letra | «?». O hash e os dados não mudam |
 | Total pago no PDF | «0,00» | Não aparece: não há pagamentos nesta fase |
