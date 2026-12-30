@@ -10,6 +10,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `Ficheiros` | arranque | licenciamento, identidade |
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
+| `TitularDaInstalacao` | licenciamento | núcleo |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
 Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
@@ -18,7 +19,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -63,3 +64,25 @@ O `id` da Instalação não se guarda em lado nenhum: calcula-se da chave públi
 ## Ficheiro da licença
 
 O ficheiro grava-se dentro da transacção que regista a Revisão, e os dois podem divergir se o `COMMIT` falhar. Por isso, ao verificar o ficheiro guardado, uma Revisão válida que não esteja na base é acrescentada (`ON CONFLICT DO NOTHING`: a tabela recusa `UPDATE`).
+
+## Núcleo e módulos vendidos
+
+O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações ficam em `nucleo.cadastros`, `nucleo.series` e `nucleo.contabilidade`. Cada módulo tem os seus controladores, que recebem o utilizador do atributo `UtilizadorAutenticado.ATRIBUTO`.
+
+| Interface | Para quê |
+| --- | --- |
+| `Empresas` | Quem emite: nome e NUIT do titular da Licença, resto da tabela `empresa` |
+| `Clientes`, `Produtos`, `TaxasDeIva` | Verificar o que uma fatura refere |
+| `Series` | Numerar sem falhas |
+| `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
+| `Maputo` | O dia civil dos documentos |
+
+**Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, série, diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
+
+**Uma fatura não sofre `UPDATE`**, nem durante a emissão: o id nasce no Posto, o lançamento grava-se antes dela e o PDF tem tabela própria.
+
+**PDF de uma fatura:** confere-se o hash da fatura e gera-se em memória, fora de qualquer transacção para não prender uma ligação; depois insere-se a linha em `fatura_pdf` com `ON CONFLICT DO NOTHING`, e só quem a inseriu grava o ficheiro, antes do `COMMIT`. Quem não inseriu lê o que ficou. De outro modo, dois pedidos simultâneos deixavam o SHA-256 de um com o ficheiro do outro, sem conserto possível.
+
+**O que a verificação de integridade não apanha**, se alguém desligar os triggers: na fatura, `data_vencimento`, `observacoes`, cliente, nome e morada do cliente, nome, morada, contacto e regime do emitente, `emitida_por` e `emitida_em`; na linha, `produto` e `conta_vendas`; no lançamento, tudo menos a ligação à fatura, o total e o equilíbrio; em `fatura_pdf`, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque o hash não tem chave: alterar uma fatura e recalcular o hash dela e das seguintes, ou apagar a última fatura com o seu lançamento e recuar a série. O hash do gespro também não cobre estes campos, e não se muda sem perder a paridade. Cobri-los exige um segundo hash, por decidir.
+
+**Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.

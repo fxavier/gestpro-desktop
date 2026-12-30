@@ -31,7 +31,7 @@ import org.yaml.snakeyaml.Yaml;
 /** Nenhum endpoint escapa ao ponto único, e cada um declara exactamente o que o contrato diz. */
 @TesteDoServidor
 class OperacoesDoContratoTest {
-    record Declarada(String classe, String permissao, boolean publica, boolean transaccaoPropria) {}
+    record Declarada(String modulo, String classe, String permissao, boolean publica, boolean transaccaoPropria) {}
 
     @Autowired RequestMappingHandlerMapping rotas;
     @Autowired List<HandlerMapping> mapeamentos;
@@ -88,11 +88,9 @@ class OperacoesDoContratoTest {
         rotas.getHandlerMethods().forEach((rota, metodo) -> {
             var o = metodo.getMethodAnnotation(Operacao.class);
             if (o == null || metodo.getBeanType() == OperacaoDesconhecida.class) return;
-            // O contrato da fase 0 só tem operações do Núcleo; o primeiro módulo vendido traz um x-modulo.
-            assertThat(o.modulo()).isEqualTo(Modulo.NUCLEO);
             for (var caminho : rota.getPatternValues())
                 for (var verbo : rota.getMethodsCondition().getMethods())
-                    obtidas.put(verbo + " " + caminho, new Declarada(o.classe().name(), o.permissao(), o.publica(), o.transaccaoPropria()));
+                    obtidas.put(verbo + " " + caminho, new Declarada(o.modulo().name(), o.classe().name(), o.permissao(), o.publica(), o.transaccaoPropria()));
         });
         assertThat(obtidas).isEqualTo(doContrato());
     }
@@ -104,7 +102,7 @@ class OperacoesDoContratoTest {
         ((Map<String, Map<String, Object>>) yaml.get("paths")).forEach((caminho, verbos) -> verbos.forEach((verbo, valor) -> {
             if (!new TreeSet<>(List.of("get", "post", "put", "delete")).contains(verbo)) return;
             var o = (Map<String, Object>) valor;
-            esperadas.put(verbo.toUpperCase() + " /api/v1" + caminho, new Declarada((String) o.get("x-classe"),
+            esperadas.put(verbo.toUpperCase() + " /api/v1" + caminho, new Declarada((String) o.getOrDefault("x-modulo", Modulo.NUCLEO.name()), (String) o.get("x-classe"),
                 (String) o.getOrDefault("x-permissao", ""), List.of().equals(o.get("security")), "propria".equals(o.get("x-transaccao"))));
         }));
         return esperadas;

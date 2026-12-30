@@ -33,7 +33,23 @@ public enum CodigoErro {
     OUTRA_INSTALACAO(422, "O ficheiro pertence a outra Instalação."),
     REVISAO_INFERIOR(409, "Já foi aplicada uma Revisão mais recente."),
     REVISAO_EM_CONFLITO(409, "Já foi aplicada outra Licença com a mesma Revisão."),
-    DESBLOQUEIO_JA_USADO(409, "Este ficheiro de desbloqueio já foi usado.");
+    DESBLOQUEIO_JA_USADO(409, "Este ficheiro de desbloqueio já foi usado."),
+    EMPRESA_POR_PREENCHER(409, "Faltam os dados da empresa. O administrador tem de os preencher antes de emitir."),
+    NUIT_EM_USO(409, "Já existe um cliente com esse NUIT."),
+    SKU_EM_USO(409, "Já existe um produto com esse código."),
+    CLIENTE_NAO_ATIVO(409, "O cliente está desactivado e não pode receber facturas a crédito."),
+    TAXA_IVA_SEM_VIGENCIA(422, "A taxa de IVA não está em vigor nessa data."),
+    MOTIVO_ISENCAO_EM_FALTA(422, "Uma linha com IVA a 0% tem de indicar o motivo de isenção ou de não sujeição."),
+    DESCONTO_EXCEDE_A_LINHA(422, "O desconto não pode exceder o valor da linha."),
+    VENCIMENTO_ANTERIOR_A_EMISSAO(422, "A data de vencimento não pode ser anterior à de emissão."),
+    SERIE_NAO_ENCONTRADA(409, "Não há série de documentos para o ano dessa data."),
+    DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE(409, "A data é anterior à do último documento da série."),
+    PDF_POR_GERAR(503, "O documento foi emitido, mas o PDF ainda não pôde ser gerado. Tente de novo."),
+    VALOR_DEMASIADO_GRANDE(422, "O valor é demasiado grande."),
+    FATURA_JA_EMITIDA(409, "Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo."),
+    PDF_ALTERADO(409, "O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança."),
+    FATURA_ALTERADA(409, "A fatura foi alterada na base de dados depois de emitida. Reponha-a a partir de uma cópia de segurança."),
+    SERIE_INCOMPLETA(409, "A série de facturas foi alterada na base de dados. Reponha-a a partir de uma cópia de segurança.");
 
     private final int estadoHttp;
     private final String mensagem;

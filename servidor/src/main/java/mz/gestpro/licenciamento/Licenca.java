@@ -9,7 +9,7 @@ import mz.gestpro.contratos.Modulo;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
 
 /** Uma licença já verificada para esta Instalação. A edição e o tipo ficam de fora: nenhuma decisão os usa. */
-record Licenca(String jws, UUID id, int revisao, String cliente, Set<Modulo> modulos, Limites limites, Instant emitidaEm, Instant validaAte) {
+record Licenca(String jws, UUID id, int revisao, String cliente, String nuit, Set<Modulo> modulos, Limites limites, Instant emitidaEm, Instant validaAte) {
     static final Duration TOLERANCIA = Duration.ofHours(15 * 24);
 
     Instant toleranciaAte() {

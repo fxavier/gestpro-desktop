@@ -4,8 +4,8 @@
 // Corre com: xvfb-run -a node e2e/janela.mjs   (SO_API=1 prova só o servidor, em qualquer sistema)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -60,11 +60,13 @@ function pedir(metodo, caminho, { testemunho, corpo } = {}) {
         },
       },
       (resposta) => {
-        let recebido = '';
-        resposta.setEncoding('utf8').on('data', (parte) => (recebido += parte));
-        resposta.on('end', () =>
-          resolver({ estado: resposta.statusCode, corpo: recebido ? JSON.parse(recebido) : null }),
-        );
+        const partes = [];
+        resposta.on('data', (parte) => partes.push(parte));
+        resposta.on('end', () => {
+          const recebido = Buffer.concat(partes);
+          const pdf = resposta.headers['content-type'] === 'application/pdf';
+          resolver({ estado: resposta.statusCode, corpo: pdf ? recebido : recebido.length ? JSON.parse(recebido) : null });
+        });
       },
     );
     pedido.on('socket', (ligacao) =>
@@ -91,6 +93,13 @@ async function sessaoDirecta() {
 async function confirmar(testemunho, metodo, caminho, codigo) {
   const { estado, corpo } = await pedir(metodo, caminho, { testemunho });
   assert.equal(estado < 300 ? null : corpo?.codigo, codigo, `${metodo} ${caminho}`);
+}
+
+/** Um pedido que tem de ser aceite. Devolve o corpo. */
+async function aceite(testemunho, metodo, caminho, corpo) {
+  const resposta = await pedir(metodo, caminho, { testemunho, corpo });
+  assert.ok(resposta.estado < 300, `${metodo} ${caminho}: ${JSON.stringify(resposta.corpo)}`);
+  return resposta.corpo;
 }
 
 const adiantar = (segundos) => writeFileSync(path.join(pasta, 'adianto'), String(segundos));
@@ -137,6 +146,15 @@ const elemento = (xpath) =>
 const clicar = async (xpath) => janela('POST', `/element/${await elemento(xpath)}/click`, {});
 const botao = (nome) => clicar(`//button[normalize-space()="${nome}" and not(@disabled)]`);
 const ligacao = (nome) => clicar(`//nav//a[normalize-space()="${nome}"]`);
+
+const ABERTO = path.join(pasta, 'aberto.pdf');
+/** Faz as vezes do programa de PDF do sistema: guarda o ficheiro que lhe mandam abrir. */
+function programaDePdf() {
+  const bin = path.join(pasta, 'bin');
+  mkdirSync(bin);
+  writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\ncp "$1" "${ABERTO}.parte" && mv "${ABERTO}.parte" "${ABERTO}"\n`, { mode: 0o755 });
+  return `${bin}:${process.env.PATH}`;
+}
 
 async function preencher(campos) {
   for (const [rotulo, valor] of Object.entries(campos)) {
@@ -225,7 +243,7 @@ try {
   } else {
     driver = spawn('WebKitWebDriver', ['--port=4444', '--host=127.0.0.1'], {
       stdio: 'inherit',
-      env: { ...process.env, TAURI_WEBVIEW_AUTOMATION: 'true', XDG_CONFIG_HOME: pasta, XDG_DATA_HOME: pasta },
+      env: { ...process.env, PATH: programaDePdf(), TAURI_WEBVIEW_AUTOMATION: 'true', XDG_CONFIG_HOME: pasta, XDG_DATA_HOME: pasta },
     });
     await abrirJanela();
     await ver('Ligar ao servidor');
@@ -307,6 +325,70 @@ try {
   assert.equal(servidor.processo.exitCode, null);
   passo('Critérios 3 e 6: quatro licenças, quatro conjuntos de módulos, o mesmo processo; a API recusa o resto');
 
+  // Uma factura a crédito, do cadastro ao PDF. Na janela, tudo pelos ecrãs.
+  const NUIT = '400000011';
+  if (soApi) {
+    await aceite(directa, 'PUT', '/empresa', { endereco: 'Av. 24 de Julho, 100', cidade: 'Maputo', provincia: 'Maputo', regimeIva: 'NORMAL' });
+    await aceite(directa, 'POST', '/clientes', { nome: 'Mercearia da Prova', tipo: 'JURIDICA', nuit: NUIT, diasPagamento: 30 });
+    await aceite(directa, 'POST', '/produtos', { sku: 'CIM-50', nome: 'Cimento 50 kg', unidadeMedida: 'un', precoVenda: '485.50', taxaIva: '0.16' });
+  } else {
+    await ligacao('Empresa');
+    await preencher({ Endereço: 'Av. 24 de Julho, 100', Cidade: 'Maputo', Província: 'Maputo' });
+    await botao('Gravar');
+    await ate('empresa gravada', async () => (await aceite(directa, 'GET', '/empresa')).cidade === 'Maputo');
+    await ligacao('Clientes');
+    await preencher({ Nome: 'Mercearia da Prova', NUIT });
+    await botao('Criar cliente');
+    await ver('Mercearia da Prova');
+    await ligacao('Produtos');
+    await preencher({ 'Código (SKU)': 'CIM-50', Nome: 'Cimento 50 kg', 'Preço de venda (MT)': '485,50' });
+    await botao('Criar produto');
+    await ver('CIM-50');
+  }
+  const cliente = await ate('cliente', async () => (await aceite(directa, 'GET', `/clientes?pesquisa=${NUIT}`)).itens[0]);
+  const produto = await ate('produto', async () => (await aceite(directa, 'GET', '/produtos?pesquisa=CIM-50')).itens[0]);
+  const linha = { descricao: 'Cimento 50 kg', quantidade: '10', precoUnitario: '485.50', taxaIva: '0.16', produto: produto.id };
+  const nova = (linhas) => {
+    const agora = new Date();
+    return { id: randomUUID(), cliente: cliente.id, dataEmissao: agora, dataVencimento: new Date(agora.getTime() + 30 * DIA * 1000), linhas };
+  };
+  if (soApi) {
+    await aceite(directa, 'POST', '/faturas', nova([linha]));
+  } else {
+    await ligacao('Facturas');
+    await clicar('//main//*[self::a or self::button][normalize-space()="Nova factura"]');
+    await preencher({ 'Pesquisar cliente': 'Mercearia' });
+    await clicar('//button[@aria-label="Escolher Mercearia da Prova"]');
+    await preencher({ 'Pesquisar produto': 'CIM' });
+    await clicar('//button[@aria-label="Escolher Cimento 50 kg"]');
+    await preencher({ Quantidade: '10' });
+    await botao('Emitir factura');
+    await ver('total estimado de 5631,80 MT');
+    await botao('Confirmar e emitir');
+    await ver('/000001 emitida.');
+  }
+  const [primeira] = (await aceite(directa, 'GET', '/faturas')).itens;
+  assert.match(primeira.numero, /^FAT\/\d{4}\/000001$/);
+  assert.equal(primeira.total, '5631.80');
+  const isenta = { descricao: 'Livro escolar', quantidade: '3', precoUnitario: '250', taxaIva: '0', motivoIsencao: 'Isento nos termos do Código do IVA' };
+  const segunda = await aceite(directa, 'POST', '/faturas', nova([linha, isenta]));
+  assert.equal(segunda.numero, primeira.numero.replace('000001', '000002'));
+  assert.deepEqual([segunda.subtotal, segunda.ivaTotal, segunda.total], ['5605.00', '776.80', '6381.80']);
+  const lancamento = await aceite(directa, 'GET', `/contabilidade/lancamentos/${segunda.lancamento}`);
+  assert.deepEqual(
+    lancamento.partidas.map((p) => `${p.conta} ${p.lado} ${p.valor}`),
+    ['411 DEBITO 6381.80', '711 CREDITO 5605.00', '44331 CREDITO 776.80'],
+  );
+  assert.deepEqual(await aceite(directa, 'GET', '/faturas/integridade'), { verificadas: 2, falhas: [] });
+  if (!soApi) {
+    await botao('Abrir PDF');
+    await ate('o PDF aberto', async () => existsSync(ABERTO));
+  }
+  const pdf = await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`);
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  if (!soApi) assert.ok(readFileSync(ABERTO).equals(pdf), 'O PDF aberto não é o do servidor');
+  passo('Factura a crédito: cadastro, emissão, numeração, lançamento, hash e PDF');
+
   const recusas = {
     alterada: ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
     'sem-assinatura': ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
@@ -355,6 +437,9 @@ try {
   await confirmar(directa, 'POST', '/utilizadores', 'INSTALACAO_EM_LEITURA');
   await confirmar(directa, 'GET', '/teste/RH', null);
   await confirmar(directa, 'GET', '/utilizadores', null);
+  assert.equal((await pedir('POST', '/faturas', { testemunho: directa, corpo: nova([linha]) })).corpo.codigo, 'INSTALACAO_EM_LEITURA');
+  assert.ok((await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`)).equals(pdf));
+  await confirmar(directa, 'GET', `/faturas/${segunda.id}/pdf`, null);
   if (!soApi) await ver('A Licença terminou e a Tolerância passou.');
   adiantar(10 * DIA);
   await situacao('LEITURA', undefined);

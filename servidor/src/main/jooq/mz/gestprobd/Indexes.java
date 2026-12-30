@@ -5,6 +5,9 @@ package mz.gestprobd;
 
 
 import mz.gestprobd.tables.FalhaEntrada;
+import mz.gestprobd.tables.Fatura;
+import mz.gestprobd.tables.Lancamento;
+import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Sessao;
 
@@ -25,6 +28,10 @@ public class Indexes {
     // -------------------------------------------------------------------------
 
     public static final Index FALHA_ENTRADA_ULTIMA_EM = Internal.createIndex(DSL.name("falha_entrada_ultima_em"), FalhaEntrada.FALHA_ENTRADA, new OrderField[] { FalhaEntrada.FALHA_ENTRADA.ULTIMA_EM }, false);
+    public static final Index FATURA_CLIENTE = Internal.createIndex(DSL.name("fatura_cliente"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.CLIENTE }, false);
+    public static final Index FATURA_DATA = Internal.createIndex(DSL.name("fatura_data"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.DATA_EMISSAO.desc(), Fatura.FATURA.ID }, false);
+    public static final Index LANCAMENTO_DATA = Internal.createIndex(DSL.name("lancamento_data"), Lancamento.LANCAMENTO, new OrderField[] { Lancamento.LANCAMENTO.DATA }, false);
+    public static final Index PARTIDA_CONTA = Internal.createIndex(DSL.name("partida_conta"), Partida.PARTIDA, new OrderField[] { Partida.PARTIDA.CONTA }, false);
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);
     public static final Index SESSAO_UTILIZADOR = Internal.createIndex(DSL.name("sessao_utilizador"), Sessao.SESSAO, new OrderField[] { Sessao.SESSAO.UTILIZADOR }, false);
 }

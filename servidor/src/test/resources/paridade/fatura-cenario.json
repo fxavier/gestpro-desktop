@@ -1,0 +1,676 @@
+{
+ "empresa": {
+  "nome": "Construções Índico, Lda",
+  "nuit": "400123456",
+  "endereco": "Av. 24 de Julho, 100",
+  "cidade": "Maputo",
+  "provincia": "Maputo",
+  "telefone": "840000000",
+  "email": "geral@indico.example",
+  "regimeIva": "NORMAL"
+ },
+ "clientes": {
+  "A": {
+   "nome": "José & Filhos «Obras»",
+   "tipo": "JURIDICA",
+   "nuit": "400000011",
+   "email": "a@cliente.example",
+   "telefone": "840000001",
+   "endereco": {
+    "rua": "Rua da Sé",
+    "numero": "12",
+    "bairro": "Centro",
+    "cidade": "Beira",
+    "provincia": "Beira"
+   }
+  },
+  "B": {
+   "nome": "Ana Macuácua",
+   "tipo": "FISICA",
+   "nuit": "100000022",
+   "email": "b@cliente.example",
+   "telefone": "840000002"
+  },
+  "INACTIVO": {
+   "nome": "Antigo",
+   "tipo": "JURIDICA",
+   "nuit": "400000033",
+   "email": "c@cliente.example",
+   "telefone": "840000003",
+   "inactivo": true
+  }
+ },
+ "produtos": {
+  "CIM-50": {
+   "nome": "Cimento 50 kg",
+   "precoVenda": "485.50",
+   "taxaIva": "0.16"
+  },
+  "LIV-01": {
+   "nome": "Livro escolar",
+   "precoVenda": "250.00",
+   "taxaIva": "0"
+  }
+ },
+ "passos": [
+  {
+   "nome": "núcleo: uma linha a 16% e uma isenta",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-10T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Cimento 50 kg",
+      "quantidade": 10,
+      "precoUnitario": 485.5,
+      "desconto": 0,
+      "taxaIva": 0.16,
+      "produto": "CIM-50"
+     },
+     {
+      "descricao": "Livro escolar",
+      "quantidade": 3,
+      "precoUnitario": 250,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA",
+      "produto": "LIV-01"
+     }
+    ],
+    "observacoes": "Entrega na obra"
+   }
+  },
+  {
+   "nome": "arredondamento por linha",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-11T08:15:30.123Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "meio cêntimo",
+      "quantidade": 0.5,
+      "precoUnitario": 22.59,
+      "desconto": 11.29,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "três casas",
+      "quantidade": 1.005,
+      "precoUnitario": 33.35,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "quatro casas",
+      "quantidade": 1.2345,
+      "precoUnitario": 99.99,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "mínimo",
+      "quantidade": 0.0001,
+      "precoUnitario": 49.99,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "terços",
+      "quantidade": 0.3333,
+      "precoUnitario": 10.01,
+      "desconto": 0.33,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "sobe",
+      "quantidade": 1.5,
+      "precoUnitario": 10.01,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "dízima",
+      "quantidade": 0.1,
+      "precoUnitario": 0.35,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "isenta",
+      "quantidade": 1.5,
+      "precoUnitario": 10.01,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "caracteres que o JSON escapa",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-12T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Ção \"aspas\" \\barra\\ /oblíqua/ <b>&amp;</b>",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "tab\tlinha\nretorno\rback\bform\f nulo\u0001 del",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "emoji 🧾 e separadores    fim",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "NFD ção",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "  Artigo 9.º, n.º 1 — «saúde»  "
+     }
+    ]
+   }
+  },
+  {
+   "nome": "mesmo dia de Maputo, hora anterior",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-11T22:30:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "data anterior ao último documento",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-10T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "linha a 0% sem motivo",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Sem motivo",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0
+     }
+    ]
+   }
+  },
+  {
+   "nome": "motivo só com espaços",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Sem motivo",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "   "
+     }
+    ]
+   }
+  },
+  {
+   "nome": "motivo só com espaço não separável",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Sem motivo",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "  ﻿"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "moeda estrangeira",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "moeda": "USD"
+   }
+  },
+  {
+   "nome": "cliente inactivo",
+   "fatura": {
+    "cliente": "INACTIVO",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "desconto maior do que a linha",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Artigo",
+      "quantidade": 0.5,
+      "precoUnitario": 22.59,
+      "desconto": 11.3,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "taxa que não existe",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Artigo",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0.17
+     }
+    ]
+   }
+  },
+  {
+   "nome": "vencimento antes da emissão",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2026-03-12T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "depois das recusas, o número seguinte",
+   "fatura": {
+    "cliente": "B",
+    "dataEmissao": "2026-03-13T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "só linhas isentas",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-14T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Consulta",
+      "quantidade": 1,
+      "precoUnitario": 1500,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     },
+     {
+      "descricao": "Análise",
+      "quantidade": 2,
+      "precoUnitario": 350.25,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "valores grandes",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-15T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Obra",
+      "quantidade": 12345.6789,
+      "precoUnitario": 98765.43,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Obra isenta",
+      "quantidade": 1,
+      "precoUnitario": 9999999999.99,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "linha toda descontada",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-16T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Oferta",
+      "quantidade": 2,
+      "precoUnitario": 50,
+      "desconto": 100,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Paga",
+      "quantidade": 1,
+      "precoUnitario": 0.01,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "documento a zero",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-16T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Oferta",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 100,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "doze linhas",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-17T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Artigo 1",
+      "quantidade": 1,
+      "precoUnitario": 1.11,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 2",
+      "quantidade": 2,
+      "precoUnitario": 7,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 3",
+      "quantidade": 3,
+      "precoUnitario": 3.33,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     },
+     {
+      "descricao": "Artigo 4",
+      "quantidade": 4,
+      "precoUnitario": 7,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 5",
+      "quantidade": 5,
+      "precoUnitario": 5.55,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 6",
+      "quantidade": 6,
+      "precoUnitario": 7,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     },
+     {
+      "descricao": "Artigo 7",
+      "quantidade": 7,
+      "precoUnitario": 7.77,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 8",
+      "quantidade": 8,
+      "precoUnitario": 7,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 9",
+      "quantidade": 9,
+      "precoUnitario": 9.99,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     },
+     {
+      "descricao": "Artigo 10",
+      "quantidade": 10,
+      "precoUnitario": 7,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 11",
+      "quantidade": 11,
+      "precoUnitario": 12.21,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Artigo 12",
+      "quantidade": 12,
+      "precoUnitario": 7,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "o que se apara no motivo e o IVA sobre a base arredondada",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-03-18T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "colado do Word",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": " ﻿Artigo 9 　"
+     },
+     {
+      "descricao": "separador de unidades",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "\u001fArtigo 9"
+     },
+     {
+      "descricao": "cêntimo",
+      "quantidade": 0.34,
+      "precoUnitario": 0.1,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "fecha Abril",
+   "fecharPeriodo": "2026-04"
+  },
+  {
+   "nome": "período fechado",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-04-10T10:00:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "fim do dia UTC já é o mês seguinte em Maputo",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-06-30T22:30:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "fim do ano UTC já é 2027 em Maputo",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2026-12-31T22:30:00.000Z",
+    "dataVencimento": "2027-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  },
+  {
+   "nome": "ano sem série",
+   "fatura": {
+    "cliente": "A",
+    "dataEmissao": "2028-01-10T10:00:00.000Z",
+    "dataVencimento": "2028-12-31T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ]
+   }
+  }
+ ]
+}

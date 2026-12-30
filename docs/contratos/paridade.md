@@ -1,0 +1,30 @@
+# Paridade da fatura com o gespro
+
+`paridade/gerar.sh` corre o gespro no commit `4362766` sobre `fatura-cenario.json` e escreve `fatura-4362766.json`. O teste Java emite o mesmo cenário pela API, com o relógio parado em 2026-06-01, e compara tudo: número, totais, linhas, serialização do hash, hash, lançamento, balancetes e conteúdo do PDF. Uma diferença que não esteja aqui é um erro.
+
+## Diferenças esperadas
+
+Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas com †): aí não há comportamento que testar.
+
+| Diferença | gespro | Aqui |
+| --- | --- | --- |
+| Período fechado | `PERIODO_FECHADO` | Ainda não há fecho. A fatura sai: prova-o `SemFechoDePeriodosTest`. O teste do cenário salta este passo, senão mudava os números seguintes |
+| Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda, é sempre MZN: mandá-la dá `PEDIDO_INVALIDO` |
+| Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
+| Taxa que não existe | `VALIDACAO` | `TAXA_IVA_SEM_VIGENCIA` |
+| Vencimento antes da emissão | `VALIDACAO` | `VENCIMENTO_ANTERIOR_A_EMISSAO` |
+| Campos das recusas `VALIDACAO` | Nomes do formulário do gespro | Outro código, sem campo |
+| Estado da fatura; tipo e estado do lançamento | `EMITIDA`; `AUTOMATICO`, `LANCADO` | Não se gravam: nesta fase só há um valor possível |
+| Datas no PDF | Dia em UTC, o fuso do servidor de produção | Dia em Maputo |
+| Emoji e caracteres de controlo no PDF | Conforme o tipo de letra | «?». O hash e os dados não mudam |
+| Total pago no PDF | «0,00» | Não aparece: não há pagamentos nesta fase |
+| `DELETE` de uma fatura | A base aceita | A base recusa |
+| Casas decimais da quantidade | Sem limite, arredondada a 4 no hash | No máximo 4 |
+| Linhas por fatura | Sem limite | 200 |
+| Limite de crédito, auditoria e histórico do cliente † | Existem | Fase 2 |
+| Total do documento | Sem limite | `VALOR_DEMASIADO_GRANDE` a partir de 10 000 000 000 000 |
+| Algarismos da quantidade e do preço | Sem limite | Os do contrato; a mais dá `PEDIDO_INVALIDO` |
+| Confirmação do e-mail para emitir † | Obrigatória | Não existe: pode não haver e-mail |
+| E-mail, telefone e morada do cliente | Obrigatórios | Opcionais |
+| Categoria do produto e conta de vendas por família † | Existem | Fase 2: tudo a 711 |
+| Série do ano seguinte | Criada em Dezembro ou por botão | Criada na primeira emissão desse ano |

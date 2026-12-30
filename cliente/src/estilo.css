@@ -60,6 +60,7 @@ h1:focus {
 }
 
 input:not([type='checkbox'], [type='file']),
+select,
 textarea {
   font: inherit;
   padding: 0.5rem;
@@ -77,6 +78,15 @@ textarea {
 
 small {
   color: #47545f;
+}
+
+.erro-campo {
+  color: #7f1d1d;
+  font-weight: 600;
+}
+
+[aria-invalid='true'] {
+  border-color: #991b1b !important;
 }
 
 fieldset {
@@ -269,4 +279,54 @@ dd {
 .ficheiro:focus-within span {
   outline: 3px solid #b45309;
   outline-offset: 2px;
+}
+
+.numero {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.tabela {
+  overflow-x: auto;
+}
+
+.paginas {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.escolhas {
+  list-style: none;
+  padding: 0;
+  max-width: 28rem;
+}
+
+.escolhas button {
+  width: 100%;
+  margin-bottom: 0.25rem;
+  text-align: left;
+}
+
+.linha {
+  max-width: 40rem;
+}
+
+.hash {
+  font-family: ui-monospace, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+}
+
+.escondido {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+fieldset.linha {
+  border: 0;
+  padding: 0;
+  margin: 0;
 }

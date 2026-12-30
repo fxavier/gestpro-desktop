@@ -83,7 +83,7 @@ it.each([
 
 it('cada código de erro do contrato tem a sua mensagem', () => {
   const mensagens = Object.values(MENSAGENS_ERRO);
-  expect(mensagens).toHaveLength(32);
+  expect(mensagens).toHaveLength(48);
   expect(new Set(mensagens).size).toBe(mensagens.length);
 });
 

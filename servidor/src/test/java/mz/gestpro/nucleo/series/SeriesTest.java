@@ -1,0 +1,121 @@
+package mz.gestpro.nucleo.series;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
+import java.util.stream.IntStream;
+import mz.gestpro.TesteDoServidor;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.Series;
+import org.jooq.DSLContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.IllegalTransactionStateException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+
+@TesteDoServidor
+@TestPropertySource(properties = "teste.contexto=series") // apaga as séries: não partilha a base com quem emite
+class SeriesTest {
+    @Autowired Series series;
+    @Autowired DSLContext bd;
+    @Autowired Clock clock;
+    @Autowired PlatformTransactionManager gestor;
+
+    int ano;
+
+    @BeforeEach
+    void semSeries() {
+        bd.transaction(t -> {
+            t.dsl().execute("SET LOCAL session_replication_role = replica"); // a base não deixa apagar séries
+            t.dsl().execute("DELETE FROM serie_documento");
+        });
+        ano = Maputo.dia(clock.instant()).getYear();
+    }
+
+    @Test
+    void umaSerieNaoSeApagaNemAndaParaTras() {
+        numerar(em("06-15"));
+        numerar(em("06-16"));
+        for (var sql : new String[] {"UPDATE serie_documento SET proximo_numero = proximo_numero - 1", "UPDATE serie_documento SET ultima_data = ultima_data - 1",
+            "UPDATE serie_documento SET ultima_data = NULL", "UPDATE serie_documento SET ano = ano + 1", "DELETE FROM serie_documento", "TRUNCATE serie_documento CASCADE"})
+            assertThatThrownBy(() -> bd.execute(sql)).as(sql).hasMessageContaining("série");
+        assertThat(numerar(em("06-16"))).endsWith("/000003");
+    }
+
+    @Test
+    void aPrimeiraEmissaoDoAnoCriaASerieEComecaEmUm() {
+        assertThat(numerar(em("06-15"))).isEqualTo("FAT/" + ano + "/000001");
+        assertThat(numerar(em("06-15"))).isEqualTo("FAT/" + ano + "/000002");
+    }
+
+    @Test
+    void aSerieDoAnoSeguinteNasceSozinhaEAsOutrasNao() {
+        assertThat(numerar(Instant.parse((ano + 1) + "-01-02T10:00:00Z"))).isEqualTo("FAT/" + (ano + 1) + "/000001");
+        for (var outro : new int[] {ano - 1, ano + 2})
+            assertThatThrownBy(() -> numerar(Instant.parse(outro + "-06-15T10:00:00Z"))).isInstanceOf(Recusa.class).hasMessage("SERIE_NAO_ENCONTRADA");
+    }
+
+    @Test
+    void oAnoEODiaSaoOsDeMaputo() {
+        assertThat(numerar(Instant.parse(ano + "-12-31T22:30:00Z"))).startsWith("FAT/" + (ano + 1));
+        numerar(em("06-15"));
+        // 22:30 UTC do dia 14 já é dia 15 em Maputo; 21:30 ainda é dia 14.
+        numerar(Instant.parse(ano + "-06-14T22:30:00Z"));
+        assertThatThrownBy(() -> numerar(Instant.parse(ano + "-06-14T21:30:00Z"))).hasMessage("DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE");
+        assertThat(numerar(em("06-15"))).as("a recusa não gastou número").endsWith("/000003");
+    }
+
+    @Test
+    void umaTransaccaoDesfeitaDevolveONumeroEADataDoUltimo() {
+        numerar(em("06-15"));
+        new TransactionTemplate(gestor).executeWithoutResult(t -> {
+            series.numerar(Series.Tipo.FATURA, em("06-20"));
+            t.setRollbackOnly();
+        });
+        assertThat(numerar(em("06-16"))).endsWith("/000002");
+        assertThat(series.estados(Series.Tipo.FATURA)).singleElement().satisfies(e -> {
+            assertThat(e.ano()).isEqualTo(ano);
+            assertThat(e.ultimo()).isEqualTo(2);
+        });
+    }
+
+    @Test
+    void cinquentaAoMesmoTempoSemFalhasNemRepetidosMesmoComUmaEmCadaCincoDesfeita() throws Exception {
+        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+            var tarefas = new ArrayList<Callable<String>>();
+            for (int i = 0; i < 50; i++) {
+                boolean falha = i % 5 == 0;
+                tarefas.add(() -> new TransactionTemplate(gestor).execute(t -> {
+                    var numero = series.numerar(Series.Tipo.FATURA, em("06-15")).texto();
+                    if (falha) t.setRollbackOnly();
+                    return falha ? "" : numero;
+                }));
+            }
+            var numeros = new ArrayList<String>();
+            for (var f : executor.invokeAll(tarefas, 60, java.util.concurrent.TimeUnit.SECONDS)) if (!f.get().isEmpty()) numeros.add(f.get());
+            assertThat(numeros).containsExactlyInAnyOrderElementsOf(IntStream.rangeClosed(1, 40).mapToObj(n -> "FAT/%d/%06d".formatted(ano, n)).toList());
+        }
+    }
+
+    @Test
+    void semTransaccaoNaoSeNumera() {
+        assertThatThrownBy(() -> series.numerar(Series.Tipo.FATURA, em("06-15"))).isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    private Instant em(String mesEDia) {
+        return Instant.parse(ano + "-" + mesEDia + "T10:00:00Z");
+    }
+
+    private String numerar(Instant data) {
+        return new TransactionTemplate(gestor).execute(t -> series.numerar(Series.Tipo.FATURA, data).texto());
+    }
+}

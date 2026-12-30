@@ -27,7 +27,19 @@ class DonosDasTabelasTest {
         entry("utilizador_papel", "identidade"),
         entry("sessao", "identidade"),
         entry("codigo_recuperacao", "identidade"),
-        entry("registo_acesso", "identidade"));
+        entry("registo_acesso", "identidade"),
+        entry("empresa", "nucleo"),
+        entry("cliente", "nucleo"),
+        entry("taxa_iva", "nucleo"),
+        entry("produto", "nucleo"),
+        entry("serie_documento", "nucleo"),
+        entry("conta_pgc", "nucleo"),
+        entry("diario", "nucleo"),
+        entry("lancamento", "nucleo"),
+        entry("partida", "nucleo"),
+        entry("fatura", "faturacao"),
+        entry("fatura_linha", "faturacao"),
+        entry("fatura_pdf", "faturacao"));
 
     @Test
     void todasAsTabelasTemDono() {
