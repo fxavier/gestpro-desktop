@@ -25,12 +25,16 @@ class PdfDaFaturaTest {
         int comparados = 0;
         for (var p : JsonMapper.shared().readTree(getClass().getResourceAsStream("/paridade/fatura-4362766.json")).get("passos")) {
             if (p.has("recusa")) continue;
-            var lido = ler(PdfDaFatura.gerar(fatura(p)));
-            assertThat(lido.folhas).isEqualTo(1);
-            assertThat(lido.texto).as(p.get("nome").asString()).isEqualTo(semEspacos(esperado(p).replace("🧾", "?")));
+            exigirIgualAoDoGespro(PdfDaFatura.gerar(fatura(p)), p);
             comparados++;
         }
         assertThat(comparados).isEqualTo(12);
+    }
+
+    static void exigirIgualAoDoGespro(byte[] pdf, JsonNode passo) throws Exception {
+        var lido = ler(pdf);
+        assertThat(lido.folhas).isEqualTo(1);
+        assertThat(lido.texto).as(passo.get("nome").asString()).isEqualTo(semEspacos(esperado(passo).replace("🧾", "?")));
     }
 
     @Test

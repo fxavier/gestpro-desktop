@@ -1,0 +1,28 @@
+package mz.gestpro.faturacao;
+
+import static mz.gestpro.contratos.CodigoErro.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.time.Duration;
+import org.junit.jupiter.api.Test;
+import org.springframework.test.context.TestPropertySource;
+
+@TestPropertySource(properties = "teste.contexto=faturas-em-leitura") // gasta a licença e atrasa o relógio
+class FaturasEmLeituraTest extends CenarioDeFaturacao {
+    @Test
+    void comORelogioAtrasadoOuSemLicencaNaoEmiteMasOsDocumentosFicamAoAlcance() {
+        var id = emitida(fatura()).texto("id");
+        var semPdf = emitida(fatura()).texto("id");
+
+        relogio.agora = INICIO.minus(Duration.ofDays(2));
+        assertThat(emitir(fatura()).codigo()).isEqualTo(RELOGIO_RECUADO);
+        assertThat(pedir("GET", "/faturas/" + id, admin, null).estado()).isEqualTo(200);
+        assertThat(pedirBytes("/faturas/" + id + "/pdf", admin).estado()).isEqualTo(200);
+
+        relogio.agora = INICIO.plus(Duration.ofDays(300));
+        admin = entrar("admin");
+        assertThat(emitir(fatura()).codigo()).isEqualTo(INSTALACAO_EM_LEITURA);
+        for (var caminho : new String[] {"/faturas", "/faturas/" + id, "/faturas/integridade"}) assertThat(pedir("GET", caminho, admin, null).estado()).as(caminho).isEqualTo(200);
+        assertThat(pedirBytes("/faturas/" + semPdf + "/pdf", admin).estado()).as("um PDF que ainda não existia").isEqualTo(200);
+    }
+}
