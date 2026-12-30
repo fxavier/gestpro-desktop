@@ -47,9 +47,12 @@ import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RecebimentoAnulacao;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
+import mz.gestprobd.tables.RegistoExterno;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.Restauro;
 import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
+import mz.gestprobd.tables.SerieLacuna;
 import mz.gestprobd.tables.Sessao;
 import mz.gestprobd.tables.SessaoCaixa;
 import mz.gestprobd.tables.SessaoPos;
@@ -286,9 +289,19 @@ public class Tables {
     public static final RegistoAuditoria REGISTO_AUDITORIA = RegistoAuditoria.REGISTO_AUDITORIA;
 
     /**
+     * The table <code>registo_externo</code>.
+     */
+    public static final RegistoExterno REGISTO_EXTERNO = RegistoExterno.REGISTO_EXTERNO;
+
+    /**
      * The table <code>relogio</code>.
      */
     public static final Relogio RELOGIO = Relogio.RELOGIO;
+
+    /**
+     * The table <code>restauro</code>.
+     */
+    public static final Restauro RESTAURO = Restauro.RESTAURO;
 
     /**
      * The table <code>saldo_stock</code>.
@@ -299,6 +312,11 @@ public class Tables {
      * The table <code>serie_documento</code>.
      */
     public static final SerieDocumento SERIE_DOCUMENTO = SerieDocumento.SERIE_DOCUMENTO;
+
+    /**
+     * The table <code>serie_lacuna</code>.
+     */
+    public static final SerieLacuna SERIE_LACUNA = SerieLacuna.SERIE_LACUNA;
 
     /**
      * The table <code>sessao</code>.

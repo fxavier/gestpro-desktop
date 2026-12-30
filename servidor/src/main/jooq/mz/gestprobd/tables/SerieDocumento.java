@@ -4,6 +4,7 @@
 package mz.gestprobd.tables;
 
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Collection;
@@ -11,16 +12,19 @@ import java.util.List;
 import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
+import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.Fatura.FaturaPath;
 import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
 import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
+import mz.gestprobd.tables.SerieLacuna.SerieLacunaPath;
 import mz.gestprobd.tables.records.SerieDocumentoRecord;
 
 import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -93,6 +97,26 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
      */
     public final TableField<SerieDocumentoRecord, LocalDate> ULTIMA_DATA = createField(DSL.name("ultima_data"), SQLDataType.LOCALDATE, this, "");
 
+    /**
+     * The column <code>serie_documento.ultimo_hash</code>.
+     */
+    public final TableField<SerieDocumentoRecord, String> ULTIMO_HASH = createField(DSL.name("ultimo_hash"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>serie_documento.ultimo_hash_completo</code>.
+     */
+    public final TableField<SerieDocumentoRecord, String> ULTIMO_HASH_COMPLETO = createField(DSL.name("ultimo_hash_completo"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>serie_documento.encerrada_em</code>.
+     */
+    public final TableField<SerieDocumentoRecord, Instant> ENCERRADA_EM = createField(DSL.name("encerrada_em"), SQLDataType.INSTANT, this, "");
+
+    /**
+     * The column <code>serie_documento.encerrada_por</code>.
+     */
+    public final TableField<SerieDocumentoRecord, UUID> ENCERRADA_POR = createField(DSL.name("encerrada_por"), SQLDataType.UUID, this, "");
+
     private SerieDocumento(Name alias, Table<SerieDocumentoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -161,13 +185,18 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
     }
 
     @Override
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.SERIE_ABERTA);
+    }
+
+    @Override
     public UniqueKey<SerieDocumentoRecord> getPrimaryKey() {
         return Keys.SERIE_DOCUMENTO_PKEY;
     }
 
     @Override
     public List<UniqueKey<SerieDocumentoRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.SERIE_DOCUMENTO_PREFIXO_ANO_KEY, Keys.SERIE_DOCUMENTO_TIPO_ANO_KEY);
+        return Arrays.asList(Keys.SERIE_DOCUMENTO_PREFIXO_ANO_KEY);
     }
 
     private transient FaturaPath _fatura;
@@ -206,9 +235,23 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
         return _notaDebito;
     }
 
+    private transient SerieLacunaPath _serieLacuna;
+
+    /**
+     * Get the implicit to-many join path to the <code>serie_lacuna</code> table
+     */
+    public SerieLacunaPath serieLacuna() {
+        if (_serieLacuna == null)
+            _serieLacuna = new SerieLacunaPath(this, null, Keys.SERIE_LACUNA__SERIE_LACUNA_SERIE_FKEY.getInverseKey());
+
+        return _serieLacuna;
+    }
+
     @Override
     public List<Check<SerieDocumentoRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("serie_documento_check"), "(((ultimo_hash IS NULL) = (ultimo_hash_completo IS NULL)))", true),
+            Internal.createCheck(this, DSL.name("serie_documento_check1"), "(((encerrada_em IS NULL) = (encerrada_por IS NULL)))", true),
             Internal.createCheck(this, DSL.name("serie_documento_proximo_numero_check"), "((proximo_numero >= 1))", true),
             Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'FATURA_RECIBO'::text, 'NOTA_CREDITO'::text, 'NOTA_DEBITO'::text, 'VENDA'::text, 'SESSAO_CAIXA'::text, 'CONTAGEM_STOCK'::text])))", true)
         );
