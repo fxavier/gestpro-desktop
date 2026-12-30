@@ -39,7 +39,7 @@ aprovação: o utilizador aprovou o plano e as cinco decisões em 2026-12-30, e 
 | G4 | conjunto | FAIL no CI de c4df137 | https://github.com/fxavier/gestpro-desktop/actions/runs/52728096299: oito trabalhos verdes, servidor em macOS Intel vermelho por tempo esgotado nos PDF pesados | máquina |
 | G6 | conjunto | PASS | APPROVE de a2fba7e, com três pontos baixos, corrigidos no commit seguinte: falhas da verificação limitadas a 1000, emissão com a série recuada recusada, teste do isolamento | revisor de contexto limpo |
 | G6 | CI de c62aa2c | PASS | https://github.com/fxavier/gestpro-desktop/actions/runs/52732405329: servidor e cliente em Windows, Ubuntu, macOS Apple Silicon e macOS Intel, e janela real em Ubuntu | GitHub Actions |
-| G7 | — | por decidir | relatório entregue; PR para `main` em rascunho | utilizador |
+| G7 | — | PASS | continuar com a opção A; PR #26 integrado em `main` (75a6bbf) | utilizador |
 
 ## Métricas
 - Decorrido: 1 h 46 min, das 09:01 às 10:47 UTC de 2026-12-30. Nenhum nó esgotou o orçamento de iterações.
@@ -53,3 +53,5 @@ aprovação: o utilizador aprovou o plano e as cinco decisões em 2026-12-30, e 
 - 2026-12-30: CI de 87e68f4, https://github.com/fxavier/gestpro-desktop/actions/runs/52725226538: Windows, Ubuntu e janela real verdes; os macOS não chegaram a correr, porque a execução foi cancelada ao ser ultrapassada.
 - 2026-12-30: 92% do tempo de um PDF era a procura de ligaduras do PDFBox, que não se usam. Desligada: de 2,6 s para 0,12 s num PDF de 200 linhas cheias.
 - 2026-12-30: excepção à regra «nenhuma coluna lida sem quem a escreva»: `taxa_iva.vigente_ate` só a escreverá uma migração ou o pacote assinado de taxas. O `TaxasDeIvaTest` faz com `UPDATE` e `INSERT` o que essa migração fará. A confirmar pelo utilizador no G7.
+- 2026-12-30, decisões do G7: segundo hash para os campos que o do gespro não cobre, no início da fase 2; aceite a excepção de `taxa_iva.vigente_ate` até haver pacote assinado; as menções do PDF validam-se antes do piloto, por quem ainda não se indicou; além de 0% e 16%, há IVA reduzido de 5%.
+- 2026-12-30: os 5% vêm do artigo 17.º-A do Código do IVA (Lei n.º 22/2022), desde 2023-01-01, segundo fontes secundárias. Por conferir no Boletim da República: que continuam em vigor depois da Lei n.º 10/2025 e que não dão direito a dedução.

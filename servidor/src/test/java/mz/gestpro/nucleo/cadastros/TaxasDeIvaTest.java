@@ -37,12 +37,12 @@ class TaxasDeIvaTest extends CenarioDaApi {
     void listaAsQueVigoramHojeDaMaiorParaAMenorSoComASessao() {
         assertThat(pedir("GET", "/taxas-iva", null, null).codigo()).isEqualTo(SESSAO_INVALIDA);
         var operador = entrarComo("OPERADOR");
-        assertThat(pedir("GET", "/taxas-iva", operador, null).corpo().toString()).isEqualTo("[\"0.16\",\"0\"]");
+        assertThat(pedir("GET", "/taxas-iva", operador, null).corpo().toString()).isEqualTo("[\"0.16\",\"0.05\",\"0\"]");
 
         relogio.agora = Instant.parse("2022-12-31T21:59:59Z");
         assertThat(pedir("GET", "/taxas-iva", entrar("admin"), null).corpo().toString()).isEqualTo("[]");
         relogio.agora = Instant.parse("2022-12-31T22:00:00Z");
-        assertThat(pedir("GET", "/taxas-iva", entrar("admin"), null).corpo().toString()).isEqualTo("[\"0.16\",\"0\"]");
+        assertThat(pedir("GET", "/taxas-iva", entrar("admin"), null).corpo().toString()).isEqualTo("[\"0.16\",\"0.05\",\"0\"]");
     }
 
     @Test

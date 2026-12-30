@@ -134,6 +134,7 @@ These are known defects or deliberate departures from the TypeScript code. Recor
 - Overtime ignores the lunch break (`rh.service.ts:649`).
 - Invoices become overdue only via a button (`faturacao.service.ts:1512`); compute it on read.
 - The QR code is always saved empty (`faturacao.service.ts:1205`); its content is to be settled with the tax authority (AT).
+- The reduced 5% IVA rate is refused there (`lib/iva.ts`); accepted here. Operations at 5% give no right to deduct input IVA (to be confirmed), which matters once purchases exist.
 - Issuing requires a confirmed e-mail; dropped here, since there may be no e-mail.
 - Deferred POS accounting (gespro ADR-0057) is out of the first version: posting is always immediate.
 - There is no monthly invoice file for the AT; it is required in the first version.
