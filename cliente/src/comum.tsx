@@ -11,7 +11,8 @@ import {
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
-import { mensagemDe, Recusa } from './servidor';
+import { flushSync } from 'react-dom';
+import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro } from './servidor';
 
 /** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
 export function Titulo({ children }: { children: ReactNode }) {
@@ -69,7 +70,26 @@ function rotuloDe(campo: string) {
 /** Os erros por campo da última recusa: cada campo vai buscar o seu pelo nome. */
 export const ContextoCampos = createContext<Record<string, string>>({});
 
-export const camposDe = (erro: unknown) => (erro instanceof Recusa ? erro.campos : {});
+/** As recusas de negócio que são de um campo, embora o servidor não o diga. */
+const CAMPO_DA_RECUSA: Partial<Record<CodigoErro, string>> = {
+  NUIT_EM_USO: 'nuit',
+  SKU_EM_USO: 'sku',
+  CLIENTE_NAO_ATIVO: 'cliente',
+  VENCIMENTO_ANTERIOR_A_EMISSAO: 'dataVencimento',
+  DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE: 'dataEmissao',
+};
+
+export function camposDe(erro: unknown): Record<string, string> {
+  if (!(erro instanceof Recusa)) return {};
+  const campo = erro.codigo && CAMPO_DA_RECUSA[erro.codigo];
+  return erro.codigo && campo ? { [campo]: MENSAGENS_ERRO[erro.codigo] } : erro.campos;
+}
+
+/** Faz a mudança, desenha já o ecrã e leva o foco ao primeiro controlo do seletor. */
+export function mudarEFocar(mudanca: () => void, seletor: string) {
+  flushSync(mudanca);
+  document.querySelector<HTMLElement>(seletor)?.focus();
+}
 
 export function Erro({ erro }: { erro: unknown }) {
   const caixa = useRef<HTMLDivElement>(null);

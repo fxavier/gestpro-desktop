@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
 import { ContextoAbrirPdf, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
+import { ContextoGuardadas } from './emissao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 import pacote from '../package.json?raw';
@@ -58,6 +59,8 @@ export function Ligado({
     setBloqueio(novo);
   }, []);
   const [consultas] = useState(novasConsultas);
+  // Sobrevive ao fim da sessão; ver ProvedorDeEmissao.
+  const [guardadas] = useState<React.ContextType<typeof ContextoGuardadas>>(() => new Map());
   // O testemunho só existe aqui, em memória.
   const testemunho = useRef<string | undefined>(undefined);
   const [sessao, setSessao] = useState<(SessaoAberta & { desde: number }) | null>(null);
@@ -189,29 +192,31 @@ export function Ligado({
       {/* Escondido e não desmontado: o que se estava a escrever não se perde. */}
       {verificado && (
         <div hidden={bloqueio !== null}>
-          <QueryClientProvider client={consultas}>
-            <ContextoPedir value={pedir as Pedir}>
-              <ContextoAbrirPdf value={abrirPdf}>
-                {sessao && contextoSessao ? (
-                  <ContextoSessao value={contextoSessao}>
-                    <Area />
-                  </ContextoSessao>
-                ) : (
-                  <Acesso
-                    recado={recado}
-                    retomas={retomas}
-                    recordar={setRecado}
-                    mudarServidor={mudarServidor}
-                    entrou={(aberta) => {
-                      testemunho.current = aberta.testemunho;
-                      setRecado(null);
-                      setSessao({ ...aberta, desde: Date.now() });
-                    }}
-                  />
-                )}
-              </ContextoAbrirPdf>
-            </ContextoPedir>
-          </QueryClientProvider>
+          <ContextoGuardadas value={guardadas}>
+            <QueryClientProvider client={consultas}>
+              <ContextoPedir value={pedir as Pedir}>
+                <ContextoAbrirPdf value={abrirPdf}>
+                  {sessao && contextoSessao ? (
+                    <ContextoSessao value={contextoSessao}>
+                      <Area />
+                    </ContextoSessao>
+                  ) : (
+                    <Acesso
+                      recado={recado}
+                      retomas={retomas}
+                      recordar={setRecado}
+                      mudarServidor={mudarServidor}
+                      entrou={(aberta) => {
+                        testemunho.current = aberta.testemunho;
+                        setRecado(null);
+                        setSessao({ ...aberta, desde: Date.now() });
+                      }}
+                    />
+                  )}
+                </ContextoAbrirPdf>
+              </ContextoPedir>
+            </QueryClientProvider>
+          </ContextoGuardadas>
         </div>
       )}
       {!verificado && !bloqueio && <p role="status">A contactar o servidor…</p>}

@@ -1,9 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
-import { usePedir } from './contexto';
-import { decimalDigitado, taxaZero } from './dinheiro';
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { usePedir, useSessao } from './contexto';
+import { decimalDigitado, PEDE_A_VIRGULA, pontoAmbiguo, taxaZero } from './dinheiro';
 import { instanteNoDia, diaMais } from './maputo';
-import { codigoDaFalha, Recusa, type Esquemas } from './servidor';
+import { codigoDaFalha, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 export interface Linha {
   chave: string;
@@ -31,7 +31,8 @@ export interface Rascunho {
   /** Nasce com o formulário: repetir o pedido com o mesmo id não emite duas. */
   id: string;
   cliente?: Esquemas['Cliente'];
-  dataEmissao: string;
+  /** null enquanto ninguém lhe mexer: vale o instante em que se pede a confirmação. */
+  dataEmissao: string | null;
   /** O dia escolhido; null enquanto for o do prazo do cliente. */
   vencimento: string | null;
   linhas: Linha[];
@@ -40,28 +41,38 @@ export interface Rascunho {
 
 const rascunhoNovo = (): Rascunho => ({
   id: crypto.randomUUID(),
-  dataEmissao: new Date().toISOString(),
+  dataEmissao: null,
   vencimento: null,
   linhas: [linhaNova()],
   observacoes: '',
 });
 
-export const diaDoVencimento = (r: Rascunho) => r.vencimento ?? diaMais(r.dataEmissao, r.cliente?.diasPagamento ?? 0);
+export const diaDoVencimento = (r: Rascunho, emissao: string) =>
+  r.vencimento ?? diaMais(emissao, r.cliente?.diasPagamento ?? 0);
 
 export const taxaDaLinha = (linha: Linha, taxas: string[]) => linha.taxaIva || (taxas[0] ?? '');
 
-/** O pedido, ou uma recusa com o que a interface já sabe que falta. O mesmo rascunho dá sempre o mesmo pedido. */
+/** O pedido, ou uma recusa com o que a interface já sabe que está mal. */
 export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura'] {
-  const vencimento = r.dataEmissao ? instanteNoDia(diaDoVencimento(r), r.dataEmissao) : '';
+  const emissao = r.dataEmissao ?? new Date().toISOString();
+  const dia = emissao ? diaDoVencimento(r, emissao) : '';
+  const vencimento = emissao ? instanteNoDia(dia, emissao) : '';
   const faltam: Record<string, string> = {};
   if (!r.cliente) faltam.cliente = 'Escolha um cliente.';
-  if (!r.dataEmissao) faltam.dataEmissao = 'Indique a data e a hora.';
+  if (!emissao) faltam.dataEmissao = 'Indique a data e a hora.';
   else if (!vencimento) faltam.dataVencimento = 'Indique a data.';
+  else if (dia < diaMais(emissao, 0)) faltam.dataVencimento = MENSAGENS_ERRO.VENCIMENTO_ANTERIOR_A_EMISSAO;
+  r.linhas.forEach((linha, i) => {
+    if (pontoAmbiguo(linha.quantidade)) faltam[`linhas[${i}].quantidade`] = PEDE_A_VIRGULA;
+    if (taxaZero(taxaDaLinha(linha, taxas)) && !linha.motivoIsencao.trim()) {
+      faltam[`linhas[${i}].motivoIsencao`] = 'Indique o motivo de isenção ou de não sujeição.';
+    }
+  });
   if (!r.cliente || Object.keys(faltam).length) throw new Recusa(400, 'PEDIDO_INVALIDO', faltam);
   return {
     id: r.id,
     cliente: r.cliente.id,
-    dataEmissao: r.dataEmissao,
+    dataEmissao: emissao,
     dataVencimento: vencimento,
     observacoes: r.observacoes.trim() || undefined,
     linhas: r.linhas.map((linha) => {
@@ -79,58 +90,105 @@ export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura
   };
 }
 
-/** Sem resposta que se perceba, ou com um erro do servidor, a factura pode ter ficado emitida. */
-function semSaberSeEmitiu(erro: unknown) {
-  if (erro instanceof Recusa) return erro.estado >= 500;
+/** Recusas dadas antes de o servidor procurar o id: não dizem se uma tentativa anterior ficou emitida. */
+const NAO_DIZEM: CodigoErro[] = [
+  'SESSAO_INVALIDA',
+  'SEM_PERMISSAO',
+  'INSTALACAO_EM_LEITURA',
+  'RELOGIO_RECUADO',
+  'MODULO_DESLIGADO',
+  'MODULO_INDISPONIVEL',
+  'MODULO_EM_LEITURA',
+];
+
+/**
+ * Se, depois desta falha, a factura pode ter ficado emitida. Na primeira tentativa, só sem uma resposta que se
+ * perceba ou com um erro do servidor; numa repetição, a dúvida só se desfaz quando o servidor responde sobre o id.
+ */
+function ficaEmDuvida(erro: unknown, repeticao: boolean) {
+  if (erro instanceof Recusa) {
+    return erro.estado >= 500 || (repeticao && (!erro.codigo || NAO_DIZEM.includes(erro.codigo)));
+  }
   const codigo = codigoDaFalha(erro);
-  return codigo === 'SERVIDOR_INACESSIVEL' || codigo === 'RESPOSTA_INVALIDA';
+  return repeticao || codigo === 'SERVIDOR_INACESSIVEL' || codigo === 'RESPOSTA_INVALIDA';
 }
+
+/** Uma emissão a caminho ou em dúvida, com o pedido tal como seguiu. */
+interface Guardada {
+  rascunho: Rascunho;
+  pedido: Esquemas['PedidoDeFatura'];
+}
+
+/** Por nome de utilizador, só em memória e acima da sessão: sair e voltar a entrar não perde o id. */
+export const ContextoGuardadas = createContext(new Map<string, Guardada>());
 
 function useEstado() {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const [rascunho, setRascunho] = useState<Rascunho | null>(null);
-  const [situacao, setSituacao] = useState<{ aEmitir: boolean; erro: unknown; incerto: boolean }>({
+  const { utilizador } = useSessao();
+  const guardadas = useContext(ContextoGuardadas);
+  const [anterior] = useState(() => guardadas.get(utilizador.nomeUtilizador));
+  const [rascunho, setRascunho] = useState<Rascunho | null>(anterior?.rascunho ?? null);
+  /** O pedido a caminho ou em dúvida; repete-se este, sem o refazer. */
+  const [pendente, setPendente] = useState(anterior?.pedido ?? null);
+  const [{ aEmitir, erro, jaEmitida }, setSituacao] = useState<{ aEmitir: boolean; erro: unknown; jaEmitida: boolean }>({
     aEmitir: false,
     erro: null,
-    incerto: false,
+    jaEmitida: false,
   });
   const [emitida, setEmitida] = useState<Esquemas['Fatura'] | null>(null);
   // O ecrã só se redesenha depois: sem isto, dois cliques seguidos davam dois pedidos.
   const aCaminho = useRef(false);
+  const montado = useRef(true);
+  useEffect(() => {
+    montado.current = true;
+    return () => void (montado.current = false);
+  }, []);
 
   const abrir = () => setRascunho((actual) => actual ?? rascunhoNovo());
   const mudar = (mudanca: Partial<Rascunho>) => setRascunho((actual) => actual && { ...actual, ...mudanca });
-  // A dúvida só se desfaz quando o servidor responde sobre este id: uma recusa da licença ou do relógio não diz.
-  const falhar = (erro: unknown) =>
-    setSituacao(({ incerto }) => ({ aEmitir: false, erro, incerto: incerto || semSaberSeEmitiu(erro) }));
-  const esquecerErro = () => setSituacao((actual) => ({ ...actual, erro: null }));
+  const falhar = (erro: unknown) => setSituacao((actual) => ({ ...actual, aEmitir: false, erro }));
+  const esquecerErro = () => falhar(null);
+  const emitirOutra = () => {
+    mudar({ id: crypto.randomUUID() });
+    setSituacao({ aEmitir: false, erro: null, jaEmitida: false });
+  };
+
+  function resolvida() {
+    guardadas.delete(utilizador.nomeUtilizador);
+    setPendente(null);
+  }
 
   async function emitir(pedido: Esquemas['PedidoDeFatura']) {
-    if (aCaminho.current) return null;
+    if (aCaminho.current || !rascunho) return null;
     aCaminho.current = true;
-    setSituacao((actual) => ({ ...actual, aEmitir: true, erro: null }));
+    const repeticao = pendente !== null;
+    guardadas.set(utilizador.nomeUtilizador, { rascunho, pedido });
+    setPendente(pedido);
+    setSituacao({ aEmitir: true, erro: null, jaEmitida: false });
     setEmitida(null);
     try {
       const fatura = await pedir<Esquemas['Fatura']>('POST', '/faturas', pedido);
+      // Se a sessão acabou, ninguém viu a resposta: fica guardada, e repeti-la devolve esta mesma factura.
+      if (!montado.current) return null;
       consultas.setQueryData(['fatura', fatura.id], fatura);
       setEmitida(fatura);
       setRascunho(null);
-      setSituacao({ aEmitir: false, erro: null, incerto: false });
+      resolvida();
+      setSituacao({ aEmitir: false, erro: null, jaEmitida: false });
       return fatura;
-    } catch (erro) {
-      // Essa factura já existe: o que se emitir a seguir é outra.
-      if (erro instanceof Recusa && erro.codigo === 'FATURA_JA_EMITIDA') {
-        mudar({ id: crypto.randomUUID() });
-        setSituacao({ aEmitir: false, erro, incerto: false });
-      } else falhar(erro);
+    } catch (falha) {
+      if (!montado.current) return null;
+      const jaEmitida = falha instanceof Recusa && falha.codigo === 'FATURA_JA_EMITIDA';
+      if (jaEmitida || !ficaEmDuvida(falha, repeticao)) resolvida();
+      setSituacao({ aEmitir: false, erro: falha, jaEmitida });
       return null;
     } finally {
       aCaminho.current = false;
     }
   }
 
-  return { rascunho, abrir, mudar, emitir, falhar, esquecerErro, emitida, ...situacao };
+  return { rascunho, pendente, abrir, mudar, emitir, emitirOutra, falhar, esquecerErro, aEmitir, erro, jaEmitida, emitida };
 }
 
 const ContextoEmissao = createContext<ReturnType<typeof useEstado> | null>(null);

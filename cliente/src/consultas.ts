@@ -46,5 +46,6 @@ export function useIndisponivel(operacao: 'gravar' | 'emitir') {
 
 export function useTaxas() {
   const pedir = usePedir();
-  return useQuery({ queryKey: ['taxas-iva'], queryFn: () => pedir<string[]>('GET', '/taxas-iva') }).data ?? [];
+  const { data, error, refetch } = useQuery({ queryKey: ['taxas-iva'], queryFn: () => pedir<string[]>('GET', '/taxas-iva') });
+  return { taxas: data ?? [], erro: error, repetir: refetch };
 }

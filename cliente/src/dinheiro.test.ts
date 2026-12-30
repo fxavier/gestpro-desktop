@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import paridade from '../../servidor/src/test/resources/paridade/fatura-4362766.json?raw';
-import { decimalDigitado, emDinheiro, emPercentagem, emQuantidade, estimar, somar } from './dinheiro';
+import { decimalDigitado, emDinheiro, emPercentagem, emQuantidade, estimar, pontoAmbiguo, somar } from './dinheiro';
 
 interface Passo {
   nome: string;
@@ -61,4 +61,9 @@ it('aceita vírgula ou ponto e apresenta em pt-PT sem perder cêntimos', () => {
   expect(emPercentagem('0')).toBe('0%');
   expect(emQuantidade('10.0000')).toBe('10');
   expect(emQuantidade('1.2340')).toBe('1,234');
+});
+
+it('um ponto seguido de três algarismos no fim não se sabe se é de milhares', () => {
+  expect(['1.500', ' 1 234.500', '0.125'].map(pontoAmbiguo)).toEqual([true, true, true]);
+  expect(['1,500', '1.5', '1.5000', '1500'].map(pontoAmbiguo)).toEqual([false, false, false, false]);
 });

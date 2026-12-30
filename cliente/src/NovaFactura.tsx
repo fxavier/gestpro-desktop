@@ -1,12 +1,22 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { camposDe, Campo, ContextoCampos, Erro, Escolha, Titulo } from './comum';
+import { camposDe, Campo, ContextoCampos, Erro, Escolha, Espera, mudarEFocar, Titulo } from './comum';
 import { useIndisponivel, useTaxas } from './consultas';
 import { useSessao } from './contexto';
-import { decimalDigitado, emDinheiro, emPercentagem, estimar, MAXIMO_DO_DOCUMENTO, somar, taxaZero } from './dinheiro';
+import {
+  decimalDigitado,
+  emDinheiro,
+  emPercentagem,
+  estimar,
+  MAXIMO_DO_DOCUMENTO,
+  PEDE_A_VIRGULA,
+  pontoAmbiguo,
+  somar,
+  taxaZero,
+} from './dinheiro';
 import { diaDoVencimento, linhaNova, pedidoDe, taxaDaLinha, useEmissao, type Linha, type Rascunho } from './emissao';
 import { Escolher } from './Escolher';
-import { doCampo, paraCampo } from './maputo';
+import { dia, doCampo, paraCampo } from './maputo';
 import { comTaxa } from './Produtos';
 import type { Esquemas } from './servidor';
 
@@ -44,13 +54,17 @@ export function NovaFactura() {
 }
 
 function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObject<boolean> }) {
-  const { mudar, emitir, falhar, esquecerErro, aEmitir, erro, incerto } = useEmissao();
+  const { pendente, mudar, emitir, emitirOutra, falhar, esquecerErro, aEmitir, erro, jaEmitida } = useEmissao();
+  const emDuvida = pendente !== null && !aEmitir;
   const { pode } = useSessao();
   const navegar = useNavigate();
   const razao = useIndisponivel('emitir');
   const idRazao = useId();
-  const taxas = useTaxas();
-  const [aConfirmar, setAConfirmar] = useState<Esquemas['PedidoDeFatura'] | null>(null);
+  const { taxas, erro: falhaDasTaxas, repetir: relerTaxas } = useTaxas();
+  /** O que a pergunta mostra é o que se envia: fica tudo parado no momento em que se pede. */
+  const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null);
+  // Com uma razão para não emitir, a pergunta desaparece de vez, e não volta com o pedido antigo.
+  if (razao && aConfirmar) setAConfirmar(null);
   const voltou = useRef(false);
   const focarSeVoltou = (botao: HTMLButtonElement | null) => {
     if (botao && voltou.current) {
@@ -59,13 +73,20 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
     }
   };
 
-  const estimativas = rascunho.linhas.map((linha) =>
-    estimar({
-      quantidade: decimalDigitado(linha.quantidade),
-      precoUnitario: decimalDigitado(linha.precoUnitario),
-      desconto: decimalDigitado(linha.desconto),
-      taxaIva: taxaDaLinha(linha, taxas),
-    }),
+  // Depois de pedida, a taxa e as datas são as do pedido, mesmo que entretanto mudem.
+  const taxaDe = (linha: Linha, i: number) => pendente?.linhas[i]?.taxaIva ?? taxaDaLinha(linha, taxas);
+  const emissao = pendente?.dataEmissao ?? rascunho.dataEmissao ?? new Date().toISOString();
+  const vencimento = pendente ? paraCampo(pendente.dataVencimento).slice(0, 10) : diaDoVencimento(rascunho, emissao);
+
+  const estimativas = rascunho.linhas.map((linha, i): ReturnType<typeof estimar> =>
+    pontoAmbiguo(linha.quantidade)
+      ? { excede: { quantidade: PEDE_A_VIRGULA } }
+      : estimar({
+          quantidade: decimalDigitado(linha.quantidade),
+          precoUnitario: decimalDigitado(linha.precoUnitario),
+          desconto: decimalDigitado(linha.desconto),
+          taxaIva: taxaDe(linha, i),
+        }),
   );
   const valores = estimativas.flatMap((e) => (e.valores ? [e.valores] : []));
   const totais = valores.length === rascunho.linhas.length ? somar(valores) : undefined;
@@ -77,15 +98,16 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
     evento.preventDefault();
     if (razao) return;
     try {
-      setAConfirmar(pedidoDe(rascunho, taxas));
+      const pedido = pedidoDe(rascunho, taxas);
+      esquecerErro();
+      setAConfirmar({ pedido, cliente: rascunho.cliente?.nome ?? '', total: totais && emDinheiro(totais.total) });
     } catch (falta) {
       falhar(falta);
     }
   }
 
-  async function confirmar() {
-    if (!aConfirmar) return;
-    const fatura = await emitir(aConfirmar);
+  async function enviar(pedido: Esquemas['PedidoDeFatura']) {
+    const fatura = await emitir(pedido);
     // Quem entretanto saiu do ecrã não é puxado para a factura.
     if (!noEcra.current) return;
     setAConfirmar(null);
@@ -96,28 +118,29 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
   return (
     <form noValidate onSubmit={perguntar}>
       <Erro erro={erro} />
-      {incerto && (
+      {emDuvida && (
         <p className="aviso urgente">
-          Não se sabe se a factura foi emitida. Pode carregar em «Emitir factura» outra vez sem risco, sem mudar os
-          dados: o servidor não emite duas. Se sair da aplicação antes, procure-a primeiro na lista.
+          Não se sabe se a factura foi emitida. Pode carregar em «Repetir» sem risco: o servidor não emite duas. Até se
+          saber, os dados ficam como estão. Se fechar a aplicação antes, procure-a primeiro na lista.
         </p>
       )}
+      {falhaDasTaxas && <Espera erro={falhaDasTaxas} repetir={relerTaxas} />}
       <ContextoCampos value={campos}>
-        <fieldset className="linha" disabled={aEmitir || (aConfirmar !== null && !razao)}>
+        <fieldset className="linha" disabled={aEmitir || aConfirmar !== null || pendente !== null || jaEmitida}>
           <legend className="escondido">Dados da factura</legend>
           <Cliente rascunho={rascunho} erro={campos.cliente} />
           <Campo
             rotulo="Data de emissão (hora de Maputo)"
             name="dataEmissao"
             type="datetime-local"
-            value={paraCampo(rascunho.dataEmissao)}
+            value={paraCampo(emissao)}
             onChange={(e) => mudar({ dataEmissao: doCampo(e.target.value) })}
           />
           <Campo
             rotulo="Data de vencimento"
             name="dataVencimento"
             type="date"
-            value={diaDoVencimento(rascunho)}
+            value={vencimento}
             onChange={(e) => mudar({ vencimento: e.target.value })}
           />
           {rascunho.linhas.map((linha, i) => (
@@ -126,6 +149,7 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
               numero={i + 1}
               linha={linha}
               taxas={taxas}
+              taxa={taxaDe(linha, i)}
               estimativa={estimativas[i] ?? { excede: {} }}
               comProdutos={pode('produtos:ver')}
               mudar={(mudanca) => mudarLinha(linha.chave, mudanca)}
@@ -133,8 +157,14 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
                 rascunho.linhas.length > 1
                   ? () => {
                       // Os erros do servidor vêm pelo número da linha, que muda.
-                      esquecerErro();
-                      mudar({ linhas: rascunho.linhas.filter((l) => l.chave !== linha.chave) });
+                      mudarEFocar(
+                        () => {
+                          esquecerErro();
+                          mudar({ linhas: rascunho.linhas.filter((l) => l.chave !== linha.chave) });
+                        },
+                        // A linha que fica no lugar desta ou, se era a última, «Juntar linha».
+                        `[data-linha="${i}"] input, [data-linha="${i}"] button, [data-foco="juntar"]`,
+                      );
                     }
                   : undefined
               }
@@ -143,6 +173,7 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
           <button
             type="button"
             className="secundario"
+            data-foco="juntar"
             disabled={rascunho.linhas.length >= MAXIMO_DE_LINHAS}
             onClick={() => mudar({ linhas: [...rascunho.linhas, linhaNova()] })}
           >
@@ -187,12 +218,32 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
           {razao}
         </p>
       )}
-      {aConfirmar && !razao ? (
+      {jaEmitida ? (
+        <div className="accoes">
+          <Link to="/facturas/$id" params={{ id: rascunho.id }}>
+            Ver a factura já emitida
+          </Link>
+          <button type="button" onClick={emitirOutra}>
+            Emitir outra factura
+          </button>
+        </div>
+      ) : emDuvida ? (
+        <div className="accoes">
+          <button
+            type="button"
+            disabled={!!razao}
+            aria-describedby={razao ? idRazao : undefined}
+            onClick={() => void enviar(pendente)}
+          >
+            Repetir
+          </button>
+          <Link to="/facturas">Ver facturas</Link>
+        </div>
+      ) : aConfirmar ? (
         <Confirmacao
-          cliente={rascunho.cliente?.nome ?? ''}
-          total={totais && emDinheiro(totais.total)}
+          {...aConfirmar}
           aEmitir={aEmitir}
-          confirmar={() => void confirmar()}
+          confirmar={() => void enviar(aConfirmar.pedido)}
           voltar={() => {
             voltou.current = true;
             setAConfirmar(null);
@@ -207,19 +258,20 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
   );
 }
 
+interface Confirmar {
+  pedido: Esquemas['PedidoDeFatura'];
+  cliente: string;
+  total?: string;
+}
+
 function Confirmacao({
+  pedido,
   cliente,
   total,
   aEmitir,
   confirmar,
   voltar,
-}: {
-  cliente: string;
-  total?: string;
-  aEmitir: boolean;
-  confirmar: () => void;
-  voltar: () => void;
-}) {
+}: Confirmar & { aEmitir: boolean; confirmar: () => void; voltar: () => void }) {
   const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => caixa.current?.focus(), []);
   return (
@@ -228,6 +280,10 @@ function Confirmacao({
       <p>
         Factura a {cliente}
         {total && `, total estimado de ${total} MT`}. Depois de emitida, não se pode alterar.
+      </p>
+      <p>
+        Emissão: {dia(pedido.dataEmissao)}, {paraCampo(pedido.dataEmissao).slice(11)}. Vencimento:{' '}
+        {dia(pedido.dataVencimento)}.
       </p>
       <div className="accoes">
         <button type="button" disabled={aEmitir} onClick={confirmar}>
@@ -251,16 +307,21 @@ function Cliente({ rascunho, erro }: { rascunho: Rascunho; erro?: string }) {
         <p>
           {rascunho.cliente.nome} — NUIT {rascunho.cliente.nuit}{' '}
           {/* Outro cliente, outro prazo. */}
-          <button type="button" className="secundario" onClick={() => mudar({ cliente: undefined, vencimento: null })}>
+          <button
+            type="button"
+            className="secundario"
+            onClick={() => mudarEFocar(() => mudar({ cliente: undefined, vencimento: null }), '[data-foco="cliente"]')}
+          >
             Mudar de cliente
           </button>
         </p>
       ) : (
         <Escolher<Esquemas['Cliente']>
           rotulo="Pesquisar cliente"
+          foco="cliente"
           caminho="/clientes"
           detalhe={(c) => `NUIT ${c.nuit}`}
-          escolher={(cliente) => mudar({ cliente })}
+          escolher={(cliente) => mudarEFocar(() => mudar({ cliente }), '[name="dataEmissao"]')}
         />
       )}
       {erro && (
@@ -276,6 +337,7 @@ function LinhaDoRascunho({
   numero,
   linha,
   taxas,
+  taxa,
   estimativa,
   comProdutos,
   mudar,
@@ -284,12 +346,12 @@ function LinhaDoRascunho({
   numero: number;
   linha: Linha;
   taxas: string[];
+  taxa: string;
   estimativa: ReturnType<typeof estimar>;
   comProdutos: boolean;
   mudar: (mudanca: Partial<Linha>) => void;
   retirar?: () => void;
 }) {
-  const taxa = taxaDaLinha(linha, taxas);
   const chave = (campo: string) => `linhas[${numero - 1}].${campo}`;
   const texto = (campo: 'descricao' | 'quantidade' | 'precoUnitario' | 'desconto' | 'motivoIsencao') => ({
     name: chave(campo),
@@ -297,28 +359,37 @@ function LinhaDoRascunho({
     onChange: (e: { target: { value: string } }) => mudar({ [campo]: e.target.value }),
   });
   return (
-    <fieldset>
+    <fieldset data-linha={numero - 1}>
       <legend>Linha {numero}</legend>
       {comProdutos &&
         (linha.produto ? (
           <p>
             Produto: {linha.produto.sku}{' '}
-            <button type="button" className="secundario" onClick={() => mudar({ produto: undefined })}>
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => mudarEFocar(() => mudar({ produto: undefined }), `[data-foco="produto-${numero}"]`)}
+            >
               Retirar produto
             </button>
           </p>
         ) : (
           <Escolher<Esquemas['Produto']>
             rotulo="Pesquisar produto"
+            foco={`produto-${numero}`}
             caminho="/produtos"
             detalhe={(p) => `${p.sku}, ${emDinheiro(p.precoVenda)} MT`}
             escolher={(produto) =>
-              mudar({
-                produto,
-                descricao: produto.nome,
-                precoUnitario: produto.precoVenda.replace('.', ','),
-                taxaIva: produto.taxaIva,
-              })
+              mudarEFocar(
+                () =>
+                  mudar({
+                    produto,
+                    descricao: produto.nome,
+                    precoUnitario: produto.precoVenda.replace('.', ','),
+                    taxaIva: produto.taxaIva,
+                  }),
+                `[name="${chave('descricao')}"]`,
+              )
             }
           />
         ))}
@@ -332,7 +403,7 @@ function LinhaDoRascunho({
       />
       <Campo rotulo="Desconto (MT)" inputMode="decimal" erro={estimativa.excede.desconto} {...texto('desconto')} />
       <Escolha rotulo="Taxa de IVA" name={chave('taxaIva')} value={taxa} onChange={(e) => mudar({ taxaIva: e.target.value })}>
-        {comTaxa(taxas, linha.taxaIva).map((t) => (
+        {comTaxa(taxas, taxa).map((t) => (
           <option key={t} value={t}>
             {emPercentagem(t)}
           </option>

@@ -1,4 +1,5 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, MENSAGENS_LIGACAO, type CodigoErro, type Esquemas } from './servidor';
@@ -61,6 +62,21 @@ async function preencherFactura(utilizador: UserEvent) {
 async function confirmar(utilizador: UserEvent) {
   await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
   await utilizador.click(await screen.findByRole('button', { name: 'Confirmar e emitir' }));
+}
+
+const repetir = async (utilizador: UserEvent) => utilizador.click(await screen.findByRole('button', { name: 'Repetir' }));
+
+/** Faz as consultas voltarem a ler, como quando a janela recupera o foco. */
+const reler = () =>
+  act(async () => {
+    focusManager.setFocused(false);
+    focusManager.setFocused(true);
+  });
+
+async function emDuvida(utilizador: UserEvent) {
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  await screen.findByText(/Não se sabe se a factura foi emitida/);
 }
 
 const emissoes = (simulador: Simulador) =>
@@ -187,10 +203,11 @@ it('dois cliques seguidos dão um só pedido', async () => {
   await preencherFactura(utilizador);
   await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
   const botao = await screen.findByRole('button', { name: 'Confirmar e emitir' });
-  // Dois cliques antes de o ecrã se redesenhar.
-  fireEvent.click(botao);
-  fireEvent.click(botao);
-  await utilizador.dblClick(botao);
+  // No mesmo «act», o segundo clique chega antes de o ecrã se redesenhar.
+  act(() => {
+    botao.click();
+    botao.click();
+  });
   expect(emissoes(simulador)).toHaveLength(1);
   // Sair e voltar ao formulário a meio não deixa pedir outra vez.
   await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
@@ -216,7 +233,7 @@ it('depois de uma falha de rede repete com o mesmo id e os mesmos dados, mesmo s
   await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
   await utilizador.click(await screen.findByRole('button', { name: 'Nova factura' }));
   expect(await screen.findByText(/Não se sabe se a factura foi emitida/)).toBeVisible();
-  await confirmar(utilizador);
+  await repetir(utilizador);
   await screen.findByRole('status');
   const [primeiro, segundo] = emissoes(simulador);
   expect(segundo).toEqual(primeiro);
@@ -263,17 +280,26 @@ it.each([
   expect(emissoes(simulador)[1]?.id).toBe(emissoes(simulador)[0]?.id);
 });
 
-it('com FATURA_JA_EMITIDA a tentativa seguinte é uma factura nova', async () => {
+it('com FATURA_JA_EMITIDA mostra a factura já emitida e só troca o id a pedido', async () => {
   const simulador = servidor();
   simulador.rotas['POST /faturas'] = () => recusa('FATURA_JA_EMITIDA', 409);
   const utilizador = await abrirNova(simulador);
   await preencherFactura(utilizador);
   await confirmar(utilizador);
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.FATURA_JA_EMITIDA);
+  expect(screen.queryByRole('button', { name: /Emitir factura|Repetir/ })).not.toBeInTheDocument();
+  expect(linha(1).getByLabelText('Descrição')).toBeDisabled();
+  const antigo = emissoes(simulador)[0]?.id;
+  await utilizador.click(screen.getByRole('link', { name: 'Ver a factura já emitida' }));
+  await screen.findByRole('heading', { level: 1, name: `Factura ${FACTURA.numero}` });
+  expect(simulador.pedidos.some((p) => p.caminho === `/faturas/${antigo}`)).toBe(true);
+  await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Nova factura' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Emitir outra factura' }));
+  expect(linha(1).getByLabelText('Descrição')).toBeEnabled();
   await confirmar(utilizador);
   await screen.findByRole('alert');
-  const [primeiro, segundo] = emissoes(simulador);
-  expect(segundo?.id).not.toBe(primeiro?.id);
+  expect(emissoes(simulador)[1]?.id).not.toBe(antigo);
 });
 
 it('os erros por campo do servidor ficam ligados aos campos da linha certa', async () => {
@@ -371,7 +397,7 @@ it('a dúvida mantém-se se a repetição for recusada antes de o servidor olhar
   await preencherFactura(utilizador);
   await confirmar(utilizador);
   await screen.findByText(/Não se sabe se a factura foi emitida/);
-  await confirmar(utilizador);
+  await repetir(utilizador);
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.RELOGIO_RECUADO);
   expect(screen.getByText(/Não se sabe se a factura foi emitida/)).toBeVisible();
 });
@@ -410,4 +436,180 @@ it('quem volta ao formulário a meio da emissão pode começar outra', async () 
   lenta.entregar(resposta(201, FACTURA));
   await utilizador.click(await screen.findByRole('button', { name: 'Emitir outra' }));
   expect(screen.getByLabelText('Pesquisar cliente')).toHaveValue('');
+});
+
+it('se o relógio recuar com a pergunta aberta, ela fecha-se e o pedido antigo não segue', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
+  await screen.findByRole('alertdialog');
+  simulador.rotas['GET /licenca'] = () => resposta(200, { ...LICENCA_VALIDA, relogioRecuado: true });
+  await reler();
+  await screen.findAllByText(MENSAGENS_ERRO.RELOGIO_RECUADO);
+  await escreverLinha(utilizador, 1, { Quantidade: '20' });
+  simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_VALIDA);
+  await reler();
+  await screen.findByRole('button', { name: 'Emitir factura' });
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  await confirmar(utilizador);
+  await screen.findByRole('status');
+  expect(emissoes(simulador).map((p) => p.linhas[0]?.quantidade)).toEqual(['20']);
+});
+
+it('em dúvida, os campos ficam bloqueados: só se repete ou se vêem as facturas', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /faturas'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirNova(simulador);
+  await emDuvida(utilizador);
+  expect(linha(1).getByLabelText('Quantidade')).toBeDisabled();
+  expect(screen.getByLabelText('Data de vencimento')).toBeDisabled();
+  expect(screen.queryByRole('button', { name: 'Emitir factura' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Repetir' })).toBeEnabled();
+  expect(screen.getByRole('link', { name: 'Ver facturas' })).toBeVisible();
+  // Uma recusa que só o servidor, depois de olhar para o id, podia dar desfaz a dúvida.
+  simulador.rotas['POST /faturas'] = () => recusa('CLIENTE_NAO_ATIVO', 409);
+  await repetir(utilizador);
+  expect(await screen.findByRole('button', { name: 'Emitir factura' })).toBeEnabled();
+  expect(screen.queryByText(/Não se sabe se a factura foi emitida/)).not.toBeInTheDocument();
+});
+
+it('a repetição envia o pedido tal como foi, mesmo que as taxas tenham mudado', async () => {
+  const simulador = servidor();
+  let vezes = 0;
+  simulador.rotas['POST /faturas'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirNova(simulador);
+  await emDuvida(utilizador);
+  simulador.rotas['GET /taxas-iva'] = () => (vezes++, resposta(200, ['0.17', '0']));
+  await reler();
+  expect(vezes).toBeGreaterThan(0);
+  await repetir(utilizador);
+  await screen.findByRole('alert');
+  const [primeiro, segundo] = emissoes(simulador);
+  expect(segundo).toEqual(primeiro);
+  expect(segundo?.linhas[0]?.taxaIva).toBe('0.16');
+});
+
+it.each(['em dúvida', 'a caminho'])('sair com uma emissão %s guarda-a para o mesmo utilizador', async (quando) => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /faturas'] = () => (quando === 'a caminho' ? lenta.promessa : recusa('ERRO_INTERNO', 500));
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  const sairEEntrar = async (nomeUtilizador: string) => {
+    await utilizador.click(screen.getByRole('button', { name: 'Sair' }));
+    comSessao(simulador, { ...comPermissoes(TUDO), nomeUtilizador });
+    await entrar(utilizador);
+    await utilizador.click(await screen.findByRole('link', { name: 'Facturas' }));
+    await utilizador.click(await screen.findByRole('button', { name: 'Nova factura' }));
+  };
+
+  await sairEEntrar('outra');
+  expect(await screen.findByLabelText('Pesquisar cliente')).toHaveValue('');
+  expect(screen.queryByText(/Não se sabe/)).not.toBeInTheDocument();
+  await preencher(utilizador, { Observações: 'da outra pessoa' });
+
+  await sairEEntrar('ana');
+  expect(await screen.findByText(/Não se sabe se a factura foi emitida/)).toBeVisible();
+  expect(linha(1).getByLabelText('Descrição')).toHaveValue('Serviço');
+  simulador.rotas['POST /faturas'] = () => resposta(201, FACTURA);
+  await repetir(utilizador);
+  await screen.findByRole('status');
+  const [primeiro, segundo] = emissoes(simulador);
+  expect(segundo).toEqual(primeiro);
+  // Resolvida a dúvida, não volta.
+  await sairEEntrar('ana');
+  expect(screen.queryByText(/Não se sabe/)).not.toBeInTheDocument();
+});
+
+it('sem mexer na data, a emissão é a do momento em que se pede a confirmação, e a pergunta mostra-a', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await new Promise((r) => setTimeout(r, 20));
+  const antes = Date.now();
+  await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
+  const pergunta = await screen.findByRole('alertdialog');
+  const emMaputo = (instante: number, opcoes: Intl.DateTimeFormatOptions = {}) =>
+    new Date(instante).toLocaleDateString('pt-PT', { timeZone: 'Africa/Maputo', ...opcoes });
+  expect(pergunta).toHaveTextContent(`Emissão: ${emMaputo(antes)}`);
+  expect(pergunta).toHaveTextContent(`Vencimento: ${emMaputo(antes + 30 * 86_400_000)}`);
+  await utilizador.click(within(pergunta).getByRole('button', { name: 'Confirmar e emitir' }));
+  await screen.findByRole('status');
+  expect(Date.parse(emissoes(simulador)[0]?.dataEmissao ?? '')).toBeGreaterThanOrEqual(antes);
+});
+
+it('antes de perguntar, valida o vencimento e o motivo de isenção de cada linha', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await utilizador.selectOptions(linha(1).getByLabelText('Taxa de IVA'), '0');
+  fireEvent.change(screen.getByLabelText('Data de vencimento'), { target: { value: '2000-01-01' } });
+  await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Data de vencimento')).toHaveAccessibleDescription(MENSAGENS_ERRO.VENCIMENTO_ANTERIOR_A_EMISSAO);
+  expect(linha(1).getByLabelText('Motivo de isenção')).toHaveAttribute('aria-invalid', 'true');
+});
+
+it.each([
+  ['CLIENTE_NAO_ATIVO', () => screen.getByRole('group', { name: 'Cliente' })],
+  ['VENCIMENTO_ANTERIOR_A_EMISSAO', () => screen.getByLabelText('Data de vencimento')],
+  ['DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE', () => screen.getByLabelText('Data de emissão (hora de Maputo)')],
+] as const)('%s aparece junto do campo', async (codigo, campo) => {
+  const simulador = servidor();
+  simulador.rotas['POST /faturas'] = () => recusa(codigo, 409);
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  await screen.findByRole('alert');
+  expect(campo()).toHaveAccessibleDescription(MENSAGENS_ERRO[codigo]);
+});
+
+it('na quantidade, «1.500» não é 1,5: pede a vírgula', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await escreverLinha(utilizador, 1, { Quantidade: '1.500' });
+  const quantidade = linha(1).getByLabelText('Quantidade');
+  expect(quantidade).toHaveAccessibleDescription('Use a vírgula para as casas decimais.');
+  await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  await escreverLinha(utilizador, 1, { Quantidade: '1,500' });
+  await confirmar(utilizador);
+  await screen.findByRole('status');
+  expect(emissoes(simulador)[0]?.linhas[0]?.quantidade).toBe('1.500');
+});
+
+it('se as taxas não se lerem, diz porquê e deixa tentar de novo', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /taxas-iva'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirNova(simulador);
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+  simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0']);
+  await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+  expect(await linha(1).findByRole('option', { name: '16%' })).toBeInTheDocument();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('o foco segue para o controlo seguinte depois de escolher, mudar e retirar', async () => {
+  const utilizador = await abrirNova(servidor());
+  await escolherCliente(utilizador);
+  expect(screen.getByLabelText('Data de emissão (hora de Maputo)')).toHaveFocus();
+  await utilizador.click(screen.getByRole('button', { name: 'Mudar de cliente' }));
+  expect(screen.getByLabelText('Pesquisar cliente')).toHaveFocus();
+
+  await utilizador.type(linha(1).getByLabelText('Pesquisar produto'), 'cim');
+  await utilizador.click(await linha(1).findByRole('button', { name: `Escolher ${CIMENTO.nome}` }));
+  expect(linha(1).getByLabelText('Descrição')).toHaveFocus();
+  await utilizador.click(linha(1).getByRole('button', { name: 'Retirar produto' }));
+  expect(linha(1).getByLabelText('Pesquisar produto')).toHaveFocus();
+
+  await utilizador.click(screen.getByRole('button', { name: 'Juntar linha' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Retirar linha 1' }));
+  expect(linha(1).getByLabelText('Pesquisar produto')).toHaveFocus();
+  await utilizador.click(screen.getByRole('button', { name: 'Juntar linha' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Retirar linha 2' }));
+  expect(screen.getByRole('button', { name: 'Juntar linha' })).toHaveFocus();
 });

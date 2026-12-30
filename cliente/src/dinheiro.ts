@@ -6,6 +6,11 @@
 /** O que se escreveu, com ponto decimal e sem os espaços dos milhares. */
 export const decimalDigitado = (texto: string) => texto.replace(/\s/g, '').replace(',', '.');
 
+/** «1.500» tanto é mil e quinhentos como um e meio: não se adivinha. */
+export const pontoAmbiguo = (texto: string) => /\.\d{3}$/.test(texto.replace(/\s/g, ''));
+
+export const PEDE_A_VIRGULA = 'Use a vírgula para as casas decimais.';
+
 /** O valor multiplicado por 10^casas, ou undefined se não for um decimal com esses limites. */
 function escalado(texto: string, inteiros: number, casas: number) {
   const [, inteira, decimal = ''] = /^(\d+)(?:\.(\d+))?$/.exec(texto) ?? [];

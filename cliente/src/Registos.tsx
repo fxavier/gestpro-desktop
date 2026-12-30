@@ -111,7 +111,8 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
             desistir={{ botao: 'Cancelar', aoDesistir: () => setAAlterar(null) }}
             enviar={async (dados) => {
               await pedir('PUT', `${caminho}/${aAlterar.id}`, corpo(dados));
-              setAAlterar(null);
+              // Entretanto pode estar aberto outro registo, que não é de fechar.
+              setAAlterar((actual) => (actual?.id === aAlterar.id ? null : actual));
               await actualizar();
             }}
           >

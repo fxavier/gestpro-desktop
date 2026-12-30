@@ -10,7 +10,10 @@ export function Escolher<T extends { id: string; nome: string; activo: boolean }
   caminho,
   detalhe,
   escolher,
+  foco,
 }: {
+  /** Para se lhe poder levar o foco. */
+  foco: string;
   rotulo: string;
   caminho: string;
   detalhe: (item: T) => string;
@@ -27,6 +30,7 @@ export function Escolher<T extends { id: string; nome: string; activo: boolean }
     <>
       <Campo
         rotulo={rotulo}
+        data-foco={foco}
         type="search"
         maxLength={100}
         value={pesquisa}

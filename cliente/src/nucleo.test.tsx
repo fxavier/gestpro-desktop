@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { CIMENTO, comPermissoes, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
-import { modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { adiada, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const EMPRESA: Esquemas['Empresa'] = { nome: 'Construções Índico, Lda', nuit: '400123456' };
 
@@ -187,6 +187,7 @@ it('cria produtos com vírgula decimal e mostra a recusa', async () => {
   expect(screen.getByLabelText('Preço de venda (MT)')).toHaveValue('485,50');
   await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SKU_EM_USO);
+  expect(screen.getByLabelText('Código (SKU)')).toHaveAccessibleDescription(MENSAGENS_ERRO.SKU_EM_USO);
 });
 
 it.each(['Clientes', 'Produtos'])('só com ver, %s não oferece gravar', async (area) => {
@@ -208,4 +209,28 @@ it.each([
     expect(botao).toBeDisabled();
     expect(botao).toHaveAccessibleDescription(MENSAGENS_ERRO.INSTALACAO_EM_LEITURA);
   }
+});
+
+it('NUIT_EM_USO aparece junto do NUIT', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /clientes'] = () => recusa('NUIT_EM_USO', 409);
+  const utilizador = await abrirEm(simulador, 'Clientes');
+  await preencher(utilizador, { Nome: 'Eva', NUIT: '400000011' });
+  await utilizador.click(screen.getByRole('button', { name: 'Criar cliente' }));
+  await screen.findByRole('alert');
+  expect(screen.getByLabelText('NUIT')).toHaveAccessibleDescription(`9 algarismos ${MENSAGENS_ERRO.NUIT_EM_USO}`);
+});
+
+it('a resposta de um registo não fecha o formulário de outro', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  const eva = { ...JOSE, id: 'c2', nome: 'Eva, Lda' };
+  simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE, eva], total: 2 });
+  simulador.rotas['PUT /clientes/{id}'] = () => lenta.promessa;
+  const utilizador = await abrirEm(simulador, 'Clientes');
+  await utilizador.click(await screen.findByRole('button', { name: `Alterar ${JOSE.nome}` }));
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
+  await utilizador.click(screen.getByRole('button', { name: `Alterar ${eva.nome}` }));
+  await act(async () => lenta.entregar(resposta(200, JOSE)));
+  expect(screen.getByRole('heading', { name: `Alterar ${eva.nome}` })).toBeVisible();
 });
