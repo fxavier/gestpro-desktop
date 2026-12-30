@@ -11,6 +11,7 @@ import {
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Armazens } from './Armazens';
+import { Auditoria } from './Auditoria';
 import { Avisos } from './Avisos';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
@@ -25,6 +26,7 @@ import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Factura, Facturas } from './Facturas';
 import { Fornecedores } from './Fornecedores';
+import { Importacao } from './Importacao';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
 import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
@@ -79,6 +81,8 @@ function criarRouter() {
       rota('/notas-debito/$id', NotaDeDebito),
       rota('/documentos-do-mes', DocumentosDoMes),
       rota('/armazens', Armazens),
+      rota('/importacao', Importacao),
+      rota('/auditoria', Auditoria),
       rota('/clientes/$id/conta-corrente', ContaCorrente),
       rota('/fornecedores', Fornecedores),
       rota('/contas-bancarias', ContasBancarias),
@@ -188,6 +192,12 @@ function MenuDeAreas() {
     { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
     { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
     { para: '/contagens', nome: 'Contagens', visivel: inventario && pode('inventario:contagens:ver') },
+    {
+      para: '/importacao',
+      nome: 'Importação',
+      visivel: pode('clientes:criar') || pode('fornecedores:criar') || (inventario && pode('inventario:movimentar')),
+    },
+    { para: '/auditoria', nome: 'Auditoria', visivel: pode('admin:ver_auditoria') },
   ].filter((area) => area.visivel);
   if (!areas.length) return null;
   return (
