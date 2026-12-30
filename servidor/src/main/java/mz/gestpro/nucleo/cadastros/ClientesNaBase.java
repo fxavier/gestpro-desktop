@@ -30,10 +30,12 @@ class ClientesNaBase implements Clientes {
 
     private final DSLContext bd;
     private final Clock clock;
+    private final Historico historico;
 
-    ClientesNaBase(DSLContext bd, Clock clock) {
+    ClientesNaBase(DSLContext bd, Clock clock, Historico historico) {
         this.bd = bd;
         this.clock = clock;
+        this.historico = historico;
     }
 
     @Override
@@ -48,25 +50,30 @@ class ClientesNaBase implements Clientes {
         return cliente(registo(id));
     }
 
-    Cliente criar(OperacoesDeClientes.DadosDoCliente d) {
+    Cliente criar(OperacoesDeClientes.DadosDoCliente d, UUID autor) {
         var c = bd.newRecord(CLIENTE);
         c.setId(UUID.randomUUID());
         c.setCodigo("CLI-%04d".formatted(bd.nextval(CLIENTE_CODIGO)));
         c.setCriadoEm(clock.instant());
         preencher(c, d);
         Campos.semRepetir(CodigoErro.NUIT_EM_USO, c::insert);
+        historico.criar(c, autor);
         return consultar(c.getId());
     }
 
-    Cliente alterar(UUID id, OperacoesDeClientes.DadosDoCliente d) {
-        var c = registo(id);
+    Cliente alterar(UUID id, OperacoesDeClientes.DadosDoCliente d, UUID autor) {
+        var c = trancar(id);
         preencher(c, d);
+        historico.alterar(c, autor);
         Campos.semRepetir(CodigoErro.NUIT_EM_USO, c::update);
         return consultar(id);
     }
 
-    void activar(UUID id, boolean activo) {
-        if (bd.update(CLIENTE).set(CLIENTE.ACTIVO, activo).where(CLIENTE.ID.eq(id)).execute() == 0) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+    void activar(UUID id, boolean activo, UUID autor) {
+        var c = trancar(id);
+        c.setActivo(activo);
+        historico.activar(c, activo, autor);
+        c.update();
     }
 
     /** O {@code contains} do jOOQ trata {@code %} e {@code _} como texto. */
@@ -79,6 +86,10 @@ class ClientesNaBase implements Clientes {
 
     private ClienteRecord registo(UUID id) {
         return bd.selectFrom(CLIENTE).where(CLIENTE.ID.eq(id)).fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    private ClienteRecord trancar(UUID id) {
+        return bd.selectFrom(CLIENTE).where(CLIENTE.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
     private static void preencher(ClienteRecord c, OperacoesDeClientes.DadosDoCliente d) {

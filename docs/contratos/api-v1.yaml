@@ -1333,7 +1333,6 @@ paths:
         Do mais recente para o mais antigo.
       x-classe: CONSULTA
       x-permissao: admin:ver_auditoria
-      x-por-construir: nucleo
       parameters:
         - { name: entidade, in: query, schema: { type: string, maxLength: 50 } }
         - { name: entidadeId, in: query, schema: { type: string, maxLength: 50 } }

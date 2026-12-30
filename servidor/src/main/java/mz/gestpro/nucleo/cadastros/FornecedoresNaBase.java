@@ -25,36 +25,41 @@ class FornecedoresNaBase {
 
     private final DSLContext bd;
     private final Clock clock;
+    private final Historico historico;
 
-    FornecedoresNaBase(DSLContext bd, Clock clock) {
+    FornecedoresNaBase(DSLContext bd, Clock clock, Historico historico) {
         this.bd = bd;
         this.clock = clock;
+        this.historico = historico;
     }
 
     Fornecedor consultar(UUID id) {
         return bd.selectFrom(FORNECEDOR).where(FORNECEDOR.ID.eq(id)).fetchOptional(FornecedoresNaBase::fornecedor).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
-    Fornecedor criar(OperacoesDeFornecedores.DadosDoFornecedor d) {
+    Fornecedor criar(OperacoesDeFornecedores.DadosDoFornecedor d, UUID autor) {
         var f = bd.newRecord(FORNECEDOR);
         f.setId(UUID.randomUUID());
         f.setActivo(true);
         f.setCriadoEm(clock.instant());
         preencher(f, d);
         Campos.semRepetir(CodigoErro.FORNECEDOR_EM_USO, f::insert);
+        historico.criar(f, autor);
         return fornecedor(f);
     }
 
-    Fornecedor alterar(UUID id, OperacoesDeFornecedores.DadosDoFornecedor d) {
+    Fornecedor alterar(UUID id, OperacoesDeFornecedores.DadosDoFornecedor d, UUID autor) {
         var f = trancar(id);
         preencher(f, d);
+        historico.alterar(f, autor);
         Campos.semRepetir(CodigoErro.FORNECEDOR_EM_USO, f::update);
         return fornecedor(f);
     }
 
-    void activar(UUID id, boolean activo) {
+    void activar(UUID id, boolean activo, UUID autor) {
         var f = trancar(id);
         f.setActivo(activo);
+        historico.activar(f, activo, autor);
         f.update();
     }
 

@@ -13,6 +13,7 @@ import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.util.UUID;
 import mz.gestpro.contratos.Operacao;
+import mz.gestpro.contratos.UtilizadorAutenticado;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -65,8 +67,8 @@ class OperacoesDeClientes {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:criar")
-    ClientesNaBase.Cliente criarCliente(@Valid @RequestBody DadosDoCliente dados) {
-        return clientes.criar(dados);
+    ClientesNaBase.Cliente criarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody DadosDoCliente dados) {
+        return clientes.criar(dados, autor.id());
     }
 
     @GetMapping("/{id}")
@@ -77,21 +79,21 @@ class OperacoesDeClientes {
 
     @PutMapping("/{id}")
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:editar")
-    ClientesNaBase.Cliente alterarCliente(@PathVariable UUID id, @Valid @RequestBody DadosDoCliente dados) {
-        return clientes.alterar(id, dados);
+    ClientesNaBase.Cliente alterarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody DadosDoCliente dados) {
+        return clientes.alterar(id, dados, autor.id());
     }
 
     @PutMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:desativar")
-    void activarCliente(@PathVariable UUID id) {
-        clientes.activar(id, true);
+    void activarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        clientes.activar(id, true, autor.id());
     }
 
     @DeleteMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:desativar")
-    void desactivarCliente(@PathVariable UUID id) {
-        clientes.activar(id, false);
+    void desactivarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        clientes.activar(id, false, autor.id());
     }
 }
