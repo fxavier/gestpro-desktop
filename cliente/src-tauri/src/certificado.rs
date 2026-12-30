@@ -5,7 +5,7 @@ use std::sync::Arc;
 use rustls::client::Resumption;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::crypto::{
-    WebPkiSupportedAlgorithms, ring, verify_tls12_signature, verify_tls13_signature,
+    CryptoProvider, WebPkiSupportedAlgorithms, ring, verify_tls12_signature, verify_tls13_signature,
 };
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::server::ParsedCertificate;
@@ -21,10 +21,19 @@ struct CertificadoFixado {
     algoritmos: WebPkiSupportedAlgorithms,
 }
 
+// O rustls desaconselha o `ring` só por não ter algoritmos pós-quânticos. É a dependência escolhida.
+#[expect(deprecated)]
+fn criptografia() -> CryptoProvider {
+    ring::default_provider()
+}
+
+/// Enche com bytes aleatórios do sistema. `None` se ele não os der.
+pub fn acaso(bytes: &mut [u8]) -> Option<()> {
+    criptografia().secure_random.fill(bytes).ok()
+}
+
 pub fn configurar_tls(impressao: Impressao) -> ClientConfig {
-    // O rustls desaconselha o `ring` só por não ter algoritmos pós-quânticos. É a dependência escolhida.
-    #[expect(deprecated)]
-    let criptografia = ring::default_provider();
+    let criptografia = criptografia();
     let verificador = CertificadoFixado {
         impressao,
         algoritmos: criptografia.signature_verification_algorithms,

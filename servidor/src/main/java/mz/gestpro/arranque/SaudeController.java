@@ -24,7 +24,7 @@ class SaudeController {
     }
 
     @GetMapping("/api/v1/saude")
-    @Operacao(classe = Operacao.Classe.CONSULTA, modulo = Modulo.NUCLEO, publica = true, transaccaoPropria = true)
+    @Operacao(classe = Operacao.Classe.CONSULTA, modulo = Modulo.NUCLEO, publica = true, semPosto = true, transaccaoPropria = true)
     ResponseEntity<Saude> saude() {
         var baseDados = baseDados();
         return ResponseEntity.status(baseDados == Situacao.OK ? 200 : 503).body(new Saude(Situacao.OK, baseDados, versao));

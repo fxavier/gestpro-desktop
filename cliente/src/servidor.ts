@@ -145,6 +145,8 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   PEDIDO_RECUSADO: 'A aplicação recusou fazer este pedido. Contacte o suporte.',
   LIGACAO_NAO_GUARDADA:
     'O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua.',
+  POSTO_NAO_GUARDADO:
+    'Não se conseguiu gravar neste computador o segredo que o identifica. Nada foi enviado e nenhum código se gastou. Liberte espaço no disco ou corrija as permissões da pasta da aplicação e repita.',
 };
 
 export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {

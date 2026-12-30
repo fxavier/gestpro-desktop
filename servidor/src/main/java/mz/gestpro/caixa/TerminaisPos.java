@@ -3,14 +3,15 @@ package mz.gestpro.caixa;
 import static mz.gestprobd.Tables.SESSAO_CAIXA;
 import static mz.gestprobd.Tables.TERMINAL_POS;
 
-import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.PostosActivos;
 import mz.gestpro.contratos.Recusa;
 import mz.gestprobd.tables.records.TerminalPosRecord;
 import org.jooq.Condition;
@@ -25,18 +26,22 @@ import org.springframework.transaction.annotation.Transactional;
 class TerminaisPos {
     private static final String TABELA = "terminal_pos";
 
-    /** @param caixaAberto a sessão de caixa aberta neste terminal, ou nulo */
-    @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Terminal(UUID id, String codigo, String nome, boolean activo, UUID caixaAberto) {}
+    /**
+     * @param caixaAberto a sessão de caixa aberta neste terminal, ou nulo
+     * @param posto       o Posto em que funciona, ou nulo. Pode ter sido entretanto desactivado
+     */
+    record Terminal(UUID id, String codigo, String nome, boolean activo, UUID caixaAberto, UUID posto) {}
 
     private final DSLContext bd;
     private final Clock clock;
     private final Auditoria auditoria;
+    private final PostosActivos postos;
 
-    TerminaisPos(DSLContext bd, Clock clock, Auditoria auditoria) {
+    TerminaisPos(DSLContext bd, Clock clock, Auditoria auditoria, PostosActivos postos) {
         this.bd = bd;
         this.clock = clock;
         this.auditoria = auditoria;
+        this.postos = postos;
     }
 
     List<Terminal> listar() {
@@ -85,9 +90,41 @@ class TerminaisPos {
     }
 
     /** Uma abertura de cada vez por terminal, e nunca enquanto o desactivam: quem chega depois espera e vê o que ficou. */
-    void exigirLivre(UUID id) {
-        if (!trancar(id).getActivo()) throw new Recusa(CodigoErro.TERMINAL_INACTIVO);
+    void exigirLivre(UUID id, UUID posto) {
+        var t = trancar(id);
+        exigirNoPosto(t, posto);
+        if (!t.getActivo()) throw new Recusa(CodigoErro.TERMINAL_INACTIVO);
         if (comCaixaAberto(id)) throw new Recusa(CodigoErro.TERMINAL_COM_CAIXA_ABERTO);
+    }
+
+    /**
+     * Mesmo com o caixa aberto: é assim que se troca um computador avariado. O Posto larga o Terminal que tinha.
+     *
+     * @param posto nulo para o deixar sem nenhum
+     */
+    void ligar(UUID id, UUID posto, UUID autor) {
+        // Uma mudança de cada vez: duas trocas cruzadas trancavam os dois Terminais por ordens opostas.
+        bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended('terminal-e-posto', 0))");
+        if (posto != null && !postos.activo(posto)) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        var t = trancar(id);
+        if (Objects.equals(t.getPosto(), posto)) return;
+        if (posto != null) bd.selectFrom(TERMINAL_POS).where(TERMINAL_POS.POSTO.eq(posto)).forUpdate().fetch().forEach(o -> mudarDePosto(o, null, autor));
+        mudarDePosto(t, posto, autor);
+    }
+
+    private void mudarDePosto(TerminalPosRecord t, UUID posto, UUID autor) {
+        var antes = Objects.toString(t.getPosto(), "");
+        t.setPosto(posto);
+        t.update();
+        auditoria.registar(TABELA, t.getId().toString(), "LIGAR", Map.of("posto", antes), Map.of("posto", Objects.toString(posto, "")), autor);
+    }
+
+    void exigirNoPosto(UUID id, UUID posto) {
+        exigirNoPosto(bd.selectFrom(TERMINAL_POS).where(TERMINAL_POS.ID.eq(id)).fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO)), posto);
+    }
+
+    private static void exigirNoPosto(TerminalPosRecord t, UUID posto) {
+        if (!posto.equals(t.getPosto())) throw new Recusa(CodigoErro.TERMINAL_DE_OUTRO_POSTO);
     }
 
     private boolean comCaixaAberto(UUID id) {
@@ -103,9 +140,9 @@ class TerminaisPos {
     }
 
     private List<Terminal> procurar(Condition filtro) {
-        return bd.select(TERMINAL_POS.ID, TERMINAL_POS.CODIGO, TERMINAL_POS.NOME, TERMINAL_POS.ACTIVO, SESSAO_CAIXA.ID).from(TERMINAL_POS)
+        return bd.select(TERMINAL_POS.ID, TERMINAL_POS.CODIGO, TERMINAL_POS.NOME, TERMINAL_POS.ACTIVO, SESSAO_CAIXA.ID, TERMINAL_POS.POSTO).from(TERMINAL_POS)
             .leftJoin(SESSAO_CAIXA).on(SESSAO_CAIXA.TERMINAL.eq(TERMINAL_POS.ID), SESSAO_CAIXA.ESTADO.eq(SessoesDeCaixa.Estado.ABERTA.name()))
-            .where(filtro).orderBy(TERMINAL_POS.CODIGO).fetch(t -> new Terminal(t.value1(), t.value2(), t.value3(), t.value4(), t.value5()));
+            .where(filtro).orderBy(TERMINAL_POS.CODIGO).fetch(t -> new Terminal(t.value1(), t.value2(), t.value3(), t.value4(), t.value5(), t.value6()));
     }
 
     /** É a restrição da base que decide: com dois pedidos ao mesmo tempo, um SELECT antes deixava passar os dois. */

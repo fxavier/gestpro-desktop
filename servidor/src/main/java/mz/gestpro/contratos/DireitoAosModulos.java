@@ -14,12 +14,14 @@ public interface DireitoAosModulos {
      * @param utilizadores limite de utilizadores activos; vazio = sem limite. Em {@link Situacao#LEITURA} é
      *                    sempre vazio e não significa nada, porque não se pode acrescentar ninguém
      * @param armazens    limite de armazéns activos, com as mesmas regras
+     * @param postos      limite de Postos activos; vazio = sem limite. Vale também em {@link Situacao#LEITURA}, onde
+     *                    se continua a emparelhar: é então o da última Licença verificável, ou 1 sem nenhuma
      */
-    record Direito(Situacao situacao, Set<Modulo> modulos, OptionalInt utilizadores, OptionalInt armazens) {
+    record Direito(Situacao situacao, Set<Modulo> modulos, OptionalInt utilizadores, OptionalInt armazens, OptionalInt postos) {
         public Direito {
             modulos = Set.copyOf(modulos);
             if (situacao == Situacao.LEITURA && (!modulos.isEmpty() || utilizadores.isPresent() || armazens.isPresent()))
-                throw new IllegalArgumentException("Em Leitura não há direito a módulos nem limite");
+                throw new IllegalArgumentException("Em Leitura não há direito a módulos nem limite de utilizadores ou armazéns");
         }
     }
 }

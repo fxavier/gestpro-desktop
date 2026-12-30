@@ -12,6 +12,7 @@ import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.Posto.PostoPath;
 import mz.gestprobd.tables.SessaoCaixa.SessaoCaixaPath;
 import mz.gestprobd.tables.TerminalArmazem.TerminalArmazemPath;
 import mz.gestprobd.tables.records.TerminalPosRecord;
@@ -85,6 +86,11 @@ public class TerminalPos extends TableImpl<TerminalPosRecord> {
      * The column <code>terminal_pos.criado_em</code>.
      */
     public final TableField<TerminalPosRecord, Instant> CRIADO_EM = createField(DSL.name("criado_em"), SQLDataType.INSTANT.nullable(false), this, "");
+
+    /**
+     * The column <code>terminal_pos.posto</code>.
+     */
+    public final TableField<TerminalPosRecord, UUID> POSTO = createField(DSL.name("posto"), SQLDataType.UUID, this, "");
 
     private TerminalPos(Name alias, Table<TerminalPosRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -160,7 +166,24 @@ public class TerminalPos extends TableImpl<TerminalPosRecord> {
 
     @Override
     public List<UniqueKey<TerminalPosRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.TERMINAL_POS_CODIGO_KEY);
+        return Arrays.asList(Keys.TERMINAL_POS_CODIGO_KEY, Keys.TERMINAL_POS_POSTO_KEY);
+    }
+
+    @Override
+    public List<ForeignKey<TerminalPosRecord, ?>> getReferences() {
+        return Arrays.asList(Keys.TERMINAL_POS__TERMINAL_POS_POSTO_FKEY);
+    }
+
+    private transient PostoPath _posto;
+
+    /**
+     * Get the implicit join path to the <code>posto</code> table.
+     */
+    public PostoPath posto() {
+        if (_posto == null)
+            _posto = new PostoPath(this, Keys.TERMINAL_POS__TERMINAL_POS_POSTO_FKEY, null);
+
+        return _posto;
     }
 
     private transient SessaoCaixaPath _sessaoCaixa;

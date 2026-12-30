@@ -23,6 +23,15 @@ public @interface Operacao {
     /** Dispensa a sessão. Só para o que se faz antes de entrar. */
     boolean publica() default false;
 
+    /** Dispensa o Posto emparelhado. Só para o que se faz antes de haver Posto. */
+    boolean semPosto() default false;
+
+    /** Também passa numa sessão aberta por PIN. */
+    boolean porPin() default false;
+
+    /** Aceita a aprovação de um supervisor no mesmo pedido: ver {@link UtilizadorAutenticado#exigir}. */
+    boolean aprovavel() default false;
+
     /** O serviço é dono da sua transacção, porque grava mesmo quando recusa. */
     boolean transaccaoPropria() default false;
 

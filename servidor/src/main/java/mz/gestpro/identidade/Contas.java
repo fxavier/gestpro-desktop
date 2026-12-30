@@ -7,12 +7,14 @@ import static mz.gestprobd.Tables.UTILIZADOR_PAPEL;
 
 import java.time.Clock;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.contratos.UtilizadorAutenticado.Origem;
 import mz.gestprobd.tables.records.UtilizadorRecord;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Component;
@@ -59,7 +61,7 @@ class Contas {
         var inseridas = bd.insertInto(UTILIZADOR)
             .set(UTILIZADOR.ID, id)
             .set(UTILIZADOR.NOME_UTILIZADOR, nomeUtilizador)
-            .set(UTILIZADOR.NOME, nomeValido(nome))
+            .set(UTILIZADOR.NOME, nomeValido(nome, 120))
             .set(UTILIZADOR.PALAVRA_PASSE, resumo)
             .set(UTILIZADOR.CRIADO_EM, relogio.instant())
             .onConflict(UTILIZADOR.NOME_UTILIZADOR).doNothing()
@@ -70,16 +72,16 @@ class Contas {
         return id;
     }
 
-    private static String nomeValido(String nome) {
+    static String nomeValido(String nome, int maximo) {
         var limpo = nome == null ? "" : nome.strip();
-        if (limpo.isEmpty() || limpo.codePointCount(0, limpo.length()) > 120 || limpo.chars().anyMatch(Character::isISOControl))
+        if (limpo.isEmpty() || limpo.codePointCount(0, limpo.length()) > maximo || limpo.chars().anyMatch(Character::isISOControl))
             throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         return limpo;
     }
 
-    UtilizadorAutenticado autenticado(UUID id) {
+    UtilizadorAutenticado autenticado(UUID id, UUID posto, Origem origem) {
         var u = bd.select(UTILIZADOR.NOME_UTILIZADOR, UTILIZADOR.NOME).from(UTILIZADOR).where(UTILIZADOR.ID.eq(id)).fetchSingle();
-        return new UtilizadorAutenticado(id, u.value1(), u.value2(), papeis(id), permissoes(id));
+        return new UtilizadorAutenticado(id, u.value1(), u.value2(), papeis(id), permissoes(id), posto, origem, Optional.empty());
     }
 
     Set<String> papeis(UUID id) {

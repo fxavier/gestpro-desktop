@@ -2,7 +2,10 @@ package endpointsdeteste;
 
 import static mz.gestpro.contratos.Operacao.Classe.*;
 
+import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
@@ -11,9 +14,11 @@ import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.identidade.Utilizadores;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -86,6 +91,25 @@ public class EndpointsDeTeste {
         @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO)
         void rebenta() {
             throw new IllegalArgumentException("segredo interno");
+        }
+    }
+
+    /** Faz o que a devolução de uma venda fará: exige ao operador, ou a quem o aprovou, mais do que a operação pede. */
+    @RestController
+    @RequestMapping("/api/v1/teste/aprovacoes")
+    public static class AprovacoesDeTeste {
+        private final Auditoria auditoria;
+
+        public AprovacoesDeTeste(Auditoria auditoria) {
+            this.auditoria = auditoria;
+        }
+
+        @PostMapping("/{id}")
+        @Operacao(classe = ESCRITA, modulo = Modulo.VENDAS_POS, permissao = "pos:operar", porPin = true, aprovavel = true)
+        void anular(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @RequestParam(defaultValue = "false") boolean falhar) {
+            var aprovador = autor.exigir("vendas:cancelar");
+            auditoria.registar("teste", id.toString(), "ANULADO", Map.of(), Map.of("aprovadaPor", aprovador.map(UUID::toString).orElse("")), autor.id());
+            if (falhar) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         }
     }
 }

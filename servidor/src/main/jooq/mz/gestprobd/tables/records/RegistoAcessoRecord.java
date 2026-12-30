@@ -91,6 +91,20 @@ public class RegistoAcessoRecord extends UpdatableRecordImpl<RegistoAcessoRecord
         return (UUID) get(4);
     }
 
+    /**
+     * Setter for <code>registo_acesso.posto</code>.
+     */
+    public void setPosto(UUID value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>registo_acesso.posto</code>.
+     */
+    public UUID getPosto() {
+        return (UUID) get(5);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -114,7 +128,7 @@ public class RegistoAcessoRecord extends UpdatableRecordImpl<RegistoAcessoRecord
     /**
      * Create a detached, initialised RegistoAcessoRecord
      */
-    public RegistoAcessoRecord(Long id, Instant instante, String accao, UUID utilizador, UUID autor) {
+    public RegistoAcessoRecord(Long id, Instant instante, String accao, UUID utilizador, UUID autor, UUID posto) {
         super(RegistoAcesso.REGISTO_ACESSO);
 
         setId(id);
@@ -122,6 +136,7 @@ public class RegistoAcessoRecord extends UpdatableRecordImpl<RegistoAcessoRecord
         setAccao(accao);
         setUtilizador(utilizador);
         setAutor(autor);
+        setPosto(posto);
         resetTouchedOnNotNull();
     }
 }

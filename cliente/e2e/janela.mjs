@@ -4,7 +4,7 @@
 // Corre com: xvfb-run -a node e2e/janela.mjs   (SO_API=1 prova só o servidor, em qualquer sistema)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
@@ -42,8 +42,11 @@ function arrancarServidor() {
   return { processo, pronto, linhas };
 }
 
-/** Um pedido directo à API, só ao servidor com a impressão digital esperada. */
-function pedir(metodo, caminho, { testemunho, corpo } = {}) {
+/** O segredo do Posto desta prova. */
+let posto;
+
+/** Um pedido directo à API, só ao servidor com a impressão digital esperada. Um `segredo` nulo não leva Posto. */
+function pedir(metodo, caminho, { testemunho, corpo, segredo = posto } = {}) {
   return new Promise((resolver, rejeitar) => {
     const texto = corpo === undefined ? undefined : JSON.stringify(corpo);
     const pedido = https.request(
@@ -56,6 +59,7 @@ function pedir(metodo, caminho, { testemunho, corpo } = {}) {
         headers: {
           'Content-Type': 'application/json',
           'Content-Length': Buffer.byteLength(texto ?? ''),
+          ...(segredo && { 'X-GestPro-Posto': segredo }),
           ...(testemunho && { Authorization: `Bearer ${testemunho}` }),
         },
       },
@@ -65,7 +69,10 @@ function pedir(metodo, caminho, { testemunho, corpo } = {}) {
         resposta.on('end', () => {
           const recebido = Buffer.concat(partes);
           const pdf = resposta.headers['content-type'] === 'application/pdf';
-          resolver({ estado: resposta.statusCode, corpo: pdf ? recebido : recebido.length ? JSON.parse(recebido) : null });
+          resolver({
+            estado: resposta.statusCode,
+            corpo: pdf ? recebido : recebido.length ? JSON.parse(recebido) : null,
+          });
         });
       },
     );
@@ -102,7 +109,14 @@ async function aceite(testemunho, metodo, caminho, corpo) {
   return resposta.corpo;
 }
 
+/** Como a ligação nativa: cria-o antes de falar com o servidor. */
+const novoSegredo = () => randomBytes(32).toString('base64url');
 const adiantar = (segundos) => writeFileSync(path.join(pasta, 'adianto'), String(segundos));
+/** O que a ligação nativa guardou: sem Licença só há um Posto, e é o da janela. */
+function postoDaJanela() {
+  const { identifier } = JSON.parse(readFileSync(path.join(raiz, 'cliente/src-tauri/tauri.conf.json'), 'utf8'));
+  return JSON.parse(readFileSync(path.join(pasta, identifier, 'ligacao.json'), 'utf8')).posto;
+}
 const ficheiro = (nome) => path.join(pasta, `${nome}.lic`);
 
 // ---------------------------------------------------------------- janela
@@ -196,6 +210,14 @@ async function entrar() {
   await botao('Entrar');
 }
 
+/** Depois de a sessão da janela ter acabado no servidor. */
+async function voltarAEntrar() {
+  await ligacao('Lista de módulos');
+  await ver('A sessão terminou. Entre novamente.');
+  await entrar();
+  await ver('Escolha um módulo no menu.');
+}
+
 /** Passa por outro ecrã: só uma mudança de ecrã pede dados novos e tira as mensagens antigas. */
 async function irPara(nome) {
   await ligacao('Lista de módulos');
@@ -237,9 +259,26 @@ try {
   assert.equal((await pedir('GET', '/saude')).corpo.baseDados, 'OK');
   passo('O servidor responde por HTTPS com a impressão digital da pasta de dados');
 
+  let directa;
+  const semLicencaNaApi = async () => {
+    await confirmar(directa, 'GET', '/teste/RH', null);
+    await confirmar(directa, 'POST', '/teste/RH', 'INSTALACAO_EM_LEITURA');
+    await confirmar(directa, 'POST', '/teste/emissao', 'INSTALACAO_EM_LEITURA');
+    await confirmar(directa, 'POST', '/utilizadores', 'INSTALACAO_EM_LEITURA');
+  };
+  const semLicencaNaJanela = async () => {
+    if (soApi) return;
+    await irPara('Início');
+    await ver('Instalação em Leitura.');
+    await ver('Ainda não há Licença.');
+  };
+
   if (soApi) {
     const corpo = { codigoArranque, nomeUtilizador: 'dona.ana', nome: 'Ana', palavraPasse: PALAVRA_PASSE };
+    posto = novoSegredo();
     assert.equal((await pedir('POST', '/arranque/administrador', { corpo })).estado, 201);
+    directa = await sessaoDirecta();
+    await semLicencaNaApi();
   } else {
     driver = spawn('WebKitWebDriver', ['--port=4444', '--host=127.0.0.1'], {
       stdio: 'inherit',
@@ -269,12 +308,15 @@ try {
     await preencher({ 'Nome de utilizador': 'dona.ana', 'Palavra-passe': 'não é esta' });
     await botao('Entrar');
     await ver('Nome de utilizador ou palavra-passe errados.');
+    // Um Posto só tem uma sessão: primeiro a desta prova, depois a da janela.
+    posto = postoDaJanela();
+    directa = await sessaoDirecta();
+    await semLicencaNaApi();
     await entrar();
     await ver('Escolha um módulo no menu.');
     passo('Critério 9: primeiro administrador criado e login local feito na janela');
   }
 
-  let directa = await sessaoDirecta();
   const importarNaApi = async (nome) => {
     const { estado, corpo } = await pedir('PUT', '/licenca', {
       testemunho: directa,
@@ -285,17 +327,7 @@ try {
   const aplicar = async (nome) =>
     soApi ? assert.equal(await importarNaApi(nome), null) : importar(nome, 'Licença aplicada.');
 
-  const semLicenca = async () => {
-    await confirmar(directa, 'GET', '/teste/RH', null);
-    await confirmar(directa, 'POST', '/teste/RH', 'INSTALACAO_EM_LEITURA');
-    await confirmar(directa, 'POST', '/teste/emissao', 'INSTALACAO_EM_LEITURA');
-    await confirmar(directa, 'POST', '/utilizadores', 'INSTALACAO_EM_LEITURA');
-    if (soApi) return;
-    await irPara('Início');
-    await ver('Instalação em Leitura.');
-    await ver('Ainda não há Licença.');
-  };
-  await semLicenca();
+  await semLicencaNaJanela();
   passo('Critério 5: sem licença só se consulta');
 
   const conjuntos = [
@@ -312,10 +344,27 @@ try {
       ['FATURACAO', 'INVENTARIO', 'COMPRAS', 'PRODUCAO'],
     ],
   ];
+  await aplicar('revisao-1');
+
+  // Só com Licença cabe um segundo Posto. Este fica para a prova, e a janela volta a entrar no seu.
+  directa = await sessaoDirecta();
+  const { codigo } = await aceite(directa, 'POST', '/postos/codigos');
+  assert.equal((await pedir('GET', '/sessao', { testemunho: directa, segredo: null })).corpo.codigo, 'POSTO_NAO_EMPARELHADO');
+  const emparelhar = (segredo) => pedir('POST', '/postos', { segredo, corpo: { codigo, nome: 'Balcão da prova' } });
+  posto = novoSegredo();
+  const emparelhado = await emparelhar(posto);
+  assert.equal(emparelhado.estado, 201);
+  assert.equal((await emparelhar(posto)).corpo.id, emparelhado.corpo.id, 'repetir devolve o mesmo Posto');
+  assert.equal((await emparelhar(novoSegredo())).corpo.codigo, 'CODIGO_EMPARELHAMENTO_INVALIDO');
+  await confirmar(directa, 'GET', '/sessao', 'SESSAO_INVALIDA');
+  directa = await sessaoDirecta();
+  if (!soApi) await voltarAEntrar();
+  passo('Um segundo Posto emparelha com um código de uso único, e um testemunho só serve no seu Posto');
+
   const VENDIDOS =
     'FATURACAO INVENTARIO ATIVOS CAIXA VENDAS_POS COMPRAS SERVICOS TESOURARIA RH PROJETOS PRODUCAO TRANSPORTE TICKETS ANALYTICS';
   for (const [nome, visiveis, comDireito] of conjuntos) {
-    await aplicar(nome);
+    if (nome !== 'revisao-1') await aplicar(nome);
     if (!soApi) await verMenu(visiveis);
     for (const modulo of VENDIDOS.split(' ')) {
       const recusa = comDireito.includes(modulo) ? null : modulo === 'RH' ? 'MODULO_EM_LEITURA' : 'MODULO_INDISPONIVEL';
@@ -408,11 +457,7 @@ try {
   const saltarPara = async (segundos) => {
     adiantar(segundos);
     directa = await sessaoDirecta();
-    if (soApi) return;
-    await ligacao('Lista de módulos');
-    await ver('A sessão terminou. Entre novamente.');
-    await entrar();
-    await ver('Escolha um módulo no menu.');
+    if (!soApi) await voltarAEntrar();
   };
   const situacao = async (esperada, dias) => {
     const { corpo } = await pedir('GET', '/licenca', { testemunho: directa });
@@ -463,7 +508,8 @@ try {
   passo('Critério 8: com o relógio recuado a emissão pára e a leitura continua');
 
   rmSync(path.join(dados, 'licenca/licenca.lic'));
-  await semLicenca();
+  await semLicencaNaApi();
+  await semLicencaNaJanela();
   await aplicar('revisao-5');
   await confirmar(directa, 'POST', '/teste/FATURACAO', null);
   passo('Critério 5: apagar o ficheiro da licença não desbloqueia nada');

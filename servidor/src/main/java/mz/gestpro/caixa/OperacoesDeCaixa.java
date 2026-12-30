@@ -78,7 +78,7 @@ class OperacoesDeCaixa {
     }
 
     @GetMapping
-    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura")
+    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura", porPin = true)
     SessoesDeCaixa.Pagina<Sessao> listarSessoesDeCaixa(@RequestParam(required = false) UUID terminal, @RequestParam(required = false) Estado estado,
         @RequestParam(defaultValue = "0") int pagina) {
         var p = sessoes.listar(terminal, estado, valida(pagina));
@@ -87,19 +87,19 @@ class OperacoesDeCaixa {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:abertura")
+    @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:abertura", porPin = true)
     Sessao abrirCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody AberturaDeCaixa p) {
-        return sessao(sessoes.abrir(p.id(), p.terminal(), dinheiro(p.fundoInicial()), autor.id()));
+        return sessao(sessoes.abrir(p.id(), p.terminal(), dinheiro(p.fundoInicial()), autor));
     }
 
     @GetMapping("/{id}")
-    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura")
+    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura", porPin = true)
     Sessao consultarSessaoDeCaixa(@PathVariable UUID id) {
         return sessao(sessoes.consultar(id));
     }
 
     @GetMapping("/{id}/movimentos")
-    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura")
+    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura", porPin = true)
     SessoesDeCaixa.Pagina<Movimento> listarMovimentosDeCaixa(@PathVariable UUID id, @RequestParam(defaultValue = "0") int pagina) {
         var p = sessoes.movimentos(id, valida(pagina));
         return new SessoesDeCaixa.Pagina<>(p.itens().stream().map(OperacoesDeCaixa::movimento).toList(), p.total());
@@ -107,26 +107,26 @@ class OperacoesDeCaixa {
 
     @PostMapping("/{id}/reforcos")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:reforco")
+    @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:reforco", porPin = true)
     Sessao reforcarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MovimentoManual p) {
         return sessao(sessoes.mover(p.id(), id, Manual.REFORCO, dinheiro(p.valor()), p.motivo(), autor));
     }
 
     @PostMapping("/{id}/sangrias")
     @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:sangria")
+    @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:sangria", porPin = true)
     Sessao sangrarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MovimentoManual p) {
         return sessao(sessoes.mover(p.id(), id, Manual.SANGRIA, dinheiro(p.valor()), p.motivo(), autor));
     }
 
     @PostMapping("/{id}/fecho")
-    @Operacao(classe = ENCERRAMENTO, modulo = CAIXA, permissao = "caixa:fecho")
+    @Operacao(classe = ENCERRAMENTO, modulo = CAIXA, permissao = "caixa:fecho", porPin = true, aprovavel = true)
     Sessao fecharCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody FechoDeCaixa p) {
         return sessao(sessoes.fechar(id, dinheiro(p.contado()), p.observacoes(), autor));
     }
 
     @PostMapping("/{id}/cancelamento")
-    @Operacao(classe = ENCERRAMENTO, modulo = CAIXA, permissao = "caixa:cancelar")
+    @Operacao(classe = ENCERRAMENTO, modulo = CAIXA, permissao = "caixa:cancelar", porPin = true, aprovavel = true)
     Sessao cancelarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody Motivo p) {
         return sessao(sessoes.cancelar(id, p.motivo(), autor));
     }

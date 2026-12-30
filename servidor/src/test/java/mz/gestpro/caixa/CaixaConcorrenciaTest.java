@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Optional;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
@@ -107,7 +108,8 @@ class CaixaConcorrenciaTest extends CenarioDeCaixa {
             var c = aberto(admin, "10");
             var fechado = new CountDownLatch(1);
             var acabar = new CountDownLatch(1);
-            var autor = new UtilizadorAutenticado(UUID.fromString(idDe(admin)), "admin", "Ana", Set.of(), Set.of());
+            var autor = new UtilizadorAutenticado(UUID.fromString(idDe(admin)), "admin", "Ana", Set.of(), Set.of(), UUID.randomUUID(),
+                UtilizadorAutenticado.Origem.PALAVRA_PASSE, Optional.empty());
             var fecho = CompletableFuture.runAsync(() -> emTransaccao(() -> {
                 sessoes.fechar(UUID.fromString(c), new BigDecimal("10.00"), null, autor);
                 fechado.countDown();

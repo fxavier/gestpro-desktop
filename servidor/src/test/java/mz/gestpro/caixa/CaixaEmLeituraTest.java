@@ -127,6 +127,8 @@ class CaixaEmLeituraTest extends CenarioDeCaixa {
         assertThat(contas(feito(200, fechar(admin, porFechar, "9")))).containsExactly("0.00", "0.00", "10.00", "9.00", "-1.00");
         feito(200, cancelar(admin, porCancelar));
         assertThat(gancho.chamadas).containsExactly(UUID.fromString(porFechar), UUID.fromString(porCancelar));
+        // Trocar o computador avariado do balcão não espera pela Licença.
+        feito(204, ligar(terminal, Map.of("posto", postoDe(admin))));
         for (var caminho : List.of("/terminais-pos", "/caixa/sessoes", "/caixa/sessoes/" + porFechar, "/caixa/sessoes/" + porFechar + "/movimentos"))
             feito(200, pedir("GET", caminho, admin, null));
     }
