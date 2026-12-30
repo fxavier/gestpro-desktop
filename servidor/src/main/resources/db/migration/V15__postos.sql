@@ -33,5 +33,7 @@ ALTER TABLE sessao
     ADD posto  uuid NOT NULL UNIQUE REFERENCES posto, -- uma sessão por Posto
     ADD origem text NOT NULL CHECK (origem IN ('PALAVRA_PASSE', 'PIN'));
 
+ALTER TABLE registo_acesso ADD posto uuid REFERENCES posto; -- de onde se falhou um PIN; nulo no resto
+
 -- Do módulo Caixa. Mudar o Terminal de computador é mudar esta coluna.
 ALTER TABLE terminal_pos ADD posto uuid UNIQUE REFERENCES posto;

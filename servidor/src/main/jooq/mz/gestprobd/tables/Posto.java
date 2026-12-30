@@ -13,6 +13,7 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.RegistoAcesso.RegistoAcessoPath;
 import mz.gestprobd.tables.Sessao.SessaoPath;
 import mz.gestprobd.tables.TerminalPos.TerminalPosPath;
 import mz.gestprobd.tables.Utilizador.UtilizadorPath;
@@ -211,6 +212,19 @@ public class Posto extends TableImpl<PostoRecord> {
             _postoDesactivadoPorFkey = new UtilizadorPath(this, Keys.POSTO__POSTO_DESACTIVADO_POR_FKEY, null);
 
         return _postoDesactivadoPorFkey;
+    }
+
+    private transient RegistoAcessoPath _registoAcesso;
+
+    /**
+     * Get the implicit to-many join path to the <code>registo_acesso</code>
+     * table
+     */
+    public RegistoAcessoPath registoAcesso() {
+        if (_registoAcesso == null)
+            _registoAcesso = new RegistoAcessoPath(this, null, Keys.REGISTO_ACESSO__REGISTO_ACESSO_POSTO_FKEY.getInverseKey());
+
+        return _registoAcesso;
     }
 
     private transient SessaoPath _sessao;

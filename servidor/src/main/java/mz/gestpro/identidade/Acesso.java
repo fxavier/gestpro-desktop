@@ -154,7 +154,7 @@ public class Acesso {
         if (!pins.podeOperar(utilizador)) throw new Recusa(CodigoErro.SEM_PERMISSAO);
         var tentativa = tentarPin(utilizador, pin);
         var sessao = propria.execute(t -> {
-            if (!confirmarPin(tentativa, null)) return null;
+            if (!confirmarPin(tentativa, null, posto)) return null;
             registo.acrescentar(Accao.ENTRADA_POR_PIN, utilizador, utilizador);
             return sessoes.abrir(utilizador, posto, Origem.PIN);
         });
@@ -163,10 +163,10 @@ public class Acesso {
     }
 
     /** Um supervisor autoriza, com o seu PIN, o pedido de outra pessoa. Não fica nada que se possa usar outra vez. */
-    public Aprovador aprovar(UUID operador, UUID supervisor, String pin) {
+    public Aprovador aprovar(UUID operador, UUID posto, UUID supervisor, String pin) {
         if (supervisor.equals(operador)) throw new Recusa(CodigoErro.APROVACAO_NECESSARIA);
         var tentativa = tentarPin(supervisor, pin);
-        var aprovador = propria.execute(t -> confirmarPin(tentativa, operador) ? new Aprovador(supervisor, contas.permissoes(supervisor)) : null);
+        var aprovador = propria.execute(t -> confirmarPin(tentativa, operador, posto) ? new Aprovador(supervisor, contas.permissoes(supervisor)) : null);
         if (aprovador == null) throw new Recusa(CodigoErro.PIN_ERRADO);
         return aprovador;
     }
@@ -181,11 +181,11 @@ public class Acesso {
         });
     }
 
-    private boolean confirmarPin(TentativaDePin tentativa, UUID autor) {
+    private boolean confirmarPin(TentativaDePin tentativa, UUID autor, UUID posto) {
         if (tentativa.certa() && pins.confirmar(tentativa.utilizador(), tentativa.resumo())) return true;
         // Sem PIN não há contagem que trave quem insiste, e o trilho não se pode apagar.
-        if (tentativa.resumo() != null) registo.acrescentar(Accao.PIN_FALHADO, tentativa.utilizador(), autor);
-        if (tentativa.bloqueou()) registo.acrescentar(Accao.PIN_BLOQUEADO, tentativa.utilizador(), autor);
+        if (tentativa.resumo() != null) registo.acrescentar(Accao.PIN_FALHADO, tentativa.utilizador(), autor, posto);
+        if (tentativa.bloqueou()) registo.acrescentar(Accao.PIN_BLOQUEADO, tentativa.utilizador(), autor, posto);
         return false;
     }
 

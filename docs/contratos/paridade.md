@@ -39,7 +39,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
 | `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |
-| Fechar o caixa de outra pessoa | Ninguém pode | Quem tiver `caixa:fechar_de_outro` (ADMIN e GESTOR); fica gravado quem fechou |
+| Fechar ou cancelar o caixa de outra pessoa | Ninguém pode | Quem tiver `caixa:fechar_de_outro` (ADMIN e GESTOR), ou com a aprovação por PIN de quem a tem; senão `APROVACAO_NECESSARIA`. A Auditoria guarda quem fechou e quem aprovou |
 | Vender no caixa de outra pessoa | `SESSAO_CAIXA_DE_OUTRO_UTILIZADOR` | O caixa é do terminal: cada operador vende nele com a sua sessão POS |
 | Fechar o caixa sem Licença válida | Recusado | Passa |
 | Sangria acima do saldo esperado | Aceita | `SALDO_DE_CAIXA_INSUFICIENTE` |

@@ -100,6 +100,8 @@ class PinTest extends CenarioDaApi {
         entrar(p.nome(), p.posto());
         assertThat(entrarComPin(p.posto(), p, PIN).estado()).isEqualTo(201);
         assertThat(accoes(p)).contains("PIN_FALHADO", "PIN_BLOQUEADO", "ENTRADA_POR_PIN");
+        assertThat(bd.fetchSingle("SELECT count(*), count(posto), count(DISTINCT posto) FROM registo_acesso WHERE accao LIKE 'PIN_%ADO' AND accao NOT IN ('PIN_APAGADO') AND utilizador = '" + p.id() + "'").intoList())
+            .as("cinco falhas e um bloqueio, todos com o Posto").isEqualTo(java.util.List.of(6L, 6L, 1L));
     }
 
     @Test

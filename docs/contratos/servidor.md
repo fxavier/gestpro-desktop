@@ -6,6 +6,8 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | --- | --- | --- |
 | `Autenticacao` | identidade | ponto único |
 | `UtilizadoresActivos` | identidade | ponto único |
+| `PostosActivos` | identidade | caixa, ao ligar um Terminal |
+| `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
 | `Ficheiros` | arranque | licenciamento, identidade |
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
@@ -89,6 +91,10 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
 5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
 6. os diários: `VD`, `CX`, `BN`.
+
+**Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
+
+`ligarTerminalAoPosto` tranca `terminal-e-posto` (consultiva) e depois os Terminais. Uma sangria e um reforço lêem o Posto do Terminal sem o trancar. O POS chama `caixa.Caixas.exigirNoPosto(terminal, posto)` antes de abrir sessão ou vender, depois de ver se o pedido é repetido.
 
 A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 

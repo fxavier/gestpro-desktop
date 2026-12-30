@@ -73,7 +73,7 @@ class PontoUnico implements HandlerInterceptor {
         exigirModulo(operacao);
         if (!operacao.permissao().isEmpty() && !utilizador.permissoes().contains(operacao.permissao()))
             throw new Recusa(CodigoErro.SEM_PERMISSAO);
-        if (comAprovacao) utilizador = utilizador.aprovadoPor(aprovador(utilizador.id(), pedido));
+        if (comAprovacao) utilizador = utilizador.aprovadoPor(aprovador(utilizador, pedido));
 
         pedido.setAttribute(UtilizadorAutenticado.ATRIBUTO, utilizador);
         pedido.setAttribute(TESTEMUNHO, testemunho);
@@ -84,7 +84,7 @@ class PontoUnico implements HandlerInterceptor {
         return destino instanceof HandlerMethod m ? Optional.ofNullable(m.getMethodAnnotation(Operacao.class)) : Optional.empty();
     }
 
-    private Aprovador aprovador(UUID operador, HttpServletRequest pedido) {
+    private Aprovador aprovador(UtilizadorAutenticado operador, HttpServletRequest pedido) {
         var pin = pedido.getHeader(PIN_DO_APROVADOR);
         UUID supervisor;
         try {
@@ -93,7 +93,7 @@ class PontoUnico implements HandlerInterceptor {
             throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         }
         if (pin == null) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
-        return acesso.aprovar(operador, supervisor, pin);
+        return acesso.aprovar(operador.id(), operador.posto(), supervisor, pin);
     }
 
     private void exigirModulo(Operacao operacao) {

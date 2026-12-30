@@ -28,11 +28,17 @@ class RegistoAcesso {
 
     /** @param visado nulo se a conta não existe; @param autor nulo antes de haver sessão */
     void acrescentar(Accao accao, UUID visado, UUID autor) {
+        acrescentar(accao, visado, autor, null);
+    }
+
+    /** @param posto de onde se falhou um PIN: é o que diz quem anda a bloquear um colega */
+    void acrescentar(Accao accao, UUID visado, UUID autor, UUID posto) {
         bd.insertInto(REGISTO_ACESSO)
             .set(REGISTO_ACESSO.INSTANTE, relogio.instant())
             .set(REGISTO_ACESSO.ACCAO, accao.name())
             .set(REGISTO_ACESSO.UTILIZADOR, visado)
             .set(REGISTO_ACESSO.AUTOR, autor)
+            .set(REGISTO_ACESSO.POSTO, posto)
             .execute();
     }
 }

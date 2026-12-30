@@ -34,7 +34,7 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 - Não se seguem redireccionamentos nem se usa o proxy do sistema.
 - Limites: 5 s para ligar, 30 s por pedido, 10 MB por resposta.
 - O testemunho da sessão vive na memória da interface. O Rust não o guarda nem o regista.
-- A ligação guarda-se na pasta de configuração da aplicação. Não é secreta.
+- A ligação guarda-se na pasta local da aplicação, com o segredo do Posto: ver a secção seguinte. `LIGACAO_NAO_GUARDADA` é só para uma mudança de endereço que não se conseguiu gravar, ou para o ficheiro que não se conseguiu trocar depois de confirmar o certificado.
 
 ## Posto (fase 2)
 
@@ -42,7 +42,6 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 - Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO` e **o pedido não sai**: nenhum código se gasta.
 - `definir_ligacao` com a mesma impressão digital mantém o segredo; com outra, cria um novo. O segredo nunca se substitui por o servidor responder `POSTO_NAO_EMPARELHADO`: podia haver um Emparelhamento a caminho.
 - Depois disso junta-o a todos os pedidos, incluindo `abrir_pdf`, em `X-GestPro-Posto`.
-- `definir_ligacao` mantém o segredo se a impressão digital for a mesma e apaga-o se for outra.
 - `Pedido` ganha `aprovacao?: { utilizador: string; pin: string }`, que o Rust passa aos cabeçalhos `X-GestPro-Aprovador` e `X-GestPro-Aprovacao`. Não a guarda nem a regista.
 - A interface não consegue dar cabeçalhos: só estes existem.
 

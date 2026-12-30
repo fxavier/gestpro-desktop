@@ -6,6 +6,7 @@ import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -47,6 +48,7 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
 
     UUID abrirCaixa(String fundo) {
         var terminal = pedir("POST", "/terminais-pos", admin, Map.of("codigo", "T" + unico(), "nome", "Balcão")).texto("id");
+        assertThat(pedir("PUT", "/terminais-pos/" + terminal + "/posto", admin, Map.of("posto", postoDe(admin))).estado()).isEqualTo(204);
         var r = pedir("POST", "/caixa/sessoes", admin, Map.of("id", UUID.randomUUID(), "terminal", terminal, "fundoInicial", fundo));
         assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
         return UUID.fromString(r.texto("id"));
@@ -71,7 +73,7 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
     }
 
     static UtilizadorAutenticado quem(UUID id, String... permissoes) {
-        return new UtilizadorAutenticado(id, "x", "X", Set.of(), Set.of(permissoes));
+        return new UtilizadorAutenticado(id, "x", "X", Set.of(), Set.of(permissoes), UUID.randomUUID(), UtilizadorAutenticado.Origem.PALAVRA_PASSE, Optional.empty());
     }
 
     static BigDecimal d(String valor) {
