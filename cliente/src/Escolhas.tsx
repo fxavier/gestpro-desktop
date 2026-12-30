@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Escolha } from './comum';
+import { Escolha, Espera } from './comum';
 import { usePedir } from './contexto';
 import { Escolher } from './Escolher';
 import type { Esquemas } from './servidor';
@@ -22,7 +22,8 @@ export function useArmazens() {
 
 /** Um armazém activo, para um formulário. */
 export function EscolhaDeArmazem({ rotulo, name, inicial = 0 }: { rotulo: string; name: string; inicial?: number }) {
-  const { activos } = useArmazens();
+  const { activos, erro, repetir } = useArmazens();
+  if (erro) return <Espera erro={erro} repetir={repetir} />;
   return (
     // A chave repõe a escolha quando os armazéns chegam depois do formulário.
     <Escolha key={activos.length} rotulo={rotulo} name={name} defaultValue={activos[inicial]?.id}>

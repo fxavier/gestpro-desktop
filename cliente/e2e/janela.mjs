@@ -438,6 +438,62 @@ try {
   if (!soApi) assert.ok(readFileSync(ABERTO).equals(pdf), 'O PDF aberto não é o do servidor');
   passo('Factura a crédito: cadastro, emissão, numeração, lançamento, hash e PDF');
 
+  // Os pedidos que os outros ecrãs fazem, com os mesmos corpos; repetir com o mesmo id não duplica.
+  if (soApi) {
+    const armazem = await aceite(directa, 'POST', '/armazens', { codigo: 'PROVA', nome: 'Armazém da prova' });
+    const entrada = { id: randomUUID(), produto: produto.id, armazem: armazem.id, quantidade: '20', razao: 'Manual' };
+    await aceite(directa, 'POST', '/stock/entradas', entrada);
+    assert.equal((await aceite(directa, 'POST', '/stock/entradas', entrada)).saldo, '20.0000');
+    passo('Entrada de stock, repetida sem duplicar');
+
+    const contagem = await aceite(directa, 'POST', '/contagens', { armazem: armazem.id, cega: true });
+    assert.equal(contagem.itens[0].saldoSistema, undefined, 'a contagem cega não mostra o saldo');
+    const item = `/contagens/${contagem.id}/itens/${produto.id}`;
+    await aceite(directa, 'PUT', item, { id: randomUUID(), quantidade: '19' });
+    await aceite(directa, 'POST', `/contagens/${contagem.id}/reconciliacao`);
+    assert.equal((await aceite(directa, 'POST', `/contagens/${contagem.id}/conclusao`)).estado, 'CONCLUIDA');
+    assert.equal((await aceite(directa, 'GET', `/stock/saldos?armazem=${armazem.id}`)).itens[0].saldo, '19.0000');
+    passo('Contagem cega: abrir, contar, reconciliar e concluir');
+
+    const pedidoDeNota = {
+      id: randomUUID(),
+      fatura: primeira.id,
+      motivo: 'Devolução da prova',
+      dataEmissao: new Date(),
+      linhas: [{ ordem: 0, quantidade: '1' }],
+    };
+    const nota = await aceite(directa, 'POST', '/notas-credito', pedidoDeNota);
+    assert.equal((await aceite(directa, 'POST', '/notas-credito', pedidoDeNota)).numero, nota.numero);
+    assert.equal((await aceite(directa, 'POST', `/notas-credito/${nota.id}/liquidacao`, {})).estado, 'LIQUIDADA');
+    assert.equal((await aceite(directa, 'GET', `/notas-credito/${nota.id}/pdf`)).subarray(0, 5).toString(), '%PDF-');
+    passo('Nota de crédito por linha da factura, liquidada, com PDF');
+
+    const banco = await aceite(directa, 'POST', '/contas-bancarias', { nome: 'Banco da prova', tipo: 'BANCO', conta: '121' });
+    const recebimento = {
+      id: randomUUID(),
+      valor: '100',
+      recebidoEm: new Date(),
+      meio: 'TRANSFERENCIA',
+      contaBancaria: banco.id,
+    };
+    const antes = (await aceite(directa, 'GET', `/faturas/${primeira.id}`)).emAberto;
+    await aceite(directa, 'POST', `/faturas/${primeira.id}/recebimentos`, recebimento);
+    await aceite(directa, 'POST', `/faturas/${primeira.id}/recebimentos`, recebimento);
+    const depois = (await aceite(directa, 'GET', `/faturas/${primeira.id}`)).emAberto;
+    assert.equal(BigInt(antes.replace('.', '')) - BigInt(depois.replace('.', '')), 10000n);
+    assert.equal((await aceite(directa, 'GET', `/clientes/${cliente.id}/conta-corrente`)).itens.length > 2, true);
+    passo('Recebimento por transferência, repetido sem duplicar, na conta-corrente');
+
+    const csv = Buffer.from('nome;tipo;nuit\nImportada, Lda;empresa;400000029\n').toString('base64');
+    const importacao = { nomeFicheiro: 'clientes.csv', conteudo: csv };
+    const simulada = await aceite(directa, 'POST', '/clientes/importacao', { ...importacao, simular: true });
+    assert.deepEqual([simulada.linhas, simulada.gravadas, simulada.erros], [1, 0, []]);
+    assert.equal((await aceite(directa, 'POST', '/clientes/importacao', { ...importacao, simular: false })).gravadas, 1);
+    const repetida = await pedir('POST', '/clientes/importacao', { testemunho: directa, corpo: { ...importacao, simular: false } });
+    assert.equal(repetida.corpo.codigo, 'IMPORTACAO_REPETIDA');
+    passo('Importação: simular, gravar e recusar o mesmo ficheiro');
+  }
+
   const recusas = {
     alterada: ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
     'sem-assinatura': ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],

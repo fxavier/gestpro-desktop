@@ -221,7 +221,7 @@ it('transfere entre armazéns', async () => {
   expect(enviados(simulador, 'POST', '/stock/transferencias')[0]).toMatchObject({ origem: SEDE.id, destino: PORTO.id, quantidade: '4' });
 });
 
-it('sem permissão de movimentar não há botões; em Leitura ficam indisponíveis e dizem porquê', async () => {
+it('sem permissão de movimentar não há botões', async () => {
   await abrirEm(servidor(VER), 'Movimentos de stock');
   await screen.findByRole('table', { name: 'Movimentos' });
   expect(screen.queryByRole('button', { name: 'Nova entrada' })).not.toBeInTheDocument();

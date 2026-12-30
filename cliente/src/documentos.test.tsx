@@ -242,7 +242,7 @@ it('emite uma nota de crédito por linha, com confirmação, e repete com o mesm
   expect(await screen.findByRole('alert')).toHaveTextContent('Linha 2, Quantidade: Demasiado.');
   simulador.rotas['POST /notas-credito'] = cair;
   await clicar(utilizador, 'Confirmar e emitir');
-  await screen.findByRole('alert');
+  expect(await screen.findByText(/Não se sabe se o documento foi emitido/)).toBeVisible();
   simulador.rotas['POST /notas-credito'] = () => resposta(201, NC);
   await clicar(utilizador, 'Confirmar e emitir');
   expect(await screen.findByRole('heading', { level: 1, name: `Nota de crédito ${NC.numero}` })).toHaveFocus();
