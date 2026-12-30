@@ -13,6 +13,15 @@ public interface Lancamentos {
      */
     UUID registar(Lancamento lancamento);
 
+    /**
+     * Desfaz um lançamento com outro, das mesmas contas e com os lados trocados. Cada um só se desfaz uma vez: quem chama
+     * verifica-o antes, com o documento trancado.
+     */
+    UUID estornar(UUID lancamento, Instant data, UUID autor);
+
+    /** Se a conta existe no plano e aceita lançamentos. */
+    boolean aceita(String conta);
+
     /** Todos os que vieram de documentos deste tipo, para quem os emitiu os conferir. */
     List<DeDocumento> deDocumentos(String documentoTipo);
 

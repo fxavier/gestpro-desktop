@@ -12,6 +12,7 @@ import static org.jooq.impl.DSL.when;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -38,6 +39,25 @@ class LancamentosNaBase implements Lancamentos {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID registar(Lancamento l) {
+        return gravar(l, null);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public UUID estornar(UUID lancamento, Instant data, UUID autor) {
+        var l = bd.selectFrom(LANCAMENTO).where(LANCAMENTO.ID.eq(lancamento)).fetchSingle();
+        var contrarias = bd.selectFrom(PARTIDA).where(PARTIDA.LANCAMENTO.eq(lancamento)).orderBy(PARTIDA.ORDEM)
+            .fetch(p -> new Partida(p.getConta(), Lado.valueOf(p.getLado()) == Lado.DEBITO ? Lado.CREDITO : Lado.DEBITO, p.getValor(), p.getHistorico()));
+        return gravar(new Lancamento(l.getDiario(), data, l.getOrigem(), "Lancamento", lancamento, "ESTORNO: " + l.getHistorico(), autor, contrarias), lancamento);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean aceita(String conta) {
+        return bd.fetchExists(CONTA_PGC, CONTA_PGC.CODIGO.eq(conta), CONTA_PGC.ACEITA_LANCAMENTO.isTrue());
+    }
+
+    private UUID gravar(Lancamento l, UUID estorna) {
         var total = verificar(l.partidas());
         // A base arredonda aos microssegundos, o que podia empurrar a data para o mês seguinte ao do período.
         var data = l.data().truncatedTo(ChronoUnit.MICROS);
@@ -55,6 +75,7 @@ class LancamentosNaBase implements Lancamentos {
             .set(LANCAMENTO.DOCUMENTO_TIPO, l.documentoTipo()).set(LANCAMENTO.DOCUMENTO_ID, l.documentoId())
             .set(LANCAMENTO.HISTORICO, l.historico()).set(LANCAMENTO.VALOR_TOTAL, total)
             .set(LANCAMENTO.CRIADO_POR, l.autor()).set(LANCAMENTO.CRIADO_EM, clock.instant())
+            .set(LANCAMENTO.ESTORNA, estorna)
             .execute();
         for (int i = 0; i < l.partidas().size(); i++) {
             var p = l.partidas().get(i);

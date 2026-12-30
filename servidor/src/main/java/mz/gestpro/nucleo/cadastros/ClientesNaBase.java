@@ -37,11 +37,21 @@ class ClientesNaBase implements Clientes {
     }
 
     @Override
+    public Adquirente obter(UUID cliente) {
+        return adquirente(registo(cliente));
+    }
+
+    @Override
     public Adquirente paraCredito(UUID cliente) {
+        if (cliente.equals(CONSUMIDOR_FINAL)) throw new Recusa(CodigoErro.CLIENTE_TECNICO);
         var c = registo(cliente);
         if (!c.getActivo()) throw new Recusa(CodigoErro.CLIENTE_NAO_ATIVO);
+        return adquirente(c);
+    }
+
+    private static Adquirente adquirente(ClienteRecord c) {
         var morada = Stream.of(c.getEndereco(), c.getCidade()).filter(Objects::nonNull).collect(Collectors.joining(", "));
-        return new Adquirente(c.getId(), c.getNome(), c.getNuit(), morada.isEmpty() ? null : morada);
+        return new Adquirente(c.getId(), c.getNome(), c.getNuit(), morada.isEmpty() ? null : morada, c.getDiasPagamento(), c.getLimiteCredito());
     }
 
     Cliente consultar(UUID id) {
