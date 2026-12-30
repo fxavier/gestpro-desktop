@@ -92,16 +92,20 @@ class OperacoesDoContratoTest {
                 for (var verbo : rota.getMethodsCondition().getMethods())
                     obtidas.put(verbo + " " + caminho, new Declarada(o.modulo().name(), o.classe().name(), o.permissao(), o.publica(), o.transaccaoPropria()));
         });
-        assertThat(obtidas).isEqualTo(doContrato());
+        assertThat(obtidas).isEqualTo(doContrato(false));
+        // Uma operação já feita não pode ficar marcada: a marca tira-se com ela.
+        assertThat(obtidas).doesNotContainKeys(doContrato(true).keySet().toArray(String[]::new));
     }
 
+    /** {@code x-por-construir} diz que pista ainda a vai fazer. No fim da fase 2 não pode restar nenhuma. */
     @SuppressWarnings("unchecked")
-    private static Map<String, Declarada> doContrato() throws Exception {
+    private static Map<String, Declarada> doContrato(boolean porConstruir) throws Exception {
         Map<String, Object> yaml = new Yaml().load(Files.readString(Path.of("../docs/contratos/api-v1.yaml")));
         var esperadas = new TreeMap<String, Declarada>();
         ((Map<String, Map<String, Object>>) yaml.get("paths")).forEach((caminho, verbos) -> verbos.forEach((verbo, valor) -> {
             if (!new TreeSet<>(List.of("get", "post", "put", "delete")).contains(verbo)) return;
             var o = (Map<String, Object>) valor;
+            if (o.containsKey("x-por-construir") != porConstruir) return;
             esperadas.put(verbo.toUpperCase() + " /api/v1" + caminho, new Declarada((String) o.getOrDefault("x-modulo", Modulo.NUCLEO.name()), (String) o.get("x-classe"),
                 (String) o.getOrDefault("x-permissao", ""), List.of().equals(o.get("security")), "propria".equals(o.get("x-transaccao"))));
         }));

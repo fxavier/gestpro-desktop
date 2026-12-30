@@ -7,9 +7,13 @@ package mz.gestprobd;
 import java.util.Arrays;
 import java.util.List;
 
+import mz.gestprobd.tables.Armazem;
+import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.ContaPgc;
+import mz.gestprobd.tables.ContagemStock;
+import mz.gestprobd.tables.ContagemStockItem;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -20,6 +24,8 @@ import mz.gestprobd.tables.FaturaPdf;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
+import mz.gestprobd.tables.MovimentoCaixa;
+import mz.gestprobd.tables.MovimentoStock;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
@@ -27,9 +33,12 @@ import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.SessaoCaixa;
 import mz.gestprobd.tables.TaxaIva;
+import mz.gestprobd.tables.TerminalPos;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
 
@@ -54,6 +63,16 @@ public class DefaultSchema extends SchemaImpl {
     public static final DefaultSchema DEFAULT_SCHEMA = new DefaultSchema();
 
     /**
+     * The table <code>armazem</code>.
+     */
+    public final Armazem ARMAZEM = Armazem.ARMAZEM;
+
+    /**
+     * The table <code>categoria_produto</code>.
+     */
+    public final CategoriaProduto CATEGORIA_PRODUTO = CategoriaProduto.CATEGORIA_PRODUTO;
+
+    /**
      * The table <code>cliente</code>.
      */
     public final Cliente CLIENTE = Cliente.CLIENTE;
@@ -67,6 +86,16 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>conta_pgc</code>.
      */
     public final ContaPgc CONTA_PGC = ContaPgc.CONTA_PGC;
+
+    /**
+     * The table <code>contagem_stock</code>.
+     */
+    public final ContagemStock CONTAGEM_STOCK = ContagemStock.CONTAGEM_STOCK;
+
+    /**
+     * The table <code>contagem_stock_item</code>.
+     */
+    public final ContagemStockItem CONTAGEM_STOCK_ITEM = ContagemStockItem.CONTAGEM_STOCK_ITEM;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -119,6 +148,16 @@ public class DefaultSchema extends SchemaImpl {
     public final ModuloDesligado MODULO_DESLIGADO = ModuloDesligado.MODULO_DESLIGADO;
 
     /**
+     * The table <code>movimento_caixa</code>.
+     */
+    public final MovimentoCaixa MOVIMENTO_CAIXA = MovimentoCaixa.MOVIMENTO_CAIXA;
+
+    /**
+     * The table <code>movimento_stock</code>.
+     */
+    public final MovimentoStock MOVIMENTO_STOCK = MovimentoStock.MOVIMENTO_STOCK;
+
+    /**
      * The table <code>papel</code>.
      */
     public final Papel PAPEL = Papel.PAPEL;
@@ -154,6 +193,11 @@ public class DefaultSchema extends SchemaImpl {
     public final Relogio RELOGIO = Relogio.RELOGIO;
 
     /**
+     * The table <code>saldo_stock</code>.
+     */
+    public final SaldoStock SALDO_STOCK = SaldoStock.SALDO_STOCK;
+
+    /**
      * The table <code>serie_documento</code>.
      */
     public final SerieDocumento SERIE_DOCUMENTO = SerieDocumento.SERIE_DOCUMENTO;
@@ -164,9 +208,19 @@ public class DefaultSchema extends SchemaImpl {
     public final Sessao SESSAO = Sessao.SESSAO;
 
     /**
+     * The table <code>sessao_caixa</code>.
+     */
+    public final SessaoCaixa SESSAO_CAIXA = SessaoCaixa.SESSAO_CAIXA;
+
+    /**
      * The table <code>taxa_iva</code>.
      */
     public final TaxaIva TAXA_IVA = TaxaIva.TAXA_IVA;
+
+    /**
+     * The table <code>terminal_pos</code>.
+     */
+    public final TerminalPos TERMINAL_POS = TerminalPos.TERMINAL_POS;
 
     /**
      * The table <code>utilizador</code>.
@@ -201,9 +255,13 @@ public class DefaultSchema extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            Armazem.ARMAZEM,
+            CategoriaProduto.CATEGORIA_PRODUTO,
             Cliente.CLIENTE,
             CodigoRecuperacao.CODIGO_RECUPERACAO,
             ContaPgc.CONTA_PGC,
+            ContagemStock.CONTAGEM_STOCK,
+            ContagemStockItem.CONTAGEM_STOCK_ITEM,
             DesbloqueioAplicado.DESBLOQUEIO_APLICADO,
             Diario.DIARIO,
             Empresa.EMPRESA,
@@ -214,6 +272,8 @@ public class DefaultSchema extends SchemaImpl {
             Lancamento.LANCAMENTO,
             LicencaRevisao.LICENCA_REVISAO,
             ModuloDesligado.MODULO_DESLIGADO,
+            MovimentoCaixa.MOVIMENTO_CAIXA,
+            MovimentoStock.MOVIMENTO_STOCK,
             Papel.PAPEL,
             PapelPermissao.PAPEL_PERMISSAO,
             Partida.PARTIDA,
@@ -221,9 +281,12 @@ public class DefaultSchema extends SchemaImpl {
             Produto.PRODUTO,
             RegistoAcesso.REGISTO_ACESSO,
             Relogio.RELOGIO,
+            SaldoStock.SALDO_STOCK,
             SerieDocumento.SERIE_DOCUMENTO,
             Sessao.SESSAO,
+            SessaoCaixa.SESSAO_CAIXA,
             TaxaIva.TAXA_IVA,
+            TerminalPos.TERMINAL_POS,
             Utilizador.UTILIZADOR,
             UtilizadorPapel.UTILIZADOR_PAPEL
         );

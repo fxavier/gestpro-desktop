@@ -77,6 +77,19 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
 
+O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
+
+**Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
+
+1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`);
+2. a venda, para anular ou devolver;
+3. a sessão POS e só depois a sessão de caixa;
+4. os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
+5. as séries: `VENDA`, `NOTA_CREDITO`, `FATURA`;
+6. os diários: `VD`, `CX`, `BN`.
+
+O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
+
 **Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, série, diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
 
 **Uma fatura não sofre `UPDATE`**, nem durante a emissão: o id nasce no Posto, o lançamento grava-se antes dela e o PDF tem tabela própria.

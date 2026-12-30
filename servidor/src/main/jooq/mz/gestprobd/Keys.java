@@ -4,9 +4,13 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.Armazem;
+import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.ContaPgc;
+import mz.gestprobd.tables.ContagemStock;
+import mz.gestprobd.tables.ContagemStockItem;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -17,6 +21,8 @@ import mz.gestprobd.tables.FaturaPdf;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
+import mz.gestprobd.tables.MovimentoCaixa;
+import mz.gestprobd.tables.MovimentoStock;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
@@ -24,14 +30,21 @@ import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.SessaoCaixa;
 import mz.gestprobd.tables.TaxaIva;
+import mz.gestprobd.tables.TerminalPos;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
+import mz.gestprobd.tables.records.ArmazemRecord;
+import mz.gestprobd.tables.records.CategoriaProdutoRecord;
 import mz.gestprobd.tables.records.ClienteRecord;
 import mz.gestprobd.tables.records.CodigoRecuperacaoRecord;
 import mz.gestprobd.tables.records.ContaPgcRecord;
+import mz.gestprobd.tables.records.ContagemStockItemRecord;
+import mz.gestprobd.tables.records.ContagemStockRecord;
 import mz.gestprobd.tables.records.DesbloqueioAplicadoRecord;
 import mz.gestprobd.tables.records.DiarioRecord;
 import mz.gestprobd.tables.records.EmpresaRecord;
@@ -42,6 +55,8 @@ import mz.gestprobd.tables.records.FaturaRecord;
 import mz.gestprobd.tables.records.LancamentoRecord;
 import mz.gestprobd.tables.records.LicencaRevisaoRecord;
 import mz.gestprobd.tables.records.ModuloDesligadoRecord;
+import mz.gestprobd.tables.records.MovimentoCaixaRecord;
+import mz.gestprobd.tables.records.MovimentoStockRecord;
 import mz.gestprobd.tables.records.PapelPermissaoRecord;
 import mz.gestprobd.tables.records.PapelRecord;
 import mz.gestprobd.tables.records.PartidaRecord;
@@ -49,9 +64,12 @@ import mz.gestprobd.tables.records.PermissaoRecord;
 import mz.gestprobd.tables.records.ProdutoRecord;
 import mz.gestprobd.tables.records.RegistoAcessoRecord;
 import mz.gestprobd.tables.records.RelogioRecord;
+import mz.gestprobd.tables.records.SaldoStockRecord;
 import mz.gestprobd.tables.records.SerieDocumentoRecord;
+import mz.gestprobd.tables.records.SessaoCaixaRecord;
 import mz.gestprobd.tables.records.SessaoRecord;
 import mz.gestprobd.tables.records.TaxaIvaRecord;
+import mz.gestprobd.tables.records.TerminalPosRecord;
 import mz.gestprobd.tables.records.UtilizadorPapelRecord;
 import mz.gestprobd.tables.records.UtilizadorRecord;
 
@@ -74,11 +92,18 @@ public class Keys {
     // UNIQUE and PRIMARY KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final UniqueKey<ArmazemRecord> ARMAZEM_CODIGO_KEY = Internal.createUniqueKey(Armazem.ARMAZEM, DSL.name("armazem_codigo_key"), new TableField[] { Armazem.ARMAZEM.CODIGO }, true);
+    public static final UniqueKey<ArmazemRecord> ARMAZEM_PKEY = Internal.createUniqueKey(Armazem.ARMAZEM, DSL.name("armazem_pkey"), new TableField[] { Armazem.ARMAZEM.ID }, true);
+    public static final UniqueKey<CategoriaProdutoRecord> CATEGORIA_PRODUTO_NOME_KEY = Internal.createUniqueKey(CategoriaProduto.CATEGORIA_PRODUTO, DSL.name("categoria_produto_nome_key"), new TableField[] { CategoriaProduto.CATEGORIA_PRODUTO.NOME }, true);
+    public static final UniqueKey<CategoriaProdutoRecord> CATEGORIA_PRODUTO_PKEY = Internal.createUniqueKey(CategoriaProduto.CATEGORIA_PRODUTO, DSL.name("categoria_produto_pkey"), new TableField[] { CategoriaProduto.CATEGORIA_PRODUTO.ID }, true);
     public static final UniqueKey<ClienteRecord> CLIENTE_CODIGO_KEY = Internal.createUniqueKey(Cliente.CLIENTE, DSL.name("cliente_codigo_key"), new TableField[] { Cliente.CLIENTE.CODIGO }, true);
     public static final UniqueKey<ClienteRecord> CLIENTE_NUIT_KEY = Internal.createUniqueKey(Cliente.CLIENTE, DSL.name("cliente_nuit_key"), new TableField[] { Cliente.CLIENTE.NUIT }, true);
     public static final UniqueKey<ClienteRecord> CLIENTE_PKEY = Internal.createUniqueKey(Cliente.CLIENTE, DSL.name("cliente_pkey"), new TableField[] { Cliente.CLIENTE.ID }, true);
     public static final UniqueKey<CodigoRecuperacaoRecord> CODIGO_RECUPERACAO_PKEY = Internal.createUniqueKey(CodigoRecuperacao.CODIGO_RECUPERACAO, DSL.name("codigo_recuperacao_pkey"), new TableField[] { CodigoRecuperacao.CODIGO_RECUPERACAO.UNICA }, true);
     public static final UniqueKey<ContaPgcRecord> CONTA_PGC_PKEY = Internal.createUniqueKey(ContaPgc.CONTA_PGC, DSL.name("conta_pgc_pkey"), new TableField[] { ContaPgc.CONTA_PGC.CODIGO }, true);
+    public static final UniqueKey<ContagemStockRecord> CONTAGEM_STOCK_NUMERO_KEY = Internal.createUniqueKey(ContagemStock.CONTAGEM_STOCK, DSL.name("contagem_stock_numero_key"), new TableField[] { ContagemStock.CONTAGEM_STOCK.NUMERO }, true);
+    public static final UniqueKey<ContagemStockRecord> CONTAGEM_STOCK_PKEY = Internal.createUniqueKey(ContagemStock.CONTAGEM_STOCK, DSL.name("contagem_stock_pkey"), new TableField[] { ContagemStock.CONTAGEM_STOCK.ID }, true);
+    public static final UniqueKey<ContagemStockItemRecord> CONTAGEM_STOCK_ITEM_PKEY = Internal.createUniqueKey(ContagemStockItem.CONTAGEM_STOCK_ITEM, DSL.name("contagem_stock_item_pkey"), new TableField[] { ContagemStockItem.CONTAGEM_STOCK_ITEM.CONTAGEM, ContagemStockItem.CONTAGEM_STOCK_ITEM.PRODUTO }, true);
     public static final UniqueKey<DesbloqueioAplicadoRecord> DESBLOQUEIO_APLICADO_PKEY = Internal.createUniqueKey(DesbloqueioAplicado.DESBLOQUEIO_APLICADO, DSL.name("desbloqueio_aplicado_pkey"), new TableField[] { DesbloqueioAplicado.DESBLOQUEIO_APLICADO.ID }, true);
     public static final UniqueKey<DiarioRecord> DIARIO_PKEY = Internal.createUniqueKey(Diario.DIARIO, DSL.name("diario_pkey"), new TableField[] { Diario.DIARIO.CODIGO }, true);
     public static final UniqueKey<EmpresaRecord> EMPRESA_PKEY = Internal.createUniqueKey(Empresa.EMPRESA, DSL.name("empresa_pkey"), new TableField[] { Empresa.EMPRESA.UNICA }, true);
@@ -93,19 +118,27 @@ public class Keys {
     public static final UniqueKey<LancamentoRecord> LANCAMENTO_PKEY = Internal.createUniqueKey(Lancamento.LANCAMENTO, DSL.name("lancamento_pkey"), new TableField[] { Lancamento.LANCAMENTO.ID }, true);
     public static final UniqueKey<LicencaRevisaoRecord> LICENCA_REVISAO_PKEY = Internal.createUniqueKey(LicencaRevisao.LICENCA_REVISAO, DSL.name("licenca_revisao_pkey"), new TableField[] { LicencaRevisao.LICENCA_REVISAO.INSTALACAO, LicencaRevisao.LICENCA_REVISAO.REVISAO }, true);
     public static final UniqueKey<ModuloDesligadoRecord> MODULO_DESLIGADO_PKEY = Internal.createUniqueKey(ModuloDesligado.MODULO_DESLIGADO, DSL.name("modulo_desligado_pkey"), new TableField[] { ModuloDesligado.MODULO_DESLIGADO.MODULO }, true);
+    public static final UniqueKey<MovimentoCaixaRecord> MOVIMENTO_CAIXA_PKEY = Internal.createUniqueKey(MovimentoCaixa.MOVIMENTO_CAIXA, DSL.name("movimento_caixa_pkey"), new TableField[] { MovimentoCaixa.MOVIMENTO_CAIXA.ID }, true);
+    public static final UniqueKey<MovimentoStockRecord> MOVIMENTO_STOCK_PKEY = Internal.createUniqueKey(MovimentoStock.MOVIMENTO_STOCK, DSL.name("movimento_stock_pkey"), new TableField[] { MovimentoStock.MOVIMENTO_STOCK.ID }, true);
     public static final UniqueKey<PapelRecord> PAPEL_PKEY = Internal.createUniqueKey(Papel.PAPEL, DSL.name("papel_pkey"), new TableField[] { Papel.PAPEL.CODIGO }, true);
     public static final UniqueKey<PapelPermissaoRecord> PAPEL_PERMISSAO_PKEY = Internal.createUniqueKey(PapelPermissao.PAPEL_PERMISSAO, DSL.name("papel_permissao_pkey"), new TableField[] { PapelPermissao.PAPEL_PERMISSAO.PAPEL, PapelPermissao.PAPEL_PERMISSAO.PERMISSAO }, true);
     public static final UniqueKey<PartidaRecord> PARTIDA_PKEY = Internal.createUniqueKey(Partida.PARTIDA, DSL.name("partida_pkey"), new TableField[] { Partida.PARTIDA.LANCAMENTO, Partida.PARTIDA.ORDEM }, true);
     public static final UniqueKey<PermissaoRecord> PERMISSAO_PKEY = Internal.createUniqueKey(Permissao.PERMISSAO, DSL.name("permissao_pkey"), new TableField[] { Permissao.PERMISSAO.CODIGO }, true);
+    public static final UniqueKey<ProdutoRecord> PRODUTO_CODIGO_BARRAS_KEY = Internal.createUniqueKey(Produto.PRODUTO, DSL.name("produto_codigo_barras_key"), new TableField[] { Produto.PRODUTO.CODIGO_BARRAS }, true);
     public static final UniqueKey<ProdutoRecord> PRODUTO_PKEY = Internal.createUniqueKey(Produto.PRODUTO, DSL.name("produto_pkey"), new TableField[] { Produto.PRODUTO.ID }, true);
     public static final UniqueKey<ProdutoRecord> PRODUTO_SKU_KEY = Internal.createUniqueKey(Produto.PRODUTO, DSL.name("produto_sku_key"), new TableField[] { Produto.PRODUTO.SKU }, true);
     public static final UniqueKey<RegistoAcessoRecord> REGISTO_ACESSO_PKEY = Internal.createUniqueKey(RegistoAcesso.REGISTO_ACESSO, DSL.name("registo_acesso_pkey"), new TableField[] { RegistoAcesso.REGISTO_ACESSO.ID }, true);
     public static final UniqueKey<RelogioRecord> RELOGIO_PKEY = Internal.createUniqueKey(Relogio.RELOGIO, DSL.name("relogio_pkey"), new TableField[] { Relogio.RELOGIO.UNICA }, true);
+    public static final UniqueKey<SaldoStockRecord> SALDO_STOCK_PKEY = Internal.createUniqueKey(SaldoStock.SALDO_STOCK, DSL.name("saldo_stock_pkey"), new TableField[] { SaldoStock.SALDO_STOCK.PRODUTO, SaldoStock.SALDO_STOCK.ARMAZEM }, true);
     public static final UniqueKey<SerieDocumentoRecord> SERIE_DOCUMENTO_PKEY = Internal.createUniqueKey(SerieDocumento.SERIE_DOCUMENTO, DSL.name("serie_documento_pkey"), new TableField[] { SerieDocumento.SERIE_DOCUMENTO.ID }, true);
     public static final UniqueKey<SerieDocumentoRecord> SERIE_DOCUMENTO_PREFIXO_ANO_KEY = Internal.createUniqueKey(SerieDocumento.SERIE_DOCUMENTO, DSL.name("serie_documento_prefixo_ano_key"), new TableField[] { SerieDocumento.SERIE_DOCUMENTO.PREFIXO, SerieDocumento.SERIE_DOCUMENTO.ANO }, true);
     public static final UniqueKey<SerieDocumentoRecord> SERIE_DOCUMENTO_TIPO_ANO_KEY = Internal.createUniqueKey(SerieDocumento.SERIE_DOCUMENTO, DSL.name("serie_documento_tipo_ano_key"), new TableField[] { SerieDocumento.SERIE_DOCUMENTO.TIPO, SerieDocumento.SERIE_DOCUMENTO.ANO }, true);
     public static final UniqueKey<SessaoRecord> SESSAO_PKEY = Internal.createUniqueKey(Sessao.SESSAO, DSL.name("sessao_pkey"), new TableField[] { Sessao.SESSAO.TESTEMUNHO_SHA256 }, true);
+    public static final UniqueKey<SessaoCaixaRecord> SESSAO_CAIXA_NUMERO_KEY = Internal.createUniqueKey(SessaoCaixa.SESSAO_CAIXA, DSL.name("sessao_caixa_numero_key"), new TableField[] { SessaoCaixa.SESSAO_CAIXA.NUMERO }, true);
+    public static final UniqueKey<SessaoCaixaRecord> SESSAO_CAIXA_PKEY = Internal.createUniqueKey(SessaoCaixa.SESSAO_CAIXA, DSL.name("sessao_caixa_pkey"), new TableField[] { SessaoCaixa.SESSAO_CAIXA.ID }, true);
     public static final UniqueKey<TaxaIvaRecord> TAXA_IVA_PKEY = Internal.createUniqueKey(TaxaIva.TAXA_IVA, DSL.name("taxa_iva_pkey"), new TableField[] { TaxaIva.TAXA_IVA.TAXA, TaxaIva.TAXA_IVA.VIGENTE_DESDE }, true);
+    public static final UniqueKey<TerminalPosRecord> TERMINAL_POS_CODIGO_KEY = Internal.createUniqueKey(TerminalPos.TERMINAL_POS, DSL.name("terminal_pos_codigo_key"), new TableField[] { TerminalPos.TERMINAL_POS.CODIGO }, true);
+    public static final UniqueKey<TerminalPosRecord> TERMINAL_POS_PKEY = Internal.createUniqueKey(TerminalPos.TERMINAL_POS, DSL.name("terminal_pos_pkey"), new TableField[] { TerminalPos.TERMINAL_POS.ID }, true);
     public static final UniqueKey<UtilizadorRecord> UTILIZADOR_NOME_UNICO = Internal.createUniqueKey(Utilizador.UTILIZADOR, DSL.name("utilizador_nome_unico"), new TableField[] { Utilizador.UTILIZADOR.NOME_UTILIZADOR }, true);
     public static final UniqueKey<UtilizadorRecord> UTILIZADOR_PKEY = Internal.createUniqueKey(Utilizador.UTILIZADOR, DSL.name("utilizador_pkey"), new TableField[] { Utilizador.UTILIZADOR.ID }, true);
     public static final UniqueKey<UtilizadorPapelRecord> UTILIZADOR_PAPEL_PKEY = Internal.createUniqueKey(UtilizadorPapel.UTILIZADOR_PAPEL, DSL.name("utilizador_papel_pkey"), new TableField[] { UtilizadorPapel.UTILIZADOR_PAPEL.UTILIZADOR, UtilizadorPapel.UTILIZADOR_PAPEL.PAPEL }, true);
@@ -114,7 +147,13 @@ public class Keys {
     // FOREIGN KEY definitions
     // -------------------------------------------------------------------------
 
+    public static final ForeignKey<CategoriaProdutoRecord, ContaPgcRecord> CATEGORIA_PRODUTO__CATEGORIA_PRODUTO_CONTA_VENDAS_FKEY = Internal.createForeignKey(CategoriaProduto.CATEGORIA_PRODUTO, DSL.name("categoria_produto_conta_vendas_fkey"), new TableField[] { CategoriaProduto.CATEGORIA_PRODUTO.CONTA_VENDAS }, Keys.CONTA_PGC_PKEY, new TableField[] { ContaPgc.CONTA_PGC.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<ContaPgcRecord, ContaPgcRecord> CONTA_PGC__CONTA_PGC_CONTA_MAE_FKEY = Internal.createForeignKey(ContaPgc.CONTA_PGC, DSL.name("conta_pgc_conta_mae_fkey"), new TableField[] { ContaPgc.CONTA_PGC.CONTA_MAE }, Keys.CONTA_PGC_PKEY, new TableField[] { ContaPgc.CONTA_PGC.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ContagemStockRecord, ArmazemRecord> CONTAGEM_STOCK__CONTAGEM_STOCK_ARMAZEM_FKEY = Internal.createForeignKey(ContagemStock.CONTAGEM_STOCK, DSL.name("contagem_stock_armazem_fkey"), new TableField[] { ContagemStock.CONTAGEM_STOCK.ARMAZEM }, Keys.ARMAZEM_PKEY, new TableField[] { Armazem.ARMAZEM.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ContagemStockRecord, CategoriaProdutoRecord> CONTAGEM_STOCK__CONTAGEM_STOCK_CATEGORIA_FKEY = Internal.createForeignKey(ContagemStock.CONTAGEM_STOCK, DSL.name("contagem_stock_categoria_fkey"), new TableField[] { ContagemStock.CONTAGEM_STOCK.CATEGORIA }, Keys.CATEGORIA_PRODUTO_PKEY, new TableField[] { CategoriaProduto.CATEGORIA_PRODUTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ContagemStockItemRecord, ContagemStockRecord> CONTAGEM_STOCK_ITEM__CONTAGEM_STOCK_ITEM_CONTAGEM_FKEY = Internal.createForeignKey(ContagemStockItem.CONTAGEM_STOCK_ITEM, DSL.name("contagem_stock_item_contagem_fkey"), new TableField[] { ContagemStockItem.CONTAGEM_STOCK_ITEM.CONTAGEM }, Keys.CONTAGEM_STOCK_PKEY, new TableField[] { ContagemStock.CONTAGEM_STOCK.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ContagemStockItemRecord, MovimentoStockRecord> CONTAGEM_STOCK_ITEM__CONTAGEM_STOCK_ITEM_MOVIMENTO_FKEY = Internal.createForeignKey(ContagemStockItem.CONTAGEM_STOCK_ITEM, DSL.name("contagem_stock_item_movimento_fkey"), new TableField[] { ContagemStockItem.CONTAGEM_STOCK_ITEM.MOVIMENTO }, Keys.MOVIMENTO_STOCK_PKEY, new TableField[] { MovimentoStock.MOVIMENTO_STOCK.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ContagemStockItemRecord, ProdutoRecord> CONTAGEM_STOCK_ITEM__CONTAGEM_STOCK_ITEM_PRODUTO_FKEY = Internal.createForeignKey(ContagemStockItem.CONTAGEM_STOCK_ITEM, DSL.name("contagem_stock_item_produto_fkey"), new TableField[] { ContagemStockItem.CONTAGEM_STOCK_ITEM.PRODUTO }, Keys.PRODUTO_PKEY, new TableField[] { Produto.PRODUTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<FaturaRecord, ClienteRecord> FATURA__FATURA_CLIENTE_FKEY = Internal.createForeignKey(Fatura.FATURA, DSL.name("fatura_cliente_fkey"), new TableField[] { Fatura.FATURA.CLIENTE }, Keys.CLIENTE_PKEY, new TableField[] { Cliente.CLIENTE.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<FaturaRecord, LancamentoRecord> FATURA__FATURA_LANCAMENTO_FKEY = Internal.createForeignKey(Fatura.FATURA, DSL.name("fatura_lancamento_fkey"), new TableField[] { Fatura.FATURA.LANCAMENTO }, Keys.LANCAMENTO_PKEY, new TableField[] { Lancamento.LANCAMENTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<FaturaRecord, SerieDocumentoRecord> FATURA__FATURA_SERIE_FKEY = Internal.createForeignKey(Fatura.FATURA, DSL.name("fatura_serie_fkey"), new TableField[] { Fatura.FATURA.SERIE }, Keys.SERIE_DOCUMENTO_PKEY, new TableField[] { SerieDocumento.SERIE_DOCUMENTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
@@ -123,13 +162,20 @@ public class Keys {
     public static final ForeignKey<FaturaLinhaRecord, ProdutoRecord> FATURA_LINHA__FATURA_LINHA_PRODUTO_FKEY = Internal.createForeignKey(FaturaLinha.FATURA_LINHA, DSL.name("fatura_linha_produto_fkey"), new TableField[] { FaturaLinha.FATURA_LINHA.PRODUTO }, Keys.PRODUTO_PKEY, new TableField[] { Produto.PRODUTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<FaturaPdfRecord, FaturaRecord> FATURA_PDF__FATURA_PDF_FATURA_FKEY = Internal.createForeignKey(FaturaPdf.FATURA_PDF, DSL.name("fatura_pdf_fatura_fkey"), new TableField[] { FaturaPdf.FATURA_PDF.FATURA }, Keys.FATURA_PKEY, new TableField[] { Fatura.FATURA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<LancamentoRecord, DiarioRecord> LANCAMENTO__LANCAMENTO_DIARIO_FKEY = Internal.createForeignKey(Lancamento.LANCAMENTO, DSL.name("lancamento_diario_fkey"), new TableField[] { Lancamento.LANCAMENTO.DIARIO }, Keys.DIARIO_PKEY, new TableField[] { Diario.DIARIO.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MovimentoCaixaRecord, SessaoCaixaRecord> MOVIMENTO_CAIXA__MOVIMENTO_CAIXA_SESSAO_FKEY = Internal.createForeignKey(MovimentoCaixa.MOVIMENTO_CAIXA, DSL.name("movimento_caixa_sessao_fkey"), new TableField[] { MovimentoCaixa.MOVIMENTO_CAIXA.SESSAO }, Keys.SESSAO_CAIXA_PKEY, new TableField[] { SessaoCaixa.SESSAO_CAIXA.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MovimentoStockRecord, ArmazemRecord> MOVIMENTO_STOCK__MOVIMENTO_STOCK_ARMAZEM_FKEY = Internal.createForeignKey(MovimentoStock.MOVIMENTO_STOCK, DSL.name("movimento_stock_armazem_fkey"), new TableField[] { MovimentoStock.MOVIMENTO_STOCK.ARMAZEM }, Keys.ARMAZEM_PKEY, new TableField[] { Armazem.ARMAZEM.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<MovimentoStockRecord, ProdutoRecord> MOVIMENTO_STOCK__MOVIMENTO_STOCK_PRODUTO_FKEY = Internal.createForeignKey(MovimentoStock.MOVIMENTO_STOCK, DSL.name("movimento_stock_produto_fkey"), new TableField[] { MovimentoStock.MOVIMENTO_STOCK.PRODUTO }, Keys.PRODUTO_PKEY, new TableField[] { Produto.PRODUTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PapelPermissaoRecord, PapelRecord> PAPEL_PERMISSAO__PAPEL_PERMISSAO_PAPEL_FKEY = Internal.createForeignKey(PapelPermissao.PAPEL_PERMISSAO, DSL.name("papel_permissao_papel_fkey"), new TableField[] { PapelPermissao.PAPEL_PERMISSAO.PAPEL }, Keys.PAPEL_PKEY, new TableField[] { Papel.PAPEL.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PapelPermissaoRecord, PermissaoRecord> PAPEL_PERMISSAO__PAPEL_PERMISSAO_PERMISSAO_FKEY = Internal.createForeignKey(PapelPermissao.PAPEL_PERMISSAO, DSL.name("papel_permissao_permissao_fkey"), new TableField[] { PapelPermissao.PAPEL_PERMISSAO.PERMISSAO }, Keys.PERMISSAO_PKEY, new TableField[] { Permissao.PERMISSAO.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PartidaRecord, ContaPgcRecord> PARTIDA__PARTIDA_CONTA_FKEY = Internal.createForeignKey(Partida.PARTIDA, DSL.name("partida_conta_fkey"), new TableField[] { Partida.PARTIDA.CONTA }, Keys.CONTA_PGC_PKEY, new TableField[] { ContaPgc.CONTA_PGC.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<PartidaRecord, LancamentoRecord> PARTIDA__PARTIDA_LANCAMENTO_FKEY = Internal.createForeignKey(Partida.PARTIDA, DSL.name("partida_lancamento_fkey"), new TableField[] { Partida.PARTIDA.LANCAMENTO }, Keys.LANCAMENTO_PKEY, new TableField[] { Lancamento.LANCAMENTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<ProdutoRecord, CategoriaProdutoRecord> PRODUTO__PRODUTO_CATEGORIA_FKEY = Internal.createForeignKey(Produto.PRODUTO, DSL.name("produto_categoria_fkey"), new TableField[] { Produto.PRODUTO.CATEGORIA }, Keys.CATEGORIA_PRODUTO_PKEY, new TableField[] { CategoriaProduto.CATEGORIA_PRODUTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RegistoAcessoRecord, UtilizadorRecord> REGISTO_ACESSO__REGISTO_ACESSO_AUTOR_FKEY = Internal.createForeignKey(RegistoAcesso.REGISTO_ACESSO, DSL.name("registo_acesso_autor_fkey"), new TableField[] { RegistoAcesso.REGISTO_ACESSO.AUTOR }, Keys.UTILIZADOR_PKEY, new TableField[] { Utilizador.UTILIZADOR.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<RegistoAcessoRecord, UtilizadorRecord> REGISTO_ACESSO__REGISTO_ACESSO_UTILIZADOR_FKEY = Internal.createForeignKey(RegistoAcesso.REGISTO_ACESSO, DSL.name("registo_acesso_utilizador_fkey"), new TableField[] { RegistoAcesso.REGISTO_ACESSO.UTILIZADOR }, Keys.UTILIZADOR_PKEY, new TableField[] { Utilizador.UTILIZADOR.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<SaldoStockRecord, ArmazemRecord> SALDO_STOCK__SALDO_STOCK_ARMAZEM_FKEY = Internal.createForeignKey(SaldoStock.SALDO_STOCK, DSL.name("saldo_stock_armazem_fkey"), new TableField[] { SaldoStock.SALDO_STOCK.ARMAZEM }, Keys.ARMAZEM_PKEY, new TableField[] { Armazem.ARMAZEM.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<SaldoStockRecord, ProdutoRecord> SALDO_STOCK__SALDO_STOCK_PRODUTO_FKEY = Internal.createForeignKey(SaldoStock.SALDO_STOCK, DSL.name("saldo_stock_produto_fkey"), new TableField[] { SaldoStock.SALDO_STOCK.PRODUTO }, Keys.PRODUTO_PKEY, new TableField[] { Produto.PRODUTO.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<SessaoRecord, UtilizadorRecord> SESSAO__SESSAO_UTILIZADOR_FKEY = Internal.createForeignKey(Sessao.SESSAO, DSL.name("sessao_utilizador_fkey"), new TableField[] { Sessao.SESSAO.UTILIZADOR }, Keys.UTILIZADOR_PKEY, new TableField[] { Utilizador.UTILIZADOR.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
+    public static final ForeignKey<SessaoCaixaRecord, TerminalPosRecord> SESSAO_CAIXA__SESSAO_CAIXA_TERMINAL_FKEY = Internal.createForeignKey(SessaoCaixa.SESSAO_CAIXA, DSL.name("sessao_caixa_terminal_fkey"), new TableField[] { SessaoCaixa.SESSAO_CAIXA.TERMINAL }, Keys.TERMINAL_POS_PKEY, new TableField[] { TerminalPos.TERMINAL_POS.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<UtilizadorPapelRecord, PapelRecord> UTILIZADOR_PAPEL__UTILIZADOR_PAPEL_PAPEL_FKEY = Internal.createForeignKey(UtilizadorPapel.UTILIZADOR_PAPEL, DSL.name("utilizador_papel_papel_fkey"), new TableField[] { UtilizadorPapel.UTILIZADOR_PAPEL.PAPEL }, Keys.PAPEL_PKEY, new TableField[] { Papel.PAPEL.CODIGO }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
     public static final ForeignKey<UtilizadorPapelRecord, UtilizadorRecord> UTILIZADOR_PAPEL__UTILIZADOR_PAPEL_UTILIZADOR_FKEY = Internal.createForeignKey(UtilizadorPapel.UTILIZADOR_PAPEL, DSL.name("utilizador_papel_utilizador_fkey"), new TableField[] { UtilizadorPapel.UTILIZADOR_PAPEL.UTILIZADOR }, Keys.UTILIZADOR_PKEY, new TableField[] { Utilizador.UTILIZADOR.ID }, true, ForeignKeyRule.NO_ACTION, ForeignKeyRule.NO_ACTION);
 }

@@ -10,6 +10,7 @@ import java.util.List;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.CategoriaProduto.CategoriaProdutoPath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
 import mz.gestprobd.tables.Partida.PartidaPath;
 import mz.gestprobd.tables.records.ContaPgcRecord;
@@ -187,6 +188,19 @@ public class ContaPgc extends TableImpl<ContaPgcRecord> {
             _contaPgc = new ContaPgcPath(this, Keys.CONTA_PGC__CONTA_PGC_CONTA_MAE_FKEY, null);
 
         return _contaPgc;
+    }
+
+    private transient CategoriaProdutoPath _categoriaProduto;
+
+    /**
+     * Get the implicit to-many join path to the <code>categoria_produto</code>
+     * table
+     */
+    public CategoriaProdutoPath categoriaProduto() {
+        if (_categoriaProduto == null)
+            _categoriaProduto = new CategoriaProdutoPath(this, null, Keys.CATEGORIA_PRODUTO__CATEGORIA_PRODUTO_CONTA_VENDAS_FKEY.getInverseKey());
+
+        return _categoriaProduto;
     }
 
     private transient FaturaLinhaPath _faturaLinha;

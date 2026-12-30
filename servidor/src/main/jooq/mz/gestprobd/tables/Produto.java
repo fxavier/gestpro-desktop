@@ -13,7 +13,13 @@ import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.Armazem.ArmazemPath;
+import mz.gestprobd.tables.CategoriaProduto.CategoriaProdutoPath;
+import mz.gestprobd.tables.ContagemStock.ContagemStockPath;
+import mz.gestprobd.tables.ContagemStockItem.ContagemStockItemPath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
+import mz.gestprobd.tables.MovimentoStock.MovimentoStockPath;
+import mz.gestprobd.tables.SaldoStock.SaldoStockPath;
 import mz.gestprobd.tables.records.ProdutoRecord;
 
 import org.jooq.Check;
@@ -102,6 +108,26 @@ public class Produto extends TableImpl<ProdutoRecord> {
      */
     public final TableField<ProdutoRecord, Instant> CRIADO_EM = createField(DSL.name("criado_em"), SQLDataType.INSTANT.nullable(false), this, "");
 
+    /**
+     * The column <code>produto.categoria</code>.
+     */
+    public final TableField<ProdutoRecord, UUID> CATEGORIA = createField(DSL.name("categoria"), SQLDataType.UUID, this, "");
+
+    /**
+     * The column <code>produto.codigo_barras</code>.
+     */
+    public final TableField<ProdutoRecord, String> CODIGO_BARRAS = createField(DSL.name("codigo_barras"), SQLDataType.CLOB, this, "");
+
+    /**
+     * The column <code>produto.stock_minimo</code>.
+     */
+    public final TableField<ProdutoRecord, BigDecimal> STOCK_MINIMO = createField(DSL.name("stock_minimo"), SQLDataType.NUMERIC(18, 4).nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.NUMERIC)), this, "");
+
+    /**
+     * The column <code>produto.controla_stock</code>.
+     */
+    public final TableField<ProdutoRecord, Boolean> CONTROLA_STOCK = createField(DSL.name("controla_stock"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("true"), SQLDataType.BOOLEAN)), this, "");
+
     private Produto(Name alias, Table<ProdutoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -176,7 +202,37 @@ public class Produto extends TableImpl<ProdutoRecord> {
 
     @Override
     public List<UniqueKey<ProdutoRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.PRODUTO_SKU_KEY);
+        return Arrays.asList(Keys.PRODUTO_CODIGO_BARRAS_KEY, Keys.PRODUTO_SKU_KEY);
+    }
+
+    @Override
+    public List<ForeignKey<ProdutoRecord, ?>> getReferences() {
+        return Arrays.asList(Keys.PRODUTO__PRODUTO_CATEGORIA_FKEY);
+    }
+
+    private transient CategoriaProdutoPath _categoriaProduto;
+
+    /**
+     * Get the implicit join path to the <code>categoria_produto</code> table.
+     */
+    public CategoriaProdutoPath categoriaProduto() {
+        if (_categoriaProduto == null)
+            _categoriaProduto = new CategoriaProdutoPath(this, Keys.PRODUTO__PRODUTO_CATEGORIA_FKEY, null);
+
+        return _categoriaProduto;
+    }
+
+    private transient ContagemStockItemPath _contagemStockItem;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>contagem_stock_item</code> table
+     */
+    public ContagemStockItemPath contagemStockItem() {
+        if (_contagemStockItem == null)
+            _contagemStockItem = new ContagemStockItemPath(this, null, Keys.CONTAGEM_STOCK_ITEM__CONTAGEM_STOCK_ITEM_PRODUTO_FKEY.getInverseKey());
+
+        return _contagemStockItem;
     }
 
     private transient FaturaLinhaPath _faturaLinha;
@@ -191,10 +247,51 @@ public class Produto extends TableImpl<ProdutoRecord> {
         return _faturaLinha;
     }
 
+    private transient MovimentoStockPath _movimentoStock;
+
+    /**
+     * Get the implicit to-many join path to the <code>movimento_stock</code>
+     * table
+     */
+    public MovimentoStockPath movimentoStock() {
+        if (_movimentoStock == null)
+            _movimentoStock = new MovimentoStockPath(this, null, Keys.MOVIMENTO_STOCK__MOVIMENTO_STOCK_PRODUTO_FKEY.getInverseKey());
+
+        return _movimentoStock;
+    }
+
+    private transient SaldoStockPath _saldoStock;
+
+    /**
+     * Get the implicit to-many join path to the <code>saldo_stock</code> table
+     */
+    public SaldoStockPath saldoStock() {
+        if (_saldoStock == null)
+            _saldoStock = new SaldoStockPath(this, null, Keys.SALDO_STOCK__SALDO_STOCK_PRODUTO_FKEY.getInverseKey());
+
+        return _saldoStock;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>contagem_stock</code> table
+     */
+    public ContagemStockPath contagemStock() {
+        return contagemStockItem().contagemStock();
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the <code>armazem</code> table
+     */
+    public ArmazemPath armazem() {
+        return saldoStock().armazem();
+    }
+
     @Override
     public List<Check<ProdutoRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("produto_preco_venda_check"), "((preco_venda >= (0)::numeric))", true)
+            Internal.createCheck(this, DSL.name("produto_preco_venda_check"), "((preco_venda >= (0)::numeric))", true),
+            Internal.createCheck(this, DSL.name("produto_stock_minimo_check"), "((stock_minimo >= (0)::numeric))", true)
         );
     }
 

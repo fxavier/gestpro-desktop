@@ -24,7 +24,7 @@ public interface Series {
     }
 
     enum Tipo {
-        FATURA("FAT");
+        FATURA("FAT"), VENDA("VND"), SESSAO_CAIXA("CXS"), CONTAGEM_STOCK("CTG");
 
         private final String prefixo;
 

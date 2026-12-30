@@ -29,3 +29,24 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | E-mail, telefone e morada do cliente | Obrigatórios | Opcionais |
 | Categoria do produto e conta de vendas por família † | Existem | Fase 2: tudo a 711 |
 | Série do ano seguinte | Criada em Dezembro ou por botão | Criada na primeira emissão desse ano |
+
+## Diferenças esperadas da fase 2
+
+| Diferença | gespro | Aqui |
+| --- | --- | --- |
+| `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |
+| Fechar o caixa de outra pessoa | Ninguém pode | Quem tiver `caixa:fechar_de_outro` (ADMIN e GESTOR); fica gravado quem fechou |
+| Vender no caixa de outra pessoa | `SESSAO_CAIXA_DE_OUTRO_UTILIZADOR` | O caixa é do terminal: cada operador vende nele com a sua sessão POS |
+| Fechar o caixa sem Licença válida | Recusado | Passa |
+| Sangria acima do saldo esperado | Aceita | `SALDO_DE_CAIXA_INSUFICIENTE` |
+| Terminais POS | Nenhum serviço os cria | Criam-se e desactivam-se |
+| Quantidades de stock | 2 casas no saldo, sem limite no pedido: divergem | 4 casas em todo o lado; a mais dá `PEDIDO_INVALIDO` |
+| Vender durante uma contagem | O ajuste repõe o que se vendeu entre abrir e contar | Ao contar, fixa-se o saldo desse momento |
+| Contagem de todos os armazéns | Uma só | Uma por armazém |
+| Diferença justificada acima de 5% | Sem aprovação e sem contar | Exige contagem e aprovação |
+| Cancelar uma contagem reconciliada | Aceita, e os ajustes ficam | `CONTAGEM_NAO_ABERTA` |
+| Produto que nunca teve stock no armazém | Não se pode contar | Acrescenta-se à contagem |
+| Serviços | Precisam de stock para se venderem | `controlaStock` falso: vendem-se sem stock |
+| Código de barras | Pode repetir-se | Único |
+| Movimento manual | Pode dizer que é uma venda | Só `Manual`, `Perda` e `StockInicial` |
+| Custo das vendas | Acerto mensal | Não há: faltam as compras e o fecho de períodos |

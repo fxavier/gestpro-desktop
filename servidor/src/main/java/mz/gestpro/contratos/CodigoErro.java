@@ -49,7 +49,30 @@ public enum CodigoErro {
     FATURA_JA_EMITIDA(409, "Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo."),
     PDF_ALTERADO(409, "O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança."),
     FATURA_ALTERADA(409, "A fatura foi alterada na base de dados depois de emitida. Reponha-a a partir de uma cópia de segurança."),
-    SERIE_INCOMPLETA(409, "A série de facturas foi alterada na base de dados. Reponha-a a partir de uma cópia de segurança.");
+    SERIE_INCOMPLETA(409, "A série de facturas foi alterada na base de dados. Reponha-a a partir de uma cópia de segurança."),
+    // Fase 2: cadastros, inventário e caixa.
+    CATEGORIA_EM_USO(409, "Já existe uma categoria com esse nome."),
+    CODIGO_BARRAS_EM_USO(409, "Já existe um produto com esse código de barras."),
+    CONTA_VENDAS_INVALIDA(422, "A conta tem de ser de vendas (71) e aceitar lançamentos."),
+    ARMAZEM_EM_USO(409, "Já existe um armazém com esse código."),
+    ARMAZEM_INACTIVO(409, "O armazém está desactivado."),
+    LIMITE_DE_ARMAZENS(409, "A Licença não permite mais armazéns activos."),
+    PRODUTO_SEM_STOCK(422, "Este produto não controla stock."),
+    STOCK_INSUFICIENTE(409, "Não há stock suficiente."),
+    MOVIMENTO_JA_REGISTADO(409, "Este movimento já foi registado com outros dados."),
+    CONTAGEM_EM_ABERTO(409, "Já há uma contagem aberta neste armazém."),
+    CONTAGEM_NAO_ABERTA(409, "A contagem já não está aberta."),
+    CONTAGEM_POR_RECONCILIAR(409, "A contagem ainda não foi reconciliada."),
+    ITEM_POR_CONTAR(409, "Conte o produto antes de justificar a diferença."),
+    ITENS_PENDENTES(409, "Ainda há produtos por contar."),
+    DISCREPANCIA_SEM_APROVACAO(403, "Há diferenças acima do limite. Precisam da aprovação de um responsável."),
+    TERMINAL_EM_USO(409, "Já existe um Terminal POS com esse código."),
+    TERMINAL_INACTIVO(409, "O Terminal POS está desactivado."),
+    TERMINAL_COM_CAIXA_ABERTO(409, "Este Terminal POS já tem o caixa aberto."),
+    SESSAO_CAIXA_FECHADA(409, "O caixa já não está aberto."),
+    SESSAO_CAIXA_DE_OUTRO(403, "Só o responsável pelo caixa, ou quem tenha essa permissão, o pode fechar."),
+    CAIXA_COM_MOVIMENTOS(409, "O caixa já tem movimentos: não se cancela, fecha-se."),
+    SALDO_DE_CAIXA_INSUFICIENTE(409, "O caixa não tem esse dinheiro.");
 
     private final int estadoHttp;
     private final String mensagem;

@@ -50,7 +50,7 @@ function servidor(permissoes = TUDO) {
   simulador.rotas['GET /produtos'] = () => resposta(200, { itens: produtos, total: 120 });
   simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0.05', '0']);
   simulador.rotas['POST /produtos'] = (pedido) => {
-    const novo = { ...(pedido.corpo as Esquemas['DadosDoProduto']), id: 'p2', activo: true };
+    const novo = { stockMinimo: '0.0000', controlaStock: true, ...(pedido.corpo as Esquemas['DadosDoProduto']), id: 'p2', activo: true };
     produtos = [...produtos, novo];
     return resposta(201, novo);
   };

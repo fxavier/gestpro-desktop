@@ -366,7 +366,7 @@ paths:
     post:
       operationId: criarProduto
       description: |
-        Recusado com SKU_EM_USO se já existir.
+        Recusado com SKU_EM_USO ou CODIGO_BARRAS_EM_USO se já existir. Uma categoria que não exista dá NAO_ENCONTRADO.
       x-classe: ESCRITA
       x-permissao: produtos:criar
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
@@ -505,6 +505,502 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /categorias:
+    get:
+      operationId: listarCategorias
+      description: |
+        Todas, por nome, incluindo as arquivadas.
+      x-classe: CONSULTA
+      x-permissao: produtos:ver
+      x-por-construir: inventario
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categorias' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarCategoria
+      description: |
+        Recusado com CATEGORIA_EM_USO se o nome já existir, mesmo arquivada.
+      x-classe: ESCRITA
+      x-permissao: produtos:criar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaCategoria' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /categorias/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: alterarCategoria
+      description: |
+        Não muda a conta de vendas.
+      x-classe: ESCRITA
+      x-permissao: produtos:editar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaCategoria' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /categorias/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarCategoria
+      x-classe: ESCRITA
+      x-permissao: produtos:editar
+      x-por-construir: inventario
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarCategoria
+      description: |
+        Arquiva-a. Os produtos ficam nela.
+      x-classe: ESCRITA
+      x-permissao: produtos:editar
+      x-por-construir: inventario
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+  /categorias/{id}/conta-vendas:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: definirContaDeVendas
+      description: |
+        Vazia: a família volta à 711. Recusado com CONTA_VENDAS_INVALIDA. As facturas já emitidas não mudam.
+      x-classe: ESCRITA
+      x-permissao: financas:configurar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContaDeVendas' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /armazens:
+    get:
+      operationId: listarArmazens
+      description: |
+        Todos, por código.
+      x-modulo: INVENTARIO
+      x-classe: CONSULTA
+      x-permissao: inventario:ver
+      x-por-construir: inventario
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazens' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarArmazem
+      description: |
+        Recusado com ARMAZEM_EM_USO, ou com LIMITE_DE_ARMAZENS se a Licença não permitir mais.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:configurar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoArmazem' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /armazens/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: alterarArmazem
+      description: |
+        O código não muda: outro dá PEDIDO_INVALIDO.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:configurar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoArmazem' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /armazens/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarArmazem
+      description: |
+        Conta para o limite da Licença: LIMITE_DE_ARMAZENS.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:configurar
+      x-por-construir: inventario
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarArmazem
+      description: |
+        Mesmo com stock, que fica lá.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:configurar
+      x-por-construir: inventario
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/saldos:
+    get:
+      operationId: listarSaldos
+      x-modulo: INVENTARIO
+      x-classe: CONSULTA
+      x-permissao: inventario:ver
+      x-por-construir: inventario
+      parameters:
+        - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: armazem, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaSaldos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/alertas:
+    get:
+      operationId: listarAlertasDeStock
+      description: |
+        Produtos activos cujo saldo, somado em todos os armazéns, é menor do que o mínimo. Igual não alerta. No máximo 500.
+      x-modulo: INVENTARIO
+      x-classe: CONSULTA
+      x-permissao: inventario:ver
+      x-por-construir: inventario
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/AlertasDeStock' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/movimentos:
+    get:
+      operationId: listarMovimentosDeStock
+      description: |
+        Do mais recente para o mais antigo. Uma transferência são dois movimentos com o mesmo pedido.
+      x-modulo: INVENTARIO
+      x-classe: CONSULTA
+      x-permissao: inventario:ver
+      x-por-construir: inventario
+      parameters:
+        - { name: produto, in: query, schema: { type: string, format: uuid } }
+        - { name: armazem, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaMovimentos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/entradas:
+    post:
+      operationId: registarEntradaDeStock
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+        Recusado com ARMAZEM_INACTIVO ou PRODUTO_SEM_STOCK.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:movimentar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EntradaDeStock' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SaldoDeStock' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/saidas:
+    post:
+      operationId: registarSaidaDeStock
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+        Recusado com STOCK_INSUFICIENTE; os detalhes trazem produto, nome, disponivel e pedido.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:movimentar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaidaDeStock' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SaldoDeStock' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/transferencias:
+    post:
+      operationId: transferirStock
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+        Imediata. A origem tem de ser diferente do destino.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:movimentar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TransferenciaDeStock' } } } }
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens:
+    get:
+      operationId: listarContagens
+      x-modulo: INVENTARIO
+      x-classe: CONSULTA
+      x-permissao: inventario:contagens:ver
+      x-por-construir: inventario
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaContagens' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: abrirContagem
+      description: |
+        De um só armazém. Os itens são os produtos que já lá tiveram stock. Recusado com CONTAGEM_EM_ABERTO.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:contagens:abrir
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContagem' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarContagem
+      description: |
+        Numa contagem cega ainda aberta, os itens não trazem saldoSistema nem diferenca.
+      x-modulo: INVENTARIO
+      x-classe: CONSULTA
+      x-permissao: inventario:contagens:ver
+      x-por-construir: inventario
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens/{id}/itens/{produto}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: produto, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: contarItem
+      description: |
+        Fixa outra vez o saldo do sistema com o desse momento: vender antes ou depois de contar não estraga a diferença.
+        Recontar apaga a justificação. Um produto que ainda não estava na contagem é acrescentado.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:contagens:registar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ItemContado' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ItemDaContagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens/{id}/itens/{produto}/justificacao:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+      - { name: produto, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: justificarItem
+      description: |
+        Aceita a diferença sem ajustar o stock. Só depois de contado: ITEM_POR_CONTAR.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:contagens:justificar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Justificacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ItemDaContagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens/{id}/reconciliacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: reconciliarContagem
+      description: |
+        Aplica as diferenças ao saldo actual e não volta atrás. Recusado com ITENS_PENDENTES.
+        Uma diferença acima de 5%, ou qualquer uma sobre saldo zero, ajustada ou justificada, exige também a permissão inventario:contagens:aprovar-discrepancia: DISCREPANCIA_SEM_APROVACAO.
+        Se o saldo actual já não chegar para uma diferença, STOCK_INSUFICIENTE.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:contagens:reconciliar
+      x-por-construir: inventario
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens/{id}/conclusao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: concluirContagem
+      description: |
+        Só depois de reconciliada: CONTAGEM_POR_RECONCILIAR.
+      x-modulo: INVENTARIO
+      x-classe: ENCERRAMENTO
+      x-permissao: inventario:contagens:concluir
+      x-por-construir: inventario
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contagens/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarContagem
+      description: |
+        Só antes de reconciliar: CONTAGEM_NAO_ABERTA.
+      x-modulo: INVENTARIO
+      x-classe: ENCERRAMENTO
+      x-permissao: inventario:contagens:cancelar
+      x-por-construir: inventario
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /terminais-pos:
+    get:
+      operationId: listarTerminais
+      description: |
+        Todos, por código, com o caixa aberto de cada um.
+      x-modulo: CAIXA
+      x-classe: CONSULTA
+      x-permissao: caixa:leitura
+      x-por-construir: caixa
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminaisPos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarTerminal
+      description: |
+        Recusado com TERMINAL_EM_USO.
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:configurar
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /terminais-pos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: alterarTerminal
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:configurar
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /terminais-pos/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarTerminal
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:configurar
+      x-por-construir: caixa
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarTerminal
+      description: |
+        Recusado com TERMINAL_COM_CAIXA_ABERTO.
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:configurar
+      x-por-construir: caixa
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes:
+    get:
+      operationId: listarSessoesDeCaixa
+      description: |
+        Da mais recente para a mais antiga.
+      x-modulo: CAIXA
+      x-classe: CONSULTA
+      x-permissao: caixa:leitura
+      x-por-construir: caixa
+      parameters:
+        - { name: terminal, in: query, schema: { type: string, format: uuid } }
+        - { name: estado, in: query, schema: { type: string, enum: [ABERTA, FECHADA, CANCELADA] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaSessoesDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: abrirCaixa
+      description: |
+        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+        Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:abertura
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AberturaDeCaixa' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarSessaoDeCaixa
+      description: |
+        Aberta, os totais somam-se dos movimentos; terminada, são os do fecho.
+      x-modulo: CAIXA
+      x-classe: CONSULTA
+      x-permissao: caixa:leitura
+      x-por-construir: caixa
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}/movimentos:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: listarMovimentosDeCaixa
+      x-modulo: CAIXA
+      x-classe: CONSULTA
+      x-permissao: caixa:leitura
+      x-por-construir: caixa
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaMovimentosDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}/reforcos:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: reforcarCaixa
+      description: |
+        Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:reforco
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}/sangrias:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: sangrarCaixa
+      description: |
+        Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+      x-modulo: CAIXA
+      x-classe: ESCRITA
+      x-permissao: caixa:sangria
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}/fecho:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: fecharCaixa
+      description: |
+        Fecha também as sessões POS que lá estejam. Uma diferença não impede o fecho.
+        O caixa de outra pessoa exige também caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO. Recusado com SESSAO_CAIXA_FECHADA.
+      x-modulo: CAIXA
+      x-classe: ENCERRAMENTO
+      x-permissao: caixa:fecho
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FechoDeCaixa' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarCaixa
+      description: |
+        Só sem movimentos além da abertura: CAIXA_COM_MOVIMENTOS. De outra pessoa, como no fecho.
+      x-modulo: CAIXA
+      x-classe: ENCERRAMENTO
+      x-permissao: caixa:cancelar
+      x-por-construir: caixa
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
     sessao: { type: http, scheme: bearer }
@@ -535,6 +1031,10 @@ components:
         codigo: { $ref: '#/components/schemas/CodigoErro' }
         campos:
           description: Só com PEDIDO_INVALIDO. Campo e mensagem.
+          type: object
+          additionalProperties: { type: string }
+        detalhes:
+          description: O que ajuda a resolver, nas operações que o dizem. Os nomes estão na descrição de cada uma.
           type: object
           additionalProperties: { type: string }
     CodigoErro:
@@ -588,6 +1088,28 @@ components:
         - PDF_ALTERADO
         - FATURA_ALTERADA
         - SERIE_INCOMPLETA
+        - CATEGORIA_EM_USO
+        - CODIGO_BARRAS_EM_USO
+        - CONTA_VENDAS_INVALIDA
+        - ARMAZEM_EM_USO
+        - ARMAZEM_INACTIVO
+        - LIMITE_DE_ARMAZENS
+        - PRODUTO_SEM_STOCK
+        - STOCK_INSUFICIENTE
+        - MOVIMENTO_JA_REGISTADO
+        - CONTAGEM_EM_ABERTO
+        - CONTAGEM_NAO_ABERTA
+        - CONTAGEM_POR_RECONCILIAR
+        - ITEM_POR_CONTAR
+        - ITENS_PENDENTES
+        - DISCREPANCIA_SEM_APROVACAO
+        - TERMINAL_EM_USO
+        - TERMINAL_INACTIVO
+        - TERMINAL_COM_CAIXA_ABERTO
+        - SESSAO_CAIXA_FECHADA
+        - SESSAO_CAIXA_DE_OUTRO
+        - CAIXA_COM_MOVIMENTOS
+        - SALDO_DE_CAIXA_INSUFICIENTE
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -726,9 +1248,13 @@ components:
         unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
         precoVenda: { $ref: '#/components/schemas/Preco' }
         taxaIva: { $ref: '#/components/schemas/Taxa' }
+        categoria: { type: string, format: uuid }
+        codigoBarras: { type: string, minLength: 1, maxLength: 50 }
+        stockMinimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
+        controlaStock: { type: boolean, description: 'Por omissão, verdadeiro. Falso num serviço: vende-se sem baixar stock' }
     Produto:
       type: object
-      required: [id, activo, sku, nome, unidadeMedida, precoVenda, taxaIva]
+      required: [id, activo, sku, nome, unidadeMedida, precoVenda, taxaIva, stockMinimo, controlaStock]
       properties:
         id: { type: string, format: uuid }
         activo: { type: boolean }
@@ -737,6 +1263,10 @@ components:
         unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
         precoVenda: { $ref: '#/components/schemas/Dinheiro' }
         taxaIva: { $ref: '#/components/schemas/Taxa' }
+        categoria: { type: string, format: uuid }
+        codigoBarras: { type: string, minLength: 1, maxLength: 50 }
+        stockMinimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
+        controlaStock: { type: boolean, description: 'Falso num serviço' }
     PaginaClientes:
       type: object
       required: [itens, total]
@@ -865,3 +1395,290 @@ components:
       properties:
         verificadas: { type: integer }
         falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA] } } } }
+    QuantidadeOuZero: { type: string, pattern: '^[0-9]{1,14}(\.[0-9]{1,4})?$', description: 'Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4' }
+    DiferencaDeStock: { type: string, pattern: '^-?[0-9]{1,14}\.[0-9]{4}$' }
+    DadosDaCategoria:
+      type: object
+      required: [nome]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        descricao: { type: string, maxLength: 500 }
+    Categoria:
+      type: object
+      required: [id, nome, activa]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+        descricao: { type: string }
+        activa: { type: boolean }
+        contaVendas: { type: string, description: 'Ausente: 711' }
+    Categorias:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Categoria' } }
+    ContaDeVendas:
+      type: object
+      properties:
+        conta: { type: string, pattern: '^71[0-9]{0,8}$' }
+    DadosDoArmazem:
+      type: object
+      required: [codigo, nome]
+      properties:
+        codigo: { type: string, minLength: 1, maxLength: 20 }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        endereco: { type: string, maxLength: 200 }
+    Armazem:
+      type: object
+      required: [id, codigo, nome, activo]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        endereco: { type: string }
+        activo: { type: boolean }
+    Armazens:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Armazem' } }
+    SaldoDeStock:
+      type: object
+      required: [produto, sku, nome, unidadeMedida, armazem, saldo]
+      properties:
+        produto: { type: string, format: uuid }
+        sku: { type: string }
+        nome: { type: string }
+        unidadeMedida: { type: string }
+        armazem: { type: string, format: uuid }
+        saldo: { $ref: '#/components/schemas/QuantidadeOuZero' }
+    PaginaSaldos:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/SaldoDeStock' } }
+        total: { type: integer, description: De todas as páginas }
+    AlertaDeStock:
+      type: object
+      required: [produto, sku, nome, saldo, minimo]
+      properties:
+        produto: { type: string, format: uuid }
+        sku: { type: string }
+        nome: { type: string }
+        saldo: { $ref: '#/components/schemas/QuantidadeOuZero' }
+        minimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
+    AlertasDeStock:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/AlertaDeStock' } }
+    EntradaDeStock:
+      type: object
+      required: [id, produto, armazem, quantidade, razao]
+      properties:
+        id: { type: string, format: uuid }
+        produto: { type: string, format: uuid }
+        armazem: { type: string, format: uuid }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        razao: { type: string, enum: [Manual, StockInicial] }
+        motivo: { type: string, minLength: 1, maxLength: 500 }
+        custoUnitario: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,6})?$', description: 'Só com StockInicial. Guarda-se para mais tarde e ainda não entra em nenhuma conta' }
+    SaidaDeStock:
+      type: object
+      required: [id, produto, armazem, quantidade, razao, motivo]
+      properties:
+        id: { type: string, format: uuid }
+        produto: { type: string, format: uuid }
+        armazem: { type: string, format: uuid }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        razao: { type: string, enum: [Manual, Perda] }
+        motivo: { type: string, minLength: 1, maxLength: 500 }
+    TransferenciaDeStock:
+      type: object
+      required: [id, produto, origem, destino, quantidade, motivo]
+      properties:
+        id: { type: string, format: uuid }
+        produto: { type: string, format: uuid }
+        origem: { type: string, format: uuid }
+        destino: { type: string, format: uuid }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        motivo: { type: string, minLength: 1, maxLength: 500 }
+    MovimentoDeStock:
+      type: object
+      required: [id, pedido, produto, sku, nome, armazem, tipo, quantidade, documentoTipo, criadoPor, criadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        pedido: { type: string, format: uuid }
+        produto: { type: string, format: uuid }
+        sku: { type: string }
+        nome: { type: string }
+        armazem: { type: string, format: uuid }
+        tipo: { type: string, enum: [ENTRADA, SAIDA, TRANSFERENCIA_ENTRADA, TRANSFERENCIA_SAIDA] }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        documentoTipo: { type: string, enum: [Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual] }
+        documento: { type: string, format: uuid }
+        motivo: { type: string }
+        criadoPor: { type: string, format: uuid }
+        criadoEm: { type: string, format: date-time }
+    PaginaMovimentos:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/MovimentoDeStock' } }
+        total: { type: integer, description: De todas as páginas }
+    NovaContagem:
+      type: object
+      required: [armazem, cega]
+      properties:
+        armazem: { type: string, format: uuid }
+        categoria: { type: string, format: uuid }
+        cega: { type: boolean }
+        observacoes: { type: string, maxLength: 2000 }
+    ItemContado:
+      type: object
+      required: [quantidade]
+      properties:
+        quantidade: { $ref: '#/components/schemas/QuantidadeOuZero' }
+    Justificacao:
+      type: object
+      required: [justificacao]
+      properties:
+        justificacao: { type: string, minLength: 5, maxLength: 2000 }
+    Motivo:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, minLength: 5, maxLength: 500 }
+    ItemDaContagem:
+      type: object
+      required: [produto, sku, nome, estado]
+      properties:
+        produto: { type: string, format: uuid }
+        sku: { type: string }
+        nome: { type: string }
+        estado: { type: string, enum: [PENDENTE, CONTADO, JUSTIFICADO, AJUSTADO] }
+        saldoSistema: { $ref: '#/components/schemas/QuantidadeOuZero' }
+        contada: { $ref: '#/components/schemas/QuantidadeOuZero' }
+        diferenca: { $ref: '#/components/schemas/DiferencaDeStock' }
+        justificacao: { type: string }
+    ResumoDeContagem:
+      type: object
+      required: [id, numero, armazem, cega, estado, abertaPor, abertaEm]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        armazem: { type: string, format: uuid }
+        categoria: { type: string, format: uuid }
+        cega: { type: boolean }
+        estado: { type: string, enum: [EM_CONTAGEM, RECONCILIADA, CONCLUIDA, CANCELADA] }
+        abertaPor: { type: string, format: uuid }
+        abertaEm: { type: string, format: date-time }
+        terminadaEm: { type: string, format: date-time }
+    PaginaContagens:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDeContagem' } }
+        total: { type: integer, description: De todas as páginas }
+    Contagem:
+      type: object
+      required: [id, numero, armazem, cega, estado, abertaPor, abertaEm, itens]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        armazem: { type: string, format: uuid }
+        categoria: { type: string, format: uuid }
+        cega: { type: boolean }
+        estado: { type: string, enum: [EM_CONTAGEM, RECONCILIADA, CONCLUIDA, CANCELADA] }
+        observacoes: { type: string }
+        motivoCancelamento: { type: string }
+        abertaPor: { type: string, format: uuid }
+        abertaEm: { type: string, format: date-time }
+        reconciliadaPor: { type: string, format: uuid }
+        reconciliadaEm: { type: string, format: date-time }
+        terminadaEm: { type: string, format: date-time }
+        itens: { type: array, items: { $ref: '#/components/schemas/ItemDaContagem' } }
+    DadosDoTerminal:
+      type: object
+      required: [codigo, nome]
+      properties:
+        codigo: { type: string, minLength: 1, maxLength: 20 }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+    TerminalPos:
+      type: object
+      required: [id, codigo, nome, activo]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        nome: { type: string }
+        activo: { type: boolean }
+        caixaAberto: { type: string, format: uuid, description: Sessão de caixa aberta }
+    TerminaisPos:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/TerminalPos' } }
+    AberturaDeCaixa:
+      type: object
+      required: [id, terminal, fundoInicial]
+      properties:
+        id: { type: string, format: uuid }
+        terminal: { type: string, format: uuid }
+        fundoInicial: { $ref: '#/components/schemas/Preco' }
+    MovimentoManualDeCaixa:
+      type: object
+      required: [id, valor, motivo]
+      properties:
+        id: { type: string, format: uuid }
+        valor: { $ref: '#/components/schemas/Preco' }
+        motivo: { type: string, minLength: 1, maxLength: 255 }
+    FechoDeCaixa:
+      type: object
+      required: [contado]
+      properties:
+        contado: { $ref: '#/components/schemas/Preco' }
+        observacoes: { type: string, maxLength: 500 }
+    SessaoDeCaixa:
+      type: object
+      required: [id, numero, terminal, responsavel, estado, abertaEm, fundoInicial, totalEntradas, totalSaidas, esperado]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        terminal: { type: string, format: uuid }
+        responsavel: { type: string, format: uuid }
+        estado: { type: string, enum: [ABERTA, FECHADA, CANCELADA] }
+        abertaEm: { type: string, format: date-time }
+        terminadaEm: { type: string, format: date-time }
+        terminadaPor: { type: string, format: uuid }
+        fundoInicial: { $ref: '#/components/schemas/Dinheiro' }
+        totalEntradas: { $ref: '#/components/schemas/Dinheiro' }
+        totalSaidas: { $ref: '#/components/schemas/Dinheiro' }
+        esperado: { $ref: '#/components/schemas/Saldo' }
+        contado: { $ref: '#/components/schemas/Dinheiro' }
+        diferenca: { $ref: '#/components/schemas/Saldo' }
+        observacoes: { type: string }
+        motivoCancelamento: { type: string }
+    PaginaSessoesDeCaixa:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/SessaoDeCaixa' } }
+        total: { type: integer, description: De todas as páginas }
+    MovimentoDeCaixa:
+      type: object
+      required: [id, tipo, valor, descricao, criadoPor, criadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [ABERTURA, VENDA, RECEBIMENTO, REFORCO, SANGRIA, DEVOLUCAO, PAGAMENTO, FECHAMENTO] }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        descricao: { type: string }
+        documentoTipo: { type: string }
+        documento: { type: string, format: uuid }
+        criadoPor: { type: string, format: uuid }
+        criadoEm: { type: string, format: date-time }
+    PaginaMovimentosDeCaixa:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/MovimentoDeCaixa' } }
+        total: { type: integer, description: De todas as páginas }

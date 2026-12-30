@@ -4,12 +4,16 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.ContagemStock;
 import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.Fatura;
 import mz.gestprobd.tables.Lancamento;
+import mz.gestprobd.tables.MovimentoCaixa;
+import mz.gestprobd.tables.MovimentoStock;
 import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.SessaoCaixa;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -31,7 +35,14 @@ public class Indexes {
     public static final Index FATURA_CLIENTE = Internal.createIndex(DSL.name("fatura_cliente"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.CLIENTE }, false);
     public static final Index FATURA_DATA = Internal.createIndex(DSL.name("fatura_data"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.DATA_EMISSAO.desc(), Fatura.FATURA.ID }, false);
     public static final Index LANCAMENTO_DATA = Internal.createIndex(DSL.name("lancamento_data"), Lancamento.LANCAMENTO, new OrderField[] { Lancamento.LANCAMENTO.DATA }, false);
+    public static final Index MOVIMENTO_CAIXA_SESSAO = Internal.createIndex(DSL.name("movimento_caixa_sessao"), MovimentoCaixa.MOVIMENTO_CAIXA, new OrderField[] { MovimentoCaixa.MOVIMENTO_CAIXA.SESSAO, MovimentoCaixa.MOVIMENTO_CAIXA.CRIADO_EM }, false);
+    public static final Index MOVIMENTO_STOCK_DATA = Internal.createIndex(DSL.name("movimento_stock_data"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.CRIADO_EM.desc(), MovimentoStock.MOVIMENTO_STOCK.ID }, false);
+    public static final Index MOVIMENTO_STOCK_DOCUMENTO = Internal.createIndex(DSL.name("movimento_stock_documento"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.DOCUMENTO_ID }, false);
+    public static final Index MOVIMENTO_STOCK_PEDIDO = Internal.createIndex(DSL.name("movimento_stock_pedido"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.PEDIDO }, false);
+    public static final Index MOVIMENTO_STOCK_PRODUTO = Internal.createIndex(DSL.name("movimento_stock_produto"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.PRODUTO, MovimentoStock.MOVIMENTO_STOCK.CRIADO_EM }, false);
     public static final Index PARTIDA_CONTA = Internal.createIndex(DSL.name("partida_conta"), Partida.PARTIDA, new OrderField[] { Partida.PARTIDA.CONTA }, false);
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);
     public static final Index SESSAO_UTILIZADOR = Internal.createIndex(DSL.name("sessao_utilizador"), Sessao.SESSAO, new OrderField[] { Sessao.SESSAO.UTILIZADOR }, false);
+    public static final Index UM_CAIXA_ABERTO = Internal.createIndex(DSL.name("um_caixa_aberto"), SessaoCaixa.SESSAO_CAIXA, new OrderField[] { SessaoCaixa.SESSAO_CAIXA.TERMINAL }, true);
+    public static final Index UMA_CONTAGEM_ABERTA = Internal.createIndex(DSL.name("uma_contagem_aberta"), ContagemStock.CONTAGEM_STOCK, new OrderField[] { ContagemStock.CONTAGEM_STOCK.ARMAZEM }, true);
 }

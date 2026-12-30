@@ -184,7 +184,7 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
     public List<Check<SerieDocumentoRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("serie_documento_proximo_numero_check"), "((proximo_numero >= 1))", true),
-            Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = 'FATURA'::text))", true)
+            Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'VENDA'::text, 'SESSAO_CAIXA'::text, 'CONTAGEM_STOCK'::text])))", true)
         );
     }
 

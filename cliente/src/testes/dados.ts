@@ -23,6 +23,8 @@ export const CIMENTO: Esquemas['Produto'] = {
   unidadeMedida: 'saco',
   precoVenda: '485.50',
   taxaIva: '0.16',
+  stockMinimo: '0.0000',
+  controlaStock: true,
 };
 
 export const LICENCA_EM_LEITURA: Esquemas['Licenca'] = {

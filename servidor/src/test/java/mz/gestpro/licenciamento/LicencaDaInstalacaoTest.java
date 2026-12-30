@@ -32,7 +32,7 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
 
     @Test
     void semFicheiroEstaEmLeituraDeImediato() {
-        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty()));
+        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty()));
         assertThat(licenca.consultar().motivo()).contains(Motivo.SEM_FICHEIRO);
         assertThat(licenca.consultar().licenca()).isEmpty();
         assertThat(licenca.consultar().diasRestantes()).isEmpty();
@@ -41,7 +41,7 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
     @Test
     void importarDaODireitoSemReiniciar() {
         licenca.importar(emitir(1));
-        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(VALIDA, Set.of(FATURACAO, INVENTARIO, CAIXA, VENDAS_POS), OptionalInt.of(5)));
+        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(VALIDA, Set.of(FATURACAO, INVENTARIO, CAIXA, VENDAS_POS), OptionalInt.of(5), OptionalInt.empty()));
     }
 
     @Test
@@ -60,6 +60,18 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
         assertThat(licenca.titular()).contains(new TitularDaInstalacao.Titular("Exemplo, Lda.", "400000000"));
         agora.instante = FIM.plus(DIA.multipliedBy(16));
         assertThat(licenca.titular()).contains(new TitularDaInstalacao.Titular("Exemplo, Lda.", "400000000"));
+    }
+
+    @Test
+    void oDireitoTrazOLimiteDeArmazens() {
+        licenca.importar(emitir(1, c -> {
+            var limites = new java.util.HashMap<String, Object>();
+            for (var l : List.of("utilizadores", "postos")) limites.put(l, null);
+            limites.put("armazens", 2);
+            c.put("limites", limites);
+        }));
+        assertThat(direito.actual().armazens()).hasValue(2);
+        assertThat(direito.actual().utilizadores()).isEmpty();
     }
 
     @Test
@@ -85,7 +97,7 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
         agora.instante = fimDaTolerancia;
         assertThat(direito.actual().situacao()).isEqualTo(TOLERANCIA);
         agora.instante = fimDaTolerancia.plusNanos(1);
-        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty()));
+        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty()));
     }
 
     @Test

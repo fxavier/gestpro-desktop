@@ -4,9 +4,13 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.Armazem;
+import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.ContaPgc;
+import mz.gestprobd.tables.ContagemStock;
+import mz.gestprobd.tables.ContagemStockItem;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -17,6 +21,8 @@ import mz.gestprobd.tables.FaturaPdf;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
+import mz.gestprobd.tables.MovimentoCaixa;
+import mz.gestprobd.tables.MovimentoStock;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
@@ -24,9 +30,12 @@ import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.SessaoCaixa;
 import mz.gestprobd.tables.TaxaIva;
+import mz.gestprobd.tables.TerminalPos;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
 
@@ -36,6 +45,16 @@ import mz.gestprobd.tables.UtilizadorPapel;
  */
 @SuppressWarnings({ "all", "unchecked", "rawtypes", "this-escape" })
 public class Tables {
+
+    /**
+     * The table <code>armazem</code>.
+     */
+    public static final Armazem ARMAZEM = Armazem.ARMAZEM;
+
+    /**
+     * The table <code>categoria_produto</code>.
+     */
+    public static final CategoriaProduto CATEGORIA_PRODUTO = CategoriaProduto.CATEGORIA_PRODUTO;
 
     /**
      * The table <code>cliente</code>.
@@ -51,6 +70,16 @@ public class Tables {
      * The table <code>conta_pgc</code>.
      */
     public static final ContaPgc CONTA_PGC = ContaPgc.CONTA_PGC;
+
+    /**
+     * The table <code>contagem_stock</code>.
+     */
+    public static final ContagemStock CONTAGEM_STOCK = ContagemStock.CONTAGEM_STOCK;
+
+    /**
+     * The table <code>contagem_stock_item</code>.
+     */
+    public static final ContagemStockItem CONTAGEM_STOCK_ITEM = ContagemStockItem.CONTAGEM_STOCK_ITEM;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -103,6 +132,16 @@ public class Tables {
     public static final ModuloDesligado MODULO_DESLIGADO = ModuloDesligado.MODULO_DESLIGADO;
 
     /**
+     * The table <code>movimento_caixa</code>.
+     */
+    public static final MovimentoCaixa MOVIMENTO_CAIXA = MovimentoCaixa.MOVIMENTO_CAIXA;
+
+    /**
+     * The table <code>movimento_stock</code>.
+     */
+    public static final MovimentoStock MOVIMENTO_STOCK = MovimentoStock.MOVIMENTO_STOCK;
+
+    /**
      * The table <code>papel</code>.
      */
     public static final Papel PAPEL = Papel.PAPEL;
@@ -138,6 +177,11 @@ public class Tables {
     public static final Relogio RELOGIO = Relogio.RELOGIO;
 
     /**
+     * The table <code>saldo_stock</code>.
+     */
+    public static final SaldoStock SALDO_STOCK = SaldoStock.SALDO_STOCK;
+
+    /**
      * The table <code>serie_documento</code>.
      */
     public static final SerieDocumento SERIE_DOCUMENTO = SerieDocumento.SERIE_DOCUMENTO;
@@ -148,9 +192,19 @@ public class Tables {
     public static final Sessao SESSAO = Sessao.SESSAO;
 
     /**
+     * The table <code>sessao_caixa</code>.
+     */
+    public static final SessaoCaixa SESSAO_CAIXA = SessaoCaixa.SESSAO_CAIXA;
+
+    /**
      * The table <code>taxa_iva</code>.
      */
     public static final TaxaIva TAXA_IVA = TaxaIva.TAXA_IVA;
+
+    /**
+     * The table <code>terminal_pos</code>.
+     */
+    public static final TerminalPos TERMINAL_POS = TerminalPos.TERMINAL_POS;
 
     /**
      * The table <code>utilizador</code>.

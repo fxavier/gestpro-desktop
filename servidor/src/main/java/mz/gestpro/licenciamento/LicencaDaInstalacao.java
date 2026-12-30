@@ -74,9 +74,8 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
     public Direito actual() {
         var licenca = guardada().licenca();
         var agora = relogio.ver(clock.instant());
-        if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA) return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty());
-        var utilizadores = licenca.limites().utilizadores();
-        return new Direito(licenca.situacao(agora), licenca.modulos(), utilizadores == null ? OptionalInt.empty() : OptionalInt.of(utilizadores));
+        if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA) return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty());
+        return new Direito(licenca.situacao(agora), licenca.modulos(), limite(licenca.limites().utilizadores()), limite(licenca.limites().armazens()));
     }
 
     @Override
@@ -187,5 +186,9 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
 
     private static int diasAte(Instant fim, Instant agora) {
         return Math.toIntExact(Duration.between(agora, fim).plusDays(1).minusNanos(1).toDays());
+    }
+
+    private static OptionalInt limite(Integer valor) {
+        return valor == null ? OptionalInt.empty() : OptionalInt.of(valor);
     }
 }

@@ -134,6 +134,62 @@ public class ProdutoRecord extends UpdatableRecordImpl<ProdutoRecord> {
         return (Instant) get(7);
     }
 
+    /**
+     * Setter for <code>produto.categoria</code>.
+     */
+    public void setCategoria(UUID value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>produto.categoria</code>.
+     */
+    public UUID getCategoria() {
+        return (UUID) get(8);
+    }
+
+    /**
+     * Setter for <code>produto.codigo_barras</code>.
+     */
+    public void setCodigoBarras(String value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>produto.codigo_barras</code>.
+     */
+    public String getCodigoBarras() {
+        return (String) get(9);
+    }
+
+    /**
+     * Setter for <code>produto.stock_minimo</code>.
+     */
+    public void setStockMinimo(BigDecimal value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>produto.stock_minimo</code>.
+     */
+    public BigDecimal getStockMinimo() {
+        return (BigDecimal) get(10);
+    }
+
+    /**
+     * Setter for <code>produto.controla_stock</code>.
+     */
+    public void setControlaStock(Boolean value) {
+        set(11, value);
+    }
+
+    /**
+     * Getter for <code>produto.controla_stock</code>.
+     */
+    public Boolean getControlaStock() {
+        return (Boolean) get(11);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -157,7 +213,7 @@ public class ProdutoRecord extends UpdatableRecordImpl<ProdutoRecord> {
     /**
      * Create a detached, initialised ProdutoRecord
      */
-    public ProdutoRecord(UUID id, String sku, String nome, String unidadeMedida, BigDecimal precoVenda, BigDecimal taxaIva, Boolean activo, Instant criadoEm) {
+    public ProdutoRecord(UUID id, String sku, String nome, String unidadeMedida, BigDecimal precoVenda, BigDecimal taxaIva, Boolean activo, Instant criadoEm, UUID categoria, String codigoBarras, BigDecimal stockMinimo, Boolean controlaStock) {
         super(Produto.PRODUTO);
 
         setId(id);
@@ -168,6 +224,10 @@ public class ProdutoRecord extends UpdatableRecordImpl<ProdutoRecord> {
         setTaxaIva(taxaIva);
         setActivo(activo);
         setCriadoEm(criadoEm);
+        setCategoria(categoria);
+        setCodigoBarras(codigoBarras);
+        setStockMinimo(stockMinimo);
+        setControlaStock(controlaStock);
         resetTouchedOnNotNull();
     }
 }

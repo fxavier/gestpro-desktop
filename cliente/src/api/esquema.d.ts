@@ -312,7 +312,7 @@ export interface paths {
         /** @description Por nome, 50 por página, com os inactivos. */
         get: operations["listarProdutos"];
         put?: never;
-        /** @description Recusado com SKU_EM_USO se já existir. */
+        /** @description Recusado com SKU_EM_USO ou CODIGO_BARRAS_EM_USO se já existir. Uma categoria que não exista dá NAO_ENCONTRADO. */
         post: operations["criarProduto"];
         delete?: never;
         options?: never;
@@ -491,6 +491,580 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todas, por nome, incluindo as arquivadas. */
+        get: operations["listarCategorias"];
+        put?: never;
+        /** @description Recusado com CATEGORIA_EM_USO se o nome já existir, mesmo arquivada. */
+        post: operations["criarCategoria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Não muda a conta de vendas. */
+        put: operations["alterarCategoria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarCategoria"];
+        post?: never;
+        /** @description Arquiva-a. Os produtos ficam nela. */
+        delete: operations["desactivarCategoria"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}/conta-vendas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Vazia: a família volta à 711. Recusado com CONTA_VENDAS_INVALIDA. As facturas já emitidas não mudam. */
+        put: operations["definirContaDeVendas"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/armazens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todos, por código. */
+        get: operations["listarArmazens"];
+        put?: never;
+        /** @description Recusado com ARMAZEM_EM_USO, ou com LIMITE_DE_ARMAZENS se a Licença não permitir mais. */
+        post: operations["criarArmazem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/armazens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description O código não muda: outro dá PEDIDO_INVALIDO. */
+        put: operations["alterarArmazem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/armazens/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Conta para o limite da Licença: LIMITE_DE_ARMAZENS. */
+        put: operations["activarArmazem"];
+        post?: never;
+        /** @description Mesmo com stock, que fica lá. */
+        delete: operations["desactivarArmazem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/saldos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarSaldos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/alertas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Produtos activos cujo saldo, somado em todos os armazéns, é menor do que o mínimo. Igual não alerta. No máximo 500. */
+        get: operations["listarAlertasDeStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/movimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Do mais recente para o mais antigo. Uma transferência são dois movimentos com o mesmo pedido. */
+        get: operations["listarMovimentosDeStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/entradas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+         *     Recusado com ARMAZEM_INACTIVO ou PRODUTO_SEM_STOCK.
+         */
+        post: operations["registarEntradaDeStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/saidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+         *     Recusado com STOCK_INSUFICIENTE; os detalhes trazem produto, nome, disponivel e pedido.
+         */
+        post: operations["registarSaidaDeStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/transferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+         *     Imediata. A origem tem de ser diferente do destino.
+         */
+        post: operations["transferirStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarContagens"];
+        put?: never;
+        /** @description De um só armazém. Os itens são os produtos que já lá tiveram stock. Recusado com CONTAGEM_EM_ABERTO. */
+        post: operations["abrirContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Numa contagem cega ainda aberta, os itens não trazem saldoSistema nem diferenca. */
+        get: operations["consultarContagem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/itens/{produto}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Fixa outra vez o saldo do sistema com o desse momento: vender antes ou depois de contar não estraga a diferença.
+         *     Recontar apaga a justificação. Um produto que ainda não estava na contagem é acrescentado.
+         */
+        put: operations["contarItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/itens/{produto}/justificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Aceita a diferença sem ajustar o stock. Só depois de contado: ITEM_POR_CONTAR. */
+        put: operations["justificarItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/reconciliacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Aplica as diferenças ao saldo actual e não volta atrás. Recusado com ITENS_PENDENTES.
+         *     Uma diferença acima de 5%, ou qualquer uma sobre saldo zero, ajustada ou justificada, exige também a permissão inventario:contagens:aprovar-discrepancia: DISCREPANCIA_SEM_APROVACAO.
+         *     Se o saldo actual já não chegar para uma diferença, STOCK_INSUFICIENTE.
+         */
+        post: operations["reconciliarContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/conclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só depois de reconciliada: CONTAGEM_POR_RECONCILIAR. */
+        post: operations["concluirContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só antes de reconciliar: CONTAGEM_NAO_ABERTA. */
+        post: operations["cancelarContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todos, por código, com o caixa aberto de cada um. */
+        get: operations["listarTerminais"];
+        put?: never;
+        /** @description Recusado com TERMINAL_EM_USO. */
+        post: operations["criarTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["alterarTerminal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarTerminal"];
+        post?: never;
+        /** @description Recusado com TERMINAL_COM_CAIXA_ABERTO. */
+        delete: operations["desactivarTerminal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Da mais recente para a mais antiga. */
+        get: operations["listarSessoesDeCaixa"];
+        put?: never;
+        /**
+         * @description Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+         *     Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
+         */
+        post: operations["abrirCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Aberta, os totais somam-se dos movimentos; terminada, são os do fecho. */
+        get: operations["consultarSessaoDeCaixa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/movimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["listarMovimentosDeCaixa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/reforcos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA. */
+        post: operations["reforcarCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/sangrias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE. */
+        post: operations["sangrarCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/fecho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Fecha também as sessões POS que lá estejam. Uma diferença não impede o fecho.
+         *     O caixa de outra pessoa exige também caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO. Recusado com SESSAO_CAIXA_FECHADA.
+         */
+        post: operations["fecharCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só sem movimentos além da abertura: CAIXA_COM_MOVIMENTOS. De outra pessoa, como no fecho. */
+        post: operations["cancelarCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -507,9 +1081,13 @@ export interface components {
             campos?: {
                 [key: string]: string;
             };
+            /** @description O que ajuda a resolver, nas operações que o dizem. Os nomes estão na descrição de cada uma. */
+            detalhes?: {
+                [key: string]: string;
+            };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -644,6 +1222,12 @@ export interface components {
             unidadeMedida: string;
             precoVenda: components["schemas"]["Preco"];
             taxaIva: components["schemas"]["Taxa"];
+            /** Format: uuid */
+            categoria?: string;
+            codigoBarras?: string;
+            stockMinimo?: components["schemas"]["QuantidadeOuZero"];
+            /** @description Por omissão, verdadeiro. Falso num serviço: vende-se sem baixar stock */
+            controlaStock?: boolean;
         };
         Produto: {
             /** Format: uuid */
@@ -654,6 +1238,12 @@ export interface components {
             unidadeMedida: string;
             precoVenda: components["schemas"]["Dinheiro"];
             taxaIva: components["schemas"]["Taxa"];
+            /** Format: uuid */
+            categoria?: string;
+            codigoBarras?: string;
+            stockMinimo: components["schemas"]["QuantidadeOuZero"];
+            /** @description Falso num serviço */
+            controlaStock: boolean;
         };
         PaginaClientes: {
             itens: components["schemas"]["Cliente"][];
@@ -790,6 +1380,300 @@ export interface components {
                 /** @enum {string} */
                 motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "NUMERO_ACIMA_DO_ULTIMO" | "TOTAIS_NAO_BATEM" | "LANCAMENTO_NAO_BATE" | "FATURA_EM_FALTA";
             }[];
+        };
+        /** @description Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4 */
+        QuantidadeOuZero: string;
+        DiferencaDeStock: string;
+        DadosDaCategoria: {
+            nome: string;
+            descricao?: string;
+        };
+        Categoria: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            descricao?: string;
+            activa: boolean;
+            /** @description Ausente: 711 */
+            contaVendas?: string;
+        };
+        Categorias: {
+            itens: components["schemas"]["Categoria"][];
+        };
+        ContaDeVendas: {
+            conta?: string;
+        };
+        DadosDoArmazem: {
+            codigo: string;
+            nome: string;
+            endereco?: string;
+        };
+        Armazem: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+            nome: string;
+            endereco?: string;
+            activo: boolean;
+        };
+        Armazens: {
+            itens: components["schemas"]["Armazem"][];
+        };
+        SaldoDeStock: {
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            unidadeMedida: string;
+            /** Format: uuid */
+            armazem: string;
+            saldo: components["schemas"]["QuantidadeOuZero"];
+        };
+        PaginaSaldos: {
+            itens: components["schemas"]["SaldoDeStock"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        AlertaDeStock: {
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            saldo: components["schemas"]["QuantidadeOuZero"];
+            minimo: components["schemas"]["QuantidadeOuZero"];
+        };
+        AlertasDeStock: {
+            itens: components["schemas"]["AlertaDeStock"][];
+        };
+        EntradaDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            produto: string;
+            /** Format: uuid */
+            armazem: string;
+            quantidade: components["schemas"]["Quantidade"];
+            /** @enum {string} */
+            razao: "Manual" | "StockInicial";
+            motivo?: string;
+            /** @description Só com StockInicial. Guarda-se para mais tarde e ainda não entra em nenhuma conta */
+            custoUnitario?: string;
+        };
+        SaidaDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            produto: string;
+            /** Format: uuid */
+            armazem: string;
+            quantidade: components["schemas"]["Quantidade"];
+            /** @enum {string} */
+            razao: "Manual" | "Perda";
+            motivo: string;
+        };
+        TransferenciaDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            produto: string;
+            /** Format: uuid */
+            origem: string;
+            /** Format: uuid */
+            destino: string;
+            quantidade: components["schemas"]["Quantidade"];
+            motivo: string;
+        };
+        MovimentoDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            pedido: string;
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            /** Format: uuid */
+            armazem: string;
+            /** @enum {string} */
+            tipo: "ENTRADA" | "SAIDA" | "TRANSFERENCIA_ENTRADA" | "TRANSFERENCIA_SAIDA";
+            quantidade: components["schemas"]["Quantidade"];
+            /** @enum {string} */
+            documentoTipo: "Venda" | "DevolucaoVenda" | "AjusteInventario" | "StockInicial" | "Perda" | "Manual";
+            /** Format: uuid */
+            documento?: string;
+            motivo?: string;
+            /** Format: uuid */
+            criadoPor: string;
+            /** Format: date-time */
+            criadoEm: string;
+        };
+        PaginaMovimentos: {
+            itens: components["schemas"]["MovimentoDeStock"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        NovaContagem: {
+            /** Format: uuid */
+            armazem: string;
+            /** Format: uuid */
+            categoria?: string;
+            cega: boolean;
+            observacoes?: string;
+        };
+        ItemContado: {
+            quantidade: components["schemas"]["QuantidadeOuZero"];
+        };
+        Justificacao: {
+            justificacao: string;
+        };
+        Motivo: {
+            motivo: string;
+        };
+        ItemDaContagem: {
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            /** @enum {string} */
+            estado: "PENDENTE" | "CONTADO" | "JUSTIFICADO" | "AJUSTADO";
+            saldoSistema?: components["schemas"]["QuantidadeOuZero"];
+            contada?: components["schemas"]["QuantidadeOuZero"];
+            diferenca?: components["schemas"]["DiferencaDeStock"];
+            justificacao?: string;
+        };
+        ResumoDeContagem: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            armazem: string;
+            /** Format: uuid */
+            categoria?: string;
+            cega: boolean;
+            /** @enum {string} */
+            estado: "EM_CONTAGEM" | "RECONCILIADA" | "CONCLUIDA" | "CANCELADA";
+            /** Format: uuid */
+            abertaPor: string;
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: date-time */
+            terminadaEm?: string;
+        };
+        PaginaContagens: {
+            itens: components["schemas"]["ResumoDeContagem"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        Contagem: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            armazem: string;
+            /** Format: uuid */
+            categoria?: string;
+            cega: boolean;
+            /** @enum {string} */
+            estado: "EM_CONTAGEM" | "RECONCILIADA" | "CONCLUIDA" | "CANCELADA";
+            observacoes?: string;
+            motivoCancelamento?: string;
+            /** Format: uuid */
+            abertaPor: string;
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: uuid */
+            reconciliadaPor?: string;
+            /** Format: date-time */
+            reconciliadaEm?: string;
+            /** Format: date-time */
+            terminadaEm?: string;
+            itens: components["schemas"]["ItemDaContagem"][];
+        };
+        DadosDoTerminal: {
+            codigo: string;
+            nome: string;
+        };
+        TerminalPos: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+            nome: string;
+            activo: boolean;
+            /**
+             * Format: uuid
+             * @description Sessão de caixa aberta
+             */
+            caixaAberto?: string;
+        };
+        TerminaisPos: {
+            itens: components["schemas"]["TerminalPos"][];
+        };
+        AberturaDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            terminal: string;
+            fundoInicial: components["schemas"]["Preco"];
+        };
+        MovimentoManualDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            valor: components["schemas"]["Preco"];
+            motivo: string;
+        };
+        FechoDeCaixa: {
+            contado: components["schemas"]["Preco"];
+            observacoes?: string;
+        };
+        SessaoDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            terminal: string;
+            /** Format: uuid */
+            responsavel: string;
+            /** @enum {string} */
+            estado: "ABERTA" | "FECHADA" | "CANCELADA";
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: date-time */
+            terminadaEm?: string;
+            /** Format: uuid */
+            terminadaPor?: string;
+            fundoInicial: components["schemas"]["Dinheiro"];
+            totalEntradas: components["schemas"]["Dinheiro"];
+            totalSaidas: components["schemas"]["Dinheiro"];
+            esperado: components["schemas"]["Saldo"];
+            contado?: components["schemas"]["Dinheiro"];
+            diferenca?: components["schemas"]["Saldo"];
+            observacoes?: string;
+            motivoCancelamento?: string;
+        };
+        PaginaSessoesDeCaixa: {
+            itens: components["schemas"]["SessaoDeCaixa"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        MovimentoDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "ABERTURA" | "VENDA" | "RECEBIMENTO" | "REFORCO" | "SANGRIA" | "DEVOLUCAO" | "PAGAMENTO" | "FECHAMENTO";
+            valor: components["schemas"]["Dinheiro"];
+            descricao: string;
+            documentoTipo?: string;
+            /** Format: uuid */
+            documento?: string;
+            /** Format: uuid */
+            criadoPor: string;
+            /** Format: date-time */
+            criadoEm: string;
+        };
+        PaginaMovimentosDeCaixa: {
+            itens: components["schemas"]["MovimentoDeCaixa"][];
+            /** @description De todas as páginas */
+            total: number;
         };
     };
     responses: {
@@ -1783,6 +2667,928 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarCategorias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categorias"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaCategoria"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaCategoria"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    definirContaDeVendas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContaDeVendas"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarArmazens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Armazens"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoArmazem"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Armazem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoArmazem"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Armazem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarSaldos: {
+        parameters: {
+            query?: {
+                pesquisa?: string;
+                armazem?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaSaldos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarAlertasDeStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertasDeStock"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarMovimentosDeStock: {
+        parameters: {
+            query?: {
+                produto?: string;
+                armazem?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMovimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarEntradaDeStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaDeStock"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaldoDeStock"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarSaidaDeStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaidaDeStock"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaldoDeStock"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    transferirStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferenciaDeStock"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarContagens: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaContagens"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    abrirContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaContagem"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    contarItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemContado"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDaContagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    justificarItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Justificacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDaContagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    reconciliarContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    concluirContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarTerminais: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminaisPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarSessoesDeCaixa: {
+        parameters: {
+            query?: {
+                terminal?: string;
+                estado?: "ABERTA" | "FECHADA" | "CANCELADA";
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaSessoesDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    abrirCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AberturaDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarSessaoDeCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarMovimentosDeCaixa: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMovimentosDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    reforcarCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimentoManualDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    sangrarCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimentoManualDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    fecharCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FechoDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
                 };
             };
             default: components["responses"]["Erro"];
