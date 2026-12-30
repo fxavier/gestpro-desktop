@@ -35,3 +35,38 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 - Limites: 5 s para ligar, 30 s por pedido, 10 MB por resposta.
 - O testemunho da sessão vive na memória da interface. O Rust não o guarda nem o regista.
 - A ligação guarda-se na pasta de configuração da aplicação. Não é secreta.
+
+## Posto (fase 2)
+
+- O servidor entrega o segredo do Posto no cabeçalho de resposta `X-GestPro-Posto-Novo`, em qualquer resposta de `pedir` com sucesso: no Emparelhamento, no primeiro administrador e na recuperação. O Rust guarda-o com a ligação, num ficheiro que só a conta do utilizador lê, e **nunca o entrega à interface**. Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO`.
+- Depois disso junta-o a todos os pedidos, incluindo `abrir_pdf`, em `X-GestPro-Posto`.
+- `definir_ligacao` mantém o segredo se a impressão digital for a mesma e apaga-o se for outra.
+- `Pedido` ganha `aprovacao?: { utilizador: string; pin: string }`, que o Rust passa aos cabeçalhos `X-GestPro-Aprovador` e `X-GestPro-Aprovacao`. Não a guarda nem a regista.
+- A interface não consegue dar cabeçalhos: só estes existem.
+
+## Impressora (fase 2)
+
+O servidor compõe os octetos ESC/POS; o Rust só os entrega. Não conhece talões, vias nem a gaveta.
+
+| Comando | Argumentos | Resultado |
+| --- | --- | --- |
+| `listar_impressoras` | — | `string[]`: as filas do sistema |
+| `obter_impressora` | — | `Impressora` ou `null` |
+| `definir_impressora` | `{ impressora: Impressora \| null }` | nada |
+| `estado_impressora` | — | `'PRONTA' \| 'SEM_PAPEL' \| 'TAMPA_ABERTA' \| 'INACESSIVEL' \| 'DESCONHECIDO'` |
+| `imprimir` | `{ conteudo: string }`, base64, até 1 MB depois de descodificado | `'IMPRESSA' \| 'SEM_CONFIRMACAO'` |
+
+`Impressora`: `{ ligacao: { tipo: 'REDE', endereco: string, porta: number } | { tipo: 'FILA', nome: string }, colunas: 32 | 42 | 48, paginaDeCodigo: { nome: 'windows-1252' | 'IBM00858' | 'IBM860' | 'IBM850', numero: number } }`. É deste Posto e guarda-se na pasta de configuração. A interface envia `colunas` e `paginaDeCodigo` ao servidor em cada pedido de impressão.
+
+| Código de falha | Quando |
+| --- | --- |
+| `SEM_IMPRESSORA` | Ainda não se escolheu |
+| `IMPRESSORA_INVALIDA` | Endereço, porta ou nome de fila que não servem |
+| `IMPRESSORA_INACESSIVEL` | Não respondeu, ou a fila não existe. Nada foi enviado |
+| `SEM_PAPEL`, `TAMPA_ABERTA` | A impressora disse-o antes de se enviar. Nada foi enviado |
+| `CONTEUDO_INVALIDO` | Não é base64 ou passa de 1 MB |
+
+- **Rede** (TCP, 9100 por omissão): pergunta o estado com `DLE EOT` antes de enviar; sem resposta a isso, envia na mesma. No fim manda `GS r 1`: com resposta em 10 s é `IMPRESSA`, sem ela `SEM_CONFIRMACAO`.
+- **Fila do sistema**: Windows pelo spooler, em `RAW`; Ubuntu e macOS por `lp -o raw`, com o nome da fila num argumento próprio e nunca por uma shell. É sempre `SEM_CONFIRMACAO`: a fila só diz que aceitou.
+- Se a ligação cair depois de sair o primeiro octeto, é `SEM_CONFIRMACAO`: pode ter saído papel.
+- Um trabalho de cada vez. Os octetos nunca passam por um ficheiro nem pelos registos.

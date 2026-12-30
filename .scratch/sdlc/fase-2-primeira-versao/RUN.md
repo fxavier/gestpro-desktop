@@ -6,7 +6,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 ## Nodes
 | id | node | branch | blocked-by | status |
 | --- | --- | --- | --- | --- |
-| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | em curso |
+| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | em revisão, à espera do CI |
 | E1 | regras: inventário | — | — | fechado |
 | E2 | regras: caixa e POS | — | — | fechado |
 | E3 | regras: pagamentos, notas, importação e o resto da faturação | — | — | fechado |
@@ -14,7 +14,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | em revisão |
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
 | N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
-| N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | por fazer |
+| N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
 | I | inventário, categorias e produto | fase-2/inventario | N1a | em curso |
 | C | caixa e terminais | fase-2/caixa | N1b | em curso |
 | F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
@@ -33,3 +33,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Séries: o `ultimo_hash` proposto em `regras/desktop.md` fica para a pista do registo externo. A emissão tem de recusar quando falta o último documento (`IntegridadeTest`), por isso a pista F mantém a leitura do documento anterior num só sítio.
 - P (a053a52): 72 passos de stock e 72 de POS, corridos no gespro. Todos os defeitos suspeitos se confirmaram.
 - 2026-12-30: o utilizador disse que `docs/prompts/05-licenciador.md` está a ser feito por outros agentes. Fora do âmbito desta fase. O contrato partilhado é `docs/contratos/licenca-v1.md` e os seus vectores: aqui não se alteram. O pacote de taxas, que o Licenciador também assinará, precisa de contrato comum antes da pista D6.
+- Encontrei `docs/prompts/04-fase-2-primeira-versao.md` (escrito pelo utilizador, ainda por commitar no `main` local). Valem os limites dele: 3 executores e 1 build pesado de cada vez (`pesado.sh` já só tem um lugar). Acrescenta ao plano: Série de contingência isolada, pacote de diagnóstico sem dados pessoais, histórico do cliente, ADR do Código de recuperação e das cópias, e um PR em rascunho para `main` por bloco.
+- N1c: contratos dos Postos, PIN e aprovação (`api-v1.yaml`, pista `postos`), das taxas (`taxas-v1.md` e 37 vectores) e da ligação nativa (segredo do Posto e impressora). A V15 dos Postos escreve-a a própria pista, porque parte as sessões actuais.
+- M: 3cd046c e db5ba3c, com o job `instalador-macos`: https://github.com/fxavier/gestpro-desktop/actions/runs/52821661571. Em revisão.
