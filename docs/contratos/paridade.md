@@ -34,6 +34,8 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 
 `paridade/gerar.sh` escreve também `stock-4362766.json` e `pos-4362766.json`. Cada passo guarda o resultado ou o código da recusa e tudo o que mudou; uma recusa não muda nada. `--defeitos` reproduz os defeitos do gespro, fora da referência.
 
+O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, para não mudar os números e hashes seguintes. Os saldos finais de G também diferem, por causa das 4 casas. De uma recusa compara-se só o código, e não o pormenor.
+
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
 | `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |

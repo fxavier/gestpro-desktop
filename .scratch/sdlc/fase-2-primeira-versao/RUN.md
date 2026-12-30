@@ -6,12 +6,12 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 ## Nodes
 | id | node | branch | blocked-by | status |
 | --- | --- | --- | --- | --- |
-| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | em revisão, à espera do CI |
+| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | revisão: CHANGES NEEDED |
 | E1 | regras: inventário | — | — | fechado |
 | E2 | regras: caixa e POS | — | — | fechado |
 | E3 | regras: pagamentos, notas, importação e o resto da faturação | — | — | fechado |
 | E4 | desenho: Postos, PIN, cópias, periféricos | — | — | fechado |
-| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | em revisão |
+| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | fechado (PR #30) |
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
 | N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
@@ -36,3 +36,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Encontrei `docs/prompts/04-fase-2-primeira-versao.md` (escrito pelo utilizador, ainda por commitar no `main` local). Valem os limites dele: 3 executores e 1 build pesado de cada vez (`pesado.sh` já só tem um lugar). Acrescenta ao plano: Série de contingência isolada, pacote de diagnóstico sem dados pessoais, histórico do cliente, ADR do Código de recuperação e das cópias, e um PR em rascunho para `main` por bloco.
 - N1c: contratos dos Postos, PIN e aprovação (`api-v1.yaml`, pista `postos`), das taxas (`taxas-v1.md` e 37 vectores) e da ligação nativa (segredo do Posto e impressora). A V15 dos Postos escreve-a a própria pista, porque parte as sessões actuais.
 - M: 3cd046c e db5ba3c, com o job `instalador-macos`: https://github.com/fxavier/gestpro-desktop/actions/runs/52821661571. Em revisão.
+- P: revisão APPROVE; os pontos opcionais 1, 5 e 7 corrigidos, o 2 e o 6 escritos em `paridade.md`. O 3 (justificar sem contar) não se faz: aqui é recusado, e prova-o o teste do Inventário.
+- M: revisão CHANGES NEEDED. A corrigir quando houver lugar: (1) `_gestpro` chega a root pelo newsyslog, que segue ligações simbólicas em `/Library/Logs/GestPro`; (2) limite de 600 s dos scripts do `.pkg`; (3) licenças das bibliotecas do PostgreSQL da EDB, também em Windows; opcionais: `#!/bin/bash` e PATH antes de tudo, IDs de conta acima de 441, uma actualização interrompida no `provar.sh`, rotação de `arranque.log`, mensagens exactas nas recusas.
