@@ -18,6 +18,7 @@ import { ContasBancarias } from './ContasBancarias';
 import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
+import { DocumentosDoMes } from './DocumentosDoMes';
 import { useModulos } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { ProvedorDeEmissao } from './emissao';
@@ -26,6 +27,8 @@ import { Factura, Facturas } from './Facturas';
 import { Fornecedores } from './Fornecedores';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
+import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
+import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
@@ -70,6 +73,11 @@ function criarRouter() {
       rota('/facturas', Facturas),
       rota('/facturas/nova', NovaFactura),
       rota('/facturas/$id', Factura),
+      rota('/notas-credito', NotasDeCredito),
+      rota('/notas-credito/$id', NotaDeCredito),
+      rota('/notas-debito', NotasDeDebito),
+      rota('/notas-debito/$id', NotaDeDebito),
+      rota('/documentos-do-mes', DocumentosDoMes),
       rota('/armazens', Armazens),
       rota('/clientes/$id/conta-corrente', ContaCorrente),
       rota('/fornecedores', Fornecedores),
@@ -173,6 +181,9 @@ function MenuDeAreas() {
     { para: '/fornecedores', nome: 'Fornecedores', visivel: pode('fornecedores:ver') },
     { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
     { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
+    { para: '/notas-credito', nome: 'Notas de crédito', visivel: faturacao && pode('faturacao:leitura') },
+    { para: '/notas-debito', nome: 'Notas de débito', visivel: faturacao && pode('faturacao:leitura') },
+    { para: '/documentos-do-mes', nome: 'Documentos do mês', visivel: faturacao && pode('faturacao:exportar') },
     { para: '/armazens', nome: 'Armazéns', visivel: inventario && pode('inventario:ver') },
     { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
     { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
