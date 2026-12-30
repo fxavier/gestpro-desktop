@@ -42,6 +42,16 @@ class EmpresaTest extends CenarioDaApi {
         assertThat(empresas.emitente().contacto()).isEqualTo("84 111");
         pedir("PUT", "/empresa", admin, empresa());
         assertThat(empresas.emitente().contacto()).isNull();
+
+        // Preenchida, mas sem o titular: a licença desapareceu da pasta.
+        var licenca = ficheiros.ler("licenca/licenca.lic").orElseThrow();
+        ficheiros.apagar("licenca/licenca.lic");
+        try {
+            assertThatThrownBy(empresas::emitente).hasMessage("EMPRESA_POR_PREENCHER");
+            assertThat(pedir("GET", "/empresa", admin, null).corpo().propertyNames()).contains("endereco").doesNotContain("nome", "nuit");
+        } finally {
+            ficheiros.gravar("licenca/licenca.lic", licenca);
+        }
     }
 
     @Test
