@@ -23,6 +23,7 @@ fim() {
   codigo=$?
   if [ -n "$ocupa" ]; then kill "$ocupa" 2>/dev/null || true; fi
   if [ "$codigo" != 0 ]; then
+    echo "Parou aqui: ${parou:-sem comando falhado}" >&2
     tail -n 60 /var/log/install.log || true
     if [ "$parte" = servidor ]; then
       sudo bash -c "tail -n 40 /Library/Logs/GestPro/*.log /Library/Logs/GestPro/servidor/*.log '$BASE'/dados/log/*.log" || true
@@ -34,6 +35,10 @@ fim() {
   exit "$codigo"
 }
 trap fim EXIT
+# Uma verificação falsa pára a prova sem dizer nada: guarda-se qual foi.
+parou=
+set -E
+trap 'parou="linha $LINENO: $BASH_COMMAND"' ERR
 
 # O agente do CI corre com esta conta e continua a falar com o exterior; o DNS é de outra. O resto não abre ligações.
 cortar_rede() {
@@ -170,7 +175,7 @@ servidor() {
     [ "$(ps -o user= -p "$(corre "$s")" | tr -d ' ')" = "$conta" ]
     [ "$(plutil -extract RunAtLoad raw "$DAEMONS/$s.plist")" = true ]
     [ "$(stat -f '%Su:%Sg %Lp' "$DAEMONS/$s.plist")" = 'root:wheel 644' ]
-    [ "$(dscl . -read "/Users/$conta" IsHidden)" = 'IsHidden: 1' ]
+    [ "$(dscl . -read "/Users/$conta" IsHidden | awk '{print $NF}')" = 1 ]
     [ "$(dscl . -read "/Users/$conta" UserShell)" = 'UserShell: /usr/bin/false' ]
     [ "$(id -u "$conta")" -ge 450 ]
     [ "$(id -u "$conta")" -lt 500 ]
