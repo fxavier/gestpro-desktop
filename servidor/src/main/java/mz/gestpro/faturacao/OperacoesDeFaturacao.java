@@ -114,7 +114,7 @@ class OperacoesDeFaturacao {
     }
 
     @GetMapping("/integridade")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura")
+    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
     Integridade.Resultado verificarFaturas() {
         return integridade.verificar(Integridade.LOTE);
     }

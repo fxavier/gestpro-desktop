@@ -159,9 +159,9 @@ class Faturas implements UsoDoModulo {
             .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(), bd.fetchCount(FATURA, filtro));
     }
 
-    /** Por ordem de número. {@code ate} fica de fora. */
-    List<Fatura> daSerie(UUID serie, int desde, int ate) {
-        return comLinhas(bd.selectFrom(FATURA).where(FATURA.SERIE.eq(serie), FATURA.SEQUENCIA.ge(desde), FATURA.SEQUENCIA.lt(ate)).orderBy(FATURA.SEQUENCIA).fetch());
+    /** Por ordem de número, no máximo {@code quantas}. */
+    List<Fatura> daSerie(UUID serie, int desde, int quantas) {
+        return comLinhas(bd.selectFrom(FATURA).where(FATURA.SERIE.eq(serie), FATURA.SEQUENCIA.ge(desde)).orderBy(FATURA.SEQUENCIA).limit(quantas).fetch());
     }
 
     private Optional<Fatura> procurar(UUID id) {
@@ -192,7 +192,7 @@ class Faturas implements UsoDoModulo {
     private String hashAnterior(UUID serie, int sequencia) {
         if (sequencia == 1) return "";
         return bd.select(FATURA.HASH).from(FATURA).where(FATURA.SERIE.eq(serie), FATURA.SEQUENCIA.eq(sequencia - 1)).fetchOptional(FATURA.HASH)
-            .orElseThrow(() -> new IllegalStateException("Falta a fatura anterior ao número " + sequencia));
+            .orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
     }
 
     private static Lancamento lancamento(UUID id, String numero, Instant data, BigDecimal subtotal, BigDecimal iva, BigDecimal total, UUID autor) {

@@ -103,6 +103,10 @@ class FaturaParidadeTest extends CenarioDaApi {
         assertThat(lancamento.get("partidas").valueStream().map(p -> textos(p, "conta", "lado", "valor", "historico")).toList()).as(nome)
             .isEqualTo(l.get("partidas").valueStream().map(p -> textos(p, "conta", "tipo", "valor", "historico")).toList());
 
+        // Diferença esperada: só há um valor possível, e por isso não se grava nem se mostra.
+        assertThat(List.of(texto(esperado, "status"), texto(l, "tipo"), texto(l, "status"))).as(nome).containsExactly("EMITIDA", "AUTOMATICO", "LANCADO");
+        assertThat(f.has("estado") || lancamento.has("estado") || lancamento.has("tipo")).as(nome).isFalse();
+
         PdfDaFaturaTest.exigirIgualAoDoGespro(pedirBytes("/faturas/" + texto(f, "id") + "/pdf", admin).corpo(), esperado);
     }
 

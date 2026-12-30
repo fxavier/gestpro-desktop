@@ -1,13 +1,14 @@
 package mz.gestpro.faturacao;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.DeDocumento;
 import mz.gestpro.nucleo.Series;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -18,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 class Integridade {
     static final int LOTE = 500;
 
-    enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA }
+    enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA }
 
     record Falha(String numero, Motivo motivo) {}
 
@@ -34,36 +35,40 @@ class Integridade {
         this.lancamentos = lancamentos;
     }
 
-    @Transactional(readOnly = true)
+    /** Um só instantâneo da base: o que se emitir entretanto não se vê, por isso tudo o que sobra é falha. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     Resultado verificar(int lote) {
-        var falhas = new ArrayList<Falha>();
+        var falhas = new LinkedHashSet<Falha>();
         int verificadas = 0;
-        // Os últimos números lêem-se antes das faturas: o que se emitir entretanto fica para a próxima vez.
-        var estados = series.estados(Series.Tipo.FATURA);
         var porLancar = new LinkedHashMap<UUID, DeDocumento>();
         for (var l : lancamentos.deDocumentos(Faturas.DOCUMENTO)) porLancar.put(l.lancamento(), l);
-        for (var serie : estados) {
+        for (var serie : series.estados(Series.Tipo.FATURA)) {
             var anterior = "";
             int esperado = 1;
-            for (int desde = 1; desde <= serie.ultimo(); desde += lote)
-                for (var f : faturas.daSerie(serie.serie(), desde, Math.min(desde + lote, serie.ultimo() + 1))) {
-                    for (; esperado < f.cabecalho().getSequencia(); esperado++) falhas.add(new Falha(serie.numero(esperado), Motivo.NUMERO_EM_FALTA));
+            List<Faturas.Fatura> seguintes;
+            do {
+                seguintes = faturas.daSerie(serie.serie(), esperado, lote);
+                for (var f : seguintes) {
+                    var c = f.cabecalho();
+                    for (; esperado < c.getSequencia(); esperado++) falhas.add(new Falha(serie.numero(esperado), Motivo.NUMERO_EM_FALTA));
                     esperado++;
                     verificadas++;
-                    var l = porLancar.remove(f.cabecalho().getLancamento());
-                    if (l == null || !l.documento().equals(f.cabecalho().getId()) || l.total() == null || l.total().compareTo(f.cabecalho().getTotal()) != 0)
-                        falhas.add(new Falha(f.cabecalho().getNumero(), Motivo.LANCAMENTO_NAO_BATE));
-                    if (!totaisCertos(f)) falhas.add(new Falha(f.cabecalho().getNumero(), Motivo.TOTAIS_NAO_BATEM));
-                    if (!HashDaFatura.calcular(f.serializacao(), anterior).equals(f.cabecalho().getHash())) falhas.add(new Falha(f.cabecalho().getNumero(), Motivo.HASH_NAO_BATE));
+                    if (c.getSequencia() > serie.ultimo()) falhas.add(new Falha(c.getNumero(), Motivo.NUMERO_ACIMA_DO_ULTIMO));
+                    var l = porLancar.remove(c.getLancamento());
+                    if (l == null || !l.documento().equals(c.getId()) || l.total() == null || l.total().compareTo(c.getTotal()) != 0) falhas.add(new Falha(c.getNumero(), Motivo.LANCAMENTO_NAO_BATE));
+                    if (!totaisCertos(f)) falhas.add(new Falha(c.getNumero(), Motivo.TOTAIS_NAO_BATEM));
+                    if (!HashDaFatura.calcular(f.serializacao(), anterior).equals(c.getHash())) falhas.add(new Falha(c.getNumero(), Motivo.HASH_NAO_BATE));
                     // O gravado, e não o calculado: uma fatura alterada não acusa todas as seguintes.
-                    anterior = f.cabecalho().getHash();
+                    anterior = c.getHash();
                 }
+            } while (seguintes.size() == lote);
             for (; esperado <= serie.ultimo(); esperado++) falhas.add(new Falha(serie.numero(esperado), Motivo.NUMERO_EM_FALTA));
         }
-        // Os que sobram são de faturas emitidas entretanto, ou apagadas.
+        // Os que sobram: a fatura foi apagada, ou já tem outro lançamento.
         var existem = faturas.existentes(porLancar.values().stream().map(DeDocumento::documento).toList());
-        for (var l : porLancar.values()) if (!existem.contains(l.documento())) falhas.add(new Falha(l.historico().replaceFirst("^Fatura ", ""), Motivo.FATURA_EM_FALTA));
-        return new Resultado(verificadas, falhas);
+        for (var l : porLancar.values())
+            falhas.add(new Falha(l.historico().replaceFirst("^Fatura ", ""), existem.contains(l.documento()) ? Motivo.LANCAMENTO_NAO_BATE : Motivo.FATURA_EM_FALTA));
+        return new Resultado(verificadas, List.copyOf(falhas));
     }
 
     private static boolean totaisCertos(Faturas.Fatura f) {

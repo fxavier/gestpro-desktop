@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Status
 
-Phase 0 (foundation) is in progress; there are no business rules yet. The sections below describe the decided design, which may be ahead of the code.
+Phases 0 (foundation) and 1 (one credit invoice at full parity: product, customer, series, IVA, ledger entry, hash chain, PDF) are built. There is no stock, payment, credit note, cash or POS code yet, and no period closing. The sections below describe the decided design, which may be ahead of the code.
 
 Server, in `servidor/` (Java 25; Gradle comes from the wrapper). Tests need a PostgreSQL 18 given by environment variables; each test context creates and drops its own database there:
 
@@ -34,6 +34,14 @@ servidor/gradlew -p servidor prepararServidorDeProva
 SO_API=1 node cliente/e2e/janela.mjs          # API only, any system
 (cd cliente && pnpm tauri build --debug --no-bundle) && xvfb-run -a node cliente/e2e/janela.mjs   # real window; Linux with webkit2gtk-driver
 ```
+
+Parity with gespro, from the root (Docker, pnpm; works on a throwaway copy of commit `4362766`, never in the clone):
+
+```bash
+GESPRO=../gespro paridade/gerar.sh            # fails if the stored reference differs; --gravar replaces it
+```
+
+The scenario comes from `paridade/cenario.py`; `FaturaParidadeTest` replays it through the API. Every expected difference is listed in `docs/contratos/paridade.md` with its own test. Tests that go through HTTPS extend `CenarioDaApi`.
 
 The OS service scripts are in `servidor/servico/<linux|macos|windows>/`; `servico/provar.sh` installs and removes a real service, so it runs only in CI.
 

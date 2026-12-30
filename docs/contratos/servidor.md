@@ -19,7 +19,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -83,6 +83,6 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 
 **PDF de uma fatura:** confere-se o hash da fatura e gera-se em memória, fora de qualquer transacção para não prender uma ligação; depois insere-se a linha em `fatura_pdf` com `ON CONFLICT DO NOTHING`, e só quem a inseriu grava o ficheiro, antes do `COMMIT`. Quem não inseriu lê o que ficou. De outro modo, dois pedidos simultâneos deixavam o SHA-256 de um com o ficheiro do outro, sem conserto possível.
 
-**O que a verificação de integridade não apanha**, se alguém desligar os triggers: na fatura, `data_vencimento`, `observacoes`, cliente, nome e morada do cliente, nome, morada, contacto e regime do emitente, `emitida_por` e `emitida_em`; na linha, `produto` e `conta_vendas`; no lançamento, tudo menos a ligação à fatura, o total e o equilíbrio; em `fatura_pdf`, trocar o SHA-256 e o ficheiro ao mesmo tempo. O hash do gespro também não cobre estes campos, e não se muda sem perder a paridade. Cobri-los exige um segundo hash, por decidir.
+**O que a verificação de integridade não apanha**, se alguém desligar os triggers: na fatura, `data_vencimento`, `observacoes`, cliente, nome e morada do cliente, nome, morada, contacto e regime do emitente, `emitida_por` e `emitida_em`; na linha, `produto` e `conta_vendas`; no lançamento, tudo menos a ligação à fatura, o total e o equilíbrio; em `fatura_pdf`, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque o hash não tem chave: alterar uma fatura e recalcular o hash dela e das seguintes, ou apagar a última fatura com o seu lançamento e recuar a série. O hash do gespro também não cobre estes campos, e não se muda sem perder a paridade. Cobri-los exige um segundo hash, por decidir.
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.

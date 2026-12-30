@@ -1,8 +1,10 @@
 package mz.gestpro.faturacao;
 
+import static mz.gestpro.contratos.CodigoErro.SERIE_INCOMPLETA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
@@ -39,11 +41,27 @@ class IntegridadeTest extends CenarioDeFaturacao {
         asEscondidas("DELETE FROM fatura_linha WHERE ordem = 1 AND fatura = (SELECT id FROM fatura" + numero + "4')");
         assertThat(falhas()).contains("000004 TOTAIS_NAO_BATEM", "000004 HASH_NAO_BATE").hasSize(4);
 
+        asEscondidas("UPDATE serie_documento SET proximo_numero = 1");
+        assertThat(falhas()).as("recuar a série não esconde nada").contains("000002 HASH_NAO_BATE", "000001 NUMERO_ACIMA_DO_ULTIMO", "000008 NUMERO_ACIMA_DO_ULTIMO").hasSize(12);
+        asEscondidas("UPDATE serie_documento SET proximo_numero = 9");
+
+        // Aqui os triggers ficam ligados: a base aceita um lançamento novo que bata certo.
+        var copia = "INSERT INTO lancamento SELECT (jsonb_populate_record(l, jsonb_build_object('id', '%1$s', 'numero', 900000))).* FROM lancamento l WHERE id = (SELECT lancamento FROM fatura" + numero + "5')";
+        var partidas = "INSERT INTO partida SELECT (jsonb_populate_record(p, jsonb_build_object('lancamento', '%1$s'))).* FROM partida p WHERE lancamento = (SELECT lancamento FROM fatura" + numero + "5')";
+        var id = UUID.randomUUID();
+        bd.transaction(t -> { t.dsl().execute(copia.formatted(id)); t.dsl().execute(partidas.formatted(id)); });
+        assertThat(falhas()).as("a mesma fatura lançada duas vezes").contains("000005 LANCAMENTO_NAO_BATE").hasSize(5);
+        asEscondidas("DELETE FROM partida WHERE lancamento = '" + id + "'", "DELETE FROM lancamento WHERE id = '" + id + "'");
+
         asEscondidas("DELETE FROM fatura_linha WHERE fatura = (SELECT id FROM fatura" + numero + "6')", "DELETE FROM fatura" + numero + "6'");
         assertThat(falhas()).as("um buraco a meio, e o lançamento que ficou").contains("000006 NUMERO_EM_FALTA", "000006 FATURA_EM_FALTA", "000007 HASH_NAO_BATE").hasSize(7);
+        assertThat(pedir("GET", "/faturas/" + bd.fetchSingle("SELECT id FROM fatura" + numero + "7'").get(0) + "/pdf", admin, null).codigo()).isEqualTo(SERIE_INCOMPLETA);
 
         asEscondidas("DELETE FROM fatura_linha WHERE fatura = (SELECT id FROM fatura" + numero + "8')", "DELETE FROM fatura" + numero + "8'");
         assertThat(falhas()).as("a última também se dá por falta").contains("000008 NUMERO_EM_FALTA", "000008 FATURA_EM_FALTA").hasSize(9);
+        var antes = gravado();
+        assertThat(emitir(fatura()).codigo()).as("não se encadeia no vazio").isEqualTo(SERIE_INCOMPLETA);
+        assertThat(gravado()).isEqualTo(antes);
         asEscondidas("UPDATE serie_documento SET proximo_numero = 8");
         assertThat(falhas()).as("mesmo que se recue a série").contains("000008 FATURA_EM_FALTA").hasSize(8);
 

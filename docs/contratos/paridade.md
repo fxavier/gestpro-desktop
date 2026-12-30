@@ -4,11 +4,11 @@
 
 ## Diferenças esperadas
 
-Cada uma tem o seu teste.
+Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas com †): aí não há comportamento que testar.
 
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
-| Período fechado | `PERIODO_FECHADO` | Ainda não há fecho. O teste salta este passo, senão a fatura saía e mudava os números seguintes |
+| Período fechado | `PERIODO_FECHADO` | Ainda não há fecho. A fatura sai: prova-o `SemFechoDePeriodosTest`. O teste do cenário salta este passo, senão mudava os números seguintes |
 | Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda, é sempre MZN: mandá-la dá `PEDIDO_INVALIDO` |
 | Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
 | Taxa que não existe | `VALIDACAO` | `TAXA_IVA_SEM_VIGENCIA` |
@@ -21,7 +21,10 @@ Cada uma tem o seu teste.
 | `DELETE` de uma fatura | A base aceita | A base recusa |
 | Casas decimais da quantidade | Sem limite, arredondada a 4 no hash | No máximo 4 |
 | Linhas por fatura | Sem limite | 200 |
-| Limite de crédito, auditoria e histórico do cliente | Existem | Fase 2 |
+| Limite de crédito, auditoria e histórico do cliente † | Existem | Fase 2 |
+| Total do documento | Sem limite | `VALOR_DEMASIADO_GRANDE` a partir de 10 000 000 000 000 |
+| Algarismos da quantidade e do preço | Sem limite | Os do contrato; a mais dá `PEDIDO_INVALIDO` |
+| Confirmação do e-mail para emitir † | Obrigatória | Não existe: pode não haver e-mail |
 | E-mail, telefone e morada do cliente | Obrigatórios | Opcionais |
-| Categoria do produto e conta de vendas por família | Existem | Fase 2: tudo a 711 |
+| Categoria do produto e conta de vendas por família † | Existem | Fase 2: tudo a 711 |
 | Série do ano seguinte | Criada em Dezembro ou por botão | Criada na primeira emissão desse ano |

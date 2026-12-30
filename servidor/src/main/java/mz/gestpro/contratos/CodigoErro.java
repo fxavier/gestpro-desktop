@@ -48,7 +48,8 @@ public enum CodigoErro {
     VALOR_DEMASIADO_GRANDE(422, "O valor é demasiado grande."),
     FATURA_JA_EMITIDA(409, "Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo."),
     PDF_ALTERADO(409, "O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança."),
-    FATURA_ALTERADA(409, "A fatura foi alterada na base de dados depois de emitida. Reponha-a a partir de uma cópia de segurança.");
+    FATURA_ALTERADA(409, "A fatura foi alterada na base de dados depois de emitida. Reponha-a a partir de uma cópia de segurança."),
+    SERIE_INCOMPLETA(409, "Falta na base de dados uma factura desta série. Reponha-a a partir de uma cópia de segurança.");
 
     private final int estadoHttp;
     private final String mensagem;

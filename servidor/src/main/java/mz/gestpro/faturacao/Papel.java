@@ -8,6 +8,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.apache.fontbox.ttf.TTFParser;
+import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.PDPageContentStream;
@@ -31,7 +33,11 @@ final class Papel implements AutoCloseable {
 
     Papel() throws IOException {
         try (var ttf = PDFont.class.getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
-            letra = PDType0Font.load(documento, ttf, true);
+            var fonte = new TTFParser().parse(new RandomAccessReadBuffer(ttf));
+            documento.registerTrueTypeFontForClosing(fonte);
+            // Sem ligaduras: não se usam, e procurá-las em cada linha era 92% do tempo de um PDF.
+            fonte.setEnableGsub(false);
+            letra = PDType0Font.load(documento, fonte, true);
         }
         novaFolha();
     }
