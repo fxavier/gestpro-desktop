@@ -1,0 +1,3713 @@
+{
+ "commit": "4362766",
+ "passos": [
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-03-02T06:05:00.000Z",
+   "series": {
+    "CXS/2026": 2
+   },
+   "caixas": [
+    {
+     "numero": "CXS/2026/000001",
+     "terminal": "T1",
+     "responsavel": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-03-02T06:05:00.000Z",
+     "fechadaEm": null,
+     "fundoInicial": "500.00",
+     "contado": null,
+     "totalEntradas": "0.00",
+     "totalSaidas": "0.00",
+     "diferenca": null,
+     "observacoes": null
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "ABERTURA",
+     "valor": "500.00",
+     "descricao": "Abertura de caixa — fundo inicial 500.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-03-02T06:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "abrir a sessão POS",
+   "op": "abrirPos",
+   "hora": "2026-03-02T06:10:00.000Z",
+   "sessoesPos": [
+    {
+     "sessao": "POS1",
+     "caixa": "CXS/2026/000001",
+     "operador": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-03-02T06:10:00.000Z",
+     "fechadaEm": null
+    }
+   ]
+  },
+  {
+   "nome": "entrada de A",
+   "op": "entrada",
+   "hora": "2026-03-02T06:15:00.000Z",
+   "saldos": {
+    "A em L1": "100.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "A",
+     "quantidade": "100.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": "Stock inicial",
+     "autor": "Operador",
+     "data": "2026-03-02T06:15:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "entrada de B",
+   "op": "entrada",
+   "hora": "2026-03-02T06:20:00.000Z",
+   "saldos": {
+    "B em L1": "10.50"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "B",
+     "quantidade": "10.50",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": "Stock inicial",
+     "autor": "Operador",
+     "data": "2026-03-02T06:20:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "entrada de C",
+   "op": "entrada",
+   "hora": "2026-03-02T06:25:00.000Z",
+   "saldos": {
+    "C em L1": "10.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "C",
+     "quantidade": "10.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": "Stock inicial",
+     "autor": "Operador",
+     "data": "2026-03-02T06:25:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "entrada de zero",
+   "op": "entrada",
+   "hora": "2026-03-02T06:30:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "quantidade"
+   ]
+  },
+  {
+   "nome": "entrada negativa",
+   "op": "entrada",
+   "hora": "2026-03-02T06:35:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "quantidade"
+   ]
+  },
+  {
+   "nome": "entrada de um produto que não existe",
+   "op": "entrada",
+   "hora": "2026-03-02T06:40:00.000Z",
+   "recusa": "NAO_ENCONTRADO"
+  },
+  {
+   "nome": "entrada num armazém que não existe",
+   "op": "entrada",
+   "hora": "2026-03-02T06:45:00.000Z",
+   "recusa": "NAO_ENCONTRADO"
+  },
+  {
+   "nome": "baixa por perda",
+   "op": "baixa",
+   "hora": "2026-03-02T06:50:00.000Z",
+   "saldos": {
+    "A em L1": "70.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "30.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Perda",
+     "documento": null,
+     "motivo": "Sacos molhados",
+     "autor": "Operador",
+     "data": "2026-03-02T06:50:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "baixa acima do disponível",
+   "op": "baixa",
+   "hora": "2026-03-02T06:55:00.000Z",
+   "recusa": "STOCK_INSUFICIENTE",
+   "detalhes": {
+    "disponivel": "10.5",
+    "solicitado": "10.51",
+    "produtoId": "B",
+    "varianteProdutoId": null,
+    "produtoNome": "Tinta branca",
+    "localizacaoId": "L1"
+   }
+  },
+  {
+   "nome": "baixa de um produto que nunca se moveu",
+   "op": "baixa",
+   "hora": "2026-03-02T07:00:00.000Z",
+   "recusa": "STOCK_INSUFICIENTE",
+   "detalhes": {
+    "disponivel": "0",
+    "solicitado": "1",
+    "produtoId": "F",
+    "varianteProdutoId": null,
+    "produtoNome": "Nunca se moveu",
+    "localizacaoId": "L1"
+   }
+  },
+  {
+   "nome": "transferência",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:05:00.000Z",
+   "saldos": {
+    "A em L1": "44.75",
+    "A em L2": "25.25"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "TRANSFERENCIA_ENTRADA",
+     "produto": "A",
+     "quantidade": "25.25",
+     "de": null,
+     "para": "L2",
+     "documentoTipo": null,
+     "documento": null,
+     "motivo": "Repor o depósito",
+     "autor": "Operador",
+     "data": "2026-03-02T07:05:00.000Z"
+    },
+    {
+     "tipo": "TRANSFERENCIA_SAIDA",
+     "produto": "A",
+     "quantidade": "25.25",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": null,
+     "documento": null,
+     "motivo": "Repor o depósito",
+     "autor": "Operador",
+     "data": "2026-03-02T07:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "transferência para o mesmo armazém",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:10:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    ""
+   ]
+  },
+  {
+   "nome": "transferência sem motivo",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:15:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "motivo"
+   ]
+  },
+  {
+   "nome": "transferência acima do disponível",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:20:00.000Z",
+   "recusa": "STOCK_INSUFICIENTE",
+   "detalhes": {
+    "disponivel": "10.5",
+    "solicitado": "11",
+    "produtoId": "B",
+    "varianteProdutoId": null,
+    "produtoNome": "Tinta branca",
+    "localizacaoId": "L1"
+   }
+  },
+  {
+   "nome": "venda com o mesmo produto em duas linhas e duas contas de vendas",
+   "op": "vender",
+   "hora": "2026-03-02T07:25:00.000Z",
+   "venda": "VND/2026/000001",
+   "series": {
+    "VND/2026": 2,
+    "FR/2026": 2
+   },
+   "saldos": {
+    "A em L1": "41.75",
+    "B em L1": "10.00"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000001",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000001",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T07:25:00.000Z",
+     "subtotal": "318.63",
+     "ivaTotal": "50.98",
+     "total": "369.61",
+     "linhas": [
+      {
+       "produto": "A",
+       "quantidade": "1.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00"
+      },
+      {
+       "produto": "A",
+       "quantidade": "2.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "200.00",
+       "ivaItem": "32.00",
+       "total": "232.00"
+      },
+      {
+       "produto": "B",
+       "quantidade": "0.50",
+       "precoUnitario": "37.25",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "18.63",
+       "ivaItem": "2.98",
+       "total": "21.61"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "369.61",
+       "troco": "30.39"
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000001",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000001",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T07:25:00.000Z",
+     "dataVencimento": "2026-03-02T07:25:00.000Z",
+     "subtotal": "318.63",
+     "ivaTotal": "50.98",
+     "total": "369.61",
+     "totalPago": "369.61",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "2.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "200.00",
+       "ivaItem": "32.00",
+       "total": "232.00",
+       "motivoIsencao": null,
+       "contaVendas": "712"
+      },
+      {
+       "ordem": 1,
+       "produto": "B",
+       "descricao": "Tinta branca",
+       "quantidade": "0.5000",
+       "precoUnitario": "37.25",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "18.63",
+       "ivaItem": "2.98",
+       "total": "21.61",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 2,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "712"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000001\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T07:25:00.000Z\",\"400123456\",\"999999999\",\"318.63\",\"50.98\",\"369.61\",[[\"Cimento 50 kg\",\"2\",\"100\",\"0\",\"0.16\",\"200\",\"32\",\"232\",\"\"],[\"Tinta branca\",\"0.5\",\"37.25\",\"0\",\"0.16\",\"18.63\",\"2.98\",\"21.61\",\"\"],[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "",
+     "hash": "5a1a5e405829836440b856a159f7a00ae8c677317d090a79a91da87237d1414a",
+     "lancamento": "VD 2026-03 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-03",
+     "data": "2026-03-02T07:25:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000001",
+     "historico": "Venda POS FR/2026/000001",
+     "valorTotal": "369.61",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "369.61",
+       "historico": "FR/2026/000001 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "50.98",
+       "historico": "FR/2026/000001 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "18.63",
+       "historico": "FR/2026/000001 — receita de vendas"
+      },
+      {
+       "conta": "712",
+       "tipo": "CREDITO",
+       "valor": "300.00",
+       "historico": "FR/2026/000001 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "VENDA",
+     "valor": "369.61",
+     "descricao": "Venda VND/2026/000001",
+     "documento": "VND/2026/000001",
+     "autor": "Operador",
+     "data": "2026-03-02T07:25:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "1.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000001",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T07:25:00.000Z"
+    },
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "2.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000001",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T07:25:00.000Z"
+    },
+    {
+     "tipo": "SAIDA",
+     "produto": "B",
+     "quantidade": "0.50",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000001",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T07:25:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "venda sem stock na segunda linha",
+   "op": "vender",
+   "hora": "2026-03-02T07:30:00.000Z",
+   "recusa": "STOCK_INSUFICIENTE",
+   "detalhes": {
+    "disponivel": "10",
+    "solicitado": "11",
+    "produtoId": "C",
+    "varianteProdutoId": null,
+    "produtoNome": "Livro escolar",
+    "localizacaoId": "L1"
+   }
+  },
+  {
+   "nome": "anular a venda: tudo volta ao armazém",
+   "op": "anular",
+   "hora": "2026-03-02T07:35:00.000Z",
+   "series": {
+    "NC/2026": 2
+   },
+   "saldos": {
+    "A em L1": "44.75",
+    "B em L1": "10.50"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000001",
+     "estado": "CANCELADA"
+    }
+   ],
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000001",
+     "estado": "LIQUIDADA",
+     "documento": "FR/2026/000001",
+     "motivo": "Cliente desistiu",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-03-02T07:35:00.000Z",
+     "subtotal": "318.63",
+     "ivaTotal": "50.98",
+     "total": "369.61",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "2.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "200.00",
+       "ivaItem": "32.00",
+       "total": "232.00",
+       "motivoIsencao": null
+      },
+      {
+       "ordem": 1,
+       "produto": "B",
+       "descricao": "Tinta branca",
+       "quantidade": "0.5000",
+       "precoUnitario": "37.25",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "18.63",
+       "ivaItem": "2.98",
+       "total": "21.61",
+       "motivoIsencao": null
+      },
+      {
+       "ordem": 2,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000001\",\"NOTA_CREDITO\",\"MZN\",\"2026-03-02T07:35:00.000Z\",\"400123456\",\"999999999\",\"318.63\",\"50.98\",\"369.61\",[[\"Cimento 50 kg\",\"2\",\"100\",\"0\",\"0.16\",\"200\",\"32\",\"232\",\"\"],[\"Tinta branca\",\"0.5\",\"37.25\",\"0\",\"0.16\",\"18.63\",\"2.98\",\"21.61\",\"\"],[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FR/2026/000001\",\"Cliente desistiu\"]",
+     "hashAnterior": "",
+     "hash": "09df9efc6dc17276848f2b6e6d7e69ee6fbdd16e9ac1a9152929788f715de0a4",
+     "lancamento": "VD 2026-03 000002",
+     "formaLiquidacao": "DEVOLUCAO",
+     "dataLiquidacao": "2026-03-02T07:35:00.000Z",
+     "lancamentoLiquidacao": "CX 2026-03 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "CX",
+     "numero": "000001",
+     "periodo": "2026-03",
+     "data": "2026-03-02T07:35:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "NC/2026/000001",
+     "historico": "Devolução da nota de crédito NC/2026/000001 (anulação de FR/2026/000001)",
+     "valorTotal": "369.61",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "369.61",
+       "historico": null
+      },
+      {
+       "conta": "111",
+       "tipo": "CREDITO",
+       "valor": "369.61",
+       "historico": null
+      }
+     ]
+    },
+    {
+     "diario": "VD",
+     "numero": "000002",
+     "periodo": "2026-03",
+     "data": "2026-03-02T07:35:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000001",
+     "historico": "Nota de crédito NC/2026/000001",
+     "valorTotal": "369.61",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "50.98",
+       "historico": "NC NC/2026/000001 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "18.63",
+       "historico": "NC NC/2026/000001 — estorno receita"
+      },
+      {
+       "conta": "712",
+       "tipo": "DEBITO",
+       "valor": "300.00",
+       "historico": "NC NC/2026/000001 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "369.61",
+       "historico": "NC NC/2026/000001 — redução clientes"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "DEVOLUCAO",
+     "valor": "369.61",
+     "descricao": "Anulação da venda VND/2026/000001 (NC NC/2026/000001)",
+     "documento": "NC/2026/000001",
+     "autor": "Operador",
+     "data": "2026-03-02T07:35:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "A",
+     "quantidade": "1.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "VND/2026/000001",
+     "motivo": "Anulação da venda VND/2026/000001 (NC NC/2026/000001)",
+     "autor": "Operador",
+     "data": "2026-03-02T07:35:00.000Z"
+    },
+    {
+     "tipo": "ENTRADA",
+     "produto": "A",
+     "quantidade": "2.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "VND/2026/000001",
+     "motivo": "Anulação da venda VND/2026/000001 (NC NC/2026/000001)",
+     "autor": "Operador",
+     "data": "2026-03-02T07:35:00.000Z"
+    },
+    {
+     "tipo": "ENTRADA",
+     "produto": "B",
+     "quantidade": "0.50",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "VND/2026/000001",
+     "motivo": "Anulação da venda VND/2026/000001 (NC NC/2026/000001)",
+     "autor": "Operador",
+     "data": "2026-03-02T07:35:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "abrir a contagem",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T07:40:00.000Z",
+   "series": {
+    "CTG/2026": 2
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "armazem": "L1",
+     "categoria": null,
+     "cega": false,
+     "estado": "EM_CONTAGEM",
+     "responsavel": "Operador",
+     "aprovadaPor": null,
+     "abertaEm": "2026-03-02T07:40:00.000Z",
+     "concluidaEm": null,
+     "observacoes": null,
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "segunda contagem no mesmo armazém",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T07:45:00.000Z",
+   "recusa": "CONTAGEM_EM_ABERTO",
+   "detalhes": {
+    "contagemId": "CTG/2026/000001"
+   }
+  },
+  {
+   "nome": "reconciliar com itens por contar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T07:50:00.000Z",
+   "recusa": "ITENS_PENDENTES",
+   "detalhes": {
+    "count": 3
+   }
+  },
+  {
+   "nome": "contar A: 4,80% a menos",
+   "op": "contar",
+   "hora": "2026-03-02T07:55:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": "42.600000",
+       "diferenca": "-2.150000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "contar B, engano",
+   "op": "contar",
+   "hora": "2026-03-02T08:00:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": "42.600000",
+       "diferenca": "-2.150000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": "10.000000",
+       "diferenca": "-0.500000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "recontar B: 5,05% a menos",
+   "op": "contar",
+   "hora": "2026-03-02T08:05:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": "42.600000",
+       "diferenca": "-2.150000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": "9.970000",
+       "diferenca": "-0.530000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "contar C: 2% a menos",
+   "op": "contar",
+   "hora": "2026-03-02T08:10:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": "42.600000",
+       "diferenca": "-2.150000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": "9.970000",
+       "diferenca": "-0.530000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": "9.800000",
+       "diferenca": "-0.200000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "contar uma quantidade negativa",
+   "op": "contar",
+   "hora": "2026-03-02T08:15:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "quantidadeContada"
+   ]
+  },
+  {
+   "nome": "contar um produto fora da contagem",
+   "op": "contar",
+   "hora": "2026-03-02T08:20:00.000Z",
+   "recusa": "NAO_ENCONTRADO"
+  },
+  {
+   "nome": "justificação curta de mais",
+   "op": "justificar",
+   "hora": "2026-03-02T08:25:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "justificativa"
+   ]
+  },
+  {
+   "nome": "justificar C: não se ajusta",
+   "op": "justificar",
+   "hora": "2026-03-02T08:30:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": "42.600000",
+       "diferenca": "-2.150000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": "9.970000",
+       "diferenca": "-0.530000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": "9.800000",
+       "diferenca": "-0.200000",
+       "estado": "JUSTIFICADO",
+       "justificacao": "Exemplar emprestado",
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "vender depois de contar",
+   "op": "vender",
+   "hora": "2026-03-02T08:35:00.000Z",
+   "venda": "VND/2026/000002",
+   "series": {
+    "VND/2026": 3,
+    "FR/2026": 3
+   },
+   "saldos": {
+    "C em L1": "9.00"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000002",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000002",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T08:35:00.000Z",
+     "subtotal": "12.50",
+     "ivaTotal": "0.00",
+     "total": "12.50",
+     "linhas": [
+      {
+       "produto": "C",
+       "quantidade": "1.00",
+       "precoUnitario": "12.50",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.0000",
+       "subtotal": "12.50",
+       "ivaItem": "0.00",
+       "total": "12.50"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "12.50",
+       "troco": "7.50"
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000002",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000002",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T08:35:00.000Z",
+     "dataVencimento": "2026-03-02T08:35:00.000Z",
+     "subtotal": "12.50",
+     "ivaTotal": "0.00",
+     "total": "12.50",
+     "totalPago": "12.50",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "C",
+       "descricao": "Livro escolar",
+       "quantidade": "1.0000",
+       "precoUnitario": "12.50",
+       "desconto": "0.00",
+       "taxaIva": "0.0000",
+       "subtotal": "12.50",
+       "ivaItem": "0.00",
+       "total": "12.50",
+       "motivoIsencao": "Isento de IVA nos termos do Código do IVA.",
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000002\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T08:35:00.000Z\",\"400123456\",\"999999999\",\"12.5\",\"0\",\"12.5\",[[\"Livro escolar\",\"1\",\"12.5\",\"0\",\"0\",\"12.5\",\"0\",\"12.5\",\"Isento de IVA nos termos do Código do IVA.\"]]]",
+     "hashAnterior": "5a1a5e405829836440b856a159f7a00ae8c677317d090a79a91da87237d1414a",
+     "hash": "3ce7c711526c09d07aed6236ed87a6a9d1c44cda7ffba70b503187edf453fc54",
+     "lancamento": "VD 2026-03 000003"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000003",
+     "periodo": "2026-03",
+     "data": "2026-03-02T08:35:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000002",
+     "historico": "Venda POS FR/2026/000002",
+     "valorTotal": "12.50",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "12.50",
+       "historico": "FR/2026/000002 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "12.50",
+       "historico": "FR/2026/000002 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "VENDA",
+     "valor": "12.50",
+     "descricao": "Venda VND/2026/000002",
+     "documento": "VND/2026/000002",
+     "autor": "Operador",
+     "data": "2026-03-02T08:35:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "C",
+     "quantidade": "1.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000002",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T08:35:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "reconciliar sem poder aprovar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T08:40:00.000Z",
+   "recusa": "DISCREPANCIA_SEM_APROVACAO",
+   "detalhes": {
+    "produtoId": "B",
+    "pct": "5.05",
+    "limiar": 5
+   }
+  },
+  {
+   "nome": "reconciliar com aprovação",
+   "op": "reconciliar",
+   "hora": "2026-03-02T08:45:00.000Z",
+   "ajustesGerados": 2,
+   "itensIgnorados": 0,
+   "totalEntradas": "0",
+   "totalSaidas": "2.68",
+   "saldos": {
+    "A em L1": "42.60",
+    "B em L1": "9.97"
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "estado": "RECONCILIADA",
+     "aprovadaPor": "Supervisor",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "44.750000",
+       "contada": "42.600000",
+       "diferenca": "-2.150000",
+       "estado": "AJUSTADO",
+       "justificacao": null,
+       "ajustado": true
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "10.500000",
+       "contada": "9.970000",
+       "diferenca": "-0.530000",
+       "estado": "AJUSTADO",
+       "justificacao": null,
+       "ajustado": true
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "10.000000",
+       "contada": "9.800000",
+       "diferenca": "-0.200000",
+       "estado": "JUSTIFICADO",
+       "justificacao": "Exemplar emprestado",
+       "ajustado": false
+      }
+     ]
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "2.15",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "AjusteInventario",
+     "documento": "CTG/2026/000001",
+     "motivo": "Ajuste de contagem CTG/2026/000001",
+     "autor": "Supervisor",
+     "data": "2026-03-02T08:45:00.000Z"
+    },
+    {
+     "tipo": "SAIDA",
+     "produto": "B",
+     "quantidade": "0.53",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "AjusteInventario",
+     "documento": "CTG/2026/000001",
+     "motivo": "Ajuste de contagem CTG/2026/000001",
+     "autor": "Supervisor",
+     "data": "2026-03-02T08:45:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "reconciliar outra vez",
+   "op": "reconciliar",
+   "hora": "2026-03-02T08:50:00.000Z",
+   "recusa": "TRANSICAO_INVALIDA"
+  },
+  {
+   "nome": "contar depois de reconciliar",
+   "op": "contar",
+   "hora": "2026-03-02T08:55:00.000Z",
+   "recusa": "CONTAGEM_NAO_ABERTA"
+  },
+  {
+   "nome": "concluir",
+   "op": "concluirContagem",
+   "hora": "2026-03-02T09:00:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000001",
+     "estado": "CONCLUIDA",
+     "concluidaEm": "2026-03-02T09:00:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "cancelar uma contagem concluída",
+   "op": "cancelarContagem",
+   "hora": "2026-03-02T09:05:00.000Z",
+   "recusa": "TRANSICAO_INVALIDA",
+   "detalhes": {
+    "estadoActual": "CONCLUIDA",
+    "novoEstado": "CANCELADA",
+    "permitidos": []
+   }
+  },
+  {
+   "nome": "entrada de C para 20",
+   "op": "entrada",
+   "hora": "2026-03-02T09:10:00.000Z",
+   "saldos": {
+    "C em L1": "20.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "C",
+     "quantidade": "11.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T09:10:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "segunda contagem",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T09:15:00.000Z",
+   "series": {
+    "CTG/2026": 3
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000002",
+     "armazem": "L1",
+     "categoria": null,
+     "cega": true,
+     "estado": "EM_CONTAGEM",
+     "responsavel": "Operador",
+     "aprovadaPor": null,
+     "abertaEm": "2026-03-02T09:15:00.000Z",
+     "concluidaEm": null,
+     "observacoes": null,
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "42.600000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "20.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "A sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T09:20:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000002",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "42.600000",
+       "contada": "42.600000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "20.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "B sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T09:25:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000002",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "42.600000",
+       "contada": "42.600000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "9.970000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "20.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "C: exactamente 5%",
+   "op": "contar",
+   "hora": "2026-03-02T09:30:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000002",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "42.600000",
+       "contada": "42.600000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "9.970000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "20.000000",
+       "contada": "21.000000",
+       "diferenca": "1.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "exactamente 5% passa sem aprovação",
+   "op": "reconciliar",
+   "hora": "2026-03-02T09:35:00.000Z",
+   "ajustesGerados": 1,
+   "itensIgnorados": 0,
+   "totalEntradas": "1",
+   "totalSaidas": "0",
+   "saldos": {
+    "C em L1": "21.00"
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000002",
+     "estado": "RECONCILIADA",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L1",
+       "saldoSistema": "42.600000",
+       "contada": "42.600000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "9.970000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "20.000000",
+       "contada": "21.000000",
+       "diferenca": "1.000000",
+       "estado": "AJUSTADO",
+       "justificacao": null,
+       "ajustado": true
+      }
+     ]
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "C",
+     "quantidade": "1.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "AjusteInventario",
+     "documento": "CTG/2026/000002",
+     "motivo": "Ajuste de contagem CTG/2026/000002",
+     "autor": "Operador",
+     "data": "2026-03-02T09:35:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "concluir a segunda",
+   "op": "concluirContagem",
+   "hora": "2026-03-02T09:40:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000002",
+     "estado": "CONCLUIDA",
+     "concluidaEm": "2026-03-02T09:40:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "entrada de E",
+   "op": "entrada",
+   "hora": "2026-03-02T09:45:00.000Z",
+   "saldos": {
+    "E em L1": "3.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "E",
+     "quantidade": "3.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T09:45:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "baixa de E até zero",
+   "op": "baixa",
+   "hora": "2026-03-02T09:50:00.000Z",
+   "saldos": {
+    "E em L1": "0.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "E",
+     "quantidade": "3.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T09:50:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "terceira contagem, da família Geral",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T09:55:00.000Z",
+   "series": {
+    "CTG/2026": 4
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000003",
+     "armazem": "L1",
+     "categoria": "Geral",
+     "cega": false,
+     "estado": "EM_CONTAGEM",
+     "responsavel": "Operador",
+     "aprovadaPor": null,
+     "abertaEm": "2026-03-02T09:55:00.000Z",
+     "concluidaEm": null,
+     "observacoes": null,
+     "itens": [
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "21.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "E",
+       "armazem": "L1",
+       "saldoSistema": "0.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "contar B até zero",
+   "op": "contar",
+   "hora": "2026-03-02T10:00:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000003",
+     "itens": [
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "0.000000",
+       "diferenca": "-9.970000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "21.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "E",
+       "armazem": "L1",
+       "saldoSistema": "0.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "C sem diferença na terceira",
+   "op": "contar",
+   "hora": "2026-03-02T10:05:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000003",
+     "itens": [
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "0.000000",
+       "diferenca": "-9.970000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "21.000000",
+       "contada": "21.000000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "E",
+       "armazem": "L1",
+       "saldoSistema": "0.000000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "E: sistema a zero, contado 1",
+   "op": "contar",
+   "hora": "2026-03-02T10:10:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000003",
+     "itens": [
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "0.000000",
+       "diferenca": "-9.970000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "21.000000",
+       "contada": "21.000000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "E",
+       "armazem": "L1",
+       "saldoSistema": "0.000000",
+       "contada": "1.000000",
+       "diferenca": "1.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "reconciliar um total em falta sem poder aprovar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T10:15:00.000Z",
+   "recusa": "DISCREPANCIA_SEM_APROVACAO",
+   "detalhes": {
+    "produtoId": "B",
+    "pct": "100.00",
+    "limiar": 5
+   }
+  },
+  {
+   "nome": "recontar B sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T10:20:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000003",
+     "itens": [
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "9.970000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "21.000000",
+       "contada": "21.000000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "E",
+       "armazem": "L1",
+       "saldoSistema": "0.000000",
+       "contada": "1.000000",
+       "diferenca": "1.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "saldo zero está sempre acima do limiar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T10:25:00.000Z",
+   "recusa": "DISCREPANCIA_SEM_APROVACAO",
+   "detalhes": {
+    "produtoId": "E",
+    "pct": null,
+    "limiar": 5
+   }
+  },
+  {
+   "nome": "saldo zero com aprovação",
+   "op": "reconciliar",
+   "hora": "2026-03-02T10:30:00.000Z",
+   "ajustesGerados": 1,
+   "itensIgnorados": 0,
+   "totalEntradas": "1",
+   "totalSaidas": "0",
+   "saldos": {
+    "E em L1": "1.00"
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000003",
+     "estado": "RECONCILIADA",
+     "aprovadaPor": "Supervisor",
+     "itens": [
+      {
+       "produto": "B",
+       "armazem": "L1",
+       "saldoSistema": "9.970000",
+       "contada": "9.970000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "C",
+       "armazem": "L1",
+       "saldoSistema": "21.000000",
+       "contada": "21.000000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      },
+      {
+       "produto": "E",
+       "armazem": "L1",
+       "saldoSistema": "0.000000",
+       "contada": "1.000000",
+       "diferenca": "1.000000",
+       "estado": "AJUSTADO",
+       "justificacao": null,
+       "ajustado": true
+      }
+     ]
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "E",
+     "quantidade": "1.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "AjusteInventario",
+     "documento": "CTG/2026/000003",
+     "motivo": "Ajuste de contagem CTG/2026/000003",
+     "autor": "Supervisor",
+     "data": "2026-03-02T10:30:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "contagem para cancelar",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T10:35:00.000Z",
+   "series": {
+    "CTG/2026": 5
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000004",
+     "armazem": "L2",
+     "categoria": null,
+     "cega": false,
+     "estado": "EM_CONTAGEM",
+     "responsavel": "Operador",
+     "aprovadaPor": null,
+     "abertaEm": "2026-03-02T10:35:00.000Z",
+     "concluidaEm": null,
+     "observacoes": null,
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L2",
+       "saldoSistema": "25.250000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "cancelar sem motivo que chegue",
+   "op": "cancelarContagem",
+   "hora": "2026-03-02T10:40:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "motivo"
+   ]
+  },
+  {
+   "nome": "cancelar",
+   "op": "cancelarContagem",
+   "hora": "2026-03-02T10:45:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000004",
+     "estado": "CANCELADA",
+     "observacoes": "Aberta por engano"
+    }
+   ]
+  },
+  {
+   "nome": "a contagem seguinte recebe o número seguinte",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T10:50:00.000Z",
+   "series": {
+    "CTG/2026": 6
+   },
+   "contagens": [
+    {
+     "numero": "CTG/2026/000005",
+     "armazem": "L2",
+     "categoria": null,
+     "cega": false,
+     "estado": "EM_CONTAGEM",
+     "responsavel": "Operador",
+     "aprovadaPor": null,
+     "abertaEm": "2026-03-02T10:50:00.000Z",
+     "concluidaEm": null,
+     "observacoes": null,
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L2",
+       "saldoSistema": "25.250000",
+       "contada": null,
+       "diferenca": null,
+       "estado": "PENDENTE",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "A no depósito sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T10:55:00.000Z",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000005",
+     "itens": [
+      {
+       "produto": "A",
+       "armazem": "L2",
+       "saldoSistema": "25.250000",
+       "contada": "25.250000",
+       "diferenca": "0.000000",
+       "estado": "CONTADO",
+       "justificacao": null,
+       "ajustado": false
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "reconciliar sem ajustes",
+   "op": "reconciliar",
+   "hora": "2026-03-02T11:00:00.000Z",
+   "ajustesGerados": 0,
+   "itensIgnorados": 0,
+   "totalEntradas": "0",
+   "totalSaidas": "0",
+   "contagens": [
+    {
+     "numero": "CTG/2026/000005",
+     "estado": "RECONCILIADA"
+    }
+   ]
+  },
+  {
+   "nome": "venda com a família na conta 712",
+   "op": "vender",
+   "hora": "2026-03-02T11:05:00.000Z",
+   "venda": "VND/2026/000003",
+   "series": {
+    "VND/2026": 4,
+    "FR/2026": 4
+   },
+   "saldos": {
+    "A em L1": "41.60"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000003",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000003",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T11:05:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "produto": "A",
+       "quantidade": "1.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "CARTAO",
+       "valor": "116.00",
+       "troco": null
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000003",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000003",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T11:05:00.000Z",
+     "dataVencimento": "2026-03-02T11:05:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "totalPago": "116.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "712"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000003\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T11:05:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "3ce7c711526c09d07aed6236ed87a6a9d1c44cda7ffba70b503187edf453fc54",
+     "hash": "d27af95af6ef3685b14452081bb87b1d43398d45d706eddfcbc1565d5e385f77",
+     "lancamento": "VD 2026-03 000004"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000004",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:05:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000003",
+     "historico": "Venda POS FR/2026/000003",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "121",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "FR/2026/000003 — recebimento (CARTAO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "FR/2026/000003 — IVA liquidado"
+      },
+      {
+       "conta": "712",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "FR/2026/000003 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "1.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000003",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T11:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "conta de vendas fora do grupo 71",
+   "op": "definirContaVendas",
+   "hora": "2026-03-02T11:10:00.000Z",
+   "recusa": "CONTA_VENDAS_INVALIDA"
+  },
+  {
+   "nome": "a família volta à conta 711",
+   "op": "definirContaVendas",
+   "hora": "2026-03-02T11:15:00.000Z"
+  },
+  {
+   "nome": "a nota de crédito estorna na conta da factura, 712",
+   "op": "anular",
+   "hora": "2026-03-02T11:20:00.000Z",
+   "series": {
+    "NC/2026": 3
+   },
+   "saldos": {
+    "A em L1": "42.60"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000003",
+     "estado": "CANCELADA"
+    }
+   ],
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000002",
+     "estado": "LIQUIDADA",
+     "documento": "FR/2026/000003",
+     "motivo": "Preço errado",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-03-02T11:20:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000002\",\"NOTA_CREDITO\",\"MZN\",\"2026-03-02T11:20:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FR/2026/000003\",\"Preço errado\"]",
+     "hashAnterior": "09df9efc6dc17276848f2b6e6d7e69ee6fbdd16e9ac1a9152929788f715de0a4",
+     "hash": "5e1c8b796d9a226391fc631fcff3ae0fb4c2f3dc77b0f8cb8f2703fa4a272f92",
+     "lancamento": "VD 2026-03 000005",
+     "formaLiquidacao": "DEVOLUCAO",
+     "dataLiquidacao": "2026-03-02T11:20:00.000Z",
+     "lancamentoLiquidacao": "BN 2026-03 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "BN",
+     "numero": "000001",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:20:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "NC/2026/000002",
+     "historico": "Devolução da nota de crédito NC/2026/000002 (anulação de FR/2026/000003)",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": null
+      },
+      {
+       "conta": "121",
+       "tipo": "CREDITO",
+       "valor": "116.00",
+       "historico": null
+      }
+     ]
+    },
+    {
+     "diario": "VD",
+     "numero": "000005",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:20:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000002",
+     "historico": "Nota de crédito NC/2026/000002",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "16.00",
+       "historico": "NC NC/2026/000002 — estorno IVA"
+      },
+      {
+       "conta": "712",
+       "tipo": "DEBITO",
+       "valor": "100.00",
+       "historico": "NC NC/2026/000002 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "116.00",
+       "historico": "NC NC/2026/000002 — redução clientes"
+      }
+     ]
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "A",
+     "quantidade": "1.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "VND/2026/000003",
+     "motivo": "Anulação da venda VND/2026/000003 (NC NC/2026/000002)",
+     "autor": "Operador",
+     "data": "2026-03-02T11:20:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "venda depois da mudança: 711",
+   "op": "vender",
+   "hora": "2026-03-02T11:25:00.000Z",
+   "venda": "VND/2026/000004",
+   "series": {
+    "VND/2026": 5,
+    "FR/2026": 5
+   },
+   "saldos": {
+    "A em L1": "41.60"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000004",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000004",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T11:25:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "produto": "A",
+       "quantidade": "1.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "CARTAO",
+       "valor": "116.00",
+       "troco": null
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000004",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000004",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T11:25:00.000Z",
+     "dataVencimento": "2026-03-02T11:25:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "totalPago": "116.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000004\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T11:25:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "d27af95af6ef3685b14452081bb87b1d43398d45d706eddfcbc1565d5e385f77",
+     "hash": "147c8ffb015492d7f9a1a201bdf847e7fc8c13bbfe427719ae74297874ad6806",
+     "lancamento": "VD 2026-03 000006"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000006",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:25:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000004",
+     "historico": "Venda POS FR/2026/000004",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "121",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "FR/2026/000004 — recebimento (CARTAO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "FR/2026/000004 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "FR/2026/000004 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "1.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000004",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T11:25:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "venda tirada do depósito",
+   "op": "vender",
+   "hora": "2026-03-02T11:30:00.000Z",
+   "venda": "VND/2026/000005",
+   "series": {
+    "VND/2026": 6,
+    "FR/2026": 6
+   },
+   "saldos": {
+    "A em L2": "25.00"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000005",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000005",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T11:30:00.000Z",
+     "subtotal": "25.00",
+     "ivaTotal": "4.00",
+     "total": "29.00",
+     "linhas": [
+      {
+       "produto": "A",
+       "quantidade": "0.25",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "25.00",
+       "ivaItem": "4.00",
+       "total": "29.00"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "29.00",
+       "troco": null
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000005",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000005",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T11:30:00.000Z",
+     "dataVencimento": "2026-03-02T11:30:00.000Z",
+     "subtotal": "25.00",
+     "ivaTotal": "4.00",
+     "total": "29.00",
+     "totalPago": "29.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "0.2500",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "25.00",
+       "ivaItem": "4.00",
+       "total": "29.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000005\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T11:30:00.000Z\",\"400123456\",\"999999999\",\"25\",\"4\",\"29\",[[\"Cimento 50 kg\",\"0.25\",\"100\",\"0\",\"0.16\",\"25\",\"4\",\"29\",\"\"]]]",
+     "hashAnterior": "147c8ffb015492d7f9a1a201bdf847e7fc8c13bbfe427719ae74297874ad6806",
+     "hash": "7ad5d9450e965f18b45c98ca9f374614bfa895004f61dc1033587a81287a8174",
+     "lancamento": "VD 2026-03 000007"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000007",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:30:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000005",
+     "historico": "Venda POS FR/2026/000005",
+     "valorTotal": "29.00",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "29.00",
+       "historico": "FR/2026/000005 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "4.00",
+       "historico": "FR/2026/000005 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "25.00",
+       "historico": "FR/2026/000005 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "VENDA",
+     "valor": "29.00",
+     "descricao": "Venda VND/2026/000005",
+     "documento": "VND/2026/000005",
+     "autor": "Operador",
+     "data": "2026-03-02T11:30:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "A",
+     "quantidade": "0.25",
+     "de": "L2",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000005",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T11:30:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "a anulação devolve ao depósito",
+   "op": "anular",
+   "hora": "2026-03-02T11:35:00.000Z",
+   "series": {
+    "NC/2026": 4
+   },
+   "saldos": {
+    "A em L2": "25.25"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000005",
+     "estado": "CANCELADA"
+    }
+   ],
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000003",
+     "estado": "LIQUIDADA",
+     "documento": "FR/2026/000005",
+     "motivo": "Cliente desistiu",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-03-02T11:35:00.000Z",
+     "subtotal": "25.00",
+     "ivaTotal": "4.00",
+     "total": "29.00",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "0.2500",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "25.00",
+       "ivaItem": "4.00",
+       "total": "29.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000003\",\"NOTA_CREDITO\",\"MZN\",\"2026-03-02T11:35:00.000Z\",\"400123456\",\"999999999\",\"25\",\"4\",\"29\",[[\"Cimento 50 kg\",\"0.25\",\"100\",\"0\",\"0.16\",\"25\",\"4\",\"29\",\"\"]],\"FR/2026/000005\",\"Cliente desistiu\"]",
+     "hashAnterior": "5e1c8b796d9a226391fc631fcff3ae0fb4c2f3dc77b0f8cb8f2703fa4a272f92",
+     "hash": "1b886c456dec3ab225706750edf1dd976e3e6bc2523ea750e344fcba1a8d17b5",
+     "lancamento": "VD 2026-03 000008",
+     "formaLiquidacao": "DEVOLUCAO",
+     "dataLiquidacao": "2026-03-02T11:35:00.000Z",
+     "lancamentoLiquidacao": "CX 2026-03 000002"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "CX",
+     "numero": "000002",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:35:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "NC/2026/000003",
+     "historico": "Devolução da nota de crédito NC/2026/000003 (anulação de FR/2026/000005)",
+     "valorTotal": "29.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "29.00",
+       "historico": null
+      },
+      {
+       "conta": "111",
+       "tipo": "CREDITO",
+       "valor": "29.00",
+       "historico": null
+      }
+     ]
+    },
+    {
+     "diario": "VD",
+     "numero": "000008",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:35:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000003",
+     "historico": "Nota de crédito NC/2026/000003",
+     "valorTotal": "29.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "4.00",
+       "historico": "NC NC/2026/000003 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "25.00",
+       "historico": "NC NC/2026/000003 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "29.00",
+       "historico": "NC NC/2026/000003 — redução clientes"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "DEVOLUCAO",
+     "valor": "29.00",
+     "descricao": "Anulação da venda VND/2026/000005 (NC NC/2026/000003)",
+     "documento": "NC/2026/000003",
+     "autor": "Operador",
+     "data": "2026-03-02T11:35:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "A",
+     "quantidade": "0.25",
+     "de": null,
+     "para": "L2",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "VND/2026/000005",
+     "motivo": "Anulação da venda VND/2026/000005 (NC NC/2026/000003)",
+     "autor": "Operador",
+     "data": "2026-03-02T11:35:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "entrada de G",
+   "op": "entrada",
+   "hora": "2026-03-02T11:40:00.000Z",
+   "saldos": {
+    "G em L1": "10.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "G",
+     "quantidade": "10.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": "Stock inicial",
+     "autor": "Operador",
+     "data": "2026-03-02T11:40:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "venda com três casas",
+   "op": "vender",
+   "hora": "2026-03-02T11:45:00.000Z",
+   "diferenca": "quantidade com mais de 2 casas: o gespro arredonda o stock",
+   "venda": "VND/2026/000006",
+   "series": {
+    "VND/2026": 7,
+    "FR/2026": 7
+   },
+   "saldos": {
+    "G em L1": "9.67"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000006",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000006",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T11:45:00.000Z",
+     "subtotal": "3.35",
+     "ivaTotal": "0.54",
+     "total": "3.89",
+     "linhas": [
+      {
+       "produto": "G",
+       "quantidade": "0.34",
+       "precoUnitario": "10.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "3.35",
+       "ivaItem": "0.54",
+       "total": "3.89"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "3.89",
+       "troco": "1.11"
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000006",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000006",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T11:45:00.000Z",
+     "dataVencimento": "2026-03-02T11:45:00.000Z",
+     "subtotal": "3.35",
+     "ivaTotal": "0.54",
+     "total": "3.89",
+     "totalPago": "3.89",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "G",
+       "descricao": "Carne",
+       "quantidade": "0.3350",
+       "precoUnitario": "10.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "3.35",
+       "ivaItem": "0.54",
+       "total": "3.89",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000006\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T11:45:00.000Z\",\"400123456\",\"999999999\",\"3.35\",\"0.54\",\"3.89\",[[\"Carne\",\"0.335\",\"10\",\"0\",\"0.16\",\"3.35\",\"0.54\",\"3.89\",\"\"]]]",
+     "hashAnterior": "7ad5d9450e965f18b45c98ca9f374614bfa895004f61dc1033587a81287a8174",
+     "hash": "f62c16c342b3a1a64d21cdbf020460c6d3a8c0427a35479bdc3d7a41b296b0af",
+     "lancamento": "VD 2026-03 000009"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000009",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:45:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000006",
+     "historico": "Venda POS FR/2026/000006",
+     "valorTotal": "3.89",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "3.89",
+       "historico": "FR/2026/000006 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "0.54",
+       "historico": "FR/2026/000006 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "3.35",
+       "historico": "FR/2026/000006 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "VENDA",
+     "valor": "3.89",
+     "descricao": "Venda VND/2026/000006",
+     "documento": "VND/2026/000006",
+     "autor": "Operador",
+     "data": "2026-03-02T11:45:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "G",
+     "quantidade": "0.34",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000006",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T11:45:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "venda com quatro casas",
+   "op": "vender",
+   "hora": "2026-03-02T11:50:00.000Z",
+   "diferenca": "quantidade com mais de 2 casas: o gespro arredonda o stock",
+   "venda": "VND/2026/000007",
+   "series": {
+    "VND/2026": 8,
+    "FR/2026": 8
+   },
+   "saldos": {
+    "G em L1": "8.44"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000007",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000007",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-03-02T11:50:00.000Z",
+     "subtotal": "12.35",
+     "ivaTotal": "1.98",
+     "total": "14.33",
+     "linhas": [
+      {
+       "produto": "G",
+       "quantidade": "1.23",
+       "precoUnitario": "10.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "12.35",
+       "ivaItem": "1.98",
+       "total": "14.33"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "14.33",
+       "troco": "5.67"
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000007",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000007",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-02T11:50:00.000Z",
+     "dataVencimento": "2026-03-02T11:50:00.000Z",
+     "subtotal": "12.35",
+     "ivaTotal": "1.98",
+     "total": "14.33",
+     "totalPago": "14.33",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "G",
+       "descricao": "Carne",
+       "quantidade": "1.2345",
+       "precoUnitario": "10.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "12.35",
+       "ivaItem": "1.98",
+       "total": "14.33",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000007\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-02T11:50:00.000Z\",\"400123456\",\"999999999\",\"12.35\",\"1.98\",\"14.33\",[[\"Carne\",\"1.2345\",\"10\",\"0\",\"0.16\",\"12.35\",\"1.98\",\"14.33\",\"\"]]]",
+     "hashAnterior": "f62c16c342b3a1a64d21cdbf020460c6d3a8c0427a35479bdc3d7a41b296b0af",
+     "hash": "78c02a81eb6a6a33887f29ab980ba7eec6e5a5b0c236d2eb04819688dc0443d9",
+     "lancamento": "VD 2026-03 000010"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000010",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:50:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000007",
+     "historico": "Venda POS FR/2026/000007",
+     "valorTotal": "14.33",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "14.33",
+       "historico": "FR/2026/000007 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "1.98",
+       "historico": "FR/2026/000007 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "12.35",
+       "historico": "FR/2026/000007 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "VENDA",
+     "valor": "14.33",
+     "descricao": "Venda VND/2026/000007",
+     "documento": "VND/2026/000007",
+     "autor": "Operador",
+     "data": "2026-03-02T11:50:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "G",
+     "quantidade": "1.23",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000007",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-02T11:50:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "anular a venda com três casas",
+   "op": "anular",
+   "hora": "2026-03-02T11:55:00.000Z",
+   "diferenca": "quantidade com mais de 2 casas: o gespro arredonda o stock",
+   "series": {
+    "NC/2026": 5
+   },
+   "saldos": {
+    "G em L1": "8.78"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000006",
+     "estado": "CANCELADA"
+    }
+   ],
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000004",
+     "estado": "LIQUIDADA",
+     "documento": "FR/2026/000006",
+     "motivo": "Peso errado",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-03-02T11:55:00.000Z",
+     "subtotal": "3.35",
+     "ivaTotal": "0.54",
+     "total": "3.89",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "G",
+       "descricao": "Carne",
+       "quantidade": "0.3400",
+       "precoUnitario": "10.00",
+       "desconto": "0.05",
+       "taxaIva": "0.1600",
+       "subtotal": "3.35",
+       "ivaItem": "0.54",
+       "total": "3.89",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000004\",\"NOTA_CREDITO\",\"MZN\",\"2026-03-02T11:55:00.000Z\",\"400123456\",\"999999999\",\"3.35\",\"0.54\",\"3.89\",[[\"Carne\",\"0.34\",\"10\",\"0.05\",\"0.16\",\"3.35\",\"0.54\",\"3.89\",\"\"]],\"FR/2026/000006\",\"Peso errado\"]",
+     "hashAnterior": "1b886c456dec3ab225706750edf1dd976e3e6bc2523ea750e344fcba1a8d17b5",
+     "hash": "fb7e2d9c2a9f4ced98a3b24c6a1c8037a90404c419e0f1abfc8073e97aa9a386",
+     "lancamento": "VD 2026-03 000011",
+     "formaLiquidacao": "DEVOLUCAO",
+     "dataLiquidacao": "2026-03-02T11:55:00.000Z",
+     "lancamentoLiquidacao": "CX 2026-03 000003"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "CX",
+     "numero": "000003",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:55:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "NC/2026/000004",
+     "historico": "Devolução da nota de crédito NC/2026/000004 (anulação de FR/2026/000006)",
+     "valorTotal": "3.89",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "3.89",
+       "historico": null
+      },
+      {
+       "conta": "111",
+       "tipo": "CREDITO",
+       "valor": "3.89",
+       "historico": null
+      }
+     ]
+    },
+    {
+     "diario": "VD",
+     "numero": "000011",
+     "periodo": "2026-03",
+     "data": "2026-03-02T11:55:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000004",
+     "historico": "Nota de crédito NC/2026/000004",
+     "valorTotal": "3.89",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "0.54",
+       "historico": "NC NC/2026/000004 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "3.35",
+       "historico": "NC NC/2026/000004 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "3.89",
+       "historico": "NC NC/2026/000004 — redução clientes"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "DEVOLUCAO",
+     "valor": "3.89",
+     "descricao": "Anulação da venda VND/2026/000006 (NC NC/2026/000004)",
+     "documento": "NC/2026/000004",
+     "autor": "Operador",
+     "data": "2026-03-02T11:55:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "G",
+     "quantidade": "0.34",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "VND/2026/000006",
+     "motivo": "Anulação da venda VND/2026/000006 (NC NC/2026/000004)",
+     "autor": "Operador",
+     "data": "2026-03-02T11:55:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "fechar o caixa certo",
+   "op": "fecharCaixa",
+   "hora": "2026-03-02T12:00:00.000Z",
+   "caixas": [
+    {
+     "numero": "CXS/2026/000001",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-03-02T12:00:00.000Z",
+     "contado": "526.83",
+     "totalEntradas": "429.33",
+     "totalSaidas": "402.50",
+     "diferenca": "0.00"
+    }
+   ],
+   "sessoesPos": [
+    {
+     "sessao": "POS1",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-03-02T12:00:00.000Z"
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "FECHAMENTO",
+     "valor": "526.83",
+     "descricao": "Fecho de caixa — fundo final 526.83 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-03-02T12:00:00.000Z"
+    }
+   ]
+  }
+ ],
+ "fim": {
+  "series": {
+   "FAT/2026": 1,
+   "FAT/2027": 1,
+   "NC/2026": 5,
+   "NC/2027": 1,
+   "VND/2026": 8,
+   "VND/2027": 1,
+   "CXS/2026": 2,
+   "CXS/2027": 1,
+   "CTG/2026": 6,
+   "CTG/2027": 1,
+   "FR/2026": 8,
+   "FR/2027": 1
+  },
+  "saldos": {
+   "A em L1": "41.60",
+   "A em L2": "25.25",
+   "B em L1": "9.97",
+   "C em L1": "21.00",
+   "E em L1": "1.00",
+   "G em L1": "8.78"
+  },
+  "saldosDosMovimentos": {
+   "A em L1": "41.60",
+   "A em L2": "25.25",
+   "B em L1": "9.97",
+   "C em L1": "21.00",
+   "E em L1": "1.00",
+   "G em L1": "8.77"
+  },
+  "caixas": [
+   {
+    "numero": "CXS/2026/000001",
+    "estado": "FECHADA",
+    "fundoInicial": "500.00",
+    "totalEntradas": "429.33",
+    "totalSaidas": "402.50",
+    "saldoEsperado": "526.83",
+    "contado": "526.83",
+    "diferenca": "0.00"
+   }
+  ],
+  "integridade": {
+   "documentosVerificados": 11,
+   "semHash": 0,
+   "divergencias": []
+  },
+  "documentosPdf": [
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000001",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Cimento 50 kg",
+      "quantidade": "2,00",
+      "precoUnitario": "100,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "200,00",
+      "iva": "32,00",
+      "total": "232,00",
+      "motivoIsencao": null
+     },
+     {
+      "descricao": "Tinta branca",
+      "quantidade": "0,50",
+      "precoUnitario": "37,25",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "18,63",
+      "iva": "2,98",
+      "total": "21,61",
+      "motivoIsencao": null
+     },
+     {
+      "descricao": "Cimento 50 kg",
+      "quantidade": "1,00",
+      "precoUnitario": "100,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "100,00",
+      "iva": "16,00",
+      "total": "116,00",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "16%",
+      "incidencia": "318,63",
+      "iva": "50,98"
+     }
+    ],
+    "totais": {
+     "subtotal": "318,63",
+     "ivaTotal": "50,98",
+     "total": "369,61",
+     "totalPago": "369,61"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "5a1a5e405829836440b856a159f7a00ae8c677317d090a79a91da87237d1414a"
+   },
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000002",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Livro escolar",
+      "quantidade": "1,00",
+      "precoUnitario": "12,50",
+      "desconto": "0,00",
+      "taxaIvaPercent": "0%",
+      "incidencia": "12,50",
+      "iva": "0,00",
+      "total": "12,50",
+      "motivoIsencao": "Isento de IVA nos termos do Código do IVA."
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "0%",
+      "incidencia": "12,50",
+      "iva": "0,00"
+     }
+    ],
+    "totais": {
+     "subtotal": "12,50",
+     "ivaTotal": "0,00",
+     "total": "12,50",
+     "totalPago": "12,50"
+    },
+    "mencoesLegais": [
+     "Isento de IVA nos termos do Código do IVA.",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "3ce7c711526c09d07aed6236ed87a6a9d1c44cda7ffba70b503187edf453fc54"
+   },
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000003",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Cimento 50 kg",
+      "quantidade": "1,00",
+      "precoUnitario": "100,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "100,00",
+      "iva": "16,00",
+      "total": "116,00",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "16%",
+      "incidencia": "100,00",
+      "iva": "16,00"
+     }
+    ],
+    "totais": {
+     "subtotal": "100,00",
+     "ivaTotal": "16,00",
+     "total": "116,00",
+     "totalPago": "116,00"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "d27af95af6ef3685b14452081bb87b1d43398d45d706eddfcbc1565d5e385f77"
+   },
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000004",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Cimento 50 kg",
+      "quantidade": "1,00",
+      "precoUnitario": "100,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "100,00",
+      "iva": "16,00",
+      "total": "116,00",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "16%",
+      "incidencia": "100,00",
+      "iva": "16,00"
+     }
+    ],
+    "totais": {
+     "subtotal": "100,00",
+     "ivaTotal": "16,00",
+     "total": "116,00",
+     "totalPago": "116,00"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "147c8ffb015492d7f9a1a201bdf847e7fc8c13bbfe427719ae74297874ad6806"
+   },
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000005",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Cimento 50 kg",
+      "quantidade": "0,25",
+      "precoUnitario": "100,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "25,00",
+      "iva": "4,00",
+      "total": "29,00",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "16%",
+      "incidencia": "25,00",
+      "iva": "4,00"
+     }
+    ],
+    "totais": {
+     "subtotal": "25,00",
+     "ivaTotal": "4,00",
+     "total": "29,00",
+     "totalPago": "29,00"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "7ad5d9450e965f18b45c98ca9f374614bfa895004f61dc1033587a81287a8174"
+   },
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000006",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Carne",
+      "quantidade": "0,34",
+      "precoUnitario": "10,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "3,35",
+      "iva": "0,54",
+      "total": "3,89",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "16%",
+      "incidencia": "3,35",
+      "iva": "0,54"
+     }
+    ],
+    "totais": {
+     "subtotal": "3,35",
+     "ivaTotal": "0,54",
+     "total": "3,89",
+     "totalPago": "3,89"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "f62c16c342b3a1a64d21cdbf020460c6d3a8c0427a35479bdc3d7a41b296b0af"
+   },
+   {
+    "designacao": "Factura-Recibo",
+    "numero": "FR/2026/000007",
+    "moeda": "MZN",
+    "dataEmissao": "02/03/2026",
+    "dataVencimento": "02/03/2026",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "Consumidor Final",
+     "nuit": "999999999",
+     "morada": null
+    },
+    "linhas": [
+     {
+      "descricao": "Carne",
+      "quantidade": "1,23",
+      "precoUnitario": "10,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "12,35",
+      "iva": "1,98",
+      "total": "14,33",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "16%",
+      "incidencia": "12,35",
+      "iva": "1,98"
+     }
+    ],
+    "totais": {
+     "subtotal": "12,35",
+     "ivaTotal": "1,98",
+     "total": "14,33",
+     "totalPago": "14,33"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "78c02a81eb6a6a33887f29ab980ba7eec6e5a5b0c236d2eb04819688dc0443d9"
+   }
+  ],
+  "balancetes": [
+   {
+    "dataInicio": "2026-03-01",
+    "dataFim": "2026-03-31",
+    "totalDebitos": "1698.33",
+    "totalCreditos": "1698.33",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "0.00",
+      "debitos": "429.33",
+      "creditos": "402.50",
+      "saldoAtual": "26.83"
+     },
+     {
+      "codigo": "121",
+      "nome": "Depósitos à ordem",
+      "saldoAnterior": "0.00",
+      "debitos": "232.00",
+      "creditos": "116.00",
+      "saldoAtual": "116.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "0.00",
+      "debitos": "518.50",
+      "creditos": "518.50",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "0.00",
+      "debitos": "71.52",
+      "creditos": "89.50",
+      "saldoAtual": "17.98"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "0.00",
+      "debitos": "46.98",
+      "creditos": "171.83",
+      "saldoAtual": "124.85"
+     },
+     {
+      "codigo": "712",
+      "nome": "Produtos acabados e intermédios",
+      "saldoAnterior": "0.00",
+      "debitos": "400.00",
+      "creditos": "400.00",
+      "saldoAtual": "0.00"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-01-01",
+    "dataFim": "2026-12-31",
+    "totalDebitos": "1698.33",
+    "totalCreditos": "1698.33",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "0.00",
+      "debitos": "429.33",
+      "creditos": "402.50",
+      "saldoAtual": "26.83"
+     },
+     {
+      "codigo": "121",
+      "nome": "Depósitos à ordem",
+      "saldoAnterior": "0.00",
+      "debitos": "232.00",
+      "creditos": "116.00",
+      "saldoAtual": "116.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "0.00",
+      "debitos": "518.50",
+      "creditos": "518.50",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "0.00",
+      "debitos": "71.52",
+      "creditos": "89.50",
+      "saldoAtual": "17.98"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "0.00",
+      "debitos": "46.98",
+      "creditos": "171.83",
+      "saldoAtual": "124.85"
+     },
+     {
+      "codigo": "712",
+      "nome": "Produtos acabados e intermédios",
+      "saldoAnterior": "0.00",
+      "debitos": "400.00",
+      "creditos": "400.00",
+      "saldoAtual": "0.00"
+     }
+    ]
+   }
+  ]
+ }
+}
