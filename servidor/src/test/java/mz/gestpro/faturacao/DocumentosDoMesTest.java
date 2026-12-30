@@ -16,6 +16,8 @@ class DocumentosDoMesTest extends CenarioComDinheiro {
         var credito = creditada(nota(fatura.texto("id")));
         assertThat(pedir("POST", "/notas-credito/" + credito.texto("id") + "/cancelamento", admin, Map.of("motivo", "Emitida por engano")).estado()).isEqualTo(200);
         var debito = debitada(debito());
+        relogio.agora = em("2027-01-31T22:00:00Z");
+        admin = entrar("admin");
         emitida(fatura("dataEmissao", em("2027-01-31T22:00:00Z"), "dataVencimento", em("2027-03-31T22:00:00Z"))); // já é Fevereiro
 
         var mes = pedir("GET", "/faturacao/documentos-do-mes?mes=2027-01", admin, null).corpo();

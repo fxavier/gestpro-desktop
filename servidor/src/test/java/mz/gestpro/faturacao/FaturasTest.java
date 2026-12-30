@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -110,7 +111,8 @@ class FaturasTest extends CenarioDeFaturacao {
             Map.entry(fatura("linhas", List.of(linha("taxaIva", "0", "motivoIsencao", "  "))), MOTIVO_ISENCAO_EM_FALTA),
             Map.entry(fatura("linhas", List.of(linha("desconto", "4855.01"))), DESCONTO_EXCEDE_A_LINHA),
             Map.entry(fatura("dataVencimento", INICIO.minusSeconds(1)), VENCIMENTO_ANTERIOR_A_EMISSAO),
-            Map.entry(fatura("dataEmissao", em("2029-01-15T10:00:00Z"), "dataVencimento", em("2029-01-15T10:00:00Z")), SERIE_NAO_ENCONTRADA),
+            Map.entry(fatura("dataEmissao", em("2026-01-15T10:00:00Z")), SERIE_NAO_ENCONTRADA),
+            Map.entry(fatura("dataEmissao", em("2027-01-15T22:00:00Z")), PEDIDO_INVALIDO), // já é amanhã em Maputo
             Map.entry(fatura("dataEmissao", INICIO.minus(Duration.ofDays(1))), DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE),
             Map.entry(fatura("linhas", List.of(linha("quantidade", "9999999999", "precoUnitario", "999999999999.99"))), VALOR_DEMASIADO_GRANDE));
         casos.forEach((pedido, codigo) -> assertThat(emitir(pedido).codigo()).as("%s", pedido).isEqualTo(codigo));
@@ -138,6 +140,19 @@ class FaturasTest extends CenarioDeFaturacao {
         var meioPar = json(fatura("observacoes", "MEIO")).replace("MEIO", "\\ud83d");
         assertThat(pedir("POST", "/faturas", admin, meioPar).codigo()).isEqualTo(PEDIDO_INVALIDO);
         assertThat(gravado()).isEqualTo(antes);
+    }
+
+    /** A conta da categoria (V9) segue da linha para o lançamento. Quem cria categorias pela API é a pista Inventário. */
+    @Test
+    void cadaProdutoCreditaAContaDaSuaCategoria() {
+        var ids = new ArrayList<String>();
+        for (var i = 0; i < 2; i++) ids.add(pedir("POST", "/produtos", admin, Map.of("sku", "C" + unico(), "nome", "Pão", "unidadeMedida", "un", "precoVenda", "100", "taxaIva", "0.16")).texto("id"));
+        bd.execute("INSERT INTO categoria_produto (id, nome, conta_vendas, criado_em) VALUES ('" + ids.get(0) + "', 'Fabrico', '712', now())");
+        bd.execute("UPDATE produto SET categoria = id WHERE id = '" + ids.get(0) + "'");
+        var f = emitida(fatura("linhas", List.of(linha("produto", ids.get(0), "quantidade", "1", "precoUnitario", "100"), linha("produto", ids.get(1), "quantidade", "1", "precoUnitario", "30"))));
+        var partidas = pedir("GET", "/contabilidade/lancamentos/" + f.texto("lancamento"), admin, null).corpo().get("partidas").valueStream()
+            .map(p -> p.get("conta").asString() + " " + p.get("lado").asString() + " " + p.get("valor").asString()).toList();
+        assertThat(partidas).containsExactlyInAnyOrder("411 DEBITO 150.80", "712 CREDITO 100.00", "711 CREDITO 30.00", "44331 CREDITO 20.80");
     }
 
     @Test

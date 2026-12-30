@@ -50,6 +50,16 @@ class ContaCorrenteTest extends CenarioComDinheiro {
         assertThat(pedir("GET", "/clientes/" + UUID.randomUUID() + "/conta-corrente", admin, null).codigo()).isEqualTo(NAO_ENCONTRADO);
     }
 
+    /** Uma nota por liquidar só abate na sua fatura: o que sobra devolve-se, não paga as outras. */
+    @Test
+    void oCreditoUtilizadoLimitaCadaNotaASuaFactura() {
+        var a = faturaDe116();
+        recebido(a, recebimento("66"));
+        creditada(nota(a)); // 116,00 por liquidar sobre 50,00 em aberto
+        recebido(faturaDe116(), recebimento("16"));
+        assertThat(campos(conta(cliente), "emAberto", "creditoUtilizado")).containsExactly("150.00", "100.00");
+    }
+
     private JsonNode conta(String cliente) {
         return pedir("GET", "/clientes/" + cliente + "/conta-corrente", admin, null).corpo();
     }

@@ -6,6 +6,9 @@ import java.util.List;
 import java.util.UUID;
 
 public interface Lancamentos {
+    /** O tipo de documento dos que {@link #estornar} grava; o documento é o lançamento que desfazem. */
+    String ESTORNO = "Lancamento";
+
     /**
      * Grava um lançamento automático na transacção de quem chama e devolve o seu id. Tranca o diário para numerar:
      * chama-se depois de {@link Series#numerar}, nunca antes. Partidas desequilibradas ou contas que não aceitam

@@ -1,5 +1,6 @@
 package mz.gestpro.nucleo.cadastros;
 
+import static mz.gestprobd.Tables.CATEGORIA_PRODUTO;
 import static mz.gestprobd.Tables.PRODUTO;
 
 import java.math.BigDecimal;
@@ -14,6 +15,7 @@ import mz.gestpro.nucleo.Produtos;
 import mz.gestpro.nucleo.TaxasDeIva;
 import mz.gestprobd.tables.records.ProdutoRecord;
 import org.jooq.DSLContext;
+import org.jooq.Records;
 import org.jooq.impl.DSL;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -43,8 +45,10 @@ class ProdutosNaBase implements Produtos {
 
     @Override
     public Map<UUID, Produtos.Produto> obter(Set<UUID> produtos) {
-        var encontrados = bd.selectFrom(PRODUTO).where(PRODUTO.ID.in(produtos)).fetchMap(PRODUTO.ID, p -> new Produtos.Produto(p.getId(), p.getSku(), p.getNome(),
-            p.getUnidadeMedida(), p.getPrecoVenda(), p.getTaxaIva(), p.getControlaStock(), p.getActivo(), "711"));
+        var encontrados = bd.select(PRODUTO.ID, PRODUTO.SKU, PRODUTO.NOME, PRODUTO.UNIDADE_MEDIDA, PRODUTO.PRECO_VENDA, PRODUTO.TAXA_IVA, PRODUTO.CONTROLA_STOCK, PRODUTO.ACTIVO,
+                DSL.coalesce(CATEGORIA_PRODUTO.CONTA_VENDAS, "711"))
+            .from(PRODUTO).leftJoin(CATEGORIA_PRODUTO).on(CATEGORIA_PRODUTO.ID.eq(PRODUTO.CATEGORIA)).where(PRODUTO.ID.in(produtos))
+            .fetchMap(PRODUTO.ID, Records.mapping(Produtos.Produto::new));
         if (encontrados.size() != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         return encontrados;
     }

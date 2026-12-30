@@ -75,6 +75,7 @@ class NotasTest extends CenarioComDinheiro {
             nota(fatura, "linhas", List.of(aCreditar(0, "0"))), nota(fatura, "linhas", List.of(aCreditar(-1, "1"))), nota(fatura, "linhas", Collections.nCopies(201, aCreditar(0, "1"))), nota(fatura, "moeda", "USD"),
             nota(fatura, "dataEmissao", "1999-01-01T00:00:00Z")))
             recusa(PEDIDO_INVALIDO, () -> creditar(errado));
+        recusa(PEDIDO_INVALIDO, () -> creditar(nota(fatura, "dataEmissao", em("2027-01-15T22:00:00Z")))); // já é amanhã em Maputo
         // O mesmo dia de Maputo, a uma hora anterior à da fatura, passa: comparam-se dias.
         creditada(nota(fatura, "dataEmissao", em("2027-01-14T22:00:00Z")));
     }
@@ -166,6 +167,8 @@ class NotasTest extends CenarioComDinheiro {
         recusa(NAO_ENCONTRADO, () -> debitar(debito("fatura", UUID.randomUUID())));
         recusa(CLIENTE_TECNICO, () -> debitar(debito("cliente", mz.gestpro.nucleo.Clientes.CONSUMIDOR_FINAL)));
         var deOutro = faturaDe116();
+        recusa(NOTA_ANTERIOR_A_FATURA, () -> debitar(debito("fatura", deOutro, "dataEmissao", em("2027-01-14T21:59:59Z"))));
+        recusa(PEDIDO_INVALIDO, () -> debitar(debito("dataEmissao", em("2027-01-15T22:00:00Z"))));
         var outro = criarCliente();
         recusa(FATURA_DE_OUTRO_CLIENTE, () -> debitar(debito("fatura", deOutro, "cliente", outro)));
         Map<String, Object> linha = Map.of("descricao", "Juros", "quantidade", "1", "precoUnitario", "100", "desconto", "0", "taxaIva", "0.16");
@@ -174,8 +177,9 @@ class NotasTest extends CenarioComDinheiro {
         recusa(DESCONTO_EXCEDE_A_LINHA, () -> debitar(debito("linhas", List.of(com(linha, "desconto", "100.01")))));
         recusa(PEDIDO_INVALIDO, () -> debitar(debito("linhas", List.of(com(linha, "desconto", "100")))));
         recusa(PEDIDO_INVALIDO, () -> debitar(debito("linhas", List.of(com(linha, "produto", UUID.randomUUID())))));
-        assertThat(pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null).estado()).isEqualTo(204);
-        debitada(debito());
+        assertThat(pedir("DELETE", "/clientes/" + outro + "/activacao", admin, null).estado()).isEqualTo(204);
+        debitada(debito("cliente", outro));
+        debitada(debito("dataEmissao", em("2027-01-15T21:59:59Z"))); // mais tarde, mas ainda hoje
     }
 
     @Test

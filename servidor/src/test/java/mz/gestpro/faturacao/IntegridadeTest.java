@@ -82,24 +82,24 @@ class IntegridadeTest extends CenarioDeFaturacao {
         assertThat(integridade.verificar(2)).as("o tamanho do lote não muda nada").isEqualTo(integridade.verificar(Integridade.LOTE));
     }
 
-    /** As que já lá estavam quando a migração V13 chegou não têm segundo hash, e não se lhes pode dar. Corre no fim: deixa a base sem eles. */
+    /** Nem que se apaguem todos de uma vez: a falta do segundo hash é sempre uma alteração. */
     @Test
-    void semSegundoHashSoSeAceitamAsPrimeirasDaSerie() {
-        var primeira = emitida(fatura()).texto("id");
-        assertThatThrownBy(() -> asEscondidas("UPDATE fatura SET hash_completo = NULL WHERE id = '" + primeira + "'")).hasMessageContaining("hash_completo_obrigatorio");
+    void semSegundoHashNenhumaPassa() {
+        var fatura = emitida(fatura()).texto("id");
+        assertThatThrownBy(() -> asEscondidas("UPDATE fatura SET hash_completo = NULL WHERE id = '" + fatura + "'")).hasMessageContaining("hash_completo");
         var antes = falhas();
-        bd.execute("ALTER TABLE fatura DROP CONSTRAINT hash_completo_obrigatorio");
+        bd.execute("CREATE TABLE hashes_guardados AS SELECT id AS fatura, hash_completo AS completo FROM fatura");
+        bd.execute("ALTER TABLE fatura DROP CONSTRAINT IF EXISTS hash_completo_obrigatorio, ALTER hash_completo DROP NOT NULL");
         try {
-            asEscondidas("UPDATE fatura SET hash_completo = NULL WHERE id = '" + primeira + "'");
-            assertThat(falhas()).as("a única sem ele, depois de outras que o têm").hasSize(antes.size() + 1);
             asEscondidas("UPDATE fatura SET hash_completo = NULL");
-            assertThat(falhas()).isEqualTo(antes);
-            assertThat(pedirBytes("/faturas/" + primeira + "/pdf", admin).estado()).isEqualTo(200);
-            emitida(fatura());
-            assertThat(falhas()).as("a primeira com ele começa a cadeia").isEqualTo(antes);
+            assertThat(falhas().stream().filter(f -> f.endsWith("HASH_NAO_BATE"))).hasSize(contar("fatura"));
+            assertThat(pedir("GET", "/faturas/" + fatura + "/pdf", admin, null).codigo()).isEqualTo(FATURA_ALTERADA);
         } finally {
-            bd.execute("ALTER TABLE fatura ADD CONSTRAINT hash_completo_obrigatorio CHECK (hash_completo IS NOT NULL) NOT VALID");
+            asEscondidas("UPDATE fatura SET hash_completo = completo FROM hashes_guardados WHERE fatura.id = hashes_guardados.fatura");
+            bd.execute("ALTER TABLE fatura ADD CONSTRAINT hash_completo_obrigatorio CHECK (hash_completo IS NOT NULL)");
+            bd.execute("DROP TABLE hashes_guardados");
         }
+        assertThat(falhas()).isEqualTo(antes);
     }
 
     /** O relógio do sistema dá nanossegundos e a base guarda microssegundos: o segundo hash cobre o que ficou guardado. */

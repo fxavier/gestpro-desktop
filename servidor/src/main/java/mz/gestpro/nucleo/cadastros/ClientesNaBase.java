@@ -13,9 +13,11 @@ import java.util.stream.Stream;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Clientes;
+import mz.gestpro.nucleo.DividaDeClientes;
 import mz.gestprobd.tables.records.ClienteRecord;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,10 +32,12 @@ class ClientesNaBase implements Clientes {
 
     private final DSLContext bd;
     private final Clock clock;
+    private final ObjectProvider<DividaDeClientes> dividas; // quem a implementa precisa de Clientes: só se resolve ao usar
 
-    ClientesNaBase(DSLContext bd, Clock clock) {
+    ClientesNaBase(DSLContext bd, Clock clock, ObjectProvider<DividaDeClientes> dividas) {
         this.bd = bd;
         this.clock = clock;
+        this.dividas = dividas;
     }
 
     @Override
@@ -44,7 +48,8 @@ class ClientesNaBase implements Clientes {
     @Override
     public Adquirente paraCredito(UUID cliente) {
         if (cliente.equals(CONSUMIDOR_FINAL)) throw new Recusa(CodigoErro.CLIENTE_TECNICO);
-        var c = registo(cliente);
+        // Quem o desactivar entretanto espera por esta venda, e depois já vê a dívida.
+        var c = bd.selectFrom(CLIENTE).where(CLIENTE.ID.eq(cliente)).forShare().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
         if (!c.getActivo()) throw new Recusa(CodigoErro.CLIENTE_NAO_ATIVO);
         return adquirente(c);
     }
@@ -77,6 +82,8 @@ class ClientesNaBase implements Clientes {
 
     void activar(UUID id, boolean activo) {
         if (bd.update(CLIENTE).set(CLIENTE.ACTIVO, activo).where(CLIENTE.ID.eq(id)).execute() == 0) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        // Depois de o trancar: já se vê o que estava a ser emitido.
+        if (!activo && dividas.stream().anyMatch(d -> d.temPorPagar(id))) throw new Recusa(CodigoErro.CLIENTE_COM_DIVIDA);
     }
 
     /** O {@code contains} do jOOQ trata {@code %} e {@code _} como texto. */

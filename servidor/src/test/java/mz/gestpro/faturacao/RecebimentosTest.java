@@ -108,6 +108,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         recusa(NAO_ENCONTRADO, () -> receber(UUID.randomUUID().toString(), recebimento("1")));
         assertThat(pedir("GET", "/faturas/" + UUID.randomUUID() + "/recebimentos", admin, null).codigo()).isEqualTo(NAO_ENCONTRADO);
         recusa(PAGAMENTO_ANTERIOR_A_EMISSAO, () -> receber(fatura, recebimento("1", "recebidoEm", em("2027-01-14T21:59:59Z"))));
+        recusa(PEDIDO_INVALIDO, () -> receber(fatura, recebimento("1", "recebidoEm", em("2027-01-15T22:00:00Z")))); // já é amanhã em Maputo
         recusa(SESSAO_CAIXA_FECHADA, () -> receber(fatura, recebimento("1", "sessaoCaixa", null)));
         gaveta.fechar(caixa);
         recusa(SESSAO_CAIXA_FECHADA, () -> receber(fatura, recebimento("1")));
@@ -201,6 +202,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         recusa(PAGAMENTO_EXCEDE_SALDO, () -> receberDebito(id, recebimento("116.01")));
         recusa(PEDIDO_INVALIDO, () -> receberDebito(id, recebimento("115.99")));
         recusa(PAGAMENTO_ANTERIOR_A_EMISSAO, () -> receberDebito(id, recebimento("116", "recebidoEm", INICIO.minus(Duration.ofDays(1)))));
+        recusa(PEDIDO_INVALIDO, () -> receberDebito(id, recebimento("116", "recebidoEm", em("2027-01-15T22:00:00Z"))));
         recusa(NAO_ENCONTRADO, () -> receberDebito(UUID.randomUUID().toString(), recebimento("116")));
         var pedido = recebimento("116");
         var r = receberDebito(id, pedido);
@@ -219,6 +221,20 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(lancamento(lancamentosDe(n.get("lancamento").asString()).getFirst())).containsExactly("VD VENDA Lancamento ESTORNO: Nota de débito " + n.get("numero").asString(), "411 CREDITO 116.00", "781 DEBITO 100.00", "44331 DEBITO 16.00");
         recusa(NOTA_JA_TERMINADA, () -> receberDebito(id, recebimento("116")));
         assertThat(divida.temPorPagar(UUID.fromString(cliente))).isFalse();
+    }
+
+    /** Só depois de não dever nada: facturas e notas de débito. */
+    @Test
+    void quemDeveNaoSeDesactiva() {
+        var fatura = faturaDe116();
+        recusa(CLIENTE_COM_DIVIDA, () -> pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null));
+        recebido(fatura, recebimento("116"));
+        var nota = debitada(debito()).texto("id");
+        recusa(CLIENTE_COM_DIVIDA, () -> pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null));
+        assertThat(pedir("GET", "/clientes/" + cliente, admin, null).corpo().get("activo").asBoolean()).isTrue();
+        assertThat(receberDebito(nota, recebimento("116")).estado()).isEqualTo(201);
+        assertThat(pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null).estado()).isEqualTo(204);
+        assertThat(pedir("PUT", "/clientes/" + cliente + "/activacao", admin, null).estado()).isEqualTo(204);
     }
 
     private R receberDebito(String nota, Map<String, Object> recebimento) {

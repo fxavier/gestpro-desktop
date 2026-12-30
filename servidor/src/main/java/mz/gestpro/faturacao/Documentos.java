@@ -20,6 +20,7 @@ import mz.gestpro.nucleo.Clientes.Adquirente;
 import mz.gestpro.nucleo.Empresas;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.Lancamento;
+import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Series;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
@@ -42,9 +43,13 @@ class Documentos {
     record Anterior(String hash, String hashCompleto) {
         static final Anterior NENHUM = new Anterior("", "");
 
+        /** Um anterior a que apagaram o segundo hash já é acusado por si; aqui só não pode parar a verificação. */
+        Anterior {
+            if (hashCompleto == null) hashCompleto = "";
+        }
+
         static Anterior de(TableRecord<?> cabecalho) {
-            var completo = cabecalho.get(HASH_COMPLETO);
-            return new Anterior(cabecalho.get(HASH), completo == null ? "" : completo);
+            return new Anterior(cabecalho.get(HASH), cabecalho.get(HASH_COMPLETO));
         }
     }
 
@@ -71,6 +76,11 @@ class Documentos {
         if (total.compareTo(LIMITE) >= 0) throw new Recusa(CodigoErro.VALOR_DEMASIADO_GRANDE);
     }
 
+    /** Um documento de amanhã prendia a série até lá: nada mais se emitia nela. Compara dias de Maputo. */
+    void exigirQueNaoSejaFutura(Instant data) {
+        if (Maputo.dia(data).isAfter(Maputo.dia(clock.instant()))) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+    }
+
     /**
      * Tranca a série e o diário, por isso chama-se depois de todas as outras verificações.
      *
@@ -79,6 +89,7 @@ class Documentos {
      */
     <R extends TableRecord<?>> Documento<R> emitir(Series.Tipo tipo, R c, List<? extends TableRecord<?>> linhas, Instant data, Adquirente cliente, UUID autor,
             Function<Documento<R>, Lancamento> lancamento) {
+        exigirQueNaoSejaFutura(data);
         var emitente = empresas.emitente();
         var d = new Documento<>(c, linhas);
         var subtotal = d.somar("subtotal");
@@ -141,12 +152,9 @@ class Documentos {
         return d;
     }
 
-    /** Uma fatura anterior à migração V13 não tem segundo hash, mas nunca vem depois de um documento que o tenha. */
     static boolean intacto(Documento<?> d, Anterior anterior) {
-        if (!HashDaFatura.calcular(d.serializacao(), anterior.hash()).equals(d.texto("hash"))) return false;
-        var completo = d.texto("hash_completo");
-        return completo == null ? anterior.hashCompleto().isEmpty() && d.tipo().equals(Series.Tipo.FATURA.name())
-            : HashCompleto.calcular(d, anterior.hashCompleto()).equals(completo);
+        return HashDaFatura.calcular(d.serializacao(), anterior.hash()).equals(d.texto("hash"))
+            && HashCompleto.calcular(d, anterior.hashCompleto()).equals(d.texto("hash_completo"));
     }
 
     /** Parte do número ou do nome do cliente. */
@@ -172,7 +180,7 @@ class Documentos {
     private Anterior anterior(Table<?> tabela, UUID serie, int sequencia) {
         if (sequencia == 1) return Anterior.NENHUM;
         return bd.select(HASH, HASH_COMPLETO).from(tabela).where(SERIE.eq(serie), SEQUENCIA.eq(sequencia - 1))
-            .fetchOptional(r -> new Anterior(r.value1(), r.value2() == null ? "" : r.value2())).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
+            .fetchOptional(r -> new Anterior(r.value1(), r.value2())).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
     }
 
     private <R extends TableRecord<?>> List<Documento<R>> comLinhas(Table<R> tabela, List<R> cabecalhos) {

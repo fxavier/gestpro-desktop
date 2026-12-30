@@ -66,6 +66,60 @@ class IntegridadeDasNotasTest extends CenarioComDinheiro {
         assertThat(falhas()).isEmpty();
     }
 
+    /** Não têm hash, mas têm lançamento: confere-se nos dois sentidos. */
+    @Test
+    void apanhaORecebimentoAAnulacaoEOCancelamentoApagados() {
+        var fatura = emitida(fatura("linhas", List.of(linha("quantidade", "3", "precoUnitario", "100"))));
+        var outra = emitida(fatura());
+        var r = recebido(fatura.texto("id"), recebimento("100")).texto("id");
+        var anulado = recebido(fatura.texto("id"), recebimento("10")).texto("id");
+        assertThat(pedir("POST", "/recebimentos/" + anulado + "/anulacao", admin, Map.of("motivo", "Engano no valor", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        var debito = debitada(debito());
+        var credito = creditada(nota(fatura.texto("id")));
+        for (var c : List.of("credito/" + credito.texto("id"), "debito/" + debito.texto("id")))
+            assertThat(pedir("POST", "/notas-" + c + "/cancelamento", admin, Map.of("motivo", "Emitida por engano")).estado()).isEqualTo(200);
+        var recebidoDebito = debitada(debito());
+        var rd = pedir("POST", "/notas-debito/" + recebidoDebito.texto("id") + "/recebimentos", admin, recebimento("116")).texto("id");
+        var partida = creditada(nota(fatura.texto("id")));
+        recebido(fatura.texto("id"), recebimento("132")); // 348 - 100 - 116 por liquidar
+        assertThat(falhas()).isEmpty();
+
+        apagarERepor("recebimento", "id", r, fatura.texto("numero"));
+        apagarERepor("recebimento", "id", rd, recebidoDebito.texto("numero"));
+        apagarERepor("recebimento_anulacao", "recebimento", anulado, fatura.texto("numero"));
+        apagarERepor("nota_credito_cancelamento", "nota", credito.texto("id"), credito.texto("numero"));
+        apagarERepor("nota_debito_cancelamento", "nota", debito.texto("id"), debito.texto("numero"));
+        // Ao contrário: o recebimento ficou e o lançamento não bate com ele.
+        var qual = " WHERE id = '" + r + "'";
+        asEscondidas("UPDATE recebimento SET valor = 99" + qual);
+        assertThat(falhas()).containsExactly(fatura.texto("numero") + " LANCAMENTO_NAO_BATE");
+        asEscondidas("UPDATE recebimento SET valor = 100, fatura = '" + outra.texto("id") + "'" + qual);
+        assertThat(falhas()).as("passado para outra factura").containsExactly(outra.texto("numero") + " LANCAMENTO_NAO_BATE");
+        asEscondidas("UPDATE recebimento SET fatura = '" + fatura.texto("id") + "', lancamento = gen_random_uuid()" + qual);
+        assertThat(falhas()).as("sem o seu lançamento").containsExactly(fatura.texto("numero") + " LANCAMENTO_NAO_BATE");
+        asEscondidas("UPDATE recebimento SET lancamento = (SELECT id FROM lancamento WHERE documento_id = '" + r + "')" + qual);
+        assertThat(falhas()).isEmpty();
+
+        // De uma nota abatida em parte e devolvida em parte, a falta de uma das duas vê-se na soma.
+        var mista = faturaDe116();
+        recebido(mista, recebimento("66"));
+        var n = creditada(nota(mista));
+        assertThat(liquidar(n.texto("id"), Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        assertThat(falhas()).isEmpty();
+        var abatida = bd.fetchSingle("SELECT id::text FROM nota_credito_liquidacao WHERE forma = 'COMPENSACAO' AND nota = '" + n.texto("id") + "'").get(0, String.class);
+        apagarERepor("nota_credito_liquidacao", "id", abatida, n.texto("numero"));
+        assertThat(partida.estado()).isEqualTo(201);
+    }
+
+    private void apagarERepor(String tabela, String chave, String id, String acusado) {
+        bd.execute("CREATE TABLE guardada AS SELECT * FROM " + tabela + " WHERE " + chave + " = '" + id + "'");
+        asEscondidas("DELETE FROM " + tabela + " WHERE " + chave + " = '" + id + "'");
+        assertThat(falhas()).as(tabela).containsExactly(acusado + " LANCAMENTO_NAO_BATE");
+        asEscondidas("INSERT INTO " + tabela + " SELECT * FROM guardada");
+        bd.execute("DROP TABLE guardada");
+        assertThat(falhas()).isEmpty();
+    }
+
     @Test
     void osOutrosLancamentosDeUmaNotaSoPassamSeBateremCerto() {
         var fatura = faturaDe116();

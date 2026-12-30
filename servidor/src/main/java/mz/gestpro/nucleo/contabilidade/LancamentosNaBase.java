@@ -48,7 +48,7 @@ class LancamentosNaBase implements Lancamentos {
         var l = bd.selectFrom(LANCAMENTO).where(LANCAMENTO.ID.eq(lancamento)).fetchSingle();
         var contrarias = bd.selectFrom(PARTIDA).where(PARTIDA.LANCAMENTO.eq(lancamento)).orderBy(PARTIDA.ORDEM)
             .fetch(p -> new Partida(p.getConta(), Lado.valueOf(p.getLado()) == Lado.DEBITO ? Lado.CREDITO : Lado.DEBITO, p.getValor(), p.getHistorico()));
-        return gravar(new Lancamento(l.getDiario(), data, l.getOrigem(), "Lancamento", lancamento, "ESTORNO: " + l.getHistorico(), autor, contrarias), lancamento);
+        return gravar(new Lancamento(l.getDiario(), data, l.getOrigem(), ESTORNO, lancamento, "ESTORNO: " + l.getHistorico(), autor, contrarias), lancamento);
     }
 
     @Override

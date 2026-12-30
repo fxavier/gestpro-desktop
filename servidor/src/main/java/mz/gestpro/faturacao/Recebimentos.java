@@ -37,7 +37,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 class Recebimentos {
     /** Nos lançamentos. Não é o da fatura, para a verificação de integridade não o tomar por uma segunda emissão. */
-    private static final String DOCUMENTO = "Recebimento";
+    static final String DOCUMENTO = "Recebimento";
 
     record Pedido(UUID id, BigDecimal valor, Instant recebidoEm, Escolha por, String observacoes) {}
 
@@ -71,6 +71,7 @@ class Recebimentos {
         if (repetido.isPresent()) return repetido.get();
         var f = bd.fetchOptional(FATURA, FATURA.ID.eq(fatura)).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
         exigirDepoisDaEmissao(p.recebidoEm(), f.getDataEmissao());
+        documentos.exigirQueNaoSejaFutura(p.recebidoEm());
         if (p.valor().compareTo(saldos.daFatura(fatura).aReceber()) > 0) throw new Recusa(CodigoErro.PAGAMENTO_EXCEDE_SALDO);
         return receber(fatura, null, "da factura " + f.getNumero(), p, autor);
     }
@@ -82,6 +83,7 @@ class Recebimentos {
         if (repetido.isPresent()) return repetido.get();
         if (notasDeDebito.estado(nota) != Estado.EMITIDA) throw new Recusa(CodigoErro.NOTA_JA_TERMINADA);
         exigirDepoisDaEmissao(p.recebidoEm(), n.getDataEmissao());
+        documentos.exigirQueNaoSejaFutura(p.recebidoEm());
         int diferenca = p.valor().compareTo(n.getTotal());
         if (diferenca != 0) throw new Recusa(diferenca > 0 ? CodigoErro.PAGAMENTO_EXCEDE_SALDO : CodigoErro.PEDIDO_INVALIDO);
         return receber(null, nota, "da nota de débito " + n.getNumero(), p, autor);

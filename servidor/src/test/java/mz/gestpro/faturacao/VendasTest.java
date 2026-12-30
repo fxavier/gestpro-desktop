@@ -10,6 +10,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
@@ -20,6 +23,7 @@ import mz.gestpro.faturacao.Vendas.Pagamento;
 import mz.gestpro.nucleo.Clientes;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
+import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -121,6 +125,31 @@ class VendasTest extends CenarioComDinheiro {
         assertThat(pedir("DELETE", "/produtos/" + p + "/activacao", admin, null).estado()).isEqualTo(204);
         recusada(PRODUTO_INACTIVO, () -> vender(uma, certo));
         assertThatThrownBy(() -> vendas.preparar(UUID.randomUUID(), null, uma, List.of(certo), autor)).as("sem transacção não há tranca").isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    /** A venda a crédito já leu o cliente activo e ainda não terminou: desactivá-lo espera, e depois já vê a dívida. */
+    @Test
+    void desactivarOClienteEsperaPelaVendaACreditoEmCurso() throws Exception {
+        var linhas = List.of(linha(produto("100", "0.16"), "1", null));
+        try (var fio = Executors.newSingleThreadExecutor()) {
+            var aMeio = new AtomicReference<Future<R>>();
+            emTransaccao(() -> {
+                vendas.emitir(vendas.preparar(UUID.randomUUID(), UUID.fromString(cliente), linhas, List.of(por(CREDITO, "116.00")), autor), "VND", null);
+                aMeio.set(fio.submit(() -> pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null)));
+                for (int i = 0; i < 500 && !aMeio.get().isDone() && bd.fetchCount(DSL.table("pg_locks"), DSL.condition("NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))")) == 0; i++) {
+                    try { Thread.sleep(20); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                }
+                assertThat(aMeio.get().isDone()).as("desactivou a meio da venda").isFalse();
+                return null;
+            });
+            assertThat(aMeio.get().get().codigo()).isEqualTo(CLIENTE_COM_DIVIDA);
+        }
+        for (int i = 0; i < 10; i++) {
+            var outro = criarCliente();
+            var r = aoMesmoTempo(2, n -> n == 0 ? emitir(fatura("cliente", outro)) : pedir("DELETE", "/clientes/" + outro + "/activacao", admin, null));
+            assertThat(r.get(0).estado() == 201 && r.get(1).estado() == 204).as("facturado e desactivado").isFalse();
+            assertThat(r.stream().map(R::codigo).filter(c -> c != null)).hasSize(1).containsAnyOf(CLIENTE_NAO_ATIVO, CLIENTE_COM_DIVIDA);
+        }
     }
 
     @Test

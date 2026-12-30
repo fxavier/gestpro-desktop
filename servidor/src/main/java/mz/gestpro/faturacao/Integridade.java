@@ -1,8 +1,20 @@
 package mz.gestpro.faturacao;
 
+import static mz.gestprobd.Tables.FATURA;
+import static mz.gestprobd.Tables.NOTA_CREDITO;
+import static mz.gestprobd.Tables.NOTA_CREDITO_CANCELAMENTO;
 import static mz.gestprobd.Tables.NOTA_CREDITO_LIQUIDACAO;
+import static mz.gestprobd.Tables.NOTA_DEBITO;
+import static mz.gestprobd.Tables.NOTA_DEBITO_CANCELAMENTO;
+import static mz.gestprobd.Tables.RECEBIMENTO;
+import static mz.gestprobd.Tables.RECEBIMENTO_ANULACAO;
+import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.sum;
 
+import java.math.BigDecimal;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -14,6 +26,8 @@ import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.DeDocumento;
 import mz.gestpro.nucleo.Series;
 import org.jooq.DSLContext;
+import org.jooq.Record4;
+import org.jooq.Select;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -61,6 +75,7 @@ class Integridade {
             for (var l : porLancar.values())
                 falhas.add(new Falha(numero(l.historico()), existem.contains(l.documento()) ? Motivo.LANCAMENTO_NAO_BATE : Motivo.FATURA_EM_FALTA));
         }
+        verificarMovimentos(falhas);
         return new Resultado(verificadas, falhas.stream().limit(MAXIMO).toList());
     }
 
@@ -69,6 +84,39 @@ class Integridade {
         var l = NOTA_CREDITO_LIQUIDACAO;
         bd.select(l.LANCAMENTO, l.NOTA, sum(l.VALOR)).from(l).where(l.LANCAMENTO.isNotNull()).groupBy(l.LANCAMENTO, l.NOTA)
             .forEach(d -> porLancar.computeIfPresent(d.value1(), (id, lancado) -> lancado.documento().equals(d.value2()) && lancado.total() != null && lancado.total().compareTo(d.value3()) == 0 ? null : lancado));
+    }
+
+    /** O que não tem hash mas tem lançamento, nos dois sentidos, e as notas que só têm parte da sua liquidação. */
+    private void verificarMovimentos(Set<Falha> falhas) {
+        var daFatura = RECEBIMENTO.leftJoin(FATURA).on(FATURA.ID.eq(RECEBIMENTO.FATURA)).leftJoin(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(RECEBIMENTO.NOTA_DEBITO));
+        var numero = coalesce(FATURA.NUMERO, NOTA_DEBITO.NUMERO, inline("?"));
+        conferir(lancamentos.deDocumentos(Recebimentos.DOCUMENTO), select(RECEBIMENTO.LANCAMENTO, RECEBIMENTO.ID, RECEBIMENTO.VALOR, numero).from(daFatura), falhas);
+
+        // Um lançamento contrário tem por documento o que desfaz. Os de outros módulos não são daqui.
+        var meus = new HashSet<UUID>();
+        for (var tipo : List.of(Recebimentos.DOCUMENTO, Especie.NOTA_CREDITO.documento, Especie.NOTA_DEBITO.documento))
+            for (var l : lancamentos.deDocumentos(tipo)) meus.add(l.lancamento());
+        conferir(lancamentos.deDocumentos(Lancamentos.ESTORNO).stream().filter(l -> meus.contains(l.documento())).toList(),
+            select(RECEBIMENTO_ANULACAO.LANCAMENTO, RECEBIMENTO.LANCAMENTO, RECEBIMENTO.VALOR, numero).from(daFatura.join(RECEBIMENTO_ANULACAO).on(RECEBIMENTO_ANULACAO.RECEBIMENTO.eq(RECEBIMENTO.ID)))
+                .unionAll(select(NOTA_CREDITO_CANCELAMENTO.LANCAMENTO, NOTA_CREDITO.LANCAMENTO, NOTA_CREDITO.TOTAL, NOTA_CREDITO.NUMERO)
+                    .from(NOTA_CREDITO_CANCELAMENTO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_CANCELAMENTO.NOTA)))
+                .unionAll(select(NOTA_DEBITO_CANCELAMENTO.LANCAMENTO, NOTA_DEBITO.LANCAMENTO, NOTA_DEBITO.TOTAL, NOTA_DEBITO.NUMERO)
+                    .from(NOTA_DEBITO_CANCELAMENTO).join(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(NOTA_DEBITO_CANCELAMENTO.NOTA))), falhas);
+
+        bd.select(NOTA_CREDITO.NUMERO).from(NOTA_CREDITO).join(NOTA_CREDITO_LIQUIDACAO).on(NOTA_CREDITO_LIQUIDACAO.NOTA.eq(NOTA_CREDITO.ID))
+            .groupBy(NOTA_CREDITO.ID).having(sum(NOTA_CREDITO_LIQUIDACAO.VALOR).ne(NOTA_CREDITO.TOTAL)).forEach(n -> falhas.add(new Falha(n.value1(), Motivo.LANCAMENTO_NAO_BATE)));
+    }
+
+    /** @param gravados lançamento, o documento que ele cita, valor e número */
+    private void conferir(List<DeDocumento> lancados, Select<Record4<UUID, UUID, BigDecimal, String>> gravados, Set<Falha> falhas) {
+        var porLancar = new LinkedHashMap<UUID, DeDocumento>();
+        for (var l : lancados) porLancar.put(l.lancamento(), l);
+        for (var g : bd.fetch(gravados)) {
+            var l = porLancar.remove(g.value1());
+            if (l == null || !l.documento().equals(g.value2()) || l.total() == null || l.total().compareTo(g.value3()) != 0 || !numero(l.historico()).equals(g.value4()))
+                falhas.add(new Falha(g.value4(), Motivo.LANCAMENTO_NAO_BATE));
+        }
+        for (var l : porLancar.values()) falhas.add(new Falha(numero(l.historico()), Motivo.LANCAMENTO_NAO_BATE));
     }
 
     private int verificar(Especie especie, Series.Estado serie, int lote, LinkedHashMap<UUID, DeDocumento> porLancar, Set<Falha> falhas) {
