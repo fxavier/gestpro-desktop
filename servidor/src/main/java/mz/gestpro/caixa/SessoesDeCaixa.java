@@ -1,16 +1,271 @@
 package mz.gestpro.caixa;
 
+import static mz.gestprobd.Tables.MOVIMENTO_CAIXA;
+import static mz.gestprobd.Tables.SESSAO_CAIXA;
+import static mz.gestprobd.Tables.TERMINAL_POS;
+import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.select;
+import static org.jooq.impl.DSL.sum;
+
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import mz.gestpro.contratos.Auditoria;
+import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Modulo;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UsoDoModulo;
+import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.Series;
+import mz.gestprobd.tables.records.MovimentoCaixaRecord;
+import mz.gestprobd.tables.records.SessaoCaixaRecord;
+import org.jooq.Condition;
+import org.jooq.DSLContext;
+import org.jooq.Field;
+import org.jooq.impl.DSL;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * O dinheiro de cada Terminal POS, da abertura ao fecho. Nada aqui vai para a contabilidade: a abertura, as sangrias, os reforços
+ * e a diferença ficam no relatório do caixa, como no gespro (ADR-0041). A ordem das trancas está em docs/contratos/servidor.md.
+ */
 @Service
-class SessoesDeCaixa implements Caixas {
+@Transactional
+class SessoesDeCaixa implements Caixas, UsoDoModulo {
+    static final int POR_PAGINA = 50;
+    private static final String FECHAR_DE_OUTRO = "caixa:fechar_de_outro", ABERTURA = "ABERTURA", FECHAMENTO = "FECHAMENTO";
+
     enum Estado { ABERTA, FECHADA, CANCELADA }
 
-    public Optional<Aberta> abertaNoTerminal(UUID terminal) { throw new UnsupportedOperationException(); }
-    public Aberta exigirAberta(UUID sessao) { throw new UnsupportedOperationException(); }
-    public Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor) { throw new UnsupportedOperationException(); }
-    public void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor) { throw new UnsupportedOperationException(); }
+    /** O que se faz à mão, sem documento. */
+    enum Manual {
+        REFORCO("Reforço"), SANGRIA("Sangria");
+
+        private final String nome;
+
+        Manual(String nome) {
+            this.nome = nome;
+        }
+    }
+
+    record Sessao(SessaoCaixaRecord dados, BigDecimal entradas, BigDecimal saidas) {
+        BigDecimal esperado() {
+            return dados.getFundoInicial().add(entradas).subtract(saidas);
+        }
+    }
+
+    record Pagina<T>(List<T> itens, int total) {}
+
+    /** A abertura e o fecho ficam de fora: o fundo já conta por si, e o fecho é uma contagem. */
+    private static final Field<BigDecimal> ENTRADAS = total(SESSAO_CAIXA.TOTAL_ENTRADAS, Movimento.VENDA.name(), Movimento.RECEBIMENTO.name(), Manual.REFORCO.name()),
+        SAIDAS = total(SESSAO_CAIXA.TOTAL_SAIDAS, Manual.SANGRIA.name(), Movimento.DEVOLUCAO.name(), Movimento.PAGAMENTO.name());
+
+    private final DSLContext bd;
+    private final Clock clock;
+    private final TerminaisPos terminais;
+    private final Series series;
+    private final Auditoria auditoria;
+    private final ObjectProvider<AoTerminarCaixa> aoTerminar;
+
+    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar) {
+        this.bd = bd;
+        this.clock = clock;
+        this.terminais = terminais;
+        this.series = series;
+        this.auditoria = auditoria;
+        this.aoTerminar = aoTerminar;
+    }
+
+    @Override
+    public Modulo modulo() {
+        return Modulo.CAIXA;
+    }
+
+    /** Não há caixa sem terminal. */
+    @Override
+    public boolean jaUsado() {
+        return bd.fetchExists(TERMINAL_POS);
+    }
+
+    Sessao abrir(UUID id, UUID terminal, BigDecimal fundo, UUID autor) {
+        esperarPeloMesmoPedido("caixa:" + id);
+        var existente = procurar(SESSAO_CAIXA.ID.eq(id), 0);
+        if (!existente.isEmpty()) {
+            var s = existente.getFirst().dados();
+            if (!s.getTerminal().equals(terminal) || !s.getResponsavel().equals(autor) || s.getFundoInicial().compareTo(fundo) != 0) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            return existente.getFirst();
+        }
+        terminais.exigirLivre(terminal);
+
+        var agora = clock.instant();
+        var s = bd.newRecord(SESSAO_CAIXA);
+        s.setId(id);
+        s.setNumero(series.numerar(Series.Tipo.SESSAO_CAIXA, agora).texto());
+        s.setTerminal(terminal);
+        s.setResponsavel(autor);
+        s.setEstado(Estado.ABERTA.name());
+        s.setFundoInicial(fundo);
+        s.setAbertaEm(agora);
+        s.insert();
+        acrescentar(UUID.randomUUID(), id, ABERTURA, fundo, "Abertura de caixa — fundo inicial " + fundo.toPlainString() + " MZN", null, null, autor);
+        return consultar(id);
+    }
+
+    /** Uma sangria ou um reforço. Repetir o pedido devolve o caixa como está, mesmo que entretanto tenha fechado. */
+    Sessao mover(UUID id, UUID sessao, Manual tipo, BigDecimal valor, String motivo, UUID autor) {
+        var descricao = tipo.nome + ": " + motivo;
+        esperarPeloMesmoPedido("movimento-caixa:" + id);
+        var existente = bd.selectFrom(MOVIMENTO_CAIXA).where(MOVIMENTO_CAIXA.ID.eq(id)).fetchOne();
+        if (existente != null) {
+            if (!existente.getSessao().equals(sessao) || !existente.getTipo().equals(tipo.name()) || existente.getValor().compareTo(valor) != 0
+                || !existente.getDescricao().equals(descricao)) throw new Recusa(CodigoErro.MOVIMENTO_JA_REGISTADO);
+            return consultar(sessao);
+        }
+        if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, valor);
+        else exigirAberta(sessao);
+        acrescentar(id, sessao, tipo.name(), valor, descricao, null, null, autor);
+        return consultar(sessao);
+    }
+
+    Sessao fechar(UUID id, BigDecimal contado, String observacoes, UtilizadorAutenticado autor) {
+        var s = trancarParaTerminar(id, autor);
+        s.dados().setEstado(Estado.FECHADA.name());
+        s.dados().setContado(contado);
+        s.dados().setTotalEntradas(s.entradas());
+        s.dados().setTotalSaidas(s.saidas());
+        s.dados().setDiferenca(contado.subtract(s.esperado()));
+        s.dados().setObservacoes(observacoes);
+        terminar(s.dados(), autor.id());
+        acrescentar(UUID.randomUUID(), id, FECHAMENTO, contado, "Fecho de caixa — fundo final " + contado.toPlainString() + " MZN", null, null, autor.id());
+        return consultar(id);
+    }
+
+    Sessao cancelar(UUID id, String motivo, UtilizadorAutenticado autor) {
+        var s = trancarParaTerminar(id, autor);
+        if (bd.fetchExists(MOVIMENTO_CAIXA, MOVIMENTO_CAIXA.SESSAO.eq(id), MOVIMENTO_CAIXA.TIPO.ne(ABERTURA))) throw new Recusa(CodigoErro.CAIXA_COM_MOVIMENTOS);
+        s.dados().setEstado(Estado.CANCELADA.name());
+        s.dados().setMotivoCancelamento(motivo);
+        terminar(s.dados(), autor.id());
+        auditoria.registar("sessao_caixa", id.toString(), "CANCELAR", Map.of("estado", Estado.ABERTA), Map.of("estado", Estado.CANCELADA, "motivo", motivo), autor.id());
+        return consultar(id);
+    }
+
+    @Transactional(readOnly = true)
+    Sessao consultar(UUID id) {
+        return procurar(SESSAO_CAIXA.ID.eq(id), 0).stream().findFirst().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    @Transactional(readOnly = true)
+    Pagina<Sessao> listar(UUID terminal, Estado estado, int pagina) {
+        var filtro = DSL.and(terminal == null ? DSL.noCondition() : SESSAO_CAIXA.TERMINAL.eq(terminal),
+            estado == null ? DSL.noCondition() : SESSAO_CAIXA.ESTADO.eq(estado.name()));
+        return new Pagina<>(procurar(filtro, pagina), bd.fetchCount(SESSAO_CAIXA, filtro));
+    }
+
+    @Transactional(readOnly = true)
+    Pagina<MovimentoCaixaRecord> movimentos(UUID sessao, int pagina) {
+        consultar(sessao);
+        var filtro = MOVIMENTO_CAIXA.SESSAO.eq(sessao);
+        return new Pagina<>(bd.selectFrom(MOVIMENTO_CAIXA).where(filtro).orderBy(MOVIMENTO_CAIXA.CRIADO_EM, MOVIMENTO_CAIXA.ID)
+            .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(), bd.fetchCount(MOVIMENTO_CAIXA, filtro));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Aberta> abertaNoTerminal(UUID terminal) {
+        return bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.TERMINAL.eq(terminal), SESSAO_CAIXA.ESTADO.eq(Estado.ABERTA.name()))
+            .fetchOptional(SessoesDeCaixa::aberta);
+    }
+
+    /** Sem a transacção de quem chama a tranca soltava-se logo, e o caixa podia fechar antes do movimento. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Aberta exigirAberta(UUID sessao) {
+        return aberta(exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(sessao)).forShare().fetchOne()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor) {
+        var s = trancar(sessao);
+        if (s.esperado().compareTo(valor) < 0) throw new Recusa(CodigoErro.SALDO_DE_CAIXA_INSUFICIENTE);
+        return aberta(s.dados());
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor) {
+        // Quem chamou já a tem trancada, e isto não espera. Se se esqueceu, nem assim o movimento cai num caixa fechado.
+        exigirAberta(sessao);
+        acrescentar(UUID.randomUUID(), sessao, tipo.name(), valor, descricao, documentoTipo, documento, autor);
+    }
+
+    /** O gancho corre antes da tranca, porque uma venda tranca primeiro a sessão POS. Por isso o estado se lê de novo depois. */
+    private Sessao trancarParaTerminar(UUID id, UtilizadorAutenticado autor) {
+        var s = consultar(id).dados();
+        if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
+        exigirEstadoAberto(s);
+        aoTerminar.orderedStream().forEach(a -> a.antesDeTerminar(id));
+        return trancar(id);
+    }
+
+    /** Os totais lêem-se numa instrução à parte: só assim incluem o que gravou quem tinha a tranca antes. */
+    private Sessao trancar(UUID id) {
+        exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(id)).forUpdate().fetchOne());
+        return consultar(id);
+    }
+
+    private void terminar(SessaoCaixaRecord s, UUID autor) {
+        s.setTerminadaEm(clock.instant());
+        s.setTerminadaPor(autor);
+        s.update();
+    }
+
+    /** Dois pedidos com o mesmo id: o segundo espera aqui e encontra o que o primeiro gravou. */
+    private void esperarPeloMesmoPedido(String chave) {
+        bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))", DSL.val(chave));
+    }
+
+    private void acrescentar(UUID id, UUID sessao, String tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor) {
+        var m = bd.newRecord(MOVIMENTO_CAIXA);
+        m.setId(id);
+        m.setSessao(sessao);
+        m.setTipo(tipo);
+        m.setValor(valor.setScale(2)); // com mais casas é um defeito de quem chama: a base arredondava em silêncio
+        m.setDescricao(descricao);
+        m.setDocumentoTipo(documentoTipo);
+        m.setDocumentoId(documento);
+        m.setCriadoPor(autor);
+        m.setCriadoEm(clock.instant());
+        m.insert();
+    }
+
+    private List<Sessao> procurar(Condition filtro, int pagina) {
+        return bd.select(SESSAO_CAIXA, ENTRADAS, SAIDAS).from(SESSAO_CAIXA).where(filtro).orderBy(SESSAO_CAIXA.ABERTA_EM.desc(), SESSAO_CAIXA.NUMERO.desc())
+            .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(r -> new Sessao(r.value1(), r.value2(), r.value3()));
+    }
+
+    private static SessaoCaixaRecord exigirEstadoAberto(SessaoCaixaRecord s) {
+        if (s == null) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        if (!s.getEstado().equals(Estado.ABERTA.name())) throw new Recusa(CodigoErro.SESSAO_CAIXA_FECHADA);
+        return s;
+    }
+
+    private static Aberta aberta(SessaoCaixaRecord s) {
+        return new Aberta(s.getId(), s.getTerminal(), s.getResponsavel());
+    }
+
+    /** O do fecho, se já houve; senão, a soma dos movimentos. */
+    private static Field<BigDecimal> total(Field<BigDecimal> doFecho, String... tipos) {
+        return coalesce(doFecho, field(select(sum(MOVIMENTO_CAIXA.VALOR)).from(MOVIMENTO_CAIXA)
+            .where(MOVIMENTO_CAIXA.SESSAO.eq(SESSAO_CAIXA.ID), MOVIMENTO_CAIXA.TIPO.in(tipos))), inline(new BigDecimal("0.00")));
+    }
 }

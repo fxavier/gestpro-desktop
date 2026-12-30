@@ -892,7 +892,6 @@ paths:
       x-modulo: CAIXA
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       parameters:
         - { name: terminal, in: query, schema: { type: string, format: uuid } }
         - { name: estado, in: query, schema: { type: string, enum: [ABERTA, FECHADA, CANCELADA] } }
@@ -908,7 +907,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:abertura
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AberturaDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -922,7 +920,6 @@ paths:
       x-modulo: CAIXA
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -933,7 +930,6 @@ paths:
       x-modulo: CAIXA
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       parameters:
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
@@ -948,7 +944,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:reforco
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -962,7 +957,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:sangria
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -977,7 +971,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ENCERRAMENTO
       x-permissao: caixa:fecho
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FechoDeCaixa' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -991,7 +984,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ENCERRAMENTO
       x-permissao: caixa:cancelar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }

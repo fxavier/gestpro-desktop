@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.Gaveta;
 import org.jooq.DSLContext;
@@ -101,6 +102,15 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
 
     R consultar(String caixa) {
         return feito(200, pedir("GET", "/caixa/sessoes/" + caixa, admin, null));
+    }
+
+    /** Os totais e a diferença, para comparar de uma vez. */
+    static List<String> contas(R caixa) {
+        return Stream.of("totalEntradas", "totalSaidas", "esperado", "contado", "diferenca").map(caixa::texto).toList();
+    }
+
+    String idDe(String testemunho) {
+        return feito(200, pedir("GET", "/sessao", testemunho, null)).texto("id");
     }
 
     List<String> movimentos(String caixa) {
