@@ -57,10 +57,10 @@ class CategoriasNaBase {
             throw new Recusa(CodigoErro.NAO_ENCONTRADO);
     }
 
-    /** Que a conta comece por 71 já o pedido garante. {@code null}: a família volta à 711. */
+    /** {@code null}: a família volta à 711. */
     Categoria definirConta(UUID id, String conta) {
         var c = registo(id);
-        if (conta != null && !bd.fetchExists(CONTA_PGC, CONTA_PGC.CODIGO.eq(conta), CONTA_PGC.ACEITA_LANCAMENTO.isTrue()))
+        if (conta != null && !(conta.startsWith("71") && bd.fetchExists(CONTA_PGC, CONTA_PGC.CODIGO.eq(conta), CONTA_PGC.ACEITA_LANCAMENTO.isTrue())))
             throw new Recusa(CodigoErro.CONTA_VENDAS_INVALIDA);
         c.setContaVendas(conta);
         c.update();

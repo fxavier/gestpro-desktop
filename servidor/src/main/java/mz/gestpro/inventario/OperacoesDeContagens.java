@@ -35,7 +35,7 @@ class OperacoesDeContagens {
         }
     }
 
-    record ItemContado(@NotNull(message = Campos.FALTA)
+    record ItemContado(@NotNull(message = Campos.FALTA) UUID id, @NotNull(message = Campos.FALTA)
         @Pattern(regexp = Campos.QUANTIDADE_OU_ZERO, message = "Indique uma quantidade com até 4 casas decimais.") String quantidade) {}
 
     record Justificacao(@NotNull(message = Campos.FALTA)
@@ -80,7 +80,7 @@ class OperacoesDeContagens {
     @PutMapping("/{id}/itens/{produto}")
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:contagens:registar")
     Contagens.Item contarItem(@PathVariable UUID id, @PathVariable UUID produto, @Valid @RequestBody ItemContado p) {
-        return contagens.contar(id, produto, new BigDecimal(p.quantidade()));
+        return contagens.contar(id, p.id(), produto, new BigDecimal(p.quantidade()));
     }
 
     @PutMapping("/{id}/itens/{produto}/justificacao")

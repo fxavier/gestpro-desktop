@@ -11,10 +11,13 @@ import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.IllegalTransactionStateException;
 
 /** O que o Inventário promete a quem vende, chamado como o POS o vai chamar. */
 class StockDaVendaTest extends CenarioDeInventario {
+    @Autowired StockNaBase naBase;
+
     @Test
     void cinquentaVendasAoMesmoTempoNemPassamDeZeroNemPerdemUmaBaixa() throws Exception {
         var produto = comStock("40");
@@ -52,6 +55,18 @@ class StockDaVendaTest extends CenarioDeInventario {
             });
             assertThatCode(() -> noutraLigacao(() -> stock.trancar(id(armazem), Set.of(id(produto))))).doesNotThrowAnyException();
         }
+    }
+
+    /** Quem espera pelo primeiro ainda não prendeu o seguinte, mesmo que o peça antes: é isso que impede o impasse. */
+    @Test
+    void trancarVaiSempreDoMenorParaOMaior() throws Exception {
+        var ordenados = java.util.stream.Stream.of(comStock("5"), comStock("5")).sorted().map(CenarioDeInventario::id).toList();
+        var menor = ordenados.getFirst();
+        var maior = ordenados.getLast();
+        aMeioDe(() -> stock.trancar(id(armazem), Set.of(menor)), () -> {
+            emTransaccao(() -> naBase.trancarSaldos(Set.of(id(armazem)), new java.util.LinkedHashSet<>(List.of(maior, menor))));
+            return null;
+        }, () -> assertThatCode(() -> noutraLigacao(() -> stock.trancar(id(armazem), Set.of(maior)))).doesNotThrowAnyException());
     }
 
     private void noutraLigacao(Runnable accao) {
@@ -143,17 +158,17 @@ class StockDaVendaTest extends CenarioDeInventario {
         assertThat(saldo(produto)).isEqualTo("10.0000");
     }
 
-    /** O que conta é o que a venda baixou, não o que o produto é hoje. */
+    /** Só volta o que a venda baixou e ainda controla stock: num serviço, o saldo ficava escondido. */
     @Test
     void mudarOProdutoDepoisDaVendaNaoEstragaAReposicao() {
         var produto = comStock("10");
         var servico = criarProduto("controlaStock", false);
-        var venda = vender(produto, "2", servico, "1");
+        var venda = vender(produto, "10", servico, "1");
         for (var p : List.of(produto, servico))
             assertThat(pedir("PUT", "/produtos/" + p, admin, com(java.util.Map.of("sku", "N" + unico(), "nome", "Outro", "unidadeMedida", "un", "precoVenda", "1", "taxaIva", "0.16"),
                 "controlaStock", p.equals(servico))).estado()).isEqualTo(200);
-        repor(venda, produto, "2", servico, "1");
-        assertThat(movimentos(produto)).startsWith("ENTRADA 2.0000 DevolucaoVenda");
+        repor(venda, produto, "10", servico, "1");
+        assertThat(movimentos(produto)).startsWith("SAIDA 10.0000 Venda");
         assertThat(movimentos(servico)).isEmpty();
     }
 

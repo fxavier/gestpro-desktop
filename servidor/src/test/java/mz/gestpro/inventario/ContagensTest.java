@@ -16,7 +16,11 @@ class ContagensTest extends CenarioDeInventario {
     }
 
     private R contar(String contagem, String produto, String quantidade) {
-        return pedir("PUT", "/contagens/" + contagem + "/itens/" + produto, admin, Map.of("quantidade", quantidade));
+        return contar(contagem, UUID.randomUUID(), produto, quantidade);
+    }
+
+    private R contar(String contagem, UUID pedido, String produto, String quantidade) {
+        return pedir("PUT", "/contagens/" + contagem + "/itens/" + produto, admin, Map.of("id", pedido, "quantidade", quantidade));
     }
 
     private void contado(String contagem, String produto, String quantidade) {
@@ -97,6 +101,40 @@ class ContagensTest extends CenarioDeInventario {
         vender(produto, "5");
         assertThat(reconciliar(id, admin).estado()).isEqualTo(200);
         assertThat(saldo(produto)).isEqualTo("93.0000");
+    }
+
+    /** A resposta perdeu-se e o Posto repete: fixar o saldo outra vez dava uma sobra de 4 que ninguém contou. */
+    @Test
+    void repetirOPedidoDeContarNaoContaOutraVez() {
+        var produto = comStock("100");
+        var outro = comStock("100");
+        var id = abrir();
+        var pedido = UUID.randomUUID();
+        assertThat(contar(id, pedido, produto, "100").texto("diferenca")).isEqualTo("0.0000");
+        vender(produto, "4");
+        assertThat(contar(id, pedido, produto, "100.0").texto("diferenca")).isEqualTo("0.0000");
+        assertThat(contar(id, pedido, produto, "99").codigo()).isEqualTo(OPERACAO_JA_REGISTADA);
+        assertThat(contar(id, pedido, outro, "100").codigo()).isEqualTo(OPERACAO_JA_REGISTADA);
+        assertThat(item(id, outro).get("estado").asString()).isEqualTo("PENDENTE");
+        justificar(id, produto);
+        assertThat(contar(id, pedido, produto, "100").texto("estado")).as("como está").isEqualTo("JUSTIFICADO");
+
+        contado(id, produto, "96");
+        contado(id, outro, "99");
+        var ultimo = UUID.randomUUID();
+        assertThat(contar(id, ultimo, outro, "100").texto("diferenca")).isEqualTo("0.0000");
+        assertThat(reconciliar(id, admin).estado()).isEqualTo(200);
+        assertThat(saldo(produto)).isEqualTo("96.0000");
+        assertThat(contar(id, ultimo, outro, "100").estado()).as("mesmo depois de fechada").isEqualTo(200);
+        assertThat(contar(id, outro, "100").codigo()).isEqualTo(CONTAGEM_NAO_ABERTA);
+    }
+
+    @Test
+    void contarEsperaPelaVendaQueEstaAMeio() throws Exception {
+        var produto = comStock("100");
+        var id = abrir();
+        var contado = aMeioDe(() -> stock.baixarDaVenda(UUID.randomUUID(), id(armazem), linhas(produto, "5"), AUTOR), () -> contar(id, produto, "95"));
+        assertThat(contado.texto("diferenca")).isEqualTo("0.0000");
     }
 
     @Test
@@ -258,7 +296,8 @@ class ContagensTest extends CenarioDeInventario {
         recusaOCampo("POST", "/contagens", Map.of("cega", true), "armazem");
         recusaOCampo("POST", "/contagens", Map.of("armazem", armazem, "cega", true, "observacoes", "x".repeat(2001)), "observacoes");
         var id = abrir();
-        for (var q : new String[] {null, "-1", "1.00001", "10000000000"}) recusaOCampo("PUT", "/contagens/" + id + "/itens/" + produto, com(Map.of(), "quantidade", q), "quantidade");
+        for (var q : new String[] {null, "-1", "1.00001", "10000000000"}) recusaOCampo("PUT", "/contagens/" + id + "/itens/" + produto, com(Map.of("id", UUID.randomUUID()), "quantidade", q), "quantidade");
+        recusaOCampo("PUT", "/contagens/" + id + "/itens/" + produto, Map.of("quantidade", "1"), "id");
         for (var t : new String[] {null, "abcd", " abcd ", "x".repeat(2001)})
             recusaOCampo("PUT", "/contagens/" + id + "/itens/" + produto + "/justificacao", com(Map.of(), "justificacao", t), "justificacao");
         for (var t : new String[] {null, "abcd", "x".repeat(501)}) recusaOCampo("POST", "/contagens/" + id + "/cancelamento", com(Map.of(), "motivo", t), "motivo");
@@ -286,7 +325,7 @@ class ContagensTest extends CenarioDeInventario {
         assertThat(pedir("GET", "/contagens/" + id, leitura, null).estado()).isEqualTo(200);
         var caminho = "/contagens/" + id;
         for (var r : List.of(pedir("POST", "/contagens", leitura, Map.of("armazem", armazem, "cega", false)),
-                pedir("PUT", caminho + "/itens/" + produto, leitura, Map.of("quantidade", "1")),
+                pedir("PUT", caminho + "/itens/" + produto, leitura, Map.of("id", UUID.randomUUID(), "quantidade", "1")),
                 pedir("PUT", caminho + "/itens/" + produto + "/justificacao", leitura, Map.of("justificacao", "Porque sim")),
                 reconciliar(id, leitura), pedir("POST", caminho + "/conclusao", leitura, null),
                 pedir("POST", caminho + "/cancelamento", leitura, Map.of("motivo", "Porque sim")))) assertThat(r.codigo()).isEqualTo(CodigoErro.SEM_PERMISSAO);

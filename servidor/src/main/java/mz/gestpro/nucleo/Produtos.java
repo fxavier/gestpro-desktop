@@ -13,6 +13,12 @@ public interface Produtos {
     /** Os pedidos, com os inactivos. Recusa com {@code NAO_ENCONTRADO} se algum não existir. */
     Map<UUID, Produto> obter(Set<UUID> produtos);
 
+    /**
+     * Como {@code obter}, mas até ao fim da transacção de quem chama ninguém os altera. Chama-se antes de trancar saldos e de decidir por
+     * {@code controlaStock}; não impede outros de os trancarem também.
+     */
+    Map<UUID, Produto> trancar(Set<UUID> produtos);
+
     /** Para vender: só os activos, por parte do nome ou do SKU, ou pelo código de barras inteiro. Um código certo vem à frente, o resto por nome. */
     List<Produto> pesquisar(String texto, int limite);
 

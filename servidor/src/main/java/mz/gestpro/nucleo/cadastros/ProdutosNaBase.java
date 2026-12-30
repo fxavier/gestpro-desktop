@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Produtos;
+import mz.gestpro.nucleo.StockDeProdutos;
 import mz.gestpro.nucleo.TaxasDeIva;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.records.ProdutoRecord;
@@ -25,6 +26,7 @@ import org.jooq.Records;
 import org.jooq.impl.DSL;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -43,12 +45,14 @@ class ProdutosNaBase implements Produtos {
     private final Clock clock;
     private final TaxasDeIva taxas;
     private final CategoriasNaBase categorias;
+    private final StockDeProdutos stock;
 
-    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas, CategoriasNaBase categorias) {
+    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas, CategoriasNaBase categorias, StockDeProdutos stock) {
         this.bd = bd;
         this.clock = clock;
         this.taxas = taxas;
         this.categorias = categorias;
+        this.stock = stock;
     }
 
     @Override
@@ -62,6 +66,13 @@ class ProdutosNaBase implements Produtos {
             .stream().collect(Collectors.toMap(Produto::id, Function.identity()));
         if (obtidos.size() != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         return obtidos;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, Produto> trancar(Set<UUID> produtos) {
+        bd.select(PRODUTO.ID).from(PRODUTO).where(PRODUTO.ID.eq(DSL.any(produtos.toArray(UUID[]::new)))).orderBy(PRODUTO.ID).forShare().fetch();
+        return obter(produtos);
     }
 
     @Override
@@ -97,8 +108,11 @@ class ProdutosNaBase implements Produtos {
     }
 
     Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d) {
-        var p = registo(id);
+        // Espera por quem o tem em trancar(), e quem vier a seguir espera por aqui e já o lê mudado.
+        var p = bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        var controlava = p.getControlaStock();
         preencher(p, d);
+        if (controlava && !p.getControlaStock() && stock.emUso(id)) throw new Recusa(CodigoErro.PRODUTO_COM_STOCK);
         semRepetir(p::update);
         return consultar(id);
     }

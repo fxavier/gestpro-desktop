@@ -66,14 +66,14 @@ class StockNaBase implements Stock {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void trancar(UUID armazem, Set<UUID> produtos) {
-        trancarSaldos(Set.of(armazem), comStock(produtos));
+        trancarSaldos(Set.of(armazem), trancarComStock(produtos));
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void baixarDaVenda(UUID venda, UUID armazem, List<Linha> linhas, UUID autor) {
         armazens.exigirActivo(armazem);
-        var comStock = comStock(produtosDe(linhas));
+        var comStock = trancarComStock(produtosDe(linhas));
         trancarSaldos(Set.of(armazem), comStock);
         for (var l : linhas)
             if (comStock.contains(l.produto()))
@@ -83,18 +83,24 @@ class StockNaBase implements Stock {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void trancarDaVenda(UUID venda, Set<UUID> produtos) {
-        var movidos = porRepor(venda).keySet();
-        if (!movidos.isEmpty()) trancarSaldos(Set.of(armazemDaVenda(venda)), produtos.stream().filter(movidos::contains).collect(Collectors.toSet()));
+        trancarRepostos(venda, produtos);
+    }
+
+    /** Dos pedidos, os que a venda baixou e ainda controlam stock, já trancados. */
+    private Set<UUID> trancarRepostos(UUID venda, Set<UUID> pedidos) {
+        var repostos = trancarComStock(porRepor(venda).keySet().stream().filter(pedidos::contains).collect(Collectors.toSet()));
+        if (!repostos.isEmpty()) trancarSaldos(Set.of(armazemDaVenda(venda)), repostos);
+        return repostos;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void reporDaVenda(UUID venda, UUID documento, List<Linha> linhas, String motivo, UUID autor) {
-        trancarDaVenda(venda, produtosDe(linhas));
+        var repostos = trancarRepostos(venda, produtosDe(linhas));
         // Só depois de trancar: outra reposição da mesma venda pode ter acabado agora.
         var porRepor = porRepor(venda);
         for (var l : linhas) {
-            if (!porRepor.containsKey(l.produto())) continue;
+            if (!repostos.contains(l.produto())) continue;
             if (porRepor.merge(l.produto(), l.quantidade(), BigDecimal::subtract).signum() < 0)
                 throw new IllegalArgumentException("A reposição passa do que a venda baixou");
             mover(documento, venda, new Movimento(Tipo.ENTRADA, l.produto(), armazemDaVenda(venda), l.quantidade(), Razao.DevolucaoVenda, motivo), autor);
@@ -105,7 +111,7 @@ class StockNaBase implements Stock {
     @Transactional
     public Map<UUID, BigDecimal> disponivel(UUID armazem, Set<UUID> produtos) {
         var saldos = new HashMap<UUID, BigDecimal>();
-        comStock(produtos).forEach(p -> saldos.put(p, BigDecimal.ZERO));
+        comStock(this.produtos.obter(produtos)).forEach(p -> saldos.put(p, BigDecimal.ZERO));
         bd.selectFrom(SALDO_STOCK).where(SALDO_STOCK.ARMAZEM.eq(armazem), SALDO_STOCK.PRODUTO.eq(DSL.any(ids(saldos.keySet()))))
             .forEach(s -> saldos.put(s.getProduto(), s.getSaldo()));
         return saldos;
@@ -138,8 +144,9 @@ class StockNaBase implements Stock {
         for (var m : movimentos) mover(pedido, null, m, autor);
     }
 
+    /** E ficam a controlar até ao fim da transacção. */
     void exigirQueControlam(Set<UUID> quais) {
-        if (comStock(quais).size() != quais.size()) throw new Recusa(CodigoErro.PRODUTO_SEM_STOCK);
+        if (trancarComStock(quais).size() != quais.size()) throw new Recusa(CodigoErro.PRODUTO_SEM_STOCK);
     }
 
     /**
@@ -183,8 +190,13 @@ class StockNaBase implements Stock {
             "disponivel", Campos.texto(saldo(m.armazem(), m.produto())), "pedido", Campos.texto(m.quantidade())));
     }
 
-    private Set<UUID> comStock(Set<UUID> quais) {
-        return produtos.obter(quais).values().stream().filter(Produto::controlaStock).map(Produto::id).collect(Collectors.toSet());
+    /** Trancar os produtos antes dos saldos impede que um deles deixe de controlar stock a meio. */
+    private Set<UUID> trancarComStock(Set<UUID> quais) {
+        return comStock(produtos.trancar(quais));
+    }
+
+    static Set<UUID> comStock(Map<UUID, Produto> produtos) {
+        return produtos.values().stream().filter(Produto::controlaStock).map(Produto::id).collect(Collectors.toSet());
     }
 
     private UUID armazemDaVenda(UUID venda) {

@@ -84,7 +84,8 @@ class CategoriasTest extends CenarioDaApi {
         var categoria = criar("Conta " + unico());
         assertThat(definirConta(categoria, Map.of("conta", "71")).codigo()).as("não aceita lançamentos").isEqualTo(CONTA_VENDAS_INVALIDA);
         assertThat(definirConta(categoria, Map.of("conta", "719999")).codigo()).as("não existe").isEqualTo(CONTA_VENDAS_INVALIDA);
-        recusaOCampo("PUT", "/categorias/" + categoria + "/conta-vendas", Map.of("conta", "411"), "conta");
+        assertThat(definirConta(categoria, Map.of("conta", "411")).codigo()).as("não é de vendas").isEqualTo(CONTA_VENDAS_INVALIDA);
+        recusaOCampo("PUT", "/categorias/" + categoria + "/conta-vendas", Map.of("conta", "71x"), "conta");
         assertThat(pedir("GET", "/categorias", admin, null).corpo().get("itens").valueStream()
             .filter(c -> c.get("id").asString().equals(categoria)).findFirst().orElseThrow().has("contaVendas")).isFalse();
     }

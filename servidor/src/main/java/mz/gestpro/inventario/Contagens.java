@@ -84,7 +84,11 @@ class Contagens {
     /** O saldo de cada item é só uma indicação: fixa-se outra vez ao contar. Por isso aqui não se trancam saldos. */
     Contagem abrir(UUID armazem, UUID categoria, boolean cega, String observacoes, UUID autor) {
         armazens.exigir(armazem);
-        var ambito = produtos.queControlamStock(null, categoria).toArray(UUID[]::new);
+        var ambito = Set.copyOf(produtos.queControlamStock(null, categoria));
+        var comSaldo = bd.select(SALDO_STOCK.PRODUTO).from(SALDO_STOCK).where(SALDO_STOCK.ARMAZEM.eq(armazem), SALDO_STOCK.PRODUTO.eq(DSL.any(StockNaBase.ids(ambito))))
+            .fetchSet(SALDO_STOCK.PRODUTO);
+        // Trancados, nenhum deixa de controlar stock antes de a contagem se ver.
+        var porContar = StockNaBase.comStock(produtos.trancar(comSaldo));
         var agora = clock.instant();
         var c = bd.newRecord(CONTAGEM_STOCK);
         c.setId(UUID.randomUUID());
@@ -100,13 +104,22 @@ class Contagens {
         if (bd.insertInto(CONTAGEM_STOCK).set(c).onConflictDoNothing().execute() == 0) throw new Recusa(CodigoErro.CONTAGEM_EM_ABERTO);
         bd.insertInto(CONTAGEM_STOCK_ITEM, CONTAGEM_STOCK_ITEM.CONTAGEM, CONTAGEM_STOCK_ITEM.PRODUTO, CONTAGEM_STOCK_ITEM.SALDO_SISTEMA, CONTAGEM_STOCK_ITEM.ESTADO)
             .select(DSL.select(DSL.val(c.getId()), SALDO_STOCK.PRODUTO, SALDO_STOCK.SALDO, DSL.val(EstadoDoItem.PENDENTE.name())).from(SALDO_STOCK)
-                .where(SALDO_STOCK.ARMAZEM.eq(armazem), SALDO_STOCK.PRODUTO.eq(DSL.any(ambito)))).execute();
+                .where(SALDO_STOCK.ARMAZEM.eq(armazem), SALDO_STOCK.PRODUTO.eq(DSL.any(StockNaBase.ids(porContar))))).execute();
         return contagem(c);
     }
 
-    /** O saldo do sistema é o deste momento: o que se vendeu antes já não conta, e o que se vender depois não estraga a diferença. */
-    Item contar(UUID id, UUID produto, BigDecimal quantidade) {
-        var c = trancarAberta(id);
+    /**
+     * O saldo do sistema é o deste momento: o que se vendeu antes já não conta, e o que se vender depois não estraga a diferença.
+     * Um pedido repetido devolve o item como está, mesmo com a contagem já fechada.
+     */
+    Item contar(UUID id, UUID pedido, UUID produto, BigDecimal quantidade) {
+        var c = trancar(id);
+        var feito = bd.selectFrom(CONTAGEM_STOCK_ITEM).where(CONTAGEM_STOCK_ITEM.CONTAGEM.eq(id), CONTAGEM_STOCK_ITEM.ULTIMO_PEDIDO.eq(pedido)).fetchOne();
+        if (feito != null) {
+            if (!feito.getProduto().equals(produto) || feito.getContada().compareTo(quantidade) != 0) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            return item(c, feito);
+        }
+        exigirAberta(c);
         stock.exigirQueControlam(Set.of(produto));
         stock.trancarSaldos(Set.of(c.getArmazem()), Set.of(produto));
         var i = bd.newRecord(CONTAGEM_STOCK_ITEM);
@@ -116,6 +129,7 @@ class Contagens {
         i.setContada(Campos.quantidade(quantidade));
         i.setEstado(EstadoDoItem.CONTADO.name());
         i.setJustificacao(null);
+        i.setUltimoPedido(pedido);
         bd.insertInto(CONTAGEM_STOCK_ITEM).set(i).onConflict(CONTAGEM_STOCK_ITEM.CONTAGEM, CONTAGEM_STOCK_ITEM.PRODUTO).doUpdate().set(i).execute();
         return item(c, i);
     }
@@ -180,8 +194,12 @@ class Contagens {
 
     private ContagemStockRecord trancarAberta(UUID id) {
         var c = trancar(id);
-        if (!aberta(c)) throw new Recusa(CodigoErro.CONTAGEM_NAO_ABERTA);
+        exigirAberta(c);
         return c;
+    }
+
+    private static void exigirAberta(ContagemStockRecord c) {
+        if (!aberta(c)) throw new Recusa(CodigoErro.CONTAGEM_NAO_ABERTA);
     }
 
     private ContagemStockRecord trancar(UUID id) {

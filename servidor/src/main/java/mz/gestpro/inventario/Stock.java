@@ -28,7 +28,7 @@ public interface Stock {
     /**
      * Repõe no armazém de onde a venda saiu, mesmo que entretanto tenha sido desactivado.
      * Nunca repõe mais do que a venda baixou, somando o que já voltou: seria um erro de quem chama.
-     * Conta o que a venda baixou e não o que o produto é hoje: um produto que ela não moveu, por ser então um serviço, é ignorado.
+     * Ignora o que a venda não moveu, por ser então um serviço, e o que entretanto deixou de controlar stock.
      */
     void reporDaVenda(UUID venda, UUID documento, List<Linha> linhas, String motivo, UUID autor);
 

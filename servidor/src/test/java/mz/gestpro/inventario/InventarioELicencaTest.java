@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Stream;
 import mz.gestpro.contratos.CodigoErro;
 import org.junit.jupiter.api.Test;
@@ -94,7 +95,7 @@ class InventarioELicencaTest extends CenarioDeInventario {
 
     private String abrirEContar(String armazem, String produto) {
         var id = criado("/contagens", Map.of("armazem", armazem, "cega", false)).texto("id");
-        assertThat(pedir("PUT", "/contagens/" + id + "/itens/" + produto, admin, Map.of("quantidade", "5")).estado()).isEqualTo(200);
+        assertThat(pedir("PUT", "/contagens/" + id + "/itens/" + produto, admin, Map.of("id", UUID.randomUUID(), "quantidade", "5")).estado()).isEqualTo(200);
         return id;
     }
 
@@ -108,7 +109,7 @@ class InventarioELicencaTest extends CenarioDeInventario {
             pedir("POST", "/stock/saidas", admin, saida(produto, "1")),
             pedir("POST", "/stock/transferencias", admin, transferencia(produto, armazem, "1")),
             pedir("POST", "/contagens", admin, Map.of("armazem", armazem, "cega", false)),
-            pedir("PUT", "/contagens/" + aberta + "/itens/" + produto, admin, Map.of("quantidade", "1")),
+            pedir("PUT", "/contagens/" + aberta + "/itens/" + produto, admin, Map.of("id", UUID.randomUUID(), "quantidade", "1")),
             pedir("POST", "/contagens/" + aberta + "/reconciliacao", admin, null)).map(R::codigo)).containsOnly(recusa);
     }
 }

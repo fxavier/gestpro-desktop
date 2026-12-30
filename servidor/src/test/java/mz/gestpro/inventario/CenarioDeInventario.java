@@ -1,6 +1,7 @@
 package mz.gestpro.inventario;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -8,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import mz.gestpro.CenarioDaApi;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.AfterEach;
@@ -41,6 +44,9 @@ abstract class CenarioDeInventario extends CenarioDaApi {
             SELECT * FROM saldo_stock s FULL JOIN (
                 SELECT produto, armazem, sum(CASE WHEN tipo LIKE '%ENTRADA' THEN quantidade ELSE -quantidade END) AS soma FROM movimento_stock GROUP BY produto, armazem
             ) m USING (produto, armazem) WHERE coalesce(s.saldo, -1) <> coalesce(m.soma, 0)""")).isEmpty();
+        assertThat(bd.fetch("""
+            SELECT id FROM produto WHERE NOT controla_stock AND (id IN (SELECT produto FROM saldo_stock WHERE saldo <> 0)
+                OR id IN (SELECT i.produto FROM contagem_stock_item i JOIN contagem_stock c ON c.id = i.contagem WHERE c.estado = 'EM_CONTAGEM'))""")).isEmpty();
     }
 
     String criarArmazem() {
@@ -100,6 +106,25 @@ abstract class CenarioDeInventario extends CenarioDaApi {
 
     void emTransaccao(Runnable accao) {
         transaccao.executeWithoutResult(t -> accao.run());
+    }
+
+    /** Faz {@code primeiro} e só o confirma quando {@code segundo}, noutra ligação, estiver à espera dele ou já tiver acabado sem esperar. */
+    <T> T aMeioDe(Runnable primeiro, Callable<T> segundo) throws Exception {
+        return aMeioDe(primeiro, segundo, () -> {});
+    }
+
+    /** {@code entretanto} corre com o segundo parado e o primeiro por confirmar. */
+    <T> T aMeioDe(Runnable primeiro, Callable<T> segundo, Runnable entretanto) throws Exception {
+        try (var fio = Executors.newSingleThreadExecutor()) {
+            return transaccao.execute(t -> {
+                primeiro.run();
+                var resultado = fio.submit(segundo);
+                await().pollInSameThread().until(() -> resultado.isDone()
+                    || bd.fetchValue("SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))").equals(1L));
+                entretanto.run();
+                return resultado;
+            }).get();
+        }
     }
 
     /** Como o POS faz: uma transacção, e a venda só existe se nada for recusado. */

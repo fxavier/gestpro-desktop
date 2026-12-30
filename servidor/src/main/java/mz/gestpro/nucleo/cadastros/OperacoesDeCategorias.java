@@ -33,7 +33,7 @@ class OperacoesDeCategorias {
         }
     }
 
-    record ContaDeVendas(@Pattern(regexp = "71[0-9]{0,8}", message = "Indique uma conta de vendas, que começa por 71.") String conta) {
+    record ContaDeVendas(@Pattern(regexp = "[0-9]{1,10}", message = "Indique o código da conta, só com algarismos.") String conta) {
         ContaDeVendas {
             conta = Campos.aparar(conta);
         }
