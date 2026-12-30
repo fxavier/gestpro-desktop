@@ -13,6 +13,8 @@ import { useEffect, useState } from 'react';
 import { Armazens } from './Armazens';
 import { Avisos } from './Avisos';
 import { Clientes } from './Clientes';
+import { ContaCorrente } from './ContaCorrente';
+import { ContasBancarias } from './ContasBancarias';
 import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
@@ -21,6 +23,7 @@ import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Factura, Facturas } from './Facturas';
+import { Fornecedores } from './Fornecedores';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
 import { NovaFactura } from './NovaFactura';
@@ -68,6 +71,9 @@ function criarRouter() {
       rota('/facturas/nova', NovaFactura),
       rota('/facturas/$id', Factura),
       rota('/armazens', Armazens),
+      rota('/clientes/$id/conta-corrente', ContaCorrente),
+      rota('/fornecedores', Fornecedores),
+      rota('/contas-bancarias', ContasBancarias),
       rota('/stock', Stock),
       rota('/movimentos', Movimentos),
       rota('/contagens', Contagens),
@@ -164,6 +170,8 @@ function MenuDeAreas() {
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
     { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
+    { para: '/fornecedores', nome: 'Fornecedores', visivel: pode('fornecedores:ver') },
+    { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
     { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
     { para: '/armazens', nome: 'Armazéns', visivel: inventario && pode('inventario:ver') },
     { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
