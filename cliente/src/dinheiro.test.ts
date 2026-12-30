@@ -19,6 +19,7 @@ it.each(emitidos.map((passo) => [passo.nome, passo] as const))('a estimativa dá
     const estimativa = estimar(linha);
     expect(estimativa.excede).toEqual({});
     expect(texto(estimativa.valores)).toEqual({ subtotal: linha.subtotal, iva: linha.ivaItem, total: linha.total });
+    if (!estimativa.valores) throw new Error(`Sem estimativa: ${linha.subtotal}`);
     return estimativa.valores;
   });
   expect(texto(somar(linhas))).toEqual({ subtotal: passo.subtotal, iva: passo.ivaTotal, total: passo.total });

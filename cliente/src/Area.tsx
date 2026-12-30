@@ -11,12 +11,15 @@ import {
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { Avisos } from './Avisos';
+import { Clientes } from './Clientes';
 import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { useModulos } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
+import { Empresa } from './Empresa';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
+import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
 import { Utilizadores } from './Utilizadores';
 
@@ -50,6 +53,9 @@ function criarRouter() {
       rota('/licenca', Licenca),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
+      rota('/empresa', Empresa),
+      rota('/clientes', Clientes),
+      rota('/produtos', Produtos),
     ]),
     // Não há barra de endereço: o caminho não precisa de sair da memória.
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -74,6 +80,7 @@ function Moldura() {
       </header>
       <div className="lateral">
         <MenuDeModulos />
+        <MenuDeAreas />
         <nav aria-label="Administração">
           <ul>
             <li>
@@ -123,6 +130,30 @@ function MenuDeModulos() {
             ))}
         </ul>
       )}
+    </nav>
+  );
+}
+
+/** As áreas de trabalho: com a permissão e, nas de um módulo vendido, com o módulo utilizável. */
+function MenuDeAreas() {
+  const { pode } = useSessao();
+  const faturacao = useModulos().data?.find((m) => m.codigo === 'FATURACAO')?.estado;
+  const areas = [
+    { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
+    { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
+    { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
+    { para: '/facturas', nome: 'Facturas', visivel: pode('faturacao:ver') && (faturacao === 'ACTIVO' || faturacao === 'LEITURA') },
+  ].filter((area) => area.visivel);
+  if (!areas.length) return null;
+  return (
+    <nav aria-label="Áreas">
+      <ul>
+        {areas.map((area) => (
+          <li key={area.para}>
+            <Link to={area.para}>{area.nome}</Link>
+          </li>
+        ))}
+      </ul>
     </nav>
   );
 }

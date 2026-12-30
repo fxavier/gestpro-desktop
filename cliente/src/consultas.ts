@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { usePedir } from './contexto';
 import { useJaPassou } from './tempo';
-import type { Esquemas } from './servidor';
+import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 
 export function useModulos() {
   const pedir = usePedir();
@@ -29,4 +29,22 @@ function situacaoAgora(
     return { ...licenca, situacao: 'TOLERANCIA', diasRestantes: Math.ceil(resta / 86_400_000) };
   }
   return licenca;
+}
+
+/**
+ * Porque é que agora não se grava (ou não se emite uma factura), se for o caso. O servidor volta a verificar:
+ * isto só evita oferecer o que ele recusaria.
+ */
+export function useIndisponivel(operacao: 'gravar' | 'emitir') {
+  const licenca = useLicenca().data;
+  const modulos = useModulos().data;
+  if (licenca?.situacao === 'LEITURA') return MENSAGENS_ERRO.INSTALACAO_EM_LEITURA;
+  if (operacao === 'gravar') return undefined;
+  if (modulos?.find((m) => m.codigo === 'FATURACAO')?.estado === 'LEITURA') return MENSAGENS_ERRO.MODULO_EM_LEITURA;
+  return licenca?.relogioRecuado ? MENSAGENS_ERRO.RELOGIO_RECUADO : undefined;
+}
+
+export function useTaxas() {
+  const pedir = usePedir();
+  return useQuery({ queryKey: ['taxas-iva'], queryFn: () => pedir<string[]>('GET', '/taxas-iva') }).data ?? [];
 }
