@@ -167,10 +167,6 @@ class StockDaVendaTest extends CenarioDeInventario {
     }
 
     private void repor(UUID venda, Object... produtoEQuantidade) {
-        emTransaccao(() -> {
-            var linhas = linhas(produtoEQuantidade);
-            stock.trancarDaVenda(venda, linhas.stream().map(Stock.Linha::produto).collect(java.util.stream.Collectors.toSet()));
-            stock.reporDaVenda(venda, UUID.randomUUID(), linhas, "Anulação", AUTOR);
-        });
+        emTransaccao(() -> stock.reporDaVenda(venda, UUID.randomUUID(), linhas(produtoEQuantidade), "Anulação", AUTOR));
     }
 }
