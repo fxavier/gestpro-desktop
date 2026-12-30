@@ -63,12 +63,26 @@ public class TaxaIvaRecord extends UpdatableRecordImpl<TaxaIvaRecord> {
         return (LocalDate) get(2);
     }
 
+    /**
+     * Setter for <code>taxa_iva.categoria</code>.
+     */
+    public void setCategoria(String value) {
+        set(3, value);
+    }
+
+    /**
+     * Getter for <code>taxa_iva.categoria</code>.
+     */
+    public String getCategoria() {
+        return (String) get(3);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
 
     @Override
-    public Record2<BigDecimal, LocalDate> key() {
+    public Record2<String, LocalDate> key() {
         return (Record2) super.key();
     }
 
@@ -86,12 +100,13 @@ public class TaxaIvaRecord extends UpdatableRecordImpl<TaxaIvaRecord> {
     /**
      * Create a detached, initialised TaxaIvaRecord
      */
-    public TaxaIvaRecord(BigDecimal taxa, LocalDate vigenteDesde, LocalDate vigenteAte) {
+    public TaxaIvaRecord(BigDecimal taxa, LocalDate vigenteDesde, LocalDate vigenteAte, String categoria) {
         super(TaxaIva.TAXA_IVA);
 
         setTaxa(taxa);
         setVigenteDesde(vigenteDesde);
         setVigenteAte(vigenteAte);
+        setCategoria(categoria);
         resetTouchedOnNotNull();
     }
 }

@@ -1844,6 +1844,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/taxas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O pacote de taxas em uso e a tabela do IVA, com as que já acabaram e as que ainda não começaram. Basta a sessão. */
+        get: operations["consultarTaxas"];
+        /**
+         * @description Um ficheiro `.taxas`: ver `taxas-v1.md`. Passa em Leitura. Repetir o mesmo não altera nada.
+         *     TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS, TAXAS_CONTRA_DOCUMENTOS.
+         */
+        put: operations["importarTaxas"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1866,7 +1887,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -2006,7 +2027,7 @@ export interface components {
             nome: string;
             unidadeMedida: string;
             precoVenda: components["schemas"]["Preco"];
-            taxaIva: components["schemas"]["Taxa"];
+            categoriaIva: components["schemas"]["CategoriaIva"];
             /** Format: uuid */
             categoria?: string;
             codigoBarras?: string;
@@ -2022,7 +2043,9 @@ export interface components {
             nome: string;
             unidadeMedida: string;
             precoVenda: components["schemas"]["Dinheiro"];
-            taxaIva: components["schemas"]["Taxa"];
+            categoriaIva: components["schemas"]["CategoriaIva"];
+            /** @description A que vigora hoje. Ausente se a categoria não tem taxa neste dia: não se vende */
+            taxaIva?: string;
             /** Format: uuid */
             categoria?: string;
             codigoBarras?: string;
@@ -2842,7 +2865,8 @@ export interface components {
             nome: string;
             unidadeMedida: string;
             precoVenda: components["schemas"]["Dinheiro"];
-            taxaIva: components["schemas"]["Taxa"];
+            /** @description A de hoje. Ausente se a categoria não tem taxa em vigor: não se vende */
+            taxaIva?: components["schemas"]["Taxa"];
             codigoBarras?: string;
             /** @description Ausente se não controla stock */
             disponivel?: string;
@@ -3006,6 +3030,29 @@ export interface components {
             /** Format: date-time */
             expiraEm: string;
             utilizador: components["schemas"]["UtilizadorAutenticado"];
+        };
+        /**
+         * @description A taxa de cada uma vem da tabela, conforme o dia. O produto guarda a categoria, para não se editar quando a lei muda
+         * @enum {string}
+         */
+        CategoriaIva: "NORMAL" | "REDUZIDA" | "ISENTA";
+        TaxaDaTabela: {
+            categoria: components["schemas"]["CategoriaIva"];
+            taxa: components["schemas"]["Taxa"];
+            /** Format: date */
+            desde: string;
+            /**
+             * Format: date
+             * @description Último dia em que vale. Ausente sem fim marcado
+             */
+            ate?: string;
+        };
+        Taxas: {
+            /** @description 0 nas que vêm com o programa */
+            numero: number;
+            /** Format: date-time */
+            emitidoEm: string;
+            iva: components["schemas"]["TaxaDaTabela"][];
         };
     };
     responses: {
@@ -6179,6 +6226,48 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarTaxas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Taxas"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    importarTaxas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["FicheiroAssinado"];
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Taxas"];
+                };
             };
             default: components["responses"]["Erro"];
         };

@@ -94,7 +94,7 @@ if (accao === 'chave') {
   await aceite('PUT', '/licenca', { testemunho, corpo: { ficheiro: licenca(instalacao) } });
   await aceite('PUT', '/empresa', { testemunho, corpo: { endereco: 'Av. 24 de Julho, 100', cidade: 'Maputo', provincia: 'Maputo', regimeIva: 'NORMAL' } });
   const cliente = await aceite('POST', '/clientes', { testemunho, corpo: { nome: 'Mercearia da Prova', tipo: 'JURIDICA', nuit: '400000011', diasPagamento: 30 } });
-  const produto = await aceite('POST', '/produtos', { testemunho, corpo: { sku: 'CIM-50', nome: 'Cimento 50 kg', unidadeMedida: 'un', precoVenda: '485.50', taxaIva: '0.16' } });
+  const produto = await aceite('POST', '/produtos', { testemunho, corpo: { sku: 'CIM-50', nome: 'Cimento 50 kg', unidadeMedida: 'un', precoVenda: '485.50', categoriaIva: 'NORMAL' } });
   const estado = { instalacao: instalacao.id, cliente: cliente.id, produto: produto.id, facturas: [] };
   const emitida = await aceite('POST', '/faturas', { testemunho, corpo: factura(estado) });
   assert.match(emitida.numero, /\/000001$/);

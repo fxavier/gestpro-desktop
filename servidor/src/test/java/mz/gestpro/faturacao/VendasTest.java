@@ -33,7 +33,7 @@ class VendasTest extends CenarioComDinheiro {
     @Autowired Vendas vendas;
 
     UUID produto(String preco, String taxa) {
-        var r = pedir("POST", "/produtos", admin, Map.of("sku", unico(), "nome", "Queijo", "unidadeMedida", "UN", "precoVenda", preco, "taxaIva", taxa));
+        var r = pedir("POST", "/produtos", admin, Map.of("sku", unico(), "nome", "Queijo", "unidadeMedida", "UN", "precoVenda", preco, "categoriaIva", categoriaIva(taxa)));
         assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
         return UUID.fromString(r.texto("id"));
     }

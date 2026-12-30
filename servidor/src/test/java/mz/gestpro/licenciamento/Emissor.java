@@ -56,7 +56,7 @@ public final class Emissor {
         return Map.of("id", i.id(), "chavePublica", Base64.getEncoder().encodeToString(i.chavePublica()));
     }
 
-    private String assinar(String tipo, Map<String, Object> conteudo) {
+    public String assinar(String tipo, Map<String, Object> conteudo) {
         var cabecalho = "{\"alg\":\"Ed25519\",\"kid\":\"" + KID + "\",\"typ\":\"" + tipo + "\"}";
         var assinado = B64.encodeToString(cabecalho.getBytes(StandardCharsets.UTF_8)) + "."
             + B64.encodeToString(JsonMapper.shared().writeValueAsBytes(conteudo));
