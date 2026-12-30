@@ -34,6 +34,8 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 
 `paridade/gerar.sh` escreve também `stock-4362766.json` e `pos-4362766.json`. Cada passo guarda o resultado ou o código da recusa e tudo o que mudou; uma recusa não muda nada. `--defeitos` reproduz os defeitos do gespro, fora da referência.
 
+O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, para não mudar os números e hashes seguintes. Os saldos finais de G também diferem, por causa das 4 casas. De uma recusa compara-se só o código, e não o pormenor.
+
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
 | `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |
@@ -41,6 +43,7 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Vender no caixa de outra pessoa | `SESSAO_CAIXA_DE_OUTRO_UTILIZADOR` | O caixa é do terminal: cada operador vende nele com a sua sessão POS |
 | Fechar o caixa sem Licença válida | Recusado | Passa |
 | Sangria acima do saldo esperado | Aceita | `SALDO_DE_CAIXA_INSUFICIENTE` |
+| Sangria e reforço no caixa de outra pessoa | Aceites | Só com `caixa:fechar_de_outro` |
 | Terminais POS | Nenhum serviço os cria | Criam-se e desactivam-se |
 | Quantidades de stock | 2 casas no saldo, sem limite no pedido: divergem | 4 casas em todo o lado; a mais dá `PEDIDO_INVALIDO` |
 | Vender durante uma contagem | O ajuste repõe o que se vendeu entre abrir e contar | Ao contar, fixa-se o saldo desse momento |
@@ -59,7 +62,14 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Anular um recebimento | Não há; estornar o lançamento deixa a fatura paga | Há, com lançamento contrário |
 | Lançamento de um recebimento | Documento `Fatura` ou `NotaDebito` | Documento `Recebimento` |
 | Linhas da nota de crédito | Livres, só o total conta | Cada uma credita uma linha da fatura; a última leva o que sobra, sem passar um cêntimo |
-| Data de uma nota de crédito | Pode ser anterior à da fatura | `NOTA_ANTERIOR_A_FATURA` |
+| Data de uma nota de crédito ou de débito | Pode ser anterior à da fatura | `NOTA_ANTERIOR_A_FATURA` |
+| Data futura em faturas, notas e recebimentos | Aceite nas faturas; nas notas e recebimentos não se comparou | `PEDIDO_INVALIDO`: uma só data futura fechava a série a tudo o que viesse antes |
+| Ano sem série, com data futura | `SERIE_NAO_ENCONTRADA` | `PEDIDO_INVALIDO` |
+| Receber com uma nota de crédito por liquidar | Até ao que está em aberto | Até ao que está em aberto menos as notas por liquidar |
+| Nota de débito ou fatura a crédito ao Consumidor Final | Só o POS recusa | `CLIENTE_TECNICO` |
+| Motivo de cancelar uma nota | No mínimo 3 caracteres | No mínimo 5 |
+| Nota de crédito por liquidar no crédito utilizado | Abate a toda a dívida do cliente | Só até ao que está em aberto na sua fatura |
+| Desactivar um cliente com notas de crédito que cobrem a dívida | Aceita | `CLIENTE_COM_DIVIDA`: primeiro liquida-se a nota |
 | Liquidar uma nota de crédito | Tudo numa só forma | Abate a dívida e devolve só o que se recebeu a mais |
 | Reembolso de uma fatura por pagar | Sai dinheiro | Abate-se à dívida |
 | Notas de débito no crédito utilizado | Não contam | Contam |
@@ -69,3 +79,11 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Cliente, produto e fornecedor | Sem auditoria | Com auditoria |
 | Importação de cadastros e stock | Não há | Há |
 | Anular 0,335 a 10,00 | Nota de 0,34 com um desconto de 0,05 inventado | Nota de 0,335, sem desconto |
+| Saída manual de stock | Motivo opcional | Motivo obrigatório |
+| Contagem cega | Só o ecrã esconde o saldo | O servidor não o manda |
+| Motivo de cancelar uma contagem | Junto às observações | Campo próprio |
+| Contar ou reconciliar uma contagem já fechada | `TRANSICAO_INVALIDA` | `CONTAGEM_NAO_ABERTA` |
+| Quem reconciliou | Só se houve aprovação | Sempre |
+| Armazém inactivo | Aceita movimentos | Recusa entradas, transferências para lá e vendas. Deixa sair, e deixa contar: um excedente contado entra |
+| Transferência | Sem tipo de documento | `Manual` |
+| Deixar de controlar stock | Não existe | `PRODUTO_COM_STOCK` com saldo ou numa contagem aberta |

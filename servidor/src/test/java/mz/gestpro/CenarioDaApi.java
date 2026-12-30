@@ -91,7 +91,10 @@ public abstract class CenarioDaApi {
         return true;
     }
 
-    protected void alterarLicenca(Map<String, Object> licenca) {}
+    /** Sem limites: os testes que partilham a base criam cada um os seus utilizadores e armazéns. */
+    protected void alterarLicenca(Map<String, Object> licenca) {
+        licenca.put("limites", com(Map.of(), "utilizadores", null, "postos", null, "armazens", null));
+    }
 
     private void licenciar() {
         var situacao = pedir("GET", "/licenca", admin, null);

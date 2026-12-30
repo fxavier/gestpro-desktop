@@ -330,7 +330,10 @@ export interface paths {
             cookie?: never;
         };
         get: operations["consultarProduto"];
-        /** @description Substitui todos os dados. Os documentos já emitidos não mudam. */
+        /**
+         * @description Substitui todos os dados. Os documentos já emitidos não mudam.
+         *     Deixar de controlar stock dá PRODUTO_COM_STOCK se houver saldo em algum armazém ou se o produto estiver numa contagem aberta.
+         */
         put: operations["alterarProduto"];
         post?: never;
         delete?: never;
@@ -782,7 +785,7 @@ export interface paths {
         get?: never;
         /**
          * @description Fixa outra vez o saldo do sistema com o desse momento: vender antes ou depois de contar não estraga a diferença.
-         *     Recontar apaga a justificação. Um produto que ainda não estava na contagem é acrescentado.
+         *     Recontar apaga a justificação. Repetir o mesmo `id` devolve o item como está, mesmo que entretanto se tenha vendido. Um produto que ainda não estava na contagem é acrescentado.
          */
         put: operations["contarItem"];
         post?: never;
@@ -939,7 +942,7 @@ export interface paths {
         get: operations["listarSessoesDeCaixa"];
         put?: never;
         /**
-         * @description Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+         * @description Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe. Com outros dados, ou de outra pessoa, dá OPERACAO_JA_REGISTADA.
          *     Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
          */
         post: operations["abrirCaixa"];
@@ -997,7 +1000,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA. */
+        /**
+         * @description Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+         *     No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
+         */
         post: operations["reforcarCaixa"];
         delete?: never;
         options?: never;
@@ -1016,7 +1022,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE. */
+        /**
+         * @description Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+         *     No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
+         */
         post: operations["sangrarCaixa"];
         delete?: never;
         options?: never;
@@ -1683,6 +1692,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/postos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarPostos"];
+        put?: never;
+        /**
+         * @description Gasta um código de Emparelhamento. O segredo do Posto segue no cabeçalho `X-GestPro-Posto-Novo` e nunca no corpo: é a ligação nativa que o guarda.
+         *     Código errado, gasto ou expirado: CODIGO_EMPARELHAMENTO_INVALIDO. LIMITE_DE_POSTOS não gasta o código. Passa em Leitura.
+         */
+        post: operations["emparelharPosto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/codigos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Vale 10 minutos e uma só vez. Anula o código anterior de quem o pede. */
+        post: operations["gerarCodigoDeEmparelhamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Termina a sessão desse Posto. Não se reactiva: emparelha-se de novo. Recusa o Posto de quem pede com POSTO_EM_USO. */
+        delete: operations["desactivarPosto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos/{id}/posto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Passa o Terminal POS para outro Posto, mesmo com o caixa aberto. O Posto larga o Terminal que tinha. Sem `posto`, fica sem nenhum. */
+        put: operations["ligarTerminalAoPosto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessao/operadores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Quem pode entrar por PIN neste Posto: conta activa, PIN definido e permissão pos:operar. Exige o Posto, não a sessão. */
+        get: operations["listarOperadores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessao/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description O próprio, com a palavra-passe actual. Recusa repetidos e sequências com PIN_FRACO. */
+        put: operations["definirPin"];
+        /** @description Abre uma sessão que só passa nas operações com `x-por-pin` e termina a anterior deste Posto. À quinta falha seguida, PIN_BLOQUEADO até a pessoa entrar com a palavra-passe. */
+        post: operations["entrarComPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/utilizadores/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Mesma regra de desactivarUtilizador sobre quem pode gerir quem. */
+        delete: operations["apagarPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1705,7 +1843,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -2149,6 +2287,11 @@ export interface components {
             observacoes?: string;
         };
         ItemContado: {
+            /**
+             * Format: uuid
+             * @description Escolhido por quem conta. Repetir o mesmo não conta outra vez
+             */
+            id: string;
             quantidade: components["schemas"]["QuantidadeOuZero"];
         };
         Justificacao: {
@@ -2513,6 +2656,11 @@ export interface components {
             total: components["schemas"]["Dinheiro"];
             hash: string;
             cancelado: boolean;
+            /**
+             * Format: date-time
+             * @description Só se cancelado. Pode ser de um mês posterior
+             */
+            canceladoEm?: string;
             bases: components["schemas"]["BasePorTaxa"][];
         };
         DocumentosDoMes: {
@@ -2770,6 +2918,67 @@ export interface components {
             motivo: string;
             linhas?: components["schemas"]["LinhaACreditar"][];
             devolucao: components["schemas"]["PagamentoADevolver"][];
+        };
+        Posto: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            /** Format: date-time */
+            emparelhadoEm: string;
+            /** Format: date-time */
+            ultimoUsoEm: string;
+            activo: boolean;
+            /** @description É o Posto de onde vem o pedido */
+            esteProprio: boolean;
+            /**
+             * Format: uuid
+             * @description Terminal POS ligado a este Posto
+             */
+            terminal?: string;
+        };
+        Postos: {
+            itens: components["schemas"]["Posto"][];
+            /** @description Da Licença. Ausente sem limite */
+            limite?: number;
+        };
+        Convite: {
+            codigo: string;
+            /** Format: date-time */
+            expiraEm: string;
+            impressaoDigital: string;
+            /** @description Origens HTTPS do servidor na rede */
+            enderecos: string[];
+        };
+        PedidoDeEmparelhamento: {
+            codigo: string;
+            nome: string;
+        };
+        PostoDoTerminal: {
+            /** Format: uuid */
+            posto?: string;
+        };
+        Operador: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+        };
+        Operadores: {
+            itens: components["schemas"]["Operador"][];
+        };
+        EntradaPorPin: {
+            /** Format: uuid */
+            utilizador: string;
+            pin: string;
+        };
+        DefinicaoDePin: {
+            palavraPasse: string;
+            pin: string;
+        };
+        SessaoAberta: {
+            testemunho: string;
+            /** Format: date-time */
+            expiraEm: string;
+            utilizador: components["schemas"]["UtilizadorAutenticado"];
         };
     };
     responses: {
@@ -5713,6 +5922,209 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Venda"];
                 };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarPostos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    emparelharPosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeEmparelhamento"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Posto"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    gerarCodigoDeEmparelhamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Convite"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarPosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ligarTerminalAoPosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostoDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarOperadores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operadores"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    definirPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinicaoDePin"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    entrarComPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaPorPin"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoAberta"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    apagarPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Erro"];
         };

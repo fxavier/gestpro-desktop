@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import mz.gestpro.contratos.ArmazensActivos;
 import mz.gestpro.contratos.DireitoAosModulos.Situacao;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Modulo;
@@ -52,15 +53,17 @@ class OperacoesDeLicenciamento {
     private final ModulosDaInstalacao modulos;
     private final RelogioDaInstalacao relogio;
     private final IdentidadeDaInstalacao instalacao;
-    private final UtilizadoresActivos activos;
+    private final UtilizadoresActivos utilizadores;
+    private final ArmazensActivos armazens;
 
     OperacoesDeLicenciamento(LicencaDaInstalacao licenca, ModulosDaInstalacao modulos, RelogioDaInstalacao relogio,
-            IdentidadeDaInstalacao instalacao, UtilizadoresActivos activos) {
+            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, ArmazensActivos armazens) {
         this.licenca = licenca;
         this.modulos = modulos;
         this.relogio = relogio;
         this.instalacao = instalacao;
-        this.activos = activos;
+        this.utilizadores = utilizadores;
+        this.armazens = armazens;
     }
 
     @GetMapping("/modulos")
@@ -114,8 +117,12 @@ class OperacoesDeLicenciamento {
         if (i.licenca().isEmpty())
             return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null);
         var l = i.licenca().get();
-        var limite = l.limites().utilizadores();
-        var excedida = i.situacao() != Situacao.LEITURA && limite != null && activos.contar() > limite;
+        var excedida = i.situacao() != Situacao.LEITURA
+            && (acima(utilizadores.contar(), l.limites().utilizadores()) || acima(armazens.contar(), l.limites().armazens()));
         return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites());
+    }
+
+    private static boolean acima(int activos, Integer limite) {
+        return limite != null && activos > limite;
     }
 }

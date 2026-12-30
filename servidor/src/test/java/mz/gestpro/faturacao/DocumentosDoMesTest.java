@@ -15,6 +15,7 @@ class DocumentosDoMesTest extends CenarioComDinheiro {
         var fatura = emitida(fatura("dataEmissao", em("2026-12-31T22:00:00Z"))); // já é 2027 em Maputo
         var credito = creditada(nota(fatura.texto("id")));
         assertThat(pedir("POST", "/notas-credito/" + credito.texto("id") + "/cancelamento", admin, Map.of("motivo", "Emitida por engano")).estado()).isEqualTo(200);
+        var cancelada = INICIO.toString();
         var debito = debitada(debito());
         relogio.agora = em("2027-01-31T22:00:00Z");
         admin = entrar("admin");
@@ -22,6 +23,7 @@ class DocumentosDoMesTest extends CenarioComDinheiro {
 
         var mes = pedir("GET", "/faturacao/documentos-do-mes?mes=2027-01", admin, null).corpo();
         assertThat(mes.get("total").asInt()).isEqualTo(3);
+        assertThat(mes.get("itens").valueStream().map(d -> d.has("canceladoEm") ? d.get("canceladoEm").asString() : "").filter(q -> !q.isEmpty()).toList()).containsExactly(cancelada);
         assertThat(mes.get("itens").valueStream().map(d -> String.join(" ", campos(d, "tipo", "numero", "subtotal", "ivaTotal", "total", "cancelado"))).toList()).containsExactlyInAnyOrder(
             "FATURA " + fatura.texto("numero") + " 5605.00 776.80 6381.80 false", "NOTA_CREDITO " + credito.texto("numero") + " 485.50 77.68 563.18 true", "NOTA_DEBITO " + debito.texto("numero") + " 100.00 16.00 116.00 false");
         var primeiro = mes.get("itens").get(0);

@@ -58,7 +58,7 @@ A série onde se registam as facturas passadas em papel durante uma paragem, com
 _Evitar_: Série manual
 
 **Registo externo de séries**:
-A prova, guardada fora da base de dados, do último número emitido em cada série. Só ela permite continuar uma série depois de um restauro.
+A prova, guardada no servidor mas fora da base de dados, do último número emitido em cada série. Só ela permite continuar uma série depois de um restauro. A cópia que vai com as cópias de segurança pode estar atrasada, por isso não prova.
 
 **Código de recuperação**:
 O código impresso, entregue ao cliente na instalação, que abre as cópias de segurança e repõe o acesso do administrador.

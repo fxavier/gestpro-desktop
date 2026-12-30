@@ -80,6 +80,17 @@ class ModulosDaInstalacaoTest extends CenarioDeLicenciamento {
     }
 
     @Test
+    void exigirActivoRecusaComOCodigoDeCadaEstado() {
+        licenca.importar(emitirCom(1, List.of(FATURACAO, CAIXA)));
+        modulos.desligar(CAIXA, AUTOR);
+        usados.add(RH);
+        for (var m : List.of(NUCLEO, FATURACAO)) modulos.exigirActivo(m);
+        recusa(() -> modulos.exigirActivo(CAIXA), MODULO_DESLIGADO);
+        recusa(() -> modulos.exigirActivo(RH), MODULO_EM_LEITURA);
+        recusa(() -> modulos.exigirActivo(TICKETS), MODULO_INDISPONIVEL);
+    }
+
+    @Test
     void oNucleoNaoSeDesliga() {
         recusa(() -> modulos.desligar(NUCLEO, AUTOR), NUCLEO_NAO_SE_DESLIGA);
         modulos.ligar(NUCLEO);

@@ -13,9 +13,8 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.YearMonth;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,7 +39,7 @@ class DocumentosDoMes {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record DocumentoDoMes(UUID id, String tipo, String numero, Instant dataEmissao, String clienteNome, String clienteNuit, String refere, String subtotal, String ivaTotal, String total, String hash,
-        boolean cancelado, List<BasePorTaxa> bases) {}
+        boolean cancelado, Instant canceladoEm, List<BasePorTaxa> bases) {}
 
     record Pagina(List<DocumentoDoMes> itens, int total) {}
 
@@ -69,8 +68,8 @@ class DocumentosDoMes {
         var lidos = new HashMap<UUID, Documento<?>>();
         ids.forEach((especie, quais) -> documentos.obter(especie.tabela, quais).forEach(d -> lidos.put(d.uuid("id"), d)));
         var todos = pedidos.getValues(0, UUID.class);
-        var canceladas = new HashSet<>(bd.select(NOTA_CREDITO_CANCELAMENTO.NOTA).from(NOTA_CREDITO_CANCELAMENTO).where(NOTA_CREDITO_CANCELAMENTO.NOTA.in(todos)).fetchSet(0, UUID.class));
-        canceladas.addAll(bd.select(NOTA_DEBITO_CANCELAMENTO.NOTA).from(NOTA_DEBITO_CANCELAMENTO).where(NOTA_DEBITO_CANCELAMENTO.NOTA.in(todos)).fetchSet(0, UUID.class));
+        var canceladas = new HashMap<>(bd.select(NOTA_CREDITO_CANCELAMENTO.NOTA, NOTA_CREDITO_CANCELAMENTO.CANCELADA_EM).from(NOTA_CREDITO_CANCELAMENTO).where(NOTA_CREDITO_CANCELAMENTO.NOTA.in(todos)).fetchMap(NOTA_CREDITO_CANCELAMENTO.NOTA, NOTA_CREDITO_CANCELAMENTO.CANCELADA_EM));
+        canceladas.putAll(bd.select(NOTA_DEBITO_CANCELAMENTO.NOTA, NOTA_DEBITO_CANCELAMENTO.CANCELADA_EM).from(NOTA_DEBITO_CANCELAMENTO).where(NOTA_DEBITO_CANCELAMENTO.NOTA.in(todos)).fetchMap(NOTA_DEBITO_CANCELAMENTO.NOTA, NOTA_DEBITO_CANCELAMENTO.CANCELADA_EM));
         return new Pagina(todos.stream().map(id -> documento(lidos.get(id), canceladas)).toList(), bd.fetchCount(tudo));
     }
 
@@ -80,13 +79,13 @@ class DocumentosDoMes {
             .from(e.tabela).where(emissao.ge(desde), emissao.lt(ate));
     }
 
-    private static DocumentoDoMes documento(Documento<?> d, Set<UUID> canceladas) {
+    private static DocumentoDoMes documento(Documento<?> d, Map<UUID, Instant> canceladas) {
         var porTaxa = d.linhas().stream().collect(Collectors.groupingBy(LinhaDeFatura::taxaIva, TreeMap::new, Collectors.toList()));
         var bases = porTaxa.descendingMap().entrySet().stream().map(t -> new BasePorTaxa(t.getKey().stripTrailingZeros().toPlainString(),
             Documento.somar(t.getValue(), LinhaDeFatura::subtotal).toPlainString(), Documento.somar(t.getValue(), LinhaDeFatura::iva).toPlainString())).toList();
         return new DocumentoDoMes(d.uuid("id"), d.tipo(), d.texto("numero"), d.instante("data_emissao"), d.texto("cliente_nome"), d.texto("cliente_nuit"),
             d.especie() == Especie.FATURA ? null : d.texto("fatura_numero"), texto(d.valor("subtotal")), texto(d.valor("iva_total")), texto(d.valor("total")), d.texto("hash"),
-            canceladas.contains(d.uuid("id")), bases);
+            canceladas.containsKey(d.uuid("id")), canceladas.get(d.uuid("id")), bases);
     }
 
     private static String texto(BigDecimal valor) {

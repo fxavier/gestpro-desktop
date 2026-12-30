@@ -142,13 +142,14 @@ class FaturasTest extends CenarioDeFaturacao {
         assertThat(gravado()).isEqualTo(antes);
     }
 
-    /** A conta da categoria (V9) segue da linha para o lançamento. Quem cria categorias pela API é a pista Inventário. */
+    /** A conta da categoria (V9) segue da linha para o lançamento. */
     @Test
     void cadaProdutoCreditaAContaDaSuaCategoria() {
         var ids = new ArrayList<String>();
-        for (var i = 0; i < 2; i++) ids.add(pedir("POST", "/produtos", admin, Map.of("sku", "C" + unico(), "nome", "Pão", "unidadeMedida", "un", "precoVenda", "100", "taxaIva", "0.16")).texto("id"));
-        bd.execute("INSERT INTO categoria_produto (id, nome, conta_vendas, criado_em) VALUES ('" + ids.get(0) + "', 'Fabrico', '712', now())");
-        bd.execute("UPDATE produto SET categoria = id WHERE id = '" + ids.get(0) + "'");
+        var fabrico = pedir("POST", "/categorias", admin, Map.of("nome", "Fabrico " + unico())).texto("id");
+        assertThat(pedir("PUT", "/categorias/" + fabrico + "/conta-vendas", admin, Map.of("conta", "712")).estado()).isLessThan(300);
+        var produto = Map.<String, Object>of("nome", "Pão", "unidadeMedida", "un", "precoVenda", "100", "taxaIva", "0.16");
+        for (var p : List.of(com(produto, "sku", "C" + unico(), "categoria", fabrico), com(produto, "sku", "C" + unico()))) ids.add(pedir("POST", "/produtos", admin, p).texto("id"));
         var f = emitida(fatura("linhas", List.of(linha("produto", ids.get(0), "quantidade", "1", "precoUnitario", "100"), linha("produto", ids.get(1), "quantidade", "1", "precoUnitario", "30"))));
         var partidas = pedir("GET", "/contabilidade/lancamentos/" + f.texto("lancamento"), admin, null).corpo().get("partidas").valueStream()
             .map(p -> p.get("conta").asString() + " " + p.get("lado").asString() + " " + p.get("valor").asString()).toList();

@@ -21,7 +21,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
-/** Com uma gaveta, um banco e uma carteira móvel. */
+/** Com um caixa aberto, um banco e uma carteira móvel. */
 @Import({GavetaDeTeste.class, ContasBancariasDeTeste.class})
 @TestPropertySource(properties = "teste.contexto=com-dinheiro")
 abstract class CenarioComDinheiro extends CenarioDeFaturacao {
@@ -33,7 +33,7 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
     @BeforeEach
     void ondeEntraODinheiro() {
         gaveta.avariar(false);
-        caixa = gaveta.abrir("1000.00");
+        caixa = abrirCaixa("1000.00");
         banco = contas.criar("Banco " + unico(), Tipo.BANCO, "121");
         carteira = contas.criar("Carteira " + unico(), Tipo.CARTEIRA_MOVEL, "122");
         autor = bd.fetchSingle("SELECT id FROM utilizador WHERE nome_utilizador = 'admin'").get(0, UUID.class);
@@ -43,6 +43,27 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
     @AfterEach
     void tudoIntacto() {
         assertThat(pedir("GET", "/faturas/integridade", admin, null).corpo().get("falhas")).isEmpty();
+    }
+
+    UUID abrirCaixa(String fundo) {
+        var terminal = pedir("POST", "/terminais-pos", admin, Map.of("codigo", "T" + unico(), "nome", "Balcão")).texto("id");
+        var r = pedir("POST", "/caixa/sessoes", admin, Map.of("id", UUID.randomUUID(), "terminal", terminal, "fundoInicial", fundo));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        return UUID.fromString(r.texto("id"));
+    }
+
+    void fecharCaixa(UUID sessao) {
+        assertThat(pedir("POST", "/caixa/sessoes/" + sessao + "/fecho", admin, Map.of("contado", "0")).estado()).isEqualTo(200);
+    }
+
+    /** Sem a abertura nem o fecho. */
+    List<String> movimentosDeCaixa(UUID sessao) {
+        return bd.fetch("SELECT tipo || ' ' || valor || ' ' || descricao || ' ' || documento_tipo FROM movimento_caixa WHERE documento_id IS NOT NULL AND sessao = '" + sessao + "' ORDER BY criado_em, tipo DESC")
+            .getValues(0, String.class);
+    }
+
+    BigDecimal saldoDeCaixa(UUID sessao) {
+        return d(pedir("GET", "/caixa/sessoes/" + sessao, admin, null).texto("esperado"));
     }
 
     <T> T emTransaccao(Supplier<T> accao) {
@@ -144,7 +165,7 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
 
     /** Tudo o que uma operação de Faturação pode escrever. Uma recusa tem de o deixar igual. */
     List<Object> retrato() {
-        var tudo = new ArrayList<Object>(List.of(gravado(), bd.fetchSingle("SELECT count(*), coalesce(sum(valor), 0) FROM gaveta_de_teste_movimento").intoList()));
+        var tudo = new ArrayList<Object>(List.of(gravado(), bd.fetchSingle("SELECT count(*), coalesce(sum(valor), 0) FROM movimento_caixa").intoList()));
         for (var t : List.of("nota_credito", "nota_credito_linha", "nota_credito_liquidacao", "nota_credito_cancelamento", "nota_debito", "nota_debito_linha", "nota_debito_cancelamento", "recebimento",
             "recebimento_anulacao", "registo_auditoria")) tudo.add(t + " " + contar(t));
         return tudo;

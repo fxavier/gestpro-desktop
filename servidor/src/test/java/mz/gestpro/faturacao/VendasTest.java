@@ -65,7 +65,7 @@ class VendasTest extends CenarioComDinheiro {
         assertThat(f.get("linhas").valueStream().map(l -> String.join(" ", campos(l, "descricao", "quantidade", "precoUnitario", "desconto", "subtotal", "iva", "total")) + " " + campos(l, "motivoIsencao")).toList())
             .containsExactly("Queijo 3.0000 33.33 10.00 89.99 14.40 104.39 [null]", "Queijo 1.0000 250.00 0.00 250.00 0.00 250.00 [Isento de IVA nos termos do Código do IVA.]");
         assertThat(lancamento(f.get("lancamento").asString())).containsExactly("VD VENDA Fatura Venda POS " + e.numero(), "121 DEBITO 200.00", "111 DEBITO 154.39", "711 CREDITO 339.99", "44331 CREDITO 14.40");
-        assertThat(gaveta.movimentos(caixa)).containsExactly("VENDA 154.39 Venda VND/2027/000007 Fatura");
+        assertThat(movimentosDeCaixa(caixa)).containsExactly("VENDA 154.39 Venda VND/2027/000007 Fatura");
         try (var pdf = Loader.loadPDF(pedirBytes("/faturas/" + e.fatura() + "/pdf", admin).corpo())) {
             assertThat(new PDFTextStripper().getText(pdf)).contains("Factura-Recibo", e.numero(), "Consumidor Final", "Recebido");
         }
@@ -109,8 +109,8 @@ class VendasTest extends CenarioComDinheiro {
         recusada(NAO_ENCONTRADO, () -> vender(UUID.randomUUID(), UUID.randomUUID(), uma, caixa, certo));
         recusada(NAO_ENCONTRADO, () -> vender(List.of(linha(UUID.randomUUID(), "1", null)), certo));
         recusada(SESSAO_CAIXA_FECHADA, () -> vender(UUID.randomUUID(), null, uma, null, certo));
-        var fechada = gaveta.abrir("0");
-        gaveta.fechar(fechada);
+        var fechada = abrirCaixa("0");
+        fecharCaixa(fechada);
         recusada(SESSAO_CAIXA_FECHADA, () -> vender(UUID.randomUUID(), null, uma, fechada, certo));
         for (var linhas : List.of(List.<Linha>of(), List.of(linha(p, "0", null)), List.of(linha(p, "-1", null)), List.of(linha(p, "1.00001", null)), List.of(linha(p, "1", "-1")), List.of(linha(p, "1", "100.01")),
             List.of(linha(p, "1", "100"))))
@@ -217,7 +217,7 @@ class VendasTest extends CenarioComDinheiro {
         assertThat(lancamentosDe(nota.fatura()).stream().map(this::lancamento).toList()).containsExactly(
             List.of("VD VENDA NotaCredito Nota de crédito " + nota.numero(), "711 DEBITO 1000.00", "411 CREDITO 1160.00", "44331 DEBITO 160.00"),
             List.of("CX PAGAMENTO NotaCredito Devolução da nota de crédito " + nota.numero() + " (anulação de " + e.numero() + ")", "411 DEBITO 1160.00", "111 CREDITO 300.00", "121 CREDITO 860.00"));
-        assertThat(gaveta.movimentos(caixa)).containsExactly("VENDA 300.00 Venda VND/2027/000007 Fatura", "DEVOLUCAO 300.00 Anulação da venda VND/2027/000007 (NC " + nota.numero() + ") NotaCredito");
+        assertThat(movimentosDeCaixa(caixa)).containsExactly("VENDA 300.00 Venda VND/2027/000007 Fatura", "DEVOLUCAO 300.00 Anulação da venda VND/2027/000007 (NC " + nota.numero() + ") NotaCredito");
         recusada(NC_EXCEDE_FATURA, () -> anular(UUID.randomUUID(), e.fatura(), List.of(), caixa));
     }
 
@@ -229,11 +229,11 @@ class VendasTest extends CenarioComDinheiro {
         recusada(PAGAMENTOS_NAO_BATEM_TOTAL, () -> anular(nota, e.fatura(), List.of(), caixa));
         recusada(PEDIDO_INVALIDO, () -> anular(nota, e.fatura(), List.of(), caixa, por(CREDITO, "160.00")));
         recusada(SESSAO_CAIXA_FECHADA, () -> anular(nota, e.fatura(), List.of(), null, por(DINHEIRO, "160.00")));
-        var pobre = gaveta.abrir("159.99");
+        var pobre = abrirCaixa("159.99");
         recusada(SALDO_DE_CAIXA_INSUFICIENTE, () -> anular(nota, e.fatura(), List.of(), pobre, por(DINHEIRO, "160.00")));
         anular(nota, e.fatura(), List.of(), caixa, por(DINHEIRO, "160.00"));
         assertThat(emAberto(e.fatura())).isEqualTo("0.00");
-        assertThat(gaveta.saldo(caixa)).isEqualByComparingTo("1000.00");
+        assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("1000.00");
         recusada(OPERACAO_JA_REGISTADA, () -> anular(nota, e.fatura(), List.of(), caixa));
     }
 

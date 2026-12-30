@@ -118,6 +118,18 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   CLIENTE_OBRIGATORIO: 'Uma venda a crédito precisa de cliente.',
   PRODUTO_INACTIVO: 'O produto está desactivado.',
   VENDA_JA_ANULADA: 'Esta venda já foi anulada.',
+  POSTO_NAO_EMPARELHADO: 'Este computador não está emparelhado com o servidor.',
+  CODIGO_EMPARELHAMENTO_INVALIDO: 'O código de emparelhamento está errado, já foi usado ou passou do prazo.',
+  LIMITE_DE_POSTOS: 'A Licença não permite mais Postos activos.',
+  POSTO_EM_USO: 'Não pode desactivar o Posto onde está a trabalhar.',
+  NOME_DE_POSTO_EM_USO: 'Já existe um Posto com esse nome.',
+  TERMINAL_DE_OUTRO_POSTO: 'Este Terminal POS funciona noutro Posto.',
+  EXIGE_PALAVRA_PASSE: 'Para isto, entre com a palavra-passe.',
+  PIN_ERRADO: 'O PIN está errado.',
+  PIN_BLOQUEADO: 'O PIN está bloqueado. Entre com a palavra-passe para o desbloquear.',
+  PIN_FRACO: 'Escolha um PIN sem algarismos todos iguais nem em sequência.',
+  APROVACAO_NECESSARIA: 'É preciso a aprovação de um supervisor.',
+  PRODUTO_COM_STOCK: 'Este produto ainda tem stock ou está a ser contado.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

@@ -35,7 +35,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(campos(primeiro, "valor", "meio", "sessaoCaixa", "contaBancaria", "observacoes", "anulado", "recebidoEm", "autor")).containsExactly("16.50", "DINHEIRO", caixa.toString(), null, "Sinal", "false", INICIO.toString(), autor.toString());
         assertThat(emAberto(fatura)).isEqualTo("99.50");
         assertThat(lancamento(primeiro.get("lancamento").asString())).containsExactly("CX PAGAMENTO Recebimento Recebimento da factura " + numero, "111 DEBITO 16.50", "411 CREDITO 16.50");
-        assertThat(gaveta.movimentos(caixa)).containsExactly("RECEBIMENTO 16.50 Recebimento da factura " + numero + " Recebimento");
+        assertThat(movimentosDeCaixa(caixa)).containsExactly("RECEBIMENTO 16.50 Recebimento da factura " + numero + " Recebimento");
 
         recusa(PAGAMENTO_EXCEDE_SALDO, () -> receber(fatura, porBanco("99.51", "TRANSFERENCIA", banco)));
         var segundo = recebido(fatura, porBanco("50", "CHEQUE", banco)).corpo();
@@ -62,7 +62,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         var fatura = faturaDe116();
         var r = recebido(fatura, recebimento("116"));
         relogio.agora = INICIO.plusSeconds(240);
-        var outra = gaveta.abrir("115.99");
+        var outra = abrirCaixa("115.99");
         recusa(SALDO_DE_CAIXA_INSUFICIENTE, () -> anular(r.texto("id"), "sessaoCaixa", outra));
         recusa(SESSAO_CAIXA_FECHADA, () -> anular(r.texto("id")));
         recusa(PEDIDO_INVALIDO, () -> anular(r.texto("id"), "sessaoCaixa", caixa, "motivo", "abc"));
@@ -71,8 +71,8 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(emAberto(fatura)).isEqualTo("116.00");
         var numero = pedir("GET", "/faturas/" + fatura, admin, null).texto("numero");
         assertThat(lancamento(lancamentosDe(r.texto("lancamento")).getFirst())).containsExactly("CX PAGAMENTO Lancamento ESTORNO: Recebimento da factura " + numero, "111 CREDITO 116.00", "411 DEBITO 116.00");
-        assertThat(gaveta.saldo(caixa)).isEqualByComparingTo("1000");
-        assertThat(gaveta.movimentos(caixa)).last().isEqualTo("DEVOLUCAO 116.00 Anulação do recebimento de " + numero + " Recebimento");
+        assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("1000");
+        assertThat(movimentosDeCaixa(caixa)).last().isEqualTo("DEVOLUCAO 116.00 Anulação do recebimento de " + numero + " Recebimento");
         assertThat(contar("registo_auditoria WHERE operacao = 'ANULAR' AND entidade_id = '" + r.texto("id") + "'")).isOne();
         recusa(RECEBIMENTO_JA_ANULADO, () -> anular(r.texto("id"), "sessaoCaixa", caixa));
         recusa(NAO_ENCONTRADO, () -> anular(UUID.randomUUID().toString(), "sessaoCaixa", caixa));
@@ -89,7 +89,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         var pedido = recebimento("10", "observacoes", "Sinal");
         var primeiro = recebido(fatura, pedido).corpo();
         assertThat(recebido(fatura, com(pedido, "valor", "10.00")).corpo()).isEqualTo(primeiro);
-        for (var outro : List.<Map<String, Object>>of(com(pedido, "valor", "11"), com(pedido, "observacoes", null), com(pedido, "sessaoCaixa", gaveta.abrir("0")), com(pedido, "recebidoEm", INICIO.plusMillis(1)),
+        for (var outro : List.<Map<String, Object>>of(com(pedido, "valor", "11"), com(pedido, "observacoes", null), com(pedido, "sessaoCaixa", abrirCaixa("0")), com(pedido, "recebidoEm", INICIO.plusMillis(1)),
             com(porBanco("10", "CHEQUE", banco), "id", pedido.get("id"))))
             recusa(OPERACAO_JA_REGISTADA, () -> receber(fatura, outro));
         var outra = faturaDe116();
@@ -110,7 +110,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         recusa(PAGAMENTO_ANTERIOR_A_EMISSAO, () -> receber(fatura, recebimento("1", "recebidoEm", em("2027-01-14T21:59:59Z"))));
         recusa(PEDIDO_INVALIDO, () -> receber(fatura, recebimento("1", "recebidoEm", em("2027-01-15T22:00:00Z")))); // já é amanhã em Maputo
         recusa(SESSAO_CAIXA_FECHADA, () -> receber(fatura, recebimento("1", "sessaoCaixa", null)));
-        gaveta.fechar(caixa);
+        fecharCaixa(caixa);
         recusa(SESSAO_CAIXA_FECHADA, () -> receber(fatura, recebimento("1")));
         recusa(CONTA_BANCARIA_INVALIDA, () -> receber(fatura, porBanco("1", "MPESA", banco)));
         recusa(CONTA_BANCARIA_INVALIDA, () -> receber(fatura, porBanco("1", "CHEQUE", carteira)));
@@ -164,14 +164,14 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(semMeio.codigo()).isEqualTo(DEVOLUCAO_SEM_MEIO);
         assertThat(semMeio.corpo().get("detalhes").get("aDevolver").asString()).isEqualTo("66.00");
         recusa(DEVOLUCAO_SEM_MEIO, () -> liquidar(n, Map.of()));
-        var pobre = gaveta.abrir("65.99");
+        var pobre = abrirCaixa("65.99");
         recusa(SALDO_DE_CAIXA_INSUFICIENTE, () -> liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", pobre)));
         recusa(PEDIDO_INVALIDO, () -> liquidar(n, Map.of("meio", "CARTAO")));
         var liquidada = liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).corpo();
         assertThat(campos(liquidada, "estado")).containsExactly("LIQUIDADA");
         assertThat(liquidada.get("liquidacoes").valueStream().map(l -> String.join(" ", campos(l, "forma", "valor"))).toList()).containsExactly("COMPENSACAO 50.00", "DEVOLUCAO 66.00");
         assertThat(lancamento(lancamentosDe(n).getLast())).containsExactly("CX PAGAMENTO NotaCredito Devolução da nota de crédito " + liquidada.get("numero").asString(), "411 DEBITO 66.00", "111 CREDITO 66.00");
-        assertThat(gaveta.saldo(caixa)).isEqualByComparingTo("1000");
+        assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("1000");
         assertThat(emAberto(fatura)).isEqualTo("0.00");
         recusa(NOTA_JA_TERMINADA, () -> liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)));
         recusa(NOTA_JA_TERMINADA, () -> pedir("POST", "/notas-credito/" + n + "/cancelamento", admin, Map.of("motivo", "Emitida por engano")));
@@ -185,7 +185,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         // Mesmo com um meio indicado, e quatro vezes ao mesmo tempo.
         var respostas = aoMesmoTempo(4, i -> liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)));
         assertThat(respostas.stream().filter(r -> r.estado() == 200)).hasSize(1);
-        assertThat(gaveta.movimentos(caixa)).isEmpty();
+        assertThat(movimentosDeCaixa(caixa)).isEmpty();
         assertThat(lancamentosDe(n)).hasSize(1);
         assertThat(emAberto(fatura)).isEqualTo("116.00");
         recebido(fatura, recebimento("116"));
