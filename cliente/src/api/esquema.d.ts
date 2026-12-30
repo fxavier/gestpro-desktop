@@ -942,7 +942,7 @@ export interface paths {
         get: operations["listarSessoesDeCaixa"];
         put?: never;
         /**
-         * @description Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+         * @description Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe. Com outros dados, ou de outra pessoa, dá OPERACAO_JA_REGISTADA.
          *     Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
          */
         post: operations["abrirCaixa"];
@@ -1000,7 +1000,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA. */
+        /**
+         * @description Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+         *     No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
+         */
         post: operations["reforcarCaixa"];
         delete?: never;
         options?: never;
@@ -1019,7 +1022,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE. */
+        /**
+         * @description Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+         *     No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
+         */
         post: operations["sangrarCaixa"];
         delete?: never;
         options?: never;
