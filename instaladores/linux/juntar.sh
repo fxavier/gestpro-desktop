@@ -15,6 +15,10 @@ docker run --rm -v "$(cd "$saida" && pwd):/saida" "ubuntu:$versao" bash -ec '
   apt-get -qq update
   : >/tmp/vazio
   apt-get -qq -o Dir::State::status=/tmp/vazio install -y --download-only --no-install-recommends /saida/pacotes/*.deb >/dev/null
+  # O Kubuntu e o Lubuntu trazem estes dois, que exigem a versão exacta do gcc-14-base: sobem com ele ou o apt tirava-os.
+  if grep -q "VERSION_ID=\"24.04\"" /etc/os-release; then
+    apt-get -qq -o Dir::State::status=/tmp/vazio install -y --download-only --no-install-recommends libgomp1 libgfortran5 >/dev/null
+  fi
   cp /var/cache/apt/archives/*.deb /saida/pacotes/
   apt-get -qq install -y --no-install-recommends dpkg-dev >/dev/null 2>&1
   cd /saida/pacotes && dpkg-scanpackages -m . 2>/dev/null >Packages

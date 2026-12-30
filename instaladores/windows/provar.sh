@@ -87,7 +87,10 @@ impressao=$(acesso 'Impressão digital')
 node instaladores/provar.mjs primeira "$impressao" "$(acesso 'Código de arranque')" "$estado"
 
 # O servidor arranca primeiro e falha sem a base: tem de voltar sozinho quando ela voltar.
-ps "Stop-Service GestProServidor, GestProBaseDados; Start-Service GestProServidor; Start-Sleep 15; Start-Service GestProBaseDados
+ps "Stop-Service GestProServidor, GestProBaseDados; Start-Service GestProServidor; Start-Sleep 15
+    if ((Get-Service GestProBaseDados).Status -ne 'Stopped') { throw 'A base arrancou com o servidor: a prova não vale.' }
+    if (Get-NetTCPConnection -State Listen -LocalPort 8443 -ErrorAction SilentlyContinue) { throw 'O servidor respondeu sem a base.' }
+    Start-Service GestProBaseDados
     foreach (\$i in 1..90) { if (Get-NetTCPConnection -State Listen -LocalPort 8443 -ErrorAction SilentlyContinue) { exit 0 }; Start-Sleep 1 }
     throw 'O servidor não voltou depois da base.'"
 esperar_estado GestProServidor Running
@@ -96,7 +99,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$programa\\pacote\\inst
 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Depois de reiniciar os dois serviços'
 
+# Como ficou quem instalou a primeira versão deste instalador.
+ps "sc.exe config GestProServidor depend= GestProBaseDados | Out-Null
+    if (-not (Get-Service GestProServidor).ServicesDependedOn) { throw 'A dependência não ficou: a prova não vale.' }"
 correr "$(cygpath -w "$servidor")"
+ps "if ((Get-Service GestProServidor).ServicesDependedOn) { throw 'O servidor continua a depender da base.' }"
 [ "$(acesso 'Impressão digital')" = "$impressao" ]
 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Reinstalado por cima, com os serviços a correr'

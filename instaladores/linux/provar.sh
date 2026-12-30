@@ -76,6 +76,7 @@ servidor() {
   # Um corte de energia com os ficheiros a meio de se copiarem. Repetir chega.
   docker exec -d "$maquina" '/media/GestPro Servidor/instalar.sh'
   for _ in $(seq 400); do em sh -c 'ls /usr/lib/gestpro-servidor/pacote/java/lib' >/dev/null 2>&1 && break; sleep 0.2; done
+  em test -d /usr/lib/gestpro-servidor/pacote/java/lib
   docker kill "$maquina" >/dev/null
   docker start "$maquina" >/dev/null
   arrancado

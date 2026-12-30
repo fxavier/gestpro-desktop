@@ -8,8 +8,8 @@ import java.net.ServerSocket;
 import java.net.Socket;
 import java.net.URI;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.CopyOnWriteArrayList;
 import mz.gestpro.BaseDadosTeste;
 import mz.gestpro.TesteDoServidor;
 import org.junit.jupiter.api.Test;
@@ -79,7 +79,7 @@ class SaudeSemBaseDeDadosTest {
     static final class Retransmissor {
         final int porta;
         private final InetSocketAddress destino;
-        private final List<Socket> ligacoes = new CopyOnWriteArrayList<>();
+        private final List<Socket> ligacoes = new ArrayList<>();
         private ServerSocket escuta;
 
         Retransmissor(InetSocketAddress destino) throws IOException {
@@ -88,9 +88,11 @@ class SaudeSemBaseDeDadosTest {
         }
 
         void cortar() throws IOException {
-            escuta.close();
-            for (var ligacao : ligacoes) ligacao.close();
-            ligacoes.clear();
+            synchronized (ligacoes) {
+                escuta.close();
+                for (var ligacao : ligacoes) ligacao.close();
+                ligacoes.clear();
+            }
         }
 
         void repor() throws IOException {
@@ -107,8 +109,16 @@ class SaudeSemBaseDeDadosTest {
                     while (true) {
                         var entrada = nova.accept();
                         var saida = new Socket(destino.getHostString(), destino.getPort());
-                        ligacoes.add(entrada);
-                        ligacoes.add(saida);
+                        synchronized (ligacoes) {
+                            // Aceite mesmo antes do corte: sem isto sobrevivia-lhe, e a base parecia de pé.
+                            if (nova.isClosed()) {
+                                entrada.close();
+                                saida.close();
+                                return;
+                            }
+                            ligacoes.add(entrada);
+                            ligacoes.add(saida);
+                        }
                         copiar(entrada, saida);
                         copiar(saida, entrada);
                     }

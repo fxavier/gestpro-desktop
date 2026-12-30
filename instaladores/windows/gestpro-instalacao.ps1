@@ -167,6 +167,8 @@ REVOKE ALL ON DATABASE gestpro FROM PUBLIC;
 
         & $Servico instalar -Jar "$Pacote\servidor.jar" -Java "$Pacote\java\bin\java.exe" -Config $Config -WinSW "$Pacote\WinSW.exe"
         # Sem «depend»: se a base falhar à primeira e voltar, o Windows não repetia o servidor. Assim ele tenta sozinho.
+        # Tira-se também a quem já o tinha de uma instalação anterior.
+        Executar sc.exe config $Nome depend= / | Out-Null
         # Os outros Postos ligam-se pela rede local; numa rede pública, não.
         Remove-NetFirewallRule -Name $Nome -ErrorAction SilentlyContinue
         New-NetFirewallRule -Name $Nome -DisplayName 'Servidor GestPro' -Direction Inbound -Protocol TCP -LocalPort $Porto -Profile Domain, Private | Out-Null
