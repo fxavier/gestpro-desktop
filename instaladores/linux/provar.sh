@@ -151,8 +151,9 @@ servidor() {
 
   sh_em "echo 0.0.1 >$BASE/versao.txt"
   em '/media/GestPro Servidor/instalar.sh' >/dev/null
+  # Sem o -q, que fechava o tubo a meio da lista: o pg_restore morria e contava como falha.
   sh_em "set -- $BASE/copias-de-actualizacao/0.0.1-*.dump; [ \$# = 1 ]
-    /usr/lib/gestpro-servidor/pacote/pgsql/bin/pg_restore --list \$1 | grep -q 'TABLE DATA public fatura '"
+    /usr/lib/gestpro-servidor/pacote/pgsql/bin/pg_restore --list \$1 | grep 'TABLE DATA public fatura ' >/dev/null"
   depois
   passo 'Actualização com cópia dos dados'
 
