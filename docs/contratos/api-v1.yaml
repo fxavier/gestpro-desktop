@@ -1639,7 +1639,6 @@ paths:
       description: |
         O pacote de taxas em uso e a tabela do IVA, com as que já acabaram e as que ainda não começaram. Basta a sessão.
       x-classe: CONSULTA
-      x-por-construir: taxas
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1650,7 +1649,6 @@ paths:
         TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS, TAXAS_CONTRA_DOCUMENTOS.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
-      x-por-construir: taxas
       requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }

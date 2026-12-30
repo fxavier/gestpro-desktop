@@ -148,7 +148,7 @@ class FaturasTest extends CenarioDeFaturacao {
         var ids = new ArrayList<String>();
         var fabrico = pedir("POST", "/categorias", admin, Map.of("nome", "Fabrico " + unico())).texto("id");
         assertThat(pedir("PUT", "/categorias/" + fabrico + "/conta-vendas", admin, Map.of("conta", "712")).estado()).isLessThan(300);
-        var produto = Map.<String, Object>of("nome", "Pão", "unidadeMedida", "un", "precoVenda", "100", "taxaIva", "0.16");
+        var produto = Map.<String, Object>of("nome", "Pão", "unidadeMedida", "un", "precoVenda", "100", "categoriaIva", "NORMAL");
         for (var p : List.of(com(produto, "sku", "C" + unico(), "categoria", fabrico), com(produto, "sku", "C" + unico()))) ids.add(pedir("POST", "/produtos", admin, p).texto("id"));
         var f = emitida(fatura("linhas", List.of(linha("produto", ids.get(0), "quantidade", "1", "precoUnitario", "100"), linha("produto", ids.get(1), "quantidade", "1", "precoUnitario", "30"))));
         var partidas = pedir("GET", "/contabilidade/lancamentos/" + f.texto("lancamento"), admin, null).corpo().get("partidas").valueStream()

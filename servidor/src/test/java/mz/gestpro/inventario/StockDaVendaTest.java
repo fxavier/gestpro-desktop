@@ -165,7 +165,7 @@ class StockDaVendaTest extends CenarioDeInventario {
         var servico = criarProduto("controlaStock", false);
         var venda = vender(produto, "10", servico, "1");
         for (var p : List.of(produto, servico))
-            assertThat(pedir("PUT", "/produtos/" + p, admin, com(java.util.Map.of("sku", "N" + unico(), "nome", "Outro", "unidadeMedida", "un", "precoVenda", "1", "taxaIva", "0.16"),
+            assertThat(pedir("PUT", "/produtos/" + p, admin, com(java.util.Map.of("sku", "N" + unico(), "nome", "Outro", "unidadeMedida", "un", "precoVenda", "1", "categoriaIva", "NORMAL"),
                 "controlaStock", p.equals(servico))).estado()).isEqualTo(200);
         repor(venda, produto, "10", servico, "1");
         assertThat(movimentos(produto)).startsWith("SAIDA 10.0000 Venda");

@@ -18,7 +18,7 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Antes de tudo o resto, porque basta um filtro ler o corpo para uma máquina da rede, sem sessão, encher a memória.
- * O limite chega para um ficheiro de licença; só as faturas e as notas, com 200 linhas de texto longo, precisam de mais.
+ * O limite chega para um ficheiro de licença ou de taxas; só as faturas e as notas, com 200 linhas de texto longo, precisam de mais.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)

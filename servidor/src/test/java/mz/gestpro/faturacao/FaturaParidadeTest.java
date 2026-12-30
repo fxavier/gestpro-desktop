@@ -51,8 +51,8 @@ class FaturaParidadeTest extends CenarioDaApi {
         for (var c : cenario.get("clientes").properties()) clientes.put(c.getKey(), cliente(c.getValue()));
         var produtos = new HashMap<String, String>();
         for (var p : cenario.get("produtos").properties()) {
-            var dados = campos(p.getValue(), "nome", "precoVenda", "taxaIva");
-            dados.putAll(Map.of("sku", p.getKey(), "unidadeMedida", "UN"));
+            var dados = campos(p.getValue(), "nome", "precoVenda");
+            dados.putAll(Map.of("sku", p.getKey(), "unidadeMedida", "UN", "categoriaIva", categoriaIva(texto(p.getValue(), "taxaIva"))));
             produtos.put(p.getKey(), criado("/produtos", dados));
         }
 
