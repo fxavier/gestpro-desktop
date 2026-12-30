@@ -1,0 +1,210 @@
+package mz.gestpro.inventario;
+
+import static mz.gestprobd.Tables.MOVIMENTO_STOCK;
+import static mz.gestprobd.Tables.SALDO_STOCK;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Produtos;
+import mz.gestpro.nucleo.Produtos.Produto;
+import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Tudo o que muda um saldo passa por {@link #mover}, que grava também o movimento: o saldo é sempre a soma deles.
+ * Quem chama {@code mover} trancou antes todos os saldos de que precisa.
+ */
+@Service
+class StockNaBase implements Stock {
+    enum Tipo {
+        ENTRADA, SAIDA, TRANSFERENCIA_ENTRADA, TRANSFERENCIA_SAIDA;
+
+        boolean entra() {
+            return this == ENTRADA || this == TRANSFERENCIA_ENTRADA;
+        }
+    }
+
+    /** Os {@code documento_tipo} da base. À mão só se escolhem {@code Manual}, {@code Perda} e {@code StockInicial}. */
+    enum Razao { Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual }
+
+    /** Com escalas fixas, dois movimentos iguais são {@code equals}: é assim que se reconhece um pedido repetido. */
+    record Movimento(Tipo tipo, UUID produto, UUID armazem, BigDecimal quantidade, Razao razao, String motivo, BigDecimal custoUnitario) {
+        Movimento {
+            quantidade = Campos.quantidade(quantidade);
+            if (custoUnitario != null) custoUnitario = custoUnitario.setScale(6);
+        }
+
+        Movimento(Tipo tipo, UUID produto, UUID armazem, BigDecimal quantidade, Razao razao, String motivo) {
+            this(tipo, produto, armazem, quantidade, razao, motivo, null);
+        }
+    }
+
+    private final DSLContext bd;
+    private final Clock clock;
+    private final Produtos produtos;
+    private final ArmazensNaBase armazens;
+
+    StockNaBase(DSLContext bd, Clock clock, Produtos produtos, ArmazensNaBase armazens) {
+        this.bd = bd;
+        this.clock = clock;
+        this.produtos = produtos;
+        this.armazens = armazens;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void trancar(UUID armazem, Set<UUID> produtos) {
+        trancarSaldos(Set.of(armazem), comStock(produtos));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void baixarDaVenda(UUID venda, UUID armazem, List<Linha> linhas, UUID autor) {
+        armazens.exigirActivo(armazem);
+        var comStock = comStock(produtosDe(linhas));
+        trancarSaldos(Set.of(armazem), comStock);
+        for (var l : linhas)
+            if (comStock.contains(l.produto()))
+                mover(venda, venda, new Movimento(Tipo.SAIDA, l.produto(), armazem, l.quantidade(), Razao.Venda, null), autor);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void trancarDaVenda(UUID venda, Set<UUID> produtos) {
+        var movidos = porRepor(venda).keySet();
+        if (!movidos.isEmpty()) trancarSaldos(Set.of(armazemDaVenda(venda)), produtos.stream().filter(movidos::contains).collect(Collectors.toSet()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void reporDaVenda(UUID venda, UUID documento, List<Linha> linhas, String motivo, UUID autor) {
+        trancarDaVenda(venda, produtosDe(linhas));
+        // Só depois de trancar: outra reposição da mesma venda pode ter acabado agora.
+        var porRepor = porRepor(venda);
+        for (var l : linhas) {
+            if (!porRepor.containsKey(l.produto())) continue;
+            if (porRepor.merge(l.produto(), l.quantidade(), BigDecimal::subtract).signum() < 0)
+                throw new IllegalArgumentException("A reposição passa do que a venda baixou");
+            mover(documento, venda, new Movimento(Tipo.ENTRADA, l.produto(), armazemDaVenda(venda), l.quantidade(), Razao.DevolucaoVenda, motivo), autor);
+        }
+    }
+
+    @Override
+    @Transactional
+    public Map<UUID, BigDecimal> disponivel(UUID armazem, Set<UUID> produtos) {
+        var saldos = new HashMap<UUID, BigDecimal>();
+        comStock(produtos).forEach(p -> saldos.put(p, BigDecimal.ZERO));
+        bd.selectFrom(SALDO_STOCK).where(SALDO_STOCK.ARMAZEM.eq(armazem), SALDO_STOCK.PRODUTO.eq(DSL.any(ids(saldos.keySet()))))
+            .forEach(s -> saldos.put(s.getProduto(), s.getSaldo()));
+        return saldos;
+    }
+
+    /**
+     * Uma entrada, saída ou transferência pedida por um Posto. Repetida com os mesmos dados não faz nada; com outros é recusada.
+     * Num armazém desactivado nada entra, mas o que lá ficou pode sair: a Licença pode já não deixar reactivá-lo.
+     */
+    @Transactional
+    public void registar(UUID pedido, UUID autor, Movimento... movimentos) {
+        // Dois pedidos com o mesmo id: o segundo espera aqui e encontra os movimentos do primeiro.
+        bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))", DSL.val("movimento:" + pedido));
+        var feitos = bd.selectFrom(MOVIMENTO_STOCK).where(MOVIMENTO_STOCK.PEDIDO.eq(pedido)).fetchSet(m -> new Movimento(Tipo.valueOf(m.getTipo()), m.getProduto(),
+            m.getArmazem(), m.getQuantidade(), Razao.valueOf(m.getDocumentoTipo()), m.getMotivo(), m.getCustoUnitario()));
+        if (!feitos.isEmpty()) {
+            if (!feitos.equals(Set.of(movimentos))) throw new Recusa(CodigoErro.MOVIMENTO_JA_REGISTADO);
+            return;
+        }
+        var dosArmazens = new HashSet<UUID>();
+        var dosProdutos = new HashSet<UUID>();
+        for (var m : movimentos) {
+            if (m.tipo().entra()) armazens.exigirActivo(m.armazem());
+            else armazens.exigir(m.armazem());
+            dosArmazens.add(m.armazem());
+            dosProdutos.add(m.produto());
+        }
+        exigirQueControlam(dosProdutos);
+        trancarSaldos(dosArmazens, dosProdutos);
+        for (var m : movimentos) mover(pedido, null, m, autor);
+    }
+
+    void exigirQueControlam(Set<UUID> quais) {
+        if (comStock(quais).size() != quais.size()) throw new Recusa(CodigoErro.PRODUTO_SEM_STOCK);
+    }
+
+    /**
+     * Cria a zero as linhas que faltam, porque sem linha não há o que trancar, e tranca as outras sem as reescrever:
+     * {@code DO NOTHING} não trancava. A ordem é a do SQL, igual para toda a gente.
+     */
+    void trancarSaldos(Set<UUID> dosArmazens, Set<UUID> dosProdutos) {
+        var p = DSL.unnest(ids(dosProdutos)).as("p", "id");
+        var a = DSL.unnest(ids(dosArmazens)).as("a", "id");
+        var produto = p.field("id", UUID.class);
+        var armazem = a.field("id", UUID.class);
+        bd.insertInto(SALDO_STOCK, SALDO_STOCK.PRODUTO, SALDO_STOCK.ARMAZEM).select(DSL.select(produto, armazem).from(p).crossJoin(a).orderBy(produto, armazem))
+            .onConflict(SALDO_STOCK.PRODUTO, SALDO_STOCK.ARMAZEM).doUpdate().set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO).where(DSL.falseCondition()).execute();
+    }
+
+    /** Só com o saldo já trancado. Devolve o id do movimento. */
+    UUID mover(UUID pedido, UUID documento, Movimento m, UUID autor) {
+        var doSaldo = SALDO_STOCK.PRODUTO.eq(m.produto()).and(SALDO_STOCK.ARMAZEM.eq(m.armazem()));
+        var mudados = m.tipo().entra()
+            ? bd.update(SALDO_STOCK).set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO.plus(m.quantidade())).where(doSaldo).execute()
+            : bd.update(SALDO_STOCK).set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO.minus(m.quantidade())).where(doSaldo, SALDO_STOCK.SALDO.ge(m.quantidade())).execute();
+        if (mudados == 0) throw semStock(m);
+
+        // Os da mesma transacção ficam pela ordem em que se fizeram, mesmo no mesmo instante.
+        return bd.insertInto(MOVIMENTO_STOCK)
+            .set(MOVIMENTO_STOCK.ID, DSL.field("uuidv7()", UUID.class)).set(MOVIMENTO_STOCK.PEDIDO, pedido)
+            .set(MOVIMENTO_STOCK.PRODUTO, m.produto()).set(MOVIMENTO_STOCK.ARMAZEM, m.armazem())
+            .set(MOVIMENTO_STOCK.TIPO, m.tipo().name()).set(MOVIMENTO_STOCK.QUANTIDADE, m.quantidade())
+            .set(MOVIMENTO_STOCK.DOCUMENTO_TIPO, m.razao().name()).set(MOVIMENTO_STOCK.DOCUMENTO_ID, documento)
+            .set(MOVIMENTO_STOCK.MOTIVO, m.motivo()).set(MOVIMENTO_STOCK.CUSTO_UNITARIO, m.custoUnitario())
+            .set(MOVIMENTO_STOCK.CRIADO_POR, autor).set(MOVIMENTO_STOCK.CRIADO_EM, clock.instant())
+            .returning(MOVIMENTO_STOCK.ID).fetchSingle().getId();
+    }
+
+    BigDecimal saldo(UUID armazem, UUID produto) {
+        return bd.select(SALDO_STOCK.SALDO).from(SALDO_STOCK).where(SALDO_STOCK.ARMAZEM.eq(armazem), SALDO_STOCK.PRODUTO.eq(produto)).fetchSingle(SALDO_STOCK.SALDO);
+    }
+
+    private Recusa semStock(Movimento m) {
+        return new Recusa(CodigoErro.STOCK_INSUFICIENTE, Map.of("produto", m.produto().toString(), "nome", produtos.obter(Set.of(m.produto())).get(m.produto()).nome(),
+            "disponivel", Campos.texto(saldo(m.armazem(), m.produto())), "pedido", Campos.texto(m.quantidade())));
+    }
+
+    private Set<UUID> comStock(Set<UUID> quais) {
+        return produtos.obter(quais).values().stream().filter(Produto::controlaStock).map(Produto::id).collect(Collectors.toSet());
+    }
+
+    private UUID armazemDaVenda(UUID venda) {
+        return bd.selectDistinct(MOVIMENTO_STOCK.ARMAZEM).from(MOVIMENTO_STOCK)
+            .where(MOVIMENTO_STOCK.DOCUMENTO_ID.eq(venda), MOVIMENTO_STOCK.DOCUMENTO_TIPO.eq(Razao.Venda.name())).fetchSingle(MOVIMENTO_STOCK.ARMAZEM);
+    }
+
+    /** Por produto que a venda baixou, o que ainda não voltou. */
+    private Map<UUID, BigDecimal> porRepor(UUID venda) {
+        var quantidade = DSL.sum(DSL.when(MOVIMENTO_STOCK.TIPO.eq(Tipo.SAIDA.name()), MOVIMENTO_STOCK.QUANTIDADE).otherwise(MOVIMENTO_STOCK.QUANTIDADE.neg()));
+        return bd.select(MOVIMENTO_STOCK.PRODUTO, quantidade).from(MOVIMENTO_STOCK)
+            .where(MOVIMENTO_STOCK.DOCUMENTO_ID.eq(venda), MOVIMENTO_STOCK.DOCUMENTO_TIPO.in(Razao.Venda.name(), Razao.DevolucaoVenda.name()))
+            .groupBy(MOVIMENTO_STOCK.PRODUTO).fetchMap(MOVIMENTO_STOCK.PRODUTO, quantidade);
+    }
+
+    private static Set<UUID> produtosDe(List<Linha> linhas) {
+        return linhas.stream().map(Linha::produto).collect(Collectors.toSet());
+    }
+
+    static UUID[] ids(Set<UUID> quais) {
+        return quais.toArray(UUID[]::new);
+    }
+}

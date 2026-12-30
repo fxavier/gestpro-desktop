@@ -575,7 +575,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazens' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -586,7 +585,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoArmazem' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazem' } } } }
@@ -600,7 +598,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoArmazem' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazem' } } } }
@@ -614,7 +611,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -625,7 +621,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -635,7 +630,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: armazem, in: query, schema: { type: string, format: uuid } }
@@ -651,7 +645,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/AlertasDeStock' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -663,7 +656,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       parameters:
         - { name: produto, in: query, schema: { type: string, format: uuid } }
         - { name: armazem, in: query, schema: { type: string, format: uuid } }
@@ -680,7 +672,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EntradaDeStock' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SaldoDeStock' } } } }
@@ -694,7 +685,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaidaDeStock' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SaldoDeStock' } } } }
@@ -708,7 +698,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TransferenciaDeStock' } } } }
       responses:
         '204': { description: Feito }
@@ -719,7 +708,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:contagens:ver
-      x-por-construir: inventario
       parameters:
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
@@ -732,7 +720,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:abrir
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContagem' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
@@ -746,7 +733,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:contagens:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -762,7 +748,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:registar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ItemContado' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ItemDaContagem' } } } }
@@ -778,7 +763,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:justificar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Justificacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ItemDaContagem' } } } }
@@ -794,7 +778,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:reconciliar
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -807,7 +790,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ENCERRAMENTO
       x-permissao: inventario:contagens:concluir
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -820,7 +802,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ENCERRAMENTO
       x-permissao: inventario:contagens:cancelar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
