@@ -5,7 +5,12 @@ pasta=$(dirname "$0")
 printf '%s\n' "$@" >"$pasta/argumentos"
 case "$2" in
 inexistente) exit 1 ;;
-faladora) cat; cat "$0" >&2; exit 1 ;;
+faladora)
+	cat >"$pasta/octetos"
+	cat "$pasta/octetos"
+	cat "$pasta/octetos" >&2
+	exit 1
+	;;
 parada) exec sleep 60 ;;
 morta) kill -9 $$ ;;
 esac

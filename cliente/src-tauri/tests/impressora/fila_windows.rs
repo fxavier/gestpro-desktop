@@ -1,8 +1,11 @@
 //! O spooler verdadeiro do Windows.
 
-use std::fs;
+use std::io::Read;
+use std::net::TcpListener;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::sync::mpsc::channel;
+use std::thread;
+use std::time::Duration;
 
 use gestpro_cliente::impressora::{Entrega, Estado, Falha};
 use serde_json::{Value, json};
@@ -29,51 +32,60 @@ fn uma_fila_que_nao_existe_e_inacessivel() {
     assert_eq!(impressoras.estado(), Ok(Estado::Inacessivel));
 }
 
-fn powershell(comando: &str) {
+fn powershell(comando: &str) -> String {
     let saida = Command::new("powershell")
         .args(["-NoProfile", "-NonInteractive", "-Command"])
         .arg(format!("$ErrorActionPreference = 'Stop'; {comando}"))
         .output()
         .expect("powershell");
-    assert!(
-        saida.status.success(),
-        "{}",
-        String::from_utf8_lossy(&saida.stderr)
-    );
+    let escrito = [saida.stdout, saida.stderr].concat();
+    let escrito = String::from_utf8_lossy(&escrito).into_owned();
+    assert!(saida.status.success(), "{escrito}");
+    escrito
 }
 
-struct FilaDeProva(String);
+struct FilaDeProva;
 
 impl Drop for FilaDeProva {
     fn drop(&mut self) {
         let _ = Command::new("powershell")
             .args(["-NoProfile", "-NonInteractive", "-Command"])
             .arg(format!(
-                "Remove-Printer -Name '{FILA}'; Start-Sleep 1; Remove-PrinterPort -Name '{}'",
-                self.0
+                "Remove-Printer -Name '{FILA}'; Start-Sleep 1; Remove-PrinterPort -Name '{FILA}'"
             ))
             .output();
     }
 }
 
-/// Cria uma fila cuja porta é um ficheiro. Só no CI: não se mexe nas impressoras de ninguém.
+/// Cria uma fila `RAW` que acaba numa porta TCP deste teste, como numa impressora de rede.
+/// Só no CI: não se mexe nas impressoras de ninguém.
 #[test]
 fn uma_fila_verdadeira_recebe_os_mesmos_octetos() {
     if std::env::var_os("GITHUB_ACTIONS").is_none() {
         eprintln!("não correu: só cria a fila de prova no CI");
         return;
     }
-    let pasta = Pasta::nova();
-    let ficheiro = pasta.0.join("saida.prn");
-    let porta = ficheiro.display().to_string();
+    let escuta = TcpListener::bind("127.0.0.1:0").expect("porta livre");
+    let porta = escuta.local_addr().expect("morada").port();
+    let (envia, trabalhos) = channel();
+    thread::spawn(move || {
+        for mut fio in escuta.incoming().flatten() {
+            let mut recebido = Vec::new();
+            let _ = fio.read_to_end(&mut recebido);
+            // O spooler pode ligar só para ver se está alguém.
+            if !recebido.is_empty() {
+                let _ = envia.send(recebido);
+            }
+        }
+    });
     powershell(&format!(
         "Start-Service Spooler; Add-PrinterDriver -Name 'Generic / Text Only'; \
-         Add-PrinterPort -Name '{porta}'; \
-         Add-Printer -Name '{FILA}' -DriverName 'Generic / Text Only' -PortName '{porta}'"
+         Add-PrinterPort -Name '{FILA}' -PrinterHostAddress 127.0.0.1 -PortNumber {porta}; \
+         Add-Printer -Name '{FILA}' -DriverName 'Generic / Text Only' -PortName '{FILA}'"
     ));
-    let _fila = FilaDeProva(porta);
+    let _fila = FilaDeProva;
 
-    let impressoras = com(&pasta, chamada(FILA), ambiente());
+    let impressoras = com(&Pasta::nova(), chamada(FILA), ambiente());
     let filas = impressoras.listar();
     assert!(filas.iter().any(|f| f == FILA), "{filas:?}");
     assert_eq!(impressoras.estado(), Ok(Estado::Desconhecido));
@@ -81,11 +93,15 @@ fn uma_fila_verdadeira_recebe_os_mesmos_octetos() {
         impressoras.imprimir(&base64(&um_megabyte())),
         Ok(Entrega::SemConfirmacao)
     );
-    let prazo = Instant::now() + Duration::from_secs(60);
-    let mut impresso = Vec::new();
-    while impresso.len() < 1_000_000 && Instant::now() < prazo {
-        std::thread::sleep(Duration::from_millis(200));
-        impresso = fs::read(&ficheiro).unwrap_or_default();
-    }
+    let impresso = trabalhos
+        .recv_timeout(Duration::from_secs(60))
+        .unwrap_or_else(|_| {
+            panic!(
+                "nada saiu da fila: {}",
+                powershell(&format!(
+                    "Get-Printer -Name '{FILA}' | Format-List; Get-PrintJob -PrinterName '{FILA}' | Format-List"
+                ))
+            )
+        });
     assert!(impresso == um_megabyte(), "{} octetos", impresso.len());
 }

@@ -230,3 +230,24 @@ fn dois_trabalhos_ao_mesmo_tempo_nao_se_misturam() {
     recebidos.sort();
     assert!(recebidos == [vec![b'A'; 200_000], vec![b'B'; 200_000]]);
 }
+
+/// Muitas impressoras só atendem uma ligação de cada vez.
+#[test]
+fn a_pergunta_pelo_estado_espera_pelo_trabalho_em_curso() {
+    let ocupada = Arc::new(AtomicUsize::new(0));
+    let falsa = Falsa::nova(move |fio| {
+        let outras = ocupada.fetch_add(1, Ordering::SeqCst);
+        fio.estado(if outras == 0 { SEM_AVARIA } else { 0x16 }, SEM_AVARIA);
+        fio.trabalho();
+        thread::sleep(Duration::from_millis(500));
+        ocupada.fetch_sub(1, Ordering::SeqCst);
+        fio.diz(COM_PAPEL);
+    });
+    let impressoras = com(&Pasta::nova(), em(falsa.porta), ambiente());
+    thread::scope(|s| {
+        let trabalho = s.spawn(|| impressoras.imprimir(&base64(TALAO)));
+        assert_eq!(falsa.recebido(), TALAO);
+        assert_eq!(impressoras.estado(), Ok(Estado::Pronta));
+        assert_eq!(trabalho.join().expect("trabalho"), Ok(Entrega::Impressa));
+    });
+}
