@@ -108,6 +108,23 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
 
+## Registo externo de séries
+
+Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda por série (`FAT/2027`) o último número, a data, os dois hashes e se está encerrada. Entram **todas** as séries, também `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`: o número da venda sai no talão, os outros em papéis da casa, e uma regra sem excepções não deixa esquecer a série seguinte. Estas três não têm hash; só se lhes compara o número.
+
+**Ordem: COMMIT, registo, resposta.** Antes do COMMIT não pode ser: um COMMIT que falhasse deixava o registo à frente, igual a uma base que recuou. Daqui saem duas garantias: tudo o que chegou a uma resposta está no registo, e numa Instalação sã o registo nunca está à frente da base.
+
+- `Series.numerar`, com a série trancada, compara **todas** as séries e recusa com `SERIES_POR_CONFIRMAR` se não baterem certo. Se o registo só estiver atrasado, avança-o; se não conseguir, ou houver menos de 200 MB livres, `REGISTO_DE_SERIES_INDISPONIVEL`, sem gastar número.
+- Depois do COMMIT, se o registo não se gravar, a resposta é o mesmo 503 com `emitido` nos detalhes. Repetir o pedido acerta-o e devolve o documento: por isso o ponto único confirma o registo no fim de toda a operação `EMISSAO`, mesmo que não numere.
+- Quem entregar ou imprimir um documento chama antes `Series.exigirNoRegisto`. Quem emitir documentos encadeados chama `Series.selar` com os hashes e implementa `nucleo.HashesDosDocumentos`.
+- O arranque acerta o registo, ou grava em `restauro` o que descobriu. Só o cria a partir da base na primeira execução (sem linha em `registo_externo` nem restauro por decidir).
+
+**Concorrência:** comparar e gravar é um de cada vez, com um monitor do Java que se pede depois da tranca da série e se larga antes de continuar. Lê-se primeiro o ficheiro e só depois a base, com a ligação que o pedido já tem. Lá dentro não se espera por trancas da base nem por outra ligação. O que a própria transacção numerou não vai para o ficheiro antes do COMMIT. `decidirSeries` tranca a tabela `serie_documento` (`EXCLUSIVE`) antes de tudo o resto.
+
+**Decidir** (`decidirSeries`): `CONTINUAR` traz do registo o que a base perdeu, com os números em `serie_lacuna`; `ENCERRAR` fecha as séries abertas e abre outras com quatro caracteres ao acaso no nome (`FAT-7F3K/2027`), para o ano corrente e o seguinte. A lacuna guarda os hashes do último número perdido, porque o documento seguinte se encadeou nele. A verificação de integridade mostra as lacunas em `perdidos`, e não como falhas.
+
+**A ferramenta de restauro** nunca toca em `series/registo.json`. Depois de repor e migrar a base, e antes de arrancar o servidor, chama `nucleo.Reposicoes.registar`, que não precisa do Spring. Limite conhecido: quem repuser uma imagem do disco inteiro, base e registo ao mesmo tempo, não é detectado.
+
 ## Auditoria
 
 `contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, contas bancárias, terminais, armazéns e taxas, e as anulações e cancelamentos. Os documentos fiscais não se repetem lá: já dizem quem os emitiu. Nunca leva palavras-passe, PIN nem códigos.
