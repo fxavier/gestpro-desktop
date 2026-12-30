@@ -397,6 +397,7 @@ paths:
       operationId: alterarProduto
       description: |
         Substitui todos os dados. Os documentos já emitidos não mudam.
+        Deixar de controlar stock dá PRODUTO_COM_STOCK se houver saldo em algum armazém ou se o produto estiver numa contagem aberta.
       x-classe: ESCRITA
       x-permissao: produtos:editar
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
@@ -775,7 +776,7 @@ paths:
       operationId: contarItem
       description: |
         Fixa outra vez o saldo do sistema com o desse momento: vender antes ou depois de contar não estraga a diferença.
-        Recontar apaga a justificação. Um produto que ainda não estava na contagem é acrescentado.
+        Recontar apaga a justificação. Repetir o mesmo `id` devolve o item como está, mesmo que entretanto se tenha vendido. Um produto que ainda não estava na contagem é acrescentado.
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:registar
@@ -1818,6 +1819,7 @@ components:
         - PIN_BLOQUEADO
         - PIN_FRACO
         - APROVACAO_NECESSARIA
+        - PRODUTO_COM_STOCK
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -2250,8 +2252,9 @@ components:
         observacoes: { type: string, maxLength: 2000 }
     ItemContado:
       type: object
-      required: [quantidade]
+      required: [id, quantidade]
       properties:
+        id: { type: string, format: uuid, description: Escolhido por quem conta. Repetir o mesmo não conta outra vez }
         quantidade: { $ref: '#/components/schemas/QuantidadeOuZero' }
     Justificacao:
       type: object

@@ -69,6 +69,7 @@ CREATE TABLE contagem_stock_item (
     estado        text          NOT NULL CHECK (estado IN ('PENDENTE', 'CONTADO', 'JUSTIFICADO', 'AJUSTADO')),
     justificacao  text,
     movimento     uuid          REFERENCES movimento_stock,
+    ultimo_pedido uuid,         -- o da última contagem deste item: repetido, não volta a fixar o saldo
     PRIMARY KEY (contagem, produto),
     CHECK ((estado = 'PENDENTE') = (contada IS NULL)),
     CHECK ((estado = 'AJUSTADO') = (movimento IS NOT NULL)),
