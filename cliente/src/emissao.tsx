@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePedir, useSessao } from './contexto';
 import { decimalDigitado, PEDE_A_VIRGULA, pontoAmbiguo, taxaZero } from './dinheiro';
+import { taxaNoDia } from './iva';
 import { instanteNoDia, diaMais } from './maputo';
 import { codigoDaFalha, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
@@ -12,7 +13,7 @@ export interface Linha {
   quantidade: string;
   precoUnitario: string;
   desconto: string;
-  /** Vazio enquanto não se escolher: vale a primeira taxa em vigor. */
+  /** Vazio enquanto não se escolher: vale, no dia da emissão, a da categoria do produto ou, sem ele, a normal. */
   taxaIva: string;
   motivoIsencao: string;
 }
@@ -50,10 +51,14 @@ const rascunhoNovo = (): Rascunho => ({
 export const diaDoVencimento = (r: Rascunho, emissao: string) =>
   r.vencimento ?? diaMais(emissao, r.cliente?.diasPagamento ?? 0);
 
-export const taxaDaLinha = (linha: Linha, taxas: string[]) => linha.taxaIva || (taxas[0] ?? '');
+type Tabela = Esquemas['Taxas']['iva'];
+
+/** Vazia se nenhuma vigora nesse dia. */
+export const taxaDaLinha = (linha: Linha, tabela: Tabela, emissao: string) =>
+  linha.taxaIva || (taxaNoDia(tabela, linha.produto?.categoriaIva ?? 'NORMAL', diaMais(emissao, 0)) ?? '');
 
 /** O pedido, ou uma recusa com o que a interface já sabe que está mal. */
-export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura'] {
+export function pedidoDe(r: Rascunho, tabela: Tabela): Esquemas['PedidoDeFatura'] {
   const emissao = r.dataEmissao ?? new Date().toISOString();
   const dia = emissao ? diaDoVencimento(r, emissao) : '';
   const vencimento = emissao ? instanteNoDia(dia, emissao) : '';
@@ -64,7 +69,9 @@ export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura
   else if (dia < diaMais(emissao, 0)) faltam.dataVencimento = MENSAGENS_ERRO.VENCIMENTO_ANTERIOR_A_EMISSAO;
   r.linhas.forEach((linha, i) => {
     if (pontoAmbiguo(linha.quantidade)) faltam[`linhas[${i}].quantidade`] = PEDE_A_VIRGULA;
-    if (taxaZero(taxaDaLinha(linha, taxas)) && !linha.motivoIsencao.trim()) {
+    const taxaIva = taxaDaLinha(linha, tabela, emissao);
+    if (!taxaIva && tabela.length) faltam[`linhas[${i}].taxaIva`] = MENSAGENS_ERRO.TAXA_IVA_SEM_VIGENCIA;
+    if (taxaZero(taxaIva) && !linha.motivoIsencao.trim()) {
       faltam[`linhas[${i}].motivoIsencao`] = 'Indique o motivo de isenção ou de não sujeição.';
     }
   });
@@ -76,7 +83,7 @@ export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura
     dataVencimento: vencimento,
     observacoes: r.observacoes.trim() || undefined,
     linhas: r.linhas.map((linha) => {
-      const taxaIva = taxaDaLinha(linha, taxas);
+      const taxaIva = taxaDaLinha(linha, tabela, emissao);
       return {
         produto: linha.produto?.id,
         descricao: linha.descricao.trim(),

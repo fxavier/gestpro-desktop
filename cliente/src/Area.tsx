@@ -24,6 +24,7 @@ import { Modulos } from './Modulos';
 import { NovaFactura } from './NovaFactura';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
+import { Taxas } from './Taxas';
 import { Utilizadores } from './Utilizadores';
 
 /** O que se vê com sessão aberta. */
@@ -56,6 +57,7 @@ function criarRouter() {
       rota('/modulo/$codigo', PaginaDoModulo),
       rota('/modulos', Modulos),
       rota('/licenca', Licenca),
+      rota('/taxas', Taxas),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
       rota('/empresa', Empresa),
@@ -99,6 +101,9 @@ function Moldura() {
             </li>
             <li>
               <Link to="/licenca">Licença</Link>
+            </li>
+            <li>
+              <Link to="/taxas">Taxas</Link>
             </li>
             {pode('admin:ver_utilizadores') && (
               <li>
