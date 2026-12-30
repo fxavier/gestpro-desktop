@@ -104,6 +104,7 @@ class SessoesPosTest extends CenarioDoPos {
         var outro = balcao();
         relogio.agora = INICIO.plusSeconds(60);
         feito(200, fecharCaixa(b, "1000"));
+        assertThat(aberta(b.sessao())).isFalse();
         var fechada = feito(200, pedir("POST", "/pos/sessoes/" + b.sessao() + "/fecho", b.quem(), null));
         assertThat(fechada.texto("fechadaEm")).as("fechou-a o caixa; repetir não muda a hora").isEqualTo(INICIO.plusSeconds(60).toString());
         relogio.agora = INICIO.plusSeconds(90);
@@ -112,6 +113,7 @@ class SessoesPosTest extends CenarioDoPos {
 
         var cancelado = balcao("GESTOR", "0");
         feito(200, pedir("POST", "/caixa/sessoes/" + cancelado.caixa() + "/cancelamento", cancelado.quem(), Map.of("motivo", "Terminal errado")));
+        assertThat(aberta(cancelado.sessao())).isFalse();
         assertThat(feito(200, pedir("POST", "/pos/sessoes/" + cancelado.sessao() + "/fecho", cancelado.quem(), null)).texto("fechadaEm")).isEqualTo(INICIO.plusSeconds(90).toString());
     }
 

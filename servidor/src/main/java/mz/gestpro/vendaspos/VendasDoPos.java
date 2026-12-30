@@ -205,6 +205,7 @@ class VendasDoPos {
 
     Pagina listar(String pesquisa, UUID sessaoCaixa, int pagina) {
         // O talão é a Factura-Recibo: procura-se pelo número dela, pelo da venda ou pelo nome do cliente.
+        // ponytail: traz os ids todos que condizem; com centenas de milhares de vendas, a Faturação que receba também a página.
         var filtro = DSL.and(
             pesquisa == null ? DSL.noCondition() : VENDA.NUMERO.containsIgnoreCase(pesquisa).or(VENDA.FATURA.eq(DSL.any(faturacao.procurar(pesquisa).toArray(UUID[]::new)))),
             sessaoCaixa == null ? DSL.noCondition() : VENDA.SESSAO_POS.in(DSL.select(SESSAO_POS.ID).from(SESSAO_POS).where(SESSAO_POS.SESSAO_CAIXA.eq(sessaoCaixa))));
