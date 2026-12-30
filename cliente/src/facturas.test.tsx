@@ -327,6 +327,19 @@ it.each([
   expect(emissoes(simulador)[1]?.id).toBe(emissoes(simulador)[0]?.id);
 });
 
+it('se o servidor diz que a taxa não vigora, relê as taxas e a tentativa seguinte leva a nova', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  simulador.rotas['POST /faturas'] = () => recusa('TAXA_IVA_SEM_VIGENCIA', 422);
+  simulador.rotas['GET /taxas'] = () => resposta(200, { ...TAXAS, iva: [{ categoria: 'NORMAL', taxa: '0.17', desde: '2008-01-01' }] });
+  await confirmar(utilizador);
+  await screen.findByRole('alert');
+  await confirmar(utilizador);
+  await screen.findByRole('alert');
+  expect(emissoes(simulador).map((e) => e?.linhas[0]?.taxaIva)).toEqual(['0.16', '0.17']);
+});
+
 it('com FATURA_JA_EMITIDA mostra a factura já emitida e só troca o id a pedido', async () => {
   const simulador = servidor();
   simulador.rotas['POST /faturas'] = () => recusa('FATURA_JA_EMITIDA', 409);

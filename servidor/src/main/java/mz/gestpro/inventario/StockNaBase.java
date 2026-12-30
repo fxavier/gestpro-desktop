@@ -16,15 +16,20 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Produtos;
 import mz.gestpro.nucleo.Produtos.Produto;
+import mz.gestprobd.tables.records.MovimentoStockRecord;
 import org.jooq.DSLContext;
+import org.jooq.InsertSetMoreStep;
+import org.jooq.Query;
+import org.jooq.Record2;
+import org.jooq.Select;
 import org.jooq.impl.DSL;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Tudo o que muda um saldo passa por {@link #mover}, que grava também o movimento: o saldo é sempre a soma deles.
- * Quem chama {@code mover} trancou antes todos os saldos de que precisa.
+ * Tudo o que muda um saldo passa por {@link #mover} ou, no stock inicial de um ficheiro, por {@link #importar}, que gravam também
+ * o movimento: o saldo é sempre a soma deles. Quem chama {@code mover} trancou antes todos os saldos de que precisa.
  */
 @Service
 class StockNaBase implements Stock {
@@ -141,7 +146,39 @@ class StockNaBase implements Stock {
         }
         exigirQueControlam(dosProdutos);
         trancarSaldos(dosArmazens, dosProdutos);
+        exigirPrimeiroStockInicial(List.of(movimentos));
         for (var m : movimentos) mover(pedido, null, m, autor);
+    }
+
+    record Lugar(UUID produto, UUID armazem) {}
+
+    /** Onde estes produtos já tiveram stock inicial, de um ficheiro ou à mão. */
+    Set<Lugar> comStockInicial(Set<UUID> dosProdutos) {
+        return bd.selectDistinct(MOVIMENTO_STOCK.PRODUTO, MOVIMENTO_STOCK.ARMAZEM).from(MOVIMENTO_STOCK)
+            .where(MOVIMENTO_STOCK.PRODUTO.eq(DSL.any(ids(dosProdutos))), MOVIMENTO_STOCK.DOCUMENTO_TIPO.eq(Razao.StockInicial.name())).fetchSet(m -> new Lugar(m.value1(), m.value2()));
+    }
+
+    /** Só com os saldos já trancados: antes disso, o de outra pessoa podia estar por confirmar. */
+    private void exigirPrimeiroStockInicial(List<Movimento> movimentos) {
+        var iniciais = movimentos.stream().filter(m -> m.razao() == Razao.StockInicial).toList();
+        if (iniciais.isEmpty()) return;
+        var jaTem = comStockInicial(iniciais.stream().map(Movimento::produto).collect(Collectors.toSet()));
+        if (iniciais.stream().anyMatch(m -> jaTem.contains(new Lugar(m.produto(), m.armazem())))) throw new Recusa(CodigoErro.STOCK_INICIAL_REPETIDO);
+    }
+
+    /** O stock inicial de um ficheiro: só entradas, sem repetir o produto no mesmo armazém. Os saldos trancam-se pela ordem de toda a gente. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void importar(UUID importacao, UUID autor, List<Movimento> entradas) {
+        exigirQueControlam(entradas.stream().map(Movimento::produto).collect(Collectors.toSet()));
+        var pares = DSL.table("unnest({0}, {1})", DSL.val(entradas.stream().map(Movimento::produto).toArray(UUID[]::new)), DSL.val(entradas.stream().map(Movimento::armazem).toArray(UUID[]::new)))
+            .as("e", "produto", "armazem");
+        var produto = DSL.field("e.produto", UUID.class);
+        var armazem = DSL.field("e.armazem", UUID.class);
+        trancarSaldos(DSL.select(produto, armazem).from(pares).orderBy(produto, armazem));
+        exigirPrimeiroStockInicial(entradas);
+        // Aos milhares, de uma vez: linha a linha, as vendas dos mesmos produtos esperavam meio minuto.
+        for (int mudados : bd.batch(entradas.stream().map(this::noSaldo).toList()).execute()) if (mudados != 1) throw new IllegalStateException("Saldo por trancar");
+        bd.batch(entradas.stream().map(m -> movimento(importacao, null, m, autor)).toList()).execute();
     }
 
     /** E ficam a controlar até ao fim da transacção. */
@@ -158,18 +195,28 @@ class StockNaBase implements Stock {
         var a = DSL.unnest(ids(dosArmazens)).as("a", "id");
         var produto = p.field("id", UUID.class);
         var armazem = a.field("id", UUID.class);
-        bd.insertInto(SALDO_STOCK, SALDO_STOCK.PRODUTO, SALDO_STOCK.ARMAZEM).select(DSL.select(produto, armazem).from(p).crossJoin(a).orderBy(produto, armazem))
+        trancarSaldos(DSL.select(produto, armazem).from(p).crossJoin(a).orderBy(produto, armazem));
+    }
+
+    private void trancarSaldos(Select<Record2<UUID, UUID>> produtosEArmazens) {
+        bd.insertInto(SALDO_STOCK, SALDO_STOCK.PRODUTO, SALDO_STOCK.ARMAZEM).select(produtosEArmazens)
             .onConflict(SALDO_STOCK.PRODUTO, SALDO_STOCK.ARMAZEM).doUpdate().set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO).where(DSL.falseCondition()).execute();
     }
 
     /** Só com o saldo já trancado. Devolve o id do movimento. */
     UUID mover(UUID pedido, UUID documento, Movimento m, UUID autor) {
-        var doSaldo = SALDO_STOCK.PRODUTO.eq(m.produto()).and(SALDO_STOCK.ARMAZEM.eq(m.armazem()));
-        var mudados = m.tipo().entra()
-            ? bd.update(SALDO_STOCK).set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO.plus(m.quantidade())).where(doSaldo).execute()
-            : bd.update(SALDO_STOCK).set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO.minus(m.quantidade())).where(doSaldo, SALDO_STOCK.SALDO.ge(m.quantidade())).execute();
-        if (mudados == 0) throw semStock(m);
+        if (noSaldo(m).execute() == 0) throw semStock(m);
+        return movimento(pedido, documento, m, autor).returning(MOVIMENTO_STOCK.ID).fetchSingle().getId();
+    }
 
+    private Query noSaldo(Movimento m) {
+        var doSaldo = SALDO_STOCK.PRODUTO.eq(m.produto()).and(SALDO_STOCK.ARMAZEM.eq(m.armazem()));
+        return m.tipo().entra()
+            ? bd.update(SALDO_STOCK).set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO.plus(m.quantidade())).where(doSaldo)
+            : bd.update(SALDO_STOCK).set(SALDO_STOCK.SALDO, SALDO_STOCK.SALDO.minus(m.quantidade())).where(doSaldo, SALDO_STOCK.SALDO.ge(m.quantidade()));
+    }
+
+    private InsertSetMoreStep<MovimentoStockRecord> movimento(UUID pedido, UUID documento, Movimento m, UUID autor) {
         // Os da mesma transacção ficam pela ordem em que se fizeram, mesmo no mesmo instante.
         return bd.insertInto(MOVIMENTO_STOCK)
             .set(MOVIMENTO_STOCK.ID, DSL.field("uuidv7()", UUID.class)).set(MOVIMENTO_STOCK.PEDIDO, pedido)
@@ -177,8 +224,7 @@ class StockNaBase implements Stock {
             .set(MOVIMENTO_STOCK.TIPO, m.tipo().name()).set(MOVIMENTO_STOCK.QUANTIDADE, m.quantidade())
             .set(MOVIMENTO_STOCK.DOCUMENTO_TIPO, m.razao().name()).set(MOVIMENTO_STOCK.DOCUMENTO_ID, documento)
             .set(MOVIMENTO_STOCK.MOTIVO, m.motivo()).set(MOVIMENTO_STOCK.CUSTO_UNITARIO, m.custoUnitario())
-            .set(MOVIMENTO_STOCK.CRIADO_POR, autor).set(MOVIMENTO_STOCK.CRIADO_EM, clock.instant())
-            .returning(MOVIMENTO_STOCK.ID).fetchSingle().getId();
+            .set(MOVIMENTO_STOCK.CRIADO_POR, autor).set(MOVIMENTO_STOCK.CRIADO_EM, clock.instant());
     }
 
     BigDecimal saldo(UUID armazem, UUID produto) {

@@ -50,7 +50,7 @@ O Código de recuperação tem o mesmo formato, com seis grupos.
 
 ## Chaves públicas da licença
 
-`licenciamento` lê-as do recurso embebido `/licenciamento/chaves-publicas.json` (`{ "<kid>": "<SubjectPublicKeyInfo em base64>" }`) para um bean público `ChavesDeLicenca`. **Nenhuma propriedade, variável de ambiente ou ficheiro externo as altera**: isso deixaria o cliente confiar na sua própria chave. Os testes substituem o bean. Até haver chaves de produção, o recurso é `{}` e nenhuma licença é aceite.
+`licenciamento` lê-as do recurso embebido `/licenciamento/chaves-publicas.json` (`{ "<kid>": "<SubjectPublicKeyInfo em base64>" }`) para um bean público `ChavesDeLicenca`. **Nenhuma propriedade, variável de ambiente ou ficheiro externo as altera**: isso deixaria o cliente confiar na sua própria chave. Os testes substituem o bean. Até haver chaves de produção, o recurso é `{}` e nenhuma licença é aceite. As dos pacotes de taxas são outras, em `/taxas/chaves-publicas.json`, com as mesmas regras.
 
 ## Chaves e certificado da Instalação
 
@@ -86,7 +86,7 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
-1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
+1. numa importação, `importacao:` com o tipo de ficheiro; depois `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
 2. a venda, para anular ou devolver; depois o cliente, e `nucleo:taxas`, partilhada por quem emite e tomada antes de ler as taxas. Só a importação de um pacote a toma exclusiva, e não prende mais nenhuma;
 3. a sessão POS e só depois a sessão de caixa;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;

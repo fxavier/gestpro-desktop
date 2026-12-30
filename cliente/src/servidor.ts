@@ -77,6 +77,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   ARMAZEM_INACTIVO: 'O armazém está desactivado.',
   LIMITE_DE_ARMAZENS: 'A Licença não permite mais armazéns activos.',
   PRODUTO_SEM_STOCK: 'Este produto não controla stock.',
+  STOCK_INICIAL_REPETIDO: 'Este produto já tem stock inicial neste armazém. Para o corrigir, faça uma contagem.',
   STOCK_INSUFICIENTE: 'Não há stock suficiente.',
   MOVIMENTO_JA_REGISTADO: 'Este movimento já foi registado com outros dados.',
   CONTAGEM_EM_ABERTO: 'Já há uma contagem aberta neste armazém.',

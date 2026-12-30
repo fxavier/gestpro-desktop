@@ -17,6 +17,9 @@ public interface Produtos {
     /** Como {@code obter}, para vender: com a taxa do dia de {@code data}, que até ao fim da transacção de quem chama nenhum pacote muda. */
     Map<UUID, Produto> obter(Set<UUID> produtos, Instant data);
 
+    /** Por SKU, tal como está escrito, os que existirem, com os inactivos. */
+    Map<String, Produto> porSku(Set<String> skus);
+
     /**
      * Como {@code obter}, mas até ao fim da transacção de quem chama ninguém os altera. Chama-se antes de trancar saldos e de decidir por
      * {@code controlaStock}; não impede outros de os trancarem também.

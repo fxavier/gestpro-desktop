@@ -188,6 +188,8 @@ function useEstado() {
       if (!montado.current) return null;
       const jaEmitida = falha instanceof Recusa && falha.codigo === 'FATURA_JA_EMITIDA';
       if (jaEmitida || !ficaEmDuvida(falha, repeticao)) resolvida();
+      // Outro Posto importou um pacote com este rascunho aberto.
+      if (falha instanceof Recusa && falha.codigo === 'TAXA_IVA_SEM_VIGENCIA') await consultas.invalidateQueries({ queryKey: ['taxas'] });
       setSituacao({ aEmitir: false, erro: falha, jaEmitida });
       return null;
     } finally {

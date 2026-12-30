@@ -18,7 +18,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | I | inventário, categorias e produto | fase-2/inventario | N1a | fechado (PR #32) |
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
 | F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | fechado (PR #33) |
-| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | em revisão (9c620c8), falta importar produtos |
+| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | fechado, menos importar produtos (depende de D6) |
 | V | POS | fase-2/pos | I C F | em curso (3040294) |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
@@ -66,4 +66,8 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - CI: cada push com PR aberto corre duas vezes. Fica só a execução do PR, ou a da integração depois do merge; as repetidas são canceladas por mim e não contam como prova.
 - D5: fechado, PR #35. Junção com a integração: cliente 199, Rust 64, clippy limpo. CI: Cliente e Servidor verdes em Windows e Ubuntu (52849568550); em macOS, o Cliente ficou verde em e9781c9 (52843785431) e o código que veio depois ainda não correu lá. Por provar com hardware: papel, corte, gaveta.
 - NU: revisão CHANGES NEEDED. Correcções no fio principal: o limite de crédito só muda se vier no pedido; memória com textos partilhados; datas do Excel recusadas; campos a mais no CSV; stock inicial uma só vez por produto e armazém (regra nova, para «repetir não duplica»).
-
+- NU: fechado, revisão APPROVED à terceira. Suite 624/1/1 em 09bd67e: falhou `ContratosTest` pela ordem de um código no contrato; acertada, e os dois testes que o lêem passaram. Cliente 199. Ficam por fazer `importarProdutos` e F-11.
+- D6: 4c96124, 631 testes, 0 falhas, 1 saltado (c8509f3). Em revisão independente. Tranca nova `nucleo:taxas`, antes das sessões: o POS foi avisado.
+- M: ef7e953 verde nos 13 trabalhos: https://github.com/fxavier/gestpro-desktop/actions/runs/52850626280 (tentativa 2; o primeiro «Instalador · macOS Apple Silicon» não teve máquina). À espera de ordem do utilizador para `main`.
+- Integração 68de2ab, execução 52852921010: Cliente e Servidor verdes nos quatro sistemas (D1 e D5 em macOS incluídos). Falharam os instaladores de Windows e Ubuntu porque `provar.mjs` não enviava o segredo do Posto; corrigido em 391e16d e experimentado contra um servidor real. Ao mudar o acesso à API, rever também `instaladores/provar.mjs`.
+- D8: `fase-2/interface-1` (inventário, cadastros, facturação, importação, auditoria), em curso desde e01d598. Postos, PIN, caixa, POS e impressora ficam para `fase-2/interface-2`, depois do POS.

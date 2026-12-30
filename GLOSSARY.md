@@ -68,6 +68,10 @@ _Evitar_: Palavra-passe mestra
 Qualquer impressão de um documento fiscal depois da primeira bem-sucedida, marcada como «2.ª via».
 _Evitar_: Cópia, duplicado
 
+**Categoria de IVA**:
+Normal, reduzida ou isenta: o que um produto é para o IVA. A taxa de cada uma muda com a lei; a categoria do produto não.
+_Evitar_: Taxa do produto
+
 **Pacote de taxas**:
 O conjunto de taxas legais (IVA, IRPS, INSS) com datas de vigência, assinado por nós. O cliente instala-o, mas não o altera.
 _Evitar_: Tabela fiscal, actualização

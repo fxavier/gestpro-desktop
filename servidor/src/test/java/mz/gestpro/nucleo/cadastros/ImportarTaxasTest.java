@@ -70,15 +70,12 @@ class ImportarTaxasTest extends CenarioDaApi {
     }
 
     @Test
-    void comOProgramaVemOPacoteZeroEQualquerSessaoOConsulta() {
+    void qualquerSessaoConsultaOPacote() {
         assertThat(pedir("GET", "/taxas", null, null).codigo()).isEqualTo(SESSAO_INVALIDA);
         var operador = entrarComo("OPERADOR");
         var lidas = pedir("GET", "/taxas", operador, null);
         assertThat(lidas.estado()).isEqualTo(200);
         assertThat(lidas.corpo().propertyNames()).containsExactlyInAnyOrder("numero", "emitidoEm", "iva");
-        if (lidas.corpo().get("numero").asInt() == 0)
-            assertThat(lidas.corpo().get("iva").toString()).isEqualTo("[{\"categoria\":\"ISENTA\",\"taxa\":\"0\",\"desde\":\"2023-01-01\"},"
-                + "{\"categoria\":\"NORMAL\",\"taxa\":\"0.16\",\"desde\":\"2023-01-01\"},{\"categoria\":\"REDUZIDA\",\"taxa\":\"0.05\",\"desde\":\"2023-01-01\"}]");
     }
 
     @Test
