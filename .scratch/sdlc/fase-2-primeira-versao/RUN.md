@@ -64,4 +64,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D1: fechado, PR #36 (5516672). Suite 565/0/1 em 3040294; segunda revisão APPROVED. Depois dela, duas correcções opcionais em `ligacao.rs` (vermelho visto; 33 testes Rust). Por fazer depois do POS: `Gaveta` confirmar o Posto nos recebimentos e devoluções em numerário.
 - D2 (Registo externo de séries): `fase-2/registo-de-series`, em curso desde 5516672, com autorização para a V17 e duas operações no contrato.
 - CI: cada push com PR aberto corre duas vezes. Fica só a execução do PR, ou a da integração depois do merge; as repetidas são canceladas por mim e não contam como prova.
+- D5: fechado, PR #35. Junção com a integração: cliente 199, Rust 64, clippy limpo. CI: Cliente e Servidor verdes em Windows e Ubuntu (52849568550); em macOS, o Cliente ficou verde em e9781c9 (52843785431) e o código que veio depois ainda não correu lá. Por provar com hardware: papel, corte, gaveta.
+- NU: revisão CHANGES NEEDED. Correcções no fio principal: o limite de crédito só muda se vier no pedido; memória com textos partilhados; datas do Excel recusadas; campos a mais no CSV; stock inicial uma só vez por produto e armazém (regra nova, para «repetir não duplica»).
 
