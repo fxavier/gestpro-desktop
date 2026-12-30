@@ -1980,7 +1980,7 @@ export interface components {
             endereco?: string;
             cidade?: string;
             diasPagamento: number;
-            /** @description Só avisa. Ausente: sem limite */
+            /** @description Só avisa. `0` retira-o. Ausente: fica como está, ou sem limite num cliente novo */
             limiteCredito?: string;
         };
         Cliente: {
