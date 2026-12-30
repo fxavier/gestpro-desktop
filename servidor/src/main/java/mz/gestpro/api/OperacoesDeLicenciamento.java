@@ -11,6 +11,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
+import mz.gestpro.contratos.ArmazensActivos;
 import mz.gestpro.contratos.DireitoAosModulos.Situacao;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Modulo;
@@ -53,17 +54,19 @@ class OperacoesDeLicenciamento {
     private final ModulosDaInstalacao modulos;
     private final RelogioDaInstalacao relogio;
     private final IdentidadeDaInstalacao instalacao;
-    private final UtilizadoresActivos activos;
+    private final UtilizadoresActivos utilizadores;
     private final Postos postos;
+    private final ArmazensActivos armazens;
 
     OperacoesDeLicenciamento(LicencaDaInstalacao licenca, ModulosDaInstalacao modulos, RelogioDaInstalacao relogio,
-            IdentidadeDaInstalacao instalacao, UtilizadoresActivos activos, Postos postos) {
+            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, Postos postos, ArmazensActivos armazens) {
         this.licenca = licenca;
         this.modulos = modulos;
         this.relogio = relogio;
         this.instalacao = instalacao;
-        this.activos = activos;
+        this.utilizadores = utilizadores;
         this.postos = postos;
+        this.armazens = armazens;
     }
 
     @GetMapping("/modulos")
@@ -118,7 +121,8 @@ class OperacoesDeLicenciamento {
             return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null);
         var l = i.licenca().get();
         var excedida = i.situacao() != Situacao.LEITURA
-            && (acima(activos.contar(), l.limites().utilizadores()) || acima(postos.contar(), l.limites().postos()));
+            && (acima(utilizadores.contar(), l.limites().utilizadores()) || acima(postos.contar(), l.limites().postos())
+                || acima(armazens.contar(), l.limites().armazens()));
         return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites());
     }
 

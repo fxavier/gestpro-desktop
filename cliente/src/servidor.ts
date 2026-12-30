@@ -129,6 +129,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PIN_BLOQUEADO: 'O PIN está bloqueado. Entre com a palavra-passe para o desbloquear.',
   PIN_FRACO: 'Escolha um PIN sem algarismos todos iguais nem em sequência.',
   APROVACAO_NECESSARIA: 'É preciso a aprovação de um supervisor.',
+  PRODUTO_COM_STOCK: 'Este produto ainda tem stock ou está a ser contado.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

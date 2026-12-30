@@ -397,6 +397,7 @@ paths:
       operationId: alterarProduto
       description: |
         Substitui todos os dados. Os documentos já emitidos não mudam.
+        Deixar de controlar stock dá PRODUTO_COM_STOCK se houver saldo em algum armazém ou se o produto estiver numa contagem aberta.
       x-classe: ESCRITA
       x-permissao: produtos:editar
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
@@ -523,7 +524,6 @@ paths:
         Todas, por nome, incluindo as arquivadas.
       x-classe: CONSULTA
       x-permissao: produtos:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categorias' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -533,7 +533,6 @@ paths:
         Recusado com CATEGORIA_EM_USO se o nome já existir, mesmo arquivada.
       x-classe: ESCRITA
       x-permissao: produtos:criar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaCategoria' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
@@ -546,7 +545,6 @@ paths:
         Não muda a conta de vendas.
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaCategoria' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
@@ -557,7 +555,6 @@ paths:
       operationId: activarCategoria
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -567,7 +564,6 @@ paths:
         Arquiva-a. Os produtos ficam nela.
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -579,7 +575,6 @@ paths:
         Vazia: a família volta à 711. Recusado com CONTA_VENDAS_INVALIDA. As facturas já emitidas não mudam.
       x-classe: ESCRITA
       x-permissao: financas:configurar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContaDeVendas' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
@@ -592,7 +587,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazens' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -603,7 +597,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoArmazem' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazem' } } } }
@@ -617,7 +610,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoArmazem' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Armazem' } } } }
@@ -631,7 +623,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -642,7 +633,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:configurar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -652,7 +642,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: armazem, in: query, schema: { type: string, format: uuid } }
@@ -668,7 +657,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/AlertasDeStock' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -680,7 +668,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:ver
-      x-por-construir: inventario
       parameters:
         - { name: produto, in: query, schema: { type: string, format: uuid } }
         - { name: armazem, in: query, schema: { type: string, format: uuid } }
@@ -697,7 +684,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EntradaDeStock' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SaldoDeStock' } } } }
@@ -711,7 +697,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/SaidaDeStock' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SaldoDeStock' } } } }
@@ -725,7 +710,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/TransferenciaDeStock' } } } }
       responses:
         '204': { description: Feito }
@@ -736,7 +720,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:contagens:ver
-      x-por-construir: inventario
       parameters:
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
@@ -749,7 +732,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:abrir
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContagem' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
@@ -763,7 +745,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: CONSULTA
       x-permissao: inventario:contagens:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -775,11 +756,10 @@ paths:
       operationId: contarItem
       description: |
         Fixa outra vez o saldo do sistema com o desse momento: vender antes ou depois de contar não estraga a diferença.
-        Recontar apaga a justificação. Um produto que ainda não estava na contagem é acrescentado.
+        Recontar apaga a justificação. Repetir o mesmo `id` devolve o item como está, mesmo que entretanto se tenha vendido. Um produto que ainda não estava na contagem é acrescentado.
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:registar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ItemContado' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ItemDaContagem' } } } }
@@ -795,7 +775,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:justificar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Justificacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ItemDaContagem' } } } }
@@ -811,7 +790,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:contagens:reconciliar
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -824,7 +802,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ENCERRAMENTO
       x-permissao: inventario:contagens:concluir
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -837,7 +814,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ENCERRAMENTO
       x-permissao: inventario:contagens:cancelar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Contagem' } } } }
@@ -851,7 +827,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminaisPos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -862,7 +837,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
@@ -874,7 +848,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
@@ -886,7 +859,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -897,7 +869,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -910,7 +881,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       parameters:
         - { name: terminal, in: query, schema: { type: string, format: uuid } }
         - { name: estado, in: query, schema: { type: string, enum: [ABERTA, FECHADA, CANCELADA] } }
@@ -921,13 +891,12 @@ paths:
     post:
       operationId: abrirCaixa
       description: |
-        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe. Com outros dados, ou de outra pessoa, dá OPERACAO_JA_REGISTADA.
         Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: caixa:abertura
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AberturaDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -942,7 +911,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -954,7 +922,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       parameters:
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
@@ -966,11 +933,11 @@ paths:
       operationId: reforcarCaixa
       description: |
         Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+        No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: caixa:reforco
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -981,11 +948,11 @@ paths:
       operationId: sangrarCaixa
       description: |
         Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+        No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: caixa:sangria
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -1002,7 +969,6 @@ paths:
       x-aprovavel: true
       x-classe: ENCERRAMENTO
       x-permissao: caixa:fecho
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FechoDeCaixa' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -1018,7 +984,6 @@ paths:
       x-aprovavel: true
       x-classe: ENCERRAMENTO
       x-permissao: caixa:cancelar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -1810,6 +1775,7 @@ components:
         - PIN_BLOQUEADO
         - PIN_FRACO
         - APROVACAO_NECESSARIA
+        - PRODUTO_COM_STOCK
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -1868,7 +1834,7 @@ components:
       properties:
         situacao: { type: string, enum: [VALIDA, TOLERANCIA, LEITURA] }
         relogioRecuado: { type: boolean }
-        excedida: { type: boolean, description: Há mais utilizadores activos do que a Licença permite }
+        excedida: { type: boolean, description: Há mais utilizadores activos, Postos ou armazéns do que a Licença permite }
         motivo:
           description: Porque não há licença verificável. Ausente se ela existe, mesmo expirada.
           type: string
@@ -2242,8 +2208,9 @@ components:
         observacoes: { type: string, maxLength: 2000 }
     ItemContado:
       type: object
-      required: [quantidade]
+      required: [id, quantidade]
       properties:
+        id: { type: string, format: uuid, description: Escolhido por quem conta. Repetir o mesmo não conta outra vez }
         quantidade: { $ref: '#/components/schemas/QuantidadeOuZero' }
     Justificacao:
       type: object
@@ -2312,13 +2279,15 @@ components:
         nome: { type: string, minLength: 1, maxLength: 100 }
     TerminalPos:
       type: object
-      required: [id, codigo, nome, activo]
+      required: [id, codigo, nome, activo, destePosto]
       properties:
         id: { type: string, format: uuid }
         codigo: { type: string }
         nome: { type: string }
         activo: { type: boolean }
         caixaAberto: { type: string, format: uuid, description: Sessão de caixa aberta }
+        posto: { type: string, format: uuid, description: Posto em que funciona. Ausente se ainda não tem nenhum }
+        destePosto: { type: boolean, description: Funciona no Posto de onde vem o pedido }
     TerminaisPos:
       type: object
       required: [itens]
@@ -2843,7 +2812,6 @@ components:
         ultimoUsoEm: { type: string, format: date-time }
         activo: { type: boolean }
         esteProprio: { type: boolean, description: É o Posto de onde vem o pedido }
-        terminal: { type: string, format: uuid, description: Terminal POS ligado a este Posto }
     Postos:
       type: object
       required: [itens]

@@ -109,7 +109,8 @@ public enum CodigoErro {
     PIN_ERRADO(401, "O PIN está errado."),
     PIN_BLOQUEADO(403, "O PIN está bloqueado. Entre com a palavra-passe para o desbloquear."),
     PIN_FRACO(422, "Escolha um PIN sem algarismos todos iguais nem em sequência."),
-    APROVACAO_NECESSARIA(403, "É preciso a aprovação de um supervisor.");
+    APROVACAO_NECESSARIA(403, "É preciso a aprovação de um supervisor."),
+    PRODUTO_COM_STOCK(409, "Este produto ainda tem stock ou está a ser contado.");
 
     private final int estadoHttp;
     private final String mensagem;

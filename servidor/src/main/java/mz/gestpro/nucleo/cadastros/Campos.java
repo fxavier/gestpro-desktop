@@ -14,6 +14,7 @@ final class Campos {
     static final String ATE_20 = CARACTER + "{0,20}";
     static final String ATE_100 = CARACTER + "{0,100}";
     static final String ATE_200 = CARACTER + "{0,200}";
+    static final String ATE_500 = CARACTER + "{0,500}";
     static final String DE_1_A_20 = CARACTER + "{1,20}";
     static final String DE_1_A_50 = CARACTER + "{1,50}";
     static final String DE_1_A_100 = CARACTER + "{1,100}";

@@ -11,6 +11,8 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
 | `TitularDaInstalacao` | licenciamento | núcleo |
+| `EstadoDeModulo` | licenciamento | quem é chamado por outro módulo e não pela API: o Caixa, na `Gaveta` |
+| `nucleo.StockDeProdutos` | inventário | núcleo, antes de um produto deixar de controlar stock |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
 Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
@@ -19,7 +21,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -81,14 +83,14 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
-1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
+1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
 2. a venda, para anular ou devolver;
 3. a sessão POS e só depois a sessão de caixa;
-4. os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
+4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
 5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
 6. os diários: `VD`, `CX`, `BN`.
 
-O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
+A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 
 **Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, série, diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
 

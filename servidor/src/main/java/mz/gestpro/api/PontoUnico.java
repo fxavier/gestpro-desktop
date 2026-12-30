@@ -100,13 +100,7 @@ class PontoUnico implements HandlerInterceptor {
         var classe = operacao.classe();
         // Sempre, mesmo no Núcleo: é aqui que o servidor vai vendo as horas.
         if (direito.actual().situacao() == Situacao.LEITURA && !classe.passaEmLeitura()) throw new Recusa(CodigoErro.INSTALACAO_EM_LEITURA);
-        if (operacao.modulo() != Modulo.NUCLEO)
-            switch (modulos.estados().get(operacao.modulo())) {
-                case ACTIVO -> {}
-                case DESLIGADO -> throw new Recusa(CodigoErro.MODULO_DESLIGADO);
-                case INDISPONIVEL -> throw new Recusa(CodigoErro.MODULO_INDISPONIVEL);
-                case LEITURA -> { if (!classe.passaEmLeitura()) throw new Recusa(CodigoErro.MODULO_EM_LEITURA); }
-            }
+        if (operacao.modulo() != Modulo.NUCLEO) modulos.exigir(operacao.modulo(), !classe.passaEmLeitura());
         if (classe == Classe.EMISSAO) relogio.exigirCertoParaEmitir();
     }
 

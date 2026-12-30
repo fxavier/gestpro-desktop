@@ -43,6 +43,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Vender no caixa de outra pessoa | `SESSAO_CAIXA_DE_OUTRO_UTILIZADOR` | O caixa é do terminal: cada operador vende nele com a sua sessão POS |
 | Fechar o caixa sem Licença válida | Recusado | Passa |
 | Sangria acima do saldo esperado | Aceita | `SALDO_DE_CAIXA_INSUFICIENTE` |
+| Sangria e reforço no caixa de outra pessoa | Aceites | Só com `caixa:fechar_de_outro` |
 | Terminais POS | Nenhum serviço os cria | Criam-se e desactivam-se |
 | Quantidades de stock | 2 casas no saldo, sem limite no pedido: divergem | 4 casas em todo o lado; a mais dá `PEDIDO_INVALIDO` |
 | Vender durante uma contagem | O ajuste repõe o que se vendeu entre abrir e contar | Ao contar, fixa-se o saldo desse momento |
@@ -71,3 +72,11 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Cliente, produto e fornecedor | Sem auditoria | Com auditoria |
 | Importação de cadastros e stock | Não há | Há |
 | Anular 0,335 a 10,00 | Nota de 0,34 com um desconto de 0,05 inventado | Nota de 0,335, sem desconto |
+| Saída manual de stock | Motivo opcional | Motivo obrigatório |
+| Contagem cega | Só o ecrã esconde o saldo | O servidor não o manda |
+| Motivo de cancelar uma contagem | Junto às observações | Campo próprio |
+| Contar ou reconciliar uma contagem já fechada | `TRANSICAO_INVALIDA` | `CONTAGEM_NAO_ABERTA` |
+| Quem reconciliou | Só se houve aprovação | Sempre |
+| Armazém inactivo | Aceita movimentos | Recusa entradas, transferências para lá e vendas. Deixa sair, e deixa contar: um excedente contado entra |
+| Transferência | Sem tipo de documento | `Manual` |
+| Deixar de controlar stock | Não existe | `PRODUTO_COM_STOCK` com saldo ou numa contagem aberta |
