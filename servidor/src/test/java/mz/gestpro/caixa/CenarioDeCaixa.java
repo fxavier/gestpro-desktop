@@ -25,6 +25,10 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Import(CenarioDeCaixa.GanchoDeTeste.class)
 @TestPropertySource(properties = "teste.contexto=caixa") // cria outras séries: não partilha a base com quem conta as das faturas
 abstract class CenarioDeCaixa extends CenarioDaApi {
+    /** Por baixo do serviço, para provar o gatilho. */
+    static final String MOVIMENTO_DIRECTO = "INSERT INTO movimento_caixa (id, sessao, tipo, valor, descricao, criado_por, criado_em) "
+        + "VALUES (gen_random_uuid(), '%s', 'VENDA', 1, 'x', gen_random_uuid(), now())";
+
     /** O que muda numa operação. Uma recusa tem de o deixar igual. */
     record Gravado(int terminais, int sessoes, int movimentos, int auditoria, int lancamentos, List<Integer> ultimos) {}
 
@@ -83,11 +87,15 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
     }
 
     R sangrar(String caixa, Map<String, Object> pedido) {
-        return pedir("POST", "/caixa/sessoes/" + caixa + "/sangrias", admin, pedido);
+        return mover(admin, caixa, "/sangrias", pedido);
     }
 
     R reforcar(String caixa, Map<String, Object> pedido) {
-        return pedir("POST", "/caixa/sessoes/" + caixa + "/reforcos", admin, pedido);
+        return mover(admin, caixa, "/reforcos", pedido);
+    }
+
+    R mover(String quem, String caixa, String rota, Map<String, Object> pedido) {
+        return pedir("POST", "/caixa/sessoes/" + caixa + rota, quem, pedido);
     }
 
     R fechar(String quem, String caixa, String contado) {

@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.DireitoAosModulos;
+import mz.gestpro.contratos.EstadoDeModulo;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UsoDoModulo;
@@ -22,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** Os módulos desta Instalação e a preferência do administrador por cada um. O estado calcula-se a cada chamada. */
 @Service
-public class ModulosDaInstalacao {
+public class ModulosDaInstalacao implements EstadoDeModulo {
     /** @param licenciado está no direito actual, mesmo que falte uma dependência ou esteja desligado */
     public record ModuloDaInstalacao(Modulo codigo, EstadoDoModulo estado, boolean licenciado) {}
 
@@ -40,6 +41,21 @@ public class ModulosDaInstalacao {
 
     public Map<Modulo, EstadoDoModulo> estados() {
         return estados(direito.actual().modulos());
+    }
+
+    @Override
+    public void exigirActivo(Modulo modulo) {
+        exigir(modulo, true);
+    }
+
+    /** Em Leitura só passa o que não inicia nada; desligado ou indisponível não passa nada. */
+    public void exigir(Modulo modulo, boolean paraGravar) {
+        switch (estados().get(modulo)) {
+            case ACTIVO -> {}
+            case DESLIGADO -> throw new Recusa(CodigoErro.MODULO_DESLIGADO);
+            case INDISPONIVEL -> throw new Recusa(CodigoErro.MODULO_INDISPONIVEL);
+            case LEITURA -> { if (paraGravar) throw new Recusa(CodigoErro.MODULO_EM_LEITURA); }
+        }
     }
 
     /** Os 15, pela ordem do catálogo. */

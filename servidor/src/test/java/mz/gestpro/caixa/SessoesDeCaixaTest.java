@@ -189,6 +189,45 @@ class SessoesDeCaixaTest extends CenarioDeCaixa {
     }
 
     @Test
+    void soOResponsavelOuQuemTemPermissaoMexeNoDinheiroAMao() {
+        var operador = entrarComo("OPERADOR");
+        var c = aberto(operador, "100");
+        for (var rota : List.of("/sangrias", "/reforcos")) {
+            for (var quem : List.of(entrarComo("OPERADOR"), entrarComo("FINANCEIRO"))) assertThat(mover(quem, c, rota, movimento("1")).codigo()).as(rota).isEqualTo(SESSAO_CAIXA_DE_OUTRO);
+            assertThat(movimentos(c)).hasSize(rota.equals("/sangrias") ? 1 : 3);
+            feito(201, mover(operador, c, rota, movimento("1")));
+            feito(201, mover(entrarComo("GESTOR"), c, rota, movimento("1")));
+        }
+        // Uma venda não: cada operador vende no caixa do terminal com a sua sessão POS.
+        naGaveta(c, VENDA, "1");
+    }
+
+    @Test
+    void repetirOMovimentoDeOutraPessoaRecusa() {
+        var gestor = entrarComo("GESTOR");
+        var c = aberto(admin, "100");
+        for (var rota : List.of("/sangrias", "/reforcos")) {
+            var pedido = movimento("5");
+            feito(201, mover(admin, c, rota, pedido));
+            assertThat(mover(gestor, c, rota, pedido).codigo()).as(rota).isEqualTo(OPERACAO_JA_REGISTADA);
+        }
+        assertThat(movimentos(c)).hasSize(3);
+    }
+
+    @Test
+    void aBaseNaoDeixaAcrescentarMovimentosAUmCaixaTerminado() {
+        var fechado = aberto(admin, "10");
+        var cancelado = aberto(admin, "10");
+        feito(200, fechar(admin, fechado, "10"));
+        feito(200, cancelar(admin, cancelado));
+        for (var c : List.of(fechado, cancelado)) {
+            var antes = movimentos(c);
+            assertThatThrownBy(() -> bd.execute(MOVIMENTO_DIRECTO.formatted(c))).hasMessageContaining("não aceita movimentos");
+            assertThat(movimentos(c)).isEqualTo(antes);
+        }
+    }
+
+    @Test
     void cancelaSeSoSemMovimentosEComMotivo() {
         var operador = entrarComo("OPERADOR");
         assertThat(cancelar(operador, aberto(operador, "1")).codigo()).isEqualTo(SEM_PERMISSAO);

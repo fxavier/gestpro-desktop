@@ -103,7 +103,7 @@ class CaixaConcorrenciaTest extends CenarioDeCaixa {
     /** Ao contrário: o fecho está feito mas sem COMMIT, e quem ia mexer no caixa espera e é recusado. */
     @Test
     void oMovimentoEsperaPeloFechoQueEstaAMeio() throws Exception {
-        for (var saida : List.of(true, false)) {
+        for (var como : List.of("/sangrias", "/reforcos", "sql")) {
             var c = aberto(admin, "10");
             var fechado = new CountDownLatch(1);
             var acabar = new CountDownLatch(1);
@@ -114,11 +114,11 @@ class CaixaConcorrenciaTest extends CenarioDeCaixa {
                 esperar(acabar);
             }));
             esperar(fechado);
-            var movimento = CompletableFuture.supplyAsync(() -> saida ? sangrar(c, movimento("1")) : reforcar(c, movimento("1")));
+            var movimento = CompletableFuture.supplyAsync(() -> como.equals("sql") ? directo(c) : mover(admin, c, como, movimento("1")).codigo());
             var esperou = esperaPorTranca(movimento);
             acabar.countDown();
             fecho.get(20, TimeUnit.SECONDS);
-            assertThat(movimento.get(20, TimeUnit.SECONDS).codigo()).isEqualTo(SESSAO_CAIXA_FECHADA);
+            assertThat(movimento.get(20, TimeUnit.SECONDS)).as(como).isEqualTo(SESSAO_CAIXA_FECHADA);
             assertThat(movimentos(c)).containsExactlyInAnyOrder("ABERTURA 10.00", "FECHAMENTO 10.00");
             assertThat(esperou).isTrue();
         }
@@ -151,6 +151,16 @@ class CaixaConcorrenciaTest extends CenarioDeCaixa {
 
     private static long passaram(List<R> r, int resto) {
         return Stream.iterate(resto, i -> i < 13, i -> i + 2).filter(i -> i != 6 && r.get(i).estado() == 201).count();
+    }
+
+    private CodigoErro directo(String caixa) {
+        try {
+            bd.execute(MOVIMENTO_DIRECTO.formatted(caixa));
+            return null;
+        } catch (RuntimeException e) {
+            assertThat(e).hasMessageContaining("não aceita movimentos");
+            return SESSAO_CAIXA_FECHADA;
+        }
     }
 
     private static List<CodigoErro> codigos(List<R> respostas) {

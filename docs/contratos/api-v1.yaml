@@ -915,7 +915,7 @@ paths:
     post:
       operationId: abrirCaixa
       description: |
-        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe. Com outros dados, ou de outra pessoa, dá OPERACAO_JA_REGISTADA.
         Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
       x-modulo: CAIXA
       x-por-pin: true
@@ -957,6 +957,7 @@ paths:
       operationId: reforcarCaixa
       description: |
         Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+        No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
@@ -971,6 +972,7 @@ paths:
       operationId: sangrarCaixa
       description: |
         Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+        No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA

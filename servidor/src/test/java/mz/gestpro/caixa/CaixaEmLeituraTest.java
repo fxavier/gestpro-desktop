@@ -2,12 +2,15 @@ package mz.gestpro.caixa;
 
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Gaveta;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
@@ -78,6 +81,7 @@ class CaixaEmLeituraTest extends CenarioDeCaixa {
             assertThat(abrir(admin, abertura(t, "1")).codigo()).isEqualTo(MODULO_DESLIGADO);
             assertThat(reforcar(c, movimento("1")).codigo()).isEqualTo(MODULO_DESLIGADO);
             assertThat(fechar(admin, c, "10").codigo()).isEqualTo(MODULO_DESLIGADO);
+            aGavetaRecusa(c, MODULO_DESLIGADO);
         } finally {
             for (var m : List.of("CAIXA", "VENDAS_POS")) feito(204, pedir("PUT", "/modulos/" + m + "/ligacao", admin, null));
         }
@@ -91,10 +95,35 @@ class CaixaEmLeituraTest extends CenarioDeCaixa {
         feito(200, fechar(admin, c, "10"));
     }
 
+    /** Desligado e depois sem direito, já não há como o ligar: fica em Leitura, e o que estava aberto fecha-se. */
+    @Test
+    void desligadoECaducadoNaoSeLigaMasFechaSe() {
+        var c = aberto(admin, "10");
+        for (var m : List.of("VENDAS_POS", "CAIXA")) feito(204, pedir("DELETE", "/modulos/" + m + "/ligacao", admin, null));
+        try {
+            relogio.agora = INICIO.plus(Duration.ofDays(300));
+            admin = entrar("admin");
+            assertThat(pedir("PUT", "/modulos/CAIXA/ligacao", admin, null).codigo()).isEqualTo(INSTALACAO_EM_LEITURA);
+            feito(200, fechar(admin, c, "10"));
+        } finally {
+            relogio.agora = INICIO;
+            admin = entrar("admin");
+            licencaCompleta();
+            for (var m : List.of("CAIXA", "VENDAS_POS")) feito(204, pedir("PUT", "/modulos/" + m + "/ligacao", admin, null));
+        }
+    }
+
+    /** O dinheiro que vem de outro módulo não passa pelo ponto único do Caixa. */
+    private void aGavetaRecusa(String caixa, CodigoErro codigo) {
+        for (var tipo : List.of(Gaveta.Movimento.RECEBIMENTO, Gaveta.Movimento.DEVOLUCAO))
+            assertThatThrownBy(() -> naGaveta(caixa, tipo, "1")).as("%s", tipo).isInstanceOf(Recusa.class).hasMessage(codigo.name());
+    }
+
     private void soSeEncerra(String terminal, String porFechar, String porCancelar, CodigoErro recusa) {
         assertThat(abrir(admin, abertura(terminal, "1")).codigo()).isEqualTo(recusa);
         assertThat(sangrar(porFechar, movimento("1")).codigo()).isEqualTo(recusa);
         assertThat(reforcar(porFechar, movimento("1")).codigo()).isEqualTo(recusa);
+        aGavetaRecusa(porFechar, MODULO_EM_LEITURA);
         assertThat(contas(feito(200, fechar(admin, porFechar, "9")))).containsExactly("0.00", "0.00", "10.00", "9.00", "-1.00");
         feito(200, cancelar(admin, porCancelar));
         assertThat(gancho.chamadas).containsExactly(UUID.fromString(porFechar), UUID.fromString(porCancelar));

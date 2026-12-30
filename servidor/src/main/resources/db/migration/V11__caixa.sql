@@ -64,6 +64,16 @@ CREATE TABLE movimento_caixa (
 CREATE INDEX movimento_caixa_sessao ON movimento_caixa (sessao, criado_em);
 CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON movimento_caixa EXECUTE FUNCTION recusar_alteracao();
 
+-- Nem por baixo do serviço cai dinheiro num caixa terminado. A tranca faz esperar por um fecho que esteja a meio.
+CREATE FUNCTION exigir_caixa_aberto() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    PERFORM FROM sessao_caixa WHERE id = NEW.sessao AND estado = 'ABERTA' FOR SHARE;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Um caixa terminado não aceita movimentos';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER so_com_caixa_aberto BEFORE INSERT ON movimento_caixa FOR EACH ROW EXECUTE FUNCTION exigir_caixa_aberto();
+
 -- O gespro não gere terminais, por isso não tem esta permissão.
 INSERT INTO permissao (codigo, descricao) VALUES ('caixa:configurar', 'Criar e alterar Terminais POS');
 INSERT INTO papel_permissao (papel, permissao) VALUES ('ADMIN', 'caixa:configurar'), ('GESTOR', 'caixa:configurar');

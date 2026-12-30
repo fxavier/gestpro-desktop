@@ -17,6 +17,7 @@ import java.util.Optional;
 import java.util.UUID;
 import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.EstadoDeModulo;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UsoDoModulo;
@@ -74,14 +75,17 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     private final Series series;
     private final Auditoria auditoria;
     private final ObjectProvider<AoTerminarCaixa> aoTerminar;
+    private final EstadoDeModulo estado;
 
-    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar) {
+    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar,
+            EstadoDeModulo estado) {
         this.bd = bd;
         this.clock = clock;
         this.terminais = terminais;
         this.series = series;
         this.auditoria = auditoria;
         this.aoTerminar = aoTerminar;
+        this.estado = estado;
     }
 
     @Override
@@ -120,18 +124,20 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     }
 
     /** Uma sangria ou um reforço. Repetir o pedido devolve o caixa como está, mesmo que entretanto tenha fechado. */
-    Sessao mover(UUID id, UUID sessao, Manual tipo, BigDecimal valor, String motivo, UUID autor) {
+    Sessao mover(UUID id, UUID sessao, Manual tipo, BigDecimal valor, String motivo, UtilizadorAutenticado autor) {
         var descricao = tipo.nome + ": " + motivo;
         esperarPeloMesmoPedido("movimento-caixa:" + id);
         var existente = bd.selectFrom(MOVIMENTO_CAIXA).where(MOVIMENTO_CAIXA.ID.eq(id)).fetchOne();
         if (existente != null) {
+            if (!existente.getCriadoPor().equals(autor.id())) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
             if (!existente.getSessao().equals(sessao) || !existente.getTipo().equals(tipo.name()) || existente.getValor().compareTo(valor) != 0
                 || !existente.getDescricao().equals(descricao)) throw new Recusa(CodigoErro.MOVIMENTO_JA_REGISTADO);
             return consultar(sessao);
         }
+        exigirResponsavel(consultar(sessao).dados(), autor);
         if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, valor);
         else exigirAberta(sessao);
-        acrescentar(id, sessao, tipo.name(), valor, descricao, null, null, autor);
+        acrescentar(id, sessao, tipo.name(), valor, descricao, null, null, autor.id());
         return consultar(sessao);
     }
 
@@ -143,8 +149,9 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         s.dados().setTotalSaidas(s.saidas());
         s.dados().setDiferenca(contado.subtract(s.esperado()));
         s.dados().setObservacoes(observacoes);
-        terminar(s.dados(), autor.id());
+        // Antes de mudar o estado: a base não aceita movimentos num caixa terminado.
         acrescentar(UUID.randomUUID(), id, FECHAMENTO, contado, "Fecho de caixa — fundo final " + contado.toPlainString() + " MZN", null, null, autor.id());
+        terminar(s.dados(), autor.id());
         return consultar(id);
     }
 
@@ -189,12 +196,14 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Aberta exigirAberta(UUID sessao) {
+        estado.exigirActivo(Modulo.CAIXA);
         return aberta(exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(sessao)).forShare().fetchOne()));
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor) {
+        estado.exigirActivo(Modulo.CAIXA);
         var s = trancar(sessao);
         if (s.esperado().compareTo(valor) < 0) throw new Recusa(CodigoErro.SALDO_DE_CAIXA_INSUFICIENTE);
         return aberta(s.dados());
@@ -211,10 +220,14 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     /** O gancho corre antes da tranca, porque uma venda tranca primeiro a sessão POS. Por isso o estado se lê de novo depois. */
     private Sessao trancarParaTerminar(UUID id, UtilizadorAutenticado autor) {
         var s = consultar(id).dados();
-        if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
+        exigirResponsavel(s, autor);
         exigirEstadoAberto(s);
         aoTerminar.orderedStream().forEach(a -> a.antesDeTerminar(id));
         return trancar(id);
+    }
+
+    private static void exigirResponsavel(SessaoCaixaRecord s, UtilizadorAutenticado autor) {
+        if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
     }
 
     /** Os totais lêem-se numa instrução à parte: só assim incluem o que gravou quem tinha a tranca antes. */
