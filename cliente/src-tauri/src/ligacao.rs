@@ -340,9 +340,11 @@ fn novo_segredo() -> Option<HeaderValue> {
     let mut bytes = [0; 33]; // o último só completa o grupo de três
     acaso(&mut bytes[..32])?;
     let texto: String = bytes
-        .chunks_exact(3)
-        .flat_map(|t| {
-            let n = u32::from_be_bytes([0, t[0], t[1], t[2]]);
+        .as_chunks()
+        .0
+        .iter()
+        .flat_map(|&[a, b, c]| {
+            let n = u32::from_be_bytes([0, a, b, c]);
             [18, 12, 6, 0].map(|d| char::from(ALFABETO[(n >> d) as usize & 63]))
         })
         .take(43)
