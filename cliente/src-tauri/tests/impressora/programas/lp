@@ -1,0 +1,17 @@
+#!/bin/sh
+# `lp` a fingir. Corre por uma ligação simbólica na pasta do teste e deixa lá o que recebeu.
+# O nome da fila, que é o segundo argumento, diz como se porta.
+pasta=$(dirname "$0")
+printf '%s\n' "$@" >"$pasta/argumentos"
+case "$2" in
+inexistente) exit 1 ;;
+faladora)
+	cat >"$pasta/octetos"
+	cat "$pasta/octetos"
+	cat "$pasta/octetos" >&2
+	exit 1
+	;;
+parada) exec sleep 60 ;;
+morta) kill -9 $$ ;;
+esac
+cat >"$pasta/octetos"

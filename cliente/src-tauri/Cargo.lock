@@ -1046,6 +1046,7 @@ dependencies = [
 name = "gestpro-cliente"
 version = "0.1.0"
 dependencies = [
+ "gestpro-spooler",
  "open",
  "rcgen",
  "reqwest",
@@ -1058,6 +1059,13 @@ dependencies = [
  "tokio",
  "tokio-rustls",
  "url",
+]
+
+[[package]]
+name = "gestpro-spooler"
+version = "0.1.0"
+dependencies = [
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
