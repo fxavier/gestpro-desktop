@@ -31,13 +31,13 @@ class OperacoesDeClientes {
     record DadosDoCliente(
         @NotNull(message = Campos.FALTA) @Pattern(regexp = Campos.DE_2_A_200, message = "Use 2 a 200 caracteres, sem o carácter nulo.") String nome,
         @NotNull(message = Campos.FALTA) @Pattern(regexp = "FISICA|JURIDICA|REVENDEDOR", message = "Escolha FISICA, JURIDICA ou REVENDEDOR.") String tipo,
-        @NotNull(message = Campos.FALTA) @Pattern(regexp = "(?!([0-9])\\1{8})[0-9]{9}", message = "NUIT inválido: são 9 algarismos, não todos iguais.") String nuit,
+        @NotNull(message = Campos.FALTA) @Pattern(regexp = Campos.NUIT, message = Campos.NUIT_INVALIDO) String nuit,
         @Pattern(regexp = Campos.EMAIL, message = Campos.EMAIL_INVALIDO) String email,
         @Pattern(regexp = Campos.ATE_20, message = "No máximo 20 caracteres, sem o carácter nulo.") String telefone,
         @Pattern(regexp = Campos.ATE_200, message = "No máximo 200 caracteres, sem o carácter nulo.") String endereco,
         @Pattern(regexp = Campos.ATE_100, message = "No máximo 100 caracteres, sem o carácter nulo.") String cidade,
-        @NotNull(message = Campos.FALTA) @DecimalMin(value = "0", message = DIAS) @DecimalMax(value = "365", message = DIAS)
-        @Digits(integer = 3, fraction = 0, message = DIAS) BigDecimal diasPagamento) {
+        @NotNull(message = Campos.FALTA) @DecimalMin(value = "0", message = Campos.DIAS) @DecimalMax(value = "365", message = Campos.DIAS)
+        @Digits(integer = 3, fraction = 0, message = Campos.DIAS) BigDecimal diasPagamento) {
 
         DadosDoCliente {
             nome = Campos.aparar(nome);
@@ -49,8 +49,6 @@ class OperacoesDeClientes {
             cidade = Campos.aparar(cidade);
         }
     }
-
-    private static final String DIAS = "Indique um número inteiro de dias, de 0 a 365.";
 
     private final ClientesNaBase clientes;
 
