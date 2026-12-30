@@ -118,7 +118,8 @@ class VendasTest extends CenarioComDinheiro {
         recusada(PEDIDO_INVALIDO, () -> vender(uma));
         recusada(PEDIDO_INVALIDO, () -> vender(uma, por(DINHEIRO, "116.00"), por(CARTAO, "0")));
         recusada(PEDIDO_INVALIDO, () -> vender(uma, por(DINHEIRO, "116.001")));
-        recusada(VALOR_DEMASIADO_GRANDE, () -> vender(List.of(linha(produto("999999999999.99", "0.16"), "9", null)), certo));
+        var caro = produto("999999999999.99", "0.16"); // antes: criá-lo fica na auditoria
+        recusada(VALOR_DEMASIADO_GRANDE, () -> vender(List.of(linha(caro, "9", null)), certo));
 
         assertThat(pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null).estado()).isEqualTo(204);
         recusada(CLIENTE_NAO_ATIVO, () -> vender(UUID.randomUUID(), UUID.fromString(cliente), uma, caixa, por(CREDITO, "116.00")));

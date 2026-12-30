@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.UUID;
 import mz.gestpro.contratos.Operacao;
+import mz.gestpro.contratos.UtilizadorAutenticado;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -63,8 +65,8 @@ class OperacoesDeProdutos {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:criar")
-    ProdutosNaBase.Ficha criarProduto(@Valid @RequestBody DadosDoProduto dados) {
-        return produtos.criar(dados);
+    ProdutosNaBase.Ficha criarProduto(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody DadosDoProduto dados) {
+        return produtos.criar(dados, autor.id());
     }
 
     @GetMapping("/{id}")
@@ -75,21 +77,21 @@ class OperacoesDeProdutos {
 
     @PutMapping("/{id}")
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:editar")
-    ProdutosNaBase.Ficha alterarProduto(@PathVariable UUID id, @Valid @RequestBody DadosDoProduto dados) {
-        return produtos.alterar(id, dados);
+    ProdutosNaBase.Ficha alterarProduto(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody DadosDoProduto dados) {
+        return produtos.alterar(id, dados, autor.id());
     }
 
     @PutMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:editar")
-    void activarProduto(@PathVariable UUID id) {
-        produtos.activar(id, true);
+    void activarProduto(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        produtos.activar(id, true, autor.id());
     }
 
     @DeleteMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:editar")
-    void desactivarProduto(@PathVariable UUID id) {
-        produtos.activar(id, false);
+    void desactivarProduto(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        produtos.activar(id, false, autor.id());
     }
 }
