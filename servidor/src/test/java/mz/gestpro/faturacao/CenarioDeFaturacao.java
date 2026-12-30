@@ -55,7 +55,7 @@ abstract class CenarioDeFaturacao extends CenarioDaApi {
 
     Gravado gravado() {
         return new Gravado(contar("fatura"), contar("fatura_linha"), contar("lancamento"), contar("partida"),
-            bd.fetch("SELECT ultimo FROM serie_documento ORDER BY id").getValues(0, Integer.class));
+            bd.fetch("SELECT proximo_numero - 1 FROM serie_documento ORDER BY id").getValues(0, Integer.class));
     }
 
     int contar(String tabela) {

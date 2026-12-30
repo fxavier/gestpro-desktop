@@ -10,7 +10,14 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = "teste.contexto=faturas-em-leitura") // gasta a licença e atrasa o relógio
 class FaturasEmLeituraTest extends CenarioDeFaturacao {
     @Test
-    void comORelogioAtrasadoOuSemLicencaNaoEmiteMasOsDocumentosFicamAoAlcance() {
+    void ficaVencidaSozinhaEComORelogioRecuadoOuSemLicencaNaoSeEmiteMasOsDocumentosFicamAoAlcance() {
+        var vencida = emitida(fatura("dataVencimento", em("2027-01-15T10:00:00Z"))).texto("id");
+        relogio.agora = em("2027-01-15T21:59:00Z");
+        admin = entrar("admin");
+        assertThat(pedir("GET", "/faturas/" + vencida, admin, null).corpo().get("vencida").asBoolean()).isFalse();
+        relogio.agora = em("2027-01-15T22:00:00Z"); // meia-noite em Maputo
+        assertThat(pedir("GET", "/faturas/" + vencida, admin, null).corpo().get("vencida").asBoolean()).isTrue();
+
         var id = emitida(fatura()).texto("id");
         var semPdf = emitida(fatura()).texto("id");
 

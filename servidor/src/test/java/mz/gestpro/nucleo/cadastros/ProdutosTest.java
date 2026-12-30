@@ -10,12 +10,13 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.Produtos;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
-class ProdutosTest extends CenarioDeCadastros {
+class ProdutosTest extends CenarioDaApi {
     @Autowired Produtos produtos;
 
     static Map<String, Object> produto() {

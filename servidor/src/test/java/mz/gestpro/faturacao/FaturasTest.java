@@ -35,16 +35,6 @@ class FaturasTest extends CenarioDeFaturacao {
     }
 
     @Test
-    void ficaVencidaNoDiaSeguinteAoVencimentoSemNinguemCarregarEmNada() {
-        var f = emitida(fatura("dataVencimento", em("2027-01-20T10:00:00Z")));
-        relogio.agora = em("2027-01-20T21:59:00Z");
-        admin = entrar("admin");
-        assertThat(pedir("GET", "/faturas/" + f.texto("id"), admin, null).corpo().get("vencida").asBoolean()).isFalse();
-        relogio.agora = em("2027-01-20T22:00:00Z"); // meia-noite em Maputo
-        assertThat(pedir("GET", "/faturas/" + f.texto("id"), admin, null).corpo().get("vencida").asBoolean()).isTrue();
-    }
-
-    @Test
     void repetirOPedidoDevolveAMesmaFaturaEComOutrosDadosRecusa() {
         var pedido = fatura();
         var primeira = emitida(pedido);

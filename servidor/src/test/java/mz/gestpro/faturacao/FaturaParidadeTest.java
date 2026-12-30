@@ -22,7 +22,7 @@ import tools.jackson.databind.json.JsonMapper;
  * O cenário da bancada, emitido pela API, dá o mesmo que o gespro no commit de referência: número, valores, hash,
  * lançamento, balancetes e texto do PDF. O que não for igual tem de estar em docs/contratos/paridade.md.
  */
-@TestPropertySource(properties = "teste.contexto=paridade-fatura")
+@TestPropertySource(properties = {"teste.contexto=paridade-fatura", "teste.inicio=2026-06-01T08:00:00Z"})
 class FaturaParidadeTest extends CenarioDaApi {
     /** Diferença esperada: o mesmo motivo, com um código mais preciso. */
     private static final Map<String, String> CODIGOS = Map.of("desconto maior do que a linha", "DESCONTO_EXCEDE_A_LINHA",
@@ -34,11 +34,6 @@ class FaturaParidadeTest extends CenarioDaApi {
     @Autowired Series series;
 
     private final JsonNode cenario = ler("fatura-cenario"), referencia = ler("fatura-4362766");
-
-    @Override
-    protected Instant inicio() {
-        return Instant.parse("2026-06-01T08:00:00Z");
-    }
 
     @Override
     protected void alterarLicenca(Map<String, Object> licenca) {
@@ -127,7 +122,7 @@ class FaturaParidadeTest extends CenarioDaApi {
         var linhas = new ArrayList<Map<String, Object>>();
         for (var l : f.get("linhas")) {
             var linha = campos(l, "descricao", "motivoIsencao");
-            for (var campo : List.of("quantidade", "precoUnitario", "desconto", "taxaIva")) linha.put(campo, l.get(campo).decimalValue().toPlainString());
+            for (var campo : List.of("quantidade", "precoUnitario", "desconto", "taxaIva")) linha.put(campo, l.get(campo).decimalValue().stripTrailingZeros().toPlainString());
             if (l.has("produto")) linha.put("produto", produtos.get(texto(l, "produto")));
             linhas.add(linha);
         }

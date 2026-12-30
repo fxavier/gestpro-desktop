@@ -7,12 +7,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Set;
+import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.TaxasDeIva;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
 /** A base só traz taxas sem data de fim, e ninguém as altera na aplicação: o fim da vigência fica por provar. */
-class TaxasDeIvaTest extends CenarioDeCadastros {
+class TaxasDeIvaTest extends CenarioDaApi {
     @Autowired TaxasDeIva taxas;
 
     @Test

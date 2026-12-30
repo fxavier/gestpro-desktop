@@ -8,13 +8,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.Clientes;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
-class ClientesTest extends CenarioDeCadastros {
+class ClientesTest extends CenarioDaApi {
     @Autowired Clientes clientes;
     @Autowired DSLContext bd;
 
