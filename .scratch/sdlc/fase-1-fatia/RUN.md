@@ -21,7 +21,7 @@ aprovação: o utilizador aprovou o plano e as cinco decisões em 2026-12-30, e 
 | D | interface | fase-1/interface (PR #24) | N2 | fechado | 2 |
 | N3 | emissão | fase-1/emissao (PR #25) | A B C | fechado | 2 |
 | N4 | PDF (na pista da emissão) | fase-1/emissao | N3 | fechado | 2 |
-| N5 | paridade e fecho | fase-1/integracao | D N4 | em curso | 1 |
+| N5 | paridade e fecho | fase-1/integracao | D N4 | fechado | 3 |
 
 ## Gates
 | gate | node | verdict | evidence | decided by |
@@ -38,6 +38,12 @@ aprovação: o utilizador aprovou o plano e as cinco decisões em 2026-12-30, e 
 | G6 | conjunto | REQUEST-CHANGES, corrigido | sete achados em c4df137: recuar a série calava a verificação; lançamento repetido por detectar; 500 quando falta a fatura anterior; documentos e provas incompletos | revisor de contexto limpo |
 | G4 | conjunto | FAIL no CI de c4df137 | https://github.com/fxavier/gestpro-desktop/actions/runs/52728096299: oito trabalhos verdes, servidor em macOS Intel vermelho por tempo esgotado nos PDF pesados | máquina |
 | G6 | conjunto | PASS | APPROVE de a2fba7e, com três pontos baixos, corrigidos no commit seguinte: falhas da verificação limitadas a 1000, emissão com a série recuada recusada, teste do isolamento | revisor de contexto limpo |
+| G6 | CI de c62aa2c | PASS | https://github.com/fxavier/gestpro-desktop/actions/runs/52732405329: servidor e cliente em Windows, Ubuntu, macOS Apple Silicon e macOS Intel, e janela real em Ubuntu | GitHub Actions |
+| G7 | — | por decidir | relatório entregue; PR para `main` em rascunho | utilizador |
+
+## Métricas
+- Decorrido: 1 h 46 min, das 09:01 às 10:47 UTC de 2026-12-30. Nenhum nó esgotou o orçamento de iterações.
+- Portado: cerca de 2 000 a 2 100 linhas de TypeScript. Escrito: 2 181 de Java, 733 de SQL (504 são o plano de contas), 2 201 de testes Java, 1 792 de código do cliente, 924 de testes do cliente e 217 de Rust.
 
 ## Registo
 - 2026-12-30: o `pnpm-lock.yaml` do commit `4362766` repete quatro blocos de `@radix-ui` e o pnpm recusa-o. A bancada tira só as repetições, na cópia descartável.
