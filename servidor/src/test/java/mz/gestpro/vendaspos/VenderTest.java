@@ -7,10 +7,16 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** O que o operador faz no balcão, pela API. */
 class VenderTest extends CenarioDoPos {
+    @Autowired TransactionTemplate transaccao;
+
     @Test
     void umaVendaBaixaOStockEmiteAFacturaReciboLancaEEntraNoCaixa() {
         var b = balcao();
@@ -265,6 +271,25 @@ class VenderTest extends CenarioDoPos {
             assertThat(r.esperou()).as(tabela).isTrue();
             assertThat(campos(feito(200, r.segundo()).corpo(), "totalEntradas", "esperado", "diferenca")).as(tabela).containsExactly("116.00", "1116.00", "0.00");
         }
+    }
+
+    /**
+     * As trancas de {@code Vendas.preparar} (o documento, e a seguir as taxas de IVA) vêm antes das sessões: uma venda parada
+     * nelas não prende o caixa. Ao contrário, quem as tivesse e quisesse o caixa ficava num impasse.
+     */
+    @Test
+    void aVendaPreparaODocumentoAntesDeTrancarAsSessoes() {
+        var b = balcao();
+        var pedido = venda(b, comStock("9"));
+        var venda = new CompletableFuture<R>();
+        transaccao.executeWithoutResult(t -> {
+            bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended('fatura:" + pedido.get("id") + "', 0))");
+            CompletableFuture.supplyAsync(() -> vender(b, pedido)).thenAccept(venda::complete);
+            esperarPorTranca(venda);
+            feito(200, CompletableFuture.supplyAsync(() -> fecharCaixa(b, "1000")).orTimeout(10, TimeUnit.SECONDS).join());
+            assertThat(venda).isNotDone();
+        });
+        assertThat(venda.orTimeout(20, TimeUnit.SECONDS).join().codigo()).isEqualTo(SESSAO_POS_FECHADA);
     }
 
     /** Ao contrário: quem chega com o fecho a meio espera e é recusado, mesmo que pague tudo com cartão. */

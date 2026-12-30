@@ -259,17 +259,22 @@ abstract class CenarioDoPos extends CenarioDaApi {
         try {
             esperar(parado);
             var b = CompletableFuture.supplyAsync(segundo);
-            var esperou = false;
-            while (!b.isDone() && !esperou) {
-                esperou = valor(int.class, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0;
-                Thread.sleep(20);
-            }
+            var esperou = esperarPorTranca(b);
             continuar.countDown();
             return new Cruzados(a.get(20, TimeUnit.SECONDS), b.get(20, TimeUnit.SECONDS), esperou);
         } finally {
             continuar.countDown();
             gravacoes.parar();
         }
+    }
+
+    /** Até haver uma ligação desta base parada numa tranca, ou o pedido acabar sem esperar por nenhuma. */
+    boolean esperarPorTranca(CompletableFuture<?> pedido) {
+        while (!pedido.isDone()) {
+            if (valor(int.class, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'") > 0) return true;
+            Thread.onSpinWait();
+        }
+        return false;
     }
 
     private static void esperar(CountDownLatch sinal) {

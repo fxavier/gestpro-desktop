@@ -111,7 +111,7 @@ class VendasDoPos {
 
         var agora = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         var preparada = faturacao.preparar(p.id(), p.cliente(), p.linhas(), p.pagamentos().stream().map(x -> new Vendas.Pagamento(x.meio(), x.valor())).toList(), autor.id());
-        // As duas sessões, mesmo sem dinheiro: a venda ou está na contagem do fecho ou não se faz.
+        // Só depois de preparar, que tranca o documento e as taxas. As duas sessões, mesmo sem dinheiro: a venda ou está na contagem do fecho ou não se faz.
         sessoes.trancarPropria(p.sessaoPos(), autor.id());
         caixas.exigirAberta(caixa);
         var armazem = sessoes.exigirArmazem(terminal);

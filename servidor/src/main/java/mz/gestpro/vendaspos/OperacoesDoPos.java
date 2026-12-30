@@ -222,8 +222,9 @@ class OperacoesDoPos {
         return aparado;
     }
 
+    /** Sem taxa em vigor hoje fica ausente. */
     private static String taxa(BigDecimal taxa) {
-        return taxa.stripTrailingZeros().toPlainString();
+        return taxa == null ? null : taxa.stripTrailingZeros().toPlainString();
     }
 
     /** O contrato pára nos milissegundos. */
