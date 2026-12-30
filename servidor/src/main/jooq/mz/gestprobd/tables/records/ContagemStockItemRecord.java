@@ -119,6 +119,20 @@ public class ContagemStockItemRecord extends UpdatableRecordImpl<ContagemStockIt
         return (UUID) get(6);
     }
 
+    /**
+     * Setter for <code>contagem_stock_item.ultimo_pedido</code>.
+     */
+    public void setUltimoPedido(UUID value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>contagem_stock_item.ultimo_pedido</code>.
+     */
+    public UUID getUltimoPedido() {
+        return (UUID) get(7);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -142,7 +156,7 @@ public class ContagemStockItemRecord extends UpdatableRecordImpl<ContagemStockIt
     /**
      * Create a detached, initialised ContagemStockItemRecord
      */
-    public ContagemStockItemRecord(UUID contagem, UUID produto, BigDecimal saldoSistema, BigDecimal contada, String estado, String justificacao, UUID movimento) {
+    public ContagemStockItemRecord(UUID contagem, UUID produto, BigDecimal saldoSistema, BigDecimal contada, String estado, String justificacao, UUID movimento, UUID ultimoPedido) {
         super(ContagemStockItem.CONTAGEM_STOCK_ITEM);
 
         setContagem(contagem);
@@ -152,6 +166,7 @@ public class ContagemStockItemRecord extends UpdatableRecordImpl<ContagemStockIt
         setEstado(estado);
         setJustificacao(justificacao);
         setMovimento(movimento);
+        setUltimoPedido(ultimoPedido);
         resetTouchedOnNotNull();
     }
 }
