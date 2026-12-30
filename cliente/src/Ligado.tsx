@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
-import { ContextoPedir, ContextoSessao, type Pedir } from './contexto';
-import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa } from './ligacao/contrato';
+import { ContextoAbrirPdf, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
+import { ContextoGuardadas } from './emissao';
+import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 import pacote from '../package.json?raw';
 import { useJaPassou } from './tempo';
@@ -58,6 +59,8 @@ export function Ligado({
     setBloqueio(novo);
   }, []);
   const [consultas] = useState(novasConsultas);
+  // Sobrevive ao fim da sessão; ver ProvedorDeEmissao.
+  const [guardadas] = useState<React.ContextType<typeof ContextoGuardadas>>(() => new Map());
   // O testemunho só existe aqui, em memória.
   const testemunho = useRef<string | undefined>(undefined);
   const [sessao, setSessao] = useState<(SessaoAberta & { desde: number }) | null>(null);
@@ -73,11 +76,12 @@ export function Ligado({
     [consultas],
   );
 
-  const enviar = useCallback(
-    async <T,>(usado: string | undefined, ...[metodo, caminho, corpo]: Parameters<Pedir>): Promise<T> => {
+  /** O que vale para qualquer pedido ao servidor, incluindo o PDF: falhas da ligação e recusas. */
+  const tratar = useCallback(
+    async <T,>(usado: string | undefined, metodo: Metodo, pedido: () => Promise<Resposta>): Promise<T> => {
       let resposta;
       try {
-        resposta = await nativa.pedir({ metodo, caminho, testemunho: usado, corpo });
+        resposta = await pedido();
       } catch (erro) {
         const codigo = codigoDaFalha(erro);
         if (codigo === 'SEM_LIGACAO') mudarServidor();
@@ -97,7 +101,19 @@ export function Ligado({
       if (metodo !== 'GET' && recusa.codigo && ESTADO_MUDOU.includes(recusa.codigo)) void consultas.invalidateQueries();
       throw recusa;
     },
-    [nativa, mudarServidor, terminarSessao, consultas, bloquear],
+    [mudarServidor, terminarSessao, consultas, bloquear],
+  );
+  const enviar = useCallback(
+    <T,>(usado: string | undefined, ...[metodo, caminho, corpo]: Parameters<Pedir>) =>
+      tratar<T>(usado, metodo, () => nativa.pedir({ metodo, caminho, testemunho: usado, corpo })),
+    [nativa, tratar],
+  );
+  const abrirPdf = useCallback(
+    async (caminho: string) => {
+      const usado = testemunho.current;
+      await tratar(usado, 'GET', () => nativa.abrirPdf(caminho, usado ?? ''));
+    },
+    [nativa, tratar],
   );
   const pedir = useCallback(
     <T,>(...pedido: Parameters<Pedir>) => enviar<T>(testemunho.current, ...pedido),
@@ -176,27 +192,31 @@ export function Ligado({
       {/* Escondido e não desmontado: o que se estava a escrever não se perde. */}
       {verificado && (
         <div hidden={bloqueio !== null}>
-          <QueryClientProvider client={consultas}>
-            <ContextoPedir value={pedir as Pedir}>
-              {sessao && contextoSessao ? (
-                <ContextoSessao value={contextoSessao}>
-                  <Area />
-                </ContextoSessao>
-              ) : (
-                <Acesso
-                  recado={recado}
-                  retomas={retomas}
-                  recordar={setRecado}
-                  mudarServidor={mudarServidor}
-                  entrou={(aberta) => {
-                    testemunho.current = aberta.testemunho;
-                    setRecado(null);
-                    setSessao({ ...aberta, desde: Date.now() });
-                  }}
-                />
-              )}
-            </ContextoPedir>
-          </QueryClientProvider>
+          <ContextoGuardadas value={guardadas}>
+            <QueryClientProvider client={consultas}>
+              <ContextoPedir value={pedir as Pedir}>
+                <ContextoAbrirPdf value={abrirPdf}>
+                  {sessao && contextoSessao ? (
+                    <ContextoSessao value={contextoSessao}>
+                      <Area />
+                    </ContextoSessao>
+                  ) : (
+                    <Acesso
+                      recado={recado}
+                      retomas={retomas}
+                      recordar={setRecado}
+                      mudarServidor={mudarServidor}
+                      entrou={(aberta) => {
+                        testemunho.current = aberta.testemunho;
+                        setRecado(null);
+                        setSessao({ ...aberta, desde: Date.now() });
+                      }}
+                    />
+                  )}
+                </ContextoAbrirPdf>
+              </ContextoPedir>
+            </QueryClientProvider>
+          </ContextoGuardadas>
         </div>
       )}
       {!verificado && !bloqueio && <p role="status">A contactar o servidor…</p>}
