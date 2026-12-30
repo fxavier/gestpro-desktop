@@ -94,7 +94,7 @@ class OperacoesDeContabilidadeTest {
 
     @Test
     void asDatasDoBalanceteTemDeFazerSentido() throws Exception {
-        for (var datas : List.of("de=2001-03-02&ate=2001-03-01", "de=2001-03-01", "ate=2001-03-01", "de=&ate=2001-03-01", "de=ontem&ate=2001-03-01",
+        for (var datas : List.of("de=2001-03-02&ate=2001-03-01", "de=2001-03-01", "ate=2001-03-01", "de=&ate=2001-03-01", "de=ontem&ate=2001-03-01", "de=2001-01-01Z&ate=2001-03-01",
                 "de=2001-02-30&ate=2001-03-01", "de=01/03/2001&ate=2001-03-01", "de=2001-03-01&ate=%2B999999999-12-31", "de=-999999999-01-01&ate=2001-03-01"))
             assertThat(codigo("/contabilidade/balancete?" + datas)).as(datas).isEqualTo("PEDIDO_INVALIDO");
     }

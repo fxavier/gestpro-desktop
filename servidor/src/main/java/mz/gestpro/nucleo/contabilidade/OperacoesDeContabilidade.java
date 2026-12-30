@@ -22,7 +22,6 @@ import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.springframework.format.annotation.DateTimeFormat;
-import org.springframework.format.annotation.DateTimeFormat.ISO;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -59,7 +58,7 @@ class OperacoesDeContabilidade {
 
     @GetMapping("/balancete")
     @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "financas:relatorios:leitura")
-    Balancete consultarBalancete(@RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate de, @RequestParam @DateTimeFormat(iso = ISO.DATE) LocalDate ate) {
+    Balancete consultarBalancete(@RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate de, @RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate ate) {
         // Os anos do contrato têm quatro algarismos; os que o Java aceita a mais não cabem na base.
         if (de.isAfter(ate) || de.getYear() < 1 || ate.getYear() > 9999) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         var inicio = de.atStartOfDay(Maputo.FUSO).toInstant();
