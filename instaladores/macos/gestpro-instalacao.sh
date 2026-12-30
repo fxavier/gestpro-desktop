@@ -1,8 +1,10 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # O que o pacote do Servidor faz antes e depois de copiar os ficheiros. Corre como root.
 #   gestpro-instalacao.sh verificar | instalar | parar | remover | acesso
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
 set -euo pipefail
+# Só as ferramentas do sistema: o PATH de quem faz sudo pode ter pastas que outros alteram.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
 
 # «verificar» e «parar» também correm dentro do instalador, antes de o programa estar no sítio.
 PACOTE=$(cd "$(dirname "$0")/.." && pwd)
@@ -76,6 +78,9 @@ verificar() {
     falhar "Faltam os dados do GestPro em «$DADOS_BD». Se estão noutro disco, ligue-o e repita. Não se cria uma base vazia por cima."
 }
 
+# O que está nas pastas da base faz-se com a conta dela: root seguiria uma ligação para qualquer ficheiro.
+como_base() { sudo -u $CONTA_BD /usr/bin/env LC_ALL=C "$@"; }
+
 # Tudo se faz ao lado e a pasta «dados» só aparece no fim: ou está completa, ou não existe.
 criar_base() {
   local novo=$PASTA_BD/novo porto senha
@@ -85,11 +90,12 @@ criar_base() {
   printf '%s\n' "GESTPRO_BD_URL=jdbc:postgresql://127.0.0.1:$porto/gestpro" GESTPRO_BD_UTILIZADOR=gestpro \
     "GESTPRO_BD_PALAVRA_PASSE=$senha" "GESTPRO_PORTO=$PORTO" | escrever "$CONFIG"
   install -d -m 700 -o $CONTA_BD -g $CONTA_BD "$novo"
-  install -m 600 -o $CONTA_BD -g $CONTA_BD "$SENHA_ADMIN" "$novo/senha"
-  (cd / && sudo -u $CONTA_BD /usr/bin/env LC_ALL=C "$BIN/initdb" -D "$novo/dados" -U postgres -A scram-sha-256 --pwfile="$novo/senha" \
+  # shellcheck disable=SC2016 # quem o expande é a outra conta
+  como_base /bin/sh -c 'umask 077; cat >"$1"' - "$novo/senha" <"$SENHA_ADMIN"
+  (cd / && como_base "$BIN/initdb" -D "$novo/dados" -U postgres -A scram-sha-256 --pwfile="$novo/senha" \
     --encoding=UTF8 --locale-provider=builtin --builtin-locale=C.UTF-8 --locale=C --data-checksums >/dev/null)
   # Sem instruções nem pormenores nos registos: trazem valores das linhas.
-  cat >>"$novo/dados/postgresql.conf" <<'CONF'
+  como_base tee -a "$novo/dados/postgresql.conf" >/dev/null <<'CONF'
 
 listen_addresses = '127.0.0.1'
 unix_socket_directories = ''
@@ -121,7 +127,7 @@ registar_base() {
     if "$BIN/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)"; then return; fi
     sleep 1
   done
-  cat "$DADOS_BD/log/arranque.log" >&2 || true
+  como_base cat "$DADOS_BD/log/arranque.log" >&2 || true
   falhar 'A base de dados não arrancou. Os dados não se perderam: pode repetir a instalação.'
 }
 

@@ -8,10 +8,27 @@ cd "$2"
 rm -rf lib/*.a lib/pkgconfig lib/postgresql/pgxs share/man share/doc
 # As linguagens externas precisam de um Perl, Python ou Tcl que a EDB instala à parte.
 rm -f lib/postgresql/*{plperl,plpython3,pltcl}.dylib share/postgresql/extension/*{plperl,plpython3,pltcl}*
+# Nem ecpg, xml2 e entrada por OAuth: não os usamos, e traziam mais bibliotecas.
+rm -f bin/ecpg lib/libpq-oauth* lib/postgresql/pgxml.dylib share/postgresql/extension/xml2*
 # O zip repete cada biblioteca com três nomes: fica uma, e os outros são ligações.
 for b in lib/*.dylib; do
   nome=$(basename "$(otool -D "$b" | tail -1)")
   if [ "$nome" != "$(basename "$b")" ] && cmp -s "$b" "lib/$nome"; then ln -sf "$nome" "$b"; fi
+done
+# Só ficam as bibliotecas de que os programas e os módulos precisam, directa ou indirectamente.
+usadas=' '
+usar() {
+  local dep
+  while read -r dep; do
+    case $usadas in *" $dep "*) continue ;; esac
+    [ -e "lib/$dep" ] || continue
+    usadas="$usadas$dep $(basename "$(readlink "lib/$dep" || echo "$dep")") "
+    usar "lib/$dep"
+  done < <(otool -L "$1" | sed -nE 's,^[[:space:]]+@(rpath|loader_path)/([^ ]*/)?([^ /]+) .*,\3,p' | sort -u)
+}
+for f in bin/* lib/postgresql/*.dylib; do usar "$f"; done
+for b in lib/*.dylib; do
+  case $usadas in *" $(basename "$b") "*) ;; *) rm "$b" ;; esac
 done
 # Uma só arquitectura. A assinatura da EDB é de cada uma, por isso continua válida.
 arq=$(uname -m)

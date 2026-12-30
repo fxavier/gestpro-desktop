@@ -2,6 +2,7 @@
 # O que o launchd executa para a base de dados, com a conta dela.   base-de-dados.sh <pasta dos dados> <porto>
 # O launchd só sabe mandar SIGTERM, com que o PostgreSQL espera que todos os clientes saiam: aqui passa a SIGINT,
 # que fecha as ligações e pára com os dados em ordem.
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
 pg=$(cd "$(dirname "$0")/../pgsql" && pwd)
 # O que se diz antes de haver registos, por exemplo com o porto ocupado. Recomeça em cada arranque.
 mkdir -p "$1/log"

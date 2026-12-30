@@ -25,7 +25,7 @@ fim() {
   if [ "$codigo" != 0 ]; then
     tail -n 60 /var/log/install.log || true
     if [ "$parte" = servidor ]; then
-      sudo bash -c "tail -n 40 /Library/Logs/GestPro/*.log '$BASE'/dados/log/*.log" || true
+      sudo bash -c "tail -n 40 /Library/Logs/GestPro/*.log /Library/Logs/GestPro/servidor/*.log '$BASE'/dados/log/*.log" || true
       for s in $SERVIDOR $BD; do sudo launchctl print "system/$s" | grep -E 'state|pid|runs|exit' || true; done
     fi
   fi
@@ -105,7 +105,7 @@ ocupar_porto() {
   falhar 'O porto não ficou ocupado: a prova não vale.'
 }
 libertar_porto() { kill "$ocupa"; wait "$ocupa" 2>/dev/null || true; ocupa=; }
-recusa() { # recusa <texto esperado> <comando...>
+recusa() { # recusa <mensagem exacta> <comando...>
   local esperado=$1
   shift
   local registo
@@ -113,17 +113,35 @@ recusa() { # recusa <texto esperado> <comando...>
   if "$@" >"$temp/recusa.txt" 2>&1; then falhar "Não recusou: $esperado"; fi
   sleep 2 # o que o instalador diz ao recusar passa pelos registos do sistema
   sudo tail -c "+$((registo + 1))" /var/log/install.log | tee -a "$temp/recusa.txt" >/dev/null
-  grep -q "$esperado" "$temp/recusa.txt" || { cat "$temp/recusa.txt" >&2; falhar "Recusou por outra razão, e não por: $esperado"; }
+  grep -qF -- "$esperado" "$temp/recusa.txt" || { cat "$temp/recusa.txt" >&2; falhar "Recusou por outra razão, e não por: $esperado"; }
 }
 
 servidor() {
+  local versao ilegivel mais_recente
+  versao=$(cat "$aqui/../pacote/versao.txt")
+  ilegivel="O ficheiro «$BASE/versao.txt» está estragado e não se sabe de que versão são os dados. Nada foi alterado. Contacte o suporte do GestPro."
+  mais_recente="Os dados são da versão %s e este pacote é da $versao. Nada foi alterado. Use a versão %s ou outra mais recente."
   "$aqui/montar.sh" "$app" "$temp/novo.pkg" 99.1.0
+
+  # O prazo escrito no pacote é o que o instalador cumpre: com 5 segundos, mata um script que demora 40.
+  mkdir "$temp/prazo"
+  printf '#!/bin/bash\nsleep 40\n' >"$temp/prazo/postinstall"
+  chmod +x "$temp/prazo/postinstall"
+  pkgbuild --quiet --nopayload --scripts "$temp/prazo" --identifier mz.gestpro.prazo --version 1 "$temp/longo.pkg"
+  pkgutil --expand "$temp/longo.pkg" "$temp/curto"
+  sed -i '' 's/timeout="600"/timeout="5"/' "$temp/curto/PackageInfo"
+  grep -q 'timeout="5"' "$temp/curto/PackageInfo"
+  pkgutil --flatten "$temp/curto" "$temp/curto.pkg"
+  instalar "$temp/longo.pkg"
+  if instalar "$temp/curto.pkg"; then falhar 'O instalador não liga ao prazo do pacote: os 10 minutos continuam a valer.'; fi
+  passo 'O instalador cumpre o prazo escrito no pacote'
+
   cortar_rede
   cd /
 
   # Uma pessoa já tem o nome da conta da base: não se lhe toca.
   sudo dscl . -create /Users/_gestprobd UniqueID 650
-  recusa 'uma pessoa' instalar
+  recusa 'A conta «_gestprobd» é de uma pessoa: mude-lhe o nome para instalar o servidor GestPro. Nada foi alterado.' instalar
   [ "$(dscl . -read /Users/_gestprobd UniqueID)" = 'UniqueID: 650' ]
   if [ -e "$PROGRAMA" ] || [ -e "$BASE" ] || [ -e "$DAEMONS/$BD.plist" ]; then falhar 'A recusa deixou alguma coisa.'; fi
   sudo dscl . -delete /Users/_gestprobd
@@ -154,6 +172,7 @@ servidor() {
     [ "$(stat -f '%Su:%Sg %Lp' "$DAEMONS/$s.plist")" = 'root:wheel 644' ]
     [ "$(dscl . -read "/Users/$conta" IsHidden)" = 'IsHidden: 1' ]
     [ "$(dscl . -read "/Users/$conta" UserShell)" = 'UserShell: /usr/bin/false' ]
+    [ "$(id -u "$conta")" -ge 450 ]
     [ "$(id -u "$conta")" -lt 500 ]
   done 3<<L
 $SERVIDOR _gestpro
@@ -190,7 +209,14 @@ L
   for conta in gestprova _gestpro _gestprobd; do
     if sudo -u $conta touch "$PROGRAMA/java/bin/x" 2>/dev/null; then falhar "A conta $conta altera o programa."; fi
   done
-  [ -z "$(sudo find "$SISTEMA/GestPro Servidor" "$SISTEMA/GestPro/programa" '/Applications/GestPro Servidor' ! -type l \( ! -user root -o -perm +022 \) | head -n 1)" ]
+  local alteraveis
+  alteraveis=$(sudo find "$SISTEMA/GestPro Servidor" "$SISTEMA/GestPro/programa" '/Applications/GestPro Servidor' ! -type l \( ! -user root -o -perm +022 \))
+  [ -z "$alteraveis" ] || falhar "Outras contas alteram: $alteraveis"
+  # O newsyslog, de root, muda nomes e donos nesta pasta: o servidor não pode pôr nela uma ligação para outro ficheiro.
+  sudo -u _gestpro touch /Library/Logs/GestPro/servidor/prova
+  sudo -u _gestpro rm /Library/Logs/GestPro/servidor/prova
+  if sudo -u _gestpro ln -s /etc/hosts /Library/Logs/GestPro/arranque.log.0 2>/dev/null; then falhar 'O servidor cria ligações na pasta que o newsyslog roda.'; fi
+  if sudo -u _gestpro mv /Library/Logs/GestPro/arranque.log /Library/Logs/GestPro/servidor/ 2>/dev/null; then falhar 'O servidor tira o ficheiro que o newsyslog roda.'; fi
   [ "$(stat -f '%Su:%Sg' /Applications)" = root:admin ]
   passo 'Outras contas não lêem as palavras-passe nem os dados, nem alteram o programa'
 
@@ -237,12 +263,25 @@ L
 
   # Um registo cheio: roda ao arrancar, e o launchd não fica agarrado ao antigo.
   tirar $SERVIDOR
-  sudo bash -c 'head -c 11000000 /dev/zero | tr "\0" x >>/Library/Logs/GestPro/servidor.log; echo >>/Library/Logs/GestPro/servidor.log'
+  sudo bash -c 'head -c 11000000 /dev/zero | tr "\0" x >>/Library/Logs/GestPro/servidor/servidor.log; echo >>/Library/Logs/GestPro/servidor/servidor.log'
   servico arrancar
   depois
-  sudo bash -c 'ls /Library/Logs/GestPro/servidor.log.*.gz' >/dev/null
-  [ "$(sudo stat -f %z /Library/Logs/GestPro/servidor.log)" -lt 10000000 ]
-  sudo newsyslog -nv | grep /Library/Logs/GestPro/arranque.log
+  sudo bash -c 'ls /Library/Logs/GestPro/servidor/servidor.log.*.gz' >/dev/null
+  [ "$(sudo stat -f %z /Library/Logs/GestPro/servidor/servidor.log)" -lt 10000000 ]
+  # O outro roda-o o newsyslog, com a configuração do sistema.
+  local arranque=/Library/Logs/GestPro/arranque.log
+  tirar $SERVIDOR
+  sudo bash -c "head -c 2000000 /dev/zero | tr '\0' y >>$arranque"
+  if sudo test -e $arranque.0; then falhar 'Já tinha rodado: a prova não vale.'; fi
+  sudo newsyslog
+  [ "$(sudo stat -f %z $arranque.0)" -ge 2000000 ]
+  [ "$(sudo stat -f %z $arranque)" -lt 1000 ]
+  [ "$(sudo stat -f '%Su:%Sg %Lp' $arranque)" = '_gestpro:_gestpro 640' ]
+  servico arrancar
+  sudo kill -QUIT "$(corre $SERVIDOR)" # a JVM escreve os fios na saída do processo
+  sleep 3
+  sudo grep -q 'Full thread dump' $arranque
+  depois
   passo 'Os registos rodam'
 
   instalar
@@ -251,12 +290,14 @@ L
   passo 'Reinstalado por cima, com os serviços a correr'
 
   # Como se viessem de uma versão mais recente, ou ilegível: recusa-se antes de tocar em nada.
-  local mau
+  local mau esperada
   for mau in 99.0.0 ''; do
     echo "$mau" | sudo tee "$BASE/versao.txt" >/dev/null
     antes=$(corre $SERVIDOR)
-    recusa '99\.0\.0\|Contacte' instalar
-    recusa '99\.0\.0\|Contacte' instalacao instalar
+    esperada=$ilegivel
+    if [ -n "$mau" ]; then esperada=${mais_recente//%s/$mau}; fi
+    recusa "$esperada" instalar
+    recusa "$esperada" instalacao instalar
     [ "$(corre $SERVIDOR)" = "$antes" ]
     depois
   done
@@ -266,7 +307,7 @@ L
   tirar $SERVIDOR
   tirar $BD
   sudo mv "$BASE/dados" "$BASE/fora"
-  recusa 'Faltam os dados' instalar
+  recusa "Faltam os dados do GestPro em «$BASE/dados». Se estão noutro disco, ligue-o e repita. Não se cria uma base vazia por cima." instalar
   if sudo test -e "$BASE/dados"; then falhar 'Criou uma base vazia no lugar dos dados.'; fi
   sudo mv "$BASE/fora" "$BASE/dados"
   instalar
@@ -301,9 +342,23 @@ L
   depois
   passo 'Voltou a instalar-se, com os mesmos dados'
 
-  # Uma actualização verdadeira, e o pacote antigo por cima dela.
+  # Uma actualização verdadeira, que morre com os programas novos no sítio e os dados ainda por actualizar.
+  instalar "$temp/novo.pkg" & instalador=$!
+  a_meio=
+  for _ in $(seq 6000); do
+    if sudo pkill -9 -f 'gestpro-instalacao.sh instalar'; then a_meio=1; break; fi
+    kill -0 $instalador 2>/dev/null || break
+    sleep 0.05
+  done
+  [ -n "$a_meio" ] || falhar 'Não se apanhou a actualização a meio.'
+  if wait $instalador; then falhar 'A actualização interrompida passou por boa.'; fi
+  [ "$(cat "$PROGRAMA/versao.txt")" = 99.1.0 ]
+  [ "$(sudo cat "$BASE/versao.txt")" = "$versao" ]
+  passo 'Actualização interrompida depois de trocar os programas'
+
   instalar "$temp/novo.pkg"
   depois
+  [ "$(sudo cat "$BASE/versao.txt")" = 99.1.0 ]
   [ "$(cat "$PROGRAMA/versao.txt")" = 99.1.0 ]
   local copias
   copias=$(sudo find "$BASE/copias-de-actualizacao" -name '*.dump')
@@ -312,11 +367,11 @@ L
   grep -q 'TABLE DATA public fatura ' "$temp/copia.txt"
   if sudo -u gestprova cat "$copias" >/dev/null 2>&1; then falhar 'Outra conta lê a cópia.'; fi
   antes=$(corre $SERVIDOR)
-  recusa '99\.1\.0' instalar
+  recusa "${mais_recente//%s/99.1.0}" instalar
   [ "$(cat "$PROGRAMA/versao.txt")" = 99.1.0 ]
   [ "$(corre $SERVIDOR)" = "$antes" ]
   depois
-  passo 'Actualização com cópia dos dados, e o pacote antigo recusado sem parar o que corre'
+  passo 'Repetida, actualiza com cópia dos dados, e o pacote antigo recusado sem parar o que corre'
 }
 
 "$parte"

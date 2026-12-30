@@ -35,7 +35,16 @@ plutil -replace 0.BundleIsVersionChecked -bool NO "$obra/partes.plist"
 pkgbuild --quiet --root "$obra/raiz" --install-location '/Library/Application Support/GestPro Servidor' --component-plist "$obra/partes.plist" \
   --scripts "$obra/scripts" --identifier mz.gestpro.servidor --version "$versao" --ownership recommended \
   --min-os-version 13.0 --compression latest "$obra/servidor.pkg"
+# O pkgbuild dá 10 minutos aos scripts, e a cópia antes de actualizar uma base grande pode demorar mais: 4 horas.
+pkgutil --expand "$obra/servidor.pkg" "$obra/aberto"
+sed -i '' 's/timeout="600"/timeout="14400"/' "$obra/aberto/PackageInfo"
+rm "$obra/servidor.pkg"
+pkgutil --flatten "$obra/aberto" "$obra/servidor.pkg"
 sed -e "s/@VERSAO@/$versao/" -e "s/@ARQ@/$(uname -m)/" "$aqui/distribuicao.xml" >"$obra/distribuicao.xml"
 mkdir -p "$(dirname "$saida")"
 productbuild --quiet --distribution "$obra/distribuicao.xml" --resources "$aqui/recursos" --package-path "$obra" "$saida"
+pkgutil --expand "$saida" "$obra/feito"
+for script in preinstall postinstall; do
+  grep -q "<$script [^>]*timeout=\"14400\"" "$obra/feito/servidor.pkg/PackageInfo" || { echo "O $script ficou sem o prazo de 4 horas." >&2; rm "$saida"; exit 1; }
+done
 du -h "$saida"

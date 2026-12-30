@@ -1,7 +1,5 @@
 # shellcheck shell=bash
-# O que os scripts do servidor e da base de dados partilham. Lê-se com «source», como root.
-# Só as ferramentas do sistema: o PATH de quem faz sudo pode ter programas de pastas que outros alteram.
-PATH=/usr/bin:/bin:/usr/sbin:/sbin
+# O que os scripts do servidor e da base de dados partilham. Lê-se com «source», como root, depois de fixar o PATH.
 
 # O que o serviço executa ou lê como configuração não pode estar numa pasta que outra conta altere.
 # Os grupos 0 (wheel) e 80 (admin) podem escrever: quem lá está já pode ser root.
@@ -43,8 +41,10 @@ criar_conta() {
     gid=$uid
     if [ -z "$gid" ]; then
       ocupados=$( (dscl . -list /Users UniqueID; dscl . -list /Groups PrimaryGroupID) | awk '{print $2}')
-      gid=400
+      # A Apple vai até aos 440 e tal, e as pessoas começam em 501.
+      gid=450
       while grep -qx "$gid" <<<"$ocupados"; do gid=$((gid + 1)); done
+      [ "$gid" -lt 500 ] || { echo "Não há nenhum número livre para a conta «$conta»." >&2; exit 1; }
     fi
     dscl . -create "/Groups/$conta"
     dscl . -create "/Groups/$conta" PrimaryGroupID "$gid"
