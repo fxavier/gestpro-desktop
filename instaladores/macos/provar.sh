@@ -317,6 +317,8 @@ C
   instalar
   rm "$perfil"
   if [ -e "$carregada" ]; then falhar "Uma biblioteca da pessoa foi carregada com a conta $(sort -u "$carregada" | tr '\n' ' ')."; fi
+  # O PostgreSQL desta prova não pede Kerberos: a pasta pessoal, que é a defesa principal, vê-se à parte.
+  [ "$(bash -c '. "$1"; echo "$HOME"' - "$PROGRAMA/instalacao/comum.sh")" = /var/root ]
   passo 'Root não carrega código da pasta pessoal de quem instala'
 
   # Como se viessem de uma versão mais recente, ou ilegível: recusa-se antes de tocar em nada.
