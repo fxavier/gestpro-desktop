@@ -26,7 +26,7 @@ fim() {
     echo "Parou aqui: ${parou:-sem comando falhado}" >&2
     tail -n 60 /var/log/install.log || true
     if [ "$parte" = servidor ]; then
-      sudo bash -c "tail -n 40 /Library/Logs/GestPro/*.log /Library/Logs/GestPro/servidor/*.log '$BASE'/dados/log/*.log" || true
+      sudo bash -c "tail -n 40 /Library/Logs/GestPro/*.log /Library/Logs/GestPro/servidor/*.log '$BASE'/dados/log/*.log" | cut -c1-300 || true
       for s in $SERVIDOR $BD; do sudo launchctl print "system/$s" | grep -E 'state|pid|runs|exit' || true; done
     fi
   fi
@@ -261,7 +261,9 @@ L
   por $BD
   por $SERVIDOR
   sleep 15
-  sudo grep -q 'Address already in use' "$BASE/dados/log/arranque.log"
+  # Só esta parte da prova ocupa o porto. O PostgreSQL di-lo nos registos do dia, porque os abre antes.
+  sudo bash -c "cat '$BASE'/dados/log/postgresql-*.log" | tee "$temp/base.txt" >/dev/null
+  grep -q 'could not bind IPv4 address "127.0.0.1": Address already in use' "$temp/base.txt"
   libertar_porto
   depois
   passo 'Voltam sozinhos quando o porto da base fica livre'

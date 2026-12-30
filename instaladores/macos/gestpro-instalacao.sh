@@ -127,7 +127,8 @@ registar_base() {
     if "$BIN/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)"; then return; fi
     sleep 1
   done
-  como_base cat "$DADOS_BD/log/arranque.log" >&2 || true
+  # shellcheck disable=SC2016 # quem o expande é a outra conta
+  como_base /bin/sh -c 'tail -n 20 "$1"/log/*.log' - "$DADOS_BD" >&2 || true
   falhar 'A base de dados não arrancou. Os dados não se perderam: pode repetir a instalação.'
 }
 

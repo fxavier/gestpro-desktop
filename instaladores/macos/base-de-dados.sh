@@ -4,7 +4,7 @@
 # que fecha as ligações e pára com os dados em ordem.
 PATH=/usr/bin:/bin:/usr/sbin:/sbin
 pg=$(cd "$(dirname "$0")/../pgsql" && pwd)
-# O que se diz antes de haver registos, por exemplo com o porto ocupado. Recomeça em cada arranque.
+# O que se diz antes de o PostgreSQL abrir os seus registos. Recomeça em cada arranque.
 mkdir -p "$1/log"
 exec >"$1/log/arranque.log" 2>&1
 # Sem língua definida, o macOS cria um fio ao procurá-la, e o PostgreSQL recusa-se a arrancar.
