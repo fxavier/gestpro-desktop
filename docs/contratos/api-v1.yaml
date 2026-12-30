@@ -702,7 +702,7 @@ paths:
       operationId: registarEntradaDeStock
       description: |
         Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
-        Recusado com ARMAZEM_INACTIVO ou PRODUTO_SEM_STOCK.
+        Recusado com ARMAZEM_INACTIVO, PRODUTO_SEM_STOCK ou, com a razão StockInicial, STOCK_INICIAL_REPETIDO.
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
@@ -1233,7 +1233,6 @@ paths:
       operationId: listarFornecedores
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: nucleo
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
@@ -1246,7 +1245,6 @@ paths:
         Recusado com FORNECEDOR_EM_USO se o código ou o NUIT já existir.
       x-classe: ESCRITA
       x-permissao: fornecedores:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoFornecedor' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
@@ -1257,7 +1255,6 @@ paths:
       operationId: consultarFornecedor
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: nucleo
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1265,7 +1262,6 @@ paths:
       operationId: alterarFornecedor
       x-classe: ESCRITA
       x-permissao: fornecedores:editar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoFornecedor' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
@@ -1276,7 +1272,6 @@ paths:
       operationId: activarFornecedor
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1284,7 +1279,6 @@ paths:
       operationId: desactivarFornecedor
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1293,7 +1287,6 @@ paths:
       operationId: listarContasBancarias
       x-classe: CONSULTA
       x-permissao: financas:banca:contas:leitura
-      x-por-construir: nucleo
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContasBancarias' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1303,7 +1296,6 @@ paths:
         A conta do plano tem de ser de depósitos (12) e aceitar lançamentos: CONTA_BANCARIA_INVALIDA.
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
@@ -1314,7 +1306,6 @@ paths:
       operationId: alterarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
@@ -1325,7 +1316,6 @@ paths:
       operationId: activarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1333,7 +1323,6 @@ paths:
       operationId: desactivarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1344,7 +1333,6 @@ paths:
         Do mais recente para o mais antigo.
       x-classe: CONSULTA
       x-permissao: admin:ver_auditoria
-      x-por-construir: nucleo
       parameters:
         - { name: entidade, in: query, schema: { type: string, maxLength: 50 } }
         - { name: entidadeId, in: query, schema: { type: string, maxLength: 50 } }
@@ -1373,7 +1361,6 @@ paths:
         O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
       x-classe: ESCRITA
       x-permissao: clientes:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
@@ -1386,7 +1373,6 @@ paths:
         O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
       x-classe: ESCRITA
       x-permissao: fornecedores:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
@@ -1400,7 +1386,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
@@ -1719,6 +1704,7 @@ components:
         - LIMITE_DE_ARMAZENS
         - PRODUTO_SEM_STOCK
         - STOCK_INSUFICIENTE
+        - STOCK_INICIAL_REPETIDO
         - MOVIMENTO_JA_REGISTADO
         - CONTAGEM_EM_ABERTO
         - CONTAGEM_NAO_ABERTA
@@ -1887,7 +1873,7 @@ components:
         endereco: { type: string, maxLength: 200 }
         cidade: { type: string, maxLength: 100 }
         diasPagamento: { type: integer, minimum: 0, maximum: 365 }
-        limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. Ausente: sem limite' }
+        limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. `0` retira-o. Ausente: fica como está, ou sem limite num cliente novo' }
     Cliente:
       type: object
       required: [id, codigo, activo, nome, tipo, nuit, diasPagamento]

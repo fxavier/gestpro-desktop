@@ -16,6 +16,8 @@ const KID = 'efemera-1';
 const PRIVADA = path.join(process.env.RUNNER_TEMP ?? '', 'licencas-efemera.pem');
 const DIA = 86_400_000;
 const conta = { nomeUtilizador: 'dona.ana', palavraPasse: 'palavra-passe boa' };
+// O segredo do Posto desta prova. O mesmo em cada execução: o servidor só conhece o que o emparelhou primeiro.
+const POSTO = createHash('sha256').update('posto da prova dos instaladores').digest('base64url');
 const [accao, impressao, ...resto] = process.argv.slice(2);
 if (process.env.CI !== 'true') throw new Error('Só corre no CI: altera as chaves do servidor a compilar.');
 
@@ -23,7 +25,7 @@ if (process.env.CI !== 'true') throw new Error('Só corre no CI: altera as chave
 function pedir(metodo, caminho, { testemunho, corpo } = {}) {
   return new Promise((resolver, rejeitar) => {
     const texto = corpo === undefined ? '' : JSON.stringify(corpo);
-    const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(texto) };
+    const headers = { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(texto), 'X-GestPro-Posto': POSTO };
     if (testemunho) headers.Authorization = `Bearer ${testemunho}`;
     const pedido = https.request(
       `https://localhost:8443/api/v1${caminho}`,

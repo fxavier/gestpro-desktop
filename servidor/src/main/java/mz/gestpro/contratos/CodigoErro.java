@@ -59,6 +59,7 @@ public enum CodigoErro {
     LIMITE_DE_ARMAZENS(409, "A Licença não permite mais armazéns activos."),
     PRODUTO_SEM_STOCK(422, "Este produto não controla stock."),
     STOCK_INSUFICIENTE(409, "Não há stock suficiente."),
+    STOCK_INICIAL_REPETIDO(409, "Este produto já tem stock inicial neste armazém. Para o corrigir, faça uma contagem."),
     MOVIMENTO_JA_REGISTADO(409, "Este movimento já foi registado com outros dados."),
     CONTAGEM_EM_ABERTO(409, "Já há uma contagem aberta neste armazém."),
     CONTAGEM_NAO_ABERTA(409, "A contagem já não está aberta."),
