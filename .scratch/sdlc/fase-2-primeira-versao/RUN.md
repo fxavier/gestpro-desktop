@@ -15,9 +15,9 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
 | N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
-| I | inventário, categorias e produto | fase-2/inventario | N1a | a corrigir a revisão |
+| I | inventário, categorias e produto | fase-2/inventario | N1a | fechado (PR #32) |
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
-| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em revisão (794321b) |
+| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | a corrigir a revisão (794321b) |
 | NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
 | V | POS | fase-2/pos | I C F | por fazer |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
