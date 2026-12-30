@@ -110,7 +110,12 @@ public enum CodigoErro {
     PIN_BLOQUEADO(403, "O PIN está bloqueado. Entre com a palavra-passe para o desbloquear."),
     PIN_FRACO(422, "Escolha um PIN sem algarismos todos iguais nem em sequência."),
     APROVACAO_NECESSARIA(403, "É preciso a aprovação de um supervisor."),
-    PRODUTO_COM_STOCK(409, "Este produto ainda tem stock ou está a ser contado.");
+    PRODUTO_COM_STOCK(409, "Este produto ainda tem stock ou está a ser contado."),
+    TAXAS_ILEGIVEIS(422, "O ficheiro não é um pacote de taxas que se consiga ler. Peça-o outra vez."),
+    PACOTE_ANTERIOR(409, "Este pacote de taxas é mais antigo do que o que está em uso."),
+    PACOTE_EM_CONFLITO(409, "Já se importou outro pacote de taxas com este número. Contacte o suporte."),
+    TAXAS_INCOMPLETAS(422, "Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte."),
+    TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.");
 
     private final int estadoHttp;
     private final String mensagem;

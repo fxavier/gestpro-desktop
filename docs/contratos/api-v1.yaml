@@ -1633,6 +1633,28 @@ paths:
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
+  /taxas:
+    get:
+      operationId: consultarTaxas
+      description: |
+        O pacote de taxas em uso e a tabela do IVA, com as que já acabaram e as que ainda não começaram. Basta a sessão.
+      x-classe: CONSULTA
+      x-por-construir: taxas
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: importarTaxas
+      description: |
+        Um ficheiro `.taxas`: ver `taxas-v1.md`. Passa em Leitura. Repetir o mesmo não altera nada.
+        TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS, TAXAS_CONTRA_DOCUMENTOS.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      x-por-construir: taxas
+      requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
     sessao: { type: http, scheme: bearer }
@@ -1780,6 +1802,11 @@ components:
         - PIN_FRACO
         - APROVACAO_NECESSARIA
         - PRODUTO_COM_STOCK
+        - TAXAS_ILEGIVEIS
+        - PACOTE_ANTERIOR
+        - PACOTE_EM_CONFLITO
+        - TAXAS_INCOMPLETAS
+        - TAXAS_CONTRA_DOCUMENTOS
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -1915,20 +1942,20 @@ components:
         limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. Ausente: sem limite' }
     DadosDoProduto:
       type: object
-      required: [sku, nome, unidadeMedida, precoVenda, taxaIva]
+      required: [sku, nome, unidadeMedida, precoVenda, categoriaIva]
       properties:
         sku: { type: string, minLength: 1, maxLength: 50 }
         nome: { type: string, minLength: 1, maxLength: 200 }
         unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
         precoVenda: { $ref: '#/components/schemas/Preco' }
-        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        categoriaIva: { $ref: '#/components/schemas/CategoriaIva' }
         categoria: { type: string, format: uuid }
         codigoBarras: { type: string, minLength: 1, maxLength: 50 }
         stockMinimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
         controlaStock: { type: boolean, description: 'Por omissão, verdadeiro. Falso num serviço: vende-se sem baixar stock' }
     Produto:
       type: object
-      required: [id, activo, sku, nome, unidadeMedida, precoVenda, taxaIva, stockMinimo, controlaStock]
+      required: [id, activo, sku, nome, unidadeMedida, precoVenda, categoriaIva, stockMinimo, controlaStock]
       properties:
         id: { type: string, format: uuid }
         activo: { type: boolean }
@@ -1936,7 +1963,8 @@ components:
         nome: { type: string, minLength: 1, maxLength: 200 }
         unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
         precoVenda: { $ref: '#/components/schemas/Dinheiro' }
-        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        categoriaIva: { $ref: '#/components/schemas/CategoriaIva' }
+        taxaIva: { type: string, pattern: '^(0|0\.[0-9]{1,6})$', description: 'A que vigora hoje. Ausente se a categoria não tem taxa neste dia: não se vende' }
         categoria: { type: string, format: uuid }
         codigoBarras: { type: string, minLength: 1, maxLength: 50 }
         stockMinimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
@@ -2873,3 +2901,22 @@ components:
         testemunho: { type: string }
         expiraEm: { type: string, format: date-time }
         utilizador: { $ref: '#/components/schemas/UtilizadorAutenticado' }
+    CategoriaIva:
+      type: string
+      enum: [NORMAL, REDUZIDA, ISENTA]
+      description: A taxa de cada uma vem da tabela, conforme o dia. O produto guarda a categoria, para não se editar quando a lei muda
+    TaxaDaTabela:
+      type: object
+      required: [categoria, taxa, desde]
+      properties:
+        categoria: { $ref: '#/components/schemas/CategoriaIva' }
+        taxa: { $ref: '#/components/schemas/Taxa' }
+        desde: { type: string, format: date }
+        ate: { type: string, format: date, description: Último dia em que vale. Ausente sem fim marcado }
+    Taxas:
+      type: object
+      required: [numero, emitidoEm, iva]
+      properties:
+        numero: { type: integer, description: 0 nas que vêm com o programa }
+        emitidoEm: { type: string, format: date-time }
+        iva: { type: array, items: { $ref: '#/components/schemas/TaxaDaTabela' } }
