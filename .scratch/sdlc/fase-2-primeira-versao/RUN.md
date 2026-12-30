@@ -18,8 +18,8 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | I | inventário, categorias e produto | fase-2/inventario | N1a | fechado (PR #32) |
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
 | F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | fechado (PR #33) |
-| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | em curso (39ba9d7) |
-| V | POS | fase-2/pos | I C F | pronto a arrancar, espera lugar |
+| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | em revisão (9c620c8), falta importar produtos |
+| V | POS | fase-2/pos | I C F | em curso (3040294) |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
 ## Registo
@@ -54,3 +54,16 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - NU, primeira volta: fornecedores, auditoria, importação de clientes, fornecedores e stock. Segunda volta: contas bancárias e limite de crédito (depois de F), importação de produtos (depois de D6).
 - F: junto. Depois de juntar a integração: servidor 511 testes, 0 falhas, 1 saltado; cliente 190. Os testes de dinheiro da Faturação usam agora o Caixa verdadeiro. Por provar: hash das notas de débito contra o gespro (falta uma ND no cenário de `paridade/`).
 - D1: revisão CHANGES NEEDED: uma resposta perdida no arranque ou na recuperação trancava o cliente fora. Decisão: o Posto cria e grava o segredo antes de pedir, e há `gerarCodigoDeRecuperacao`. Substitui o cabeçalho `X-GestPro-Posto-Novo` de `regras/desktop.md`. A corrigir desde 5d052ec, com a ligação do Terminal ao Posto.
+- D1: correcções da revisão em 3040294, com a integração junta; segunda revisão e suite completa a correr.
+- D5: revisão CHANGES NEEDED (estado ASB confundido com resposta, prazos do spooler, código próprio para a escolha que não se gravou). Correcções escritas, à espera de Cargo. A execução 52843785431 foi cancelada por mim: já não era o código a provar.
+- D6 (taxas): `fase-2/taxas`, em curso desde 4a3c039, com a V16.
+- M: PR #34 em rascunho. Execução 52836184912 toda verde menos «Cliente · macOS Apple Silicon», que não chegou a correr. A segunda revisão achou root a carregar código pela pasta pessoal de quem instala; corrigido em 737c031 com prova própria, à espera do CI (52849089310).
+- NU: 9c620c8, 563 testes, 0 falhas, 1 saltado. Em revisão independente. Por fazer no contrato (fio principal): `avisoDeCredito` na emissão de factura e venda (F-11), `motivo` ao desactivar cliente ou fornecedor (F-15), linha do limite e da auditoria em `paridade.md`. A ver em cada pista: que mudanças de utilizadores, licença, empresa, armazéns, séries e taxas chamam a Auditoria.
+- D5: PR #35, correcções aprovadas por revisor independente; fila CUPS verdadeira provada em Ubuntu na execução 52849568550.
+- M: 737c031 aprovado por revisor independente. O instalador de Ubuntu falhou nas execuções 52849089310 e 52849568550 por defeito da prova (`pg_restore | grep -q` com pipefail; 36 falhas em 200 reproduzidas). Corrigido em 3338724 e 488b0ee; nova execução 52850626280 sobre ef7e953.
+- D1: fechado, PR #36 (5516672). Suite 565/0/1 em 3040294; segunda revisão APPROVED. Depois dela, duas correcções opcionais em `ligacao.rs` (vermelho visto; 33 testes Rust). Por fazer depois do POS: `Gaveta` confirmar o Posto nos recebimentos e devoluções em numerário.
+- D2 (Registo externo de séries): `fase-2/registo-de-series`, em curso desde 5516672, com autorização para a V17 e duas operações no contrato.
+- CI: cada push com PR aberto corre duas vezes. Fica só a execução do PR, ou a da integração depois do merge; as repetidas são canceladas por mim e não contam como prova.
+- D5: fechado, PR #35. Junção com a integração: cliente 199, Rust 64, clippy limpo. CI: Cliente e Servidor verdes em Windows e Ubuntu (52849568550); em macOS, o Cliente ficou verde em e9781c9 (52843785431) e o código que veio depois ainda não correu lá. Por provar com hardware: papel, corte, gaveta.
+- NU: revisão CHANGES NEEDED. Correcções no fio principal: o limite de crédito só muda se vier no pedido; memória com textos partilhados; datas do Excel recusadas; campos a mais no CSV; stock inicial uma só vez por produto e armazém (regra nova, para «repetir não duplica»).
+

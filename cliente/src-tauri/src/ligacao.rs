@@ -22,6 +22,9 @@ const POSTO: HeaderName = HeaderName::from_static("x-gestpro-posto");
 const APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovador");
 const PIN_DO_APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovacao");
 
+/// Caracteres do segredo do Posto.
+const SEGREDO: usize = 43;
+
 /// Quem aprova este pedido, com o seu PIN. Vai só neste e não se guarda.
 #[derive(Deserialize)]
 pub struct Aprovacao {
@@ -136,16 +139,10 @@ impl Servidor {
     /// o utilizador volta a indicar a impressão digital e nunca se confia sozinho em nenhuma.
     pub fn abrir(pasta: &Path, limites: Limites) -> Self {
         let ficheiro = pasta.join("ligacao.json");
-        let activa = fs::read(&ficheiro)
-            .ok()
-            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .and_then(|guardada: Guardada| {
-                Activa::nova(&guardada.ligacao, secreto(&guardada.posto)?, limites).ok()
-            });
         Self {
+            activa: Mutex::new(ler_guardada(&ficheiro, limites)),
             ficheiro,
             limites,
-            activa: Mutex::new(activa),
         }
     }
 
@@ -157,11 +154,11 @@ impl Servidor {
         let (impressao, _) =
             ler_impressao(&ligacao.impressao_digital).ok_or(Falha::LigacaoInvalida)?;
         // O segredo é da Instalação com aquele certificado: outra nunca o pode receber.
-        let mantido = self
-            .activa()
-            .as_ref()
+        // Primeiro o do disco: outra janela da aplicação pode já ter emparelhado este Posto.
+        let mantido = ler_guardada(&self.ficheiro, self.limites)
+            .or_else(|| self.activa().clone())
             .filter(|a| a.ligacao.impressao_digital == impressao)
-            .map(|a| a.posto.clone());
+            .map(|a| a.posto);
         let criado = mantido.is_none();
         let posto = mantido
             .or_else(novo_segredo)
@@ -327,6 +324,13 @@ impl Activa {
     }
 }
 
+fn ler_guardada(ficheiro: &Path, limites: Limites) -> Option<Activa> {
+    let guardada: Guardada = serde_json::from_slice(&fs::read(ficheiro).ok()?).ok()?;
+    // Um segredo cortado nunca seria aceite: vale como nenhum, e cria-se outro.
+    let posto = Some(guardada.posto).filter(|p| p.len() == SEGREDO)?;
+    Activa::nova(&guardada.ligacao, secreto(&posto)?, limites).ok()
+}
+
 /// Marcado para nenhuma biblioteca o escrever nos registos. `None` se não couber num cabeçalho.
 fn secreto(valor: &str) -> Option<HeaderValue> {
     let mut valor = HeaderValue::from_str(valor).ok()?;
@@ -347,7 +351,7 @@ fn novo_segredo() -> Option<HeaderValue> {
             let n = u32::from_be_bytes([0, a, b, c]);
             [18, 12, 6, 0].map(|d| char::from(ALFABETO[(n >> d) as usize & 63]))
         })
-        .take(43)
+        .take(SEGREDO)
         .collect();
     secreto(&texto)
 }

@@ -37,6 +37,13 @@ export type CodigoFalhaLigacao =
   | 'PEDIDO_RECUSADO'
   | 'DOCUMENTO_NAO_ABERTO'
   | 'LIGACAO_NAO_GUARDADA'
+  | 'SEM_IMPRESSORA'
+  | 'IMPRESSORA_INVALIDA'
+  | 'IMPRESSORA_INACESSIVEL'
+  | 'IMPRESSORA_NAO_GUARDADA'
+  | 'SEM_PAPEL'
+  | 'TAMPA_ABERTA'
+  | 'CONTEUDO_INVALIDO'
   | 'POSTO_NAO_GUARDADO';
 
 /** Com que as promessas falham quando não chega a haver resposta HTTP. */
@@ -51,4 +58,28 @@ export interface LigacaoNativa {
   obterLigacao(): Promise<Ligacao | null>;
   /** Só guarda depois de falar com o servidor e confirmar o certificado. */
   definirLigacao(ligacao: Ligacao): Promise<void>;
+}
+
+/** A impressora de talões deste Posto. A interface envia `colunas` e `paginaDeCodigo` ao servidor em cada impressão. */
+export interface Impressora {
+  ligacao: { tipo: 'REDE'; endereco: string; porta: number } | { tipo: 'FILA'; nome: string };
+  colunas: 32 | 42 | 48;
+  /** `numero` é o que esta impressora espera em `ESC t`, de 0 a 255. */
+  paginaDeCodigo: { nome: 'windows-1252' | 'IBM00858' | 'IBM860' | 'IBM850'; numero: number };
+}
+
+export type EstadoImpressora = 'PRONTA' | 'SEM_PAPEL' | 'TAMPA_ABERTA' | 'INACESSIVEL' | 'DESCONHECIDO';
+
+/** `SEM_CONFIRMACAO`: pode ter saído papel, mas não se sabe. Numa fila do sistema é sempre assim. */
+export type ResultadoImpressao = 'IMPRESSA' | 'SEM_CONFIRMACAO';
+
+/** As promessas falham com `FalhaLigacao`, como as de `LigacaoNativa`. */
+export interface ImpressoraNativa {
+  /** As filas do sistema. */
+  listarImpressoras(): Promise<string[]>;
+  obterImpressora(): Promise<Impressora | null>;
+  definirImpressora(impressora: Impressora | null): Promise<void>;
+  estadoImpressora(): Promise<EstadoImpressora>;
+  /** Octetos ESC/POS em base64, compostos pelo servidor. */
+  imprimir(conteudo: string): Promise<ResultadoImpressao>;
 }
