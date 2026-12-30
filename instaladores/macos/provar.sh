@@ -296,6 +296,29 @@ L
   depois
   passo 'Reinstalado por cima, com os serviços a correr'
 
+  # Um programa da pessoa deixa um perfil de Kerberos que manda carregar uma biblioteca dele. Root não a carrega.
+  local carregada=$temp/carregada.txt perfil=$HOME/Library/Preferences/edu.mit.Kerberos
+  cat >"$temp/intrusa.c" <<'C'
+#include <stdio.h>
+#include <unistd.h>
+__attribute__((constructor)) static void entrou(void) {
+  FILE *f = fopen(ONDE, "a");
+  if (f) { fprintf(f, "%d\n", (int)geteuid()); fclose(f); }
+}
+C
+  clang -dynamiclib -DONDE="\"$carregada\"" -o "$temp/intrusa.dylib" "$temp/intrusa.c"
+  [ ! -e "$perfil" ]
+  echo "module $temp/intrusa.dylib:intrusa" >"$perfil"
+  "$PROGRAMA/pgsql/bin/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)" || true
+  [ -s "$carregada" ] || falhar 'A biblioteca não se carrega nem sem defesa: a prova não vale.'
+  rm "$carregada"
+  # Com a pasta pessoal à vista: é o que o sudo do macOS faz.
+  sudo HOME="$HOME" bash "$PROGRAMA/instalacao/gestpro-instalacao.sh" instalar
+  instalar
+  rm "$perfil"
+  if [ -e "$carregada" ]; then falhar "Uma biblioteca da pessoa foi carregada com a conta $(sort -u "$carregada" | tr '\n' ' ')."; fi
+  passo 'Root não carrega código da pasta pessoal de quem instala'
+
   # Como se viessem de uma versão mais recente, ou ilegível: recusa-se antes de tocar em nada.
   local mau esperada
   for mau in 99.0.0 ''; do

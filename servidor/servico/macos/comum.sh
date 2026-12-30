@@ -1,6 +1,10 @@
 # shellcheck shell=bash
 # O que os scripts do servidor e da base de dados partilham. Lê-se com «source», como root, depois de fixar o PATH.
 
+# A pasta pessoal continua a ser a de quem fez sudo. O Kerberos que vem com o PostgreSQL carrega bibliotecas que lá
+# estejam indicadas: qualquer programa dessa pessoa passava a correr como root.
+export HOME=/var/root PGGSSENCMODE=disable
+
 # O que o serviço executa ou lê como configuração não pode estar numa pasta que outra conta altere.
 # Os grupos 0 (wheel) e 80 (admin) podem escrever: quem lá está já pode ser root.
 exigir_de_root() {
