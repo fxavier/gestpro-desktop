@@ -84,7 +84,8 @@ registar_base() {
   # O porto vai no serviço, por isso regista-se sempre de novo.
   sed -e "s|@BIN@|$BIN|g" -e "s|@PORTO@|$(porto_da_base)|" "$PACOTE/instalacao/$SERVICO_BD.service" >/etc/systemd/system/$SERVICO_BD.service
   install -d -m 755 /etc/systemd/system/$NOME.service.d
-  printf '[Unit]\nRequires=%s.service\nAfter=%s.service\n' $SERVICO_BD $SERVICO_BD >/etc/systemd/system/$NOME.service.d/base-de-dados.conf
+  # Wants e não Requires: se a base falhar à primeira e voltar, o servidor continua a tentar em vez de desistir.
+  printf '[Unit]\nWants=%s.service\nAfter=%s.service\n' $SERVICO_BD $SERVICO_BD >/etc/systemd/system/$NOME.service.d/base-de-dados.conf
   systemctl daemon-reload
   systemctl enable --quiet $SERVICO_BD
   systemctl start $SERVICO_BD
@@ -106,6 +107,8 @@ instalar() {
     if dpkg --compare-versions "$nova" lt "$anterior"; then
       falhar "Os dados são da versão $anterior e este pacote é da $nova. Use a versão $anterior ou outra mais recente."
     fi
+    [ -d "$DADOS_BD" ] ||
+      falhar "Faltam os dados do GestPro em «$DADOS_BD». Se estão noutro disco, ligue-o e repita. Não se cria uma base vazia por cima."
   fi
   parar_tudo
   # O que ficou de uma instalação interrompida, com a palavra-passe da base dentro.

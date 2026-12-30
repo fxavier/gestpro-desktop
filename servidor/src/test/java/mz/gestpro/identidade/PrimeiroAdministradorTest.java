@@ -18,9 +18,10 @@ import mz.gestpro.contratos.Ficheiros;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.web.server.context.WebServerInitializedEvent;
 import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.boot.SpringApplication;
+import org.springframework.context.event.EventListener;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
@@ -33,6 +34,23 @@ class PrimeiroAdministradorTest {
     @Autowired Ficheiros ficheiros;
     @Autowired DSLContext bd;
     @Autowired ConfigurableApplicationContext contexto;
+
+    /** O instalador espera pelo porto e mostra logo o código: tem de já lá estar. */
+    @Test
+    void oCodigoJaExisteQuandoOPortoAbre() {
+        assertThat(contexto.getBean(AoAbrirOPorto.class).haviaCodigo).isTrue();
+    }
+
+    @TestConfiguration
+    static class AoAbrirOPorto {
+        @Autowired Ficheiros ficheiros;
+        boolean haviaCodigo;
+
+        @EventListener
+        void aberto(WebServerInitializedEvent e) {
+            haviaCodigo = ficheiros.ler(FICHEIRO).isPresent();
+        }
+    }
 
     @Test
     void oCodigoDoFicheiroCriaUmSoAdministradorEDepoisDesaparece() {
@@ -92,6 +110,6 @@ class PrimeiroAdministradorTest {
     }
 
     private void reiniciar() {
-        contexto.publishEvent(new ApplicationReadyEvent(new SpringApplication(), new String[0], contexto, java.time.Duration.ZERO));
+        contexto.getBean(CodigoDeArranque.class).afterSingletonsInstantiated();
     }
 }

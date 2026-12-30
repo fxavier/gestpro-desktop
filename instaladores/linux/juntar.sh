@@ -8,11 +8,13 @@ rm -rf "$saida"
 mkdir -p "$saida/pacotes"
 cp "$aqui/instalar.sh" "$saida/"
 cp "$deb" "$saida/pacotes/"
-# A imagem base tem menos do que qualquer Ubuntu instalado: o que lhe falta chega para os outros.
+# Tudo, mesmo o que esta imagem já tem: há pacotes que exigem a versão exacta de outros, e um computador sem
+# actualizações tem versões mais antigas do que as daqui. O apt só instala o que lá faltar.
 docker run --rm -v "$(cd "$saida" && pwd):/saida" "ubuntu:$versao" bash -ec '
   export DEBIAN_FRONTEND=noninteractive
   apt-get -qq update
-  apt-get -qq install -y --download-only --no-install-recommends /saida/pacotes/*.deb >/dev/null
+  : >/tmp/vazio
+  apt-get -qq -o Dir::State::status=/tmp/vazio install -y --download-only --no-install-recommends /saida/pacotes/*.deb >/dev/null
   cp /var/cache/apt/archives/*.deb /saida/pacotes/
   apt-get -qq install -y --no-install-recommends dpkg-dev >/dev/null 2>&1
   cd /saida/pacotes && dpkg-scanpackages -m . 2>/dev/null >Packages

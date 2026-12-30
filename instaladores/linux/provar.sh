@@ -40,7 +40,12 @@ arrancado() {
   echo 'O sistema não arrancou.' >&2
   return 1
 }
-limpar() { docker rm -f "$maquina" "$ecra" >/dev/null 2>&1 || true; docker volume rm "$ecra" >/dev/null 2>&1 || true; }
+ocupar_porto() {
+  docker run -d --rm --name "$maquina-ocupa" --network "container:$maquina" node:24-slim \
+    node -e 'require("net").createServer().listen(28432, "127.0.0.1"); setTimeout(() => process.exit(), 120000)' >/dev/null
+  sleep 2
+}
+limpar() { docker rm -f "$maquina" "$ecra" "$maquina-ocupa" >/dev/null 2>&1 || true; docker volume rm "$ecra" >/dev/null 2>&1 || true; }
 fim() {
   codigo=$?
   [ "$codigo" = 0 ] || sh_em "journalctl -u gestpro-servidor -u gestpro-base-dados --no-pager | tail -60; tail -40 $BASE/dados/log/* || true" || true
@@ -68,9 +73,18 @@ if em bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null; then echo 'A máquina 
 servidor() {
   # Como se uma instalação anterior tivesse parado a meio de criar a base.
   sh_em "mkdir -p $BASE/novo/dados && echo x >$BASE/novo/senha"
-  em '/media/GestPro Servidor/instalar.sh'
-  sh_em "! test -e $BASE/novo"
-  passo "Ubuntu $versao: Servidor instalado sem rede, por cima dos restos de uma instalação interrompida"
+  # Um corte de energia com os ficheiros a meio de se copiarem. Repetir chega.
+  docker exec -d "$maquina" '/media/GestPro Servidor/instalar.sh'
+  for _ in $(seq 400); do em sh -c 'ls /usr/lib/gestpro-servidor/pacote/java/lib' >/dev/null 2>&1 && break; sleep 0.2; done
+  docker kill "$maquina" >/dev/null
+  docker start "$maquina" >/dev/null
+  arrancado
+  if sh_em 'dpkg-query -W -f "\${db:Status-Status}" gest-pro-servidor' 2>/dev/null | grep -qx installed; then echo 'O corte chegou tarde.' >&2; exit 1; fi
+  sh_em "test -e $BASE/novo/senha"
+  em '/media/GestPro Servidor/instalar.sh' | tee "$RUNNER_TEMP/primeira-$versao.txt"
+  grep -Eq 'Código de arranque: [2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){3}$' "$RUNNER_TEMP/primeira-$versao.txt"
+  sh_em "if test -e $BASE/novo; then exit 1; fi"
+  passo "Ubuntu $versao: Servidor instalado sem rede, depois de um corte de energia a meio da primeira tentativa"
 
   sh_em '
     for s in gestpro-servidor gestpro-base-dados; do [ "$(systemctl is-active $s) $(systemctl is-enabled $s)" = "active enabled" ]; done
@@ -89,7 +103,7 @@ servidor() {
         if runuser -u \$conta -- cat \$f >/dev/null 2>&1; then echo \"A conta \$conta lê \$f\" >&2; exit 1; fi
       done
     done
-    if runuser -u gestpro -- cat $BASE/dados/PG_VERSION >/dev/null 2>&1; then echo 'O servidor lê os ficheiros da base.' >&2; exit 1; fi
+    if runuser -u gestpro-servidor -- cat $BASE/dados/PG_VERSION >/dev/null 2>&1; then echo 'O servidor lê os ficheiros da base.' >&2; exit 1; fi
     if como touch /usr/lib/gestpro-servidor/pacote/java/bin/x 2>/dev/null; then echo 'Outra conta altera o programa.' >&2; exit 1; fi
     [ -z \"\$(find /usr/lib/gestpro-servidor \\( ! -user root -o -perm /022 \\) ! -type l | head -1)\" ]"
   passo 'Outra conta não lê as palavras-passe nem os dados, nem altera o programa'
@@ -111,11 +125,23 @@ servidor() {
   depois
   passo 'Depois de um corte de energia'
 
-  em pkill -9 -u gestpro-bd -f 'postgres -D' || true
+  antes=$(em systemctl show -p MainPID --value gestpro-base-dados)
+  em kill -9 "$antes"
   sleep 8
   em bash /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-servico.sh arrancar
   depois
+  [ "$(em systemctl show -p MainPID --value gestpro-base-dados)" != "$antes" ]
   passo 'A base volta sozinha depois de o processo ser morto'
+
+  # O porto da base ocupado durante o arranque: os dois serviços têm de voltar sozinhos.
+  em systemctl stop gestpro-servidor gestpro-base-dados
+  ocupar_porto
+  em systemctl start gestpro-servidor || true
+  sleep 12
+  docker rm -f "$maquina-ocupa" >/dev/null
+  sh_em 'for _ in $(seq 90); do [ -z "$(ss -ltnH "sport = :8443")" ] || exit 0; sleep 1; done; exit 1'
+  depois
+  passo 'Voltam sozinhos quando o porto da base fica livre'
 
   em '/media/GestPro Servidor/instalar.sh' >/dev/null
   [ "$(acesso 'Impressão digital')" = "$impressao" ]
@@ -135,33 +161,47 @@ servidor() {
     grep -Eq '99\.0\.0|Contacte' <<<"$recusa"
     depois
   done
-  # Pelo pacote, recusa-se antes de trocar ficheiros, e o que estava instalado volta a correr.
-  sh_em "echo 99.0.0 >$BASE/versao.txt"
-  if em '/media/GestPro Servidor/instalar.sh' >"$RUNNER_TEMP/recusa-$versao.txt" 2>&1; then echo 'O pacote antigo instalou-se.' >&2; exit 1; fi
-  grep -q 'Os dados são da versão 99' "$RUNNER_TEMP/recusa-$versao.txt"
   sh_em "cp /usr/lib/gestpro-servidor/pacote/versao.txt $BASE/versao.txt"
-  passo 'Versão mais antiga ou ilegível recusada'
+  passo 'Dados de uma versão mais recente ou ilegível recusados'
 
-  em '/media/GestPro Servidor/instalar.sh' >/dev/null
+  sh_em "systemctl stop gestpro-servidor gestpro-base-dados; mv $BASE/dados $BASE/fora"
+  if recusa=$(em $SCRIPT instalar 2>&1); then echo 'Criou uma base vazia no lugar dos dados.' >&2; exit 1; fi
+  grep -q 'Faltam os dados' <<<"$recusa"
+  sh_em "if test -e $BASE/dados; then exit 1; fi; mv $BASE/fora $BASE/dados"
+  em $SCRIPT instalar
   depois
+  passo 'Dados em falta: não cria uma base vazia'
+
   sh_em "systemctl stop gestpro-servidor gestpro-base-dados; rm $BASE/versao.txt; mkdir $BASE/novo"
-  docker run -d --rm --name "$maquina-ocupa" --network "container:$maquina" node:24-slim \
-    node -e 'require("net").createServer().listen(28432, "127.0.0.1"); setTimeout(() => process.exit(), 120000)' >/dev/null
-  sleep 2
+  ocupar_porto
   em $SCRIPT instalar
   docker rm -f "$maquina-ocupa" >/dev/null
-  sh_em "! test -e $BASE/novo && ! grep -q ':28432/' $BASE/servidor.properties"
+  sh_em "if test -e $BASE/novo || grep -q ':28432/' $BASE/servidor.properties; then exit 1; fi"
   depois
   passo 'Instalação interrompida completada, noutro porto, com os mesmos dados'
 
   em apt-get purge -y gest-pro-servidor >/dev/null
-  sh_em "! systemctl cat gestpro-servidor gestpro-base-dados 2>/dev/null | grep -q ExecStart
-    ! test -e /usr/lib/gestpro-servidor/pacote/servidor.jar; ! test -e /usr/lib/gestpro; test -f $BASE/dados/PG_VERSION"
+  sh_em "for s in gestpro-servidor gestpro-base-dados; do if systemctl cat \$s >/dev/null 2>&1; then echo \"Ficou \$s\" >&2; exit 1; fi; done
+    if test -e /usr/lib/gestpro-servidor/pacote/servidor.jar || test -e /usr/lib/gestpro; then exit 1; fi
+    test -f $BASE/dados/PG_VERSION"
   passo 'Removido, mesmo com purge, com os dados no sítio'
 
   em '/media/GestPro Servidor/instalar.sh' >/dev/null
   depois
   passo 'Voltou a instalar-se, com os mesmos dados'
+
+  # Uma actualização verdadeira: o mesmo pacote com outra versão. Depois, o antigo por cima dela.
+  sh_em 'cp /media/GestPro\ Servidor/pacotes/GestPro*.deb /var/tmp/antigo.deb; cd /var/tmp; dpkg-deb -R antigo.deb novo
+    sed -i "s/^Version:.*/Version: 99.1.0/" novo/DEBIAN/control; printf 99.1.0 >novo/usr/lib/gestpro-servidor/pacote/versao.txt
+    sed -i "s/$(dpkg-deb -f antigo.deb Version)/99.1.0/g" novo/DEBIAN/preinst; dpkg-deb -Znone -b novo novo.deb >/dev/null; dpkg -i novo.deb'
+  depois
+  if em '/media/GestPro Servidor/instalar.sh' >"$RUNNER_TEMP/recusa-$versao.txt" 2>&1; then echo 'A pasta antiga instalou-se.' >&2; exit 1; fi
+  grep -q 'já tem a versão 99.1.0' "$RUNNER_TEMP/recusa-$versao.txt"
+  if em dpkg -i /var/tmp/antigo.deb >"$RUNNER_TEMP/recusa-$versao.txt" 2>&1; then echo 'O pacote antigo instalou-se.' >&2; exit 1; fi
+  grep -q 'Os dados são da versão 99.1.0' "$RUNNER_TEMP/recusa-$versao.txt"
+  sh_em '[ "$(dpkg-query -W -f "\${db:Status-Status} \${Version}" gest-pro-servidor)" = "installed 99.1.0" ]; systemctl is-active gestpro-servidor gestpro-base-dados >/dev/null'
+  depois
+  passo 'Actualização pelo pacote, e o antigo recusado sem parar o que corre'
 
 }
 
@@ -169,7 +209,7 @@ servidor() {
 posto() {
   docker run -d --name "$ecra" -v "$ecra:/tmp/.X11-unix" gestpro-ecra >/dev/null
   em '/media/GestPro Posto/instalar.sh' >/dev/null
-  sh_em 'mkdir -p /tmp/.X11-unix; ln -s /ecra/X9 /tmp/.X11-unix/X9; useradd -m caixa; ! ldd /usr/bin/gestpro-cliente | grep "not found"
+  sh_em 'mkdir -p /tmp/.X11-unix; ln -s /ecra/X9 /tmp/.X11-unix/X9; useradd -m caixa; if ldd /usr/bin/gestpro-cliente | grep "not found"; then exit 1; fi
     systemd-run -q --unit janela -p User=caixa -E DISPLAY=:9 -E HOME=/home/caixa /usr/bin/gestpro-cliente'
   for _ in $(seq 40); do titulo=$(docker exec -e DISPLAY=:9 "$ecra" xdotool search --onlyvisible --name '^GestPro$' 2>/dev/null || true); [ -z "$titulo" ] || break; sleep 1; done
   [ -n "$titulo" ] || { sh_em 'journalctl -u janela --no-pager | tail -20'; echo 'A janela não abriu.' >&2; exit 1; }
@@ -177,7 +217,7 @@ posto() {
 
   # O Servidor traz a mesma janela: substitui o Posto.
   em '/media/GestPro Servidor/instalar.sh' >/dev/null
-  sh_em '! dpkg -s gest-pro 2>/dev/null | grep -q "ok installed"; test -x /usr/bin/gestpro-cliente; systemctl is-active gestpro-servidor'
+  sh_em 'if dpkg -s gest-pro 2>/dev/null | grep -q "ok installed"; then exit 1; fi; test -x /usr/bin/gestpro-cliente; systemctl is-active gestpro-servidor'
   passo 'Servidor por cima de um Posto'
 }
 

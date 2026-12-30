@@ -19,10 +19,23 @@ opcoes=(-o "Dir::Etc::SourceList=$tmp/fontes.list" -o Dir::Etc::SourceParts=- -o
 export DEBIAN_FRONTEND=noninteractive
 apt-get "${opcoes[@]}" -qq update
 pacote=$(cat "$aqui/pacote.txt")
+nova=$(dpkg-deb -f "$aqui"/pacotes/GestPro*.deb Version)
+# Uma instalação cortada a meio, por exemplo por falta de luz, deixa o dpkg à espera disto.
+dpkg --configure -a || true
+instalada=$(dpkg-query -W -f '${db:Status-Status} ${Version}' "$pacote" 2>/dev/null | sed -n 's/^installed //p') || true # ainda não existe
+if [ -n "$instalada" ] && dpkg --compare-versions "$nova" lt "$instalada"; then
+  echo "Este computador já tem a versão $instalada, mais recente do que a desta pasta ($nova). Nada foi alterado." >&2
+  exit 1
+fi
 accao=()
-if dpkg-query -W -f '${Status}' "$pacote" 2>/dev/null | grep -q 'ok installed'; then accao=(--reinstall); fi
+if [ -n "$instalada" ]; then accao=(--reinstall); fi
 # --no-remove: se algo no sistema não combinar, pára em vez de desinstalar programas do utilizador.
 # O Posto é a excepção: o Servidor já traz a janela dele.
 if [ "$pacote" = gest-pro-servidor ] && dpkg-query -W -f '${Status}' gest-pro 2>/dev/null | grep -q 'ok installed'; then dpkg --remove gest-pro; fi
-apt-get "${opcoes[@]}" install -y --no-remove --no-install-recommends "${accao[@]}" "$pacote"
+apt-get "${opcoes[@]}" install -y --no-remove --no-install-recommends "${accao[@]}" "$pacote" || {
+  echo >&2
+  echo 'A instalação não ficou completa; a razão está acima. Se são programas deste computador que não combinam com' >&2
+  echo "os desta pasta, ligue-o à internet e corra: sudo apt install '$aqui'/pacotes/GestPro*.deb" >&2
+  exit 1
+}
 if [ "$pacote" = gest-pro-servidor ]; then /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh acesso; fi

@@ -86,7 +86,10 @@ impressao=$(acesso 'Impressão digital')
 [[ $impressao =~ ^[0-9a-f]{64}$ ]]
 node instaladores/provar.mjs primeira "$impressao" "$(acesso 'Código de arranque')" "$estado"
 
-ps "Restart-Service GestProBaseDados -Force; Start-Service GestProServidor"
+# O servidor arranca primeiro e falha sem a base: tem de voltar sozinho quando ela voltar.
+ps "Stop-Service GestProServidor, GestProBaseDados; Start-Service GestProServidor; Start-Sleep 15; Start-Service GestProBaseDados
+    foreach (\$i in 1..90) { if (Get-NetTCPConnection -State Listen -LocalPort 8443 -ErrorAction SilentlyContinue) { exit 0 }; Start-Sleep 1 }
+    throw 'O servidor não voltou depois da base.'"
 esperar_estado GestProServidor Running
 "$programa\\pacote\\java\\bin\\java.exe" -version 2>/dev/null
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$programa\\pacote\\instalacao\\gestpro-servico.ps1" arrancar
@@ -119,6 +122,12 @@ if instalacao instalar 2>"$RUNNER_TEMP/recusa.txt" >&2; then echo 'Aceitou dados
 tr -d '\r\n' <"$RUNNER_TEMP/recusa.txt" | grep -q 'Contacte'
 ps "Set-Content '$base\\versao.txt' (Get-Content '$programa\\pacote\\versao.txt') -NoNewline"
 passo 'Versão mais antiga recusada'
+
+ps "Stop-Service GestProServidor, GestProBaseDados -Force; Start-Sleep 5; Rename-Item '$base\\dados' fora"
+if instalacao instalar 2>"$RUNNER_TEMP/recusa.txt" >&2; then echo 'Criou uma base vazia no lugar dos dados.' >&2; exit 1; fi
+tr -d '\r\n' <"$RUNNER_TEMP/recusa.txt" | grep -q 'Faltam os dados'
+ps "if (Test-Path '$base\\dados') { throw 'Criou dados novos.' }; Rename-Item '$base\\fora' dados"
+passo 'Dados em falta: não cria uma base vazia'
 
 # Uma instalação interrompida antes de registar os serviços, com restos, e o porto da base entretanto ocupado.
 instalacao remover

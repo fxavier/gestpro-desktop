@@ -6,13 +6,12 @@ import java.util.Optional;
 import mz.gestpro.contratos.Ficheiros;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
-import org.springframework.context.event.EventListener;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.stereotype.Component;
 
 /** Prova que quem cria o primeiro administrador tem acesso à pasta de dados do servidor. */
 @Component
-class CodigoDeArranque {
+class CodigoDeArranque implements SmartInitializingSingleton {
     static final String FICHEIRO = "arranque/codigo-administrador.txt";
     private static final Logger REGISTOS = LoggerFactory.getLogger(CodigoDeArranque.class);
 
@@ -24,8 +23,9 @@ class CodigoDeArranque {
         this.contas = contas;
     }
 
-    @EventListener(ApplicationReadyEvent.class)
-    void preparar() {
+    /** Antes de o porto abrir: quem instala espera por ele e mostra logo o código. */
+    @Override
+    public void afterSingletonsInstantiated() {
         if (contas.existeAlguma()) apagar();
         else if (guardado().isEmpty()) ficheiros.gravar(FICHEIRO, Codigo.gerar(4).getBytes(StandardCharsets.UTF_8));
     }

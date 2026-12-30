@@ -38,7 +38,7 @@ O ponto único compara `UtilizadoresActivos.contar()` com `Direito.utilizadores(
 
 É tudo de `identidade`, através de `Ficheiros`:
 
-- quando o servidor fica pronto e não há utilizadores, cria `arranque/codigo-administrador.txt`, se ainda não existir;
+- antes de o servidor aceitar ligações, se não há utilizadores, cria `arranque/codigo-administrador.txt`, se ainda não existir;
 - o código tem quatro grupos de quatro caracteres de `23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, separados por `-`; ao comparar, ignora maiúsculas, espaços e hífenes, em tempo constante;
 - apaga o ficheiro depois de criar o administrador. O código nunca vai para os registos.
 

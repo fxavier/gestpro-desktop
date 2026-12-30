@@ -25,7 +25,7 @@ case "$RUNNER_OS" in
     [ "$RUNNER_OS" = Linux ] || jdk=/Library/gestpro-jdk
     sudo rm -rf "$jdk" && sudo cp -RL "$JAVA_HOME" "$jdk"
     if [ "$RUNNER_OS" = Linux ]; then
-      so=linux conta=gestpro dados=/var/lib/gestpro/dados config=/etc/gestpro/servidor.properties
+      so=linux conta=gestpro-servidor dados=/var/lib/gestpro/dados config=/etc/gestpro/servidor.properties
       jar_instalado=/usr/lib/gestpro/servidor.jar
     else
       so=macos conta=_gestpro dados="/Library/Application Support/GestPro/dados"
