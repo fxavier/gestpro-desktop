@@ -17,9 +17,9 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
 | I | inventário, categorias e produto | fase-2/inventario | N1a | fechado (PR #32) |
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
-| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | a corrigir a revisão (794321b) |
+| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | fechado (PR #33) |
 | NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | em curso (39ba9d7) |
-| V | POS | fase-2/pos | I C F | por fazer |
+| V | POS | fase-2/pos | I C F | pronto a arrancar, espera lugar |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
 ## Registo
@@ -52,3 +52,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - F: revisão CHANGES NEEDED: datas futuras em notas e recibos, segundo hash todo a nulo e recibo apagado sem aviso, cliente com dívida desactivado, cinco linhas em falta em `paridade.md`. A corrigir.
 - D1: 384 testes, 0 falhas, 1 saltado; Rust 31; cliente 187. Em revisão de segurança (24757fe). Integração junta no ramo, com `porPin` e `aprovavel` nas operações do caixa. O Terminal passa a dizer `posto` e `destePosto`; retirei `Posto.terminal`, que ninguém preenchia. Falta: `ligarTerminalAoPosto`, exigir o Posto do Terminal ao abrir e movimentar o caixa (o POS também), e aprovar o fecho do caixa de outro. Vai com as correcções da revisão.
 - NU, primeira volta: fornecedores, auditoria, importação de clientes, fornecedores e stock. Segunda volta: contas bancárias e limite de crédito (depois de F), importação de produtos (depois de D6).
+- F: junto. Depois de juntar a integração: servidor 511 testes, 0 falhas, 1 saltado; cliente 190. Os testes de dinheiro da Faturação usam agora o Caixa verdadeiro. Por provar: hash das notas de débito contra o gespro (falta uma ND no cenário de `paridade/`).
+- D1: revisão CHANGES NEEDED: uma resposta perdida no arranque ou na recuperação trancava o cliente fora. Decisão: o Posto cria e grava o segredo antes de pedir, e há `gerarCodigoDeRecuperacao`. Substitui o cabeçalho `X-GestPro-Posto-Novo` de `regras/desktop.md`. A corrigir desde 5d052ec, com a ligação do Terminal ao Posto.
