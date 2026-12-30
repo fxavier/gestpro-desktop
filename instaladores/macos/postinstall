@@ -1,0 +1,2 @@
+#!/bin/bash
+exec bash "/Library/Application Support/GestPro Servidor/pacote/instalacao/gestpro-instalacao.sh" instalar

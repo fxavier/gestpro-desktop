@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Desde o macOS 15, o sistema pergunta antes de deixar uma aplicação falar com outros computadores da rede. -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>O GestPro liga-se ao servidor da sua empresa na rede local.</string>
+</dict>
+</plist>

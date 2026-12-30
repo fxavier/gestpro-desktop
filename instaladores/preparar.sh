@@ -36,6 +36,10 @@ case "$(uname -s)" in
     cp ../servidor/servico/linux/* linux/gestpro-instalacao.sh linux/gestpro-base-dados.service "$pacote/instalacao/"
     sed "s/@VERSAO@/$versao/g" linux/preinst >"$pacote/preinst"
     ;;
+  Darwin)
+    macos/obter-postgres.sh "${PG_DIR:-pg}" "$PWD/$pacote/pgsql"
+    cp ../servidor/servico/macos/* macos/gestpro-instalacao.sh macos/base-de-dados.sh macos/mz.gestpro.base-dados.plist "$pacote/instalacao/"
+    ;;
   *) echo "Ainda não há pacote do Servidor para este sistema." >&2; exit 1 ;;
 esac
 du -sh "$pacote"/*

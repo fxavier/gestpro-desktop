@@ -13,13 +13,22 @@
         <string>/Library/Application Support/GestPro/programa/servidor.jar</string>
         <string>--spring.config.import=file:/Library/Application Support/GestPro/servidor.properties</string>
         <string>--gestpro.dados=/Library/Application Support/GestPro/dados</string>
+        <!-- O servidor roda os seus registos: o launchd nunca larga um ficheiro que tenha aberto. -->
+        <string>--logging.file.name=/Library/Logs/GestPro/servidor.log</string>
+        <string>--logging.logback.rollingpolicy.max-file-size=10MB</string>
+        <string>--logging.logback.rollingpolicy.max-history=30</string>
+        <string>--logging.logback.rollingpolicy.total-size-cap=200MB</string>
+        <string>--logging.threshold.console=OFF</string>
+        <string>--spring.main.banner-mode=off</string>
     </array>
     <key>RunAtLoad</key><true/>
     <key>KeepAlive</key>
     <dict><key>SuccessfulExit</key><false/></dict>
     <key>ThrottleInterval</key><integer>10</integer>
+    <!-- Com 900 pedidos parados demorou 18 s a parar; o launchd dá uns 20 por omissão. -->
+    <key>ExitTimeOut</key><integer>30</integer>
     <key>Umask</key><integer>63</integer>
-    <key>StandardOutPath</key><string>/Library/Logs/GestPro/servidor.log</string>
-    <key>StandardErrorPath</key><string>/Library/Logs/GestPro/servidor.log</string>
+    <key>StandardOutPath</key><string>/Library/Logs/GestPro/arranque.log</string>
+    <key>StandardErrorPath</key><string>/Library/Logs/GestPro/arranque.log</string>
 </dict>
 </plist>

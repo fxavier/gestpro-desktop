@@ -1,0 +1,7 @@
+O servidor GestPro está a correr e volta sozinho quando ligar o computador.
+
+Na pasta Aplicações > GestPro Servidor:
+
+- «GestPro Servidor» abre a janela;
+- «Dados de acesso» mostra o endereço, a impressão digital e o código para criar o primeiro administrador;
+- «Remover o servidor» tira os programas e deixa os dados.
