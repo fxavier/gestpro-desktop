@@ -3,6 +3,7 @@ package mz.gestpro.faturacao;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.DeDocumento;
@@ -17,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 class Integridade {
-    static final int LOTE = 500;
+    static final int LOTE = 500, MAXIMO = 1000;
 
     enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA }
 
@@ -50,8 +51,8 @@ class Integridade {
                 seguintes = faturas.daSerie(serie.serie(), esperado, lote);
                 for (var f : seguintes) {
                     var c = f.cabecalho();
-                    for (; esperado < c.getSequencia(); esperado++) falhas.add(new Falha(serie.numero(esperado), Motivo.NUMERO_EM_FALTA));
-                    esperado++;
+                    emFalta(serie, esperado, c.getSequencia(), falhas);
+                    esperado = c.getSequencia() + 1;
                     verificadas++;
                     if (c.getSequencia() > serie.ultimo()) falhas.add(new Falha(c.getNumero(), Motivo.NUMERO_ACIMA_DO_ULTIMO));
                     var l = porLancar.remove(c.getLancamento());
@@ -62,13 +63,18 @@ class Integridade {
                     anterior = c.getHash();
                 }
             } while (seguintes.size() == lote);
-            for (; esperado <= serie.ultimo(); esperado++) falhas.add(new Falha(serie.numero(esperado), Motivo.NUMERO_EM_FALTA));
+            emFalta(serie, esperado, serie.ultimo() + 1, falhas);
         }
         // Os que sobram: a fatura foi apagada, ou já tem outro lançamento.
         var existem = faturas.existentes(porLancar.values().stream().map(DeDocumento::documento).toList());
         for (var l : porLancar.values())
             falhas.add(new Falha(l.historico().replaceFirst("^Fatura ", ""), existem.contains(l.documento()) ? Motivo.LANCAMENTO_NAO_BATE : Motivo.FATURA_EM_FALTA));
-        return new Resultado(verificadas, List.copyOf(falhas));
+        return new Resultado(verificadas, falhas.stream().limit(MAXIMO).toList());
+    }
+
+    /** Um contador adulterado pode saltar milhões de números: param no máximo, para não esgotar a memória. */
+    private static void emFalta(Series.Estado serie, int desde, int ate, Set<Falha> falhas) {
+        for (int n = desde; n < ate && falhas.size() < MAXIMO; n++) falhas.add(new Falha(serie.numero(n), Motivo.NUMERO_EM_FALTA));
     }
 
     private static boolean totaisCertos(Faturas.Fatura f) {

@@ -427,7 +427,7 @@ export interface paths {
          *     O `id` é escolhido pelo Posto. Repetir o pedido com o mesmo `id`, por exemplo depois de uma falha de rede, devolve a factura já emitida em vez de emitir outra. Com o mesmo `id` e outros dados, recusa com FATURA_JA_EMITIDA.
          *     Recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, TAXA_IVA_SEM_VIGENCIA, MOTIVO_ISENCAO_EM_FALTA,
          *     DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, SERIE_NAO_ENCONTRADA, DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE,
-         *     SERIE_INCOMPLETA se faltar na base a última fatura da série, VALOR_DEMASIADO_GRANDE se o total do documento chegar a 10 000 000 000 000. O carácter nulo num texto e uma data fora dos anos 2000 a 2100 dão PEDIDO_INVALIDO.
+         *     SERIE_INCOMPLETA se faltar na base a última fatura da série ou se o contador tiver recuado, VALOR_DEMASIADO_GRANDE se o total do documento chegar a 10 000 000 000 000. O carácter nulo num texto e uma data fora dos anos 2000 a 2100 dão PEDIDO_INVALIDO.
          *     Uma repetição também pode ser recusada antes de se procurar o `id` (sessão, permissão, Leitura, RELOGIO_RECUADO): isso não diz se a primeira ficou emitida. Confirma-se com GET /faturas/{id}.
          */
         post: operations["emitirFatura"];
@@ -784,7 +784,7 @@ export interface components {
         };
         Integridade: {
             verificadas: number;
-            /** @description Vazio se bate certo tudo o que o hash cobre. O que fica de fora está em servidor.md */
+            /** @description Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md */
             falhas: {
                 numero: string;
                 /** @enum {string} */

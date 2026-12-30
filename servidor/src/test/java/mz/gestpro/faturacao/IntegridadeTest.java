@@ -5,11 +5,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+import org.jooq.impl.DSL;
+import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestMethodOrder;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @TestPropertySource(properties = "teste.contexto=integridade") // estraga a cadeia
+@TestMethodOrder(MethodOrderer.MethodName.class) // o que conta números corre primeiro
 class IntegridadeTest extends CenarioDeFaturacao {
     @Autowired Integridade integridade;
 
@@ -43,6 +50,9 @@ class IntegridadeTest extends CenarioDeFaturacao {
 
         asEscondidas("UPDATE serie_documento SET proximo_numero = 1");
         assertThat(falhas()).as("recuar a série não esconde nada").contains("000002 HASH_NAO_BATE", "000001 NUMERO_ACIMA_DO_ULTIMO", "000008 NUMERO_ACIMA_DO_ULTIMO").hasSize(12);
+        assertThat(emitir(fatura()).codigo()).as("nem se emite por cima").isEqualTo(SERIE_INCOMPLETA);
+        asEscondidas("UPDATE serie_documento SET proximo_numero = 2000000000");
+        assertThat(falhas()).as("um salto enorme não enche a memória").contains("000002 HASH_NAO_BATE", "000009 NUMERO_EM_FALTA").hasSize(Integridade.MAXIMO);
         asEscondidas("UPDATE serie_documento SET proximo_numero = 9");
 
         // Aqui os triggers ficam ligados: a base aceita um lançamento novo que bata certo.
@@ -68,5 +78,29 @@ class IntegridadeTest extends CenarioDeFaturacao {
         asEscondidas("UPDATE partida SET valor = valor + 1 WHERE conta = '711' AND lancamento = (SELECT lancamento FROM fatura" + numero + "7')");
         assertThat(falhas()).contains("000007 LANCAMENTO_NAO_BATE").hasSize(9);
         assertThat(integridade.verificar(2)).as("o tamanho do lote não muda nada").isEqualTo(integridade.verificar(Integridade.LOTE));
+    }
+
+    /** Sem isto, uma emissão a meio da verificação dava falhas que não existem. */
+    @Test
+    void oQueMudaAMeioDaVerificacaoNaoSeVe() throws Exception {
+        var antes = falhas();
+        var emitida = emitida(fatura()).texto("id");
+        assertThat(falhas()).isEqualTo(antes);
+        try (var fio = Executors.newSingleThreadExecutor()) {
+            var aMeio = new AtomicReference<Future<List<String>>>();
+            bd.transaction(t -> {
+                t.dsl().execute("SET LOCAL session_replication_role = replica");
+                t.dsl().execute("LOCK TABLE fatura_linha"); // a verificação já leu os lançamentos e fica aqui à espera
+                aMeio.set(fio.submit(this::falhas));
+                for (int i = 0; t.dsl().fetchCount(DSL.table("pg_locks"), DSL.condition("NOT granted AND relation = 'fatura_linha'::regclass")) == 0; i++) {
+                    assertThat(i).as("a verificação não chegou às linhas").isLessThan(500);
+                    Thread.sleep(20);
+                }
+                t.dsl().execute("UPDATE fatura_linha SET descricao = 'Outra coisa' WHERE ordem = 0 AND fatura = '" + emitida + "'");
+            });
+            assertThat(aMeio.get().get()).isEqualTo(antes);
+        }
+        assertThat(falhas()).hasSize(antes.size() + 1);
+        asEscondidas("UPDATE fatura_linha SET descricao = 'Cimento 50 kg' WHERE ordem = 0 AND fatura = '" + emitida + "'");
     }
 }

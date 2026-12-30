@@ -37,6 +37,7 @@ aprovação: o utilizador aprovou o plano e as cinco decisões em 2026-12-30, e 
 | G4 | N3 N4 D | PASS local | fcc2547: servidor 344 testes (1 saltado, só do Windows), cliente 186, ponta a ponta pela API, jOOQ sem diferenças | máquina |
 | G6 | conjunto | REQUEST-CHANGES, corrigido | sete achados em c4df137: recuar a série calava a verificação; lançamento repetido por detectar; 500 quando falta a fatura anterior; documentos e provas incompletos | revisor de contexto limpo |
 | G4 | conjunto | FAIL no CI de c4df137 | https://github.com/fxavier/gestpro-desktop/actions/runs/52728096299: oito trabalhos verdes, servidor em macOS Intel vermelho por tempo esgotado nos PDF pesados | máquina |
+| G6 | conjunto | PASS | APPROVE de a2fba7e, com três pontos baixos, corrigidos no commit seguinte: falhas da verificação limitadas a 1000, emissão com a série recuada recusada, teste do isolamento | revisor de contexto limpo |
 
 ## Registo
 - 2026-12-30: o `pnpm-lock.yaml` do commit `4362766` repete quatro blocos de `@radix-ui` e o pnpm recusa-o. A bancada tira só as repetições, na cópia descartável.

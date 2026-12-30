@@ -69,7 +69,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   FATURA_JA_EMITIDA: 'Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo.',
   PDF_ALTERADO: 'O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança.',
   FATURA_ALTERADA: 'A fatura foi alterada na base de dados depois de emitida. Reponha-a a partir de uma cópia de segurança.',
-  SERIE_INCOMPLETA: 'Falta na base de dados uma factura desta série. Reponha-a a partir de uma cópia de segurança.',
+  SERIE_INCOMPLETA: 'A série de facturas foi alterada na base de dados. Reponha-a a partir de uma cópia de segurança.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

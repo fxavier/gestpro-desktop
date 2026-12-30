@@ -112,6 +112,8 @@ class Faturas implements UsoDoModulo {
         if (total.compareTo(LIMITE) >= 0) throw new Recusa(CodigoErro.VALOR_DEMASIADO_GRANDE);
 
         var numero = series.numerar(Series.Tipo.FATURA, pedido.dataEmissao());
+        // A série recuou: o número já saiu.
+        if (bd.fetchExists(FATURA, FATURA.SERIE.eq(numero.serie()), FATURA.SEQUENCIA.ge(numero.sequencia()))) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
         var hash = HashDaFatura.calcular(HashDaFatura.serializar(numero.texto(), pedido.dataEmissao(), emitente.nuit(), cliente.nuit(), subtotal, iva, total, linhas),
             hashAnterior(numero.serie(), numero.sequencia()));
         var lancamento = lancamentos.registar(lancamento(id, numero.texto(), pedido.dataEmissao(), subtotal, iva, total, autor));
