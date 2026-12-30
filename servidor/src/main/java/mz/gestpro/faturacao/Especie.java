@@ -2,6 +2,10 @@ package mz.gestpro.faturacao;
 
 import static mz.gestprobd.Tables.FATURA_LINHA;
 import static mz.gestprobd.Tables.FATURA_PDF;
+import static mz.gestprobd.Tables.NOTA_CREDITO_LINHA;
+import static mz.gestprobd.Tables.NOTA_CREDITO_PDF;
+import static mz.gestprobd.Tables.NOTA_DEBITO_LINHA;
+import static mz.gestprobd.Tables.NOTA_DEBITO_PDF;
 
 import java.util.Arrays;
 import java.util.List;
@@ -15,7 +19,9 @@ import org.jooq.impl.DSL;
 
 /** Onde vive cada espécie de documento fiscal. As colunas comuns têm o mesmo nome em todas as tabelas. */
 enum Especie {
-    FATURA(Tables.FATURA, FATURA_LINHA, FATURA_PDF, "fatura", "Fatura", "faturas", Series.Tipo.FATURA, Series.Tipo.FATURA_RECIBO);
+    FATURA(Tables.FATURA, FATURA_LINHA, FATURA_PDF, "fatura", "Fatura", "faturas", Series.Tipo.FATURA, Series.Tipo.FATURA_RECIBO),
+    NOTA_CREDITO(Tables.NOTA_CREDITO, NOTA_CREDITO_LINHA, NOTA_CREDITO_PDF, "nota", "NotaCredito", "notas-credito", Series.Tipo.NOTA_CREDITO),
+    NOTA_DEBITO(Tables.NOTA_DEBITO, NOTA_DEBITO_LINHA, NOTA_DEBITO_PDF, "nota", "NotaDebito", "notas-debito", Series.Tipo.NOTA_DEBITO);
 
     final Table<? extends TableRecord<?>> tabela, linhas, pdfs;
     /** A coluna que liga as linhas e o PDF ao documento. */

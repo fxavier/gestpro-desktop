@@ -3,6 +3,7 @@ package mz.gestpro.faturacao;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import org.jooq.TableRecord;
@@ -39,13 +40,14 @@ record Documento<R extends TableRecord<?>>(R cabecalho, List<? extends TableReco
 
     /** O tipo da série, como entra no hash. Numa fatura está gravado; numa nota é o da tabela. */
     String tipo() {
-        var gravado = cabecalho.field("tipo") == null ? null : texto("tipo");
-        return gravado == null ? especie().name() : gravado;
+        return especie() == Especie.FATURA ? texto("tipo") : especie().name();
     }
 
     String serializacao() {
+        // Uma nota de débito pode não referir nenhuma fatura.
+        var notas = especie() == Especie.FATURA ? new String[0] : new String[] {Objects.requireNonNullElse(texto("fatura_numero"), ""), texto("motivo")};
         return HashDaFatura.serializar(tipo(), texto("numero"), instante("data_emissao"), texto("emitente_nuit"), texto("cliente_nuit"),
-            valor("subtotal"), valor("iva_total"), valor("total"), linhas());
+            valor("subtotal"), valor("iva_total"), valor("total"), linhas(), notas);
     }
 
     BigDecimal somar(String campo) {

@@ -1,0 +1,134 @@
+package mz.gestpro.faturacao;
+
+import static mz.gestprobd.Tables.FATURA;
+import static mz.gestprobd.Tables.NOTA_CREDITO;
+import static mz.gestprobd.Tables.NOTA_CREDITO_CANCELAMENTO;
+import static mz.gestprobd.Tables.NOTA_CREDITO_LIQUIDACAO;
+import static mz.gestprobd.Tables.NOTA_DEBITO;
+import static mz.gestprobd.Tables.NOTA_DEBITO_CANCELAMENTO;
+import static mz.gestprobd.Tables.RECEBIMENTO;
+import static mz.gestprobd.Tables.RECEBIMENTO_ANULACAO;
+import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.exists;
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.least;
+import static org.jooq.impl.DSL.notExists;
+import static org.jooq.impl.DSL.select;
+import static org.jooq.impl.DSL.selectOne;
+import static org.jooq.impl.DSL.sum;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import mz.gestpro.nucleo.Clientes;
+import mz.gestpro.nucleo.DividaDeClientes;
+import mz.gestpro.nucleo.Maputo;
+import org.jooq.Condition;
+import org.jooq.DSLContext;
+import org.jooq.Field;
+import org.jooq.Record1;
+import org.jooq.Select;
+import org.jooq.impl.DSL;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** O que está por receber. Nada disto se guarda: sai sempre dos recebimentos, das anulações e das liquidações. */
+@Service
+@Transactional(readOnly = true)
+class Saldos implements DividaDeClientes {
+    private static final BigDecimal NADA = new BigDecimal("0.00");
+    static final Condition RECEBIMENTO_VIVO = notExists(selectOne().from(RECEBIMENTO_ANULACAO).where(RECEBIMENTO_ANULACAO.RECEBIMENTO.eq(RECEBIMENTO.ID)));
+    static final Condition NC_CANCELADA = exists(selectOne().from(NOTA_CREDITO_CANCELAMENTO).where(NOTA_CREDITO_CANCELAMENTO.NOTA.eq(NOTA_CREDITO.ID)));
+    static final Condition NC_LIQUIDADA = exists(selectOne().from(NOTA_CREDITO_LIQUIDACAO).where(NOTA_CREDITO_LIQUIDACAO.NOTA.eq(NOTA_CREDITO.ID)));
+    static final Condition ND_CANCELADA = exists(selectOne().from(NOTA_DEBITO_CANCELAMENTO).where(NOTA_DEBITO_CANCELAMENTO.NOTA.eq(NOTA_DEBITO.ID)));
+    static final Condition ND_RECEBIDA = exists(selectOne().from(RECEBIMENTO).where(RECEBIMENTO.NOTA_DEBITO.eq(NOTA_DEBITO.ID), RECEBIMENTO_VIVO));
+
+    /** Do total de uma fatura: menos o que se recebeu e não se anulou, menos as notas que se abateram. As por liquidar não contam. */
+    static final Field<BigDecimal> EM_ABERTO = FATURA.TOTAL.minus(FATURA.RECEBIDO_NA_EMISSAO)
+        .minus(soma(select(sum(RECEBIMENTO.VALOR)).from(RECEBIMENTO).where(RECEBIMENTO.FATURA.eq(FATURA.ID), RECEBIMENTO_VIVO)))
+        .minus(soma(select(sum(NOTA_CREDITO_LIQUIDACAO.VALOR)).from(NOTA_CREDITO_LIQUIDACAO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_LIQUIDACAO.NOTA))
+            .where(NOTA_CREDITO.FATURA.eq(FATURA.ID), NOTA_CREDITO_LIQUIDACAO.FORMA.eq("COMPENSACAO"))));
+
+    private static final Field<BigDecimal> POR_LIQUIDAR = soma(select(sum(NOTA_CREDITO.TOTAL)).from(NOTA_CREDITO)
+        .where(NOTA_CREDITO.FATURA.eq(FATURA.ID), DSL.not(NC_LIQUIDADA), DSL.not(NC_CANCELADA)));
+
+    record DaFatura(BigDecimal emAberto, BigDecimal notasPorLiquidar) {
+        /** Receber mais do que isto obrigava a devolver logo a seguir. */
+        BigDecimal aReceber() {
+            return emAberto.subtract(notasPorLiquidar);
+        }
+    }
+
+    record DoCliente(BigDecimal emAberto, BigDecimal vencido, BigDecimal creditoUtilizado, BigDecimal limiteCredito) {}
+
+    record Movimento(UUID documento, String tipo, String numero, Instant data, BigDecimal debito, BigDecimal credito) {}
+
+    record Conta(DoCliente saldos, List<Movimento> itens, int total) {}
+
+    private final DSLContext bd;
+    private final Clock clock;
+    private final Clientes clientes;
+
+    Saldos(DSLContext bd, Clock clock, Clientes clientes) {
+        this.bd = bd;
+        this.clock = clock;
+        this.clientes = clientes;
+    }
+
+    DaFatura daFatura(UUID fatura) {
+        return bd.select(EM_ABERTO, POR_LIQUIDAR).from(FATURA).where(FATURA.ID.eq(fatura)).fetchSingle(r -> new DaFatura(r.value1(), r.value2()));
+    }
+
+    boolean vencida(Instant vencimento, BigDecimal emAberto) {
+        return emAberto.signum() > 0 && Maputo.dia(clock.instant()).isAfter(Maputo.dia(vencimento));
+    }
+
+    @Override
+    public boolean temPorPagar(UUID cliente) {
+        return emAberto(cliente).signum() > 0;
+    }
+
+    private BigDecimal emAberto(UUID cliente) {
+        return bd.select(soma(select(sum(EM_ABERTO)).from(FATURA).where(FATURA.CLIENTE.eq(cliente))).plus(
+            soma(select(sum(NOTA_DEBITO.TOTAL)).from(NOTA_DEBITO).where(NOTA_DEBITO.CLIENTE.eq(cliente), DSL.not(ND_RECEBIDA), DSL.not(ND_CANCELADA))))).fetchSingle().value1();
+    }
+
+    /** Cada linha é uma partida na conta do cliente: a soma dos débitos menos os créditos é o que ele deve, menos as notas por liquidar. */
+    Conta contaCorrente(UUID cliente, int pagina) {
+        var limite = clientes.obter(cliente).limiteCredito();
+        var hoje = Maputo.dia(clock.instant()).atStartOfDay(Maputo.FUSO).toInstant();
+        var aberto = emAberto(cliente);
+        var faturas = bd.select(coalesce(sum(EM_ABERTO).filterWhere(FATURA.DATA_VENCIMENTO.lt(hoje)), NADA), coalesce(sum(least(EM_ABERTO, POR_LIQUIDAR)), NADA))
+            .from(FATURA).where(FATURA.CLIENTE.eq(cliente)).fetchSingle();
+
+        var zero = inline(NADA);
+        var recebimentos = RECEBIMENTO.leftJoin(FATURA).on(FATURA.ID.eq(RECEBIMENTO.FATURA)).leftJoin(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(RECEBIMENTO.NOTA_DEBITO));
+        var numeroRecebido = coalesce(FATURA.NUMERO, NOTA_DEBITO.NUMERO);
+        var doCliente = coalesce(FATURA.CLIENTE, NOTA_DEBITO.CLIENTE).eq(cliente);
+        var tudo = select(FATURA.ID.as("documento"), FATURA.TIPO.as("tipo"), FATURA.NUMERO.as("numero"), FATURA.DATA_EMISSAO.as("data"), FATURA.TOTAL.as("debito"), FATURA.RECEBIDO_NA_EMISSAO.as("credito"))
+                .from(FATURA).where(FATURA.CLIENTE.eq(cliente))
+            .unionAll(select(NOTA_CREDITO.ID, inline("NOTA_CREDITO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO.DATA_EMISSAO, zero, NOTA_CREDITO.TOTAL).from(NOTA_CREDITO).where(NOTA_CREDITO.CLIENTE.eq(cliente)))
+            .unionAll(select(NOTA_DEBITO.ID, inline("NOTA_DEBITO"), NOTA_DEBITO.NUMERO, NOTA_DEBITO.DATA_EMISSAO, NOTA_DEBITO.TOTAL, zero).from(NOTA_DEBITO).where(NOTA_DEBITO.CLIENTE.eq(cliente)))
+            .unionAll(select(RECEBIMENTO.ID, inline("RECEBIMENTO"), numeroRecebido, RECEBIMENTO.RECEBIDO_EM, zero, RECEBIMENTO.VALOR).from(recebimentos).where(doCliente))
+            .unionAll(select(RECEBIMENTO.ID, inline("ANULACAO"), numeroRecebido, RECEBIMENTO_ANULACAO.ANULADO_EM, RECEBIMENTO.VALOR, zero)
+                .from(recebimentos.join(RECEBIMENTO_ANULACAO).on(RECEBIMENTO_ANULACAO.RECEBIMENTO.eq(RECEBIMENTO.ID))).where(doCliente))
+            .unionAll(select(NOTA_CREDITO.ID, inline("DEVOLUCAO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO_LIQUIDACAO.LIQUIDADA_EM, sum(NOTA_CREDITO_LIQUIDACAO.VALOR), zero)
+                .from(NOTA_CREDITO_LIQUIDACAO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_LIQUIDACAO.NOTA))
+                .where(NOTA_CREDITO.CLIENTE.eq(cliente), NOTA_CREDITO_LIQUIDACAO.FORMA.eq("DEVOLUCAO")).groupBy(NOTA_CREDITO.ID, NOTA_CREDITO_LIQUIDACAO.LIQUIDADA_EM))
+            .unionAll(select(NOTA_CREDITO.ID, inline("CANCELAMENTO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO_CANCELAMENTO.CANCELADA_EM, NOTA_CREDITO.TOTAL, zero)
+                .from(NOTA_CREDITO_CANCELAMENTO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_CANCELAMENTO.NOTA)).where(NOTA_CREDITO.CLIENTE.eq(cliente)))
+            .unionAll(select(NOTA_DEBITO.ID, inline("CANCELAMENTO"), NOTA_DEBITO.NUMERO, NOTA_DEBITO_CANCELAMENTO.CANCELADA_EM, zero, NOTA_DEBITO.TOTAL)
+                .from(NOTA_DEBITO_CANCELAMENTO).join(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(NOTA_DEBITO_CANCELAMENTO.NOTA)).where(NOTA_DEBITO.CLIENTE.eq(cliente)))
+            .asTable("movimento");
+        var itens = bd.selectFrom(tudo).orderBy(field("data").desc(), field("documento"), field("tipo")).limit(Faturas.POR_PAGINA).offset((long) pagina * Faturas.POR_PAGINA)
+            .fetch(r -> new Movimento(r.value1(), r.value2(), r.value3(), r.value4(), r.value5(), r.value6()));
+        return new Conta(new DoCliente(aberto, faturas.value1(), aberto.subtract(faturas.value2()), limite), itens, bd.fetchCount(tudo));
+    }
+
+    private static Field<BigDecimal> soma(Select<Record1<BigDecimal>> parcelas) {
+        return coalesce(field(parcelas), NADA);
+    }
+}

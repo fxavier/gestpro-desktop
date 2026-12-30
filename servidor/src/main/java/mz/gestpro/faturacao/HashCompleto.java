@@ -22,9 +22,13 @@ final class HashCompleto {
     private static final List<String> COMUNS = List.of("id", "serie", "sequencia", "numero_de_linhas", "emitente_nome", "emitente_morada", "emitente_contacto",
         "emitente_regime_iva", "cliente", "cliente_nome", "cliente_morada", "lancamento", "emitida_por", "emitida_em");
     private static final Map<Especie, List<String>> DO_CABECALHO = Map.of(
-        Especie.FATURA, List.of("data_vencimento", "observacoes", "recebido_na_emissao"));
+        Especie.FATURA, List.of("data_vencimento", "observacoes", "recebido_na_emissao"),
+        Especie.NOTA_CREDITO, List.of("fatura"),
+        Especie.NOTA_DEBITO, List.of("fatura", "natureza", "conta_credito"));
     private static final Map<Especie, List<String>> DA_LINHA = Map.of(
-        Especie.FATURA, List.of("ordem", "produto", "conta_vendas"));
+        Especie.FATURA, List.of("ordem", "produto", "conta_vendas"),
+        Especie.NOTA_CREDITO, List.of("ordem", "fatura", "fatura_ordem", "produto", "conta_vendas"),
+        Especie.NOTA_DEBITO, List.of("ordem"));
 
     private HashCompleto() {}
 

@@ -103,6 +103,7 @@ class FaturasTest extends CenarioDeFaturacao {
         var casos = Map.ofEntries(
             Map.entry(fatura("cliente", UUID.randomUUID()), NAO_ENCONTRADO),
             Map.entry(fatura("cliente", inactivo), CLIENTE_NAO_ATIVO),
+            Map.entry(fatura("cliente", mz.gestpro.nucleo.Clientes.CONSUMIDOR_FINAL), CLIENTE_TECNICO),
             Map.entry(fatura("linhas", List.of(linha("produto", UUID.randomUUID()))), NAO_ENCONTRADO),
             Map.entry(fatura("linhas", List.of(linha("taxaIva", "0.17"))), TAXA_IVA_SEM_VIGENCIA),
             Map.entry(fatura("linhas", List.of(linha("taxaIva", "0"))), MOTIVO_ISENCAO_EM_FALTA),

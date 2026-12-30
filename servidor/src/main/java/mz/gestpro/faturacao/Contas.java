@@ -13,9 +13,18 @@ import mz.gestpro.nucleo.Lancamentos.Partida;
 
 /** As contas e as partidas que os documentos partilham. */
 final class Contas {
-    static final String CLIENTES = "411", VENDAS = "711", IVA_LIQUIDADO = "44331";
+    static final String CAIXA = "111", BANCOS = "121", CLIENTES = "411", VENDAS = "711", IVA_LIQUIDADO = "44331";
 
     private Contas() {}
+
+    /** Nas vendas do POS, que não dizem em que conta bancária entrou: tudo o que não é dinheiro vai para a 121. */
+    static String de(Vendas.Meio meio) {
+        return switch (meio) {
+            case DINHEIRO -> CAIXA;
+            case CREDITO -> CLIENTES;
+            case CARTAO, TRANSFERENCIA, CHEQUE, MPESA, EMOLA -> BANCOS;
+        };
+    }
 
     /** Uma partida por conta de vendas, pela ordem das linhas. As que somam zero não entram, salvo se forem todas. */
     static List<Partida> receita(Documento<?> d, Lado lado, String historico) {

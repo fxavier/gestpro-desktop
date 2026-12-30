@@ -1,5 +1,8 @@
 package mz.gestpro.faturacao;
 
+import static mz.gestprobd.Tables.NOTA_CREDITO_LIQUIDACAO;
+import static org.jooq.impl.DSL.sum;
+
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -10,6 +13,7 @@ import mz.gestpro.faturacao.Documentos.Anterior;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.DeDocumento;
 import mz.gestpro.nucleo.Series;
+import org.jooq.DSLContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,11 +33,13 @@ class Integridade {
 
     record Resultado(int verificadas, List<Falha> falhas) {}
 
+    private final DSLContext bd;
     private final Documentos documentos;
     private final Series series;
     private final Lancamentos lancamentos;
 
-    Integridade(Documentos documentos, Series series, Lancamentos lancamentos) {
+    Integridade(DSLContext bd, Documentos documentos, Series series, Lancamentos lancamentos) {
+        this.bd = bd;
         this.documentos = documentos;
         this.series = series;
         this.lancamentos = lancamentos;
@@ -47,6 +53,7 @@ class Integridade {
         for (var especie : Especie.values()) {
             var porLancar = new LinkedHashMap<UUID, DeDocumento>();
             for (var l : lancamentos.deDocumentos(especie.documento)) porLancar.put(l.lancamento(), l);
+            if (especie == Especie.NOTA_CREDITO) tirarDevolucoes(porLancar);
             for (var tipo : especie.series)
                 for (var serie : series.estados(tipo)) verificadas += verificar(especie, serie, lote, porLancar, falhas);
             // Os que sobram: o documento foi apagado, ou já tem outro lançamento.
@@ -55,6 +62,13 @@ class Integridade {
                 falhas.add(new Falha(numero(l.historico()), existem.contains(l.documento()) ? Motivo.LANCAMENTO_NAO_BATE : Motivo.FATURA_EM_FALTA));
         }
         return new Resultado(verificadas, falhas.stream().limit(MAXIMO).toList());
+    }
+
+    /** Uma nota tem o lançamento da emissão e, se se devolveu dinheiro, outro. Só sai daqui o que bate com o que se devolveu. */
+    private void tirarDevolucoes(LinkedHashMap<UUID, DeDocumento> porLancar) {
+        var l = NOTA_CREDITO_LIQUIDACAO;
+        bd.select(l.LANCAMENTO, l.NOTA, sum(l.VALOR)).from(l).where(l.LANCAMENTO.isNotNull()).groupBy(l.LANCAMENTO, l.NOTA)
+            .forEach(d -> porLancar.computeIfPresent(d.value1(), (id, lancado) -> lancado.documento().equals(d.value2()) && lancado.total() != null && lancado.total().compareTo(d.value3()) == 0 ? null : lancado));
     }
 
     private int verificar(Especie especie, Series.Estado serie, int lote, LinkedHashMap<UUID, DeDocumento> porLancar, Set<Falha> falhas) {

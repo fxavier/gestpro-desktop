@@ -21,6 +21,7 @@ import mz.gestpro.nucleo.Empresas;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.Lancamento;
 import mz.gestpro.nucleo.Series;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Table;
@@ -114,6 +115,7 @@ class Documentos {
         c.set(field(name("lancamento"), UUID.class), lancamentos.registar(lancamento.apply(d)));
         c.set(HASH, HashDaFatura.calcular(d.serializacao(), anterior.hash()));
         c.set(HASH_COMPLETO, HashCompleto.calcular(d, anterior.hashCompleto()));
+        c.attach(bd.configuration());
         c.insert();
         bd.batchInsert(linhas).execute();
         return d;
@@ -125,6 +127,10 @@ class Documentos {
 
     <R extends TableRecord<?>> Documento<R> obter(Table<R> tabela, UUID id) {
         return procurar(tabela, id).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    <R extends TableRecord<?>> List<Documento<R>> obter(Table<R> tabela, List<UUID> ids) {
+        return comLinhas(tabela, bd.selectFrom(tabela).where(ID.in(ids)).fetch());
     }
 
     /** Recusa o documento que já não bate com os seus hashes. */
@@ -141,6 +147,13 @@ class Documentos {
         var completo = d.texto("hash_completo");
         return completo == null ? anterior.hashCompleto().isEmpty() && d.tipo().equals(Series.Tipo.FATURA.name())
             : HashCompleto.calcular(d, anterior.hashCompleto()).equals(completo);
+    }
+
+    /** Parte do número ou do nome do cliente. */
+    static Condition pesquisa(String texto) {
+        var parte = texto.strip();
+        return parte.isEmpty() ? DSL.noCondition()
+            : field(name("numero"), String.class).containsIgnoreCase(parte).or(field(name("cliente_nome"), String.class).containsIgnoreCase(parte));
     }
 
     /** Por ordem de número, no máximo {@code quantas}. */
@@ -162,7 +175,7 @@ class Documentos {
             .fetchOptional(r -> new Anterior(r.value1(), r.value2() == null ? "" : r.value2())).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
     }
 
-    <R extends TableRecord<?>> List<Documento<R>> comLinhas(Table<R> tabela, List<R> cabecalhos) {
+    private <R extends TableRecord<?>> List<Documento<R>> comLinhas(Table<R> tabela, List<R> cabecalhos) {
         var especie = Especie.de(tabela);
         var dono = especie.dono();
         var linhas = bd.selectFrom(especie.linhas).where(dono.in(cabecalhos.stream().map(c -> c.get(ID)).toList())).orderBy(dono, field(name("ordem"))).fetch().stream()

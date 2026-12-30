@@ -66,6 +66,8 @@ class PdfDaFaturaTest {
     private static Documento<FaturaRecord> fatura(JsonNode p) {
         var d = p.get("documento");
         var f = new FaturaRecord();
+        f.setTipo("FATURA");
+        f.setRecebidoNaEmissao(BigDecimal.ZERO);
         f.setNumero(texto(d, "numero"));
         f.setDataEmissao(Instant.parse(texto(p, "dataEmissao")));
         f.setDataVencimento(Instant.parse("%3$s-%2$s-%1$sT10:00:00Z".formatted((Object[]) texto(d, "dataVencimento").split("/"))));

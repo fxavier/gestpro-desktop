@@ -1008,7 +1008,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
-      x-por-construir: faturacao
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimentos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1021,7 +1020,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:fatura:pagar
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoRecebimento' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimento' } } } }
@@ -1035,7 +1033,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:fatura:gerir
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AnulacaoDeRecebimento' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimento' } } } }
@@ -1046,7 +1043,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
-      x-por-construir: faturacao
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: fatura, in: query, schema: { type: string, format: uuid } }
@@ -1063,7 +1059,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: EMISSAO
       x-permissao: faturacao:nc:emitir
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaNotaDeCredito' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
@@ -1075,7 +1070,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
-      x-por-construir: faturacao
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1089,7 +1083,6 @@ paths:
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
       x-transaccao: propria
-      x-por-construir: faturacao
       responses:
         '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1104,7 +1097,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nc:liquidar
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LiquidacaoDeNota' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
@@ -1118,7 +1110,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nc:cancelar
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
@@ -1129,7 +1120,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
-      x-por-construir: faturacao
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: cliente, in: query, schema: { type: string, format: uuid } }
@@ -1146,7 +1136,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: EMISSAO
       x-permissao: faturacao:nd:emitir
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaNotaDeDebito' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeDebito' } } } }
@@ -1158,7 +1147,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
-      x-por-construir: faturacao
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeDebito' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1172,7 +1160,6 @@ paths:
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
       x-transaccao: propria
-      x-por-construir: faturacao
       responses:
         '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1187,7 +1174,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nd:liquidar
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoRecebimento' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimento' } } } }
@@ -1201,7 +1187,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nd:cancelar
-      x-por-construir: faturacao
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeDebito' } } } }
@@ -1230,7 +1215,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:leitura
-      x-por-construir: faturacao
       parameters:
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:

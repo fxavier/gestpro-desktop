@@ -21,8 +21,11 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.Series;
 
 /** O documento que o cliente recebe. Mostra o que ficou gravado na emissão; não volta a fazer contas. */
 final class PdfDaFatura {
@@ -49,7 +52,7 @@ final class PdfDaFatura {
 
     private byte[] desenhar() throws IOException {
         var info = papel.documento.getDocumentInformation();
-        info.setTitle("Factura " + documento.texto("numero"));
+        info.setTitle(nome() + " " + documento.texto("numero"));
         info.setAuthor(documento.texto("emitente_nome"));
         info.setCreator("GestPro");
         info.setProducer("GestPro");
@@ -57,12 +60,16 @@ final class PdfDaFatura {
 
         cabecalho();
         adquirenteEDocumento();
+        if (documento.especie() != Especie.FATURA) {
+            rotulo("Motivo");
+            for (var paragrafo : documento.texto("motivo").split("\\R")) texto(paragrafo, TINTA);
+        }
         titulo("Linhas");
         linhas();
         titulo("Resumo de IVA");
         resumo();
         totais();
-        if (documento.texto("observacoes") != null) {
+        if (documento.especie() == Especie.FATURA && documento.texto("observacoes") != null) {
             rotulo("Observações");
             for (var paragrafo : documento.texto("observacoes").split("\\R")) texto(paragrafo, TINTA);
         }
@@ -71,13 +78,22 @@ final class PdfDaFatura {
         return papel.terminar(String.join("  ·  ", mencoes()));
     }
 
+    private String nome() {
+        return switch (Series.Tipo.valueOf(documento.tipo())) {
+            case FATURA_RECIBO -> "Factura-Recibo";
+            case NOTA_CREDITO -> "Nota de crédito";
+            case NOTA_DEBITO -> "Nota de débito";
+            default -> "Factura";
+        };
+    }
+
     private void cabecalho() throws IOException {
         float metade = LARGURA * 0.6f, direita = MARGEM + metade + 10, larguraDireita = LARGURA - metade - 10;
         float y = papel.paragrafo(documento.texto("emitente_nome"), MARGEM, papel.y, metade, 14, MARCA);
         y = papel.paragrafo("NUIT: " + documento.texto("emitente_nuit"), MARGEM, y, metade, PEQUENA, SUAVE);
         y = papel.paragrafo(documento.texto("emitente_morada"), MARGEM, y, metade, PEQUENA, SUAVE);
         if (documento.texto("emitente_contacto") != null) y = papel.paragrafo(documento.texto("emitente_contacto"), MARGEM, y, metade, PEQUENA, SUAVE);
-        papel.texto("Factura", direita, papel.y, larguraDireita, 16, TINTA, true);
+        papel.texto(nome(), direita, papel.y, larguraDireita, 16, TINTA, true);
         papel.texto("Nº " + documento.texto("numero"), direita, papel.y - entrelinha(16), larguraDireita, PEQUENA, SUAVE, true);
         papel.y = y - 6;
         papel.rectangulo(MARGEM, papel.y, LARGURA, 2, MARCA, true);
@@ -91,7 +107,9 @@ final class PdfDaFatura {
         y = papel.paragrafo("NUIT: " + documento.texto("cliente_nuit"), x, y, util, PEQUENA, TINTA);
         if (documento.texto("cliente_morada") != null) y = papel.paragrafo(documento.texto("cliente_morada"), x, y, util, PEQUENA, SUAVE);
         float y2 = papel.paragrafo("DOCUMENTO", x2, topo - 8, util, PEQUENA, SUAVE);
-        for (var linha : List.of("Data de emissão: " + dia(documento.instante("data_emissao")), "Vencimento: " + dia(documento.instante("data_vencimento")), "Moeda: MZN", "Regime IVA: " + documento.texto("emitente_regime_iva")))
+        var fatura = documento.especie() == Especie.FATURA ? null : documento.texto("fatura_numero");
+        var segunda = documento.especie() == Especie.FATURA ? "Vencimento: " + dia(documento.instante("data_vencimento")) : fatura == null ? null : "Refere-se à factura " + fatura;
+        for (var linha : Stream.of("Data de emissão: " + dia(documento.instante("data_emissao")), segunda, "Moeda: MZN", "Regime IVA: " + documento.texto("emitente_regime_iva")).filter(Objects::nonNull).toList())
             y2 = papel.paragrafo(linha, x2, y2, util, PEQUENA, TINTA);
         float altura = topo - Math.min(y, y2) + 4;
         papel.rectangulo(MARGEM, topo, largura, altura, LINHA, false);
@@ -141,6 +159,7 @@ final class PdfDaFatura {
         papel.rectangulo(MARGEM + LARGURA - 240, papel.y, 240, 1, TINTA, true);
         papel.y -= 4;
         total("Total", documento.valor("total"), 11);
+        if (documento.especie() == Especie.FATURA && documento.valor("recebido_na_emissao").signum() > 0) total("Recebido", documento.valor("recebido_na_emissao"), BASE);
     }
 
     private void total(String nome, BigDecimal valor, float corpo) throws IOException {

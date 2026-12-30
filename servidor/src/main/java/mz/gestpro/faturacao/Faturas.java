@@ -1,6 +1,7 @@
 package mz.gestpro.faturacao;
 
 import static mz.gestprobd.Tables.FATURA;
+import static mz.gestprobd.Tables.NOTA_DEBITO;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -24,9 +25,7 @@ import mz.gestpro.nucleo.Series;
 import mz.gestpro.nucleo.TaxasDeIva;
 import mz.gestprobd.tables.records.FaturaLinhaRecord;
 import mz.gestprobd.tables.records.FaturaRecord;
-import org.jooq.Condition;
 import org.jooq.DSLContext;
-import org.jooq.impl.DSL;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +37,9 @@ class Faturas implements UsoDoModulo {
     /** O que o utilizador escolheu, já com as contas feitas. */
     record Conteudo(UUID cliente, Instant dataEmissao, Instant dataVencimento, String observacoes, List<LinhaDeFatura> linhas) {}
 
-    record Pagina(List<FaturaRecord> itens, int total) {}
+    record Resumo(FaturaRecord fatura, BigDecimal emAberto) {}
+
+    record Pagina(List<Resumo> itens, int total) {}
 
     private final DSLContext bd;
     private final Documentos documentos;
@@ -61,7 +62,8 @@ class Faturas implements UsoDoModulo {
 
     @Override
     public boolean jaUsado() {
-        return bd.fetchExists(FATURA);
+        // Uma nota de crédito tem sempre a sua fatura; uma de débito pode não ter.
+        return bd.fetchExists(FATURA) || bd.fetchExists(NOTA_DEBITO);
     }
 
     /** Documento, número, lançamento e hashes na mesma transacção. A ordem das trancas está em docs/contratos/servidor.md. */
@@ -102,10 +104,9 @@ class Faturas implements UsoDoModulo {
 
     @Transactional(readOnly = true)
     Pagina listar(String pesquisa, int pagina) {
-        Condition filtro = pesquisa.isBlank() ? DSL.noCondition()
-            : FATURA.NUMERO.containsIgnoreCase(pesquisa.strip()).or(FATURA.CLIENTE_NOME.containsIgnoreCase(pesquisa.strip()));
-        return new Pagina(bd.selectFrom(FATURA).where(filtro).orderBy(FATURA.DATA_EMISSAO.desc(), FATURA.SEQUENCIA.desc(), FATURA.ID)
-            .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(), bd.fetchCount(FATURA, filtro));
+        var filtro = Documentos.pesquisa(pesquisa);
+        return new Pagina(bd.select(FATURA, Saldos.EM_ABERTO).from(FATURA).where(filtro).orderBy(FATURA.DATA_EMISSAO.desc(), FATURA.SEQUENCIA.desc(), FATURA.ID)
+            .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(r -> new Resumo(r.value1(), r.value2())), bd.fetchCount(FATURA, filtro));
     }
 
     /** Recusa um produto que não exista. */
