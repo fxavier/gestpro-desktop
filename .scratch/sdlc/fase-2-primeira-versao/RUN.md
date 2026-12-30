@@ -61,3 +61,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - NU: 9c620c8, 563 testes, 0 falhas, 1 saltado. Em revisão independente. Por fazer no contrato (fio principal): `avisoDeCredito` na emissão de factura e venda (F-11), `motivo` ao desactivar cliente ou fornecedor (F-15), linha do limite e da auditoria em `paridade.md`. A ver em cada pista: que mudanças de utilizadores, licença, empresa, armazéns, séries e taxas chamam a Auditoria.
 - D5: PR #35, correcções aprovadas por revisor independente; fila CUPS verdadeira provada em Ubuntu na execução 52849568550.
 - M: 737c031 aprovado por revisor independente. O instalador de Ubuntu falhou nas execuções 52849089310 e 52849568550 por defeito da prova (`pg_restore | grep -q` com pipefail; 36 falhas em 200 reproduzidas). Corrigido em 3338724 e 488b0ee; nova execução 52850626280 sobre ef7e953.
+- D1: fechado, PR #36 (5516672). Suite 565/0/1 em 3040294; segunda revisão APPROVED. Depois dela, duas correcções opcionais em `ligacao.rs` (vermelho visto; 33 testes Rust). Por fazer depois do POS: `Gaveta` confirmar o Posto nos recebimentos e devoluções em numerário.
+- D2 (Registo externo de séries): `fase-2/registo-de-series`, em curso desde 5516672, com autorização para a V17 e duas operações no contrato.
+- CI: cada push com PR aberto corre duas vezes. Fica só a execução do PR, ou a da integração depois do merge; as repetidas são canceladas por mim e não contam como prova.
+
