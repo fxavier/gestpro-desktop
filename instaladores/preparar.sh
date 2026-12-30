@@ -30,6 +30,12 @@ case "$(uname -s)" in
     curl -fsSL --retry 3 https://github.com/winsw/winsw/releases/download/v2.15.0/WinSW-x64.exe -o "$pacote/WinSW.exe" # a soma confere-a o gestpro-servico.ps1
     cp ../servidor/servico/windows/* windows/*.ps1 "$pacote/instalacao/"
     ;;
+  Linux)
+    linux/compilar-postgres.sh "${PG_DIR:-pg}"
+    cp -R "${PG_DIR:-pg}/pgsql" "$pacote/pgsql"
+    cp ../servidor/servico/linux/* linux/gestpro-instalacao.sh linux/gestpro-base-dados.service "$pacote/instalacao/"
+    sed "s/@VERSAO@/$versao/g" linux/preinst >"$pacote/preinst"
+    ;;
   *) echo "Ainda não há pacote do Servidor para este sistema." >&2; exit 1 ;;
 esac
 du -sh "$pacote"/*

@@ -19,6 +19,9 @@
     "active": false,
     "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "publisher": "GestPro",
+    "shortDescription": "Gestão comercial, com ou sem internet",
+    "longDescription": "GestPro: facturação, stock e caixa para empresas em Moçambique.",
+    "linux": { "deb": { "section": "misc" } },
     "windows": {
       "allowDowngrades": false,
       "webviewInstallMode": { "type": "offlineInstaller" },

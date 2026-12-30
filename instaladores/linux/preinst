@@ -1,0 +1,8 @@
+#!/bin/sh
+# Recusa antes de trocar qualquer ficheiro: o que está instalado continua a funcionar.
+set -e
+instalada=/var/lib/gestpro-bd/versao.txt
+if [ -s "$instalada" ] && dpkg --compare-versions '@VERSAO@' lt "$(cat "$instalada")"; then
+  echo "Os dados são da versão $(cat "$instalada") e este pacote é da @VERSAO@. Nada foi alterado." >&2
+  exit 1
+fi

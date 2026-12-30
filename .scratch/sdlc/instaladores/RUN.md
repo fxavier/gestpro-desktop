@@ -14,9 +14,9 @@ O utilizador deu também como confirmadas as menções do PDF e o IVA de 5% (202
 ## Passos
 | passo | estado |
 | --- | --- |
-| 1. Base comum | feita para Windows |
-| 2. Windows | provado no CI, à espera do PR |
-| 3. Ubuntu | por começar |
+| 1. Base comum | feita para Windows e Ubuntu |
+| 2. Windows | integrado em `main` (PR #28, 98b13e2) |
+| 3. Ubuntu | provado localmente em contentores 24.04 e 26.04; falta o CI |
 | 4. macOS | por começar |
 | 5. Assinatura | depende dos certificados |
 | 6. Prova em Windows 10/11 limpos e em português, incluindo reiniciar o computador e cancelar com a janela aberta | depende de máquinas do utilizador |
@@ -27,3 +27,6 @@ O utilizador deu também como confirmadas as menções do PDF e o IVA de 5% (202
 - Tamanhos: Servidor 394 MB, Posto 288 MB.
 - CI de 2a5ce2e, https://github.com/fxavier/gestpro-desktop/actions/runs/52777910827: Windows, Ubuntu e macOS Intel verdes, com o novo «Instalador · Windows» (instalar sem rede, factura, reinício dos serviços, reinstalar, actualizar, recusar versão antiga, completar uma instalação interrompida, remover e voltar a instalar). Os dois trabalhos de macOS Apple Silicon foram cancelados e não contam como verdes.
 - Segunda revisão, de 2a5ce2e: APPROVE, com quatro pontos baixos, corrigidos no commit seguinte.
+- PR #28 integrado em `main` a pedido do utilizador, com os 20 trabalhos verdes em db47d27.
+- Ubuntu, prova local: pastas de 230 e 256 MB (Servidor) e 130 e 156 MB (Posto). Apanhou o PostgreSQL à procura das bibliotecas na pasta de compilação, e o `instalar.sh` a copiar os pacotes para a memória no 26.04.
+- A experimentar num Ubuntu Desktop verdadeiro, com programas já instalados: os contentores partem de um sistema mínimo.

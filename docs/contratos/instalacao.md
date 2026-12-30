@@ -1,6 +1,6 @@
 # Instalação do Servidor e do Posto
 
-Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a janela; o **Posto** leva só a janela. Nenhum precisa de internet. Por agora só há os de Windows, sem assinatura e só para testes.
+Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a janela; o **Posto** leva só a janela. Nenhum precisa de internet. Há para Windows e para Ubuntu 24.04 e 26.04, sem assinatura e só para testes.
 
 ## Windows
 
@@ -15,14 +15,30 @@ Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a j
 - O servidor escuta em 8443, aberto na firewall para redes privadas e de domínio, não para as públicas.
 - O atalho «Dados de acesso ao servidor GestPro» mostra o endereço, a impressão digital e o código de arranque.
 
+## Ubuntu
+
+O cliente recebe uma pasta por versão do Ubuntu, com o `.deb`, tudo de que ele depende e um `instalar.sh` (`sudo ./instalar.sh`). O apt só vê essa pasta: não usa a rede nem mexe nas fontes do sistema, e pára se tivesse de desinstalar alguma coisa.
+
+| Onde | O quê | Quem acede |
+| --- | --- | --- |
+| `/usr/lib/gestpro-servidor/pacote` | Java, PostgreSQL, servidor e scripts | todos lêem, só root altera |
+| `/usr/lib/gestpro` | o servidor que o serviço executa | todos lêem, só root altera |
+| `/var/lib/gestpro`, `/etc/gestpro` | dados e configuração do servidor | root e a conta `gestpro` |
+| `/var/lib/gestpro-bd` | `dados/`, palavras-passe, `versao.txt` e `copias-de-actualizacao/` | root; a conta `gestpro-bd` só entra em `dados/` |
+
+- Serviços: `gestpro-servidor` depende de `gestpro-base-dados`. O PostgreSQL é compilado por nós, porque o 24.04 só tem o 16, e só precisa da glibc e da zlib. **As correcções de segurança dele passam a chegar só com uma versão nova do GestPro**, tal como em Windows.
+- Os pacotes chamam-se `gest-pro-servidor` e `gest-pro` (Posto). O Servidor substitui o Posto, porque já traz a janela.
+- Uma versão mais antiga recusa-se antes de se trocar qualquer ficheiro. Remover, mesmo com `purge`, deixa os dados.
+- O instalador não mexe na firewall. Se o `ufw` estiver ligado, os dados de acesso dizem o que fazer.
+
 ## Regras de quem instala
 
-- `gestpro-instalacao.ps1 instalar` pode repetir-se: completa o que ficou a meio e não toca em dados existentes. A pasta `dados` só aparece quando está completa.
+- `gestpro-instalacao` (`.ps1` ou `.sh`) `instalar` pode repetir-se: completa o que ficou a meio e não toca em dados existentes. A pasta `dados` só aparece quando está completa.
 - Antes de mudar de versão faz-se um `pg_dump` da base, que fica sem cifra e só para administradores. A reposição automática fica para a fase 3.
 - Uma versão mais antiga do que `versao.txt` recusa-se, porque as migrações só andam para a frente. Um `versao.txt` ilegível também.
-- Remover tira os programas, os serviços e a regra da firewall. Os dados ficam.
+- Remover tira os programas e os serviços, e em Windows a regra da firewall. Os dados ficam.
 - As palavras-passe nunca vão na linha de comandos, e o PostgreSQL não escreve nos registos as instruções nem os pormenores dos erros.
 
-**A saber:** o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.
+**A saber:** em Windows, o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.
 
 **Nenhum pacote aceita licenças reais** enquanto `chaves-publicas.json` estiver vazio (ver `servidor.md`). No CI, a prova usa uma chave que só existe nessa execução.

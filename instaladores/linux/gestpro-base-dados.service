@@ -1,0 +1,44 @@
+[Unit]
+Description=Base de dados do GestPro
+After=network.target
+
+[Service]
+Type=forking
+User=gestpro-bd
+Group=gestpro-bd
+# O pg_ctl só volta quando a base aceita ligações, mesmo que tenha de recuperar de um corte de energia.
+ExecStart=@BIN@/pg_ctl start -D /var/lib/gestpro-bd/dados -w -t 86400 -o "-p @PORTO@"
+PIDFile=/var/lib/gestpro-bd/dados/postmaster.pid
+TimeoutStartSec=infinity
+TimeoutStopSec=120
+# SIGINT: fecha as ligações e pára com os dados em ordem.
+KillMode=mixed
+KillSignal=SIGINT
+Restart=on-failure
+RestartSec=5
+# Se faltar memória, que o sistema não escolha a base.
+OOMScoreAdjust=-900
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ReadWritePaths=/var/lib/gestpro-bd/dados
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+
+[Install]
+WantedBy=multi-user.target
