@@ -827,7 +827,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminaisPos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -838,7 +837,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
@@ -850,7 +848,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
@@ -862,7 +859,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -873,7 +869,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -886,7 +881,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       parameters:
         - { name: terminal, in: query, schema: { type: string, format: uuid } }
         - { name: estado, in: query, schema: { type: string, enum: [ABERTA, FECHADA, CANCELADA] } }
@@ -897,13 +891,12 @@ paths:
     post:
       operationId: abrirCaixa
       description: |
-        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe.
+        Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe. Com outros dados, ou de outra pessoa, dá OPERACAO_JA_REGISTADA.
         Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: caixa:abertura
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AberturaDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -918,7 +911,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -930,7 +922,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       parameters:
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
@@ -942,11 +933,11 @@ paths:
       operationId: reforcarCaixa
       description: |
         Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+        No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: caixa:reforco
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -957,11 +948,11 @@ paths:
       operationId: sangrarCaixa
       description: |
         Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+        No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
       x-modulo: CAIXA
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: caixa:sangria
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MovimentoManualDeCaixa' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -978,7 +969,6 @@ paths:
       x-aprovavel: true
       x-classe: ENCERRAMENTO
       x-permissao: caixa:fecho
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/FechoDeCaixa' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
@@ -994,7 +984,6 @@ paths:
       x-aprovavel: true
       x-classe: ENCERRAMENTO
       x-permissao: caixa:cancelar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }

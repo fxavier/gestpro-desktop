@@ -15,8 +15,8 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
 | N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
-| I | inventário, categorias e produto | fase-2/inventario | N1a | em revisão (35ee4a0) |
-| C | caixa e terminais | fase-2/caixa | N1b | a corrigir a revisão (9f04134) |
+| I | inventário, categorias e produto | fase-2/inventario | N1a | a corrigir a revisão |
+| C | caixa e terminais | fase-2/caixa | N1b | fechado |
 | F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
 | NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
 | V | POS | fase-2/pos | I C F | por fazer |
@@ -42,3 +42,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - C: 388 testes, 0 falhas. Revisão CHANGES NEEDED: a `Gaveta` aceitava dinheiro com o módulo CAIXA fora de Activo. Sangria e reforço no caixa de outra pessoa passam a exigir `caixa:fechar_de_outro` (D-5 do relatório de regras). Um caixa aberto com o módulo desligado e a Licença expirada fecha-se: testado pelo revisor.
 - I: 401 testes, 0 falhas; 68 dos 72 passos de stock comparados com o gespro. Dívidas para a pista V (POS): fechar as sessões POS órfãs de um caixa fechado, `exigirAbertaComSaldo` antes de cada devolução, e um teste de que existe um gancho `AoTerminarCaixa`.
 - D1 (Postos e PIN): worktree `postos` criado em ba0079d; arranca quando houver lugar (limite de 3 executores).
+- C: revisão corrigida (9fbb42a) e junta à integração. Depois de juntar a integração: servidor 394 testes, 0 falhas, 1 saltado; cliente 186.
+- I: revisão CHANGES NEEDED: `controlaStock` desligado com saldo, `contarItem` repetido depois de uma venda, ecrã de produtos que apaga os campos novos. Contratos em 09a71c3.
+- M: na execução 52826838883 o servidor instalou-se sem rede em Apple Silicon e a prova parou na verificação seguinte (leitura de `IsHidden`). Corrigido em 213ed30; à espera do CI. Windows e Ubuntu verdes nessa execução. Antes de vender: libiconv e libintl (LGPL) no PostgreSQL de macOS; compilar sem elas.
+- D1: em curso desde 2c463b2.

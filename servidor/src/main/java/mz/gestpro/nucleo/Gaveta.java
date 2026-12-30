@@ -5,7 +5,8 @@ import java.util.UUID;
 
 /**
  * O dinheiro em caixa, para quem recebe ou devolve. O Caixa implementa-a; está aqui porque a Faturação se vende sem ele.
- * Sem Caixa não há sessões abertas, e receber em dinheiro é recusado. Exige sempre a transacção de quem chama.
+ * Com o módulo Caixa em Leitura, desligado ou indisponível, tudo aqui é recusado com o código desse estado, mesmo que tenha
+ * ficado uma sessão aberta. Exige sempre a transacção de quem chama.
  */
 public interface Gaveta {
     record Aberta(UUID sessao, UUID terminal, UUID responsavel) {}
