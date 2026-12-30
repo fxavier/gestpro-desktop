@@ -16,7 +16,6 @@ import mz.gestpro.nucleo.Clientes;
 import mz.gestprobd.tables.records.ClienteRecord;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,14 +54,14 @@ class ClientesNaBase implements Clientes {
         c.setCodigo("CLI-%04d".formatted(bd.nextval(CLIENTE_CODIGO)));
         c.setCriadoEm(clock.instant());
         preencher(c, d);
-        semNuitRepetido(c::insert);
+        Campos.semRepetir(CodigoErro.NUIT_EM_USO, c::insert);
         return consultar(c.getId());
     }
 
     Cliente alterar(UUID id, OperacoesDeClientes.DadosDoCliente d) {
         var c = registo(id);
         preencher(c, d);
-        semNuitRepetido(c::update);
+        Campos.semRepetir(CodigoErro.NUIT_EM_USO, c::update);
         return cliente(c);
     }
 
@@ -76,15 +75,6 @@ class ClientesNaBase implements Clientes {
             : DSL.or(CLIENTE.NOME.containsIgnoreCase(pesquisa), CLIENTE.CODIGO.containsIgnoreCase(pesquisa), CLIENTE.NUIT.eq(pesquisa));
         var itens = bd.selectFrom(CLIENTE).where(filtro).orderBy(CLIENTE.NOME, CLIENTE.ID).limit(50).offset(pagina * 50L).fetch(ClientesNaBase::cliente);
         return new Pagina(itens, bd.fetchCount(CLIENTE, filtro));
-    }
-
-    /** É a restrição da base que decide: com dois pedidos ao mesmo tempo, um SELECT antes deixava passar os dois. */
-    private static void semNuitRepetido(Runnable gravar) {
-        try {
-            gravar.run();
-        } catch (DuplicateKeyException e) {
-            throw new Recusa(CodigoErro.NUIT_EM_USO);
-        }
     }
 
     private ClienteRecord registo(UUID id) {

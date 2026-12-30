@@ -1,5 +1,9 @@
 package mz.gestpro.nucleo.cadastros;
 
+import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Recusa;
+import org.springframework.dao.DuplicateKeyException;
+
 /**
  * Os limites do contrato. Os padrões contam caracteres e não unidades UTF-16, e recusam o carácter nulo e os
  * substitutos soltos, que a base não aceita.
@@ -20,6 +24,15 @@ final class Campos {
     static final String EMAIL_INVALIDO = "Indique um e-mail válido, até 200 caracteres.";
 
     private Campos() {}
+
+    /** É a restrição da base que decide: com dois pedidos ao mesmo tempo, um SELECT antes deixava passar os dois. */
+    static void semRepetir(CodigoErro codigo, Runnable gravar) {
+        try {
+            gravar.run();
+        } catch (DuplicateKeyException e) {
+            throw new Recusa(codigo);
+        }
+    }
 
     /** Vazio vale como ausente. */
     static String aparar(String texto) {
