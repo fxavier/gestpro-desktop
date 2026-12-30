@@ -81,8 +81,7 @@ pub enum Falha {
     SemPapel,
     TampaAberta,
     ConteudoInvalido,
-    /// O contrato não tem código próprio para a escolha que não se conseguiu gravar.
-    LigacaoNaoGuardada,
+    ImpressoraNaoGuardada,
 }
 
 /// Tempos e lugares que os testes encurtam ou trocam.
@@ -93,8 +92,10 @@ pub struct Ambiente {
     pub estado: Duration,
     /// Espera pela confirmação final, e também por uma impressora que deixou de aceitar octetos.
     pub confirmacao: Duration,
-    /// Espera pelo `lp`.
-    pub fila: Duration,
+    /// Espera pela lista das filas.
+    pub listagem: Duration,
+    /// Limite de um trabalho inteiro: o `lp`, o spooler ou o envio pela rede.
+    pub trabalho: Duration,
     /// Onde estão o `lp` e o `lpstat`. Não se procuram no PATH.
     pub programas: PathBuf,
 }
@@ -105,7 +106,8 @@ impl Ambiente {
             ligar: Duration::from_secs(5),
             estado: Duration::from_secs(2),
             confirmacao: Duration::from_secs(10),
-            fila: Duration::from_secs(30),
+            listagem: Duration::from_secs(5),
+            trabalho: Duration::from_secs(30),
             programas: PathBuf::from("/usr/bin"),
         }
     }
@@ -152,16 +154,18 @@ impl Impressoras {
         }
         let mut escolhida = trancar(&self.escolhida);
         self.guardar(nova.as_ref())
-            .map_err(|_| Falha::LigacaoNaoGuardada)?;
+            .map_err(|_| Falha::ImpressoraNaoGuardada)?;
         *escolhida = nova;
         Ok(())
     }
 
     pub fn estado(&self) -> Result<Estado, Falha> {
-        // Muitas impressoras só aceitam uma ligação: a pergunta também espera a sua vez.
-        let _vez = trancar(&self.vez);
         Ok(match self.obter().ok_or(Falha::SemImpressora)?.ligacao {
-            Destino::Rede { endereco, porta } => rede::estado(&endereco, porta, &self.ambiente),
+            Destino::Rede { endereco, porta } => {
+                // Muitas impressoras só aceitam uma ligação: a pergunta também espera a sua vez.
+                let _vez = trancar(&self.vez);
+                rede::estado(&endereco, porta, &self.ambiente)
+            }
             Destino::Fila { nome } => {
                 let existe = self.listar().iter().any(|f| f.eq_ignore_ascii_case(&nome));
                 if existe {

@@ -70,6 +70,72 @@ fn papel_quase_no_fim_ainda_imprime() {
     assert_eq!(imprimir(&falsa, TALAO, ambiente()), Ok(Entrega::Impressa));
 }
 
+/// Com `GS a` ligado, a impressora manda sozinha grupos de quatro octetos. Só o primeiro se distingue de uma resposta.
+#[test]
+fn um_aviso_automatico_nao_confirma_a_impressao() {
+    let curto = Ambiente {
+        confirmacao: Duration::from_millis(400),
+        ..ambiente()
+    };
+    for aviso in [[0x38, 0, 0, 0x0F], [0x18, 0, 0x0C, 0x0F], [0x10, 0, 0, 0]] {
+        for (antes, depois) in [(4, 0), (0, 4), (2, 2)] {
+            let com_aviso = move |confirma: bool| {
+                Falsa::nova(move |fio| {
+                    fio.estado(SEM_AVARIA, SEM_AVARIA);
+                    // Partido, uma parte antes do trabalho e outra depois.
+                    aviso[..antes].iter().for_each(|o| fio.diz(*o));
+                    fio.trabalho();
+                    aviso[4 - depois..].iter().for_each(|o| fio.diz(*o));
+                    if confirma {
+                        fio.diz(COM_PAPEL);
+                    }
+                    fio.espera_o_fim();
+                })
+            };
+            let caso = format!("{aviso:x?} {antes}+{depois}");
+            assert_eq!(
+                imprimir(&com_aviso(false), TALAO, curto.clone()),
+                Ok(Entrega::SemConfirmacao),
+                "{caso}"
+            );
+            assert_eq!(
+                imprimir(&com_aviso(true), TALAO, ambiente()),
+                Ok(Entrega::Impressa),
+                "{caso}"
+            );
+        }
+    }
+}
+
+/// O aviso também pode chegar entre a pergunta e a resposta.
+#[test]
+fn um_aviso_automatico_nao_se_confunde_com_o_estado() {
+    let falsa = Falsa::nova(|fio| {
+        fio.pergunta(2);
+        for octeto in [0x18, 0x00, 0x12, 0x0F, SEM_AVARIA] {
+            fio.diz(octeto);
+        }
+        fio.pergunta(4);
+        fio.diz(0x72);
+        fio.espera_o_fim();
+    });
+    assert_eq!(estado(&falsa, ambiente()), Ok(Estado::SemPapel));
+}
+
+#[test]
+fn uma_confirmacao_a_dizer_que_acabou_o_papel_nao_confirma() {
+    let falsa = Falsa::nova(|fio| {
+        fio.estado(SEM_AVARIA, SEM_AVARIA);
+        fio.trabalho();
+        fio.diz(0x0C);
+        fio.espera_o_fim();
+    });
+    assert_eq!(
+        imprimir(&falsa, TALAO, ambiente()),
+        Ok(Entrega::SemConfirmacao)
+    );
+}
+
 #[test]
 fn sem_resposta_ao_estado_envia_na_mesma() {
     let falsa = Falsa::nova(|fio| {

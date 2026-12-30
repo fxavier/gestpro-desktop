@@ -150,6 +150,7 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
     'Confirme a impressora: o endereço é só um nome ou um IP, a porta vai de 1 a 65535 e a fila tem de ter nome.',
   IMPRESSORA_INACESSIVEL:
     'A impressora não responde ou a fila já não existe. Nada foi enviado. Confirme que está ligada.',
+  IMPRESSORA_NAO_GUARDADA: 'Não se conseguiu gravar a escolha no disco. A impressora anterior, se havia, continua.',
   SEM_PAPEL: 'A impressora não tem papel. Nada foi enviado.',
   TAMPA_ABERTA: 'A tampa da impressora está aberta. Nada foi enviado.',
   CONTEUDO_INVALIDO: 'O que se ia imprimir não se consegue ler ou é grande demais. Nada foi enviado. Contacte o suporte.',

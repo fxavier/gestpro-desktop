@@ -82,7 +82,7 @@ fn o_lp_que_morre_ou_nao_acaba_fica_sem_confirmacao() {
     );
     let pasta = Pasta::nova();
     let curto = Ambiente {
-        fila: Duration::from_millis(500),
+        trabalho: Duration::from_millis(500),
         ..com_programas_falsos(&pasta)
     };
     let inicio = Instant::now();
@@ -103,6 +103,37 @@ fn lista_as_filas_e_diz_se_a_escolhida_existe() {
         .definir(crate::escolha(chamada("outra")))
         .expect("escolha");
     assert_eq!(impressoras.estado(), Ok(Estado::Inacessivel));
+}
+
+/// Uma fila parada não pode impedir de imprimir, nem de mudar de impressora.
+#[test]
+fn um_lpstat_que_nao_responde_nao_prende_a_impressao() {
+    let pasta = Pasta::nova();
+    let falsos = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/impressora/programas");
+    symlink(falsos.join("lp"), pasta.0.join("lp")).expect("ligação simbólica");
+    symlink(falsos.join("lpstat-parado"), pasta.0.join("lpstat")).expect("ligação simbólica");
+    let lento = Ambiente {
+        programas: pasta.0.clone(),
+        listagem: Duration::from_secs(3),
+        ..ambiente()
+    };
+    let impressoras = com(&pasta, chamada("Talões"), lento);
+    std::thread::scope(|fios| {
+        let pergunta = fios.spawn(|| {
+            let inicio = Instant::now();
+            (impressoras.estado(), inicio.elapsed())
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        let inicio = Instant::now();
+        assert_eq!(impressoras.imprimir("QQ=="), Ok(Entrega::SemConfirmacao));
+        assert!(
+            inicio.elapsed() < Duration::from_secs(2),
+            "esperou pela pergunta"
+        );
+        let (estado, demorou) = pergunta.join().expect("pergunta");
+        assert_eq!(estado, Ok(Estado::Inacessivel));
+        assert!(demorou < Duration::from_secs(10), "{demorou:?}");
+    });
 }
 
 #[test]

@@ -63,10 +63,11 @@ O servidor compõe os octetos ESC/POS; o Rust só os entrega. Não conhece talõ
 | `SEM_IMPRESSORA` | Ainda não se escolheu |
 | `IMPRESSORA_INVALIDA` | Endereço, porta ou nome de fila que não servem |
 | `IMPRESSORA_INACESSIVEL` | Não respondeu, ou a fila não existe. Nada foi enviado |
+| `IMPRESSORA_NAO_GUARDADA` | Não se conseguiu gravar a escolha. A anterior continua |
 | `SEM_PAPEL`, `TAMPA_ABERTA` | A impressora disse-o antes de se enviar. Nada foi enviado |
-| `CONTEUDO_INVALIDO` | Não é base64 ou passa de 1 MB |
+| `CONTEUDO_INVALIDO` | Está vazio, não é base64 ou passa de 1 MB |
 
 - **Rede** (TCP, 9100 por omissão): pergunta o estado com `DLE EOT` antes de enviar; sem resposta a isso, envia na mesma. No fim manda `GS r 1`: com resposta em 10 s é `IMPRESSA`, sem ela `SEM_CONFIRMACAO`.
-- **Fila do sistema**: Windows pelo spooler, em `RAW`; Ubuntu e macOS por `lp -o raw`, com o nome da fila num argumento próprio e nunca por uma shell. É sempre `SEM_CONFIRMACAO`: a fila só diz que aceitou.
+- **Fila do sistema**: Windows pelo spooler, em `RAW`; Ubuntu e macOS por `lp -o raw`, com o nome da fila num argumento próprio e nunca por uma shell. É sempre `SEM_CONFIRMACAO`: a fila só diz que aceitou. O estado de uma fila é `DESCONHECIDO`, ou `INACESSIVEL` se já não existir.
 - Se a ligação cair depois de sair o primeiro octeto, é `SEM_CONFIRMACAO`: pode ter saído papel.
-- Um trabalho de cada vez. Os octetos nunca passam por um ficheiro nem pelos registos.
+- Um trabalho de cada vez. O cliente nunca escreve os octetos num ficheiro nem nos registos. O sistema pode fazê-lo: o CUPS guarda o último trabalho em `/var/spool/cups`, que só o root e o grupo `lp` lêem. O instalador não lhe muda a configuração, porque é de todas as impressoras do computador.

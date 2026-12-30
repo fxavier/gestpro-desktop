@@ -38,7 +38,8 @@ fn ambiente() -> Ambiente {
         ligar: Duration::from_secs(5),
         estado: Duration::from_secs(5),
         confirmacao: Duration::from_secs(10),
-        fila: Duration::from_secs(20),
+        listagem: Duration::from_secs(20),
+        trabalho: Duration::from_secs(20),
         ..Ambiente::contrato()
     }
 }
@@ -182,7 +183,7 @@ fn uma_escolha_que_nao_se_consegue_gravar_nao_fica() {
     let escolhida = escolha(json!({ "tipo": "FILA", "nome": "x" }));
     assert_eq!(
         impressoras.definir(escolhida),
-        Err(Falha::LigacaoNaoGuardada)
+        Err(Falha::ImpressoraNaoGuardada)
     );
     assert_eq!(impressoras.obter(), None);
 }
@@ -217,7 +218,7 @@ fn as_falhas_sao_so_o_codigo_do_contrato() {
         (Falha::SemPapel, "SEM_PAPEL"),
         (Falha::TampaAberta, "TAMPA_ABERTA"),
         (Falha::ConteudoInvalido, "CONTEUDO_INVALIDO"),
-        (Falha::LigacaoNaoGuardada, "LIGACAO_NAO_GUARDADA"),
+        (Falha::ImpressoraNaoGuardada, "IMPRESSORA_NAO_GUARDADA"),
     ] {
         assert_eq!(
             serde_json::to_value(falha).expect("json"),

@@ -1,0 +1,3 @@
+#!/bin/sh
+# `lpstat` que não responde, como o de um CUPS preso.
+exec sleep 30
