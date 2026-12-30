@@ -2724,14 +2724,14 @@ components:
         fechadaEm: { type: string, format: date-time }
     ProdutoPos:
       type: object
-      required: [id, sku, nome, unidadeMedida, precoVenda, taxaIva]
+      required: [id, sku, nome, unidadeMedida, precoVenda]
       properties:
         id: { type: string, format: uuid }
         sku: { type: string }
         nome: { type: string }
         unidadeMedida: { type: string }
         precoVenda: { $ref: '#/components/schemas/Dinheiro' }
-        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        taxaIva: { $ref: '#/components/schemas/Taxa', description: 'A de hoje. Ausente se a categoria não tem taxa em vigor: não se vende' }
         codigoBarras: { type: string }
         disponivel: { type: string, description: Ausente se não controla stock }
     ProdutosPos:

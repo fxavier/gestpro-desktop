@@ -2865,7 +2865,8 @@ export interface components {
             nome: string;
             unidadeMedida: string;
             precoVenda: components["schemas"]["Dinheiro"];
-            taxaIva: components["schemas"]["Taxa"];
+            /** @description A de hoje. Ausente se a categoria não tem taxa em vigor: não se vende */
+            taxaIva?: components["schemas"]["Taxa"];
             codigoBarras?: string;
             /** @description Ausente se não controla stock */
             disponivel?: string;

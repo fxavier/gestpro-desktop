@@ -51,7 +51,7 @@ Por esta ordem; a primeira falha decide o código. Ou entra tudo, ou nada.
 | 6 | `numero` ≥ o do último pacote aplicado | `PACOTE_ANTERIOR` |
 | 7 | Se `numero` é o do último aplicado, o JWS é idêntico | `PACOTE_EM_CONFLITO` |
 | 8 | Contém todas as linhas que a Instalação já tem: mesma `categoria`, `taxa` e `desde`. Só `ate` pode mudar | `TAXAS_INCOMPLETAS` |
-| 9 | Nenhum documento emitido fica com uma taxa fora da sua vigência | `TAXAS_CONTRA_DOCUMENTOS` |
+| 9 | Nenhum documento emitido fica com uma taxa fora da sua vigência. As notas de crédito não contam: levam a taxa da fatura que corrigem, mesmo depois de ela acabar | `TAXAS_CONTRA_DOCUMENTOS` |
 
 Voltar a importar o mesmo ficheiro tem sucesso e não altera nada. Importa-se também com a Instalação em Leitura.
 

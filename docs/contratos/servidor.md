@@ -76,17 +76,18 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | Interface | Para quê |
 | --- | --- |
 | `Empresas` | Quem emite: nome e NUIT do titular da Licença, resto da tabela `empresa` |
-| `Clientes`, `Produtos`, `TaxasDeIva` | Verificar o que uma fatura refere |
+| `Clientes`, `Produtos`, `TaxasDeIva` | Verificar o que uma fatura refere. `Produtos.obter(ids, data)` dá a taxa desse dia, que é nula se a categoria não a tiver |
 | `Series` | Numerar sem falhas |
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
+| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe antes de encurtar uma taxa |
 
 O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
 1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
-2. a venda, para anular ou devolver;
+2. a venda, para anular ou devolver; depois o cliente, e `nucleo:taxas`, partilhada por quem emite e tomada antes de ler as taxas. Só a importação de um pacote a toma exclusiva, e não prende mais nenhuma;
 3. a sessão POS e só depois a sessão de caixa;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
 5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
