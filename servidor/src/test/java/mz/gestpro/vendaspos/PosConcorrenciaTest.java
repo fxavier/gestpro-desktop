@@ -1,0 +1,150 @@
+package mz.gestpro.vendaspos;
+
+import static mz.gestpro.contratos.CodigoErro.*;
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.atomic.AtomicReferenceArray;
+import mz.gestpro.contratos.CodigoErro;
+import org.junit.jupiter.api.Test;
+
+/**
+ * Tudo o que mexe em stock, dinheiro e documentos, ao mesmo tempo e pela ordem que calhar. As contas confere-as
+ * {@link #asContasBatem}; aqui prova-se que ninguém se bloqueia, porque um impasse seria {@code ERRO_INTERNO}.
+ */
+class PosConcorrenciaTest extends CenarioDoPos {
+    private static final int BALCOES = 4, FIOS = 14, VOLTAS = 14;
+    /** O que é natural acontecer quando o caixa fecha ou outra pessoa chegou primeiro. */
+    private static final Set<CodigoErro> NORMAIS = Set.of(SESSAO_POS_FECHADA, SESSAO_CAIXA_FECHADA, VENDA_JA_ANULADA, NC_EXCEDE_FATURA, PAGAMENTOS_NAO_BATEM_TOTAL, PAGAMENTO_EXCEDE_SALDO,
+        TERMINAL_SEM_CAIXA);
+
+    private final Map<String, Integer> feitos = new ConcurrentHashMap<>();
+    private final ConcurrentLinkedQueue<String> estranhos = new ConcurrentLinkedQueue<>();
+    private final ConcurrentLinkedQueue<String> vendas = new ConcurrentLinkedQueue<>(), aCredito = new ConcurrentLinkedQueue<>();
+
+    private R contar(String oque, R r) {
+        if (r.estado() < 300) feitos.merge(oque, 1, Integer::sum);
+        else if (!NORMAIS.contains(r.codigo())) estranhos.add(oque + ": " + r.corpo());
+        return r;
+    }
+
+    @Test
+    void variosPostosAoMesmoTempoSemImpassesESemPerderNada() throws Exception {
+        var a = comStock("10000");
+        var b = comStock("10000");
+        var c = comStock("10000");
+        var destino = criarArmazem();
+        var cliente = cliente();
+        var balcoes = new AtomicReferenceArray<Balcao>(BALCOES);
+        for (int i = 0; i < BALCOES; i++) balcoes.set(i, balcao("GESTOR", "100000"));
+
+        aoMesmoTempo(FIOS, fio -> {
+            for (int volta = 0; volta < VOLTAS; volta++) {
+                var balcao = balcoes.get(fio % BALCOES);
+                switch (fio) {
+                    case 8 -> anular(balcao, volta);
+                    case 9 -> contar("transferência", pedir("POST", "/stock/transferencias", admin,
+                        Map.of("id", UUID.randomUUID(), "produto", volta % 2 == 0 ? c : a, "origem", armazem, "destino", destino, "quantidade", "1", "motivo", "Repor a outra loja")));
+                    case 10 -> contagem(volta % 2 == 0 ? List.of(c, b, a) : List.of(b, a, c));
+                    case 11 -> receber(balcao);
+                    case 12 -> contar("reforço", pedir("POST", "/caixa/sessoes/" + balcao.caixa() + "/reforcos", balcao.quem(), Map.of("id", UUID.randomUUID(), "valor", "5", "motivo", "Trocos")));
+                    case 13 -> reabrir(balcoes, volta % BALCOES);
+                    default -> vender(balcao, fio % 2 == 0 ? List.of(a, b, c) : List.of(c, b, a), volta % 3 == 0 ? cliente : null);
+                }
+            }
+            return null;
+        });
+
+        assertThat(estranhos).isEmpty();
+        assertThat(feitos.keySet()).containsExactlyInAnyOrder("venda", "anulação", "devolução", "transferência", "contagem", "reconciliação", "recebimento", "reforço", "fecho", "abertura");
+        assertThat(feitos.get("venda")).as("%s", feitos).isGreaterThan(40);
+        assertThat(bd.fetch("SELECT numero FROM sessao_pos p JOIN sessao_caixa c ON c.id = p.sessao_caixa WHERE p.fechada_em IS NULL AND c.estado <> 'ABERTA'")).isEmpty();
+        semBuracos("fatura");
+        semBuracos("nota_credito");
+    }
+
+    private void vender(Balcao b, List<String> produtos, String cliente) {
+        var linhas = produtos.stream().map(p -> linha(p, "1")).toList();
+        var pedido = cliente == null ? venda(b, linhas, por("DINHEIRO", "348")) : com(venda(b, linhas, por("DINHEIRO", "100"), por("CREDITO", "248")), "cliente", cliente);
+        if (contar("venda", vender(b, pedido)).estado() == 201) (cliente == null ? vendas : aCredito).add(pedido.get("id").toString());
+    }
+
+    private void anular(Balcao b, int volta) {
+        var v = proxima(vendas);
+        if (v == null) return;
+        if (volta % 2 == 0) contar("devolução", devolver(b.quem(), v, parte(volta % 3, "0.5", por("DINHEIRO", "58"))));
+        contar("anulação", devolver(b.quem(), v, devolucao(por("DINHEIRO", volta % 2 == 0 ? "290" : "348"))));
+    }
+
+    private void receber(Balcao b) {
+        var f = proxima(aCredito);
+        if (f != null) contar("recebimento", pedir("POST", "/faturas/" + f + "/recebimentos", admin,
+            Map.of("id", UUID.randomUUID(), "valor", "48", "meio", "DINHEIRO", "sessaoCaixa", b.caixa(), "recebidoEm", INICIO)));
+    }
+
+    private void contagem(List<String> produtos) {
+        var aberta = contar("contagem", pedir("POST", "/contagens", admin, Map.of("armazem", armazem, "cega", false)));
+        if (aberta.estado() != 201) return;
+        var caminho = "/contagens/" + aberta.texto("id");
+        for (var p : produtos) contar("contagem", pedir("PUT", caminho + "/itens/" + p, admin, Map.of("id", UUID.randomUUID(), "quantidade", "9990")));
+        contar("reconciliação", pedir("POST", caminho + "/reconciliacao", admin, null));
+        contar("reconciliação", pedir("POST", caminho + "/conclusao", admin, null));
+    }
+
+    /** Fecha o caixa com as vendas a decorrer nele e abre outro no mesmo Terminal. */
+    private void reabrir(AtomicReferenceArray<Balcao> balcoes, int qual) {
+        var b = balcoes.get(qual);
+        contar("fecho", fecharCaixa(b, "1"));
+        var caixa = contar("abertura", pedir("POST", "/caixa/sessoes", b.quem(), Map.of("id", UUID.randomUUID(), "terminal", b.terminal(), "fundoInicial", "100000"))).texto("id");
+        balcoes.set(qual, new Balcao(b.quem(), b.terminal(), caixa, contar("abertura", abrirSessao(b.quem(), b.terminal())).texto("id")));
+    }
+
+    /** Dá um pouco de tempo às primeiras vendas. */
+    private static String proxima(ConcurrentLinkedQueue<String> fila) {
+        for (int i = 0; i < 100; i++) {
+            var v = fila.poll();
+            if (v != null) return v;
+            try {
+                Thread.sleep(20);
+            } catch (InterruptedException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+        return null;
+    }
+
+    private void semBuracos(String tabela) {
+        assertThat(bd.fetch("SELECT serie FROM " + tabela + " GROUP BY serie HAVING max(sequencia) <> count(*)")).as(tabela).isEmpty();
+        assertThat(bd.fetch("SELECT s.id FROM serie_documento s JOIN " + tabela + " d ON d.serie = s.id GROUP BY s.id, s.proximo_numero HAVING s.proximo_numero - 1 <> count(*)")).as(tabela).isEmpty();
+    }
+
+    /** Dois anulam a mesma venda, um terceiro devolve parte: o dinheiro e o stock só voltam uma vez. */
+    @Test
+    void deVariasAnulacoesDaMesmaVendaPassaUma() throws Exception {
+        var b = balcao("GESTOR", "1000");
+        var p = comStock("5");
+        for (int volta = 0; volta < 4; volta++) {
+            var v = vendida(b, venda(b, p)).texto("id");
+            var r = aoMesmoTempo(6, i -> devolver(b.quem(), v, devolucao(por("DINHEIRO", "116"))));
+            assertThat(r.stream().map(R::codigo).filter(Objects::nonNull)).hasSize(5).containsOnly(VENDA_JA_ANULADA);
+            assertThat(saldo(p)).isEqualTo("5.0000");
+            assertThat(esperado(b.caixa())).isEqualTo("1000.00");
+        }
+    }
+
+    /** Várias vendas do último: só se vende o que há. */
+    @Test
+    void variosPostosNaoVendemMaisDoQueHa() throws Exception {
+        var balcoes = List.of(balcao(), balcao(), balcao());
+        var p = comStock("5");
+        var r = aoMesmoTempo(9, i -> vender(balcoes.get(i % 3), venda(balcoes.get(i % 3), p)));
+        assertThat(r.stream().map(R::codigo).filter(Objects::nonNull)).hasSize(4).containsOnly(STOCK_INSUFICIENTE);
+        assertThat(saldo(p)).isEqualTo("0.0000");
+    }
+}

@@ -1,6 +1,7 @@
 package mz.gestpro.faturacao;
 
 import static mz.gestprobd.Tables.FATURA;
+import static mz.gestprobd.Tables.NOTA_CREDITO;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -11,6 +12,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
@@ -96,7 +98,8 @@ class VendasNaBase implements Vendas {
         var total = Documento.somar(calculadas, LinhaDeFatura::total);
         Documentos.exigirValor(total);
         exigir(total.signum() > 0);
-        if (Documento.somar(pagamentos, Pagamento::valor).compareTo(total) != 0) throw new Recusa(CodigoErro.PAGAMENTOS_NAO_BATEM_TOTAL);
+        if (Documento.somar(pagamentos, Pagamento::valor).compareTo(total) != 0)
+            throw new Recusa(CodigoErro.PAGAMENTOS_NAO_BATEM_TOTAL, Map.of("total", total.toPlainString()));
         var contas = vendidos.values().stream().collect(Collectors.toMap(Produtos.Produto::id, Produtos.Produto::contaVendas));
         return new Venda(id, adquirente, calculadas, contas, List.copyOf(pagamentos), data, autor, total);
     }
@@ -145,6 +148,25 @@ class VendasNaBase implements Vendas {
         liquidacoes.gravar(nota, saidas, "Devolução da nota de crédito " + nota.getNumero() + (total ? " (anulação de " + nota.getFaturaNumero() + ")" : ""),
             (total ? "Anulação" : "Devolução") + " da venda " + numeroDaVenda + " (NC " + nota.getNumero() + ")", nota.getDataEmissao(), c.autor());
         return new Emitida(nota.getId(), nota.getNumero(), nota.getTotal());
+    }
+
+    @Override
+    public Map<UUID, Faturada> faturadas(Set<UUID> faturas) {
+        return documentos.obter(FATURA, List.copyOf(faturas)).stream().map(d -> new Faturada(d.uuid("id"), d.tipo(), d.texto("numero"), d.texto("cliente_nome"), d.valor("subtotal"),
+            d.valor("iva_total"), d.valor("total"), d.linhas())).collect(Collectors.toMap(Faturada::id, f -> f));
+    }
+
+    @Override
+    public Map<UUID, Creditada> creditadas(Set<UUID> notas) {
+        return documentos.obter(NOTA_CREDITO, List.copyOf(notas)).stream().map(d -> new Creditada(d.uuid("id"), d.texto("numero"), d.valor("total"),
+            d.registos().stream().map(l -> new LinhaACreditar(l.get("fatura_ordem", Integer.class), l.get("quantidade", BigDecimal.class))).toList(),
+            liquidacoes.daNota(d.uuid("id")).stream().filter(l -> l.getMeio() != null).map(l -> new Pagamento(Meio.valueOf(l.getMeio()), l.getValor())).toList()))
+            .collect(Collectors.toMap(Creditada::id, n -> n));
+    }
+
+    @Override
+    public Set<UUID> procurar(String pesquisa) {
+        return documentos.procurar(FATURA, pesquisa);
     }
 
     /** O desconto é a diferença para o preço cheio, depois de arredondar o subtotal, como no gespro. */

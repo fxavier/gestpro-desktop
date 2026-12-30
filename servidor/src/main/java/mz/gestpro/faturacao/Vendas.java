@@ -2,6 +2,8 @@ package mz.gestpro.faturacao;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -58,4 +60,22 @@ public interface Vendas {
         /** O que volta ao stock. */
         List<Linha> linhas();
     }
+
+    /** O documento de uma venda, tal como se emitiu. */
+    record Faturada(UUID id, String tipo, String numero, String clienteNome, BigDecimal subtotal, BigDecimal ivaTotal, BigDecimal total, List<LinhaDeFatura> linhas) {}
+
+    /**
+     * Uma nota de crédito, com o que se pediu para a emitir.
+     *
+     * @param devolvido por que meios, sem ordem certa
+     */
+    record Creditada(UUID id, String numero, BigDecimal total, List<LinhaACreditar> linhas, List<Pagamento> devolvido) {}
+
+    /** Só leitura, por id. As que não existirem faltam no resultado. */
+    Map<UUID, Faturada> faturadas(Set<UUID> faturas);
+
+    Map<UUID, Creditada> creditadas(Set<UUID> notas);
+
+    /** As faturas com este texto no número ou no nome do cliente. */
+    Set<UUID> procurar(String pesquisa);
 }

@@ -1414,7 +1414,6 @@ paths:
       x-modulo: VENDAS_POS
       x-classe: ESCRITA
       x-permissao: pos:configurar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
       responses:
         '204': { description: Feito }
@@ -1426,7 +1425,6 @@ paths:
       x-modulo: VENDAS_POS
       x-classe: CONSULTA
       x-permissao: pos:operar
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1439,7 +1437,6 @@ paths:
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaSessaoPos' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
@@ -1454,7 +1451,6 @@ paths:
       x-por-pin: true
       x-classe: ENCERRAMENTO
       x-permissao: pos:operar
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1467,7 +1463,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: pos:operar
-      x-por-construir: pos
       parameters:
         - { name: terminal, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
@@ -1481,7 +1476,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: vendas:ver
-      x-por-construir: pos
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: sessaoCaixa, in: query, schema: { type: string, format: uuid } }
@@ -1500,7 +1494,6 @@ paths:
       x-por-pin: true
       x-classe: EMISSAO
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaVenda' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
@@ -1513,7 +1506,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: vendas:ver
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1531,7 +1523,6 @@ paths:
       x-aprovavel: true
       x-classe: EMISSAO
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaDevolucao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }

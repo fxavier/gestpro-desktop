@@ -199,6 +199,14 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
 
     @Override
     @Transactional(readOnly = true)
+    public Situacao situacao(UUID sessao) {
+        return bd.select(SESSAO_CAIXA.TERMINAL, TERMINAL_POS.POSTO, SESSAO_CAIXA.ESTADO).from(SESSAO_CAIXA).join(TERMINAL_POS).on(TERMINAL_POS.ID.eq(SESSAO_CAIXA.TERMINAL))
+            .where(SESSAO_CAIXA.ID.eq(sessao)).fetchOptional(r -> new Situacao(r.value1(), r.value2(), r.value3().equals(Estado.ABERTA.name())))
+            .orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void exigirNoPosto(UUID terminal, UUID posto) {
         terminais.exigirNoPosto(terminal, posto);
     }

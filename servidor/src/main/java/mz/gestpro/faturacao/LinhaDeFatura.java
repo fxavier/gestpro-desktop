@@ -10,7 +10,7 @@ import mz.gestpro.contratos.Recusa;
 import org.jooq.Record;
 
 /** Uma linha com as contas feitas e as escalas da base, para duas linhas iguais serem iguais. */
-record LinhaDeFatura(UUID produto, String descricao, BigDecimal quantidade, BigDecimal precoUnitario, BigDecimal desconto, BigDecimal taxaIva,
+public record LinhaDeFatura(UUID produto, String descricao, BigDecimal quantidade, BigDecimal precoUnitario, BigDecimal desconto, BigDecimal taxaIva,
         String motivoIsencao, BigDecimal subtotal, BigDecimal iva, BigDecimal total) {
 
     /** O que o {@code trim} do JavaScript tira das pontas. O {@code strip} do Java tira outros, e o motivo entra no hash. */
