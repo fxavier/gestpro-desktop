@@ -12,7 +12,10 @@ import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.CodigoEmparelhamento.CodigoEmparelhamentoPath;
 import mz.gestprobd.tables.Papel.PapelPath;
+import mz.gestprobd.tables.Pin.PinPath;
+import mz.gestprobd.tables.Posto.PostoPath;
 import mz.gestprobd.tables.RegistoAcesso.RegistoAcessoPath;
 import mz.gestprobd.tables.Sessao.SessaoPath;
 import mz.gestprobd.tables.UtilizadorPapel.UtilizadorPapelPath;
@@ -169,6 +172,57 @@ public class Utilizador extends TableImpl<UtilizadorRecord> {
     @Override
     public List<UniqueKey<UtilizadorRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.UTILIZADOR_NOME_UNICO);
+    }
+
+    private transient CodigoEmparelhamentoPath _codigoEmparelhamento;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>codigo_emparelhamento</code> table
+     */
+    public CodigoEmparelhamentoPath codigoEmparelhamento() {
+        if (_codigoEmparelhamento == null)
+            _codigoEmparelhamento = new CodigoEmparelhamentoPath(this, null, Keys.CODIGO_EMPARELHAMENTO__CODIGO_EMPARELHAMENTO_CRIADO_POR_FKEY.getInverseKey());
+
+        return _codigoEmparelhamento;
+    }
+
+    private transient PinPath _pin;
+
+    /**
+     * Get the implicit to-many join path to the <code>pin</code> table
+     */
+    public PinPath pin() {
+        if (_pin == null)
+            _pin = new PinPath(this, null, Keys.PIN__PIN_UTILIZADOR_FKEY.getInverseKey());
+
+        return _pin;
+    }
+
+    private transient PostoPath _postoAutorizadoPorFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>posto</code> table, via
+     * the <code>posto_autorizado_por_fkey</code> key
+     */
+    public PostoPath postoAutorizadoPorFkey() {
+        if (_postoAutorizadoPorFkey == null)
+            _postoAutorizadoPorFkey = new PostoPath(this, null, Keys.POSTO__POSTO_AUTORIZADO_POR_FKEY.getInverseKey());
+
+        return _postoAutorizadoPorFkey;
+    }
+
+    private transient PostoPath _postoDesactivadoPorFkey;
+
+    /**
+     * Get the implicit to-many join path to the <code>posto</code> table, via
+     * the <code>posto_desactivado_por_fkey</code> key
+     */
+    public PostoPath postoDesactivadoPorFkey() {
+        if (_postoDesactivadoPorFkey == null)
+            _postoDesactivadoPorFkey = new PostoPath(this, null, Keys.POSTO__POSTO_DESACTIVADO_POR_FKEY.getInverseKey());
+
+        return _postoDesactivadoPorFkey;
     }
 
     private transient RegistoAcessoPath _registoAcessoAutorFkey;

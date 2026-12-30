@@ -40,7 +40,7 @@ class ConcorrenciaTest {
     void prepararInstalacao() {
         assertThat(instalacao.toString()).isNotNull();
         pontoUnico = new TransactionTemplate(transaccoes);
-        admin = acesso.entrar("administrador", PALAVRA_PASSE).utilizador().id();
+        admin = acesso.entrar(instalacao.novoPosto(), "administrador", PALAVRA_PASSE).utilizador().id();
     }
 
     private UUID criar(String nome) {
@@ -49,7 +49,7 @@ class ConcorrenciaTest {
 
     private String entrar(String nome) {
         try {
-            acesso.entrar(nome, PALAVRA_PASSE);
+            acesso.entrar(instalacao.novoPosto(), nome, PALAVRA_PASSE);
             return "OK";
         } catch (Recusa r) {
             return r.codigo().name();
@@ -85,7 +85,7 @@ class ConcorrenciaTest {
                 if (vez.getAndIncrement() == 0) {
                     Thread.sleep(atraso);
                     utilizadores.desactivar(admin, id);
-                } else acesso.entrar(nome, PALAVRA_PASSE);
+                } else acesso.entrar(instalacao.novoPosto(), nome, PALAVRA_PASSE);
                 return null;
             });
             assertThat(bd.fetchCount(SESSAO, SESSAO.UTILIZADOR.eq(id))).isZero();

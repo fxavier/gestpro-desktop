@@ -10,6 +10,7 @@ import java.util.List;
 import mz.gestprobd.tables.Armazem;
 import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.Cliente;
+import mz.gestprobd.tables.CodigoEmparelhamento;
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.ContaBancaria;
 import mz.gestprobd.tables.ContaPgc;
@@ -42,6 +43,8 @@ import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.Permissao;
+import mz.gestprobd.tables.Pin;
+import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RecebimentoAnulacao;
@@ -97,6 +100,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>cliente</code>.
      */
     public final Cliente CLIENTE = Cliente.CLIENTE;
+
+    /**
+     * The table <code>codigo_emparelhamento</code>.
+     */
+    public final CodigoEmparelhamento CODIGO_EMPARELHAMENTO = CodigoEmparelhamento.CODIGO_EMPARELHAMENTO;
 
     /**
      * The table <code>codigo_recuperacao</code>.
@@ -259,6 +267,16 @@ public class DefaultSchema extends SchemaImpl {
     public final Permissao PERMISSAO = Permissao.PERMISSAO;
 
     /**
+     * The table <code>pin</code>.
+     */
+    public final Pin PIN = Pin.PIN;
+
+    /**
+     * The table <code>posto</code>.
+     */
+    public final Posto POSTO = Posto.POSTO;
+
+    /**
      * The table <code>produto</code>.
      */
     public final Produto PRODUTO = Produto.PRODUTO;
@@ -384,6 +402,7 @@ public class DefaultSchema extends SchemaImpl {
             Armazem.ARMAZEM,
             CategoriaProduto.CATEGORIA_PRODUTO,
             Cliente.CLIENTE,
+            CodigoEmparelhamento.CODIGO_EMPARELHAMENTO,
             CodigoRecuperacao.CODIGO_RECUPERACAO,
             ContaBancaria.CONTA_BANCARIA,
             ContaPgc.CONTA_PGC,
@@ -416,6 +435,8 @@ public class DefaultSchema extends SchemaImpl {
             PapelPermissao.PAPEL_PERMISSAO,
             Partida.PARTIDA,
             Permissao.PERMISSAO,
+            Pin.PIN,
+            Posto.POSTO,
             Produto.PRODUTO,
             Recebimento.RECEBIMENTO,
             RecebimentoAnulacao.RECEBIMENTO_ANULACAO,

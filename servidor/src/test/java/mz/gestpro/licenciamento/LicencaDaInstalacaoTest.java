@@ -32,7 +32,7 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
 
     @Test
     void semFicheiroEstaEmLeituraDeImediato() {
-        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty()));
+        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty(), OptionalInt.of(1)));
         assertThat(licenca.consultar().motivo()).contains(Motivo.SEM_FICHEIRO);
         assertThat(licenca.consultar().licenca()).isEmpty();
         assertThat(licenca.consultar().diasRestantes()).isEmpty();
@@ -41,7 +41,7 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
     @Test
     void importarDaODireitoSemReiniciar() {
         licenca.importar(emitir(1));
-        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(VALIDA, Set.of(FATURACAO, INVENTARIO, CAIXA, VENDAS_POS), OptionalInt.of(5), OptionalInt.empty()));
+        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(VALIDA, Set.of(FATURACAO, INVENTARIO, CAIXA, VENDAS_POS), OptionalInt.of(5), OptionalInt.empty(), OptionalInt.of(3)));
     }
 
     @Test
@@ -97,7 +97,7 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
         agora.instante = fimDaTolerancia;
         assertThat(direito.actual().situacao()).isEqualTo(TOLERANCIA);
         agora.instante = fimDaTolerancia.plusNanos(1);
-        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty()));
+        assertThat(direito.actual()).isEqualTo(new DireitoAosModulos.Direito(LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty(), OptionalInt.of(3)));
     }
 
     @Test

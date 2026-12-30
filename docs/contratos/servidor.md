@@ -6,6 +6,8 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | --- | --- | --- |
 | `Autenticacao` | identidade | ponto único |
 | `UtilizadoresActivos` | identidade | ponto único |
+| `PostosActivos` | identidade | caixa, ao ligar um Terminal |
+| `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
 | `Ficheiros` | arranque | licenciamento, identidade |
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
@@ -21,7 +23,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -89,6 +91,10 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
 5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
 6. os diários: `VD`, `CX`, `BN`.
+
+**Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
+
+`ligarTerminalAoPosto` tranca `terminal-e-posto` (consultiva) e depois os Terminais. Uma sangria e um reforço lêem o Posto do Terminal sem o trancar. O POS chama `caixa.Caixas.exigirNoPosto(terminal, posto)` antes de abrir sessão ou vender, depois de ver se o pedido é repetido.
 
 A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 

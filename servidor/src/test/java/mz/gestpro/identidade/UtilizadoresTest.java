@@ -39,7 +39,7 @@ class UtilizadoresTest {
     @BeforeEach
     void prepararInstalacao() {
         assertThat(instalacao.toString()).isNotNull();
-        admin = acesso.entrar("administrador", PALAVRA_PASSE).utilizador().id();
+        admin = acesso.entrar(instalacao.novoPosto(), "administrador", PALAVRA_PASSE).utilizador().id();
     }
 
     private Utilizador criar(String... papeis) {
@@ -60,7 +60,7 @@ class UtilizadoresTest {
         assertThat(utilizadores.listar()).extracting(Utilizador::nomeUtilizador).isSorted();
         assertThat(activos.contar()).isEqualTo(antes + 1);
         assertThat(accoes(bd)).endsWith("UTILIZADOR_CRIADO");
-        assertThat(acesso.entrar("maria.jose", PALAVRA_PASSE).utilizador().papeis()).containsExactlyInAnyOrder("OPERADOR", "FINANCEIRO");
+        assertThat(acesso.entrar(instalacao.novoPosto(), "maria.jose", PALAVRA_PASSE).utilizador().papeis()).containsExactlyInAnyOrder("OPERADOR", "FINANCEIRO");
 
         recusa(NOME_UTILIZADOR_EM_USO, () -> utilizadores.criar(admin, "maria.jose", "Outra", PALAVRA_PASSE, Set.of("LEITURA")));
     }
@@ -105,19 +105,19 @@ class UtilizadoresTest {
     @Test
     void desactivarTerminaAsSessoesEActivarNaoAsDevolve() {
         var conta = criar("OPERADOR");
-        var sessao = acesso.entrar(conta.nomeUtilizador(), PALAVRA_PASSE);
+        var sessao = acesso.entrar(instalacao.novoPosto(), conta.nomeUtilizador(), PALAVRA_PASSE);
         var antes = activos.contar();
 
         utilizadores.desactivar(admin, conta.id());
         assertThat(accoes(bd)).endsWith("UTILIZADOR_DESACTIVADO");
-        assertThat(autenticacao.porTestemunho(sessao.testemunho())).isEmpty();
+        assertThat(autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto())).isEmpty();
         assertThat(activos.contar()).isEqualTo(antes - 1);
-        recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(conta.nomeUtilizador(), PALAVRA_PASSE));
+        recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(instalacao.novoPosto(), conta.nomeUtilizador(), PALAVRA_PASSE));
 
         utilizadores.activar(admin, conta.id());
         assertThat(accoes(bd)).endsWith("UTILIZADOR_ACTIVADO");
-        assertThat(autenticacao.porTestemunho(sessao.testemunho())).isEmpty();
-        acesso.entrar(conta.nomeUtilizador(), PALAVRA_PASSE);
+        assertThat(autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto())).isEmpty();
+        acesso.entrar(instalacao.novoPosto(), conta.nomeUtilizador(), PALAVRA_PASSE);
 
         var registos = accoes(bd).size();
         utilizadores.activar(admin, conta.id());

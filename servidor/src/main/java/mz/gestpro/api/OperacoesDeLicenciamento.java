@@ -18,6 +18,7 @@ import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.contratos.UtilizadoresActivos;
+import mz.gestpro.identidade.Postos;
 import mz.gestpro.licenciamento.EstadoDoModulo;
 import mz.gestpro.licenciamento.InformacaoDaLicenca;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
@@ -54,20 +55,22 @@ class OperacoesDeLicenciamento {
     private final RelogioDaInstalacao relogio;
     private final IdentidadeDaInstalacao instalacao;
     private final UtilizadoresActivos utilizadores;
+    private final Postos postos;
     private final ArmazensActivos armazens;
 
     OperacoesDeLicenciamento(LicencaDaInstalacao licenca, ModulosDaInstalacao modulos, RelogioDaInstalacao relogio,
-            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, ArmazensActivos armazens) {
+            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, Postos postos, ArmazensActivos armazens) {
         this.licenca = licenca;
         this.modulos = modulos;
         this.relogio = relogio;
         this.instalacao = instalacao;
         this.utilizadores = utilizadores;
+        this.postos = postos;
         this.armazens = armazens;
     }
 
     @GetMapping("/modulos")
-    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO)
+    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO, porPin = true)
     List<EstadoDeUmModulo> listarModulos() {
         return modulos.listar().stream()
             .map(m -> new EstadoDeUmModulo(m.codigo(), m.codigo().nome(), m.estado(), m.licenciado(), m.codigo().dependeDe())).toList();
@@ -94,7 +97,7 @@ class OperacoesDeLicenciamento {
     }
 
     @GetMapping("/licenca")
-    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO)
+    @Operacao(classe = CONSULTA, modulo = Modulo.NUCLEO, porPin = true)
     Licenca consultarLicenca() {
         return paraFora(licenca.consultar());
     }
@@ -118,7 +121,8 @@ class OperacoesDeLicenciamento {
             return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null);
         var l = i.licenca().get();
         var excedida = i.situacao() != Situacao.LEITURA
-            && (acima(utilizadores.contar(), l.limites().utilizadores()) || acima(armazens.contar(), l.limites().armazens()));
+            && (acima(utilizadores.contar(), l.limites().utilizadores()) || acima(postos.contar(), l.limites().postos())
+                || acima(armazens.contar(), l.limites().armazens()));
         return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites());
     }
 

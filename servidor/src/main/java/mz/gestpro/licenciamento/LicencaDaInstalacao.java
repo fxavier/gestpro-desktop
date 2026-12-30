@@ -74,8 +74,10 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
     public Direito actual() {
         var licenca = guardada().licenca();
         var agora = relogio.ver(clock.instant());
-        if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA) return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty());
-        return new Direito(licenca.situacao(agora), licenca.modulos(), limite(licenca.limites().utilizadores()), limite(licenca.limites().armazens()));
+        var postos = licenca == null ? OptionalInt.of(1) : limite(licenca.limites().postos());
+        if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA)
+            return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty(), postos);
+        return new Direito(licenca.situacao(agora), licenca.modulos(), limite(licenca.limites().utilizadores()), limite(licenca.limites().armazens()), postos);
     }
 
     @Override

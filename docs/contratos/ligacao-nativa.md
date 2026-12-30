@@ -34,13 +34,14 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 - Não se seguem redireccionamentos nem se usa o proxy do sistema.
 - Limites: 5 s para ligar, 30 s por pedido, 10 MB por resposta.
 - O testemunho da sessão vive na memória da interface. O Rust não o guarda nem o regista.
-- A ligação guarda-se na pasta de configuração da aplicação. Não é secreta.
+- A ligação guarda-se na pasta local da aplicação, com o segredo do Posto: ver a secção seguinte. `LIGACAO_NAO_GUARDADA` é só para uma mudança de endereço que não se conseguiu gravar, ou para o ficheiro que não se conseguiu trocar depois de confirmar o certificado.
 
 ## Posto (fase 2)
 
-- O servidor entrega o segredo do Posto no cabeçalho de resposta `X-GestPro-Posto-Novo`, em qualquer resposta de `pedir` com sucesso: no Emparelhamento, no primeiro administrador e na recuperação. O Rust guarda-o com a ligação, num ficheiro que só a conta do utilizador lê, e **nunca o entrega à interface**. Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO`.
+- É o Rust que cria o segredo do Posto: 32 bytes aleatórios do sistema, em base64url sem `=` (43 caracteres). Cria-o e guarda-o **antes** do primeiro pedido a um servidor, num ficheiro que só a conta do utilizador lê, na pasta local da aplicação (em Windows, a que não segue um perfil de domínio), e **nunca o entrega à interface**. O servidor só o aceita no Emparelhamento, no primeiro administrador e na recuperação, e guarda o SHA-256. Assim, uma resposta perdida não tranca ninguém: o Posto já tem o segredo.
+- Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO` e **o pedido não sai**: nenhum código se gasta.
+- `definir_ligacao` com a mesma impressão digital mantém o segredo; com outra, cria um novo. O segredo nunca se substitui por o servidor responder `POSTO_NAO_EMPARELHADO`: podia haver um Emparelhamento a caminho.
 - Depois disso junta-o a todos os pedidos, incluindo `abrir_pdf`, em `X-GestPro-Posto`.
-- `definir_ligacao` mantém o segredo se a impressão digital for a mesma e apaga-o se for outra.
 - `Pedido` ganha `aprovacao?: { utilizador: string; pin: string }`, que o Rust passa aos cabeçalhos `X-GestPro-Aprovador` e `X-GestPro-Aprovacao`. Não a guarda nem a regista.
 - A interface não consegue dar cabeçalhos: só estes existem.
 
@@ -63,10 +64,11 @@ O servidor compõe os octetos ESC/POS; o Rust só os entrega. Não conhece talõ
 | `SEM_IMPRESSORA` | Ainda não se escolheu |
 | `IMPRESSORA_INVALIDA` | Endereço, porta ou nome de fila que não servem |
 | `IMPRESSORA_INACESSIVEL` | Não respondeu, ou a fila não existe. Nada foi enviado |
+| `IMPRESSORA_NAO_GUARDADA` | Não se conseguiu gravar a escolha. A anterior continua |
 | `SEM_PAPEL`, `TAMPA_ABERTA` | A impressora disse-o antes de se enviar. Nada foi enviado |
-| `CONTEUDO_INVALIDO` | Não é base64 ou passa de 1 MB |
+| `CONTEUDO_INVALIDO` | Está vazio, não é base64 ou passa de 1 MB |
 
 - **Rede** (TCP, 9100 por omissão): pergunta o estado com `DLE EOT` antes de enviar; sem resposta a isso, envia na mesma. No fim manda `GS r 1`: com resposta em 10 s é `IMPRESSA`, sem ela `SEM_CONFIRMACAO`.
-- **Fila do sistema**: Windows pelo spooler, em `RAW`; Ubuntu e macOS por `lp -o raw`, com o nome da fila num argumento próprio e nunca por uma shell. É sempre `SEM_CONFIRMACAO`: a fila só diz que aceitou.
+- **Fila do sistema**: Windows pelo spooler, em `RAW`; Ubuntu e macOS por `lp -o raw`, com o nome da fila num argumento próprio e nunca por uma shell. É sempre `SEM_CONFIRMACAO`: a fila só diz que aceitou. O estado de uma fila é `DESCONHECIDO`, ou `INACESSIVEL` se já não existir.
 - Se a ligação cair depois de sair o primeiro octeto, é `SEM_CONFIRMACAO`: pode ter saído papel.
-- Um trabalho de cada vez. Os octetos nunca passam por um ficheiro nem pelos registos.
+- Um trabalho de cada vez. O cliente nunca escreve os octetos num ficheiro nem nos registos. O sistema pode fazê-lo: o CUPS guarda o último trabalho em `/var/spool/cups`, que só o root e o grupo `lp` lêem. O instalador não lhe muda a configuração, porque é de todas as impressoras do computador.

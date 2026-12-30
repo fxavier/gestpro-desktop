@@ -97,6 +97,21 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
           cargo build --locked
+      - name: Impressora numa fila CUPS verdadeira
+        if: runner.os == 'Linux'
+        working-directory: cliente/src-tauri
+        run: |
+          sudo apt-get install -yq cups
+          sudo tee /usr/lib/cups/backend/gestpro-prova >/dev/null <<'FIM'
+          #!/bin/sh
+          umask 022
+          [ $# -eq 0 ] && exit 0
+          cat ${6:+"$6"} >/tmp/gestpro-prova.bin
+          FIM
+          sudo chmod 755 /usr/lib/cups/backend/gestpro-prova
+          sudo systemctl restart cups
+          sudo lpadmin -p prova -E -v gestpro-prova:/
+          GESTPRO_PROVA_FILA=prova GESTPRO_PROVA_FICHEIRO=/tmp/gestpro-prova.bin cargo test --locked --test impressora -- --ignored
 
   ponta-a-ponta:
     name: Ponta a ponta · Ubuntu

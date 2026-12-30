@@ -13,6 +13,7 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.Posto.PostoPath;
 import mz.gestprobd.tables.Utilizador.UtilizadorPath;
 import mz.gestprobd.tables.records.SessaoRecord;
 
@@ -87,6 +88,16 @@ public class Sessao extends TableImpl<SessaoRecord> {
      * The column <code>sessao.expira_em</code>.
      */
     public final TableField<SessaoRecord, Instant> EXPIRA_EM = createField(DSL.name("expira_em"), SQLDataType.INSTANT.nullable(false), this, "");
+
+    /**
+     * The column <code>sessao.posto</code>.
+     */
+    public final TableField<SessaoRecord, UUID> POSTO = createField(DSL.name("posto"), SQLDataType.UUID.nullable(false), this, "");
+
+    /**
+     * The column <code>sessao.origem</code>.
+     */
+    public final TableField<SessaoRecord, String> ORIGEM = createField(DSL.name("origem"), SQLDataType.CLOB.nullable(false), this, "");
 
     private Sessao(Name alias, Table<SessaoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -166,8 +177,25 @@ public class Sessao extends TableImpl<SessaoRecord> {
     }
 
     @Override
+    public List<UniqueKey<SessaoRecord>> getUniqueKeys() {
+        return Arrays.asList(Keys.SESSAO_POSTO_KEY);
+    }
+
+    @Override
     public List<ForeignKey<SessaoRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.SESSAO__SESSAO_UTILIZADOR_FKEY);
+        return Arrays.asList(Keys.SESSAO__SESSAO_POSTO_FKEY, Keys.SESSAO__SESSAO_UTILIZADOR_FKEY);
+    }
+
+    private transient PostoPath _posto;
+
+    /**
+     * Get the implicit join path to the <code>posto</code> table.
+     */
+    public PostoPath posto() {
+        if (_posto == null)
+            _posto = new PostoPath(this, Keys.SESSAO__SESSAO_POSTO_FKEY, null);
+
+        return _posto;
     }
 
     private transient UtilizadorPath _utilizador;
@@ -185,6 +213,7 @@ public class Sessao extends TableImpl<SessaoRecord> {
     @Override
     public List<Check<SessaoRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("sessao_origem_check"), "((origem = ANY (ARRAY['PALAVRA_PASSE'::text, 'PIN'::text])))", true),
             Internal.createCheck(this, DSL.name("sessao_testemunho_sha256_check"), "((octet_length(testemunho_sha256) = 32))", true)
         );
     }

@@ -5,10 +5,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import mz.gestpro.CenarioDaApi;
 import mz.gestpro.nucleo.Gaveta;
@@ -44,19 +44,13 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
         }
     }
 
+    /** O Terminal que está em cada Posto, e o de cada caixa: só se liga quando muda. */
+    private static final Map<String, String> NO_POSTO = new ConcurrentHashMap<>(), DO_CAIXA = new ConcurrentHashMap<>();
+
     @Autowired DSLContext bd;
     @Autowired Caixas caixas;
     @Autowired GanchoDeTeste gancho;
     @Autowired PlatformTransactionManager gestor;
-
-    @Override
-    protected void alterarLicenca(Map<String, Object> licenca) {
-        var limites = new HashMap<String, Object>();
-        limites.put("utilizadores", 500);
-        limites.put("postos", 3);
-        limites.put("armazens", null);
-        licenca.put("limites", limites);
-    }
 
     @BeforeEach
     void ganchoCalado() {
@@ -64,8 +58,31 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
         gancho.fazer = () -> {};
     }
 
+    /** Já no Posto do administrador. */
     String terminal() {
-        return feito(201, pedir("POST", "/terminais-pos", admin, Map.of("codigo", "T" + unico(), "nome", "Balcão"))).texto("id");
+        var id = feito(201, pedir("POST", "/terminais-pos", admin, Map.of("codigo", "T" + unico(), "nome", "Balcão"))).texto("id");
+        ligar(admin, id);
+        return id;
+    }
+
+    R ligar(String terminal, Object pedido) {
+        return pedir("PUT", "/terminais-pos/" + terminal + "/posto", admin, pedido);
+    }
+
+    /** Passa o Terminal para o Posto onde esta pessoa trabalha, como faria o administrador. Um que não existe fica como está. */
+    void ligar(String quem, String terminal) {
+        var posto = postoDe(quem);
+        if (terminal.equals(NO_POSTO.get(posto)) || ligar(terminal, Map.of("posto", posto)).estado() != 204) return;
+        NO_POSTO.values().remove(terminal);
+        NO_POSTO.put(posto, terminal);
+    }
+
+    void aberta(String caixa, String terminal) {
+        DO_CAIXA.putIfAbsent(caixa, terminal);
+    }
+
+    void ligarAoCaixa(String quem, String caixa) {
+        if (DO_CAIXA.containsKey(caixa)) ligar(quem, DO_CAIXA.get(caixa));
     }
 
     static Map<String, Object> abertura(String terminal, String fundo) {
@@ -74,6 +91,8 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
 
     R abrir(String quem, Map<String, Object> pedido) {
         relogio.agora = relogio.agora.plusSeconds(1);
+        ligar(quem, pedido.get("terminal").toString());
+        aberta(pedido.get("id").toString(), pedido.get("terminal").toString());
         return pedir("POST", "/caixa/sessoes", quem, pedido);
     }
 
@@ -95,6 +114,7 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
     }
 
     R mover(String quem, String caixa, String rota, Map<String, Object> pedido) {
+        ligarAoCaixa(quem, caixa);
         return pedir("POST", "/caixa/sessoes/" + caixa + rota, quem, pedido);
     }
 

@@ -2,9 +2,11 @@
 
 mod certificado;
 pub mod documentos;
+pub mod impressora;
 pub mod ligacao;
 
 use documentos::Documentos;
+use impressora::{Ambiente, Impressoras, comandos};
 use ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Resposta, Servidor};
 use tauri::{Manager, State};
 
@@ -51,12 +53,19 @@ pub fn executar() -> tauri::Result<()> {
             pedir,
             abrir_pdf,
             obter_ligacao,
-            definir_ligacao
+            definir_ligacao,
+            comandos::listar_impressoras,
+            comandos::obter_impressora,
+            comandos::definir_impressora,
+            comandos::estado_impressora,
+            comandos::imprimir
         ])
         .build(tauri::generate_context!())?;
     // Aqui e não em `setup`, que corre já com a janela aberta e podia perder o primeiro pedido.
-    let pasta = app.path().app_config_dir()?;
+    // A local: em Windows, a de configuração segue o utilizador para outros computadores, e o segredo é só deste.
+    let pasta = app.path().app_local_data_dir()?;
     app.manage(Servidor::abrir(&pasta, Limites::CONTRATO));
+    app.manage(Impressoras::abrir(&pasta, Ambiente::contrato()));
     let cache = app.path().app_cache_dir()?;
     app.manage(Documentos::abrir(&cache));
     app.run(|_, _| {});
