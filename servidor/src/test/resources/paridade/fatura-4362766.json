@@ -1987,114 +1987,7 @@
   },
   {
    "nome": "ano sem série",
-   "numero": "FAT/2028/000001",
-   "dataEmissao": "2028-01-10T10:00:00.000Z",
-   "status": "EMITIDA",
-   "nuitEmitente": "400123456",
-   "nuitCliente": "400000011",
-   "subtotal": "100.00",
-   "ivaTotal": "16.00",
-   "total": "116.00",
-   "linhas": [
-    {
-     "ordem": 0,
-     "descricao": "Serviço",
-     "quantidade": "1.0000",
-     "taxaIva": "0.1600",
-     "precoUnitario": "100.00",
-     "desconto": "0.00",
-     "subtotal": "100.00",
-     "ivaItem": "16.00",
-     "total": "116.00",
-     "motivoIsencao": null,
-     "contaVendas": "711"
-    }
-   ],
-   "serializacao": "[\"FAT/2028/000001\",\"FATURA\",\"MZN\",\"2028-01-10T10:00:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Serviço\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
-   "hash": "a7e58958b32c6f14db790f87dc17521dd4deca1b35d88a0055e8bfca30bd0026",
-   "lancamento": {
-    "diario": "VD",
-    "numero": "000001",
-    "periodo": "2028-01",
-    "data": "2028-01-10T10:00:00.000Z",
-    "origem": "VENDA",
-    "tipo": "AUTOMATICO",
-    "status": "LANCADO",
-    "historico": "Fatura FAT/2028/000001",
-    "valorTotal": "116.00",
-    "partidas": [
-     {
-      "conta": "411",
-      "tipo": "DEBITO",
-      "valor": "116.00",
-      "historico": "Fatura FAT/2028/000001 — clientes a receber"
-     },
-     {
-      "conta": "711",
-      "tipo": "CREDITO",
-      "valor": "100.00",
-      "historico": "Fatura FAT/2028/000001 — receita de vendas"
-     },
-     {
-      "conta": "44331",
-      "tipo": "CREDITO",
-      "valor": "16.00",
-      "historico": "Fatura FAT/2028/000001 — IVA liquidado"
-     }
-    ]
-   },
-   "documento": {
-    "designacao": "Factura",
-    "numero": "FAT/2028/000001",
-    "moeda": "MZN",
-    "dataEmissao": "10/01/2028",
-    "dataVencimento": "31/12/2028",
-    "emitente": {
-     "nome": "Construções Índico, Lda",
-     "nuit": "400123456",
-     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
-     "contacto": "840000000 · geral@indico.example",
-     "regimeIva": "NORMAL"
-    },
-    "adquirente": {
-     "nome": "José & Filhos «Obras»",
-     "nuit": "400000011",
-     "morada": "Rua da Sé, 12, Beira"
-    },
-    "linhas": [
-     {
-      "descricao": "Serviço",
-      "quantidade": "1,00",
-      "precoUnitario": "100,00",
-      "desconto": "0,00",
-      "taxaIvaPercent": "16%",
-      "incidencia": "100,00",
-      "iva": "16,00",
-      "total": "116,00",
-      "motivoIsencao": null
-     }
-    ],
-    "resumoIva": [
-     {
-      "taxaPercent": "16%",
-      "incidencia": "100,00",
-      "iva": "16,00"
-     }
-    ],
-    "totais": {
-     "subtotal": "100,00",
-     "ivaTotal": "16,00",
-     "total": "116,00",
-     "totalPago": "0,00"
-    },
-    "mencoesLegais": [
-     "IVA incluído às taxas indicadas (16%).",
-     "Documento processado por programa informático.",
-     "Documento emitido nos termos do Código do IVA (Moçambique)."
-    ],
-    "observacoes": null,
-    "hashIntegridade": "a7e58958b32c6f14db790f87dc17521dd4deca1b35d88a0055e8bfca30bd0026"
-   }
+   "recusa": "SERIE_NAO_ENCONTRADA"
   }
  ],
  "series": [
@@ -2106,11 +1999,6 @@
   {
    "prefixo": "FAT",
    "ano": 2027,
-   "proximoNumero": 2
-  },
-  {
-   "prefixo": "FAT",
-   "ano": 2028,
    "proximoNumero": 2
   }
  ],

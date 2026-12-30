@@ -28,8 +28,9 @@ it('emite o cenário', async () => {
   await db.configuracaoFiscal.create({ data: { tenantId: T, ...fiscal } });
   await db.user.create({ data: { id: ctx.userId, tenantId: T, email: 'op@paridade.example', nome: 'Operador', keycloakSub: 'kc-paridade' } });
   await db.$transaction((tx: any) => bootstrapContabilidade(tx, T), { timeout: 60_000 });
-  // Séries explícitas: o resultado não depende do ano em que a bancada corre.
+  // Só as séries de 2026 e 2027. Em Dezembro o bootstrap junta a do ano seguinte: sem isto, o resultado mudava com o mês.
   for (const ano of [2026, 2027]) await db.$transaction((tx: any) => bootstrapSeriesDocumento(tx, T, ano));
+  await db.serieDocumento.deleteMany({ where: { tenantId: T, ano: { notIn: [2026, 2027] } } });
 
   const clientes: Record<string, string> = {};
   for (const [k, { endereco, inactivo, ...v }] of Object.entries<any>(c.clientes)) {

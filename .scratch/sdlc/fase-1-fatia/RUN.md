@@ -31,4 +31,4 @@ aprovação: o utilizador aprovou o plano e as cinco decisões em 2026-12-30, e 
 
 ## Registo
 - 2026-12-30: o `pnpm-lock.yaml` do commit `4362766` repete quatro blocos de `@radix-ui` e o pnpm recusa-o. A bancada tira só as repetições, na cópia descartável.
-- 2026-12-30: correcção ao plano. A referência cria sozinha o exercício de um ano sem ele, e a emissão em 2028 passou com uma série nova. A série automática não é, portanto, uma diferença face a ela.
+- 2026-12-30: a primeira versão da bancada dependia do mês em que corria: em Dezembro, o `bootstrapSeriesDocumento` acrescenta a série do ano seguinte, e a emissão em 2028 passava. Corrigida. Na referência, um ano sem série é recusado com `SERIE_NAO_ENCONTRADA`.
