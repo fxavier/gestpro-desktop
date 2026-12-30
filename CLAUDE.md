@@ -45,6 +45,8 @@ The scenario comes from `paridade/cenario.py`; `FaturaParidadeTest` replays it t
 
 The OS service scripts are in `servidor/servico/<linux|macos|windows>/`; `servico/provar.sh` installs and removes a real service, so it runs only in CI.
 
+Installers, in `instaladores/` (Windows only so far, unsigned, tests only; layout and rules in `docs/contratos/instalacao.md`). The package is assembled by `preparar.sh` on the target system and bundled by Tauri; `windows/provar.sh` installs it with the network cut, so it runs only in CI. The `.ps1` files must work in PowerShell 5.1 and keep their BOM.
+
 CI runs all of this on Windows, Ubuntu, macOS Apple Silicon and macOS Intel (the window only on Ubuntu). A system counts as green only with that run.
 
 Shared contracts live in `docs/contratos/` (licence format with test vectors, HTTP API, what the server modules assume of each other, React–Rust commands) and in the Java package `mz.gestpro.contratos`. Every table has one owning module, declared in `DonosDasTabelasTest`. Tests that need the Spring context use `@TesteDoServidor`. Every endpoint declares `@Operacao` and exists in `api-v1.yaml`; `OperacoesDoContratoTest` fails otherwise.

@@ -15,7 +15,7 @@ estado="$RUNNER_TEMP\\estado.json"
 
 ps() { powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "\$ErrorActionPreference='Stop'; $1" | tr -d '\r'; }
 instalacao() { powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" "$1" </dev/null | tr -d '\r'; }
-correr() { ps "exit (Start-Process -FilePath '$1' -ArgumentList '/S' -Wait -PassThru).ExitCode"; }
+correr() { ps "exit (Start-Process -FilePath '$1' -ArgumentList '/S ${2:-}' -Wait -PassThru).ExitCode"; }
 passo() { echo "✓ $1 ($SECONDS s)"; }
 
 # Só o agente do CI continua a falar com o exterior.
@@ -44,6 +44,10 @@ acesso() { instalacao acesso | sed -n "s/^  $1: *//p"; }
 esperar_estado() { ps "(Get-Service '$1').WaitForStatus('$2', '00:01:00')"; }
 
 cortar_rede
+if correr "$(cygpath -w "$servidor")" '/D=C:\GestPro'; then echo 'Instalou numa pasta que todos podem alterar.' >&2; exit 1; fi
+ps "if ((Test-Path 'C:\GestPro\pacote') -or (Get-Service GestPro* -ErrorAction SilentlyContinue)) { throw 'Deixou alguma coisa.' }"
+passo 'Recusa outra pasta e não deixa nada'
+
 correr "$(cygpath -w "$servidor")"
 passo 'Servidor instalado sem rede'
 
@@ -67,6 +71,7 @@ SENHA=$senha ps "
   # Lê e escreve onde pode, com os mesmos comandos: o que falha abaixo é por permissões.
   if ((Outra 'type \"$programa\\pacote\\versao.txt\"') -ne 0) { throw 'A outra conta não lê o que devia: a prova não vale.' }
   if ((Outra 'echo x> \"C:\\Users\\Public\\prova x.dll\"') -ne 0) { throw 'A outra conta não escreve onde devia: a prova não vale.' }
+  if (\$faltam = 'administrador-da-base.txt', 'servidor.properties', 'dados\\PG_VERSION' | Where-Object { -not (Test-Path \"$base\\\$_\") }) { throw \"Não existe: \$faltam\" }
   foreach (\$f in 'administrador-da-base.txt', 'servidor.properties', 'dados\\PG_VERSION') {
     if ((Outra \"type \"\"$base\\\$f\"\"\") -eq 0) { throw \"Outra conta lê \$f\" }
   }
@@ -101,10 +106,26 @@ passo 'Actualização com cópia dos dados'
 
 # Como se viessem de uma versão mais recente: recusa-se, e o que está a correr continua.
 ps "Set-Content '$base\\versao.txt' '99.0.0' -NoNewline"
-if instalacao instalar; then echo 'Instalou uma versão antiga por cima de dados novos.' >&2; exit 1; fi
+if instalacao instalar 2>"$RUNNER_TEMP/recusa.txt" >&2; then echo 'Instalou uma versão antiga por cima de dados novos.' >&2; exit 1; fi
 node instaladores/provar.mjs depois "$impressao" "$estado"
+tr -d '\r\n' <"$RUNNER_TEMP/recusa.txt" | grep -q '99\.0\.0'
+# Um ficheiro estragado não passa por primeira instalação.
+ps "Set-Content '$base\\versao.txt' ''"
+if instalacao instalar; then echo 'Aceitou dados sem versão legível.' >&2; exit 1; fi
 ps "Set-Content '$base\\versao.txt' (Get-Content '$programa\\pacote\\versao.txt') -NoNewline"
 passo 'Versão mais antiga recusada'
+
+# Uma instalação interrompida antes de registar os serviços, com restos, e o porto da base entretanto ocupado.
+instalacao remover
+ps "Remove-Item '$base\\versao.txt'; New-Item -ItemType Directory '$base\\novo' | Out-Null; Set-Content '$base\\novo\\senha' x"
+node -e 'require("net").createServer().listen(28432, "127.0.0.1"); setTimeout(() => process.exit(), 120000)' & ocupa=$!
+sleep 2
+instalacao instalar
+ps "if (Test-Path '$base\\novo') { throw 'Ficaram os restos.' }
+    if (Select-String -Quiet ':28432/' '$base\\servidor.properties') { throw 'Não mudou de porto.' }"
+kill "$ocupa" || true
+node instaladores/provar.mjs depois "$impressao" "$estado"
+passo 'Instalação interrompida completada, noutro porto, com os mesmos dados'
 
 # O desinstalador copia-se para uma pasta temporária e volta logo: espera-se pelo fim do trabalho.
 ps "Start-Process '$programa\\uninstall.exe' -ArgumentList '/S' -Wait
@@ -120,6 +141,7 @@ node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Voltou a instalar-se, com os mesmos dados'
 
 correr "$(cygpath -w "$posto")"
-ps "\$p = Start-Process 'C:\\Program Files\\GestPro\\gestpro-cliente.exe' -PassThru; Start-Sleep 10
-    if (\$p.HasExited) { throw \"A janela fechou-se (\$(\$p.ExitCode)).\" }; Stop-Process \$p"
+ps "\$p = Start-Process 'C:\\Program Files\\GestPro\\gestpro-cliente.exe' -PassThru
+    foreach (\$i in 1..30) { Start-Sleep 1; \$p.Refresh(); if (\$p.HasExited -or \$p.MainWindowTitle) { break } }
+    if (\$p.HasExited -or \$p.MainWindowTitle -ne 'GestPro') { throw \"A janela não abriu: \$(\$p.MainWindowTitle)\" }; Stop-Process \$p"
 passo 'Posto instalado, e a janela abre'

@@ -6,6 +6,13 @@
 !macroend
 
 !macro NSIS_HOOK_PREINSTALL
+  ; Noutra pasta, qualquer utilizador poderia trocar os programas que os serviços executam.
+  ${If} $INSTDIR != "$PROGRAMFILES64\GestPro Servidor"
+    MessageBox MB_ICONSTOP "O servidor GestPro só se pode instalar em $PROGRAMFILES64\GestPro Servidor." /SD IDOK
+    Abort
+  ${EndIf}
+  ; Antes de parar ou apagar seja o que for: se a janela estiver aberta, ainda se pode cancelar.
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   ; Com os serviços a correr, os programas deles não se podem substituir.
   ${If} ${FileExists} "$INSTDIR\pacote\instalacao\gestpro-instalacao.ps1"
     !insertmacro GESTPRO_INSTALACAO parar
@@ -28,6 +35,8 @@
 !macroend
 
 !macro NSIS_HOOK_PREUNINSTALL
+  ; Antes de parar ou apagar seja o que for: se a janela estiver aberta, ainda se pode cancelar.
+  !insertmacro CheckIfAppIsRunning "$INSTDIR\${MAINBINARYNAME}.exe" "${PRODUCTNAME}"
   !insertmacro GESTPRO_INSTALACAO remover
   ${If} $0 != 0
     MessageBox MB_ICONSTOP "Não foi possível remover o serviço do servidor GestPro. Nada foi apagado." /SD IDOK
