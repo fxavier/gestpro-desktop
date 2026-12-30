@@ -83,11 +83,12 @@ public abstract class CenarioDaApi {
         relogio.agora = relogio.inicio;
         if (pedir("GET", "/arranque", null, null).corpo().get("faltaAdministrador").asBoolean()) {
             var codigo = new String(ficheiros.ler("arranque/codigo-administrador.txt").orElseThrow(), StandardCharsets.UTF_8);
-            var criado = enviar(null, "POST", "/arranque/administrador", null, Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
+            var segredo = PostosDeTeste.novoSegredo();
+            var criado = pedirDe(segredo, "POST", "/arranque/administrador", null, Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
                 "palavraPasse", PALAVRA_PASSE));
-            assertThat(criado.statusCode()).isEqualTo(201);
-            PostosDeTeste.principal(dados, PostosDeTeste.novo(criado));
-            RECUPERACAO.put(dados, resposta(criado).texto("codigoRecuperacao"));
+            assertThat(criado.estado()).isEqualTo(201);
+            PostosDeTeste.principal(dados, segredo);
+            RECUPERACAO.put(dados, criado.texto("codigoRecuperacao"));
         }
         admin = entrar("admin");
         if (comLicenca()) licenciar();
@@ -125,10 +126,18 @@ public abstract class CenarioDaApi {
     protected String emparelhar() {
         // Um de cada vez: um código novo anula o anterior do mesmo administrador.
         synchronized (RECUPERACAO) {
-            var novo = enviar(null, "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(admin), "nome", "Balcão " + unico()));
-            assertThat(novo.statusCode()).as("%s", new String(novo.body(), StandardCharsets.UTF_8)).isEqualTo(201);
-            return PostosDeTeste.novo(novo);
+            var segredo = PostosDeTeste.novoSegredo();
+            var novo = pedirDe(segredo, "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(admin), "nome", "Balcão " + unico()));
+            assertThat(novo.estado()).as("%s", novo.corpo()).isEqualTo(201);
+            PostosDeTeste.ID.put(segredo, novo.texto("id"));
+            return segredo;
         }
+    }
+
+    /** O id do Posto onde esta pessoa entrou. */
+    protected String postoDe(String testemunho) {
+        return PostosDeTeste.ID.computeIfAbsent(PostosDeTeste.da(testemunho, dados), s -> pedir("GET", "/postos", testemunho, null).corpo().get("itens").valueStream()
+            .filter(p -> p.get("esteProprio").asBoolean()).findFirst().orElseThrow().get("id").asString());
     }
 
     protected String codigoDeEmparelhamento(String administrador) {
@@ -140,6 +149,13 @@ public abstract class CenarioDaApi {
     /** Muda de cada vez que se usa. */
     protected String codigoDeRecuperacao() {
         return RECUPERACAO.get(dados);
+    }
+
+    /** Repõe o acesso do administrador, com a mesma palavra-passe, a partir do Posto com este segredo. */
+    protected R recuperar(String segredo, String codigo) {
+        var r = pedirDe(segredo, "POST", "/recuperacao", null, Map.of("codigoRecuperacao", codigo, "nomeUtilizador", "admin", "palavraPasse", PALAVRA_PASSE));
+        if (r.estado() == 200) RECUPERACAO.put(dados, r.texto("codigoRecuperacao"));
+        return r;
     }
 
     protected String entrarComo(String papel) {

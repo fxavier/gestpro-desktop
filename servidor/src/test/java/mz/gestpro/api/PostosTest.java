@@ -36,7 +36,7 @@ class PostosTest extends CenarioDaApi {
         var contrato = OperacaoDoContrato.todas();
         assertThat(contrato).filteredOn(OperacaoDoContrato::semPosto).extracting(OperacaoDoContrato::id).containsExactlyInAnyOrderElementsOf(SEM_POSTO);
         for (var o : contrato)
-            for (var segredo : new String[] {null, "segredo-errado", desactivado}) {
+            for (var segredo : new String[] {null, PostosDeTeste.novoSegredo(), desactivado}) {
                 var codigo = pedirDe(segredo, o.metodo(), o.exemplo(), o.publica() ? null : admin, null).codigo();
                 if (o.semPosto()) assertThat(codigo).as(o.id()).isNotEqualTo(POSTO_NAO_EMPARELHADO);
                 else assertThat(codigo).as("%s com %s", o.id(), segredo == null ? "nenhum" : segredo.equals(desactivado) ? "um desactivado" : "um errado").isEqualTo(POSTO_NAO_EMPARELHADO);
@@ -82,7 +82,7 @@ class PostosTest extends CenarioDaApi {
     }
 
     @Test
-    void oConviteTrazOQueOPostoNovoPrecisaEOSegredoSoVaiNoCabecalho() throws Exception {
+    void oConviteTrazOQueOPostoNovoPrecisaEOSegredoNuncaVolta() throws Exception {
         var convite = pedir("POST", "/postos/codigos", admin, null).corpo();
         assertThat(convite.propertyNames()).containsExactlyInAnyOrder("codigo", "expiraEm", "impressaoDigital", "enderecos");
         assertThat(convite.get("codigo").asString()).matches("[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){3}");
@@ -91,10 +91,10 @@ class PostosTest extends CenarioDaApi {
         for (var e : convite.get("enderecos")) assertThat(e.asString()).endsWith(":" + porto).doesNotContain("127.0.0.1");
 
         var nome = "Balcão " + unico();
-        var resposta = enviar(null, "POST", "/postos", null, Map.of("codigo", convite.get("codigo").asString(), "nome", " " + nome + " "));
-        var segredo = PostosDeTeste.novo(resposta);
-        assertThat(segredo).hasSizeGreaterThanOrEqualTo(43);
+        var segredo = PostosDeTeste.novoSegredo();
+        var resposta = enviar(segredo, "POST", "/postos", null, Map.of("codigo", convite.get("codigo").asString(), "nome", " " + nome + " "));
         assertThat(new String(resposta.body(), StandardCharsets.UTF_8)).contains("\"" + nome + "\"").doesNotContain(segredo);
+        assertThat(resposta.headers().toString()).doesNotContain(segredo);
         assertThat(pedir("GET", "/postos", admin, null).corpo().toString()).contains(nome).doesNotContain(segredo);
     }
 
@@ -171,8 +171,63 @@ class PostosTest extends CenarioDaApi {
         assertThat(registos.getOut()).contains("recusados desde o último aviso: 3").doesNotContain("AAAA");
     }
 
+    @Test
+    void semUmSegredoComoDeveSerNaoSeEmparelhaNemSeGastaNada() {
+        var codigo = codigoDeEmparelhamento(admin);
+        var bom = PostosDeTeste.novoSegredo();
+        for (var mau : new String[] {null, "", bom.substring(1), bom + "A", bom.substring(1) + "=", bom.substring(1) + "+"}) {
+            assertThat(emparelharCom(mau, codigo, "Balcão").codigo()).as("/postos com %s", mau).isEqualTo(PEDIDO_INVALIDO);
+            assertThat(recuperar(mau, codigoDeRecuperacao()).codigo()).as("/recuperacao com %s", mau).isEqualTo(PEDIDO_INVALIDO);
+            assertThat(pedirDe(mau, "POST", "/arranque/administrador", null, Map.of("codigoArranque", "x", "nomeUtilizador", "ana", "nome", "Ana", "palavraPasse", PALAVRA_PASSE)).codigo())
+                .as("/arranque com %s", mau).isEqualTo(PEDIDO_INVALIDO);
+        }
+        assertThat(emparelharCom(bom, codigo, "Balcão " + unico()).estado()).isEqualTo(201);
+    }
+
+    /** A resposta perdeu-se depois do COMMIT: o Posto repete, ou entra logo com a palavra-passe. */
+    @Test
+    void repetirOEmparelhamentoDevolveOMesmoPostoENaoGastaOCodigo() throws Exception {
+        var segredo = PostosDeTeste.novoSegredo();
+        var codigo = codigoDeEmparelhamento(admin);
+        var nome = "Repetido " + unico();
+        var antes = activos();
+        // Também com os pedidos ao mesmo tempo: nenhum pode ouvir que o código já não serve.
+        var repetidos = aoMesmoTempo(4, i -> emparelharCom(segredo, codigo, nome));
+        assertThat(repetidos).extracting(R::estado).containsOnly(201);
+        assertThat(repetidos).extracting(r -> r.texto("id")).containsOnly(repetidos.getFirst().texto("id"));
+        var outroCodigo = codigoDeEmparelhamento(admin);
+        var devolvido = emparelharCom(segredo, outroCodigo, "Outro nome");
+        assertThat(devolvido.texto("nome")).isEqualTo(nome);
+        assertThat(devolvido.corpo().get("esteProprio").asBoolean()).isTrue();
+        assertThat(activos()).isEqualTo(antes + 1);
+        assertThat(emparelharCom(PostosDeTeste.novoSegredo(), outroCodigo, "Novo " + unico()).estado()).as("não o gastou").isEqualTo(201);
+        assertThat(pedir("GET", "/sessao", entrar("admin", segredo), null).estado()).isEqualTo(200);
+    }
+
+    @Test
+    void umaJanelaCujoPostoFoiDesactivadoVoltaAEmparelharComOMesmoSegredo() {
+        var segredo = emparelhar();
+        var antigo = este(segredo).get("id").asString();
+        assertThat(pedir("DELETE", "/postos/" + antigo + "/activacao", admin, null).estado()).isEqualTo(204);
+        assertThat(emparelharCom(segredo, codigoDeEmparelhamento(admin), "De volta " + unico()).estado()).isEqualTo(201);
+        assertThat(este(segredo).get("id").asString()).isNotEqualTo(antigo);
+        assertThat(postos()).filteredOn(p -> p.get("id").asString().equals(antigo)).singleElement().satisfies(p -> assertThat(p.get("activo").asBoolean()).isFalse());
+    }
+
+    @Test
+    void deSeisCodigosPedidosAoMesmoTempoSoOUltimoServe() throws Exception {
+        for (var volta = 0; volta < 3; volta++) {
+            var codigos = aoMesmoTempo(6, i -> codigoDeEmparelhamento(admin));
+            assertThat(codigos.stream().filter(c -> emparelharCom(c, "Um de seis " + unico()).estado() == 201)).hasSize(1);
+        }
+    }
+
     private R emparelharCom(String codigo, String nome) {
-        return pedirDe(null, "POST", "/postos", null, Map.of("codigo", codigo, "nome", nome));
+        return emparelharCom(PostosDeTeste.novoSegredo(), codigo, nome);
+    }
+
+    private R emparelharCom(String segredo, String codigo, String nome) {
+        return pedirDe(segredo, "POST", "/postos", null, Map.of("codigo", codigo, "nome", nome));
     }
 
     /** O Posto deste segredo, visto da sua própria sessão. */

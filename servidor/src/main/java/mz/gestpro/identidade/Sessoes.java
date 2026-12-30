@@ -3,6 +3,7 @@ package mz.gestpro.identidade;
 import static mz.gestprobd.Tables.POSTO;
 import static mz.gestprobd.Tables.SESSAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
+import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.when;
 
 import java.time.Clock;
@@ -64,7 +65,10 @@ class Sessoes implements Autenticacao {
         var testemunho = Codigo.segredo();
         var agora = relogio.instant().truncatedTo(ChronoUnit.MILLIS);
         var expiraEm = agora.plus(DURACAO);
-        bd.deleteFrom(SESSAO).where(SESSAO.EXPIRA_EM.le(agora).or(SESSAO.POSTO.eq(posto))).execute();
+        bd.deleteFrom(SESSAO).where(SESSAO.POSTO.eq(posto)).execute();
+        // As expiradas de outros Postos sem esperar por ninguém: quem as tiver trancadas já as está a apagar.
+        bd.deleteFrom(SESSAO).where(SESSAO.TESTEMUNHO_SHA256.in(
+            select(SESSAO.TESTEMUNHO_SHA256).from(SESSAO).where(SESSAO.EXPIRA_EM.le(agora)).forUpdate().skipLocked())).execute();
         bd.insertInto(SESSAO)
             .set(SESSAO.TESTEMUNHO_SHA256, Sha256.de(testemunho))
             .set(SESSAO.UTILIZADOR, utilizador)
@@ -85,6 +89,10 @@ class Sessoes implements Autenticacao {
 
     void terminarOutras(UUID utilizador, String testemunho) {
         bd.deleteFrom(SESSAO).where(SESSAO.UTILIZADOR.eq(utilizador), SESSAO.TESTEMUNHO_SHA256.ne(Sha256.de(testemunho))).execute();
+    }
+
+    void terminarPorPin(UUID utilizador) {
+        bd.deleteFrom(SESSAO).where(SESSAO.UTILIZADOR.eq(utilizador), SESSAO.ORIGEM.eq(Origem.PIN.name())).execute();
     }
 
     void terminarTodas(UUID utilizador) {

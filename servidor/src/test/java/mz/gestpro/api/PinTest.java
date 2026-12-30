@@ -196,6 +196,22 @@ class PinTest extends CenarioDaApi {
         assertThat(accoes(p)).containsOnlyOnce("PIN_APAGADO");
     }
 
+    /** Quem perde o PIN perde também o caixa que ele abriu, noutro Posto e agora. */
+    @Test
+    void apagarOuDefinirOPinTerminaAsSessoesAbertasComEleEDeixaAsDaPalavraPasse() {
+        var p = comPin("OPERADOR");
+        var outro = emparelhar();
+        var porPin = entrarComPin(outro, p, PIN).texto("testemunho");
+        assertThat(definir(p, PALAVRA_PASSE, ERRADO).estado()).isEqualTo(204);
+        assertThat(pedir("GET", "/sessao", porPin, null).codigo()).as("definir").isEqualTo(SESSAO_INVALIDA);
+        assertThat(pedir("GET", "/sessao", p.sessao(), null).estado()).as("a de quem o definiu").isEqualTo(200);
+
+        porPin = entrarComPin(outro, p, ERRADO).texto("testemunho");
+        assertThat(pedir("DELETE", "/utilizadores/" + p.id() + "/pin", admin, null).estado()).isEqualTo(204);
+        assertThat(pedir("GET", "/sessao", porPin, null).codigo()).as("apagar").isEqualTo(SESSAO_INVALIDA);
+        assertThat(pedir("GET", "/sessao", p.sessao(), null).estado()).as("a da palavra-passe").isEqualTo(200);
+    }
+
     private R anular(String sessao, UUID venda, String... cabecalhos) {
         return pedirDe(PostosDeTeste.da(sessao, dados), "POST", "/teste/aprovacoes/" + venda, sessao, null, cabecalhos);
     }
@@ -306,11 +322,11 @@ class PinTest extends CenarioDaApi {
         erros.add(anular(sessao, UUID.randomUUID(), aprovacao(supervisor, ERRADO)));
         erros.add(anular(sessao, UUID.randomUUID(), "X-GestPro-Aprovador", PIN, "X-GestPro-Aprovacao", PIN));
         erros.add(pedirDe(operador.posto(), "GET", "/sessao", sessao, null, aprovacao(supervisor, PIN)));
-        erros.add(pedirDe(null, "POST", "/postos", null, Map.of("codigo", codigo, "nome", "")));
+        erros.add(pedirDe(PostosDeTeste.novoSegredo(), "POST", "/postos", null, Map.of("codigo", codigo, "nome", "")));
         erros.add(pedirDe(operador.posto() + "x", "GET", "/sessao", sessao, null));
         erros.add(pedirDe(supervisor.posto(), "GET", "/sessao", sessao, null));
         assertThat(anular(sessao, UUID.randomUUID(), aprovacao(supervisor, PIN)).estado()).isEqualTo(200);
-        assertThat(pedirDe(null, "POST", "/postos", null, Map.of("codigo", codigo, "nome", "Balcão " + unico())).estado()).isEqualTo(201);
+        assertThat(pedirDe(PostosDeTeste.novoSegredo(), "POST", "/postos", null, Map.of("codigo", codigo, "nome", "Balcão " + unico())).estado()).isEqualTo(201);
 
         assertThat(erros).allSatisfy(r -> assertThat(r.estado()).isBetween(400, 499));
         var tudo = registos.getAll() + erros.stream().map(r -> r.corpo().toString()).toList();

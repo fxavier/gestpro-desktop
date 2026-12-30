@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Map;
 import mz.gestpro.CenarioDaApi;
+import mz.gestpro.PostosDeTeste;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 
@@ -18,7 +19,7 @@ class PostosSemLicencaTest extends CenarioDaApi {
     @Test
     void semLicencaSoHaOPostoDoAdministrador() {
         assertThat(pedir("GET", "/postos", admin, null).corpo().get("limite").asInt()).isEqualTo(1);
-        var r = pedirDe(null, "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(admin), "nome", "Segundo"));
+        var r = pedirDe(PostosDeTeste.novoSegredo(), "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(admin), "nome", "Segundo"));
         assertThat(r.codigo()).isEqualTo(LIMITE_DE_POSTOS);
     }
 }

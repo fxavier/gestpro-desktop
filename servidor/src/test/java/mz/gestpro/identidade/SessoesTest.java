@@ -1,6 +1,7 @@
 package mz.gestpro.identidade;
 
 import static mz.gestpro.contratos.CodigoErro.CREDENCIAIS_INVALIDAS;
+import static mz.gestpro.contratos.CodigoErro.POSTO_NAO_EMPARELHADO;
 import static mz.gestpro.identidade.ApoioDeIdentidade.PALAVRA_PASSE;
 import static mz.gestpro.identidade.ApoioDeIdentidade.accoes;
 import static mz.gestpro.identidade.ApoioDeIdentidade.recusa;
@@ -24,6 +25,7 @@ import org.springframework.context.annotation.Lazy;
 class SessoesTest {
     @Autowired Acesso acesso;
     @Autowired Autenticacao autenticacao;
+    @Autowired Postos postos;
     @Autowired RelogioDeTeste relogio;
     @Autowired DSLContext bd;
     @Autowired @Lazy Instalacao instalacao;
@@ -54,6 +56,15 @@ class SessoesTest {
         var sha = MessageDigest.getInstance("SHA-256").digest(sessao.testemunho().getBytes(StandardCharsets.UTF_8));
         assertThat(bd.fetchValues(SESSAO.TESTEMUNHO_SHA256)).anyMatch(guardado -> Arrays.equals(guardado, sha));
         assertThat(entrar().testemunho()).isNotEqualTo(sessao.testemunho()).hasSizeGreaterThanOrEqualTo(43);
+    }
+
+    /** O ponto único já o viu activo; desactivaram-no enquanto se comparava a palavra-passe. */
+    @Test
+    void numPostoEntretantoDesactivadoNaoSeEntra() {
+        var posto = instalacao.novoPosto();
+        postos.desactivar(null, instalacao.administrador(), posto);
+        recusa(POSTO_NAO_EMPARELHADO, () -> acesso.entrar(posto, "administrador", PALAVRA_PASSE));
+        assertThat(bd.fetchCount(SESSAO, SESSAO.POSTO.eq(posto))).isZero();
     }
 
     @Test

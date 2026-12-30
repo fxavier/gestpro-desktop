@@ -4,7 +4,7 @@
 // Corre com: xvfb-run -a node e2e/janela.mjs   (SO_API=1 prova só o servidor, em qualquer sistema)
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
 import { tmpdir } from 'node:os';
@@ -72,7 +72,6 @@ function pedir(metodo, caminho, { testemunho, corpo, segredo = posto } = {}) {
           resolver({
             estado: resposta.statusCode,
             corpo: pdf ? recebido : recebido.length ? JSON.parse(recebido) : null,
-            segredoNovo: resposta.headers['x-gestpro-posto-novo'],
           });
         });
       },
@@ -110,6 +109,8 @@ async function aceite(testemunho, metodo, caminho, corpo) {
   return resposta.corpo;
 }
 
+/** Como a ligação nativa: cria-o antes de falar com o servidor. */
+const novoSegredo = () => randomBytes(32).toString('base64url');
 const adiantar = (segundos) => writeFileSync(path.join(pasta, 'adianto'), String(segundos));
 /** O que a ligação nativa guardou: sem Licença só há um Posto, e é o da janela. */
 function postoDaJanela() {
@@ -274,9 +275,8 @@ try {
 
   if (soApi) {
     const corpo = { codigoArranque, nomeUtilizador: 'dona.ana', nome: 'Ana', palavraPasse: PALAVRA_PASSE };
-    const criado = await pedir('POST', '/arranque/administrador', { corpo });
-    assert.equal(criado.estado, 201);
-    posto = criado.segredoNovo;
+    posto = novoSegredo();
+    assert.equal((await pedir('POST', '/arranque/administrador', { corpo })).estado, 201);
     directa = await sessaoDirecta();
     await semLicencaNaApi();
   } else {
@@ -350,11 +350,12 @@ try {
   directa = await sessaoDirecta();
   const { codigo } = await aceite(directa, 'POST', '/postos/codigos');
   assert.equal((await pedir('GET', '/sessao', { testemunho: directa, segredo: null })).corpo.codigo, 'POSTO_NAO_EMPARELHADO');
-  const emparelhar = () => pedir('POST', '/postos', { segredo: null, corpo: { codigo, nome: 'Balcão da prova' } });
-  const emparelhado = await emparelhar();
+  const emparelhar = (segredo) => pedir('POST', '/postos', { segredo, corpo: { codigo, nome: 'Balcão da prova' } });
+  posto = novoSegredo();
+  const emparelhado = await emparelhar(posto);
   assert.equal(emparelhado.estado, 201);
-  assert.equal((await emparelhar()).corpo.codigo, 'CODIGO_EMPARELHAMENTO_INVALIDO');
-  posto = emparelhado.segredoNovo;
+  assert.equal((await emparelhar(posto)).corpo.id, emparelhado.corpo.id, 'repetir devolve o mesmo Posto');
+  assert.equal((await emparelhar(novoSegredo())).corpo.codigo, 'CODIGO_EMPARELHAMENTO_INVALIDO');
   await confirmar(directa, 'GET', '/sessao', 'SESSAO_INVALIDA');
   directa = await sessaoDirecta();
   if (!soApi) await voltarAEntrar();

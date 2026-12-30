@@ -61,7 +61,8 @@ public class Acesso {
     }
 
     /** Emparelha também a janela que o pede: sem Posto ninguém entra, e ainda não há quem autorize um. */
-    public AcessoDado criarPrimeiroAdministrador(String codigoArranque, String nomeUtilizador, String nome, String palavraPasse) {
+    public String criarPrimeiroAdministrador(String segredo, String codigoArranque, String nomeUtilizador, String nome, String palavraPasse) {
+        Postos.exigirSegredo(segredo);
         // Por esta ordem: quem cria o administrador só apaga o ficheiro depois de o gravar.
         var certo = codigoDeArranque.confere(codigoArranque);
         if (!faltaAdministrador()) throw new Recusa(CodigoErro.ARRANQUE_JA_FEITO);
@@ -72,7 +73,7 @@ public class Acesso {
         var resumo = palavrasPasse.cifrar(palavraPasse);
         var recuperacao = Codigo.gerar(6);
         var resumoRecuperacao = palavrasPasse.cifrar(Codigo.normalizar(recuperacao));
-        var segredo = propria.execute(t -> {
+        propria.executeWithoutResult(t -> {
             contas.trancar();
             if (!faltaAdministrador()) throw new Recusa(CodigoErro.ARRANQUE_JA_FEITO);
             var id = contas.inserir(nomeUtilizador, nome, resumo, Set.of(Contas.ADMIN));
@@ -81,10 +82,10 @@ public class Acesso {
                 .set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant())
                 .execute();
             registo.acrescentar(Accao.ADMINISTRADOR_CRIADO, id, null);
-            return postos.emparelharSemCodigo().segredo();
+            postos.emparelharSemCodigo(segredo);
         });
         codigoDeArranque.apagar();
-        return new AcessoDado(recuperacao, Optional.of(segredo));
+        return recuperacao;
     }
 
     /** Termina a sessão que houvesse no Posto e desbloqueia o PIN de quem entra. */
@@ -140,6 +141,7 @@ public class Acesso {
                 return false;
             }
             pins.gravar(quem.id(), resumo);
+            sessoes.terminarPorPin(quem.id()); // esta não: o ponto único não deixa cá chegar uma sessão por PIN
             registo.acrescentar(Accao.PIN_DEFINIDO, quem.id(), quem.id());
             return true;
         });
@@ -193,16 +195,17 @@ public class Acesso {
      * última saída do cliente. Emparelha também a janela que o pede, se ela ainda não o estiver: é a saída de quem
      * perdeu o único Posto.
      *
-     * @param segredo o do Posto que faz o pedido, se o tiver
+     * @param segredo o do Posto que faz o pedido, já emparelhado ou não
      */
     public AcessoDado recuperarAdministrador(String segredo, String codigoRecuperacao, String nomeUtilizador, String palavraPasse) {
+        Postos.exigirSegredo(segredo);
         PalavrasPasse.exigirValida(palavraPasse);
         var guardado = resumoDoCodigoDeRecuperacao();
         var certo = palavrasPasse.confere(Codigo.normalizar(codigoRecuperacao), guardado);
         var novo = Codigo.gerar(6);
         var resumoNovo = certo ? palavrasPasse.cifrar(Codigo.normalizar(novo)) : null;
         var resumo = certo ? palavrasPasse.cifrar(palavraPasse) : null;
-        var novoSegredo = new AtomicReference<String>();
+        var substituido = new AtomicReference<Optional<String>>();
         var motivo = propria.execute(t -> {
             contas.trancar();
             var alvo = contas.porNome(Contas.normalizarNome(nomeUtilizador));
@@ -220,14 +223,33 @@ public class Acesso {
                 .execute();
             bd.update(UTILIZADOR).set(UTILIZADOR.PALAVRA_PASSE, resumo).where(UTILIZADOR.ID.eq(alvo.getId())).execute();
             falhas.apagar(alvo.getNomeUtilizador());
+            // Primeiro o Posto e só depois as sessões, como quem entra: ao contrário, um esperava pelo outro.
+            substituido.set(postos.emparelharSemCodigo(segredo));
             sessoes.terminarTodas(alvo.getId());
             registo.acrescentar(Accao.ACESSO_RECUPERADO, alvo.getId(), null);
-            // Um Posto que já o é continua a ser o mesmo: emparelhá-lo de novo gastava outro lugar e perdia o seu Terminal POS.
-            if (postos.porSegredo(segredo).isEmpty()) novoSegredo.set(postos.emparelharSemCodigo().segredo());
             return null;
         });
         if (motivo != null) throw new Recusa(motivo);
-        return new AcessoDado(novo, Optional.ofNullable(novoSegredo.get()));
+        return new AcessoDado(novo, substituido.get());
+    }
+
+    /** Para quem perdeu o Código de recuperação ou nunca o viu. Uma palavra-passe errada conta para o bloqueio. */
+    public String gerarCodigoDeRecuperacao(UtilizadorAutenticado quem, String palavraPasse) {
+        var conta = tentar(quem.nomeUtilizador(), palavraPasse);
+        var novo = Codigo.gerar(6);
+        var resumo = conta.certa() ? palavrasPasse.cifrar(Codigo.normalizar(novo)) : null;
+        var gerado = propria.execute(t -> {
+            contas.trancar(); // antes da conta, como a recuperação, que muda os dois
+            if (resumo == null || !confirmar(conta)) {
+                registarFalha(Accao.MUDANCA_FALHADA, conta, quem.id());
+                return false;
+            }
+            bd.update(CODIGO_RECUPERACAO).set(CODIGO_RECUPERACAO.CODIGO, resumo).set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant()).execute();
+            registo.acrescentar(Accao.CODIGO_RECUPERACAO_GERADO, quem.id(), quem.id());
+            return true;
+        });
+        if (!gerado) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
+        return novo;
     }
 
     /** Nulo antes de haver administrador. */

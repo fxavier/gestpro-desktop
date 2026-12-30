@@ -84,7 +84,10 @@ public class Utilizadores implements UtilizadoresActivos {
     public void apagarPin(UUID autor, UUID id) {
         contas.trancar();
         exigirDominio(autor, ler(id));
-        if (pins.apagar(id)) registo.acrescentar(Accao.PIN_APAGADO, id, autor);
+        // Por esta ordem: quem estiver a entrar com ele acaba primeiro, e a sua sessão já se vê.
+        if (!pins.apagar(id)) return;
+        sessoes.terminarPorPin(id);
+        registo.acrescentar(Accao.PIN_APAGADO, id, autor);
     }
 
     /** Falso se já estava assim: repetir não faz nada. */

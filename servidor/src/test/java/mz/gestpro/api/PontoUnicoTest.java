@@ -71,7 +71,7 @@ class PontoUnicoTest {
     @Autowired DSLContext bd;
     private String admin;
 
-    record R(int estado, JsonNode corpo, String tipo, String segredoNovo) {
+    record R(int estado, JsonNode corpo, String tipo) {
         CodigoErro codigo() {
             return corpo != null && corpo.has("codigo") ? CodigoErro.valueOf(corpo.get("codigo").asString()) : null;
         }
@@ -82,10 +82,11 @@ class PontoUnicoTest {
         relogio.agora = INICIO;
         if (pedir("GET", "/arranque", null, null).corpo().get("faltaAdministrador").asBoolean()) {
             var codigo = new String(ficheiros.ler("arranque/codigo-administrador.txt").orElseThrow(), StandardCharsets.UTF_8);
-            var criado = pedir("POST", "/arranque/administrador", null, Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
-                "palavraPasse", PALAVRA_PASSE));
+            var segredo = PostosDeTeste.novoSegredo();
+            var criado = enviarDe(segredo, "POST", "/arranque/administrador", null, corpo(Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
+                "palavraPasse", PALAVRA_PASSE)));
             assertThat(criado.estado()).isEqualTo(201);
-            PostosDeTeste.principal(dados, criado.segredoNovo());
+            PostosDeTeste.principal(dados, segredo);
         }
         admin = entrar("admin");
         // O relógio pode ter ficado adiantado por outro teste: corrige-se como em produção.
@@ -337,8 +338,9 @@ class PontoUnicoTest {
 
     private String entrar(String nome) {
         // Um Posto só tem uma sessão: cada pessoa entra no seu, e o administrador no principal.
-        var segredo = nome.equals("admin") ? PostosDeTeste.principal(dados)
-            : pedir("POST", "/postos", null, Map.of("codigo", pedir("POST", "/postos/codigos", admin, null).corpo().get("codigo").asString(), "nome", "Balcão de " + nome)).segredoNovo();
+        var segredo = nome.equals("admin") ? PostosDeTeste.principal(dados) : PostosDeTeste.novoSegredo();
+        if (!nome.equals("admin")) enviarDe(segredo, "POST", "/postos", null,
+            corpo(Map.of("codigo", pedir("POST", "/postos/codigos", admin, null).corpo().get("codigo").asString(), "nome", "Balcão de " + nome)));
         var r = enviarDe(segredo, "POST", "/sessao", null, corpo(Map.of("nomeUtilizador", nome, "palavraPasse", PALAVRA_PASSE)));
         assertThat(r.estado()).isEqualTo(201);
         var testemunho = r.corpo().get("testemunho").asString();
@@ -378,8 +380,7 @@ class PontoUnicoTest {
         if (segredo != null) pedido.header(PostosDeTeste.CABECALHO, segredo);
         try (var cliente = ClienteFixado.cliente(dados)) {
             var r = cliente.send(pedido.build(), BodyHandlers.ofString());
-            return new R(r.statusCode(), r.body().isEmpty() ? null : JsonMapper.shared().readTree(r.body()), r.headers().firstValue("Content-Type").orElse(null),
-                r.headers().firstValue(PostosDeTeste.CABECALHO_NOVO).orElse(null));
+            return new R(r.statusCode(), r.body().isEmpty() ? null : JsonMapper.shared().readTree(r.body()), r.headers().firstValue("Content-Type").orElse(null));
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }

@@ -3,7 +3,7 @@
 CREATE TABLE posto (
     id              uuid        PRIMARY KEY,
     nome            text        NOT NULL CHECK (length(btrim(nome)) BETWEEN 1 AND 60),
-    segredo_sha256  bytea       NOT NULL UNIQUE CHECK (octet_length(segredo_sha256) = 32),
+    segredo_sha256  bytea       NOT NULL CHECK (octet_length(segredo_sha256) = 32), -- quem cria o segredo é o Posto
     emparelhado_em  timestamptz NOT NULL,
     autorizado_por  uuid        REFERENCES utilizador, -- nulo: código de arranque ou de recuperação
     ultimo_uso_em   timestamptz NOT NULL,              -- ao minuto, como na sessão
@@ -11,6 +11,8 @@ CREATE TABLE posto (
     desactivado_por uuid        REFERENCES utilizador  -- nulo também se foi a recuperação a substituí-lo
 );
 CREATE UNIQUE INDEX posto_nome_activo ON posto (lower(nome)) WHERE desactivado_em IS NULL;
+-- Só dos activos: a janela cujo Posto se desactivou volta a emparelhar com o segredo que já tem.
+CREATE UNIQUE INDEX posto_segredo_activo ON posto (segredo_sha256) WHERE desactivado_em IS NULL;
 
 -- Gasta-se com DELETE ... RETURNING: só um pedido o apanha.
 CREATE TABLE codigo_emparelhamento (

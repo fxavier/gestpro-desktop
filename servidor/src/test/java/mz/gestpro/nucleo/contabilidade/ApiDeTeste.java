@@ -27,9 +27,11 @@ final class ApiDeTeste implements AutoCloseable {
         cliente = ClienteFixado.cliente(dados);
         this.dados = dados;
         raiz = "https://localhost:" + porto + "/api/v1";
-        if (corpo(enviar("GET", "/arranque", null, null)).get("faltaAdministrador").asBoolean())
-            PostosDeTeste.principal(dados, PostosDeTeste.novo(enviar("POST", "/arranque/administrador", null, Map.of("codigoArranque", new String(ficheiros.ler("arranque/codigo-administrador.txt").orElseThrow(), StandardCharsets.UTF_8),
-                "nomeUtilizador", "admin", "nome", "Ana", "palavraPasse", PALAVRA_PASSE))));
+        if (corpo(enviar("GET", "/arranque", null, null)).get("faltaAdministrador").asBoolean()) {
+            PostosDeTeste.principal(dados, PostosDeTeste.novoSegredo());
+            enviar("POST", "/arranque/administrador", null, Map.of("codigoArranque", new String(ficheiros.ler("arranque/codigo-administrador.txt").orElseThrow(), StandardCharsets.UTF_8),
+                "nomeUtilizador", "admin", "nome", "Ana", "palavraPasse", PALAVRA_PASSE));
+        }
         testemunho = corpo(enviar("POST", "/sessao", null, Map.of("nomeUtilizador", "admin", "palavraPasse", PALAVRA_PASSE))).get("testemunho").asString();
     }
 

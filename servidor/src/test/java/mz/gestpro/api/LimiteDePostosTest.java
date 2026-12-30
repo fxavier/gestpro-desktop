@@ -3,22 +3,30 @@ package mz.gestpro.api;
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import mz.gestpro.CenarioDaApi;
 import mz.gestpro.PostosDeTeste;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /** Cada teste importa uma Revisão com o limite de que precisa: o último a correr não pode estragar o seguinte. */
 @TestPropertySource(properties = "teste.contexto=limite-de-postos")
 class LimiteDePostosTest extends CenarioDaApi {
     private static int revisao = 1;
+
+    @Autowired DSLContext bd;
+    @Autowired PlatformTransactionManager gestor;
 
     @Test
     void doisCodigosParaUmLugarSoDeixamEntrarUmENaoGastamOOutro() throws Exception {
@@ -71,9 +79,11 @@ class LimiteDePostosTest extends CenarioDaApi {
         assertThat(antes).isEqualTo(3);
         limitar(antes);
 
-        var resposta = recuperar(null, codigoDeRecuperacao());
-        assertThat(resposta.statusCode()).isEqualTo(200);
-        var novo = PostosDeTeste.novo(resposta);
+        var nomeDoParado = postos().stream().filter(p -> p.get("id").asString().equals(idParado)).findFirst().orElseThrow().get("nome").asString();
+        var novo = PostosDeTeste.novoSegredo();
+        var resposta = recuperar(novo, codigoDeRecuperacao());
+        assertThat(resposta.estado()).isEqualTo(200);
+        assertThat(resposta.texto("postoSubstituido")).isEqualTo(nomeDoParado);
         var sessao = entrar("admin", novo);
         assertThat(postosVistosDe(sessao)).filteredOn(p -> p.get("activo").asBoolean()).hasSize(antes).extracting(p -> p.get("id").asString()).doesNotContain(idParado).contains(proprio(sessao));
         assertThat(pedirDe(parado, "GET", "/sessao/operadores", null, null).codigo()).isEqualTo(POSTO_NAO_EMPARELHADO);
@@ -85,25 +95,83 @@ class LimiteDePostosTest extends CenarioDaApi {
     void aRecuperacaoNaoEmparelhaOutraVezAJanelaQueJaEUmPostoNemComOCodigoErrado() {
         limitar(null);
         var antes = activos();
-        var errado = recuperar(null, "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA");
-        assertThat(errado.statusCode()).isEqualTo(403);
-        assertThat(errado.headers().firstValue(PostosDeTeste.CABECALHO_NOVO)).isEmpty();
-        var certo = recuperar(PostosDeTeste.principal(dados), codigoDeRecuperacao());
-        assertThat(certo.statusCode()).isEqualTo(200);
-        assertThat(certo.headers().firstValue(PostosDeTeste.CABECALHO_NOVO)).isEmpty();
+        var segredo = PostosDeTeste.novoSegredo();
+        assertThat(recuperar(segredo, "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA").codigo()).isEqualTo(CODIGO_RECUPERACAO_INVALIDO);
+        assertThat(pedirDe(segredo, "GET", "/sessao/operadores", null, null).codigo()).isEqualTo(POSTO_NAO_EMPARELHADO);
+        assertThat(recuperar(PostosDeTeste.principal(dados), codigoDeRecuperacao()).estado()).isEqualTo(200);
         admin = entrar("admin");
         assertThat(activos()).isEqualTo(antes);
+    }
 
-        // Um segredo que já não serve é como não ter nenhum.
-        assertThat(recuperar("segredo-de-um-servidor-antigo", codigoDeRecuperacao()).headers().firstValue(PostosDeTeste.CABECALHO_NOVO)).isPresent();
+    /** A resposta perdeu-se depois do COMMIT: o código já mudou, mas entra-se com a palavra-passe nova. */
+    @Test
+    void umaRecuperacaoRepetidaNaoTrancaNinguemForaNemCriaOutroPosto() {
+        limitar(null);
+        var antes = activos();
+        var segredo = PostosDeTeste.novoSegredo();
+        var usado = codigoDeRecuperacao();
+        var r = recuperar(segredo, usado);
+        assertThat(r.estado()).isEqualTo(200);
+        assertThat(r.corpo().has("postoSubstituido")).as("havia lugar").isFalse();
+        assertThat(recuperar(segredo, usado).codigo()).isEqualTo(CODIGO_RECUPERACAO_INVALIDO);
+        entrar("admin", segredo);
+        assertThat(recuperar(segredo, codigoDeRecuperacao()).estado()).isEqualTo(200);
         admin = entrar("admin");
         assertThat(activos()).isEqualTo(antes + 1);
     }
 
-    private HttpResponse<byte[]> recuperar(String segredo, String codigo) {
-        var r = enviar(segredo, "POST", "/recuperacao", null, Map.of("codigoRecuperacao", codigo, "nomeUtilizador", "admin", "palavraPasse", PALAVRA_PASSE));
-        if (r.statusCode() == 200) RECUPERACAO.put(dados, JsonMapper.shared().readTree(new String(r.body(), StandardCharsets.UTF_8)).get("codigoRecuperacao").asString());
-        return r;
+    /** A recuperação e uma entrada no Posto que ela substitui, paradas as duas à porta dele. */
+    @Test
+    void recuperarEEntrarNoPostoSubstituidoNaoDaoImpasse() throws Exception {
+        limitar(null);
+        for (var p : postos()) if (p.get("activo").asBoolean() && !p.get("esteProprio").asBoolean()) desactivar(p.get("id").asString());
+        var pessoa = "u" + unico();
+        assertThat(pedir("POST", "/utilizadores", admin, Map.of("nomeUtilizador", pessoa, "nome", "Uma Pessoa", "palavraPasse", PALAVRA_PASSE, "papeis", List.of("OPERADOR"))).estado()).isEqualTo(201);
+        relogio.agora = INICIO.plus(Duration.ofMinutes(20));
+        var parado = emparelhar();
+        relogio.agora = relogio.agora.plusSeconds(30);
+        var posto = UUID.fromString(proprio(entrar("admin", parado)));
+        // O principal já se grava como usado depois; o parado ainda não, por ter sido há menos de um minuto.
+        relogio.agora = relogio.agora.plusSeconds(35);
+        limitar(activos());
+
+        var trancado = new CountDownLatch(1);
+        var largar = new CountDownLatch(1);
+        try (var fios = Executors.newFixedThreadPool(3)) {
+            var tranca = fios.submit(() -> new TransactionTemplate(gestor).executeWithoutResult(t -> {
+                bd.fetch("SELECT 1 FROM posto WHERE id = ? FOR UPDATE", posto);
+                trancado.countDown();
+                esperar(largar);
+            }));
+            esperar(trancado);
+            var entrada = fios.submit(() -> pedirDe(parado, "POST", "/sessao", null, Map.of("nomeUtilizador", pessoa, "palavraPasse", PALAVRA_PASSE)));
+            esperarPorTrancas(1);
+            var recuperacao = fios.submit(() -> recuperar(PostosDeTeste.novoSegredo(), codigoDeRecuperacao()));
+            esperarPorTrancas(2);
+            largar.countDown();
+            tranca.get();
+            assertThat(List.of(entrada.get().estado(), recuperacao.get().estado())).containsExactly(201, 200);
+        } finally {
+            largar.countDown();
+        }
+        assertThat(pedirDe(parado, "GET", "/sessao/operadores", null, null).codigo()).isEqualTo(POSTO_NAO_EMPARELHADO);
+        admin = entrar("admin");
+    }
+
+    private void esperarPorTrancas(int quantas) throws InterruptedException {
+        for (var i = 0; i < 1000; i++) {
+            if (bd.fetchSingle("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").get(0, int.class) >= quantas) return;
+            Thread.sleep(20);
+        }
+        throw new AssertionError("Ninguém ficou à espera de uma tranca");
+    }
+
+    private static void esperar(CountDownLatch sinal) {
+        try {
+            assertThat(sinal.await(30, TimeUnit.SECONDS)).isTrue();
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private void limitar(Integer postos) {
@@ -113,7 +181,7 @@ class LimiteDePostosTest extends CenarioDaApi {
     }
 
     private R emparelharCom(String codigo) {
-        return pedirDe(null, "POST", "/postos", null, Map.of("codigo", codigo, "nome", "Balcão " + unico()));
+        return pedirDe(PostosDeTeste.novoSegredo(), "POST", "/postos", null, Map.of("codigo", codigo, "nome", "Balcão " + unico()));
     }
 
     private void desactivar(String id) {

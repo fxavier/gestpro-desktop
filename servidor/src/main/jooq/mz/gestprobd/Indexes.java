@@ -14,6 +14,7 @@ import mz.gestprobd.tables.NotaCredito;
 import mz.gestprobd.tables.NotaCreditoLiquidacao;
 import mz.gestprobd.tables.NotaDebito;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
@@ -54,6 +55,7 @@ public class Indexes {
     public static final Index NOTA_DEBITO_CLIENTE = Internal.createIndex(DSL.name("nota_debito_cliente"), NotaDebito.NOTA_DEBITO, new OrderField[] { NotaDebito.NOTA_DEBITO.CLIENTE }, false);
     public static final Index NOTA_DEBITO_DATA = Internal.createIndex(DSL.name("nota_debito_data"), NotaDebito.NOTA_DEBITO, new OrderField[] { NotaDebito.NOTA_DEBITO.DATA_EMISSAO.desc(), NotaDebito.NOTA_DEBITO.ID }, false);
     public static final Index PARTIDA_CONTA = Internal.createIndex(DSL.name("partida_conta"), Partida.PARTIDA, new OrderField[] { Partida.PARTIDA.CONTA }, false);
+    public static final Index POSTO_SEGREDO_ACTIVO = Internal.createIndex(DSL.name("posto_segredo_activo"), Posto.POSTO, new OrderField[] { Posto.POSTO.SEGREDO_SHA256 }, true);
     public static final Index RECEBIMENTO_FATURA = Internal.createIndex(DSL.name("recebimento_fatura"), Recebimento.RECEBIMENTO, new OrderField[] { Recebimento.RECEBIMENTO.FATURA }, false);
     public static final Index RECEBIMENTO_NOTA_DEBITO = Internal.createIndex(DSL.name("recebimento_nota_debito"), Recebimento.RECEBIMENTO, new OrderField[] { Recebimento.RECEBIMENTO.NOTA_DEBITO }, false);
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);

@@ -24,9 +24,8 @@ class PostoEmLeituraTest extends CenarioDeFaturacao {
         var avariado = PostosDeTeste.principal(dados);
         relogio.agora = INICIO.plus(Duration.ofDays(300));
 
-        var resposta = enviar(null, "POST", "/recuperacao", null, Map.of("codigoRecuperacao", codigoDeRecuperacao(), "nomeUtilizador", "admin", "palavraPasse", PALAVRA_PASSE));
-        assertThat(resposta.statusCode()).isEqualTo(200);
-        var novo = PostosDeTeste.novo(resposta);
+        var novo = PostosDeTeste.novoSegredo();
+        assertThat(recuperar(novo, codigoDeRecuperacao()).estado()).isEqualTo(200);
         var sessao = entrar("admin", novo);
         assertThat(pedir("GET", "/licenca", sessao, null).texto("situacao")).isEqualTo("LEITURA");
         assertThat(pedir("GET", "/faturas/" + fatura, sessao, null).estado()).isEqualTo(200);
@@ -34,7 +33,7 @@ class PostoEmLeituraTest extends CenarioDeFaturacao {
 
         assertThat(pedirDe(avariado, "GET", "/sessao/operadores", null, null).codigo()).isEqualTo(POSTO_NAO_EMPARELHADO);
         // O limite é o da última Licença, mesmo expirada.
-        var segundo = pedirDe(null, "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(sessao), "nome", "Segundo"));
+        var segundo = pedirDe(PostosDeTeste.novoSegredo(), "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(sessao), "nome", "Segundo"));
         assertThat(segundo.codigo()).isEqualTo(LIMITE_DE_POSTOS);
     }
 }

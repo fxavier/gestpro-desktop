@@ -5,6 +5,7 @@ import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
 import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -23,7 +24,6 @@ import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.contratos.UtilizadoresActivos;
 import mz.gestpro.identidade.Acesso;
-import mz.gestpro.identidade.AcessoDado;
 import mz.gestpro.identidade.Operador;
 import mz.gestpro.identidade.SessaoAberta;
 import mz.gestpro.identidade.Utilizador;
@@ -31,7 +31,6 @@ import mz.gestpro.identidade.Utilizadores;
 import mz.gestpro.licenciamento.ModulosDaInstalacao;
 import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -65,7 +64,10 @@ class OperacoesDeIdentidade {
         @NotNull(message = FALTA) @Pattern(regexp = NOME_UTILIZADOR, message = NOME_INVALIDO) String nomeUtilizador,
         @NotNull(message = FALTA) @Size(min = 10, max = 128, message = TAMANHO_DA_PALAVRA_PASSE) String palavraPasse) {}
 
-    record CodigoRecuperacao(String codigoRecuperacao) {}
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record CodigoRecuperacao(String codigoRecuperacao, String postoSubstituido) {}
+
+    record Confirmacao(@NotNull(message = FALTA) String palavraPasse) {}
 
     record Credenciais(@NotNull(message = FALTA) String nomeUtilizador, @NotNull(message = FALTA) String palavraPasse) {}
 
@@ -111,22 +113,26 @@ class OperacoesDeIdentidade {
     }
 
     @PostMapping("/arranque/administrador")
+    @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, semPosto = true, transaccaoPropria = true)
-    ResponseEntity<CodigoRecuperacao> criarPrimeiroAdministrador(@Valid @RequestBody NovoAdministrador p) {
-        return entregar(HttpStatus.CREATED, acesso.criarPrimeiroAdministrador(p.codigoArranque(), p.nomeUtilizador(), p.nome(), p.palavraPasse()));
+    CodigoRecuperacao criarPrimeiroAdministrador(@RequestHeader(name = PontoUnico.SEGREDO_DO_POSTO, required = false) String segredo,
+            @Valid @RequestBody NovoAdministrador p) {
+        return new CodigoRecuperacao(acesso.criarPrimeiroAdministrador(segredo, p.codigoArranque(), p.nomeUtilizador(), p.nome(), p.palavraPasse()), null);
     }
 
     @PostMapping("/recuperacao")
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, semPosto = true, transaccaoPropria = true)
-    ResponseEntity<CodigoRecuperacao> recuperarAdministrador(@RequestHeader(name = PontoUnico.SEGREDO_DO_POSTO, required = false) String segredo,
+    CodigoRecuperacao recuperarAdministrador(@RequestHeader(name = PontoUnico.SEGREDO_DO_POSTO, required = false) String segredo,
             @Valid @RequestBody Recuperacao p) {
-        return entregar(HttpStatus.OK, acesso.recuperarAdministrador(segredo, p.codigoRecuperacao(), p.nomeUtilizador(), p.palavraPasse()));
+        var dado = acesso.recuperarAdministrador(segredo, p.codigoRecuperacao(), p.nomeUtilizador(), p.palavraPasse());
+        return new CodigoRecuperacao(dado.codigoRecuperacao(), dado.postoSubstituido().orElse(null));
     }
 
-    private static ResponseEntity<CodigoRecuperacao> entregar(HttpStatus estado, AcessoDado dado) {
-        var resposta = ResponseEntity.status(estado);
-        dado.segredoDoPosto().ifPresent(s -> resposta.header(OperacoesDePostos.SEGREDO_NOVO, s));
-        return resposta.body(new CodigoRecuperacao(dado.codigoRecuperacao()));
+    @PostMapping("/recuperacao/codigo")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar", transaccaoPropria = true)
+    CodigoRecuperacao gerarCodigoDeRecuperacao(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Confirmacao p) {
+        return new CodigoRecuperacao(acesso.gerarCodigoDeRecuperacao(autor, p.palavraPasse()), null);
     }
 
     @PostMapping("/sessao")

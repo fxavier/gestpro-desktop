@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
+import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.Sessao.SessaoPath;
 import mz.gestprobd.tables.TerminalPos.TerminalPosPath;
@@ -21,6 +22,7 @@ import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
+import org.jooq.Index;
 import org.jooq.InverseForeignKey;
 import org.jooq.Name;
 import org.jooq.Path;
@@ -171,13 +173,13 @@ public class Posto extends TableImpl<PostoRecord> {
     }
 
     @Override
-    public UniqueKey<PostoRecord> getPrimaryKey() {
-        return Keys.POSTO_PKEY;
+    public List<Index> getIndexes() {
+        return Arrays.asList(Indexes.POSTO_SEGREDO_ACTIVO);
     }
 
     @Override
-    public List<UniqueKey<PostoRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.POSTO_SEGREDO_SHA256_KEY);
+    public UniqueKey<PostoRecord> getPrimaryKey() {
+        return Keys.POSTO_PKEY;
     }
 
     @Override

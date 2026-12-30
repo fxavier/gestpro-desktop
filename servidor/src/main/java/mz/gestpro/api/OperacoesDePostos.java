@@ -17,13 +17,13 @@ import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.identidade.Postos;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -31,9 +31,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/postos")
 class OperacoesDePostos {
-    /** O segredo de um Posto novo segue aqui e nunca no corpo: a ligação nativa guarda-o e não o mostra à interface. */
-    static final String SEGREDO_NOVO = "X-GestPro-Posto-Novo";
-
     record PedidoDeEmparelhamento(@NotBlank(message = "É obrigatório.") @Size(max = 40, message = "É demasiado comprido.") String codigo,
         @NotBlank(message = "É obrigatório.") @Pattern(regexp = "[^\\p{Cc}\\p{Cs}]{1,60}", message = "No máximo 60 caracteres.") String nome) {}
 
@@ -68,10 +65,11 @@ class OperacoesDePostos {
     }
 
     @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, semPosto = true)
-    ResponseEntity<Posto> emparelharPosto(@Valid @RequestBody PedidoDeEmparelhamento p) {
-        var novo = postos.emparelhar(p.codigo(), p.nome());
-        return ResponseEntity.status(HttpStatus.CREATED).header(SEGREDO_NOVO, novo.segredo()).body(paraFora(novo.posto(), novo.posto().id()));
+    Posto emparelharPosto(@RequestHeader(name = PontoUnico.SEGREDO_DO_POSTO, required = false) String segredo, @Valid @RequestBody PedidoDeEmparelhamento p) {
+        var posto = postos.emparelhar(segredo, p.codigo(), p.nome());
+        return paraFora(posto, posto.id());
     }
 
     @DeleteMapping("/{id}/activacao")

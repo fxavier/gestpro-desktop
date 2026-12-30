@@ -13,6 +13,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.stream.IntStream;
+import mz.gestpro.PostosDeTeste;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.DireitoAosModulos;
 import mz.gestpro.contratos.DireitoAosModulos.Direito;
@@ -54,19 +55,23 @@ class ApoioDeIdentidade {
 
         Instalacao(Acesso acesso, Postos postos, Ficheiros ficheiros) {
             this.postos = postos;
-            var dado = acesso.criarPrimeiroAdministrador(codigoDeArranque(ficheiros), "administrador", "Administrador", PALAVRA_PASSE);
-            codigoRecuperacao = dado.codigoRecuperacao();
-            administrador = acesso.entrar(postos.porSegredo(dado.segredoDoPosto().orElseThrow()).orElseThrow(), "administrador", PALAVRA_PASSE).utilizador().id();
+            var segredo = PostosDeTeste.novoSegredo();
+            codigoRecuperacao = acesso.criarPrimeiroAdministrador(segredo, codigoDeArranque(ficheiros), "administrador", "Administrador", PALAVRA_PASSE);
+            administrador = acesso.entrar(postos.porSegredo(segredo).orElseThrow(), "administrador", PALAVRA_PASSE).utilizador().id();
         }
 
         /** Emparelhado com um código, como em produção. Um de cada vez: um código novo anula o anterior. */
         synchronized UUID novoPosto() {
-            return postos.emparelhar(postos.gerarCodigo(administrador).codigo(), "Balcão " + UUID.randomUUID()).posto().id();
+            return postos.emparelhar(PostosDeTeste.novoSegredo(), postos.gerarCodigo(administrador).codigo(), "Balcão " + UUID.randomUUID()).id();
         }
 
         // Por métodos: a injecção preguiçosa dá um proxy, que não tem os campos.
         String codigoRecuperacao() {
             return codigoRecuperacao;
+        }
+
+        UUID administrador() {
+            return administrador;
         }
 
         void trocarCodigo(String novo) {

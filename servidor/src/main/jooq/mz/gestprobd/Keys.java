@@ -201,7 +201,6 @@ public class Keys {
     public static final UniqueKey<PermissaoRecord> PERMISSAO_PKEY = Internal.createUniqueKey(Permissao.PERMISSAO, DSL.name("permissao_pkey"), new TableField[] { Permissao.PERMISSAO.CODIGO }, true);
     public static final UniqueKey<PinRecord> PIN_PKEY = Internal.createUniqueKey(Pin.PIN, DSL.name("pin_pkey"), new TableField[] { Pin.PIN.UTILIZADOR }, true);
     public static final UniqueKey<PostoRecord> POSTO_PKEY = Internal.createUniqueKey(Posto.POSTO, DSL.name("posto_pkey"), new TableField[] { Posto.POSTO.ID }, true);
-    public static final UniqueKey<PostoRecord> POSTO_SEGREDO_SHA256_KEY = Internal.createUniqueKey(Posto.POSTO, DSL.name("posto_segredo_sha256_key"), new TableField[] { Posto.POSTO.SEGREDO_SHA256 }, true);
     public static final UniqueKey<ProdutoRecord> PRODUTO_CODIGO_BARRAS_KEY = Internal.createUniqueKey(Produto.PRODUTO, DSL.name("produto_codigo_barras_key"), new TableField[] { Produto.PRODUTO.CODIGO_BARRAS }, true);
     public static final UniqueKey<ProdutoRecord> PRODUTO_PKEY = Internal.createUniqueKey(Produto.PRODUTO, DSL.name("produto_pkey"), new TableField[] { Produto.PRODUTO.ID }, true);
     public static final UniqueKey<ProdutoRecord> PRODUTO_SKU_KEY = Internal.createUniqueKey(Produto.PRODUTO, DSL.name("produto_sku_key"), new TableField[] { Produto.PRODUTO.SKU }, true);

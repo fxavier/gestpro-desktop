@@ -113,7 +113,6 @@ paths:
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
       x-transaccao: propria
-      x-por-construir: postos
       requestBody:
         required: true
         content:

@@ -15,6 +15,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.Collections;
 import java.util.Set;
 import java.util.UUID;
+import mz.gestpro.PostosDeTeste;
 import mz.gestpro.contratos.Autenticacao;
 import mz.gestpro.identidade.ApoioDeIdentidade.Instalacao;
 import org.jooq.DSLContext;
@@ -90,14 +91,14 @@ class PalavraPasseERecuperacaoTest {
         recusa(CONTA_BLOQUEADA, () -> acesso.entrar(instalacao.novoPosto(), "carlos", PALAVRA_PASSE));
 
         var usado = instalacao.codigoRecuperacao();
-        instalacao.trocarCodigo(acesso.recuperarAdministrador(null, usado.toLowerCase().replace("-", " "), "carlos", NOVA).codigoRecuperacao());
+        instalacao.trocarCodigo(acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), usado.toLowerCase().replace("-", " "), "carlos", NOVA).codigoRecuperacao());
 
         assertThat(instalacao.codigoRecuperacao()).matches("[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){5}").isNotEqualTo(usado);
         assertThat(accoes(bd)).endsWith("ACESSO_RECUPERADO");
         assertThat(aberta(sessao)).isFalse();
         acesso.entrar(instalacao.novoPosto(), "carlos", NOVA);
-        recusa(CODIGO_RECUPERACAO_INVALIDO, () -> acesso.recuperarAdministrador(null, usado, "carlos", PALAVRA_PASSE));
-        instalacao.trocarCodigo(acesso.recuperarAdministrador(null, instalacao.codigoRecuperacao(), "carlos", PALAVRA_PASSE).codigoRecuperacao());
+        recusa(CODIGO_RECUPERACAO_INVALIDO, () -> acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), usado, "carlos", PALAVRA_PASSE));
+        instalacao.trocarCodigo(acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), instalacao.codigoRecuperacao(), "carlos", PALAVRA_PASSE).codigoRecuperacao());
     }
 
     @Test
@@ -106,24 +107,24 @@ class PalavraPasseERecuperacaoTest {
         var inactivo = criar("elsa", "ADMIN");
         utilizadores.desactivar(admin, inactivo);
         for (var nome : new String[] {"dina", "elsa", "ninguem", null}) {
-            recusa(NAO_ENCONTRADO, () -> acesso.recuperarAdministrador(null, instalacao.codigoRecuperacao(), nome, NOVA));
+            recusa(NAO_ENCONTRADO, () -> acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), instalacao.codigoRecuperacao(), nome, NOVA));
             assertThat(accoes(bd)).endsWith("RECUPERACAO_FALHADA");
         }
         acesso.entrar(instalacao.novoPosto(), "dina", PALAVRA_PASSE);
         for (var errado : new String[] {null, "", "AAAA-AAAA-AAAA-AAAA-AAAA-AAAA"}) {
-            recusa(CODIGO_RECUPERACAO_INVALIDO, () -> acesso.recuperarAdministrador(null, errado, "administrador", NOVA));
+            recusa(CODIGO_RECUPERACAO_INVALIDO, () -> acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), errado, "administrador", NOVA));
             assertThat(accoes(bd)).endsWith("RECUPERACAO_FALHADA");
         }
-        recusa(PEDIDO_INVALIDO, () -> acesso.recuperarAdministrador(null, instalacao.codigoRecuperacao(), "administrador", "curta"));
+        recusa(PEDIDO_INVALIDO, () -> acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), instalacao.codigoRecuperacao(), "administrador", "curta"));
         // Nada disto gastou o código.
-        instalacao.trocarCodigo(acesso.recuperarAdministrador(null, instalacao.codigoRecuperacao(), "administrador", PALAVRA_PASSE).codigoRecuperacao());
+        instalacao.trocarCodigo(acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), instalacao.codigoRecuperacao(), "administrador", PALAVRA_PASSE).codigoRecuperacao());
     }
 
     @Test
     void oMesmoCodigoSoServeUmaVezMesmoEmSimultaneo() throws Exception {
         var codigo = instalacao.codigoRecuperacao();
         var resultados = aoMesmoTempo(4, () -> {
-            instalacao.trocarCodigo(acesso.recuperarAdministrador(null, codigo, "administrador", PALAVRA_PASSE).codigoRecuperacao());
+            instalacao.trocarCodigo(acesso.recuperarAdministrador(PostosDeTeste.novoSegredo(), codigo, "administrador", PALAVRA_PASSE).codigoRecuperacao());
             return null;
         });
         assertThat(Collections.frequency(resultados, "OK")).isEqualTo(1);

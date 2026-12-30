@@ -146,7 +146,7 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   LIGACAO_NAO_GUARDADA:
     'O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua.',
   POSTO_NAO_GUARDADO:
-    'O servidor emparelhou este computador, mas não se conseguiu gravar o seu segredo no disco. Liberte espaço e, antes de fechar a aplicação, peça ao administrador um novo Código de Emparelhamento.',
+    'Não se conseguiu gravar neste computador o segredo que o identifica. Nada foi enviado e nenhum código se gastou. Liberte espaço no disco ou corrija as permissões da pasta da aplicação e repita.',
 };
 
 export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {

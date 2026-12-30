@@ -1,8 +1,9 @@
 package mz.gestpro;
 
-import java.net.http.HttpResponse;
+import java.util.Base64;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * Faz de ligação nativa nos testes: guarda os segredos dos Postos, emparelhados pela API, e sabe de que Posto é cada
@@ -10,15 +11,19 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class PostosDeTeste {
     public static final String CABECALHO = "X-GestPro-Posto";
-    public static final String CABECALHO_NOVO = "X-GestPro-Posto-Novo";
     /** Por pasta de dados, que é uma por servidor: o da janela que criou o administrador. */
     private static final Map<String, String> PRINCIPAL = new ConcurrentHashMap<>();
+    /** De cada segredo, o id do Posto. */
+    static final Map<String, String> ID = new ConcurrentHashMap<>();
     private static final Map<String, String> DA_SESSAO = new ConcurrentHashMap<>();
 
     private PostosDeTeste() {}
 
-    public static String novo(HttpResponse<?> resposta) {
-        return resposta.headers().firstValue(CABECALHO_NOVO).orElseThrow(() -> new AssertionError("Sem segredo do Posto: " + resposta.statusCode()));
+    /** Como a ligação nativa: cria-o antes de falar com o servidor. */
+    public static String novoSegredo() {
+        var bytes = new byte[32];
+        ThreadLocalRandom.current().nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     public static void principal(String dados, String segredo) {

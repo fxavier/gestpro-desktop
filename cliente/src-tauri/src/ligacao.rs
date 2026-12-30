@@ -16,10 +16,9 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
-use crate::certificado::{Impressao, configurar_tls, e_do_certificado};
+use crate::certificado::{Impressao, acaso, configurar_tls, e_do_certificado};
 
 const POSTO: HeaderName = HeaderName::from_static("x-gestpro-posto");
-const POSTO_NOVO: HeaderName = HeaderName::from_static("x-gestpro-posto-novo");
 const APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovador");
 const PIN_DO_APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovacao");
 
@@ -52,13 +51,12 @@ pub struct Ligacao {
     pub impressao_digital: String,
 }
 
-/// O que fica no disco: a ligação e, depois do Emparelhamento, o segredo do Posto.
+/// O que fica no disco: a ligação e o segredo do Posto. Sem ele o ficheiro não serve.
 #[derive(Serialize, Deserialize)]
 struct Guardada {
     #[serde(flatten)]
     ligacao: Ligacao,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    posto: Option<String>,
+    posto: String,
 }
 
 /// Serializa como `{ "codigo": "SEM_LIGACAO" }`.
@@ -85,7 +83,6 @@ pub enum Documento {
 struct Recebida {
     estado: u16,
     pdf: bool,
-    posto_novo: Option<HeaderValue>,
     bytes: Vec<u8>,
 }
 
@@ -119,11 +116,11 @@ impl Limites {
     };
 }
 
-/// A ligação em uso, já validada.
+/// A ligação em uso, já validada. O segredo do Posto já está no disco.
 #[derive(Clone)]
 struct Activa {
     ligacao: Ligacao,
-    posto: Option<HeaderValue>,
+    posto: HeaderValue,
     http: Client,
     limite_da_resposta: usize,
 }
@@ -143,9 +140,7 @@ impl Servidor {
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
             .and_then(|guardada: Guardada| {
-                let mut activa = Activa::nova(&guardada.ligacao, limites).ok()?;
-                activa.posto = guardada.posto.and_then(|s| secreto(&s));
-                Some(activa)
+                Activa::nova(&guardada.ligacao, secreto(&guardada.posto)?, limites).ok()
             });
         Self {
             ficheiro,
@@ -159,46 +154,51 @@ impl Servidor {
     }
 
     pub async fn definir(&self, ligacao: Ligacao) -> Result<(), Falha> {
-        let mut nova = Activa::nova(&ligacao, self.limites)?;
-        // Qualquer estado serve, mesmo 503: o que se confirma é o certificado. O corpo tem de ser JSON ou vazio.
-        nova.pedir(Pedido {
-            metodo: "GET".to_owned(),
-            caminho: "/saude".to_owned(),
-            testemunho: None,
-            corpo: None,
-            aprovacao: None,
-        })
-        .await?;
-        let mut activa = self.activa();
+        let (impressao, _) =
+            ler_impressao(&ligacao.impressao_digital).ok_or(Falha::LigacaoInvalida)?;
         // O segredo é da Instalação com aquele certificado: outra nunca o pode receber.
-        nova.posto = activa
+        let mantido = self
+            .activa()
             .as_ref()
-            .filter(|a| a.ligacao.impressao_digital == nova.ligacao.impressao_digital)
-            .and_then(|a| a.posto.clone());
-        self.guardar(&nova).map_err(|_| Falha::LigacaoNaoGuardada)?;
+            .filter(|a| a.ligacao.impressao_digital == impressao)
+            .map(|a| a.posto.clone());
+        let criado = mantido.is_none();
+        let posto = mantido
+            .or_else(novo_segredo)
+            .ok_or(Falha::PostoNaoGuardado)?;
+        let nova = Activa::nova(&ligacao, posto, self.limites)?;
+        if criado {
+            // Antes de o usar: uma resposta perdida não pode levar um segredo que só o servidor conhece. Fica ao lado,
+            // e a ligação anterior continua até se confirmar o certificado da nova.
+            self.escrever(&nova).map_err(|_| Falha::PostoNaoGuardado)?;
+        }
+        // Qualquer estado serve, mesmo 503: o que se confirma é o certificado. O corpo tem de ser JSON ou vazio.
+        let confirmada = nova
+            .pedir(Pedido {
+                metodo: "GET".to_owned(),
+                caminho: "/saude".to_owned(),
+                testemunho: None,
+                corpo: None,
+                aprovacao: None,
+            })
+            .await;
+        if let Err(falha) = confirmada {
+            if criado {
+                let _ = fs::remove_file(self.provisorio());
+            }
+            return Err(falha);
+        }
+        let mut activa = self.activa();
+        self.escrever(&nova)
+            .and_then(|()| fs::rename(self.provisorio(), &self.ficheiro))
+            .map_err(|_| Falha::LigacaoNaoGuardada)?;
         *activa = Some(nova);
         Ok(())
     }
 
     pub async fn pedir(&self, pedido: Pedido) -> Result<Resposta, Falha> {
         let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
-        let mut recebida = activa.receber(pedido).await?;
-        if let Some(segredo) = recebida.posto_novo.take() {
-            self.guardar_posto(&activa.ligacao, segredo)?;
-        }
-        recebida.json()
-    }
-
-    /// Se o disco falhar, serve ainda até a aplicação fechar, mas quem pediu fica a saber.
-    fn guardar_posto(&self, de: &Ligacao, segredo: HeaderValue) -> Result<(), Falha> {
-        let mut activa = self.activa();
-        // Entretanto pode ter-se escolhido outro servidor.
-        let actual = activa
-            .as_mut()
-            .filter(|a| a.ligacao.impressao_digital == de.impressao_digital)
-            .ok_or(Falha::PostoNaoGuardado)?;
-        actual.posto = Some(segredo);
-        self.guardar(actual).map_err(|_| Falha::PostoNaoGuardado)
+        activa.pedir(pedido).await
     }
 
     pub async fn pedir_pdf(&self, caminho: String, testemunho: String) -> Result<Documento, Falha> {
@@ -219,17 +219,21 @@ impl Servidor {
         }
     }
 
-    /// Escreve ao lado e troca, para uma falha a meio nunca estragar a ligação anterior.
-    fn guardar(&self, activa: &Activa) -> io::Result<()> {
-        let posto = activa.posto.as_ref().map(HeaderValue::to_str).transpose();
+    fn provisorio(&self) -> PathBuf {
+        self.ficheiro.with_extension("novo")
+    }
+
+    /// Escreve ao lado, para depois se trocar: uma falha a meio nunca estraga a ligação anterior.
+    fn escrever(&self, activa: &Activa) -> io::Result<()> {
+        let posto = activa.posto.to_str().map_err(io::Error::other)?;
         let conteudo = serde_json::to_vec(&Guardada {
             ligacao: activa.ligacao.clone(),
-            posto: posto.map_err(io::Error::other)?.map(str::to_owned),
+            posto: posto.to_owned(),
         })?;
         if let Some(pasta) = self.ficheiro.parent() {
             fs::create_dir_all(pasta)?;
         }
-        let novo = self.ficheiro.with_extension("novo");
+        let novo = self.provisorio();
         // Sempre um ficheiro novo: as permissões só se aplicam ao criar, e pode ter sobrado um.
         match fs::remove_file(&novo) {
             Err(erro) if erro.kind() != io::ErrorKind::NotFound => return Err(erro),
@@ -237,14 +241,12 @@ impl Servidor {
         }
         let mut opcoes = OpenOptions::new();
         opcoes.write(true).create_new(true);
-        // Em Windows a pasta de configuração já só a lê a conta do utilizador.
+        // Em Windows a pasta local da aplicação já só a lê a conta do utilizador.
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut opcoes, 0o600);
         let mut escrita = opcoes.open(&novo)?;
         escrita.write_all(&conteudo)?;
-        escrita.sync_all()?;
-        drop(escrita);
-        fs::rename(&novo, &self.ficheiro)
+        escrita.sync_all()
     }
 
     fn activa(&self) -> MutexGuard<'_, Option<Activa>> {
@@ -253,7 +255,7 @@ impl Servidor {
 }
 
 impl Activa {
-    fn nova(ligacao: &Ligacao, limites: Limites) -> Result<Self, Falha> {
+    fn nova(ligacao: &Ligacao, posto: HeaderValue, limites: Limites) -> Result<Self, Falha> {
         let endereco = ler_origem(&ligacao.endereco).ok_or(Falha::LigacaoInvalida)?;
         let (impressao_digital, impressao) =
             ler_impressao(&ligacao.impressao_digital).ok_or(Falha::LigacaoInvalida)?;
@@ -271,7 +273,7 @@ impl Activa {
                 endereco,
                 impressao_digital,
             },
-            posto: None,
+            posto,
             http,
             limite_da_resposta: limites.resposta,
         })
@@ -291,12 +293,12 @@ impl Activa {
         };
         let alvo =
             montar_alvo(&self.ligacao.endereco, &pedido.caminho).ok_or(Falha::PedidoRecusado)?;
-        let mut http = self.http.request(metodo, alvo);
+        let mut http = self
+            .http
+            .request(metodo, alvo)
+            .header(POSTO, self.posto.clone());
         if let Some(testemunho) = pedido.testemunho {
             http = http.bearer_auth(testemunho);
-        }
-        if let Some(posto) = &self.posto {
-            http = http.header(POSTO, posto.clone());
         }
         if let Some(Aprovacao { utilizador, pin }) = pedido.aprovacao {
             let utilizador = secreto(&utilizador).ok_or(Falha::PedidoRecusado)?;
@@ -314,11 +316,6 @@ impl Activa {
             .headers()
             .get(CONTENT_TYPE)
             .is_some_and(|t| t.as_bytes().starts_with(b"application/pdf"));
-        let posto_novo = resposta
-            .headers()
-            .get(POSTO_NOVO)
-            .filter(|_| resposta.status().is_success())
-            .and_then(|s| secreto(s.to_str().ok()?));
         let mut bytes = Vec::new();
         while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
             if bytes.len() + bloco.len() > self.limite_da_resposta {
@@ -326,12 +323,7 @@ impl Activa {
             }
             bytes.extend_from_slice(&bloco);
         }
-        Ok(Recebida {
-            estado,
-            pdf,
-            posto_novo,
-            bytes,
-        })
+        Ok(Recebida { estado, pdf, bytes })
     }
 }
 
@@ -340,6 +332,22 @@ fn secreto(valor: &str) -> Option<HeaderValue> {
     let mut valor = HeaderValue::from_str(valor).ok()?;
     valor.set_sensitive(true);
     Some(valor)
+}
+
+/// 256 bits em base64url, sem «=»: 43 caracteres.
+fn novo_segredo() -> Option<HeaderValue> {
+    const ALFABETO: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+    let mut bytes = [0; 33]; // o último só completa o grupo de três
+    acaso(&mut bytes[..32])?;
+    let texto: String = bytes
+        .chunks_exact(3)
+        .flat_map(|t| {
+            let n = u32::from_be_bytes([0, t[0], t[1], t[2]]);
+            [18, 12, 6, 0].map(|d| char::from(ALFABETO[(n >> d) as usize & 63]))
+        })
+        .take(43)
+        .collect();
+    secreto(&texto)
 }
 
 fn classificar(erro: reqwest::Error) -> Falha {

@@ -30,6 +30,8 @@ pub enum Comportamento {
     SemFim,
     /// Recebe o pedido e nunca responde.
     Cala,
+    /// Recebe o pedido e fecha sem responder, como a rede que cai depois do COMMIT. À entrada responde.
+    CortaMenosASessao,
 }
 
 pub struct ServidorDeTeste {
@@ -129,6 +131,16 @@ impl ServidorDeTeste {
                         Comportamento::SemFim => {
                             let _ = tls.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await;
                             while tls.write_all(&[b' '; 1024]).await.is_ok() {}
+                        }
+                        Comportamento::CortaMenosASessao => {
+                            if pedido.starts_with(b"POST /api/v1/sessao ") {
+                                let Comportamento::Responde(bytes) = json("201 Created", "{}")
+                                else {
+                                    return;
+                                };
+                                let _ = tls.write_all(&bytes).await;
+                            }
+                            let _ = tls.shutdown().await;
                         }
                         Comportamento::Cala => std::future::pending().await,
                     }
