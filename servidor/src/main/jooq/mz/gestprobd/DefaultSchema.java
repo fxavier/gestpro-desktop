@@ -11,6 +11,7 @@ import mz.gestprobd.tables.Armazem;
 import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoRecuperacao;
+import mz.gestprobd.tables.ContaBancaria;
 import mz.gestprobd.tables.ContaPgc;
 import mz.gestprobd.tables.ContagemStock;
 import mz.gestprobd.tables.ContagemStockItem;
@@ -21,26 +22,46 @@ import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.Fatura;
 import mz.gestprobd.tables.FaturaLinha;
 import mz.gestprobd.tables.FaturaPdf;
+import mz.gestprobd.tables.Fornecedor;
+import mz.gestprobd.tables.Importacao;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.MovimentoCaixa;
 import mz.gestprobd.tables.MovimentoStock;
+import mz.gestprobd.tables.NotaCredito;
+import mz.gestprobd.tables.NotaCreditoCancelamento;
+import mz.gestprobd.tables.NotaCreditoLinha;
+import mz.gestprobd.tables.NotaCreditoLiquidacao;
+import mz.gestprobd.tables.NotaCreditoPdf;
+import mz.gestprobd.tables.NotaDebito;
+import mz.gestprobd.tables.NotaDebitoCancelamento;
+import mz.gestprobd.tables.NotaDebitoLinha;
+import mz.gestprobd.tables.NotaDebitoPdf;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Produto;
+import mz.gestprobd.tables.Recebimento;
+import mz.gestprobd.tables.RecebimentoAnulacao;
 import mz.gestprobd.tables.RegistoAcesso;
+import mz.gestprobd.tables.RegistoAuditoria;
 import mz.gestprobd.tables.Relogio;
 import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
 import mz.gestprobd.tables.SessaoCaixa;
+import mz.gestprobd.tables.SessaoPos;
 import mz.gestprobd.tables.TaxaIva;
+import mz.gestprobd.tables.TerminalArmazem;
 import mz.gestprobd.tables.TerminalPos;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
+import mz.gestprobd.tables.Venda;
+import mz.gestprobd.tables.VendaDevolucao;
+import mz.gestprobd.tables.VendaLinha;
+import mz.gestprobd.tables.VendaPagamento;
 
 import org.jooq.Catalog;
 import org.jooq.Sequence;
@@ -81,6 +102,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>codigo_recuperacao</code>.
      */
     public final CodigoRecuperacao CODIGO_RECUPERACAO = CodigoRecuperacao.CODIGO_RECUPERACAO;
+
+    /**
+     * The table <code>conta_bancaria</code>.
+     */
+    public final ContaBancaria CONTA_BANCARIA = ContaBancaria.CONTA_BANCARIA;
 
     /**
      * The table <code>conta_pgc</code>.
@@ -133,6 +159,16 @@ public class DefaultSchema extends SchemaImpl {
     public final FaturaPdf FATURA_PDF = FaturaPdf.FATURA_PDF;
 
     /**
+     * The table <code>fornecedor</code>.
+     */
+    public final Fornecedor FORNECEDOR = Fornecedor.FORNECEDOR;
+
+    /**
+     * The table <code>importacao</code>.
+     */
+    public final Importacao IMPORTACAO = Importacao.IMPORTACAO;
+
+    /**
      * The table <code>lancamento</code>.
      */
     public final Lancamento LANCAMENTO = Lancamento.LANCAMENTO;
@@ -156,6 +192,51 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>movimento_stock</code>.
      */
     public final MovimentoStock MOVIMENTO_STOCK = MovimentoStock.MOVIMENTO_STOCK;
+
+    /**
+     * The table <code>nota_credito</code>.
+     */
+    public final NotaCredito NOTA_CREDITO = NotaCredito.NOTA_CREDITO;
+
+    /**
+     * The table <code>nota_credito_cancelamento</code>.
+     */
+    public final NotaCreditoCancelamento NOTA_CREDITO_CANCELAMENTO = NotaCreditoCancelamento.NOTA_CREDITO_CANCELAMENTO;
+
+    /**
+     * The table <code>nota_credito_linha</code>.
+     */
+    public final NotaCreditoLinha NOTA_CREDITO_LINHA = NotaCreditoLinha.NOTA_CREDITO_LINHA;
+
+    /**
+     * The table <code>nota_credito_liquidacao</code>.
+     */
+    public final NotaCreditoLiquidacao NOTA_CREDITO_LIQUIDACAO = NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO;
+
+    /**
+     * The table <code>nota_credito_pdf</code>.
+     */
+    public final NotaCreditoPdf NOTA_CREDITO_PDF = NotaCreditoPdf.NOTA_CREDITO_PDF;
+
+    /**
+     * The table <code>nota_debito</code>.
+     */
+    public final NotaDebito NOTA_DEBITO = NotaDebito.NOTA_DEBITO;
+
+    /**
+     * The table <code>nota_debito_cancelamento</code>.
+     */
+    public final NotaDebitoCancelamento NOTA_DEBITO_CANCELAMENTO = NotaDebitoCancelamento.NOTA_DEBITO_CANCELAMENTO;
+
+    /**
+     * The table <code>nota_debito_linha</code>.
+     */
+    public final NotaDebitoLinha NOTA_DEBITO_LINHA = NotaDebitoLinha.NOTA_DEBITO_LINHA;
+
+    /**
+     * The table <code>nota_debito_pdf</code>.
+     */
+    public final NotaDebitoPdf NOTA_DEBITO_PDF = NotaDebitoPdf.NOTA_DEBITO_PDF;
 
     /**
      * The table <code>papel</code>.
@@ -183,9 +264,24 @@ public class DefaultSchema extends SchemaImpl {
     public final Produto PRODUTO = Produto.PRODUTO;
 
     /**
+     * The table <code>recebimento</code>.
+     */
+    public final Recebimento RECEBIMENTO = Recebimento.RECEBIMENTO;
+
+    /**
+     * The table <code>recebimento_anulacao</code>.
+     */
+    public final RecebimentoAnulacao RECEBIMENTO_ANULACAO = RecebimentoAnulacao.RECEBIMENTO_ANULACAO;
+
+    /**
      * The table <code>registo_acesso</code>.
      */
     public final RegistoAcesso REGISTO_ACESSO = RegistoAcesso.REGISTO_ACESSO;
+
+    /**
+     * The table <code>registo_auditoria</code>.
+     */
+    public final RegistoAuditoria REGISTO_AUDITORIA = RegistoAuditoria.REGISTO_AUDITORIA;
 
     /**
      * The table <code>relogio</code>.
@@ -213,9 +309,19 @@ public class DefaultSchema extends SchemaImpl {
     public final SessaoCaixa SESSAO_CAIXA = SessaoCaixa.SESSAO_CAIXA;
 
     /**
+     * The table <code>sessao_pos</code>.
+     */
+    public final SessaoPos SESSAO_POS = SessaoPos.SESSAO_POS;
+
+    /**
      * The table <code>taxa_iva</code>.
      */
     public final TaxaIva TAXA_IVA = TaxaIva.TAXA_IVA;
+
+    /**
+     * The table <code>terminal_armazem</code>.
+     */
+    public final TerminalArmazem TERMINAL_ARMAZEM = TerminalArmazem.TERMINAL_ARMAZEM;
 
     /**
      * The table <code>terminal_pos</code>.
@@ -231,6 +337,26 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>utilizador_papel</code>.
      */
     public final UtilizadorPapel UTILIZADOR_PAPEL = UtilizadorPapel.UTILIZADOR_PAPEL;
+
+    /**
+     * The table <code>venda</code>.
+     */
+    public final Venda VENDA = Venda.VENDA;
+
+    /**
+     * The table <code>venda_devolucao</code>.
+     */
+    public final VendaDevolucao VENDA_DEVOLUCAO = VendaDevolucao.VENDA_DEVOLUCAO;
+
+    /**
+     * The table <code>venda_linha</code>.
+     */
+    public final VendaLinha VENDA_LINHA = VendaLinha.VENDA_LINHA;
+
+    /**
+     * The table <code>venda_pagamento</code>.
+     */
+    public final VendaPagamento VENDA_PAGAMENTO = VendaPagamento.VENDA_PAGAMENTO;
 
     /**
      * No further instances allowed
@@ -259,6 +385,7 @@ public class DefaultSchema extends SchemaImpl {
             CategoriaProduto.CATEGORIA_PRODUTO,
             Cliente.CLIENTE,
             CodigoRecuperacao.CODIGO_RECUPERACAO,
+            ContaBancaria.CONTA_BANCARIA,
             ContaPgc.CONTA_PGC,
             ContagemStock.CONTAGEM_STOCK,
             ContagemStockItem.CONTAGEM_STOCK_ITEM,
@@ -269,26 +396,46 @@ public class DefaultSchema extends SchemaImpl {
             Fatura.FATURA,
             FaturaLinha.FATURA_LINHA,
             FaturaPdf.FATURA_PDF,
+            Fornecedor.FORNECEDOR,
+            Importacao.IMPORTACAO,
             Lancamento.LANCAMENTO,
             LicencaRevisao.LICENCA_REVISAO,
             ModuloDesligado.MODULO_DESLIGADO,
             MovimentoCaixa.MOVIMENTO_CAIXA,
             MovimentoStock.MOVIMENTO_STOCK,
+            NotaCredito.NOTA_CREDITO,
+            NotaCreditoCancelamento.NOTA_CREDITO_CANCELAMENTO,
+            NotaCreditoLinha.NOTA_CREDITO_LINHA,
+            NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO,
+            NotaCreditoPdf.NOTA_CREDITO_PDF,
+            NotaDebito.NOTA_DEBITO,
+            NotaDebitoCancelamento.NOTA_DEBITO_CANCELAMENTO,
+            NotaDebitoLinha.NOTA_DEBITO_LINHA,
+            NotaDebitoPdf.NOTA_DEBITO_PDF,
             Papel.PAPEL,
             PapelPermissao.PAPEL_PERMISSAO,
             Partida.PARTIDA,
             Permissao.PERMISSAO,
             Produto.PRODUTO,
+            Recebimento.RECEBIMENTO,
+            RecebimentoAnulacao.RECEBIMENTO_ANULACAO,
             RegistoAcesso.REGISTO_ACESSO,
+            RegistoAuditoria.REGISTO_AUDITORIA,
             Relogio.RELOGIO,
             SaldoStock.SALDO_STOCK,
             SerieDocumento.SERIE_DOCUMENTO,
             Sessao.SESSAO,
             SessaoCaixa.SESSAO_CAIXA,
+            SessaoPos.SESSAO_POS,
             TaxaIva.TAXA_IVA,
+            TerminalArmazem.TERMINAL_ARMAZEM,
             TerminalPos.TERMINAL_POS,
             Utilizador.UTILIZADOR,
-            UtilizadorPapel.UTILIZADOR_PAPEL
+            UtilizadorPapel.UTILIZADOR_PAPEL,
+            Venda.VENDA,
+            VendaDevolucao.VENDA_DEVOLUCAO,
+            VendaLinha.VENDA_LINHA,
+            VendaPagamento.VENDA_PAGAMENTO
         );
     }
 }

@@ -17,9 +17,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 /** As migrações deixam na base os papéis e permissões do gespro no commit 4362766, mais as diferenças de docs/contratos/paridade.md. */
 @TesteDoServidor
 class PapeisEPermissoesParidadeTest {
-    private static final String NOVA = "caixa:fechar_de_outro";
+    private static final Set<String> NOVAS = Set.of("caixa:fechar_de_outro", "caixa:configurar", "pos:configurar");
     private static final Map<String, Set<String>> A_MAIS = Map.of(
-        "ADMIN", Set.of(NOVA), "GESTOR", Set.of(NOVA), "OPERADOR", Set.of("produtos:criar", "produtos:editar"));
+        "ADMIN", NOVAS, "GESTOR", NOVAS, "OPERADOR", Set.of("produtos:criar", "produtos:editar"));
 
     @Autowired DSLContext bd;
 
@@ -29,7 +29,7 @@ class PapeisEPermissoesParidadeTest {
             .map(p -> p.get("codigo").asString()).toList();
         assertThat(esperadas).hasSize(316);
         assertThat(bd.select(PERMISSAO.CODIGO).from(PERMISSAO).fetchInto(String.class))
-            .containsExactlyInAnyOrderElementsOf(Stream.concat(esperadas.stream(), Stream.of(NOVA)).toList());
+            .containsExactlyInAnyOrderElementsOf(Stream.concat(esperadas.stream(), NOVAS.stream()).toList());
     }
 
     @Test

@@ -6,20 +6,39 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 ## Nodes
 | id | node | branch | blocked-by | status |
 | --- | --- | --- | --- | --- |
-| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | em curso |
+| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | a corrigir a revisão |
 | E1 | regras: inventário | — | — | fechado |
 | E2 | regras: caixa e POS | — | — | fechado |
 | E3 | regras: pagamentos, notas, importação e o resto da faturação | — | — | fechado |
-| E4 | desenho: Postos, PIN, cópias, periféricos | — | — | em curso |
-| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | em curso |
+| E4 | desenho: Postos, PIN, cópias, periféricos | — | — | fechado |
+| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | fechado (PR #30) |
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
-| N1b | contratos de faturação e POS | fase-2/integracao | E3 | em curso |
-| N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | por fazer |
-| I | inventário, categorias e produto | fase-2/inventario | N1a | em curso |
-| C | caixa e terminais | fase-2/caixa | N1a | em curso |
+| N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
+| N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
+| I | inventário, categorias e produto | fase-2/inventario | N1a | em revisão (35ee4a0) |
+| C | caixa e terminais | fase-2/caixa | N1b | a corrigir a revisão (9f04134) |
+| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
+| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
+| V | POS | fase-2/pos | I C F | por fazer |
+| D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
 ## Registo
 - 2026-12-30: o utilizador aceitou as recomendações para caixa e POS («aceito as tuas recomendações para o caixa e POS. E depois implementa a fase 2»): Q-1 a Q-11 de `regras/caixa-e-pos.md`. Q-1: o caixa é do terminal, com um responsável que o abre e fecha, e cada operador vende nele com a sua sessão POS.
-- As dúvidas do inventário (`regras/inventario.md`, secção 10) ainda não têm resposta do utilizador.
-- Pressupostos até resposta do utilizador, tirados das recomendações: inventário 1 a 10 (sem custo das vendas; custo do stock inicial guardado; 4 casas; `controla_stock`; só armazéns; contagem corrigida; justificar exige contagem e aprovação; sem encomendas; armazém por Terminal POS; OPERADOR cria produtos) e faturação Q-1 a Q-11.
+- 2026-12-30: «aceito as tuas recomendações, incluindo o acerto do ADR 0002». Ficam decididos:
+  - Desktop Q-1: o talão de 80 mm é a própria Factura-Recibo; substitui a P-29 de `regras/caixa-e-pos.md` («não serve de factura»). Q-2: o PIN chega para abrir, movimentar e fechar o caixa, num Posto emparelhado. Q-3: sem prova, as séries encerram-se e nascem outras com nome novo. Q-4: o produto guarda a categoria de IVA, antes da importação. Q-5: cópias só para discos ou pens locais.
+  - Primeira versão sem custo das vendas. O cliente-piloto e o contabilista têm de o saber.
+- Decididos também, pelas recomendações: inventário 1 a 10 (sem custo das vendas; custo do stock inicial guardado; 4 casas; `controla_stock`; só armazéns; contagem corrigida; justificar exige contagem e aprovação; sem encomendas; armazém por Terminal POS; OPERADOR cria produtos) e faturação Q-1 a Q-11.
 - N1a, prova local: servidor 349 testes (348 na corrida completa, com uma expectativa errada corrigida e reconfirmada à parte), cliente 186, sem falhas. O `x-por-construir` do OpenAPI marca o que cada pista ainda deve; não pode restar nenhum no fecho.
+- N1b, prova local: servidor 349 testes, 0 falhas, 1 saltado; cliente 186, com a contagem de mensagens de erro (48 para 96) corrigida e o ficheiro repetido (26 passam). O gatilho `exigir_linhas_da_nota` ainda não tem teste: é da pista F.
+- Séries: o `ultimo_hash` proposto em `regras/desktop.md` fica para a pista do registo externo. A emissão tem de recusar quando falta o último documento (`IntegridadeTest`), por isso a pista F mantém a leitura do documento anterior num só sítio.
+- P (a053a52): 72 passos de stock e 72 de POS, corridos no gespro. Todos os defeitos suspeitos se confirmaram.
+- 2026-12-30: o utilizador disse que `docs/prompts/05-licenciador.md` está a ser feito por outros agentes. Fora do âmbito desta fase. O contrato partilhado é `docs/contratos/licenca-v1.md` e os seus vectores: aqui não se alteram. O pacote de taxas, que o Licenciador também assinará, precisa de contrato comum antes da pista D6.
+- Encontrei `docs/prompts/04-fase-2-primeira-versao.md` (escrito pelo utilizador, ainda por commitar no `main` local). Valem os limites dele: 3 executores e 1 build pesado de cada vez (`pesado.sh` já só tem um lugar). Acrescenta ao plano: Série de contingência isolada, pacote de diagnóstico sem dados pessoais, histórico do cliente, ADR do Código de recuperação e das cópias, e um PR em rascunho para `main` por bloco.
+- N1c: contratos dos Postos, PIN e aprovação (`api-v1.yaml`, pista `postos`), das taxas (`taxas-v1.md` e 37 vectores) e da ligação nativa (segredo do Posto e impressora). A V15 dos Postos escreve-a a própria pista, porque parte as sessões actuais.
+- M: 3cd046c e db5ba3c, com o job `instalador-macos`: https://github.com/fxavier/gestpro-desktop/actions/runs/52821661571. Em revisão.
+- P: revisão APPROVE; os pontos opcionais 1, 5 e 7 corrigidos, o 2 e o 6 escritos em `paridade.md`. O 3 (justificar sem contar) não se faz: aqui é recusado, e prova-o o teste do Inventário.
+- M: revisão CHANGES NEEDED. A corrigir quando houver lugar: (1) `_gestpro` chega a root pelo newsyslog, que segue ligações simbólicas em `/Library/Logs/GestPro`; (2) limite de 600 s dos scripts do `.pkg`; (3) licenças das bibliotecas do PostgreSQL da EDB, também em Windows; opcionais: `#!/bin/bash` e PATH antes de tudo, IDs de conta acima de 441, uma actualização interrompida no `provar.sh`, rotação de `arranque.log`, mensagens exactas nas recusas.
+- 2026-12-30: PR #29 junto em `main` por ordem do utilizador («faz o merge do PR 29 já»), commit bae8fd5, `main` local actualizado. CI completo e verde de 3f20099: https://github.com/fxavier/gestpro-desktop/actions/runs/52811597026. Na execução do push (52811589137) ficou por correr a repetição de «Servidor · macOS Apple Silicon», por falta de máquina; cancelei-a.
+- C: 388 testes, 0 falhas. Revisão CHANGES NEEDED: a `Gaveta` aceitava dinheiro com o módulo CAIXA fora de Activo. Sangria e reforço no caixa de outra pessoa passam a exigir `caixa:fechar_de_outro` (D-5 do relatório de regras). Um caixa aberto com o módulo desligado e a Licença expirada fecha-se: testado pelo revisor.
+- I: 401 testes, 0 falhas; 68 dos 72 passos de stock comparados com o gespro. Dívidas para a pista V (POS): fechar as sessões POS órfãs de um caixa fechado, `exigirAbertaComSaldo` antes de cada devolução, e um teste de que existe um gancho `AoTerminarCaixa`.
+- D1 (Postos e PIN): worktree `postos` criado em ba0079d; arranca quando houver lugar (limite de 3 executores).

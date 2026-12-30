@@ -19,7 +19,9 @@ import mz.gestprobd.tables.ContagemStock.ContagemStockPath;
 import mz.gestprobd.tables.ContagemStockItem.ContagemStockItemPath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
 import mz.gestprobd.tables.MovimentoStock.MovimentoStockPath;
+import mz.gestprobd.tables.NotaCreditoLinha.NotaCreditoLinhaPath;
 import mz.gestprobd.tables.SaldoStock.SaldoStockPath;
+import mz.gestprobd.tables.VendaLinha.VendaLinhaPath;
 import mz.gestprobd.tables.records.ProdutoRecord;
 
 import org.jooq.Check;
@@ -260,6 +262,19 @@ public class Produto extends TableImpl<ProdutoRecord> {
         return _movimentoStock;
     }
 
+    private transient NotaCreditoLinhaPath _notaCreditoLinha;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito_linha</code>
+     * table
+     */
+    public NotaCreditoLinhaPath notaCreditoLinha() {
+        if (_notaCreditoLinha == null)
+            _notaCreditoLinha = new NotaCreditoLinhaPath(this, null, Keys.NOTA_CREDITO_LINHA__NOTA_CREDITO_LINHA_PRODUTO_FKEY.getInverseKey());
+
+        return _notaCreditoLinha;
+    }
+
     private transient SaldoStockPath _saldoStock;
 
     /**
@@ -270,6 +285,18 @@ public class Produto extends TableImpl<ProdutoRecord> {
             _saldoStock = new SaldoStockPath(this, null, Keys.SALDO_STOCK__SALDO_STOCK_PRODUTO_FKEY.getInverseKey());
 
         return _saldoStock;
+    }
+
+    private transient VendaLinhaPath _vendaLinha;
+
+    /**
+     * Get the implicit to-many join path to the <code>venda_linha</code> table
+     */
+    public VendaLinhaPath vendaLinha() {
+        if (_vendaLinha == null)
+            _vendaLinha = new VendaLinhaPath(this, null, Keys.VENDA_LINHA__VENDA_LINHA_PRODUTO_FKEY.getInverseKey());
+
+        return _vendaLinha;
     }
 
     /**

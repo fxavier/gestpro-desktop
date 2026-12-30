@@ -98,6 +98,11 @@ public class ContagemStockItem extends TableImpl<ContagemStockItemRecord> {
      */
     public final TableField<ContagemStockItemRecord, UUID> MOVIMENTO = createField(DSL.name("movimento"), SQLDataType.UUID, this, "");
 
+    /**
+     * The column <code>contagem_stock_item.ultimo_pedido</code>.
+     */
+    public final TableField<ContagemStockItemRecord, UUID> ULTIMO_PEDIDO = createField(DSL.name("ultimo_pedido"), SQLDataType.UUID, this, "");
+
     private ContagemStockItem(Name alias, Table<ContagemStockItemRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

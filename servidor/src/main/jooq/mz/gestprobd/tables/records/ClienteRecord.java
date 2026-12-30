@@ -4,6 +4,7 @@
 package mz.gestprobd.tables.records;
 
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -189,6 +190,20 @@ public class ClienteRecord extends UpdatableRecordImpl<ClienteRecord> {
         return (Instant) get(11);
     }
 
+    /**
+     * Setter for <code>cliente.limite_credito</code>.
+     */
+    public void setLimiteCredito(BigDecimal value) {
+        set(12, value);
+    }
+
+    /**
+     * Getter for <code>cliente.limite_credito</code>.
+     */
+    public BigDecimal getLimiteCredito() {
+        return (BigDecimal) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -212,7 +227,7 @@ public class ClienteRecord extends UpdatableRecordImpl<ClienteRecord> {
     /**
      * Create a detached, initialised ClienteRecord
      */
-    public ClienteRecord(UUID id, String codigo, String nome, String tipo, String nuit, String email, String telefone, String endereco, String cidade, Integer diasPagamento, Boolean activo, Instant criadoEm) {
+    public ClienteRecord(UUID id, String codigo, String nome, String tipo, String nuit, String email, String telefone, String endereco, String cidade, Integer diasPagamento, Boolean activo, Instant criadoEm, BigDecimal limiteCredito) {
         super(Cliente.CLIENTE);
 
         setId(id);
@@ -227,6 +242,7 @@ public class ClienteRecord extends UpdatableRecordImpl<ClienteRecord> {
         setDiasPagamento(diasPagamento);
         setActivo(activo);
         setCriadoEm(criadoEm);
+        setLimiteCredito(limiteCredito);
         resetTouchedOnNotNull();
     }
 }

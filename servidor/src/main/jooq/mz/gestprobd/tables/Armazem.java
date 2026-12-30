@@ -16,6 +16,8 @@ import mz.gestprobd.tables.ContagemStock.ContagemStockPath;
 import mz.gestprobd.tables.MovimentoStock.MovimentoStockPath;
 import mz.gestprobd.tables.Produto.ProdutoPath;
 import mz.gestprobd.tables.SaldoStock.SaldoStockPath;
+import mz.gestprobd.tables.TerminalArmazem.TerminalArmazemPath;
+import mz.gestprobd.tables.Venda.VendaPath;
 import mz.gestprobd.tables.records.ArmazemRecord;
 
 import org.jooq.Condition;
@@ -206,6 +208,31 @@ public class Armazem extends TableImpl<ArmazemRecord> {
             _saldoStock = new SaldoStockPath(this, null, Keys.SALDO_STOCK__SALDO_STOCK_ARMAZEM_FKEY.getInverseKey());
 
         return _saldoStock;
+    }
+
+    private transient TerminalArmazemPath _terminalArmazem;
+
+    /**
+     * Get the implicit to-many join path to the <code>terminal_armazem</code>
+     * table
+     */
+    public TerminalArmazemPath terminalArmazem() {
+        if (_terminalArmazem == null)
+            _terminalArmazem = new TerminalArmazemPath(this, null, Keys.TERMINAL_ARMAZEM__TERMINAL_ARMAZEM_ARMAZEM_FKEY.getInverseKey());
+
+        return _terminalArmazem;
+    }
+
+    private transient VendaPath _venda;
+
+    /**
+     * Get the implicit to-many join path to the <code>venda</code> table
+     */
+    public VendaPath venda() {
+        if (_venda == null)
+            _venda = new VendaPath(this, null, Keys.VENDA__VENDA_ARMAZEM_FKEY.getInverseKey());
+
+        return _venda;
     }
 
     /**
