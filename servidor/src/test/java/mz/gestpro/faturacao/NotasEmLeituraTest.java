@@ -36,7 +36,7 @@ class NotasEmLeituraTest extends CenarioComDinheiro {
     private List<String> consultas() {
         var fatura = faturaDe116();
         return List.of("/faturas/" + fatura + "/recebimentos", "/notas-credito", "/notas-credito/" + creditada(nota(fatura)).texto("id"), "/notas-debito", "/notas-debito/" + debitada(debito()).texto("id"),
-            "/clientes/" + cliente + "/conta-corrente");
+            "/faturacao/documentos-do-mes?mes=2027-01", "/clientes/" + cliente + "/conta-corrente");
     }
 
     @Test

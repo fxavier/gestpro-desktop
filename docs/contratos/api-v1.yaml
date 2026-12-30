@@ -1199,7 +1199,6 @@ paths:
       x-modulo: FATURACAO
       x-classe: CONSULTA
       x-permissao: faturacao:exportar
-      x-por-construir: faturacao
       parameters:
         - { name: mes, in: query, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
