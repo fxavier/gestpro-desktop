@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Dados de acesso ao servidor GestPro
+Comment=Endereço, impressão digital e código de arranque
+Exec=sh -c "sudo /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh acesso; echo 'Prima Enter para fechar'; read _"
+Icon=gestpro-cliente
+Terminal=true
+Categories=Office;

@@ -10,6 +10,8 @@ NOME=gestpro-servidor
 AQUI=$(cd "$(dirname "$0")" && pwd)
 # /usr/lib e não /opt: há sistemas (os runners do CI, por exemplo) onde /opt é de um utilizador.
 PROGRAMA=/usr/lib/gestpro
+# «gestpro» é um nome que uma pessoa pode ter escolhido para entrar no computador.
+CONTA=gestpro-servidor
 DADOS=/var/lib/gestpro/dados
 
 # O que o serviço executa ou lê como configuração não pode estar numa pasta que outra conta altere.
@@ -53,15 +55,19 @@ case "${1:-}" in
   instalar)
     jar=$2 java=$(readlink -f "$3") config=$4
     exigir_de_root "$java"
-    id gestpro >/dev/null 2>&1 ||
-      useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin gestpro
+    if ! id $CONTA >/dev/null 2>&1; then
+      useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin $CONTA
+    elif [ "$(id -u $CONTA)" -ge 1000 ]; then
+      echo "A conta «$CONTA» é de uma pessoa: mude-lhe o nome para instalar o servidor." >&2
+      exit 1
+    fi
     exigir_de_root "$PROGRAMA"
     exigir_de_root /etc/gestpro
     # Pára-se antes de lhe trocar o programa, também à espera de um reinício: aí o serviço não conta como activo.
     if systemctl cat "$NOME" >/dev/null 2>&1; then systemctl stop "$NOME"; fi
     install -d -m 755 -o root -g root "$PROGRAMA" /etc/gestpro
     install -m 644 "$jar" "$PROGRAMA/servidor.jar"
-    install -m 640 -o root -g gestpro "$config" /etc/gestpro/servidor.properties
+    install -m 640 -o root -g $CONTA "$config" /etc/gestpro/servidor.properties
     sed "s|@JAVA@|$java|" "$AQUI/$NOME.service" >"/etc/systemd/system/$NOME.service"
     systemctl daemon-reload
     systemctl enable "$NOME"

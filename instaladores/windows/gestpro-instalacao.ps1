@@ -135,6 +135,9 @@ switch ($Accao) {
         if ($anterior -and [version]$nova -lt $anterior) {
             throw "Os dados são da versão $anterior e este instalador é da $nova. Use a versão $anterior ou outra mais recente."
         }
+        if ($anterior -and -not (Test-Path -LiteralPath $DadosBD)) {
+            throw "Faltam os dados do GestPro em «$DadosBD». Se estão noutro disco, ligue-o e repita. Não se cria uma base vazia por cima."
+        }
         Parar-Tudo
         # O que ficou de uma instalação interrompida, com a palavra-passe da base dentro.
         $novo = Join-Path $PastaBD 'novo'
@@ -163,7 +166,9 @@ REVOKE ALL ON DATABASE gestpro FROM PUBLIC;
         Escrever $VersaoInstalada $nova
 
         & $Servico instalar -Jar "$Pacote\servidor.jar" -Java "$Pacote\java\bin\java.exe" -Config $Config -WinSW "$Pacote\WinSW.exe"
-        Executar sc.exe config $Nome depend= $ServicoBD | Out-Null
+        # Sem «depend»: se a base falhar à primeira e voltar, o Windows não repetia o servidor. Assim ele tenta sozinho.
+        # Tira-se também a quem já o tinha de uma instalação anterior.
+        Executar sc.exe config $Nome depend= / | Out-Null
         # Os outros Postos ligam-se pela rede local; numa rede pública, não.
         Remove-NetFirewallRule -Name $Nome -ErrorAction SilentlyContinue
         New-NetFirewallRule -Name $Nome -DisplayName 'Servidor GestPro' -Direction Inbound -Protocol TCP -LocalPort $Porto -Profile Domain, Private | Out-Null

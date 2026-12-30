@@ -1,0 +1,19 @@
+#!/bin/sh
+# Recusa antes de trocar qualquer ficheiro: o que está instalado continua a funcionar.
+set -e
+for conta in gestpro-servidor gestpro-bd; do
+  if [ "$(id -u $conta 2>/dev/null || echo 0)" -ge 1000 ]; then
+    echo "A conta «$conta» é de uma pessoa: mude-lhe o nome para instalar o servidor GestPro." >&2
+    exit 1
+  fi
+done
+instalada=/var/lib/gestpro-bd/versao.txt
+[ -e "$instalada" ] || exit 0
+if ! grep -Eqx '[0-9]+(\.[0-9]+)+' "$instalada"; then
+  echo "O ficheiro «$instalada» está estragado e não se sabe de que versão são os dados. Nada foi alterado. Contacte o suporte do GestPro." >&2
+  exit 1
+fi
+if dpkg --compare-versions '@VERSAO@' lt "$(cat "$instalada")"; then
+  echo "Os dados são da versão $(cat "$instalada") e este pacote é da @VERSAO@. Nada foi alterado." >&2
+  exit 1
+fi

@@ -163,3 +163,57 @@ jobs:
           pnpm tauri bundle --bundles nsis --config src-tauri/tauri.servidor.conf.json
       - name: Instalar sem rede, usar, reinstalar, actualizar e remover
         run: instaladores/windows/provar.sh
+
+  instalador-ubuntu:
+    name: Instalador · Ubuntu
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      PG_DIR: ${{ github.workspace }}/.pg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dependências do Tauri
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev build-essential bison flex zlib1g-dev libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with: { cache-provider: basic }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: cliente/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: cliente/pnpm-lock.yaml }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: cliente/src-tauri }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .pg
+          key: pg-compilado-${{ hashFiles('instaladores/linux/compilar-postgres.sh') }}
+      - name: Chave de licenças que só existe nesta execução
+        run: node instaladores/provar.mjs chave
+      - name: Compilar os pacotes do Servidor e do Posto
+        run: |
+          (cd servidor && ./gradlew bootJar --console=plain) & servidor=$!
+          (cd cliente && pnpm install --frozen-lockfile && pnpm tauri build --no-bundle) & janela=$!
+          wait "$servidor" && instaladores/preparar.sh
+          wait "$janela"
+          cd cliente
+          pnpm tauri bundle --bundles deb
+          pnpm tauri bundle --bundles deb --config src-tauri/tauri.servidor-linux.conf.json
+      - name: Juntar as pastas para instalar sem internet
+        run: |
+          deb=cliente/src-tauri/target/release/bundle/deb esperas=()
+          for v in 24.04 26.04; do
+            instaladores/linux/juntar.sh "$v" "$(ls "$deb"/GestPro\ Servidor_*.deb)" "$RUNNER_TEMP/servidor-$v" & esperas+=($!)
+            instaladores/linux/juntar.sh "$v" "$(ls "$deb"/GestPro_*.deb)" "$RUNNER_TEMP/posto-$v" & esperas+=($!)
+          done
+          for e in "${esperas[@]}"; do wait "$e"; done
+      - name: Instalar sem rede, usar, reiniciar, actualizar e remover, no 24.04 e no 26.04
+        run: |
+          esperas=()
+          for v in 24.04 26.04; do instaladores/linux/provar.sh "$v" "$RUNNER_TEMP/servidor-$v" "$RUNNER_TEMP/posto-$v" >"prova-$v.txt" 2>&1 & esperas+=($!); done
+          codigo=0
+          for e in "${esperas[@]}"; do wait "$e" || codigo=1; done
+          cat prova-*.txt
+          exit "$codigo"
