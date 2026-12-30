@@ -4,6 +4,7 @@ import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,10 @@ class ProdutosTest extends CenarioDaApi {
     @Test
     void criaComDinheiroETaxaEmTextoEOTextoAparado() {
         var criado = criar(com(produto(), "sku", " ARZ-1 ", "nome", " Arroz ", "precoVenda", "450.5", "taxaIva", "0.160000"));
-        assertThat(criado.corpo().propertyNames()).containsExactlyInAnyOrder("id", "activo", "sku", "nome", "unidadeMedida", "precoVenda", "taxaIva");
+        assertThat(criado.corpo().propertyNames()).containsExactlyInAnyOrder("id", "activo", "sku", "nome", "unidadeMedida", "precoVenda", "taxaIva",
+            "stockMinimo", "controlaStock");
+        assertThat(criado.texto("stockMinimo")).isEqualTo("0.0000");
+        assertThat(criado.corpo().get("controlaStock").asBoolean()).isTrue();
         assertThat(criado.texto("sku")).isEqualTo("ARZ-1");
         assertThat(criado.texto("nome")).isEqualTo("Arroz");
         assertThat(criado.corpo().get("precoVenda").isString()).isTrue();
@@ -82,11 +86,70 @@ class ProdutosTest extends CenarioDaApi {
             new Object[] {"precoVenda", null}, new Object[] {"precoVenda", "-1"}, new Object[] {"precoVenda", "1.005"}, new Object[] {"precoVenda", "1,5"},
             new Object[] {"precoVenda", "1e3"}, new Object[] {"precoVenda", "1000000000000"},
             new Object[] {"taxaIva", null}, new Object[] {"taxaIva", "16"}, new Object[] {"taxaIva", "1"}, new Object[] {"taxaIva", "-0.16"},
-            new Object[] {"taxaIva", "0.1600000"});
+            new Object[] {"taxaIva", "0.1600000"},
+            new Object[] {"codigoBarras", "x".repeat(51)}, new Object[] {"codigoBarras", "a\u0000"},
+            new Object[] {"stockMinimo", "-1"}, new Object[] {"stockMinimo", "1.00001"}, new Object[] {"stockMinimo", "10000000000"});
         for (var caso : casos) recusaOCampo("POST", "/produtos", com(produto(), (String) caso[0], caso[1]), (String) caso[0]);
         var criado = criar(com(produto(), "sku", "x".repeat(50), "nome", "x".repeat(200), "unidadeMedida", "x".repeat(20)));
         recusaOCampo("PUT", "/produtos/" + criado.texto("id"), com(produto(), "precoVenda", "dez"), "precoVenda");
         recusaOCampo("GET", "/produtos?pagina=-1", null, "pagina");
+    }
+
+    @Test
+    void osDadosDeStockGravamSeAlteramSeEVoltamAoQueSaoPorOmissao() {
+        var categoria = pedir("POST", "/categorias", admin, Map.of("nome", "C" + unico())).texto("id");
+        var barras = "560" + unico();
+        var dados = com(produto(), "categoria", categoria, "codigoBarras", " " + barras + " ", "stockMinimo", "2.1255", "controlaStock", false);
+        var id = criar(dados).texto("id");
+        var lido = pedir("GET", "/produtos/" + id, admin, null);
+        assertThat(lido.texto("categoria")).isEqualTo(categoria);
+        assertThat(lido.texto("codigoBarras")).isEqualTo(barras);
+        assertThat(lido.texto("stockMinimo")).isEqualTo("2.1255");
+        assertThat(lido.corpo().get("controlaStock").asBoolean()).isFalse();
+        assertThat(pedir("GET", "/produtos?pesquisa=" + barras, admin, null).corpo().get("itens").valueStream()).containsExactly(lido.corpo());
+        assertThat(skus(barras.substring(0, 11))).as("o código de barras só serve inteiro").isEmpty();
+
+        var alterado = pedir("PUT", "/produtos/" + id, admin, produto()).corpo();
+        assertThat(alterado.has("categoria") || alterado.has("codigoBarras")).isFalse();
+        assertThat(alterado.get("stockMinimo").asString()).isEqualTo("0.0000");
+        assertThat(alterado.get("controlaStock").asBoolean()).isTrue();
+        assertThat(pedir("POST", "/produtos", admin, com(produto(), "categoria", UUID.randomUUID())).codigo()).isEqualTo(NAO_ENCONTRADO);
+    }
+
+    @Test
+    void oCodigoDeBarrasNaoSeRepeteESemEleHaMuitos() {
+        var barras = "561" + unico();
+        criar(com(produto(), "codigoBarras", barras));
+        assertThat(pedir("POST", "/produtos", admin, com(produto(), "codigoBarras", barras)).codigo()).isEqualTo(CODIGO_BARRAS_EM_USO);
+        var outro = criar(com(produto(), "codigoBarras", " ")).texto("id");
+        criar(produto());
+        assertThat(pedir("PUT", "/produtos/" + outro, admin, com(produto(), "codigoBarras", barras)).codigo()).isEqualTo(CODIGO_BARRAS_EM_USO);
+    }
+
+    @Test
+    void osOutrosModulosRecebemOsDadosDeQuePrecisam() {
+        var dados = com(produto(), "precoVenda", "12.5", "stockMinimo", "3");
+        var id = UUID.fromString(criar(dados).texto("id"));
+        assertThat(produtos.obter(Set.of(id))).containsOnlyKeys(id);
+        var p = produtos.obter(Set.of(id)).get(id);
+        assertThat(p).isEqualTo(new Produtos.Produto(id, (String) dados.get("sku"), "Arroz 5 kg", "un", new BigDecimal("12.50"), new BigDecimal("0.160000"), true, true, "711"));
+        assertThat(produtos.obter(Set.of())).isEmpty();
+        assertThatThrownBy(() -> produtos.obter(Set.of(id, UUID.randomUUID()))).hasMessage("NAO_ENCONTRADO");
+    }
+
+    /** Para o POS: o código certo vem à frente, e o que está desactivado não se vende. */
+    @Test
+    void aPesquisaDoPosPoeOCodigoCertoAFrenteERespeitaOLimite() {
+        var chave = "Z" + unico();
+        var barras = "562" + unico();
+        criar(com(produto(), "sku", chave + "-B", "nome", "A " + chave));
+        criar(com(produto(), "sku", chave, "nome", "Z último pelo nome", "codigoBarras", barras));
+        var inactivo = criar(com(produto(), "sku", chave + "-C", "nome", "B " + chave)).texto("id");
+        assertThat(pedir("DELETE", "/produtos/" + inactivo + "/activacao", admin, null).estado()).isEqualTo(204);
+        assertThat(produtos.pesquisar(chave, 10)).extracting(Produtos.Produto::sku).containsExactly(chave, chave + "-B");
+        assertThat(produtos.pesquisar(chave, 1)).extracting(Produtos.Produto::sku).containsExactly(chave);
+        assertThat(produtos.pesquisar(barras, 10)).extracting(Produtos.Produto::sku).containsExactly(chave);
+        assertThat(produtos.pesquisar(barras.substring(1), 10)).isEmpty();
     }
 
     @Test

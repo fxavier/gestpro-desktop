@@ -1,12 +1,18 @@
 import { act, screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { CIMENTO, comPermissoes, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
 import { adiada, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const EMPRESA: Esquemas['Empresa'] = { nome: 'Construções Índico, Lda', nuit: '400123456' };
+
+const CATEGORIAS: Esquemas['Categoria'][] = [
+  { id: 'k1', nome: 'Construção', activa: true },
+  { id: 'k2', nome: 'Antiga', activa: false },
+  { id: 'k3', nome: 'Geral', activa: true },
+];
 
 const VER = ['core_tenancy:ver', 'clientes:ver', 'produtos:ver'];
 const TUDO = [
@@ -48,6 +54,7 @@ function servidor(permissoes = TUDO) {
     return resposta(204);
   };
   simulador.rotas['GET /produtos'] = () => resposta(200, { itens: produtos, total: 120 });
+  simulador.rotas['GET /categorias'] = () => resposta(200, { itens: CATEGORIAS });
   simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0.05', '0']);
   simulador.rotas['POST /produtos'] = (pedido) => {
     const novo = { stockMinimo: '0.0000', controlaStock: true, ...(pedido.corpo as Esquemas['DadosDoProduto']), id: 'p2', activo: true };
@@ -181,13 +188,79 @@ it('cria produtos com vírgula decimal e mostra a recusa', async () => {
   await escolher(utilizador, 'Taxa de IVA', '0.05');
   await utilizador.click(screen.getByRole('button', { name: 'Criar produto' }));
   expect(await screen.findByRole('rowheader', { name: 'AREIA' })).toBeVisible();
-  expect(enviados(simulador, 'POST')[0]?.corpo).toEqual({ sku: 'AREIA', nome: 'Areia', unidadeMedida: 'm3', precoVenda: '1200.5', taxaIva: '0.05' });
+  expect(enviados(simulador, 'POST')[0]?.corpo).toEqual({ sku: 'AREIA', nome: 'Areia', unidadeMedida: 'm3', precoVenda: '1200.5', taxaIva: '0.05', controlaStock: true });
 
   await utilizador.click(screen.getByRole('button', { name: `Alterar ${CIMENTO.nome}` }));
   expect(screen.getByLabelText('Preço de venda (MT)')).toHaveValue('485,50');
   await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SKU_EM_USO);
   expect(screen.getByLabelText('Código (SKU)')).toHaveAccessibleDescription(MENSAGENS_ERRO.SKU_EM_USO);
+});
+
+const COMPLETO: Esquemas['Produto'] = { ...CIMENTO, categoria: 'k2', codigoBarras: '5601234567890', stockMinimo: '12500.5000', controlaStock: false };
+
+/** O PUT substitui tudo: o que não seguir, apaga-se. */
+it('alterar um produto devolve ao servidor a categoria, o código de barras e o stock que já tinha', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /produtos'] = () => resposta(200, { itens: [COMPLETO], total: 1 });
+  simulador.rotas['PUT /produtos/{id}'] = () => resposta(200, COMPLETO);
+  const utilizador = await abrirEm(simulador, 'Produtos');
+  await utilizador.click(await screen.findByRole('button', { name: `Alterar ${CIMENTO.nome}` }));
+  expect(screen.getByLabelText('Código de barras')).toHaveValue('5601234567890');
+  expect(screen.getByLabelText('Controla stock')).toHaveDisplayValue('Não, é um serviço');
+  expect(await screen.findByRole('option', { name: 'Antiga (desactivada)' })).toBeInTheDocument();
+  expect(screen.getByLabelText('Categoria')).toHaveValue('k2');
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
+  expect(await screen.findByRole('heading', { name: 'Novo produto' })).toBeVisible();
+  expect(enviados(simulador, 'PUT')[0]?.corpo).toEqual({
+    sku: CIMENTO.sku,
+    nome: CIMENTO.nome,
+    unidadeMedida: CIMENTO.unidadeMedida,
+    precoVenda: CIMENTO.precoVenda,
+    taxaIva: CIMENTO.taxaIva,
+    categoria: 'k2',
+    codigoBarras: '5601234567890',
+    stockMinimo: '12500.5',
+    controlaStock: false,
+  });
+});
+
+it.each(['por chegar', 'chegadas com o formulário aberto'])('categorias %s: alterar um produto não lhe tira a sua', async (quando) => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['GET /produtos'] = () => resposta(200, { itens: [COMPLETO], total: 1 });
+  simulador.rotas['GET /categorias'] = () => lenta.promessa;
+  simulador.rotas['PUT /produtos/{id}'] = () => resposta(200, COMPLETO);
+  const utilizador = await abrirEm(simulador, 'Produtos');
+  await utilizador.click(await screen.findByRole('button', { name: `Alterar ${CIMENTO.nome}` }));
+  if (quando !== 'por chegar') {
+    await act(async () => lenta.entregar(resposta(200, { itens: CATEGORIAS })));
+    expect(await screen.findByRole('option', { name: 'Antiga (desactivada)' })).toBeInTheDocument();
+  }
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
+  expect(await screen.findByRole('heading', { name: 'Novo produto' })).toBeVisible();
+  expect(enviados(simulador, 'PUT')[0]?.corpo).toMatchObject({ categoria: 'k2' });
+});
+
+it('muda a categoria e o stock de um produto, e mostra porque não pode deixar de o controlar', async () => {
+  const simulador = servidor();
+  simulador.rotas['PUT /produtos/{id}'] = () => recusa('PRODUTO_COM_STOCK', 409);
+  const utilizador = await abrirEm(simulador, 'Produtos');
+  await utilizador.click(await screen.findByRole('button', { name: `Alterar ${CIMENTO.nome}` }));
+  await screen.findByRole('option', { name: 'Geral' });
+  // Uma categoria desactivada não se escolhe de novo.
+  expect(screen.queryByRole('option', { name: /Antiga/ })).not.toBeInTheDocument();
+  await escolher(utilizador, 'Categoria', 'k3');
+  await escolher(utilizador, 'Controla stock', 'nao');
+  await preencher(utilizador, { 'Código de barras': ' 123 ', 'Stock mínimo': '1.500' });
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
+  expect(await screen.findByLabelText('Stock mínimo')).toHaveAttribute('aria-invalid', 'true');
+  expect(enviados(simulador, 'PUT')).toHaveLength(0);
+
+  await preencher(utilizador, { 'Stock mínimo': '2,5' });
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
+  await vi.waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PRODUTO_COM_STOCK));
+  expect(enviados(simulador, 'PUT')[0]?.corpo).toMatchObject({ categoria: 'k3', codigoBarras: '123', stockMinimo: '2.5', controlaStock: false });
 });
 
 it.each(['Clientes', 'Produtos'])('só com ver, %s não oferece gravar', async (area) => {

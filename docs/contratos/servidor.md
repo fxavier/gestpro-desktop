@@ -12,6 +12,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
 | `TitularDaInstalacao` | licenciamento | núcleo |
 | `EstadoDeModulo` | licenciamento | quem é chamado por outro módulo e não pela API: o Caixa, na `Gaveta` |
+| `nucleo.StockDeProdutos` | inventário | núcleo, antes de um produto deixar de controlar stock |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
 Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
@@ -85,7 +86,7 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
 2. a venda, para anular ou devolver;
 3. a sessão POS e só depois a sessão de caixa;
-4. a linha da contagem, se houver uma, e depois os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
+4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
 5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
 6. os diários: `VD`, `CX`, `BN`.
 

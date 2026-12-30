@@ -1,38 +1,58 @@
 package mz.gestpro.nucleo.cadastros;
 
+import static mz.gestprobd.Tables.CATEGORIA_PRODUTO;
 import static mz.gestprobd.Tables.PRODUTO;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Produtos;
+import mz.gestpro.nucleo.StockDeProdutos;
 import mz.gestpro.nucleo.TaxasDeIva;
+import mz.gestprobd.Keys;
 import mz.gestprobd.tables.records.ProdutoRecord;
+import org.jooq.Condition;
 import org.jooq.DSLContext;
+import org.jooq.OrderField;
+import org.jooq.Records;
 import org.jooq.impl.DSL;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
 class ProdutosNaBase implements Produtos {
-    /** Dinheiro e taxa em texto, como o contrato os pede. */
-    record Produto(UUID id, boolean activo, String sku, String nome, String unidadeMedida, String precoVenda, String taxaIva) {}
+    private static final String CONTA_POR_OMISSAO = "711";
 
-    record Pagina(List<Produto> itens, int total) {}
+    /** O produto da API. Dinheiro, taxa e quantidade em texto, como o contrato os pede. */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Ficha(UUID id, boolean activo, String sku, String nome, String unidadeMedida, String precoVenda, String taxaIva, UUID categoria,
+        String codigoBarras, String stockMinimo, boolean controlaStock) {}
+
+    record Pagina(List<Ficha> itens, int total) {}
 
     private final DSLContext bd;
     private final Clock clock;
     private final TaxasDeIva taxas;
+    private final CategoriasNaBase categorias;
+    private final StockDeProdutos stock;
 
-    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas) {
+    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas, CategoriasNaBase categorias, StockDeProdutos stock) {
         this.bd = bd;
         this.clock = clock;
         this.taxas = taxas;
+        this.categorias = categorias;
+        this.stock = stock;
     }
 
     @Override
@@ -40,23 +60,60 @@ class ProdutosNaBase implements Produtos {
         if (bd.fetchCount(PRODUTO, PRODUTO.ID.in(produtos)) != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
     }
 
-    Produto consultar(UUID id) {
-        return produto(registo(id));
+    @Override
+    public Map<UUID, Produto> obter(Set<UUID> produtos) {
+        var obtidos = publicados(PRODUTO.ID.eq(DSL.any(produtos.toArray(UUID[]::new))), produtos.size(), PRODUTO.ID)
+            .stream().collect(Collectors.toMap(Produto::id, Function.identity()));
+        if (obtidos.size() != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        return obtidos;
     }
 
-    Produto criar(OperacoesDeProdutos.DadosDoProduto d) {
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<UUID, Produto> trancar(Set<UUID> produtos) {
+        bd.select(PRODUTO.ID).from(PRODUTO).where(PRODUTO.ID.eq(DSL.any(produtos.toArray(UUID[]::new)))).orderBy(PRODUTO.ID).forShare().fetch();
+        return obter(produtos);
+    }
+
+    @Override
+    public List<Produto> pesquisar(String texto, int limite) {
+        var certo = DSL.field(PRODUTO.CODIGO_BARRAS.eq(texto).or(PRODUTO.SKU.equalIgnoreCase(texto)));
+        return publicados(PRODUTO.ACTIVO.isTrue().and(filtro(texto)), limite, DSL.coalesce(certo, DSL.inline(false)).desc(), PRODUTO.NOME, PRODUTO.ID);
+    }
+
+    @Override
+    public List<UUID> queControlamStock(String pesquisa, UUID categoria) {
+        if (categoria != null) categorias.exigir(categoria);
+        return bd.select(PRODUTO.ID).from(PRODUTO).where(PRODUTO.CONTROLA_STOCK.isTrue(), filtro(pesquisa), categoria == null ? DSL.noCondition() : PRODUTO.CATEGORIA.eq(categoria))
+            .orderBy(PRODUTO.NOME, PRODUTO.ID).fetch(PRODUTO.ID);
+    }
+
+    @Override
+    public Map<UUID, BigDecimal> stockMinimos() {
+        return bd.select(PRODUTO.ID, PRODUTO.STOCK_MINIMO).from(PRODUTO).where(PRODUTO.ACTIVO.isTrue(), PRODUTO.CONTROLA_STOCK.isTrue(), PRODUTO.STOCK_MINIMO.gt(BigDecimal.ZERO))
+            .orderBy(PRODUTO.NOME, PRODUTO.ID).fetchMap(PRODUTO.ID, PRODUTO.STOCK_MINIMO);
+    }
+
+    Ficha consultar(UUID id) {
+        return ficha(registo(id));
+    }
+
+    Ficha criar(OperacoesDeProdutos.DadosDoProduto d) {
         var p = bd.newRecord(PRODUTO);
         p.setId(UUID.randomUUID());
         p.setCriadoEm(clock.instant());
         preencher(p, d);
-        Campos.semRepetir(CodigoErro.SKU_EM_USO, p::insert);
+        semRepetir(p::insert);
         return consultar(p.getId());
     }
 
-    Produto alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d) {
-        var p = registo(id);
+    Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d) {
+        // Espera por quem o tem em trancar(), e quem vier a seguir espera por aqui e já o lê mudado.
+        var p = bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        var controlava = p.getControlaStock();
         preencher(p, d);
-        Campos.semRepetir(CodigoErro.SKU_EM_USO, p::update);
+        if (controlava && !p.getControlaStock() && stock.emUso(id)) throw new Recusa(CodigoErro.PRODUTO_COM_STOCK);
+        semRepetir(p::update);
         return consultar(id);
     }
 
@@ -65,9 +122,31 @@ class ProdutosNaBase implements Produtos {
     }
 
     Pagina listar(String pesquisa, int pagina) {
-        var filtro = pesquisa == null ? DSL.noCondition() : DSL.or(PRODUTO.NOME.containsIgnoreCase(pesquisa), PRODUTO.SKU.containsIgnoreCase(pesquisa));
-        var itens = bd.selectFrom(PRODUTO).where(filtro).orderBy(PRODUTO.NOME, PRODUTO.ID).limit(50).offset(pagina * 50L).fetch(ProdutosNaBase::produto);
+        var filtro = filtro(pesquisa);
+        var itens = bd.selectFrom(PRODUTO).where(filtro).orderBy(PRODUTO.NOME, PRODUTO.ID).limit(50).offset(pagina * 50L).fetch(ProdutosNaBase::ficha);
         return new Pagina(itens, bd.fetchCount(PRODUTO, filtro));
+    }
+
+    /** O código de barras só serve inteiro: é o que o leitor manda. */
+    private static Condition filtro(String pesquisa) {
+        return pesquisa == null ? DSL.noCondition()
+            : DSL.or(PRODUTO.NOME.containsIgnoreCase(pesquisa), PRODUTO.SKU.containsIgnoreCase(pesquisa), PRODUTO.CODIGO_BARRAS.eq(pesquisa));
+    }
+
+    private List<Produto> publicados(Condition filtro, int limite, OrderField<?>... ordem) {
+        return bd.select(PRODUTO.ID, PRODUTO.SKU, PRODUTO.NOME, PRODUTO.UNIDADE_MEDIDA, PRODUTO.PRECO_VENDA, PRODUTO.TAXA_IVA, PRODUTO.CONTROLA_STOCK,
+                PRODUTO.ACTIVO, DSL.coalesce(CATEGORIA_PRODUTO.CONTA_VENDAS, CONTA_POR_OMISSAO))
+            .from(PRODUTO).leftJoin(CATEGORIA_PRODUTO).on(CATEGORIA_PRODUTO.ID.eq(PRODUTO.CATEGORIA)).where(filtro).orderBy(ordem).limit(limite)
+            .fetch(Records.mapping(Produto::new));
+    }
+
+    /** A base diz qual das duas restrições falhou; depois disso já não se lhe pode perguntar mais nada. */
+    private static void semRepetir(Runnable gravar) {
+        try {
+            gravar.run();
+        } catch (DuplicateKeyException e) {
+            throw new Recusa(e.getMessage().contains(Keys.PRODUTO_CODIGO_BARRAS_KEY.getName()) ? CodigoErro.CODIGO_BARRAS_EM_USO : CodigoErro.SKU_EM_USO);
+        }
     }
 
     private ProdutoRecord registo(UUID id) {
@@ -82,10 +161,15 @@ class ProdutosNaBase implements Produtos {
         var taxa = new BigDecimal(d.taxaIva());
         taxas.exigirVigentes(Set.of(taxa), clock.instant());
         p.setTaxaIva(taxa);
+        if (d.categoria() != null) categorias.exigir(d.categoria());
+        p.setCategoria(d.categoria());
+        p.setCodigoBarras(d.codigoBarras());
+        p.setStockMinimo(d.stockMinimo() == null ? BigDecimal.ZERO : new BigDecimal(d.stockMinimo()));
+        p.setControlaStock(!Boolean.FALSE.equals(d.controlaStock()));
     }
 
-    private static Produto produto(ProdutoRecord p) {
-        return new Produto(p.getId(), p.getActivo(), p.getSku(), p.getNome(), p.getUnidadeMedida(), p.getPrecoVenda().setScale(2).toPlainString(),
-            TaxasDeIvaNaBase.texto(p.getTaxaIva()));
+    private static Ficha ficha(ProdutoRecord p) {
+        return new Ficha(p.getId(), p.getActivo(), p.getSku(), p.getNome(), p.getUnidadeMedida(), p.getPrecoVenda().setScale(2).toPlainString(),
+            TaxasDeIvaNaBase.texto(p.getTaxaIva()), p.getCategoria(), p.getCodigoBarras(), p.getStockMinimo().setScale(4).toPlainString(), p.getControlaStock());
     }
 }
