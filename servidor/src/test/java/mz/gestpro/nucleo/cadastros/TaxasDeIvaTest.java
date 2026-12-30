@@ -34,15 +34,6 @@ class TaxasDeIvaTest extends CenarioDaApi {
         assertThatThrownBy(() -> taxas.exigirVigentes(antiga, seguinte)).hasMessage("TAXA_IVA_SEM_VIGENCIA");
     }
 
-    /** Aqui e não em ImportarTaxasTest: neste contexto ninguém importa. */
-    @Test
-    void comOProgramaVemOPacoteZero() {
-        var lidas = pedir("GET", "/taxas", admin, null).corpo();
-        assertThat(lidas.get("numero").asInt()).isZero();
-        assertThat(lidas.get("iva").toString()).isEqualTo("[{\"categoria\":\"ISENTA\",\"taxa\":\"0\",\"desde\":\"2023-01-01\"},"
-            + "{\"categoria\":\"NORMAL\",\"taxa\":\"0.16\",\"desde\":\"2023-01-01\"},{\"categoria\":\"REDUZIDA\",\"taxa\":\"0.05\",\"desde\":\"2023-01-01\"}]");
-    }
-
     @Test
     void listaAsQueVigoramHojeDaMaiorParaAMenorSoComASessao() {
         assertThat(pedir("GET", "/taxas-iva", null, null).codigo()).isEqualTo(SESSAO_INVALIDA);

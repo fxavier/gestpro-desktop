@@ -128,7 +128,7 @@ class AuditoriaTest extends CenarioDaApi {
         fazer("PUT", "/licenca", Map.of("ficheiro", licenca), 200);
         var campos = bd.fetch("SELECT DISTINCT jsonb_object_keys(coalesce(antes, '{}') || coalesce(depois, '{}')) FROM registo_auditoria").getValues(0, String.class);
         assertThat(campos).isSubsetOf("codigo", "nome", "tipo", "nuit", "email", "telefone", "endereco", "cidade", "dias_pagamento", "limite_credito", "activo", "activa",
-            "sku", "unidade_medida", "preco_venda", "taxa_iva", "categoria", "codigo_barras", "stock_minimo", "controla_stock", "descricao", "conta_vendas", "conta");
+            "sku", "unidade_medida", "preco_venda", "categoria_iva", "categoria", "codigo_barras", "stock_minimo", "controla_stock", "descricao", "conta_vendas", "conta");
         assertThat(bd.fetchValue("SELECT string_agg(r::text, ' ') FROM registo_auditoria r").toString()).doesNotContain(PALAVRA_PASSE, admin, licenca, "argon2");
     }
 
