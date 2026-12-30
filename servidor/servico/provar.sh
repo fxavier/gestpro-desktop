@@ -48,8 +48,12 @@ case "$RUNNER_OS" in
     ;;
   Windows)
     base="$(cygpath -u "$(pwsh -NoProfile -Command '$env:ProgramData' | tr -d '\r')")/GestPro"
-    servico() { pwsh -NoProfile -File servico/windows/gestpro-servico.ps1 "$@" | tr -d '\r'; }
-    instalar() { servico instalar -Jar "$(cygpath -w "$jar")" -Java "$(cygpath -w "$JAVA_HOME/bin/java.exe")" -Config "$(cygpath -w "${1:-$tmp/servidor.properties}")"; }
+    # Só administradores alteram Program Files, ao contrário da pasta do JDK no runner.
+    jdk='C:\Program Files\gestpro-jdk'
+    cp -RL "$JAVA_HOME" "$(cygpath -u "$jdk")"
+    # powershell.exe é o 5.1, o que os clientes têm.
+    servico() { powershell.exe -NoProfile -ExecutionPolicy Bypass -File servico/windows/gestpro-servico.ps1 "$@" | tr -d '\r'; }
+    instalar() { servico instalar -Jar "$(cygpath -w "$jar")" -Java "$jdk\\bin\\java.exe" -Config "$(cygpath -w "${1:-$tmp/servidor.properties}")"; }
     processo() { pwsh -NoProfile -Command "(Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object CommandLine -like '*GestPro*servidor.jar*' | Select-Object -First 1).ProcessId" | tr -d '\r'; }
     matar() { pwsh -NoProfile -Command "Stop-Process -Force -Id $(processo)"; }
     # Corre um comando cmd como a outra conta; devolve o código de saída dele.
@@ -112,6 +116,14 @@ if [ "$RUNNER_OS" = Windows ]; then
   MSYS_NO_PATHCONV=1 icacls "$(cygpath -w "$tmp/java.exe")" /setowner "$OUTRA" >/dev/null
   if servico instalar -Jar "$(cygpath -w "$jar")" -Java "$(cygpath -w "$tmp/java.exe")" -Config "$(cygpath -w "$tmp/servidor.properties")"; then
     echo "Aceitou o java de outra conta." >&2; exit 1
+  fi
+  # Nem um que é nosso, numa pasta onde outros podem pôr uma DLL ao lado.
+  aberta='C:\Program Files\gestpro-aberta'
+  mkdir "$(cygpath -u "$aberta")"
+  cp "$JAVA_HOME/bin/java.exe" "$(cygpath -u "$aberta")/java.exe"
+  MSYS_NO_PATHCONV=1 icacls "$aberta" /grant '*S-1-5-32-545:(OI)(CI)M' >/dev/null
+  if servico instalar -Jar "$(cygpath -w "$jar")" -Java "$aberta\\java.exe" -Config "$(cygpath -w "$tmp/servidor.properties")"; then
+    echo "Aceitou um java que outros podem alterar." >&2; exit 1
   fi
 else
   cp "$JAVA_HOME/bin/java" "$tmp/java"

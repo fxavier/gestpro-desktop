@@ -10,3 +10,5 @@ coverage/
 *.log
 cliente/src-tauri/gen/
 servidor/bin/
+instaladores/pacote/
+instaladores/pg/
