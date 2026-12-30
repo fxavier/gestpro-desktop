@@ -58,7 +58,7 @@ class PrimeiroAdministradorTest {
         assertThat(codigo).matches("[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){3}");
         assertThat(acesso.faltaAdministrador()).isTrue();
 
-        var recuperacao = acesso.criarPrimeiroAdministrador(" " + codigo.toLowerCase().replace("-", " "), "dona.ana", "Ana", PALAVRA_PASSE);
+        var recuperacao = acesso.criarPrimeiroAdministrador(" " + codigo.toLowerCase().replace("-", " "), "dona.ana", "Ana", PALAVRA_PASSE).codigoRecuperacao();
 
         assertThat(recuperacao).matches("[2-9A-HJ-NP-Z]{4}(-[2-9A-HJ-NP-Z]{4}){5}");
         assertThat(acesso.faltaAdministrador()).isFalse();

@@ -28,14 +28,16 @@ public class Utilizadores implements UtilizadoresActivos {
     private final Sessoes sessoes;
     private final PalavrasPasse palavrasPasse;
     private final Falhas falhas;
+    private final Pins pins;
     private final RegistoAcesso registo;
 
-    Utilizadores(DSLContext bd, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, Falhas falhas, RegistoAcesso registo) {
+    Utilizadores(DSLContext bd, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, Falhas falhas, Pins pins, RegistoAcesso registo) {
         this.bd = bd;
         this.contas = contas;
         this.sessoes = sessoes;
         this.palavrasPasse = palavrasPasse;
         this.falhas = falhas;
+        this.pins = pins;
         this.registo = registo;
     }
 
@@ -76,6 +78,13 @@ public class Utilizadores implements UtilizadoresActivos {
         if (!mudarActivo(id, false)) return;
         sessoes.terminarTodas(id);
         registo.acrescentar(Accao.UTILIZADOR_DESACTIVADO, id, autor);
+    }
+
+    /** O PIN bloqueado ou esquecido. Quem o define é sempre o próprio. */
+    public void apagarPin(UUID autor, UUID id) {
+        contas.trancar();
+        exigirDominio(autor, ler(id));
+        if (pins.apagar(id)) registo.acrescentar(Accao.PIN_APAGADO, id, autor);
     }
 
     /** Falso se já estava assim: repetir não faz nada. */

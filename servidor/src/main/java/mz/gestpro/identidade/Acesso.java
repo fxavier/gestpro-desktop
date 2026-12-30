@@ -4,10 +4,16 @@ import static mz.gestprobd.Tables.CODIGO_RECUPERACAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
 
 import java.time.Clock;
+import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.contratos.UtilizadorAutenticado.Aprovador;
+import mz.gestpro.contratos.UtilizadorAutenticado.Origem;
 import mz.gestpro.identidade.RegistoAcesso.Accao;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Service;
@@ -29,11 +35,13 @@ public class Acesso {
     private final PalavrasPasse palavrasPasse;
     private final CodigoDeArranque codigoDeArranque;
     private final Falhas falhas;
+    private final Postos postos;
+    private final Pins pins;
     private final RegistoAcesso registo;
     private final TransactionTemplate propria;
 
     Acesso(DSLContext bd, Clock relogio, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, CodigoDeArranque codigoDeArranque,
-            Falhas falhas, RegistoAcesso registo, PlatformTransactionManager transaccoes) {
+            Falhas falhas, Postos postos, Pins pins, RegistoAcesso registo, PlatformTransactionManager transaccoes) {
         this.bd = bd;
         this.relogio = relogio;
         this.contas = contas;
@@ -41,6 +49,8 @@ public class Acesso {
         this.palavrasPasse = palavrasPasse;
         this.codigoDeArranque = codigoDeArranque;
         this.falhas = falhas;
+        this.postos = postos;
+        this.pins = pins;
         this.registo = registo;
         this.propria = new TransactionTemplate(transaccoes);
         this.propria.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -50,8 +60,8 @@ public class Acesso {
         return !contas.existeAlguma();
     }
 
-    /** @return o Código de recuperação, que não volta a ser mostrado */
-    public String criarPrimeiroAdministrador(String codigoArranque, String nomeUtilizador, String nome, String palavraPasse) {
+    /** Emparelha também a janela que o pede: sem Posto ninguém entra, e ainda não há quem autorize um. */
+    public AcessoDado criarPrimeiroAdministrador(String codigoArranque, String nomeUtilizador, String nome, String palavraPasse) {
         // Por esta ordem: quem cria o administrador só apaga o ficheiro depois de o gravar.
         var certo = codigoDeArranque.confere(codigoArranque);
         if (!faltaAdministrador()) throw new Recusa(CodigoErro.ARRANQUE_JA_FEITO);
@@ -62,7 +72,7 @@ public class Acesso {
         var resumo = palavrasPasse.cifrar(palavraPasse);
         var recuperacao = Codigo.gerar(6);
         var resumoRecuperacao = palavrasPasse.cifrar(Codigo.normalizar(recuperacao));
-        propria.executeWithoutResult(t -> {
+        var segredo = propria.execute(t -> {
             contas.trancar();
             if (!faltaAdministrador()) throw new Recusa(CodigoErro.ARRANQUE_JA_FEITO);
             var id = contas.inserir(nomeUtilizador, nome, resumo, Set.of(Contas.ADMIN));
@@ -71,17 +81,20 @@ public class Acesso {
                 .set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant())
                 .execute();
             registo.acrescentar(Accao.ADMINISTRADOR_CRIADO, id, null);
+            return postos.emparelharSemCodigo().segredo();
         });
         codigoDeArranque.apagar();
-        return recuperacao;
+        return new AcessoDado(recuperacao, Optional.of(segredo));
     }
 
-    public SessaoAberta entrar(String nomeUtilizador, String palavraPasse) {
+    /** Termina a sessão que houvesse no Posto e desbloqueia o PIN de quem entra. */
+    public SessaoAberta entrar(UUID posto, String nomeUtilizador, String palavraPasse) {
         var conta = tentar(Contas.normalizarNome(nomeUtilizador), palavraPasse);
         var sessao = propria.execute(t -> {
             if (confirmar(conta)) {
                 registo.acrescentar(Accao.ENTRADA, conta.id(), conta.id());
-                return sessoes.abrir(conta.id());
+                pins.desbloquear(conta.id());
+                return sessoes.abrir(conta.id(), posto, Origem.PALAVRA_PASSE);
             }
             registarFalha(Accao.ENTRADA_FALHADA, conta, null);
             return null;
@@ -91,8 +104,8 @@ public class Acesso {
     }
 
     /** Termina as outras sessões e mantém esta. Uma palavra-passe actual errada conta para o bloqueio. */
-    public void mudarPalavraPasse(String testemunho, String actual, String nova) {
-        var quem = sessoes.porTestemunho(testemunho).orElseThrow(() -> new Recusa(CodigoErro.SESSAO_INVALIDA));
+    public void mudarPalavraPasse(UUID posto, String testemunho, String actual, String nova) {
+        var quem = sessoes.porTestemunho(testemunho, posto).orElseThrow(() -> new Recusa(CodigoErro.SESSAO_INVALIDA));
         var id = quem.id();
         PalavrasPasse.exigirValida(nova);
         var conta = tentar(quem.nomeUtilizador(), actual);
@@ -110,20 +123,86 @@ public class Acesso {
         if (!mudada) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
     }
 
+    /** Quem pode entrar por PIN. */
+    @Transactional(readOnly = true)
+    public List<Operador> operadores() {
+        return pins.operadores();
+    }
+
+    /** O próprio, com a palavra-passe actual. Um PIN fraco não gasta tentativas. */
+    public void definirPin(UtilizadorAutenticado quem, String palavraPasse, String pin) {
+        Pins.exigirForte(pin);
+        var conta = tentar(quem.nomeUtilizador(), palavraPasse);
+        var resumo = conta.certa() ? palavrasPasse.cifrarPin(pin) : null;
+        var definido = propria.execute(t -> {
+            if (resumo == null || !confirmar(conta)) {
+                registarFalha(Accao.MUDANCA_FALHADA, conta, quem.id());
+                return false;
+            }
+            pins.gravar(quem.id(), resumo);
+            registo.acrescentar(Accao.PIN_DEFINIDO, quem.id(), quem.id());
+            return true;
+        });
+        if (!definido) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
+    }
+
+    /** Termina a sessão que houvesse no Posto. A que abre só passa onde a operação o permitir. */
+    public SessaoAberta entrarComPin(UUID posto, UUID utilizador, String pin) {
+        // Antes de contar: são os mesmos que a lista de operadores já mostra, por isso não diz nada de novo.
+        if (!pins.podeOperar(utilizador)) throw new Recusa(CodigoErro.SEM_PERMISSAO);
+        var tentativa = tentarPin(utilizador, pin);
+        var sessao = propria.execute(t -> {
+            if (!confirmarPin(tentativa, null)) return null;
+            registo.acrescentar(Accao.ENTRADA_POR_PIN, utilizador, utilizador);
+            return sessoes.abrir(utilizador, posto, Origem.PIN);
+        });
+        if (sessao == null) throw new Recusa(CodigoErro.PIN_ERRADO);
+        return sessao;
+    }
+
+    /** Um supervisor autoriza, com o seu PIN, o pedido de outra pessoa. Não fica nada que se possa usar outra vez. */
+    public Aprovador aprovar(UUID operador, UUID supervisor, String pin) {
+        if (supervisor.equals(operador)) throw new Recusa(CodigoErro.APROVACAO_NECESSARIA);
+        var tentativa = tentarPin(supervisor, pin);
+        var aprovador = propria.execute(t -> confirmarPin(tentativa, operador) ? new Aprovador(supervisor, contas.permissoes(supervisor)) : null);
+        if (aprovador == null) throw new Recusa(CodigoErro.PIN_ERRADO);
+        return aprovador;
+    }
+
+    /** Como {@link Tentativa}. Sem {@code resumo} se a pessoa não tem PIN. */
+    private record TentativaDePin(UUID utilizador, String resumo, boolean bloqueou, boolean certa) {}
+
+    private TentativaDePin tentarPin(UUID utilizador, String pin) {
+        return palavrasPasse.comLugar(() -> {
+            var contada = propria.execute(t -> pins.contar(utilizador));
+            return new TentativaDePin(utilizador, contada.resumo(), contada.bloqueou(), palavrasPasse.igual(pin, contada.resumo()));
+        });
+    }
+
+    private boolean confirmarPin(TentativaDePin tentativa, UUID autor) {
+        if (tentativa.certa() && pins.confirmar(tentativa.utilizador(), tentativa.resumo())) return true;
+        // Sem PIN não há contagem que trave quem insiste, e o trilho não se pode apagar.
+        if (tentativa.resumo() != null) registo.acrescentar(Accao.PIN_FALHADO, tentativa.utilizador(), autor);
+        if (tentativa.bloqueou()) registo.acrescentar(Accao.PIN_BLOQUEADO, tentativa.utilizador(), autor);
+        return false;
+    }
+
     /**
      * Só repõe o acesso de um administrador activo: reactivar outro contornaria o limite da Licença. Sem
      * bloqueio por tentativas, porque o código tem 120 bits e bloqueá-lo deixaria qualquer um trancar a
-     * última saída do cliente.
+     * última saída do cliente. Emparelha também a janela que o pede, se ela ainda não o estiver: é a saída de quem
+     * perdeu o único Posto.
      *
-     * @return o Código de recuperação novo, que não volta a ser mostrado
+     * @param segredo o do Posto que faz o pedido, se o tiver
      */
-    public String recuperarAdministrador(String codigoRecuperacao, String nomeUtilizador, String palavraPasse) {
+    public AcessoDado recuperarAdministrador(String segredo, String codigoRecuperacao, String nomeUtilizador, String palavraPasse) {
         PalavrasPasse.exigirValida(palavraPasse);
         var guardado = resumoDoCodigoDeRecuperacao();
         var certo = palavrasPasse.confere(Codigo.normalizar(codigoRecuperacao), guardado);
         var novo = Codigo.gerar(6);
         var resumoNovo = certo ? palavrasPasse.cifrar(Codigo.normalizar(novo)) : null;
         var resumo = certo ? palavrasPasse.cifrar(palavraPasse) : null;
+        var novoSegredo = new AtomicReference<String>();
         var motivo = propria.execute(t -> {
             contas.trancar();
             var alvo = contas.porNome(Contas.normalizarNome(nomeUtilizador));
@@ -143,10 +222,12 @@ public class Acesso {
             falhas.apagar(alvo.getNomeUtilizador());
             sessoes.terminarTodas(alvo.getId());
             registo.acrescentar(Accao.ACESSO_RECUPERADO, alvo.getId(), null);
+            // Um Posto que já o é continua a ser o mesmo: emparelhá-lo de novo gastava outro lugar e perdia o seu Terminal POS.
+            if (postos.porSegredo(segredo).isEmpty()) novoSegredo.set(postos.emparelharSemCodigo().segredo());
             return null;
         });
         if (motivo != null) throw new Recusa(motivo);
-        return novo;
+        return new AcessoDado(novo, Optional.ofNullable(novoSegredo.get()));
     }
 
     /** Nulo antes de haver administrador. */

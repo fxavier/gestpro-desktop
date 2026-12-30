@@ -7,6 +7,7 @@ package mz.gestprobd;
 import mz.gestprobd.tables.Armazem;
 import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.Cliente;
+import mz.gestprobd.tables.CodigoEmparelhamento;
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.ContaBancaria;
 import mz.gestprobd.tables.ContaPgc;
@@ -39,6 +40,8 @@ import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.Permissao;
+import mz.gestprobd.tables.Pin;
+import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RecebimentoAnulacao;
@@ -81,6 +84,11 @@ public class Tables {
      * The table <code>cliente</code>.
      */
     public static final Cliente CLIENTE = Cliente.CLIENTE;
+
+    /**
+     * The table <code>codigo_emparelhamento</code>.
+     */
+    public static final CodigoEmparelhamento CODIGO_EMPARELHAMENTO = CodigoEmparelhamento.CODIGO_EMPARELHAMENTO;
 
     /**
      * The table <code>codigo_recuperacao</code>.
@@ -241,6 +249,16 @@ public class Tables {
      * The table <code>permissao</code>.
      */
     public static final Permissao PERMISSAO = Permissao.PERMISSAO;
+
+    /**
+     * The table <code>pin</code>.
+     */
+    public static final Pin PIN = Pin.PIN;
+
+    /**
+     * The table <code>posto</code>.
+     */
+    public static final Posto POSTO = Posto.POSTO;
 
     /**
      * The table <code>produto</code>.

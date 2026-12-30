@@ -34,14 +34,14 @@ class SessoesTest {
     }
 
     private SessaoAberta entrar() {
-        return acesso.entrar("administrador", PALAVRA_PASSE);
+        return acesso.entrar(instalacao.novoPosto(), "administrador", PALAVRA_PASSE);
     }
 
     @Test
     void entrarAbreUmaSessaoQueDizQuemE() throws Exception {
-        var sessao = acesso.entrar(" Administrador ", PALAVRA_PASSE);
+        var sessao = acesso.entrar(instalacao.novoPosto(), " Administrador ", PALAVRA_PASSE);
 
-        var quem = autenticacao.porTestemunho(sessao.testemunho()).orElseThrow();
+        var quem = autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto()).orElseThrow();
         assertThat(quem).isEqualTo(sessao.utilizador());
         assertThat(quem.nomeUtilizador()).isEqualTo("administrador");
         assertThat(quem.nome()).isEqualTo("Administrador");
@@ -58,20 +58,21 @@ class SessoesTest {
 
     @Test
     void credenciaisErradasNaoAbremSessao() {
-        recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar("administrador", "outra palavra-passe"));
+        recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(instalacao.novoPosto(), "administrador", "outra palavra-passe"));
         assertThat(accoes(bd)).endsWith("ENTRADA_FALHADA");
         for (var nome : new String[] {"ninguem", "", null, "nome inválido", "zero\0"})
-            recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(nome, PALAVRA_PASSE));
+            recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(instalacao.novoPosto(), nome, PALAVRA_PASSE));
         for (var vazia : new String[] {"", null})
-            recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar("administrador", vazia));
+            recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(instalacao.novoPosto(), "administrador", vazia));
         assertThat(accoes(bd)).endsWith("ENTRADA_FALHADA", "ENTRADA_FALHADA");
         entrar();
     }
 
     @Test
     void umTestemunhoDesconhecidoNaoEDeNinguem() {
+        var posto = instalacao.novoPosto();
         for (var testemunho : new String[] {null, "", "inventado"})
-            assertThat(autenticacao.porTestemunho(testemunho)).isEmpty();
+            assertThat(autenticacao.porTestemunho(testemunho, posto)).isEmpty();
     }
 
     @Test
@@ -80,8 +81,8 @@ class SessoesTest {
         var outra = entrar();
         acesso.sair(uma.testemunho());
         assertThat(accoes(bd)).endsWith("SAIDA");
-        assertThat(autenticacao.porTestemunho(uma.testemunho())).isEmpty();
-        assertThat(autenticacao.porTestemunho(outra.testemunho())).isPresent();
+        assertThat(autenticacao.porTestemunho(uma.testemunho(), uma.utilizador().posto())).isEmpty();
+        assertThat(autenticacao.porTestemunho(outra.testemunho(), outra.utilizador().posto())).isPresent();
 
         var antes = accoes(bd).size();
         acesso.sair(uma.testemunho());
@@ -93,22 +94,22 @@ class SessoesTest {
         var sessao = entrar();
         for (var i = 0; i < 2; i++) {
             relogio.avancar(Duration.ofHours(5));
-            assertThat(autenticacao.porTestemunho(sessao.testemunho())).isPresent();
+            assertThat(autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto())).isPresent();
         }
         relogio.avancar(Duration.ofHours(2).minusSeconds(1));
-        assertThat(autenticacao.porTestemunho(sessao.testemunho())).isPresent();
+        assertThat(autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto())).isPresent();
         relogio.avancar(Duration.ofSeconds(1));
-        assertThat(autenticacao.porTestemunho(sessao.testemunho())).isEmpty();
+        assertThat(autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto())).isEmpty();
     }
 
     @Test
     void aSessaoExpiraAoFimDeOitoHorasSemUso() {
         var sessao = entrar();
         relogio.avancar(Duration.ofHours(8).minusSeconds(1));
-        assertThat(autenticacao.porTestemunho(sessao.testemunho())).isPresent();
+        assertThat(autenticacao.porTestemunho(sessao.testemunho(), sessao.utilizador().posto())).isPresent();
 
         var esquecida = entrar();
         relogio.avancar(Duration.ofHours(8));
-        assertThat(autenticacao.porTestemunho(esquecida.testemunho())).isEmpty();
+        assertThat(autenticacao.porTestemunho(esquecida.testemunho(), esquecida.utilizador().posto())).isEmpty();
     }
 }

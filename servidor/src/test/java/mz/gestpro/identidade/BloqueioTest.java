@@ -38,11 +38,14 @@ class BloqueioTest {
     @Autowired DSLContext bd;
     @Autowired @Lazy Instalacao instalacao;
     UUID admin;
+    /** Sempre o mesmo: emparelhar um a cada tentativa estragava a comparação dos tempos. */
+    UUID posto;
 
     @BeforeEach
     void prepararInstalacao() {
         assertThat(instalacao.toString()).isNotNull();
-        admin = acesso.entrar("administrador", PALAVRA_PASSE).utilizador().id();
+        posto = instalacao.novoPosto();
+        admin = acesso.entrar(posto, "administrador", PALAVRA_PASSE).utilizador().id();
     }
 
     private void criar(String nome) {
@@ -54,7 +57,7 @@ class BloqueioTest {
     }
 
     private void falhar(String nome, int vezes) {
-        for (var i = 0; i < vezes; i++) recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(nome, "palavra-passe errada"));
+        for (var i = 0; i < vezes; i++) recusa(CREDENCIAIS_INVALIDAS, () -> acesso.entrar(posto, nome, "palavra-passe errada"));
     }
 
     @Test
@@ -65,30 +68,30 @@ class BloqueioTest {
         falhar("rui", 1);
         assertThat(bloqueado("rui")).isTrue();
         assertThat(accoes(bd)).endsWith("ENTRADA_FALHADA", "CONTA_BLOQUEADA");
-        recusa(CONTA_BLOQUEADA, () -> acesso.entrar("rui", PALAVRA_PASSE));
+        recusa(CONTA_BLOQUEADA, () -> acesso.entrar(posto, "rui", PALAVRA_PASSE));
 
         relogio.avancar(Duration.ofMinutes(15).minusSeconds(1));
-        recusa(CONTA_BLOQUEADA, () -> acesso.entrar("rui", PALAVRA_PASSE));
+        recusa(CONTA_BLOQUEADA, () -> acesso.entrar(posto, "rui", PALAVRA_PASSE));
         relogio.avancar(Duration.ofSeconds(1));
         assertThat(bloqueado("rui")).isFalse();
         // Recomeça do zero: uma falha não volta a bloquear logo.
         falhar("rui", 1);
-        acesso.entrar("rui", PALAVRA_PASSE);
+        acesso.entrar(posto, "rui", PALAVRA_PASSE);
     }
 
     @Test
     void entrarApagaAsFalhasAnteriores() {
         criar("sara");
         falhar("sara", LIMITE - 1);
-        acesso.entrar("sara", PALAVRA_PASSE);
+        acesso.entrar(posto, "sara", PALAVRA_PASSE);
         falhar("sara", LIMITE - 1);
-        acesso.entrar("sara", PALAVRA_PASSE);
+        acesso.entrar(posto, "sara", PALAVRA_PASSE);
     }
 
     @Test
     void tentativasSimultaneasNaoPassamOLimite() throws Exception {
         criar("tiago");
-        var resultados = aoMesmoTempo(30, () -> acesso.entrar("tiago", "palavra-passe errada"));
+        var resultados = aoMesmoTempo(30, () -> acesso.entrar(posto, "tiago", "palavra-passe errada"));
         assertThat(Collections.frequency(resultados, "CREDENCIAIS_INVALIDAS")).isEqualTo(LIMITE);
         assertThat(Collections.frequency(resultados, "CONTA_BLOQUEADA")).isEqualTo(30 - LIMITE);
         assertThat(accoes(bd).stream().filter("CONTA_BLOQUEADA"::equals)).isNotEmpty();
@@ -101,8 +104,8 @@ class BloqueioTest {
         for (var nome : List.of("ulisses", "miragem", "Nome Inválido")) {
             falhar(nome, LIMITE - 1);
             var reiniciado = contexto.getAutowireCapableBeanFactory().createBean(Acesso.class);
-            recusa(CREDENCIAIS_INVALIDAS, () -> reiniciado.entrar(nome, "palavra-passe errada"));
-            recusa(CONTA_BLOQUEADA, () -> reiniciado.entrar(nome, "palavra-passe errada"));
+            recusa(CREDENCIAIS_INVALIDAS, () -> reiniciado.entrar(posto, nome, "palavra-passe errada"));
+            recusa(CONTA_BLOQUEADA, () -> reiniciado.entrar(posto, nome, "palavra-passe errada"));
         }
     }
 
@@ -117,7 +120,7 @@ class BloqueioTest {
             falhar(nome, LIMITE - 1);
             relogio.avancar(Duration.ofMinutes(15).minusSeconds(1));
             falhar(nome, 1);
-            recusa(CONTA_BLOQUEADA, () -> acesso.entrar(nome, PALAVRA_PASSE));
+            recusa(CONTA_BLOQUEADA, () -> acesso.entrar(posto, nome, PALAVRA_PASSE));
         }
     }
 
@@ -147,23 +150,23 @@ class BloqueioTest {
                     }
                 }));
                 assertThat(ocupados.await(10, TimeUnit.SECONDS)).isTrue();
-                assertThat(aoMesmoTempo(LIMITE, () -> acesso.entrar("zulmira", PALAVRA_PASSE))).containsOnly("ERRO_INTERNO");
+                assertThat(aoMesmoTempo(LIMITE, () -> acesso.entrar(posto, "zulmira", PALAVRA_PASSE))).containsOnly("ERRO_INTERNO");
             } finally {
                 fim.countDown();
             }
         }
         falhar("zulmira", LIMITE - 1);
-        acesso.entrar("zulmira", PALAVRA_PASSE);
+        acesso.entrar(posto, "zulmira", PALAVRA_PASSE);
     }
 
     /** Se só as contas verdadeiras bloqueassem, bastava insistir num nome para saber se existe. */
     @Test
     void umNomeQueNaoExisteBloqueiaDaMesmaManeira() throws Exception {
         falhar("fantasma", LIMITE);
-        recusa(CONTA_BLOQUEADA, () -> acesso.entrar("fantasma", PALAVRA_PASSE));
+        recusa(CONTA_BLOQUEADA, () -> acesso.entrar(posto, "fantasma", PALAVRA_PASSE));
         relogio.avancar(Duration.ofMinutes(15));
         falhar("fantasma", 1);
-        assertThat(aoMesmoTempo(30, () -> acesso.entrar("espectro", PALAVRA_PASSE)).stream().filter("CREDENCIAIS_INVALIDAS"::equals)).hasSize(LIMITE);
+        assertThat(aoMesmoTempo(30, () -> acesso.entrar(posto, "espectro", PALAVRA_PASSE)).stream().filter("CREDENCIAIS_INVALIDAS"::equals)).hasSize(LIMITE);
     }
 
     @Test

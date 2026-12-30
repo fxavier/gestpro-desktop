@@ -1571,7 +1571,6 @@ paths:
       operationId: listarPostos
       x-classe: CONSULTA
       x-permissao: core_tenancy:ver
-      x-por-construir: postos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Postos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1583,7 +1582,6 @@ paths:
       security: []
       x-sem-posto: true
       x-classe: MANUTENCAO
-      x-por-construir: postos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeEmparelhamento' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Posto' } } } }
@@ -1595,7 +1593,6 @@ paths:
         Vale 10 minutos e uma só vez. Anula o código anterior de quem o pede.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
-      x-por-construir: postos
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Convite' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1607,7 +1604,6 @@ paths:
         Termina a sessão desse Posto. Não se reactiva: emparelha-se de novo. Recusa o Posto de quem pede com POSTO_EM_USO.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
-      x-por-construir: postos
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1632,7 +1628,6 @@ paths:
         Quem pode entrar por PIN neste Posto: conta activa, PIN definido e permissão pos:operar. Exige o Posto, não a sessão.
       security: []
       x-classe: CONSULTA
-      x-por-construir: postos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Operadores' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1644,7 +1639,6 @@ paths:
       security: []
       x-classe: MANUTENCAO
       x-transaccao: propria
-      x-por-construir: postos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/EntradaPorPin' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoAberta' } } } }
@@ -1655,7 +1649,6 @@ paths:
         O próprio, com a palavra-passe actual. Recusa repetidos e sequências com PIN_FRACO.
       x-classe: MANUTENCAO
       x-transaccao: propria
-      x-por-construir: postos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DefinicaoDePin' } } } }
       responses:
         '204': { description: Feito }
@@ -1668,7 +1661,6 @@ paths:
         Mesma regra de desactivarUtilizador sobre quem pode gerir quem.
       x-classe: MANUTENCAO
       x-permissao: admin:gerir_utilizadores
-      x-por-construir: postos
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }

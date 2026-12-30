@@ -23,11 +23,15 @@ import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.contratos.UtilizadoresActivos;
 import mz.gestpro.identidade.Acesso;
+import mz.gestpro.identidade.AcessoDado;
+import mz.gestpro.identidade.Operador;
+import mz.gestpro.identidade.SessaoAberta;
 import mz.gestpro.identidade.Utilizador;
 import mz.gestpro.identidade.Utilizadores;
 import mz.gestpro.licenciamento.ModulosDaInstalacao;
 import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,6 +39,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,6 +48,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1")
 class OperacoesDeIdentidade {
     private static final String NOME_UTILIZADOR = "^[a-z0-9._-]{3,64}$";
+    private static final String PIN = "[0-9]{4,6}";
+    private static final String PIN_INVALIDO = "Tem de ter 4 a 6 algarismos.";
     private static final String FALTA = "É obrigatório.";
     private static final String NOME_INVALIDO = "Use 3 a 64 letras minúsculas sem acento, algarismos, ponto, hífen ou traço baixo.";
     private static final String TAMANHO_DA_PALAVRA_PASSE = "Tem de ter entre 10 e 128 caracteres.";
@@ -69,6 +76,12 @@ class OperacoesDeIdentidade {
     record MudancaDePalavraPasse(@NotNull(message = FALTA) String actual,
         @NotNull(message = FALTA) @Size(min = 10, max = 128, message = TAMANHO_DA_PALAVRA_PASSE) String nova) {}
 
+    record EntradaPorPin(@NotNull(message = FALTA) UUID utilizador, @NotNull(message = FALTA) @Pattern(regexp = PIN, message = PIN_INVALIDO) String pin) {}
+
+    record DefinicaoDePin(@NotNull(message = FALTA) String palavraPasse, @NotNull(message = FALTA) @Pattern(regexp = PIN, message = PIN_INVALIDO) String pin) {}
+
+    record Operadores(List<Operador> itens) {}
+
     record NovoUtilizador(@NotNull(message = FALTA) @Pattern(regexp = NOME_UTILIZADOR, message = NOME_INVALIDO) String nomeUtilizador,
         @NotBlank(message = FALTA) @Size(max = 120, message = "No máximo 120 caracteres.") String nome,
         @NotNull(message = FALTA) @Size(min = 10, max = 128, message = TAMANHO_DA_PALAVRA_PASSE) String palavraPasse,
@@ -92,41 +105,66 @@ class OperacoesDeIdentidade {
     }
 
     @GetMapping("/arranque")
-    @Operacao(classe = CONSULTA, modulo = NUCLEO, publica = true)
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, publica = true, semPosto = true)
     Arranque consultarArranque() {
         return new Arranque(acesso.faltaAdministrador());
     }
 
     @PostMapping("/arranque/administrador")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
-    CodigoRecuperacao criarPrimeiroAdministrador(@Valid @RequestBody NovoAdministrador p) {
-        return new CodigoRecuperacao(acesso.criarPrimeiroAdministrador(p.codigoArranque(), p.nomeUtilizador(), p.nome(), p.palavraPasse()));
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, semPosto = true, transaccaoPropria = true)
+    ResponseEntity<CodigoRecuperacao> criarPrimeiroAdministrador(@Valid @RequestBody NovoAdministrador p) {
+        return entregar(HttpStatus.CREATED, acesso.criarPrimeiroAdministrador(p.codigoArranque(), p.nomeUtilizador(), p.nome(), p.palavraPasse()));
     }
 
     @PostMapping("/recuperacao")
-    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
-    CodigoRecuperacao recuperarAdministrador(@Valid @RequestBody Recuperacao p) {
-        return new CodigoRecuperacao(acesso.recuperarAdministrador(p.codigoRecuperacao(), p.nomeUtilizador(), p.palavraPasse()));
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, semPosto = true, transaccaoPropria = true)
+    ResponseEntity<CodigoRecuperacao> recuperarAdministrador(@RequestHeader(name = PontoUnico.SEGREDO_DO_POSTO, required = false) String segredo,
+            @Valid @RequestBody Recuperacao p) {
+        return entregar(HttpStatus.OK, acesso.recuperarAdministrador(segredo, p.codigoRecuperacao(), p.nomeUtilizador(), p.palavraPasse()));
+    }
+
+    private static ResponseEntity<CodigoRecuperacao> entregar(HttpStatus estado, AcessoDado dado) {
+        var resposta = ResponseEntity.status(estado);
+        dado.segredoDoPosto().ifPresent(s -> resposta.header(OperacoesDePostos.SEGREDO_NOVO, s));
+        return resposta.body(new CodigoRecuperacao(dado.codigoRecuperacao()));
     }
 
     @PostMapping("/sessao")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
-    Sessao entrar(@Valid @RequestBody Credenciais p) {
-        var aberta = acesso.entrar(p.nomeUtilizador(), p.palavraPasse());
-        return new Sessao(aberta.testemunho(), aberta.expiraEm(), autenticado(aberta.utilizador()));
+    Sessao entrar(@RequestAttribute(PontoUnico.POSTO) UUID posto, @Valid @RequestBody Credenciais p) {
+        return sessao(acesso.entrar(posto, p.nomeUtilizador(), p.palavraPasse()));
+    }
+
+    @GetMapping("/sessao/operadores")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, publica = true)
+    Operadores listarOperadores() {
+        return new Operadores(acesso.operadores());
+    }
+
+    @PostMapping("/sessao/pin")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, publica = true, transaccaoPropria = true)
+    Sessao entrarComPin(@RequestAttribute(PontoUnico.POSTO) UUID posto, @Valid @RequestBody EntradaPorPin p) {
+        return sessao(acesso.entrarComPin(posto, p.utilizador(), p.pin()));
+    }
+
+    @PutMapping("/sessao/pin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, transaccaoPropria = true)
+    void definirPin(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado utilizador, @Valid @RequestBody DefinicaoDePin p) {
+        acesso.definirPin(utilizador, p.palavraPasse(), p.pin());
     }
 
     @GetMapping("/sessao")
-    @Operacao(classe = CONSULTA, modulo = NUCLEO)
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, porPin = true)
     Autenticado consultarSessao(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado utilizador) {
         return autenticado(utilizador);
     }
 
     @DeleteMapping("/sessao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = MANUTENCAO, modulo = NUCLEO)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, porPin = true)
     void sair(@RequestAttribute(PontoUnico.TESTEMUNHO) String testemunho) {
         acesso.sair(testemunho);
     }
@@ -134,8 +172,9 @@ class OperacoesDeIdentidade {
     @PutMapping("/sessao/palavra-passe")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, transaccaoPropria = true)
-    void mudarPalavraPasse(@RequestAttribute(PontoUnico.TESTEMUNHO) String testemunho, @Valid @RequestBody MudancaDePalavraPasse p) {
-        acesso.mudarPalavraPasse(testemunho, p.actual(), p.nova());
+    void mudarPalavraPasse(@RequestAttribute(PontoUnico.POSTO) UUID posto, @RequestAttribute(PontoUnico.TESTEMUNHO) String testemunho,
+            @Valid @RequestBody MudancaDePalavraPasse p) {
+        acesso.mudarPalavraPasse(posto, testemunho, p.actual(), p.nova());
     }
 
     @GetMapping("/utilizadores")
@@ -168,6 +207,13 @@ class OperacoesDeIdentidade {
         utilizadores.desactivar(autor.id(), id);
     }
 
+    @DeleteMapping("/utilizadores/{id}/pin")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "admin:gerir_utilizadores")
+    void apagarPin(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        utilizadores.apagarPin(autor.id(), id);
+    }
+
     /**
      * Compara depois de fazer: a recusa desfaz a transacção, e activar quem já estava activo não acrescenta ninguém,
      * por isso passa mesmo numa Instalação Excedida. A tranca impede dois pedidos simultâneos de passarem ambos.
@@ -180,6 +226,10 @@ class OperacoesDeIdentidade {
         var limite = direito.actual().utilizadores();
         if (depois > antes && limite.isPresent() && depois > limite.getAsInt()) throw new Recusa(CodigoErro.LIMITE_DE_UTILIZADORES);
         return resultado;
+    }
+
+    private Sessao sessao(SessaoAberta aberta) {
+        return new Sessao(aberta.testemunho(), aberta.expiraEm(), autenticado(aberta.utilizador()));
     }
 
     private Autenticado autenticado(UtilizadorAutenticado u) {
