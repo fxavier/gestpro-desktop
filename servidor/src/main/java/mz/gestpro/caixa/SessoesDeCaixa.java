@@ -11,6 +11,7 @@ import static org.jooq.impl.DSL.sum;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -99,27 +100,27 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         return bd.fetchExists(TERMINAL_POS);
     }
 
-    Sessao abrir(UUID id, UUID terminal, BigDecimal fundo, UUID autor) {
+    Sessao abrir(UUID id, UUID terminal, BigDecimal fundo, UtilizadorAutenticado autor) {
         esperarPeloMesmoPedido("caixa:" + id);
         var existente = procurar(SESSAO_CAIXA.ID.eq(id), 0);
         if (!existente.isEmpty()) {
             var s = existente.getFirst().dados();
-            if (!s.getTerminal().equals(terminal) || !s.getResponsavel().equals(autor) || s.getFundoInicial().compareTo(fundo) != 0) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            if (!s.getTerminal().equals(terminal) || !s.getResponsavel().equals(autor.id()) || s.getFundoInicial().compareTo(fundo) != 0) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
             return existente.getFirst();
         }
-        terminais.exigirLivre(terminal);
+        terminais.exigirLivre(terminal, autor.posto());
 
         var agora = clock.instant();
         var s = bd.newRecord(SESSAO_CAIXA);
         s.setId(id);
         s.setNumero(series.numerar(Series.Tipo.SESSAO_CAIXA, agora).texto());
         s.setTerminal(terminal);
-        s.setResponsavel(autor);
+        s.setResponsavel(autor.id());
         s.setEstado(Estado.ABERTA.name());
         s.setFundoInicial(fundo);
         s.setAbertaEm(agora);
         s.insert();
-        acrescentar(UUID.randomUUID(), id, ABERTURA, fundo, "Abertura de caixa — fundo inicial " + fundo.toPlainString() + " MZN", null, null, autor);
+        acrescentar(UUID.randomUUID(), id, ABERTURA, fundo, "Abertura de caixa — fundo inicial " + fundo.toPlainString() + " MZN", null, null, autor.id());
         return consultar(id);
     }
 
@@ -134,7 +135,10 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
                 || !existente.getDescricao().equals(descricao)) throw new Recusa(CodigoErro.MOVIMENTO_JA_REGISTADO);
             return consultar(sessao);
         }
-        exigirResponsavel(consultar(sessao).dados(), autor);
+        var s = consultar(sessao).dados();
+        // Sem trancar o Terminal: se ele mudar de Posto agora mesmo, este movimento foi feito antes.
+        terminais.exigirNoPosto(s.getTerminal(), autor.posto());
+        if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
         if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, valor);
         else exigirAberta(sessao);
         acrescentar(id, sessao, tipo.name(), valor, descricao, null, null, autor.id());
@@ -142,7 +146,8 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     }
 
     Sessao fechar(UUID id, BigDecimal contado, String observacoes, UtilizadorAutenticado autor) {
-        var s = trancarParaTerminar(id, autor);
+        var aprovador = exigirResponsavel(id, autor);
+        var s = trancarParaTerminar(id);
         s.dados().setEstado(Estado.FECHADA.name());
         s.dados().setContado(contado);
         s.dados().setTotalEntradas(s.entradas());
@@ -151,17 +156,17 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         s.dados().setObservacoes(observacoes);
         // Antes de mudar o estado: a base não aceita movimentos num caixa terminado.
         acrescentar(UUID.randomUUID(), id, FECHAMENTO, contado, "Fecho de caixa — fundo final " + contado.toPlainString() + " MZN", null, null, autor.id());
-        terminar(s.dados(), autor.id());
+        terminar(s.dados(), "FECHAR", autor.id(), aprovador);
         return consultar(id);
     }
 
     Sessao cancelar(UUID id, String motivo, UtilizadorAutenticado autor) {
-        var s = trancarParaTerminar(id, autor);
+        var aprovador = exigirResponsavel(id, autor);
+        var s = trancarParaTerminar(id);
         if (bd.fetchExists(MOVIMENTO_CAIXA, MOVIMENTO_CAIXA.SESSAO.eq(id), MOVIMENTO_CAIXA.TIPO.ne(ABERTURA))) throw new Recusa(CodigoErro.CAIXA_COM_MOVIMENTOS);
         s.dados().setEstado(Estado.CANCELADA.name());
         s.dados().setMotivoCancelamento(motivo);
-        terminar(s.dados(), autor.id());
-        auditoria.registar("sessao_caixa", id.toString(), "CANCELAR", Map.of("estado", Estado.ABERTA), Map.of("estado", Estado.CANCELADA, "motivo", motivo), autor.id());
+        terminar(s.dados(), "CANCELAR", autor.id(), aprovador);
         return consultar(id);
     }
 
@@ -192,6 +197,12 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
             .fetchOptional(SessoesDeCaixa::aberta);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public void exigirNoPosto(UUID terminal, UUID posto) {
+        terminais.exigirNoPosto(terminal, posto);
+    }
+
     /** Sem a transacção de quem chama a tranca soltava-se logo, e o caixa podia fechar antes do movimento. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
@@ -218,16 +229,15 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     }
 
     /** O gancho corre antes da tranca, porque uma venda tranca primeiro a sessão POS. Por isso o estado se lê de novo depois. */
-    private Sessao trancarParaTerminar(UUID id, UtilizadorAutenticado autor) {
-        var s = consultar(id).dados();
-        exigirResponsavel(s, autor);
-        exigirEstadoAberto(s);
+    private Sessao trancarParaTerminar(UUID id) {
+        exigirEstadoAberto(consultar(id).dados());
         aoTerminar.orderedStream().forEach(a -> a.antesDeTerminar(id));
         return trancar(id);
     }
 
-    private static void exigirResponsavel(SessaoCaixaRecord s, UtilizadorAutenticado autor) {
-        if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
+    /** No caixa de outro, só com a permissão ou com a aprovação de quem a tem, que se devolve para a Auditoria. */
+    private Optional<UUID> exigirResponsavel(UUID id, UtilizadorAutenticado autor) {
+        return consultar(id).dados().getResponsavel().equals(autor.id()) ? Optional.empty() : autor.exigir(FECHAR_DE_OUTRO);
     }
 
     /** Os totais lêem-se numa instrução à parte: só assim incluem o que gravou quem tinha a tranca antes. */
@@ -236,10 +246,15 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         return consultar(id);
     }
 
-    private void terminar(SessaoCaixaRecord s, UUID autor) {
+    private void terminar(SessaoCaixaRecord s, String operacao, UUID autor, Optional<UUID> aprovador) {
         s.setTerminadaEm(clock.instant());
         s.setTerminadaPor(autor);
         s.update();
+        var depois = new LinkedHashMap<String, String>();
+        depois.put("estado", s.getEstado());
+        if (s.getMotivoCancelamento() != null) depois.put("motivo", s.getMotivoCancelamento());
+        aprovador.ifPresent(a -> depois.put("aprovadaPor", a.toString()));
+        auditoria.registar("sessao_caixa", s.getId().toString(), operacao, Map.of("estado", Estado.ABERTA), depois, autor);
     }
 
     /** Dois pedidos com o mesmo id: o segundo espera aqui e encontra o que o primeiro gravou. */

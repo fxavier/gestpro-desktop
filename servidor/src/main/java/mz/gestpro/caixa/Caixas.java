@@ -8,4 +8,7 @@ import mz.gestpro.nucleo.Gaveta;
 public interface Caixas extends Gaveta {
     /** Sem tranca: só para mostrar ou para saber que sessão pedir a seguir. */
     Optional<Aberta> abertaNoTerminal(UUID terminal);
+
+    /** Recusa com {@code TERMINAL_DE_OUTRO_POSTO} se o Terminal não funciona no Posto de onde vem o pedido. */
+    void exigirNoPosto(UUID terminal, UUID posto);
 }

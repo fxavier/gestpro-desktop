@@ -174,8 +174,8 @@ class SessoesDeCaixaTest extends CenarioDeCaixa {
         var financeiro = entrarComo("FINANCEIRO");
         var gestor = entrarComo("GESTOR");
         var c = aberto(operador, "10");
-        for (var quem : List.of(financeiro, entrarComo("OPERADOR"))) assertThat(fechar(quem, c, "10").codigo()).isEqualTo(SESSAO_CAIXA_DE_OUTRO);
-        assertThat(cancelar(financeiro, c).codigo()).isEqualTo(SESSAO_CAIXA_DE_OUTRO);
+        for (var quem : List.of(financeiro, entrarComo("OPERADOR"))) assertThat(fechar(quem, c, "10").codigo()).isEqualTo(APROVACAO_NECESSARIA);
+        assertThat(cancelar(financeiro, c).codigo()).isEqualTo(APROVACAO_NECESSARIA);
         assertThat(consultar(c).texto("estado")).isEqualTo("ABERTA");
         assertThat(gancho.chamadas).isEmpty();
 

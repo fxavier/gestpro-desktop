@@ -1603,7 +1603,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ENCERRAMENTO
       x-permissao: caixa:configurar
-      x-por-construir: postos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PostoDoTerminal' } } } }
       responses:
         '204': { description: Feito }

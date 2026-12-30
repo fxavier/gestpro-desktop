@@ -87,8 +87,13 @@ class CaixaParidadeTest extends CenarioDeCaixa {
     private void pedir(JsonNode passo, JsonNode esperado) {
         var quem = testemunhos.get(passo.has("utilizador") ? passo.get("utilizador").asString() : "Operador");
         var caixa = passo.has("caixa") ? "/caixa/sessoes/" + ids.get(passo.get("caixa").asString()) : null;
-        var r = switch (passo.get("op").asString()) {
-            case "abrirCaixa" -> pedir("POST", "/caixa/sessoes", quem, abertura(terminais.getOrDefault(passo.get("terminal").asString(), UUID.randomUUID().toString()), numero(passo, "fundo")));
+        var op = passo.get("op").asString();
+        // O gespro não sabe em que computador está o terminal: aqui é sempre no de quem pede.
+        var terminal = op.equals("abrirCaixa") ? terminais.getOrDefault(passo.get("terminal").asString(), UUID.randomUUID().toString()) : null;
+        if (terminal != null) ligar(quem, terminal);
+        else if (passo.has("caixa")) ligarAoCaixa(quem, ids.get(passo.get("caixa").asString()));
+        var r = switch (op) {
+            case "abrirCaixa" -> pedir("POST", "/caixa/sessoes", quem, abertura(terminal, numero(passo, "fundo")));
             case "fecharCaixa" -> pedir("POST", caixa + "/fecho", quem, Map.of("contado", numero(passo, "contado")));
             case "cancelarCaixa" -> pedir("POST", caixa + "/cancelamento", quem, Map.of("motivo", passo.get("motivo").asString()));
             case "sangria" -> pedir("POST", caixa + "/sangrias", quem, com(movimento(numero(passo, "valor")), "motivo", passo.get("motivo").asString()));
@@ -96,12 +101,16 @@ class CaixaParidadeTest extends CenarioDeCaixa {
         };
         var nome = passo.get("nome").asString();
         if (esperado.has("recusa")) {
-            assertThat(r.codigo()).as(nome).isEqualTo(CODIGOS.get(esperado.get("recusa").asString()));
+            var codigo = CODIGOS.get(esperado.get("recusa").asString());
+            // Aqui há quem o possa aprovar.
+            if (codigo == CodigoErro.SESSAO_CAIXA_DE_OUTRO && List.of("fecharCaixa", "cancelarCaixa").contains(op)) codigo = CodigoErro.APROVACAO_NECESSARIA;
+            assertThat(r.codigo()).as(nome).isEqualTo(codigo);
             if (esperado.has("campos")) assertThat(r.corpo().get("campos").propertyNames()).as(nome).containsExactlyElementsOf(esperado.get("campos").valueStream().map(JsonNode::asString).toList());
             return;
         }
         assertThat(r.codigo()).as(nome).isNull();
-        if (passo.get("op").asString().equals("abrirCaixa")) {
+        if (terminal != null) {
+            aberta(r.texto("id"), terminal);
             ids.put(passo.get("id").asString(), r.texto("id"));
             porNumero.put(r.texto("numero"), r.texto("id"));
         }

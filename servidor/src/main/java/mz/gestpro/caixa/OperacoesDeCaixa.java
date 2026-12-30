@@ -89,7 +89,7 @@ class OperacoesDeCaixa {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:abertura", porPin = true)
     Sessao abrirCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody AberturaDeCaixa p) {
-        return sessao(sessoes.abrir(p.id(), p.terminal(), dinheiro(p.fundoInicial()), autor.id()));
+        return sessao(sessoes.abrir(p.id(), p.terminal(), dinheiro(p.fundoInicial()), autor));
     }
 
     @GetMapping("/{id}")
