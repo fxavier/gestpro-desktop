@@ -103,7 +103,8 @@ class FaturasTest extends CenarioDeFaturacao {
         var antes = gravado();
         for (var l : List.of(linha("quantidade", "0"), linha("quantidade", "-1"), linha("quantidade", "1.23456"), linha("quantidade", "1e3"), linha("precoUnitario", "1.234"),
             linha("precoUnitario", "10000000000000"), linha("desconto", "-1"), linha("taxaIva", "16"), linha("descricao", ""), linha("descricao", "x".repeat(501)), linha("descricao", "a\0b"),
-            linha("descricao", null), linha("taxaIva", null)))
+            linha("descricao", null), linha("taxaIva", null),
+            linha("precoUnitario", 485.5), linha("quantidade", 10), linha("descricao", true)))
             assertThat(emitir(fatura("linhas", List.of(l))).codigo()).as("%s", l).isEqualTo(PEDIDO_INVALIDO);
         for (var campo : List.of("id", "cliente", "dataEmissao", "dataVencimento", "linhas"))
             assertThat(emitir(fatura(campo, null)).codigo()).as(campo).isEqualTo(PEDIDO_INVALIDO);

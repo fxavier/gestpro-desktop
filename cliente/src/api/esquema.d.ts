@@ -1321,7 +1321,7 @@ export interface operations {
     listarClientes: {
         parameters: {
             query?: {
-                /** @description Parte do nome ou do código, ou o NUIT */
+                /** @description Parte do nome ou do código, ou o NUIT completo */
                 pesquisa?: string;
                 pagina?: number;
             };

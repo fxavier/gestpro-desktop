@@ -15,8 +15,9 @@ info:
     | EMISSAO | recusada | recusada |
 
     A verificação segue sempre a ordem: sessão, estado do módulo, permissão, transacção.
-    `x-modulo` diz de que módulo é a operação; sem ele, é do Núcleo. `x-por-implementar` marca o que ainda não existe no servidor; no fim da fase não pode sobrar nenhuma.
-    Dinheiro, quantidades e taxas viajam em texto, com ponto decimal: um `number` de JavaScript perde cêntimos.
+    `x-modulo` diz de que módulo é a operação; sem ele, é do Núcleo. O servidor tem estas operações e mais nenhuma.
+    Dinheiro, quantidades e taxas viajam em texto, com ponto decimal: um `number` de JavaScript perde cêntimos. Um número JSON num campo de texto é PEDIDO_INVALIDO, e um texto num campo numérico também.
+    Um e-mail precisa de domínio com ponto. Um NUIT com os nove algarismos iguais é recusado.
     Os instantes têm no máximo milissegundos.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
@@ -280,7 +281,6 @@ paths:
         O nome e o NUIT vêm da Licença e faltam se não houver nenhuma. Os outros faltam até o administrador os preencher.
       x-classe: CONSULTA
       x-permissao: core_tenancy:ver
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Empresa' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -288,7 +288,6 @@ paths:
       operationId: preencherEmpresa
       x-classe: ESCRITA
       x-permissao: core_tenancy:configurar
-      x-por-implementar: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaEmpresa' } } } }
       responses:
         '200': { description: Gravada, content: { application/json: { schema: { $ref: '#/components/schemas/Empresa' } } } }
@@ -300,9 +299,8 @@ paths:
         Por nome, 50 por página, com os inactivos.
       x-classe: CONSULTA
       x-permissao: clientes:ver
-      x-por-implementar: true
       parameters:
-        - { name: pesquisa, in: query, description: 'Parte do nome ou do código, ou o NUIT', schema: { type: string, maxLength: 100 } }
+        - { name: pesquisa, in: query, description: 'Parte do nome ou do código, ou o NUIT completo', schema: { type: string, maxLength: 100 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaClientes' } } } }
@@ -313,7 +311,6 @@ paths:
         Recusado com NUIT_EM_USO se já existir.
       x-classe: ESCRITA
       x-permissao: clientes:criar
-      x-por-implementar: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCliente' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Cliente' } } } }
@@ -324,7 +321,6 @@ paths:
       operationId: consultarCliente
       x-classe: CONSULTA
       x-permissao: clientes:ver
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cliente' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -334,7 +330,6 @@ paths:
         Substitui todos os dados. Os documentos já emitidos não mudam.
       x-classe: ESCRITA
       x-permissao: clientes:editar
-      x-por-implementar: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCliente' } } } }
       responses:
         '200': { description: Alterado, content: { application/json: { schema: { $ref: '#/components/schemas/Cliente' } } } }
@@ -345,7 +340,6 @@ paths:
       operationId: activarCliente
       x-classe: ESCRITA
       x-permissao: clientes:desativar
-      x-por-implementar: true
       responses:
         '204': { description: Activo }
         default: { $ref: '#/components/responses/Erro' }
@@ -353,7 +347,6 @@ paths:
       operationId: desactivarCliente
       x-classe: ESCRITA
       x-permissao: clientes:desativar
-      x-por-implementar: true
       responses:
         '204': { description: Desactivado }
         default: { $ref: '#/components/responses/Erro' }
@@ -364,7 +357,6 @@ paths:
         Por nome, 50 por página, com os inactivos.
       x-classe: CONSULTA
       x-permissao: produtos:ver
-      x-por-implementar: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do nome ou do código', schema: { type: string, maxLength: 100 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
@@ -377,7 +369,6 @@ paths:
         Recusado com SKU_EM_USO se já existir.
       x-classe: ESCRITA
       x-permissao: produtos:criar
-      x-por-implementar: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Produto' } } } }
@@ -388,7 +379,6 @@ paths:
       operationId: consultarProduto
       x-classe: CONSULTA
       x-permissao: produtos:ver
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Produto' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -398,7 +388,6 @@ paths:
         Substitui todos os dados. Os documentos já emitidos não mudam.
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-implementar: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
       responses:
         '200': { description: Alterado, content: { application/json: { schema: { $ref: '#/components/schemas/Produto' } } } }
@@ -409,7 +398,6 @@ paths:
       operationId: activarProduto
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-implementar: true
       responses:
         '204': { description: Activo }
         default: { $ref: '#/components/responses/Erro' }
@@ -417,7 +405,6 @@ paths:
       operationId: desactivarProduto
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-implementar: true
       responses:
         '204': { description: Desactivado }
         default: { $ref: '#/components/responses/Erro' }
@@ -427,7 +414,6 @@ paths:
       description: |
         As que vigoram hoje, da maior para a menor. Basta a sessão.
       x-classe: CONSULTA
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Taxa' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -439,7 +425,6 @@ paths:
         Os saldos seguem a natureza da conta: débitos menos créditos nas devedoras, créditos menos débitos nas credoras.
       x-classe: CONSULTA
       x-permissao: financas:relatorios:leitura
-      x-por-implementar: true
       parameters:
         - { name: de, in: query, required: true, schema: { type: string, format: date } }
         - { name: ate, in: query, required: true, schema: { type: string, format: date } }
@@ -452,7 +437,6 @@ paths:
       operationId: consultarLancamento
       x-classe: CONSULTA
       x-permissao: financas:ver
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Lancamento' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -464,7 +448,6 @@ paths:
       x-classe: CONSULTA
       x-modulo: FATURACAO
       x-permissao: faturacao:ver
-      x-por-implementar: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número ou do nome do cliente', schema: { type: string, maxLength: 100 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
@@ -482,7 +465,6 @@ paths:
       x-classe: EMISSAO
       x-modulo: FATURACAO
       x-permissao: faturacao:fatura:emitir
-      x-por-implementar: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeFatura' } } } }
       responses:
         '201': { description: Emitida, content: { application/json: { schema: { $ref: '#/components/schemas/Fatura' } } } }
@@ -495,7 +477,6 @@ paths:
       x-classe: CONSULTA
       x-modulo: FATURACAO
       x-permissao: faturacao:leitura
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Integridade' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -506,7 +487,6 @@ paths:
       x-classe: CONSULTA
       x-modulo: FATURACAO
       x-permissao: faturacao:ver
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fatura' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -519,7 +499,6 @@ paths:
       x-classe: CONSULTA
       x-modulo: FATURACAO
       x-permissao: faturacao:ver
-      x-por-implementar: true
       responses:
         '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
         default: { $ref: '#/components/responses/Erro' }

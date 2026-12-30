@@ -43,6 +43,12 @@ class ClientesTest extends CenarioDaApi {
     }
 
     @Test
+    void osTiposDoJsonSaoOsDoContrato() {
+        for (var errado : List.of(com(cliente(), "nome", 123), com(cliente(), "nome", true), com(cliente(), "nuit", 400000011), com(cliente(), "diasPagamento", "30"), com(cliente(), "diasPagamento", 30.5)))
+            assertThat(pedir("POST", "/clientes", admin, errado).codigo()).as("%s", errado).isEqualTo(PEDIDO_INVALIDO);
+    }
+
+    @Test
     void alterarSubstituiTodosOsDados() {
         var criado = criar(com(cliente(), "email", "a@b.co.mz", "endereco", "Av. 1"));
         var alterado = pedir("PUT", "/clientes/" + criado.texto("id"), admin, com(cliente(), "nome", "Outro Nome", "diasPagamento", 0));
