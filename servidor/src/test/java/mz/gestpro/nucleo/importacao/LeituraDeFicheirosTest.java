@@ -47,7 +47,7 @@ class LeituraDeFicheirosTest {
 
     @Test
     void csvEmUtf8ComESemBomEEmWindows1252() throws Exception {
-        var texto = "Código;NOME;Preço\nA1;José Conceição – €;1,5\n";
+        var texto = "\"Código\";NOME;Preço\nA1;José Conceição – €;1,5\n";
         for (var bytes : List.of(texto.getBytes(StandardCharsets.UTF_8), ("\uFEFF" + texto).getBytes(StandardCharsets.UTF_8), texto.getBytes(Charset.forName("windows-1252"))))
             assertThat(lido(csv(bytes))).containsExactly("2: A1|José Conceição – €|1.5");
     }
