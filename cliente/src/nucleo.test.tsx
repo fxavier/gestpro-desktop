@@ -141,6 +141,7 @@ it('cria, altera, desactiva e activa clientes', async () => {
 
   await utilizador.click(screen.getByRole('button', { name: `Alterar ${JOSE.nome}` }));
   expect(screen.getByLabelText('Nome')).toHaveValue(JOSE.nome);
+  expect(screen.getByRole('heading', { name: `Alterar ${JOSE.nome}` })).toHaveFocus();
   await preencher(utilizador, { Cidade: 'Nampula' });
   await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
   expect(await screen.findByRole('heading', { name: 'Novo cliente' })).toBeVisible();

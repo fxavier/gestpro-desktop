@@ -16,9 +16,12 @@ import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { useModulos } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
+import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
+import { Factura, Facturas } from './Facturas';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
+import { NovaFactura } from './NovaFactura';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
 import { Utilizadores } from './Utilizadores';
@@ -36,7 +39,9 @@ export function Area() {
   const [router] = useState(criarRouter);
   return (
     <ContextoSessao value={{ utilizador, sair: inicial.sair }}>
-      <RouterProvider router={router} />
+      <ProvedorDeEmissao>
+        <RouterProvider router={router} />
+      </ProvedorDeEmissao>
     </ContextoSessao>
   );
 }
@@ -56,6 +61,9 @@ function criarRouter() {
       rota('/empresa', Empresa),
       rota('/clientes', Clientes),
       rota('/produtos', Produtos),
+      rota('/facturas', Facturas),
+      rota('/facturas/nova', NovaFactura),
+      rota('/facturas/$id', Factura),
     ]),
     // Não há barra de endereço: o caminho não precisa de sair da memória.
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -186,7 +194,13 @@ function PaginaDoModulo() {
       {modulo.estado === 'LEITURA' && (
         <p className="aviso">Módulo em Leitura: pode consultar e exportar, mas não gravar.</p>
       )}
-      <p>Os ecrãs deste módulo chegam numa fase posterior.</p>
+      {modulo.codigo === 'FATURACAO' ? (
+        <p>
+          Veja as <Link to="/facturas">Facturas</Link>.
+        </p>
+      ) : (
+        <p>Os ecrãs deste módulo chegam numa fase posterior.</p>
+      )}
     </>
   );
 }

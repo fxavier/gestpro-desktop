@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BotaoDeGravar, Erro, Formulario, Titulo, useAccao } from './comum';
 import { useIndisponivel } from './consultas';
 import { usePedir, useSessao } from './contexto';
@@ -141,8 +141,12 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
 }
 
 function SubTitulo({ focar, children }: { focar?: boolean; children: ReactNode }) {
+  const titulo = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (focar) titulo.current?.focus();
+  }, [focar]);
   return (
-    <h2 tabIndex={-1} ref={focar ? (h) => h?.focus() : undefined}>
+    <h2 ref={titulo} tabIndex={-1}>
       {children}
     </h2>
   );
