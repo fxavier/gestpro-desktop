@@ -60,7 +60,7 @@ paths:
       operationId: criarPrimeiroAdministrador
       description: |
         Só enquanto não existir nenhum utilizador, e com o código de arranque que o servidor escreveu na pasta de dados.
-        Devolve o Código de recuperação, que não volta a ser mostrado.
+        Devolve o Código de recuperação, que não volta a ser mostrado. Emparelha o Posto que o chama, com o segredo que ele traz em `X-GestPro-Posto`.
       security: []
       x-sem-posto: true
       x-classe: MANUTENCAO
@@ -83,7 +83,9 @@ paths:
   /recuperacao:
     post:
       operationId: recuperarAdministrador
-      description: Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo.
+      description: |
+        Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo.
+        Emparelha o Posto que o chama, com o segredo que ele traz em `X-GestPro-Posto`, salvo se já estiver activo. Com o limite cheio substitui o que não se usa há mais tempo e diz qual foi.
       security: []
       x-sem-posto: true
       x-classe: MANUTENCAO
@@ -101,6 +103,27 @@ paths:
                 palavraPasse: { $ref: '#/components/schemas/PalavraPasse' }
       responses:
         '200': { description: Acesso reposto, content: { application/json: { schema: { $ref: '#/components/schemas/CodigoRecuperacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /recuperacao/codigo:
+    post:
+      operationId: gerarCodigoDeRecuperacao
+      description: |
+        Um Código de recuperação novo, que anula o anterior: para quem o perdeu, ou não chegou a vê-lo porque a resposta se perdeu.
+        Pede a palavra-passe outra vez, e uma errada conta para o bloqueio: CREDENCIAIS_INVALIDAS.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      x-por-construir: postos
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [palavraPasse]
+              properties: { palavraPasse: { $ref: '#/components/schemas/PalavraPasse' } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/CodigoRecuperacao' } } } }
         default: { $ref: '#/components/responses/Erro' }
   /sessao:
     post:
@@ -1542,7 +1565,7 @@ paths:
     post:
       operationId: emparelharPosto
       description: |
-        Gasta um código de Emparelhamento. O segredo do Posto segue no cabeçalho `X-GestPro-Posto-Novo` e nunca no corpo: é a ligação nativa que o guarda.
+        Gasta um código de Emparelhamento. O Posto fica com o segredo que traz em `X-GestPro-Posto`: é a ligação nativa que o cria e o guarda, antes de pedir. Se esse segredo já for de um Posto activo, devolve-o e não gasta o código.
         Código errado, gasto ou expirado: CODIGO_EMPARELHAMENTO_INVALIDO. LIMITE_DE_POSTOS não gasta o código. Passa em Leitura.
       security: []
       x-sem-posto: true
@@ -1793,7 +1816,9 @@ components:
     CodigoRecuperacao:
       type: object
       required: [codigoRecuperacao]
-      properties: { codigoRecuperacao: { type: string } }
+      properties:
+        codigoRecuperacao: { type: string }
+        postoSubstituido: { type: string, description: 'Nome do Posto que a recuperação desactivou, por o limite estar cheio' }
     UtilizadorAutenticado:
       type: object
       required: [id, nomeUtilizador, nome, papeis, permissoes]

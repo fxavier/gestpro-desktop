@@ -21,7 +21,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 

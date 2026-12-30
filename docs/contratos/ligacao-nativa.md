@@ -38,7 +38,9 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 
 ## Posto (fase 2)
 
-- O servidor entrega o segredo do Posto no cabeçalho de resposta `X-GestPro-Posto-Novo`, em qualquer resposta de `pedir` com sucesso: no Emparelhamento, no primeiro administrador e na recuperação. O Rust guarda-o com a ligação, num ficheiro que só a conta do utilizador lê, e **nunca o entrega à interface**. Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO`.
+- É o Rust que cria o segredo do Posto: 32 bytes aleatórios do sistema, em base64url sem `=` (43 caracteres). Cria-o e guarda-o **antes** do primeiro pedido a um servidor, num ficheiro que só a conta do utilizador lê, na pasta local da aplicação (em Windows, a que não segue um perfil de domínio), e **nunca o entrega à interface**. O servidor só o aceita no Emparelhamento, no primeiro administrador e na recuperação, e guarda o SHA-256. Assim, uma resposta perdida não tranca ninguém: o Posto já tem o segredo.
+- Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO` e **o pedido não sai**: nenhum código se gasta.
+- `definir_ligacao` com a mesma impressão digital mantém o segredo; com outra, cria um novo. O segredo nunca se substitui por o servidor responder `POSTO_NAO_EMPARELHADO`: podia haver um Emparelhamento a caminho.
 - Depois disso junta-o a todos os pedidos, incluindo `abrir_pdf`, em `X-GestPro-Posto`.
 - `definir_ligacao` mantém o segredo se a impressão digital for a mesma e apaga-o se for outra.
 - `Pedido` ganha `aprovacao?: { utilizador: string; pin: string }`, que o Rust passa aos cabeçalhos `X-GestPro-Aprovador` e `X-GestPro-Aprovacao`. Não a guarda nem a regista.
