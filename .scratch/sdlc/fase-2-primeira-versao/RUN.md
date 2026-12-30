@@ -19,7 +19,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
 | F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | fechado (PR #33) |
 | NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | em curso (39ba9d7) |
-| V | POS | fase-2/pos | I C F | pronto a arrancar, espera lugar |
+| V | POS | fase-2/pos | I C F | em curso (3040294) |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
 ## Registo
@@ -54,3 +54,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - NU, primeira volta: fornecedores, auditoria, importação de clientes, fornecedores e stock. Segunda volta: contas bancárias e limite de crédito (depois de F), importação de produtos (depois de D6).
 - F: junto. Depois de juntar a integração: servidor 511 testes, 0 falhas, 1 saltado; cliente 190. Os testes de dinheiro da Faturação usam agora o Caixa verdadeiro. Por provar: hash das notas de débito contra o gespro (falta uma ND no cenário de `paridade/`).
 - D1: revisão CHANGES NEEDED: uma resposta perdida no arranque ou na recuperação trancava o cliente fora. Decisão: o Posto cria e grava o segredo antes de pedir, e há `gerarCodigoDeRecuperacao`. Substitui o cabeçalho `X-GestPro-Posto-Novo` de `regras/desktop.md`. A corrigir desde 5d052ec, com a ligação do Terminal ao Posto.
+- D1: correcções da revisão em 3040294, com a integração junta; segunda revisão e suite completa a correr.
+- D5: revisão CHANGES NEEDED (estado ASB confundido com resposta, prazos do spooler, código próprio para a escolha que não se gravou). Correcções escritas, à espera de Cargo. A execução 52843785431 foi cancelada por mim: já não era o código a provar.
+- D6 (taxas): `fase-2/taxas`, em curso desde 4a3c039, com a V16.
+- M: PR #34 em rascunho. Execução 52836184912 toda verde menos «Cliente · macOS Apple Silicon», que não chegou a correr. A segunda revisão achou root a carregar código pela pasta pessoal de quem instala; corrigido em 737c031 com prova própria, à espera do CI (52849089310).
