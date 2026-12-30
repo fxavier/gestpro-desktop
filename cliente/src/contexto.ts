@@ -26,3 +26,12 @@ export function useSessao() {
   // As permissões só servem para não mostrar o que o servidor iria recusar.
   return { ...sessao, pode: (permissao: string) => sessao.utilizador.permissoes.includes(permissao) };
 }
+
+/** Abre no programa de PDF do Posto o documento que está nesse caminho. */
+export const ContextoAbrirPdf = createContext<((caminho: string) => Promise<void>) | null>(null);
+
+export function useAbrirPdf() {
+  const abrirPdf = useContext(ContextoAbrirPdf);
+  if (!abrirPdf) throw new Error('Falta o ContextoAbrirPdf');
+  return abrirPdf;
+}

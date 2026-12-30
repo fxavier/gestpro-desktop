@@ -1,0 +1,28 @@
+/** Os documentos contam os dias de Maputo, que está sempre duas horas à frente de UTC, seja qual for o relógio do Posto. */
+const DESVIO_MS = 2 * 3_600_000;
+
+/** A hora de Maputo na forma ISO, sem o «Z» verdadeiro: só para cortar o dia e as horas. */
+const emMaputo = (instante: string) => new Date(Date.parse(instante) + DESVIO_MS).toISOString();
+
+/** O valor de um campo datetime-local. */
+export const paraCampo = (instante: string) => (instante ? emMaputo(instante).slice(0, 16) : '');
+
+export function doCampo(valor: string) {
+  const instante = new Date(`${valor}+02:00`);
+  return Number.isNaN(instante.getTime()) ? '' : instante.toISOString();
+}
+
+/** O dia, «AAAA-MM-DD», daqui a tantos dias. */
+export const diaMais = (instante: string, dias: number) =>
+  instante ? emMaputo(new Date(Date.parse(instante) + dias * 86_400_000).toISOString()).slice(0, 10) : '';
+
+/** O dia escolhido à hora da emissão: com zero dias de prazo, o vencimento não fica antes dela. */
+export function instanteNoDia(dia: string, emissao: string) {
+  const instante = new Date(Date.parse(`${dia}T${emMaputo(emissao).slice(11)}`) - DESVIO_MS);
+  return Number.isNaN(instante.getTime()) ? '' : instante.toISOString();
+}
+
+export const dia = (instante: string) => new Date(instante).toLocaleDateString('pt-PT', { timeZone: 'Africa/Maputo' });
+
+export const diaEHora = (instante: string) =>
+  new Date(instante).toLocaleString('pt-PT', { timeZone: 'Africa/Maputo', dateStyle: 'short', timeStyle: 'short' });
