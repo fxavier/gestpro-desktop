@@ -539,6 +539,9 @@ async fn um_ficheiro_estragado_vale_como_nenhum_e_volta_a_definir_se() {
         json!({ "endereco": endereco, "impressaoDigital": "" }).to_string(),
         json!({ "endereco": em_http, "impressaoDigital": impressao_digital, "posto": "a" })
             .to_string(),
+        // Um segredo cortado: o servidor recusava-o sempre, e definir a ligação mantinha-o.
+        json!({ "endereco": endereco, "impressaoDigital": impressao_digital, "posto": "a" })
+            .to_string(),
         // Sem o segredo do Posto não serve para nada.
         json!({ "endereco": endereco, "impressaoDigital": impressao_digital }).to_string(),
     ] {
@@ -796,6 +799,23 @@ async fn mudar_o_endereco_mantem_o_segredo_e_outro_servidor_recebe_um_novo() {
     assert_ne!(primeiro, segundo);
     let guardado = std::fs::read_to_string(pasta.0.join("ligacao.json")).expect("conteúdo");
     assert!(!guardado.contains(&primeiro) && guardado.contains(&segundo));
+}
+
+/// A segunda pode ter arrancado antes de a primeira indicar o servidor e emparelhar.
+#[tokio::test]
+async fn duas_janelas_da_aplicacao_ficam_com_o_mesmo_segredo() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let primeira = Servidor::abrir(&pasta.0, LIMITES);
+    let segunda = Servidor::abrir(&pasta.0, LIMITES);
+    primeira.definir(servidor.ligacao()).await.expect("ligação");
+    segunda.definir(servidor.ligacao()).await.expect("ligação");
+    Servidor::abrir(&pasta.0, LIMITES)
+        .pedir(consulta())
+        .await
+        .expect("resposta");
+    let vistos = segredos(&servidor);
+    assert_eq!(vistos, vec![vistos[0].clone(); 3]);
 }
 
 /// Podia haver um Emparelhamento a caminho.
