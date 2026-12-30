@@ -119,6 +119,11 @@ public class Fatura extends TableImpl<FaturaRecord> {
     public final TableField<FaturaRecord, BigDecimal> TOTAL = createField(DSL.name("total"), SQLDataType.NUMERIC(18, 2).nullable(false), this, "");
 
     /**
+     * The column <code>fatura.numero_de_linhas</code>.
+     */
+    public final TableField<FaturaRecord, Integer> NUMERO_DE_LINHAS = createField(DSL.name("numero_de_linhas"), SQLDataType.INTEGER.nullable(false), this, "");
+
+    /**
      * The column <code>fatura.observacoes</code>.
      */
     public final TableField<FaturaRecord, String> OBSERVACOES = createField(DSL.name("observacoes"), SQLDataType.CLOB, this, "");
@@ -336,6 +341,7 @@ public class Fatura extends TableImpl<FaturaRecord> {
             Internal.createCheck(this, DSL.name("fatura_check"), "((data_vencimento >= data_emissao))", true),
             Internal.createCheck(this, DSL.name("fatura_check1"), "((total = (subtotal + iva_total)))", true),
             Internal.createCheck(this, DSL.name("fatura_hash_check"), "((hash ~ '^[0-9a-f]{64}$'::text))", true),
+            Internal.createCheck(this, DSL.name("fatura_numero_de_linhas_check"), "((numero_de_linhas >= 1))", true),
             Internal.createCheck(this, DSL.name("fatura_sequencia_check"), "((sequencia >= 1))", true)
         );
     }

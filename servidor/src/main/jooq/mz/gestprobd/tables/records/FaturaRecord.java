@@ -163,185 +163,199 @@ public class FaturaRecord extends UpdatableRecordImpl<FaturaRecord> {
     }
 
     /**
+     * Setter for <code>fatura.numero_de_linhas</code>.
+     */
+    public void setNumeroDeLinhas(Integer value) {
+        set(10, value);
+    }
+
+    /**
+     * Getter for <code>fatura.numero_de_linhas</code>.
+     */
+    public Integer getNumeroDeLinhas() {
+        return (Integer) get(10);
+    }
+
+    /**
      * Setter for <code>fatura.observacoes</code>.
      */
     public void setObservacoes(String value) {
-        set(10, value);
+        set(11, value);
     }
 
     /**
      * Getter for <code>fatura.observacoes</code>.
      */
     public String getObservacoes() {
-        return (String) get(10);
+        return (String) get(11);
     }
 
     /**
      * Setter for <code>fatura.emitente_nome</code>.
      */
     public void setEmitenteNome(String value) {
-        set(11, value);
+        set(12, value);
     }
 
     /**
      * Getter for <code>fatura.emitente_nome</code>.
      */
     public String getEmitenteNome() {
-        return (String) get(11);
+        return (String) get(12);
     }
 
     /**
      * Setter for <code>fatura.emitente_nuit</code>.
      */
     public void setEmitenteNuit(String value) {
-        set(12, value);
+        set(13, value);
     }
 
     /**
      * Getter for <code>fatura.emitente_nuit</code>.
      */
     public String getEmitenteNuit() {
-        return (String) get(12);
+        return (String) get(13);
     }
 
     /**
      * Setter for <code>fatura.emitente_morada</code>.
      */
     public void setEmitenteMorada(String value) {
-        set(13, value);
+        set(14, value);
     }
 
     /**
      * Getter for <code>fatura.emitente_morada</code>.
      */
     public String getEmitenteMorada() {
-        return (String) get(13);
+        return (String) get(14);
     }
 
     /**
      * Setter for <code>fatura.emitente_contacto</code>.
      */
     public void setEmitenteContacto(String value) {
-        set(14, value);
+        set(15, value);
     }
 
     /**
      * Getter for <code>fatura.emitente_contacto</code>.
      */
     public String getEmitenteContacto() {
-        return (String) get(14);
+        return (String) get(15);
     }
 
     /**
      * Setter for <code>fatura.emitente_regime_iva</code>.
      */
     public void setEmitenteRegimeIva(String value) {
-        set(15, value);
+        set(16, value);
     }
 
     /**
      * Getter for <code>fatura.emitente_regime_iva</code>.
      */
     public String getEmitenteRegimeIva() {
-        return (String) get(15);
+        return (String) get(16);
     }
 
     /**
      * Setter for <code>fatura.cliente_nome</code>.
      */
     public void setClienteNome(String value) {
-        set(16, value);
+        set(17, value);
     }
 
     /**
      * Getter for <code>fatura.cliente_nome</code>.
      */
     public String getClienteNome() {
-        return (String) get(16);
+        return (String) get(17);
     }
 
     /**
      * Setter for <code>fatura.cliente_nuit</code>.
      */
     public void setClienteNuit(String value) {
-        set(17, value);
+        set(18, value);
     }
 
     /**
      * Getter for <code>fatura.cliente_nuit</code>.
      */
     public String getClienteNuit() {
-        return (String) get(17);
+        return (String) get(18);
     }
 
     /**
      * Setter for <code>fatura.cliente_morada</code>.
      */
     public void setClienteMorada(String value) {
-        set(18, value);
+        set(19, value);
     }
 
     /**
      * Getter for <code>fatura.cliente_morada</code>.
      */
     public String getClienteMorada() {
-        return (String) get(18);
+        return (String) get(19);
     }
 
     /**
      * Setter for <code>fatura.hash</code>.
      */
     public void setHash(String value) {
-        set(19, value);
+        set(20, value);
     }
 
     /**
      * Getter for <code>fatura.hash</code>.
      */
     public String getHash() {
-        return (String) get(19);
+        return (String) get(20);
     }
 
     /**
      * Setter for <code>fatura.lancamento</code>.
      */
     public void setLancamento(UUID value) {
-        set(20, value);
+        set(21, value);
     }
 
     /**
      * Getter for <code>fatura.lancamento</code>.
      */
     public UUID getLancamento() {
-        return (UUID) get(20);
+        return (UUID) get(21);
     }
 
     /**
      * Setter for <code>fatura.emitida_por</code>.
      */
     public void setEmitidaPor(UUID value) {
-        set(21, value);
+        set(22, value);
     }
 
     /**
      * Getter for <code>fatura.emitida_por</code>.
      */
     public UUID getEmitidaPor() {
-        return (UUID) get(21);
+        return (UUID) get(22);
     }
 
     /**
      * Setter for <code>fatura.emitida_em</code>.
      */
     public void setEmitidaEm(Instant value) {
-        set(22, value);
+        set(23, value);
     }
 
     /**
      * Getter for <code>fatura.emitida_em</code>.
      */
     public Instant getEmitidaEm() {
-        return (Instant) get(22);
+        return (Instant) get(23);
     }
 
     // -------------------------------------------------------------------------
@@ -367,7 +381,7 @@ public class FaturaRecord extends UpdatableRecordImpl<FaturaRecord> {
     /**
      * Create a detached, initialised FaturaRecord
      */
-    public FaturaRecord(UUID id, UUID serie, Integer sequencia, String numero, UUID cliente, Instant dataEmissao, Instant dataVencimento, BigDecimal subtotal, BigDecimal ivaTotal, BigDecimal total, String observacoes, String emitenteNome, String emitenteNuit, String emitenteMorada, String emitenteContacto, String emitenteRegimeIva, String clienteNome, String clienteNuit, String clienteMorada, String hash, UUID lancamento, UUID emitidaPor, Instant emitidaEm) {
+    public FaturaRecord(UUID id, UUID serie, Integer sequencia, String numero, UUID cliente, Instant dataEmissao, Instant dataVencimento, BigDecimal subtotal, BigDecimal ivaTotal, BigDecimal total, Integer numeroDeLinhas, String observacoes, String emitenteNome, String emitenteNuit, String emitenteMorada, String emitenteContacto, String emitenteRegimeIva, String clienteNome, String clienteNuit, String clienteMorada, String hash, UUID lancamento, UUID emitidaPor, Instant emitidaEm) {
         super(Fatura.FATURA);
 
         setId(id);
@@ -380,6 +394,7 @@ public class FaturaRecord extends UpdatableRecordImpl<FaturaRecord> {
         setSubtotal(subtotal);
         setIvaTotal(ivaTotal);
         setTotal(total);
+        setNumeroDeLinhas(numeroDeLinhas);
         setObservacoes(observacoes);
         setEmitenteNome(emitenteNome);
         setEmitenteNuit(emitenteNuit);

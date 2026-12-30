@@ -11,6 +11,7 @@ CREATE TABLE fatura (
     subtotal         numeric(18,2) NOT NULL,
     iva_total        numeric(18,2) NOT NULL,
     total            numeric(18,2) NOT NULL,
+    numero_de_linhas integer       NOT NULL CHECK (numero_de_linhas >= 1),
     observacoes      text,
     -- Quem emitiu e a quem, tal como eram na emissão. O PDF sai daqui, mesmo que seja gerado mais tarde.
     emitente_nome    text          NOT NULL,
@@ -50,6 +51,21 @@ CREATE TABLE fatura_linha (
     CHECK ((taxa_iva = 0) = (motivo_isencao IS NOT NULL)),
     CHECK (total = subtotal + iva)
 );
+
+-- No COMMIT, as linhas são exactamente as que a fatura diz ter e somam os seus totais. Impede também acrescentar uma depois.
+CREATE FUNCTION exigir_linhas_da_fatura() RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+    alvo uuid := CASE TG_TABLE_NAME WHEN 'fatura' THEN (to_jsonb(NEW) ->> 'id')::uuid ELSE (to_jsonb(NEW) ->> 'fatura')::uuid END;
+BEGIN
+    IF NOT EXISTS (
+        SELECT FROM fatura f JOIN fatura_linha l ON l.fatura = f.id WHERE f.id = alvo GROUP BY f.id
+        HAVING count(*) = f.numero_de_linhas AND sum(l.subtotal) = f.subtotal AND sum(l.iva) = f.iva_total
+    ) THEN RAISE EXCEPTION 'As linhas da fatura % não batem com ela', alvo;
+    END IF;
+    RETURN NULL;
+END $$;
+CREATE CONSTRAINT TRIGGER linhas_certas AFTER INSERT ON fatura DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION exigir_linhas_da_fatura();
+CREATE CONSTRAINT TRIGGER linhas_certas AFTER INSERT ON fatura_linha DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION exigir_linhas_da_fatura();
 
 -- O PDF guarda-se uma só vez, em faturas/<id>.pdf. Sem linha aqui, ainda não foi gerado.
 CREATE TABLE fatura_pdf (

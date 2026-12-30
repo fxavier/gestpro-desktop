@@ -381,7 +381,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Contas com movimento ou saldo anterior, por código. Os dias são os de Maputo, inclusive. */
+        /**
+         * @description Contas com movimento ou saldo anterior, por código. Os dias são os de Maputo, inclusive.
+         *     Os saldos seguem a natureza da conta: débitos menos créditos nas devedoras, créditos menos débitos nas credoras.
+         */
         get: operations["consultarBalancete"];
         put?: never;
         post?: never;
@@ -421,9 +424,10 @@ export interface paths {
         put?: never;
         /**
          * @description Emite uma factura a crédito, em meticais: documento, número, lançamento e hash numa só transacção.
-         *     O `id` é escolhido pelo Posto. Repetir o pedido com o mesmo `id`, por exemplo depois de uma falha de rede, devolve a factura já emitida em vez de emitir outra.
+         *     O `id` é escolhido pelo Posto. Repetir o pedido com o mesmo `id`, por exemplo depois de uma falha de rede, devolve a factura já emitida em vez de emitir outra. Com o mesmo `id` e outros dados, recusa com FATURA_JA_EMITIDA.
          *     Recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, TAXA_IVA_SEM_VIGENCIA, MOTIVO_ISENCAO_EM_FALTA,
-         *     DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, SERIE_NAO_ENCONTRADA, DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE.
+         *     DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, SERIE_NAO_ENCONTRADA, DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE,
+         *     VALOR_DEMASIADO_GRANDE se o total do documento chegar a 10 000 000 000 000. O carácter nulo num texto dá PEDIDO_INVALIDO.
          */
         post: operations["emitirFatura"];
         delete?: never;
@@ -476,7 +480,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar ou se o ficheiro não bater com o SHA-256 gravado. */
+        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
         get: operations["descarregarFatura"];
         put?: never;
         post?: never;
@@ -504,7 +508,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -1459,7 +1463,7 @@ export interface operations {
     listarProdutos: {
         parameters: {
             query?: {
-                /** @description Parte do nome ou do código, ou o NUIT */
+                /** @description Parte do nome ou do código */
                 pesquisa?: string;
                 pagina?: number;
             };

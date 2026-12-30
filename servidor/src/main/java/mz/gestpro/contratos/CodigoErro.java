@@ -44,7 +44,10 @@ public enum CodigoErro {
     VENCIMENTO_ANTERIOR_A_EMISSAO(422, "A data de vencimento não pode ser anterior à de emissão."),
     SERIE_NAO_ENCONTRADA(409, "Não há série de documentos para o ano dessa data."),
     DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE(409, "A data é anterior à do último documento da série."),
-    PDF_POR_GERAR(503, "O documento foi emitido, mas o PDF ainda não pôde ser gerado. Tente de novo.");
+    PDF_POR_GERAR(503, "O documento foi emitido, mas o PDF ainda não pôde ser gerado. Tente de novo."),
+    VALOR_DEMASIADO_GRANDE(422, "O valor é demasiado grande."),
+    FATURA_JA_EMITIDA(409, "Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo."),
+    PDF_ALTERADO(409, "O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança.");
 
     private final int estadoHttp;
     private final String mensagem;

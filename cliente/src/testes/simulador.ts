@@ -48,13 +48,18 @@ export class Simulador implements LigacaoNativa {
     this.ligacao = ligacao;
   }
 
+  /** Passa pela mesma rota: o teste vê o pedido e pode recusá-lo. */
+  async abrirPdf(caminho: string, testemunho: string) {
+    return this.pedir({ metodo: 'GET', caminho, testemunho });
+  }
+
   async pedir(pedido: Pedido): Promise<Resposta> {
     this.pedidos.push(structuredClone(pedido));
     if (this.falha) throw { codigo: this.falha };
     for (const [rota, tratar] of Object.entries(this.rotas) as [Rota, Tratar<Rota>][]) {
       const [metodo, caminho = ''] = rota.split(' ');
       const padrao = new RegExp(`^${caminho.replace(/\{\w+\}/, '([^/]+)')}$`);
-      const encontrado = padrao.exec(pedido.caminho);
+      const encontrado = padrao.exec(pedido.caminho.split('?')[0] ?? '');
       if (metodo === pedido.metodo && encontrado) return tratar(pedido, encontrado[1] ?? '');
     }
     throw new Error(`Rota não simulada: ${pedido.metodo} ${pedido.caminho}`);

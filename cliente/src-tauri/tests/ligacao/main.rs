@@ -4,7 +4,8 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use gestpro_cliente::ligacao::{Falha, Ligacao, Limites, Pedido, Servidor};
+use gestpro_cliente::documentos::Documentos;
+use gestpro_cliente::ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Servidor};
 use serde_json::{Value, json};
 use servidor::{Comportamento, ServidorDeTeste, impressao, json as resposta, nova_chave};
 
@@ -464,6 +465,7 @@ fn os_limites_e_as_falhas_sao_os_do_contrato() {
         (Falha::CertificadoInesperado, "CERTIFICADO_INESPERADO"),
         (Falha::RespostaInvalida, "RESPOSTA_INVALIDA"),
         (Falha::PedidoRecusado, "PEDIDO_RECUSADO"),
+        (Falha::DocumentoNaoAberto, "DOCUMENTO_NAO_ABERTO"),
         (Falha::LigacaoNaoGuardada, "LIGACAO_NAO_GUARDADA"),
     ] {
         assert_eq!(
@@ -567,4 +569,63 @@ async fn se_nao_conseguir_guardar_nao_fica_definida() {
     );
     assert_eq!(cliente.obter(), None);
     std::fs::remove_file(&pasta.0).expect("limpeza");
+}
+
+#[tokio::test]
+async fn um_pdf_chega_inteiro_e_o_resto_nao_passa_por_pdf() {
+    let com_tipo = |estado: &str, tipo: &str, corpo: &str| {
+        em_bruto(&format!(
+            "HTTP/1.1 {estado}\r\nContent-Type: {tipo}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}",
+            corpo.len()
+        ))
+    };
+    let casos = [
+        (
+            com_tipo("200 OK", "application/pdf", "%PDF-1.7"),
+            Ok(Some("%PDF-1.7")),
+        ),
+        (
+            com_tipo("200 OK", "application/json", "{}"),
+            Err(Falha::RespostaInvalida),
+        ),
+        (
+            com_tipo("404 Not Found", "application/problem+json", "{}"),
+            Ok(None),
+        ),
+    ];
+    for (comportamento, esperado) in casos {
+        let teste = ServidorDeTeste::novo(comportamento).await;
+        let pasta = Pasta::nova();
+        let servidor = Servidor::abrir(&pasta.0, Limites::CONTRATO);
+        servidor.definir(teste.ligacao()).await.expect("ligação");
+        let obtido = servidor
+            .pedir_pdf("/faturas/1/pdf".to_owned(), "segredo".to_owned())
+            .await
+            .map(|d| match d {
+                Documento::Pdf(bytes) => Some(String::from_utf8(bytes).expect("texto")),
+                Documento::Recusado(r) => {
+                    assert_eq!(r.estado, 404);
+                    None
+                }
+            });
+        assert_eq!(obtido, esperado.map(|p| p.map(str::to_owned)));
+        assert!(
+            teste
+                .recebido()
+                .to_lowercase()
+                .contains("authorization: bearer segredo")
+        );
+    }
+}
+
+#[test]
+fn os_documentos_recebidos_desaparecem_no_arranque_seguinte() {
+    let pasta = Pasta::nova();
+    let documentos = Documentos::abrir(&pasta.0);
+    let um = documentos.gravar(b"um").expect("gravar");
+    let dois = documentos.gravar(b"dois").expect("gravar");
+    assert_ne!(um, dois);
+    assert_eq!(std::fs::read(&um).expect("ler"), b"um");
+    drop(Documentos::abrir(&pasta.0));
+    assert!(!um.exists() && !dois.exists());
 }

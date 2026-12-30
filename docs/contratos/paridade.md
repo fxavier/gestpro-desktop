@@ -1,0 +1,25 @@
+# Paridade da fatura com o gespro
+
+`paridade/gerar.sh` corre o gespro no commit `4362766` sobre `fatura-cenario.json` e escreve `fatura-4362766.json`. O teste Java emite o mesmo cenário pela API, com o relógio parado em 2026-06-01, e compara tudo: número, totais, linhas, serialização do hash, hash, lançamento, balancetes e conteúdo do PDF. Uma diferença que não esteja aqui é um erro.
+
+## Diferenças esperadas
+
+Cada uma tem o seu teste.
+
+| Diferença | gespro | Aqui |
+| --- | --- | --- |
+| Período fechado | `PERIODO_FECHADO` | Ainda não há fecho. O teste salta este passo, senão a fatura saía e mudava os números seguintes |
+| Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda: é sempre MZN. O teste salta este passo |
+| Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
+| Taxa que não existe | `VALIDACAO` | `TAXA_IVA_SEM_VIGENCIA` |
+| Vencimento antes da emissão | `VALIDACAO` | `VENCIMENTO_ANTERIOR_A_EMISSAO` |
+| Datas no PDF | Dia em UTC, o fuso do servidor de produção | Dia em Maputo |
+| Emoji e caracteres de controlo no PDF | Conforme o tipo de letra | «?». O hash e os dados não mudam |
+| Total pago no PDF | «0,00» | Não aparece: não há pagamentos nesta fase |
+| `DELETE` de uma fatura | A base aceita | A base recusa |
+| Casas decimais da quantidade | Sem limite, arredondada a 4 no hash | No máximo 4 |
+| Linhas por fatura | Sem limite | 200 |
+| Limite de crédito, auditoria e histórico do cliente | Existem | Fase 2 |
+| E-mail, telefone e morada do cliente | Obrigatórios | Opcionais |
+| Categoria do produto e conta de vendas por família | Existem | Fase 2: tudo a 711 |
+| Série do ano seguinte | Criada em Dezembro ou por botão | Criada na primeira emissão desse ano |

@@ -33,6 +33,7 @@ export type CodigoFalhaLigacao =
   | 'CERTIFICADO_INESPERADO'
   | 'RESPOSTA_INVALIDA'
   | 'PEDIDO_RECUSADO'
+  | 'DOCUMENTO_NAO_ABERTO'
   | 'LIGACAO_NAO_GUARDADA';
 
 /** Com que as promessas falham quando não chega a haver resposta HTTP. */
@@ -42,6 +43,8 @@ export interface FalhaLigacao {
 
 export interface LigacaoNativa {
   pedir(pedido: Pedido): Promise<Resposta>;
+  /** Descarrega e abre no programa de PDF do sistema. Uma recusa do servidor volta em `corpo`, como em `pedir`. */
+  abrirPdf(caminho: string, testemunho: string): Promise<Resposta>;
   obterLigacao(): Promise<Ligacao | null>;
   /** Só guarda depois de falar com o servidor e confirmar o certificado. */
   definirLigacao(ligacao: Ligacao): Promise<void>;

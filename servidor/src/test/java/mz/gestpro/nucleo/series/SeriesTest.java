@@ -17,11 +17,13 @@ import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @TesteDoServidor
+@TestPropertySource(properties = "teste.contexto=series") // apaga as séries: não partilha a base com quem emite
 class SeriesTest {
     @Autowired Series series;
     @Autowired DSLContext bd;
@@ -67,6 +69,10 @@ class SeriesTest {
             t.setRollbackOnly();
         });
         assertThat(numerar(em("06-16"))).endsWith("/000002");
+        assertThat(series.estados(Series.Tipo.FATURA)).singleElement().satisfies(e -> {
+            assertThat(e.ano()).isEqualTo(ano);
+            assertThat(e.ultimo()).isEqualTo(2);
+        });
     }
 
     @Test

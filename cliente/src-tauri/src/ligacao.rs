@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
+use reqwest::header::CONTENT_TYPE;
 use reqwest::redirect::Policy;
 use reqwest::{Client, Method};
 use serde::{Deserialize, Serialize};
@@ -47,7 +48,34 @@ pub enum Falha {
     CertificadoInesperado,
     RespostaInvalida,
     PedidoRecusado,
+    DocumentoNaoAberto,
     LigacaoNaoGuardada,
+}
+
+/// Um PDF, ou o que o servidor respondeu em vez dele.
+pub enum Documento {
+    Pdf(Vec<u8>),
+    Recusado(Resposta),
+}
+
+struct Recebida {
+    estado: u16,
+    pdf: bool,
+    bytes: Vec<u8>,
+}
+
+impl Recebida {
+    fn json(self) -> Result<Resposta, Falha> {
+        let corpo = if self.bytes.is_empty() {
+            Value::Null
+        } else {
+            serde_json::from_slice(&self.bytes).map_err(|_| Falha::RespostaInvalida)?
+        };
+        Ok(Resposta {
+            estado: self.estado,
+            corpo,
+        })
+    }
 }
 
 #[derive(Clone, Copy)]
@@ -122,6 +150,23 @@ impl Servidor {
         activa.pedir(pedido).await
     }
 
+    pub async fn pedir_pdf(&self, caminho: String, testemunho: String) -> Result<Documento, Falha> {
+        let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
+        let recebida = activa
+            .receber(Pedido {
+                metodo: "GET".to_owned(),
+                caminho,
+                testemunho: Some(testemunho),
+                corpo: None,
+            })
+            .await?;
+        match (recebida.estado, recebida.pdf) {
+            (200, true) => Ok(Documento::Pdf(recebida.bytes)),
+            (200, false) => Err(Falha::RespostaInvalida),
+            _ => recebida.json().map(Documento::Recusado),
+        }
+    }
+
     /// Escreve ao lado e troca, para uma falha a meio nunca estragar a ligação anterior.
     fn guardar(&self, ligacao: &Ligacao) -> io::Result<()> {
         if let Some(pasta) = self.ficheiro.parent() {
@@ -165,6 +210,10 @@ impl Activa {
     }
 
     async fn pedir(&self, pedido: Pedido) -> Result<Resposta, Falha> {
+        self.receber(pedido).await?.json()
+    }
+
+    async fn receber(&self, pedido: Pedido) -> Result<Recebida, Falha> {
         let metodo = match pedido.metodo.as_str() {
             "GET" => Method::GET,
             "POST" => Method::POST,
@@ -183,6 +232,10 @@ impl Activa {
         }
         let mut resposta = http.send().await.map_err(classificar)?;
         let estado = resposta.status().as_u16();
+        let pdf = resposta
+            .headers()
+            .get(CONTENT_TYPE)
+            .is_some_and(|t| t.as_bytes().starts_with(b"application/pdf"));
         let mut bytes = Vec::new();
         while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
             if bytes.len() + bloco.len() > self.limite_da_resposta {
@@ -190,12 +243,7 @@ impl Activa {
             }
             bytes.extend_from_slice(&bloco);
         }
-        let corpo = if bytes.is_empty() {
-            Value::Null
-        } else {
-            serde_json::from_slice(&bytes).map_err(|_| Falha::RespostaInvalida)?
-        };
-        Ok(Resposta { estado, corpo })
+        Ok(Recebida { estado, pdf, bytes })
     }
 }
 

@@ -4,6 +4,7 @@ import static mz.gestprobd.Tables.SERIE_DOCUMENTO;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
@@ -41,6 +42,13 @@ class SeriesNaBase implements Series {
         bd.update(SERIE_DOCUMENTO).set(SERIE_DOCUMENTO.PROXIMO_NUMERO, sequencia + 1).set(SERIE_DOCUMENTO.ULTIMA_DATA, dia)
             .where(SERIE_DOCUMENTO.ID.eq(serie.getId())).execute();
         return new Numero(serie.getId(), sequencia, "%s/%d/%06d".formatted(serie.getPrefixo(), serie.getAno(), sequencia));
+    }
+
+    @Override
+    @Transactional
+    public List<Estado> estados(Tipo tipo) {
+        return bd.selectFrom(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.TIPO.eq(tipo.name())).orderBy(SERIE_DOCUMENTO.ANO)
+            .fetch(s -> new Estado(s.getId(), s.getPrefixo(), s.getAno(), s.getProximoNumero() - 1));
     }
 
     private void criarSeFaltar(Tipo tipo, int ano) {

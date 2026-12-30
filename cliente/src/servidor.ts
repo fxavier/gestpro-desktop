@@ -65,9 +65,13 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   SERIE_NAO_ENCONTRADA: 'Não há série de documentos para o ano dessa data.',
   DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE: 'A data é anterior à do último documento da série.',
   PDF_POR_GERAR: 'O documento foi emitido, mas o PDF ainda não pôde ser gerado. Tente de novo.',
+  VALOR_DEMASIADO_GRANDE: 'O valor é demasiado grande.',
+  FATURA_JA_EMITIDA: 'Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo.',
+  PDF_ALTERADO: 'O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
+  DOCUMENTO_NAO_ABERTO: 'O documento foi recebido, mas não se conseguiu abri-lo neste computador. Confirme que há um programa para ler PDF.',
   SEM_LIGACAO: 'Ainda não se indicou o servidor.',
   LIGACAO_INVALIDA:
     'O endereço tem de começar por «https://», sem caminho, e a impressão digital tem 64 algarismos hexadecimais.',
