@@ -16,6 +16,8 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = "teste.contexto=inventario-e-licenca")
 class InventarioELicencaTest extends CenarioDeInventario {
     private static final Duration UM_ANO = Duration.ofDays(200);
+    /** Mesmo a simular. */
+    private static final Map<String, Object> FICHEIRO = Map.of("nomeFicheiro", "a.csv", "conteudo", "bm9tZQ==", "simular", true);
 
     @Override
     protected boolean comLicenca() {
@@ -78,6 +80,7 @@ class InventarioELicencaTest extends CenarioDeInventario {
         assertThat(pedir("DELETE", "/modulos/INVENTARIO/ligacao", admin, null).estado()).isEqualTo(204);
         for (var caminho : List.of("/armazens", "/stock/saldos", "/contagens")) assertThat(pedir("GET", caminho, admin, null).codigo()).as(caminho).isEqualTo(MODULO_DESLIGADO);
         assertThat(pedir("POST", "/stock/entradas", admin, entrada(produto, "1")).codigo()).isEqualTo(MODULO_DESLIGADO);
+        assertThat(pedir("POST", "/stock/importacao", admin, FICHEIRO).codigo()).isEqualTo(MODULO_DESLIGADO);
         assertThat(pedir("PUT", "/modulos/INVENTARIO/ligacao", admin, null).estado()).isEqualTo(204);
 
         // Perdeu o direito, mas já foi usado: lê-se e termina-se, não se move.
@@ -106,6 +109,7 @@ class InventarioELicencaTest extends CenarioDeInventario {
             pedir("POST", "/armazens", admin, Map.of("codigo", "x", "nome", "x")),
             pedir("DELETE", "/armazens/" + armazem + "/activacao", admin, null),
             pedir("POST", "/stock/entradas", admin, entrada(produto, "1")),
+            pedir("POST", "/stock/importacao", admin, FICHEIRO),
             pedir("POST", "/stock/saidas", admin, saida(produto, "1")),
             pedir("POST", "/stock/transferencias", admin, transferencia(produto, armazem, "1")),
             pedir("POST", "/contagens", admin, Map.of("armazem", armazem, "cega", false)),

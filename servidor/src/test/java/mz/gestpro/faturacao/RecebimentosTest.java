@@ -240,4 +240,13 @@ class RecebimentosTest extends CenarioComDinheiro {
     private R receberDebito(String nota, Map<String, Object> recebimento) {
         return pedir("POST", "/notas-debito/" + nota + "/recebimentos", admin, recebimento);
     }
+
+    /** Passar o limite não impede a fatura; a conta-corrente mostra os dois valores. */
+    @Test
+    void oLimiteDeCreditoSoAvisa() {
+        var comLimite = pedir("POST", "/clientes", admin, Map.of("nome", "Bar Azul", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30, "limiteCredito", "100")).texto("id");
+        emitida(fatura("cliente", comLimite, "linhas", List.of(linha("quantidade", "1", "precoUnitario", "100"))));
+        var conta = pedir("GET", "/clientes/" + comLimite + "/conta-corrente", admin, null).corpo();
+        assertThat(campos(conta, "creditoUtilizado", "limiteCredito")).containsExactly("116.00", "100.00");
+    }
 }

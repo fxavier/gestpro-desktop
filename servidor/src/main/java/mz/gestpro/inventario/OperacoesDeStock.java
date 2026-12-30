@@ -16,6 +16,7 @@ import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.inventario.StockNaBase.Movimento;
 import mz.gestpro.inventario.StockNaBase.Razao;
 import mz.gestpro.inventario.StockNaBase.Tipo;
+import mz.gestpro.nucleo.Importacoes;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -63,10 +64,12 @@ class OperacoesDeStock {
 
     private final StockNaBase stock;
     private final ConsultasDeStock consultas;
+    private final ImportacaoDeStock importacao;
 
-    OperacoesDeStock(StockNaBase stock, ConsultasDeStock consultas) {
+    OperacoesDeStock(StockNaBase stock, ConsultasDeStock consultas, ImportacaoDeStock importacao) {
         this.stock = stock;
         this.consultas = consultas;
+        this.importacao = importacao;
     }
 
     @GetMapping("/saldos")
@@ -115,5 +118,11 @@ class OperacoesDeStock {
         var quantidade = new BigDecimal(p.quantidade());
         stock.registar(p.id(), autor.id(), new Movimento(Tipo.TRANSFERENCIA_SAIDA, p.produto(), p.origem(), quantidade, Razao.Manual, p.motivo()),
             new Movimento(Tipo.TRANSFERENCIA_ENTRADA, p.produto(), p.destino(), quantidade, Razao.Manual, p.motivo()));
+    }
+
+    @PostMapping("/importacao")
+    @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:movimentar")
+    Importacoes.Resultado importarStockInicial(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Importacoes.Pedido pedido) {
+        return importacao.importar(pedido, autor.id());
     }
 }

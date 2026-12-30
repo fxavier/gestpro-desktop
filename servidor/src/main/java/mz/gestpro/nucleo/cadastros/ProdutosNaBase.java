@@ -46,13 +46,15 @@ class ProdutosNaBase implements Produtos {
     private final TaxasDeIva taxas;
     private final CategoriasNaBase categorias;
     private final StockDeProdutos stock;
+    private final Historico historico;
 
-    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas, CategoriasNaBase categorias, StockDeProdutos stock) {
+    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas, CategoriasNaBase categorias, StockDeProdutos stock, Historico historico) {
         this.bd = bd;
         this.clock = clock;
         this.taxas = taxas;
         this.categorias = categorias;
         this.stock = stock;
+        this.historico = historico;
     }
 
     @Override
@@ -66,6 +68,11 @@ class ProdutosNaBase implements Produtos {
             .stream().collect(Collectors.toMap(Produto::id, Function.identity()));
         if (obtidos.size() != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         return obtidos;
+    }
+
+    @Override
+    public Map<String, Produto> porSku(Set<String> skus) {
+        return publicados(PRODUTO.SKU.eq(DSL.any(skus.toArray(String[]::new))), skus.size(), PRODUTO.ID).stream().collect(Collectors.toMap(Produto::sku, Function.identity()));
     }
 
     @Override
@@ -98,27 +105,32 @@ class ProdutosNaBase implements Produtos {
         return ficha(registo(id));
     }
 
-    Ficha criar(OperacoesDeProdutos.DadosDoProduto d) {
+    Ficha criar(OperacoesDeProdutos.DadosDoProduto d, UUID autor) {
         var p = bd.newRecord(PRODUTO);
         p.setId(UUID.randomUUID());
         p.setCriadoEm(clock.instant());
         preencher(p, d);
         semRepetir(p::insert);
+        historico.criar(p, autor);
         return consultar(p.getId());
     }
 
-    Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d) {
+    Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d, UUID autor) {
         // Espera por quem o tem em trancar(), e quem vier a seguir espera por aqui e já o lê mudado.
-        var p = bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        var p = trancar(id);
         var controlava = p.getControlaStock();
         preencher(p, d);
         if (controlava && !p.getControlaStock() && stock.emUso(id)) throw new Recusa(CodigoErro.PRODUTO_COM_STOCK);
+        historico.alterar(p, autor);
         semRepetir(p::update);
         return consultar(id);
     }
 
-    void activar(UUID id, boolean activo) {
-        if (bd.update(PRODUTO).set(PRODUTO.ACTIVO, activo).where(PRODUTO.ID.eq(id)).execute() == 0) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+    void activar(UUID id, boolean activo, UUID autor) {
+        var p = trancar(id);
+        p.setActivo(activo);
+        historico.activar(p, activo, autor);
+        p.update();
     }
 
     Pagina listar(String pesquisa, int pagina) {
@@ -151,6 +163,10 @@ class ProdutosNaBase implements Produtos {
 
     private ProdutoRecord registo(UUID id) {
         return bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    private ProdutoRecord trancar(UUID id) {
+        return bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
     private void preencher(ProdutoRecord p, OperacoesDeProdutos.DadosDoProduto d) {
