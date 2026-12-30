@@ -6,7 +6,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 ## Nodes
 | id | node | branch | blocked-by | status |
 | --- | --- | --- | --- | --- |
-| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | revisão: CHANGES NEEDED |
+| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | a corrigir a revisão |
 | E1 | regras: inventário | — | — | fechado |
 | E2 | regras: caixa e POS | — | — | fechado |
 | E3 | regras: pagamentos, notas, importação e o resto da faturação | — | — | fechado |
@@ -15,8 +15,8 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
 | N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
-| I | inventário, categorias e produto | fase-2/inventario | N1a | em curso |
-| C | caixa e terminais | fase-2/caixa | N1b | em curso |
+| I | inventário, categorias e produto | fase-2/inventario | N1a | em revisão (35ee4a0) |
+| C | caixa e terminais | fase-2/caixa | N1b | a corrigir a revisão (9f04134) |
 | F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
 | NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
 | V | POS | fase-2/pos | I C F | por fazer |
@@ -39,3 +39,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - P: revisão APPROVE; os pontos opcionais 1, 5 e 7 corrigidos, o 2 e o 6 escritos em `paridade.md`. O 3 (justificar sem contar) não se faz: aqui é recusado, e prova-o o teste do Inventário.
 - M: revisão CHANGES NEEDED. A corrigir quando houver lugar: (1) `_gestpro` chega a root pelo newsyslog, que segue ligações simbólicas em `/Library/Logs/GestPro`; (2) limite de 600 s dos scripts do `.pkg`; (3) licenças das bibliotecas do PostgreSQL da EDB, também em Windows; opcionais: `#!/bin/bash` e PATH antes de tudo, IDs de conta acima de 441, uma actualização interrompida no `provar.sh`, rotação de `arranque.log`, mensagens exactas nas recusas.
 - 2026-12-30: PR #29 junto em `main` por ordem do utilizador («faz o merge do PR 29 já»), commit bae8fd5, `main` local actualizado. CI completo e verde de 3f20099: https://github.com/fxavier/gestpro-desktop/actions/runs/52811597026. Na execução do push (52811589137) ficou por correr a repetição de «Servidor · macOS Apple Silicon», por falta de máquina; cancelei-a.
+- C: 388 testes, 0 falhas. Revisão CHANGES NEEDED: a `Gaveta` aceitava dinheiro com o módulo CAIXA fora de Activo. Sangria e reforço no caixa de outra pessoa passam a exigir `caixa:fechar_de_outro` (D-5 do relatório de regras). Um caixa aberto com o módulo desligado e a Licença expirada fecha-se: testado pelo revisor.
+- I: 401 testes, 0 falhas; 68 dos 72 passos de stock comparados com o gespro. Dívidas para a pista V (POS): fechar as sessões POS órfãs de um caixa fechado, `exigirAbertaComSaldo` antes de cada devolução, e um teste de que existe um gancho `AoTerminarCaixa`.
+- D1 (Postos e PIN): worktree `postos` criado em ba0079d; arranca quando houver lugar (limite de 3 executores).
