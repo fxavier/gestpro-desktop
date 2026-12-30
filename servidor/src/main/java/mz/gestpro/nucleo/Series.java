@@ -17,7 +17,11 @@ public interface Series {
     List<Estado> estados(Tipo tipo);
 
     /** @param ultimo zero se ainda não deu nenhum */
-    record Estado(UUID serie, String prefixo, int ano, int ultimo) {}
+    record Estado(UUID serie, String prefixo, int ano, int ultimo) {
+        public String numero(int sequencia) {
+            return "%s/%d/%06d".formatted(prefixo, ano, sequencia);
+        }
+    }
 
     enum Tipo {
         FATURA("FAT");
