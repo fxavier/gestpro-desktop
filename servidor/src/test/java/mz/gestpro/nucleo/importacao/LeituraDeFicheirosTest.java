@@ -155,6 +155,15 @@ class LeituraDeFicheirosTest {
         }
     }
 
+    @Test
+    void estilosEstragadosNaoSeLeem() {
+        for (var estilos : List.of("<styleSheet><numFmts><numFmt numFmtId=\"164\"/></numFmts></styleSheet>", "<styleSheet><numFmts><numFmt formatCode=\"d\"/></numFmts></styleSheet>", "<styleSheet><cellXfs>")) {
+            var partes = FicheiroExcel.partes("<sheetData>" + linha(1, "codigo") + linha(2, "A1") + "</sheetData>");
+            partes.put("xl/styles.xml", estilos);
+            assertThatThrownBy(() -> excel(FicheiroExcel.zip(partes))).as(estilos).isInstanceOfAny(javax.xml.stream.XMLStreamException.class, IllegalArgumentException.class);
+        }
+    }
+
     /** 1500,50 sem aspas, num ficheiro separado por vírgulas, são dois campos: tudo o que vem a seguir anda uma coluna para o lado. */
     @Test
     void umaLinhaComMaisCamposDoQueOCabecalhoRecusaSe() throws Exception {

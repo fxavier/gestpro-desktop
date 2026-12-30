@@ -237,6 +237,16 @@ class ImportacaoTest extends CenarioDaApi {
         }
     }
 
+    @Test
+    void umNumeroEnormeEmTodasAsLinhasNaoEsgotaAMemoria() {
+        for (var coluna : List.of("limite de credito", "dias de pagamento")) {
+            var linhas = "<row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>1</v></c><c t=\"s\"><v>2</v></c><c t=\"s\"><v>3</v></c></row>"
+                + IntStream.range(0, 20_000).mapToObj(i -> "<row><c t=\"s\"><v>4</v></c><c t=\"s\"><v>5</v></c><c><v>" + (100_000_000 + i) + "</v></c><c t=\"s\"><v>6</v></c></row>").collect(Collectors.joining());
+            var ficheiro = FicheiroExcel.com(linhas, "<t>nome</t>", "<t>tipo</t>", "<t>nuit</t>", "<t>" + coluna + "</t>", "<t>Ana Sitoe</t>", "<t>singular</t>", "<t>" + "1".repeat(32_765) + ",5</t>");
+            assertThat(erros(importar("clientes", "grande.xlsx", ficheiro, true))).hasSize(1000).first().isEqualTo("2 " + coluna + ": Não é um número.");
+        }
+    }
+
     /** As recusas e os erros por linha não deixam nos registos quem estava no ficheiro. */
     @Test
     void osRegistosNaoFicamComDadosDoFicheiro(CapturedOutput registos) {

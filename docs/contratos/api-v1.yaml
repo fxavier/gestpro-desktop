@@ -702,7 +702,7 @@ paths:
       operationId: registarEntradaDeStock
       description: |
         Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
-        Recusado com ARMAZEM_INACTIVO ou PRODUTO_SEM_STOCK.
+        Recusado com ARMAZEM_INACTIVO, PRODUTO_SEM_STOCK ou, com a razão StockInicial, STOCK_INICIAL_REPETIDO.
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
@@ -1712,6 +1712,7 @@ components:
         - ARMAZEM_INACTIVO
         - LIMITE_DE_ARMAZENS
         - PRODUTO_SEM_STOCK
+        - STOCK_INICIAL_REPETIDO
         - STOCK_INSUFICIENTE
         - MOVIMENTO_JA_REGISTADO
         - CONTAGEM_EM_ABERTO

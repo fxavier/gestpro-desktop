@@ -146,6 +146,7 @@ class StockNaBase implements Stock {
         }
         exigirQueControlam(dosProdutos);
         trancarSaldos(dosArmazens, dosProdutos);
+        exigirPrimeiroStockInicial(List.of(movimentos));
         for (var m : movimentos) mover(pedido, null, m, autor);
     }
 
@@ -157,6 +158,14 @@ class StockNaBase implements Stock {
             .where(MOVIMENTO_STOCK.PRODUTO.eq(DSL.any(ids(dosProdutos))), MOVIMENTO_STOCK.DOCUMENTO_TIPO.eq(Razao.StockInicial.name())).fetchSet(m -> new Lugar(m.value1(), m.value2()));
     }
 
+    /** Só com os saldos já trancados: antes disso, o de outra pessoa podia estar por confirmar. */
+    private void exigirPrimeiroStockInicial(List<Movimento> movimentos) {
+        var iniciais = movimentos.stream().filter(m -> m.razao() == Razao.StockInicial).toList();
+        if (iniciais.isEmpty()) return;
+        var jaTem = comStockInicial(iniciais.stream().map(Movimento::produto).collect(Collectors.toSet()));
+        if (iniciais.stream().anyMatch(m -> jaTem.contains(new Lugar(m.produto(), m.armazem())))) throw new Recusa(CodigoErro.STOCK_INICIAL_REPETIDO);
+    }
+
     /** O stock inicial de um ficheiro: só entradas, sem repetir o produto no mesmo armazém. Os saldos trancam-se pela ordem de toda a gente. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void importar(UUID importacao, UUID autor, List<Movimento> entradas) {
@@ -166,6 +175,7 @@ class StockNaBase implements Stock {
         var produto = DSL.field("e.produto", UUID.class);
         var armazem = DSL.field("e.armazem", UUID.class);
         trancarSaldos(DSL.select(produto, armazem).from(pares).orderBy(produto, armazem));
+        exigirPrimeiroStockInicial(entradas);
         // Aos milhares, de uma vez: linha a linha, as vendas dos mesmos produtos esperavam meio minuto.
         for (int mudados : bd.batch(entradas.stream().map(this::noSaldo).toList()).execute()) if (mudados != 1) throw new IllegalStateException("Saldo por trancar");
         bd.batch(entradas.stream().map(m -> movimento(importacao, null, m, autor)).toList()).execute();

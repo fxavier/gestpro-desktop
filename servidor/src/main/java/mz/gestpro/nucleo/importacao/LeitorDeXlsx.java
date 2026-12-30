@@ -147,7 +147,10 @@ final class LeitorDeXlsx {
                 boolean abre = e == XMLStreamConstants.START_ELEMENT;
                 switch (x.getLocalName()) {
                     case "numFmt" -> {
-                        if (abre && DATA_OU_HORA.matcher(ENFEITES.matcher(x.getAttributeValue(null, "formatCode")).replaceAll("")).find())
+                        if (!abre) continue;
+                        var formato = x.getAttributeValue(null, "formatCode");
+                        if (formato == null) throw new XMLStreamException("Formato sem código");
+                        if (DATA_OU_HORA.matcher(ENFEITES.matcher(formato).replaceAll("")).find())
                             deData.add(Integer.parseInt(x.getAttributeValue(null, "numFmtId")));
                     }
                     case "cellXfs" -> dasCelulas = abre;

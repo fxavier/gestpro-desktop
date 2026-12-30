@@ -17,6 +17,8 @@ final class LinhaLida implements Linha {
     private static final Pattern COM_MILHARES = Pattern.compile("(-?[0-9]{1,3}(?:([., \u00a0\u202f])[0-9]{3})(?:\\2[0-9]{3})*)(?:(?!\\2)[.,]([0-9]+))?");
     private static final Map<String, Boolean> SIM_OU_NAO = Map.of("sim", true, "s", true, "1", true, "nao", false, "n", false, "0", false);
 
+    private static final int MAXIMO_DE_UM_NUMERO = 50;
+
     private final int numero;
     private final Validator validador;
     private final Map<String, Celula> celulas = new HashMap<>();
@@ -53,6 +55,11 @@ final class LinhaLida implements Linha {
     public String decimal(String coluna) {
         var texto = texto(coluna);
         if (texto == null || celulas.get(coluna).especie() == Celula.Especie.NUMERO) return texto;
+        // Nenhum número precisa de tantos: convertido em milhares de linhas, um texto enorme esgotava a memória.
+        if (texto.length() > MAXIMO_DE_UM_NUMERO) {
+            recusar(coluna, "Não é um número.");
+            return null;
+        }
         if (AMBIGUO.matcher(texto).matches()) {
             recusar(coluna, "Número ambíguo. Escreva-o sem separador de milhares, por exemplo 1234 ou 1234,00.");
             return null;

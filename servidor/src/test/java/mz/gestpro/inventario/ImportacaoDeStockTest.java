@@ -80,6 +80,24 @@ class ImportacaoDeStockTest extends CenarioDeInventario {
         aceite(importar("codigo;armazem;quantidade\n" + sku(produto) + ";" + codigo(criarArmazem()) + ";2", false), 1);
     }
 
+    /** À mão e por ficheiro ao mesmo tempo: um só ganha, e o pedido repetido de quem ganhou continua a ser aceite. */
+    @Test
+    void oStockInicialAMaoEPorFicheiroAoMesmoTempoSoEntraUmaVez() throws Exception {
+        for (int volta = 0; volta < 10; volta++) {
+            var produto = criarProduto();
+            var csv = "codigo;armazem;quantidade\n" + sku(produto) + ";" + codigo(armazem) + ";5";
+            var entradas = IntStream.range(0, 4).mapToObj(i -> entrada(produto, "5", "razao", "StockInicial", "motivo", "Abertura")).toList();
+            var r = aoMesmoTempo(8, i -> i % 2 == 0 ? importar(csv + "\n".repeat(i), false) : pedir("POST", "/stock/entradas", admin, entradas.get(i / 2)));
+            assertThat(saldo(produto)).as("volta " + volta).isEqualTo("5.0000");
+            for (int i = 1; i < 8; i += 2) {
+                var repetido = pedir("POST", "/stock/entradas", admin, entradas.get(i / 2));
+                if (r.get(i).estado() == 201) assertThat(repetido.estado()).isEqualTo(201);
+                else assertThat(List.of(r.get(i).codigo(), repetido.codigo())).containsOnly(STOCK_INICIAL_REPETIDO);
+            }
+            assertThat(saldo(produto)).isEqualTo("5.0000");
+        }
+    }
+
     @Test
     void numExcelOsNumerosLeemSePeloValor() {
         var produto = criarProduto();
