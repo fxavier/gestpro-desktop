@@ -17,7 +17,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
 | I | inventário, categorias e produto | fase-2/inventario | N1a | a corrigir a revisão |
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
-| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
+| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em revisão (794321b) |
 | NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
 | V | POS | fase-2/pos | I C F | por fazer |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
@@ -46,3 +46,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - I: revisão CHANGES NEEDED: `controlaStock` desligado com saldo, `contarItem` repetido depois de uma venda, ecrã de produtos que apaga os campos novos. Contratos em 09a71c3.
 - M: na execução 52826838883 o servidor instalou-se sem rede em Apple Silicon e a prova parou na verificação seguinte (leitura de `IsHidden`). Corrigido em 213ed30; à espera do CI. Windows e Ubuntu verdes nessa execução. Antes de vender: libiconv e libintl (LGPL) no PostgreSQL de macOS; compilar sem elas.
 - D1: em curso desde 2c463b2.
+- F: 398 testes, 0 falhas, 1 saltado. Em revisão. Dívidas para a integração: `gerarJooq` (restrição nova da V13), tranca `recebimento:` e ordem das colunas do segundo hash em `servidor.md`, linhas novas em `paridade.md`, voltar a provar o dinheiro com a `Gaveta` verdadeira, conta de vendas da categoria. Para a pista NU: endpoint das contas bancárias (sem ele não se recebe por banco nem por M-Pesa) e escritor de `limite_credito`.
+- D5 (periféricos): `fase-2/perifericos`, em curso desde 7b6f990.
