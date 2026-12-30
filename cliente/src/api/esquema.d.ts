@@ -230,6 +230,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/empresa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O nome e o NUIT vêm da Licença e faltam se não houver nenhuma. Os outros faltam até o administrador os preencher. */
+        get: operations["consultarEmpresa"];
+        put: operations["preencherEmpresa"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Por nome, 50 por página, com os inactivos. */
+        get: operations["listarClientes"];
+        put?: never;
+        /** @description Recusado com NUIT_EM_USO se já existir. */
+        post: operations["criarCliente"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarCliente"];
+        /** @description Substitui todos os dados. Os documentos já emitidos não mudam. */
+        put: operations["alterarCliente"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarCliente"];
+        post?: never;
+        delete: operations["desactivarCliente"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/produtos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Por nome, 50 por página, com os inactivos. */
+        get: operations["listarProdutos"];
+        put?: never;
+        /** @description Recusado com SKU_EM_USO se já existir. */
+        post: operations["criarProduto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/produtos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarProduto"];
+        /** @description Substitui todos os dados. Os documentos já emitidos não mudam. */
+        put: operations["alterarProduto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/produtos/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarProduto"];
+        post?: never;
+        delete: operations["desactivarProduto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/taxas-iva": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As que vigoram hoje, da maior para a menor. Basta a sessão. */
+        get: operations["listarTaxasDeIva"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/balancete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Contas com movimento ou saldo anterior, por código. Os dias são os de Maputo, inclusive. */
+        get: operations["consultarBalancete"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/lancamentos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarLancamento"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Da mais recente para a mais antiga, 50 por página. */
+        get: operations["listarFaturas"];
+        put?: never;
+        /**
+         * @description Emite uma factura a crédito, em meticais: documento, número, lançamento e hash numa só transacção.
+         *     O `id` é escolhido pelo Posto. Repetir o pedido com o mesmo `id`, por exemplo depois de uma falha de rede, devolve a factura já emitida em vez de emitir outra.
+         *     Recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, TAXA_IVA_SEM_VIGENCIA, MOTIVO_ISENCAO_EM_FALTA,
+         *     DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, SERIE_NAO_ENCONTRADA, DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE.
+         */
+        post: operations["emitirFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/integridade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Recalcula a cadeia de hashes de todas as séries. */
+        get: operations["verificarFaturas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar ou se o ficheiro não bater com o SHA-256 gravado. */
+        get: operations["descarregarFatura"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -248,7 +504,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -316,6 +572,219 @@ export interface components {
                 postos: number | null;
                 armazens: number | null;
             };
+        };
+        /** @description Resposta. Sempre com 2 casas */
+        Dinheiro: string;
+        /** @description Pedido. Até 2 casas */
+        Preco: string;
+        /** @description Maior do que zero, até 4 casas. Na resposta, sempre com 4 */
+        Quantidade: string;
+        /** @description Fracção: 0.16 são 16%. Na resposta, sem zeros à direita */
+        Taxa: string;
+        Nuit: string;
+        Saldo: string;
+        DadosDaEmpresa: {
+            endereco: string;
+            cidade: string;
+            provincia: string;
+            telefone?: string;
+            /** Format: email */
+            email?: string;
+            /** @enum {string} */
+            regimeIva: "NORMAL" | "SIMPLIFICADO" | "ISENTO";
+        };
+        Empresa: {
+            nome?: string;
+            nuit?: components["schemas"]["Nuit"];
+            endereco?: string;
+            cidade?: string;
+            provincia?: string;
+            telefone?: string;
+            /** Format: email */
+            email?: string;
+            /** @enum {string} */
+            regimeIva?: "NORMAL" | "SIMPLIFICADO" | "ISENTO";
+        };
+        DadosDoCliente: {
+            nome: string;
+            /** @enum {string} */
+            tipo: "FISICA" | "JURIDICA" | "REVENDEDOR";
+            nuit: components["schemas"]["Nuit"];
+            /** Format: email */
+            email?: string;
+            telefone?: string;
+            endereco?: string;
+            cidade?: string;
+            diasPagamento: number;
+        };
+        Cliente: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+            activo: boolean;
+            nome: string;
+            /** @enum {string} */
+            tipo: "FISICA" | "JURIDICA" | "REVENDEDOR";
+            nuit: components["schemas"]["Nuit"];
+            /** Format: email */
+            email?: string;
+            telefone?: string;
+            endereco?: string;
+            cidade?: string;
+            diasPagamento: number;
+        };
+        DadosDoProduto: {
+            sku: string;
+            nome: string;
+            unidadeMedida: string;
+            precoVenda: components["schemas"]["Preco"];
+            taxaIva: components["schemas"]["Taxa"];
+        };
+        Produto: {
+            /** Format: uuid */
+            id: string;
+            activo: boolean;
+            sku: string;
+            nome: string;
+            unidadeMedida: string;
+            precoVenda: components["schemas"]["Dinheiro"];
+            taxaIva: components["schemas"]["Taxa"];
+        };
+        PaginaClientes: {
+            itens: components["schemas"]["Cliente"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        PaginaProdutos: {
+            itens: components["schemas"]["Produto"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        PaginaFaturas: {
+            itens: components["schemas"]["ResumoDeFatura"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        ContaDoBalancete: {
+            codigo: string;
+            nome: string;
+            saldoAnterior: components["schemas"]["Saldo"];
+            debitos: components["schemas"]["Dinheiro"];
+            creditos: components["schemas"]["Dinheiro"];
+            saldoActual: components["schemas"]["Saldo"];
+        };
+        Balancete: {
+            contas: components["schemas"]["ContaDoBalancete"][];
+            totalDebitos: components["schemas"]["Dinheiro"];
+            totalCreditos: components["schemas"]["Dinheiro"];
+        };
+        Partida: {
+            conta: string;
+            nomeDaConta: string;
+            /** @enum {string} */
+            lado: "DEBITO" | "CREDITO";
+            valor: components["schemas"]["Dinheiro"];
+            historico: string;
+        };
+        Lancamento: {
+            /** Format: uuid */
+            id: string;
+            diario: string;
+            periodo: string;
+            /** @description Seis algarismos */
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            historico: string;
+            valorTotal: components["schemas"]["Dinheiro"];
+            partidas: components["schemas"]["Partida"][];
+        };
+        PedidoDeLinha: {
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            quantidade: components["schemas"]["Quantidade"];
+            precoUnitario: components["schemas"]["Preco"];
+            /** @description Valor, não percentagem. Por omissão, 0 */
+            desconto?: components["schemas"]["Preco"];
+            taxaIva: components["schemas"]["Taxa"];
+            /** @description Obrigatório a 0%, ignorado nas outras taxas */
+            motivoIsencao?: string;
+        };
+        PedidoDeFatura: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cliente: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            /** Format: date-time */
+            dataVencimento: string;
+            observacoes?: string;
+            linhas: components["schemas"]["PedidoDeLinha"][];
+        };
+        LinhaDeFatura: {
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            quantidade: components["schemas"]["Quantidade"];
+            precoUnitario: components["schemas"]["Dinheiro"];
+            desconto: components["schemas"]["Dinheiro"];
+            taxaIva: components["schemas"]["Taxa"];
+            motivoIsencao?: string;
+            subtotal: components["schemas"]["Dinheiro"];
+            iva: components["schemas"]["Dinheiro"];
+            total: components["schemas"]["Dinheiro"];
+        };
+        ResumoDeFatura: {
+            /** Format: uuid */
+            id: string;
+            /** @example FAT/2026/000001 */
+            numero: string;
+            /** @description Na data da emissão */
+            clienteNome: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            /** Format: date-time */
+            dataVencimento: string;
+            /** @description Calculado na leitura. Passou o dia de vencimento em Maputo */
+            vencida: boolean;
+            total: components["schemas"]["Dinheiro"];
+        };
+        Fatura: {
+            /** Format: uuid */
+            id: string;
+            /** @example FAT/2026/000001 */
+            numero: string;
+            /** @description Na data da emissão */
+            clienteNome: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            /** Format: date-time */
+            dataVencimento: string;
+            /** @description Calculado na leitura. Passou o dia de vencimento em Maputo */
+            vencida: boolean;
+            total: components["schemas"]["Dinheiro"];
+            /** Format: uuid */
+            cliente: string;
+            clienteNuit: components["schemas"]["Nuit"];
+            clienteMorada?: string;
+            subtotal: components["schemas"]["Dinheiro"];
+            ivaTotal: components["schemas"]["Dinheiro"];
+            observacoes?: string;
+            hash: string;
+            /** Format: uuid */
+            lancamento: string;
+            linhas: components["schemas"]["LinhaDeFatura"][];
+        };
+        Integridade: {
+            verificadas: number;
+            /** @description Vazio se está tudo intacto */
+            falhas: {
+                numero: string;
+                /** @enum {string} */
+                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "TOTAIS_NAO_BATEM";
+            }[];
         };
     };
     responses: {
@@ -795,6 +1264,521 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Empresa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    preencherEmpresa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaEmpresa"];
+            };
+        };
+        responses: {
+            /** @description Gravada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Empresa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarClientes: {
+        parameters: {
+            query?: {
+                /** @description Parte do nome ou do código, ou o NUIT */
+                pesquisa?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaClientes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoCliente"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cliente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cliente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoCliente"];
+            };
+        };
+        responses: {
+            /** @description Alterado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cliente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activo */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarCliente: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desactivado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarProdutos: {
+        parameters: {
+            query?: {
+                /** @description Parte do nome ou do código, ou o NUIT */
+                pesquisa?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaProdutos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarProduto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoProduto"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Produto"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarProduto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Produto"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarProduto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoProduto"];
+            };
+        };
+        responses: {
+            /** @description Alterado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Produto"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarProduto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Activo */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarProduto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Desactivado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarTaxasDeIva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Taxa"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarBalancete: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Balancete"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarLancamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Lancamento"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarFaturas: {
+        parameters: {
+            query?: {
+                /** @description Parte do número ou do nome do cliente */
+                pesquisa?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaFaturas"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    emitirFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeFatura"];
+            };
+        };
+        responses: {
+            /** @description Emitida */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fatura"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    verificarFaturas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Integridade"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fatura"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
             default: components["responses"]["Erro"];
         };

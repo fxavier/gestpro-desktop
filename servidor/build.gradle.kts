@@ -39,6 +39,8 @@ dependencies {
     implementation("org.springframework.modulith:spring-modulith-starter-core")
     // Argon2id (Spring Security) e certificado próprio da Instalação.
     implementation("org.bouncycastle:bcpkix-jdk18on:1.84")
+    // PDF das faturas. Traz a letra Liberation Sans, que se embebe no documento.
+    implementation("org.apache.pdfbox:pdfbox:3.0.8")
     runtimeOnly("org.postgresql:postgresql")
 
     "geracaoImplementation"(platform(org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES))

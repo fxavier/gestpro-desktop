@@ -3,7 +3,7 @@ info:
   title: GestPro Desktop
   version: '1'
   description: |
-    API da fase 0. A sessão viaja em `Authorization: Bearer`; não há cookies.
+    A sessão viaja em `Authorization: Bearer`; não há cookies.
     Cada operação indica em `x-classe` a sua classe, que decide se passa em Leitura e com o relógio recuado:
 
     | Classe | Instalação em Leitura | Relógio recuado |
@@ -15,6 +15,9 @@ info:
     | EMISSAO | recusada | recusada |
 
     A verificação segue sempre a ordem: sessão, estado do módulo, permissão, transacção.
+    `x-modulo` diz de que módulo é a operação; sem ele, é do Núcleo. `x-por-implementar` marca o que ainda não existe no servidor.
+    Dinheiro, quantidades e taxas viajam em texto, com ponto decimal: um `number` de JavaScript perde cêntimos.
+    Os instantes têm no máximo milissegundos.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
@@ -270,6 +273,254 @@ paths:
       responses:
         '204': { description: Aplicado }
         default: { $ref: '#/components/responses/Erro' }
+  /empresa:
+    get:
+      operationId: consultarEmpresa
+      description: |
+        O nome e o NUIT vêm da Licença e faltam se não houver nenhuma. Os outros faltam até o administrador os preencher.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:ver
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Empresa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: preencherEmpresa
+      x-classe: ESCRITA
+      x-permissao: core_tenancy:configurar
+      x-por-implementar: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaEmpresa' } } } }
+      responses:
+        '200': { description: Gravada, content: { application/json: { schema: { $ref: '#/components/schemas/Empresa' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /clientes:
+    get:
+      operationId: listarClientes
+      description: |
+        Por nome, 50 por página, com os inactivos.
+      x-classe: CONSULTA
+      x-permissao: clientes:ver
+      x-por-implementar: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do nome ou do código, ou o NUIT', schema: { type: string, maxLength: 100 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaClientes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarCliente
+      description: |
+        Recusado com NUIT_EM_USO se já existir.
+      x-classe: ESCRITA
+      x-permissao: clientes:criar
+      x-por-implementar: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCliente' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Cliente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /clientes/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarCliente
+      x-classe: CONSULTA
+      x-permissao: clientes:ver
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cliente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: alterarCliente
+      description: |
+        Substitui todos os dados. Os documentos já emitidos não mudam.
+      x-classe: ESCRITA
+      x-permissao: clientes:editar
+      x-por-implementar: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCliente' } } } }
+      responses:
+        '200': { description: Alterado, content: { application/json: { schema: { $ref: '#/components/schemas/Cliente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /clientes/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarCliente
+      x-classe: ESCRITA
+      x-permissao: clientes:desativar
+      x-por-implementar: true
+      responses:
+        '204': { description: Activo }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarCliente
+      x-classe: ESCRITA
+      x-permissao: clientes:desativar
+      x-por-implementar: true
+      responses:
+        '204': { description: Desactivado }
+        default: { $ref: '#/components/responses/Erro' }
+  /produtos:
+    get:
+      operationId: listarProdutos
+      description: |
+        Por nome, 50 por página, com os inactivos.
+      x-classe: CONSULTA
+      x-permissao: produtos:ver
+      x-por-implementar: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do nome ou do código, ou o NUIT', schema: { type: string, maxLength: 100 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaProdutos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarProduto
+      description: |
+        Recusado com SKU_EM_USO se já existir.
+      x-classe: ESCRITA
+      x-permissao: produtos:criar
+      x-por-implementar: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Produto' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /produtos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarProduto
+      x-classe: CONSULTA
+      x-permissao: produtos:ver
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Produto' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: alterarProduto
+      description: |
+        Substitui todos os dados. Os documentos já emitidos não mudam.
+      x-classe: ESCRITA
+      x-permissao: produtos:editar
+      x-por-implementar: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoProduto' } } } }
+      responses:
+        '200': { description: Alterado, content: { application/json: { schema: { $ref: '#/components/schemas/Produto' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /produtos/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarProduto
+      x-classe: ESCRITA
+      x-permissao: produtos:editar
+      x-por-implementar: true
+      responses:
+        '204': { description: Activo }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarProduto
+      x-classe: ESCRITA
+      x-permissao: produtos:editar
+      x-por-implementar: true
+      responses:
+        '204': { description: Desactivado }
+        default: { $ref: '#/components/responses/Erro' }
+  /taxas-iva:
+    get:
+      operationId: listarTaxasDeIva
+      description: |
+        As que vigoram hoje, da maior para a menor. Basta a sessão.
+      x-classe: CONSULTA
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Taxa' } } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/balancete:
+    get:
+      operationId: consultarBalancete
+      description: |
+        Contas com movimento ou saldo anterior, por código. Os dias são os de Maputo, inclusive.
+      x-classe: CONSULTA
+      x-permissao: financas:relatorios:leitura
+      x-por-implementar: true
+      parameters:
+        - { name: de, in: query, required: true, schema: { type: string, format: date } }
+        - { name: ate, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Balancete' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/lancamentos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarLancamento
+      x-classe: CONSULTA
+      x-permissao: financas:ver
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Lancamento' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturas:
+    get:
+      operationId: listarFaturas
+      description: |
+        Da mais recente para a mais antiga, 50 por página.
+      x-classe: CONSULTA
+      x-modulo: FATURACAO
+      x-permissao: faturacao:ver
+      x-por-implementar: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do número ou do nome do cliente', schema: { type: string, maxLength: 100 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaFaturas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: emitirFatura
+      description: |
+        Emite uma factura a crédito, em meticais: documento, número, lançamento e hash numa só transacção.
+        O `id` é escolhido pelo Posto. Repetir o pedido com o mesmo `id`, por exemplo depois de uma falha de rede, devolve a factura já emitida em vez de emitir outra.
+        Recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, TAXA_IVA_SEM_VIGENCIA, MOTIVO_ISENCAO_EM_FALTA,
+        DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, SERIE_NAO_ENCONTRADA, DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE.
+      x-classe: EMISSAO
+      x-modulo: FATURACAO
+      x-permissao: faturacao:fatura:emitir
+      x-por-implementar: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeFatura' } } } }
+      responses:
+        '201': { description: Emitida, content: { application/json: { schema: { $ref: '#/components/schemas/Fatura' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturas/integridade:
+    get:
+      operationId: verificarFaturas
+      description: |
+        Recalcula a cadeia de hashes de todas as séries.
+      x-classe: CONSULTA
+      x-modulo: FATURACAO
+      x-permissao: faturacao:leitura
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Integridade' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarFatura
+      x-classe: CONSULTA
+      x-modulo: FATURACAO
+      x-permissao: faturacao:ver
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fatura' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturas/{id}/pdf:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: descarregarFatura
+      description: |
+        O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar ou se o ficheiro não bater com o SHA-256 gravado.
+      x-classe: CONSULTA
+      x-modulo: FATURACAO
+      x-permissao: faturacao:ver
+      x-por-implementar: true
+      responses:
+        '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
     sessao: { type: http, scheme: bearer }
@@ -337,6 +588,17 @@ components:
         - REVISAO_INFERIOR
         - REVISAO_EM_CONFLITO
         - DESBLOQUEIO_JA_USADO
+        - EMPRESA_POR_PREENCHER
+        - NUIT_EM_USO
+        - SKU_EM_USO
+        - CLIENTE_NAO_ATIVO
+        - TAXA_IVA_SEM_VIGENCIA
+        - MOTIVO_ISENCAO_EM_FALTA
+        - DESCONTO_EXCEDE_A_LINHA
+        - VENCIMENTO_ANTERIOR_A_EMISSAO
+        - SERIE_NAO_ENCONTRADA
+        - DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE
+        - PDF_POR_GERAR
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -412,3 +674,205 @@ components:
             utilizadores: { type: [integer, 'null'] }
             postos: { type: [integer, 'null'] }
             armazens: { type: [integer, 'null'] }
+    Dinheiro: { type: string, pattern: '^[0-9]{1,16}\.[0-9]{2}$', description: Resposta. Sempre com 2 casas }
+    Preco: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: Pedido. Até 2 casas }
+    Quantidade: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Maior do que zero, até 4 casas. Na resposta, sempre com 4' }
+    Taxa: { type: string, pattern: '^0(\.[0-9]{1,6})?$', description: 'Fracção: 0.16 são 16%. Na resposta, sem zeros à direita' }
+    Nuit: { type: string, pattern: '^[0-9]{9}$' }
+    Saldo: { type: string, pattern: '^-?[0-9]{1,16}\.[0-9]{2}$' }
+    DadosDaEmpresa:
+      type: object
+      required: [endereco, cidade, provincia, regimeIva]
+      properties:
+        endereco: { type: string, minLength: 1, maxLength: 200 }
+        cidade: { type: string, minLength: 1, maxLength: 100 }
+        provincia: { type: string, minLength: 1, maxLength: 100 }
+        telefone: { type: string, maxLength: 20 }
+        email: { type: string, format: email, maxLength: 200 }
+        regimeIva: { type: string, enum: [NORMAL, SIMPLIFICADO, ISENTO] }
+    Empresa:
+      type: object
+      properties:
+        nome: { type: string }
+        nuit: { $ref: '#/components/schemas/Nuit' }
+        endereco: { type: string, minLength: 1, maxLength: 200 }
+        cidade: { type: string, minLength: 1, maxLength: 100 }
+        provincia: { type: string, minLength: 1, maxLength: 100 }
+        telefone: { type: string, maxLength: 20 }
+        email: { type: string, format: email, maxLength: 200 }
+        regimeIva: { type: string, enum: [NORMAL, SIMPLIFICADO, ISENTO] }
+    DadosDoCliente:
+      type: object
+      required: [nome, tipo, nuit, diasPagamento]
+      properties:
+        nome: { type: string, minLength: 2, maxLength: 200 }
+        tipo: { type: string, enum: [FISICA, JURIDICA, REVENDEDOR] }
+        nuit: { $ref: '#/components/schemas/Nuit' }
+        email: { type: string, format: email, maxLength: 200 }
+        telefone: { type: string, maxLength: 20 }
+        endereco: { type: string, maxLength: 200 }
+        cidade: { type: string, maxLength: 100 }
+        diasPagamento: { type: integer, minimum: 0, maximum: 365 }
+    Cliente:
+      type: object
+      required: [id, codigo, activo, nome, tipo, nuit, diasPagamento]
+      properties:
+        id: { type: string, format: uuid }
+        codigo: { type: string }
+        activo: { type: boolean }
+        nome: { type: string, minLength: 2, maxLength: 200 }
+        tipo: { type: string, enum: [FISICA, JURIDICA, REVENDEDOR] }
+        nuit: { $ref: '#/components/schemas/Nuit' }
+        email: { type: string, format: email, maxLength: 200 }
+        telefone: { type: string, maxLength: 20 }
+        endereco: { type: string, maxLength: 200 }
+        cidade: { type: string, maxLength: 100 }
+        diasPagamento: { type: integer, minimum: 0, maximum: 365 }
+    DadosDoProduto:
+      type: object
+      required: [sku, nome, unidadeMedida, precoVenda, taxaIva]
+      properties:
+        sku: { type: string, minLength: 1, maxLength: 50 }
+        nome: { type: string, minLength: 1, maxLength: 200 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
+        precoVenda: { $ref: '#/components/schemas/Preco' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+    Produto:
+      type: object
+      required: [id, activo, sku, nome, unidadeMedida, precoVenda, taxaIva]
+      properties:
+        id: { type: string, format: uuid }
+        activo: { type: boolean }
+        sku: { type: string, minLength: 1, maxLength: 50 }
+        nome: { type: string, minLength: 1, maxLength: 200 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
+        precoVenda: { $ref: '#/components/schemas/Dinheiro' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+    PaginaClientes:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Cliente' } }
+        total: { type: integer, description: De todas as páginas }
+    PaginaProdutos:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Produto' } }
+        total: { type: integer, description: De todas as páginas }
+    PaginaFaturas:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDeFatura' } }
+        total: { type: integer, description: De todas as páginas }
+    ContaDoBalancete:
+      type: object
+      required: [codigo, nome, saldoAnterior, debitos, creditos, saldoActual]
+      properties:
+        codigo: { type: string }
+        nome: { type: string }
+        saldoAnterior: { $ref: '#/components/schemas/Saldo' }
+        debitos: { $ref: '#/components/schemas/Dinheiro' }
+        creditos: { $ref: '#/components/schemas/Dinheiro' }
+        saldoActual: { $ref: '#/components/schemas/Saldo' }
+    Balancete:
+      type: object
+      required: [contas, totalDebitos, totalCreditos]
+      properties:
+        contas: { type: array, items: { $ref: '#/components/schemas/ContaDoBalancete' } }
+        totalDebitos: { $ref: '#/components/schemas/Dinheiro' }
+        totalCreditos: { $ref: '#/components/schemas/Dinheiro' }
+    Partida:
+      type: object
+      required: [conta, nomeDaConta, lado, valor, historico]
+      properties:
+        conta: { type: string }
+        nomeDaConta: { type: string }
+        lado: { type: string, enum: [DEBITO, CREDITO] }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        historico: { type: string }
+    Lancamento:
+      type: object
+      required: [id, diario, periodo, numero, data, historico, valorTotal, partidas]
+      properties:
+        id: { type: string, format: uuid }
+        diario: { type: string }
+        periodo: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        numero: { type: string, description: Seis algarismos }
+        data: { type: string, format: date-time }
+        historico: { type: string }
+        valorTotal: { $ref: '#/components/schemas/Dinheiro' }
+        partidas: { type: array, items: { $ref: '#/components/schemas/Partida' } }
+    PedidoDeLinha:
+      type: object
+      required: [descricao, quantidade, precoUnitario, taxaIva]
+      properties:
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoUnitario: { $ref: '#/components/schemas/Preco' }
+        desconto: { $ref: '#/components/schemas/Preco', description: 'Valor, não percentagem. Por omissão, 0' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        motivoIsencao: { type: string, maxLength: 500, description: 'Obrigatório a 0%, ignorado nas outras taxas' }
+    PedidoDeFatura:
+      type: object
+      required: [id, cliente, dataEmissao, dataVencimento, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        cliente: { type: string, format: uuid }
+        dataEmissao: { type: string, format: date-time }
+        dataVencimento: { type: string, format: date-time }
+        observacoes: { type: string, maxLength: 1000 }
+        linhas: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/PedidoDeLinha' } }
+    LinhaDeFatura:
+      type: object
+      required: [descricao, quantidade, precoUnitario, desconto, taxaIva, subtotal, iva, total]
+      properties:
+        produto: { type: string, format: uuid }
+        descricao: { type: string }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoUnitario: { $ref: '#/components/schemas/Dinheiro' }
+        desconto: { $ref: '#/components/schemas/Dinheiro' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        motivoIsencao: { type: string }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        iva: { $ref: '#/components/schemas/Dinheiro' }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+    ResumoDeFatura:
+      type: object
+      required: [id, numero, clienteNome, dataEmissao, dataVencimento, vencida, total]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string, examples: [FAT/2026/000001] }
+        clienteNome: { type: string, description: Na data da emissão }
+        dataEmissao: { type: string, format: date-time }
+        dataVencimento: { type: string, format: date-time }
+        vencida: { type: boolean, description: Calculado na leitura. Passou o dia de vencimento em Maputo }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+    Fatura:
+      type: object
+      required: [id, numero, clienteNome, dataEmissao, dataVencimento, vencida, total, cliente, clienteNuit, subtotal, ivaTotal, hash, lancamento, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string, examples: [FAT/2026/000001] }
+        clienteNome: { type: string, description: Na data da emissão }
+        dataEmissao: { type: string, format: date-time }
+        dataVencimento: { type: string, format: date-time }
+        vencida: { type: boolean, description: Calculado na leitura. Passou o dia de vencimento em Maputo }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        cliente: { type: string, format: uuid }
+        clienteNuit: { $ref: '#/components/schemas/Nuit' }
+        clienteMorada: { type: string }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        ivaTotal: { $ref: '#/components/schemas/Dinheiro' }
+        observacoes: { type: string }
+        hash: { type: string }
+        lancamento: { type: string, format: uuid }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+    Integridade:
+      type: object
+      required: [verificadas, falhas]
+      properties:
+        verificadas: { type: integer }
+        falhas: { type: array, description: Vazio se está tudo intacto, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, TOTAIS_NAO_BATEM] } } } }

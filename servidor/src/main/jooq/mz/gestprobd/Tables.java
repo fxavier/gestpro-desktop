@@ -4,17 +4,29 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoRecuperacao;
+import mz.gestprobd.tables.ContaPgc;
 import mz.gestprobd.tables.DesbloqueioAplicado;
+import mz.gestprobd.tables.Diario;
+import mz.gestprobd.tables.Empresa;
 import mz.gestprobd.tables.FalhaEntrada;
+import mz.gestprobd.tables.Fatura;
+import mz.gestprobd.tables.FaturaLinha;
+import mz.gestprobd.tables.FaturaPdf;
+import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
+import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.Permissao;
+import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.TaxaIva;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
 
@@ -26,9 +38,19 @@ import mz.gestprobd.tables.UtilizadorPapel;
 public class Tables {
 
     /**
+     * The table <code>cliente</code>.
+     */
+    public static final Cliente CLIENTE = Cliente.CLIENTE;
+
+    /**
      * The table <code>codigo_recuperacao</code>.
      */
     public static final CodigoRecuperacao CODIGO_RECUPERACAO = CodigoRecuperacao.CODIGO_RECUPERACAO;
+
+    /**
+     * The table <code>conta_pgc</code>.
+     */
+    public static final ContaPgc CONTA_PGC = ContaPgc.CONTA_PGC;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -36,9 +58,39 @@ public class Tables {
     public static final DesbloqueioAplicado DESBLOQUEIO_APLICADO = DesbloqueioAplicado.DESBLOQUEIO_APLICADO;
 
     /**
+     * The table <code>diario</code>.
+     */
+    public static final Diario DIARIO = Diario.DIARIO;
+
+    /**
+     * The table <code>empresa</code>.
+     */
+    public static final Empresa EMPRESA = Empresa.EMPRESA;
+
+    /**
      * The table <code>falha_entrada</code>.
      */
     public static final FalhaEntrada FALHA_ENTRADA = FalhaEntrada.FALHA_ENTRADA;
+
+    /**
+     * The table <code>fatura</code>.
+     */
+    public static final Fatura FATURA = Fatura.FATURA;
+
+    /**
+     * The table <code>fatura_linha</code>.
+     */
+    public static final FaturaLinha FATURA_LINHA = FaturaLinha.FATURA_LINHA;
+
+    /**
+     * The table <code>fatura_pdf</code>.
+     */
+    public static final FaturaPdf FATURA_PDF = FaturaPdf.FATURA_PDF;
+
+    /**
+     * The table <code>lancamento</code>.
+     */
+    public static final Lancamento LANCAMENTO = Lancamento.LANCAMENTO;
 
     /**
      * The table <code>licenca_revisao</code>.
@@ -61,9 +113,19 @@ public class Tables {
     public static final PapelPermissao PAPEL_PERMISSAO = PapelPermissao.PAPEL_PERMISSAO;
 
     /**
+     * The table <code>partida</code>.
+     */
+    public static final Partida PARTIDA = Partida.PARTIDA;
+
+    /**
      * The table <code>permissao</code>.
      */
     public static final Permissao PERMISSAO = Permissao.PERMISSAO;
+
+    /**
+     * The table <code>produto</code>.
+     */
+    public static final Produto PRODUTO = Produto.PRODUTO;
 
     /**
      * The table <code>registo_acesso</code>.
@@ -76,9 +138,19 @@ public class Tables {
     public static final Relogio RELOGIO = Relogio.RELOGIO;
 
     /**
+     * The table <code>serie_documento</code>.
+     */
+    public static final SerieDocumento SERIE_DOCUMENTO = SerieDocumento.SERIE_DOCUMENTO;
+
+    /**
      * The table <code>sessao</code>.
      */
     public static final Sessao SESSAO = Sessao.SESSAO;
+
+    /**
+     * The table <code>taxa_iva</code>.
+     */
+    public static final TaxaIva TAXA_IVA = TaxaIva.TAXA_IVA;
 
     /**
      * The table <code>utilizador</code>.

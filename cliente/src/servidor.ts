@@ -54,6 +54,17 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   REVISAO_INFERIOR: 'Já foi aplicada uma Revisão mais recente da Licença.',
   REVISAO_EM_CONFLITO: 'Já foi aplicada outra Licença com a mesma Revisão. Peça uma Revisão nova.',
   DESBLOQUEIO_JA_USADO: 'Este ficheiro de desbloqueio já foi usado. Peça um novo.',
+  EMPRESA_POR_PREENCHER: 'Faltam os dados da empresa. O administrador tem de os preencher antes de emitir.',
+  NUIT_EM_USO: 'Já existe um cliente com esse NUIT.',
+  SKU_EM_USO: 'Já existe um produto com esse código.',
+  CLIENTE_NAO_ATIVO: 'O cliente está desactivado e não pode receber facturas a crédito.',
+  TAXA_IVA_SEM_VIGENCIA: 'A taxa de IVA não está em vigor nessa data.',
+  MOTIVO_ISENCAO_EM_FALTA: 'Uma linha com IVA a 0% tem de indicar o motivo de isenção ou de não sujeição.',
+  DESCONTO_EXCEDE_A_LINHA: 'O desconto não pode exceder o valor da linha.',
+  VENCIMENTO_ANTERIOR_A_EMISSAO: 'A data de vencimento não pode ser anterior à de emissão.',
+  SERIE_NAO_ENCONTRADA: 'Não há série de documentos para o ano dessa data.',
+  DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE: 'A data é anterior à do último documento da série.',
+  PDF_POR_GERAR: 'O documento foi emitido, mas o PDF ainda não pôde ser gerado. Tente de novo.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

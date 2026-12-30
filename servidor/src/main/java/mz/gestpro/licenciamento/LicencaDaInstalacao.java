@@ -16,6 +16,7 @@ import mz.gestpro.contratos.DireitoAosModulos;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.TitularDaInstalacao;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Dados;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Motivo;
 import org.jooq.DSLContext;
@@ -33,7 +34,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * a forma (regras 1 a 7) ficam em memória, porque dependem apenas dos octetos do ficheiro e da Instalação.
  */
 @Service
-public class LicencaDaInstalacao implements DireitoAosModulos {
+public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalacao {
     static final String FICHEIRO = "licenca/licenca.lic";
     private static final Logger REGISTO = LoggerFactory.getLogger(LicencaDaInstalacao.class);
 
@@ -76,6 +77,11 @@ public class LicencaDaInstalacao implements DireitoAosModulos {
         if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA) return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty());
         var utilizadores = licenca.limites().utilizadores();
         return new Direito(licenca.situacao(agora), licenca.modulos(), utilizadores == null ? OptionalInt.empty() : OptionalInt.of(utilizadores));
+    }
+
+    @Override
+    public Optional<Titular> titular() {
+        return Optional.ofNullable(guardada().licenca()).map(l -> new Titular(l.cliente(), l.nuit()));
     }
 
     public InformacaoDaLicenca consultar() {

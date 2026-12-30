@@ -7,21 +7,34 @@ package mz.gestprobd;
 import java.util.Arrays;
 import java.util.List;
 
+import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoRecuperacao;
+import mz.gestprobd.tables.ContaPgc;
 import mz.gestprobd.tables.DesbloqueioAplicado;
+import mz.gestprobd.tables.Diario;
+import mz.gestprobd.tables.Empresa;
 import mz.gestprobd.tables.FalhaEntrada;
+import mz.gestprobd.tables.Fatura;
+import mz.gestprobd.tables.FaturaLinha;
+import mz.gestprobd.tables.FaturaPdf;
+import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
+import mz.gestprobd.tables.Partida;
 import mz.gestprobd.tables.Permissao;
+import mz.gestprobd.tables.Produto;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.TaxaIva;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
 
 import org.jooq.Catalog;
+import org.jooq.Sequence;
 import org.jooq.Table;
 import org.jooq.impl.DSL;
 import org.jooq.impl.SchemaImpl;
@@ -41,9 +54,19 @@ public class DefaultSchema extends SchemaImpl {
     public static final DefaultSchema DEFAULT_SCHEMA = new DefaultSchema();
 
     /**
+     * The table <code>cliente</code>.
+     */
+    public final Cliente CLIENTE = Cliente.CLIENTE;
+
+    /**
      * The table <code>codigo_recuperacao</code>.
      */
     public final CodigoRecuperacao CODIGO_RECUPERACAO = CodigoRecuperacao.CODIGO_RECUPERACAO;
+
+    /**
+     * The table <code>conta_pgc</code>.
+     */
+    public final ContaPgc CONTA_PGC = ContaPgc.CONTA_PGC;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -51,9 +74,39 @@ public class DefaultSchema extends SchemaImpl {
     public final DesbloqueioAplicado DESBLOQUEIO_APLICADO = DesbloqueioAplicado.DESBLOQUEIO_APLICADO;
 
     /**
+     * The table <code>diario</code>.
+     */
+    public final Diario DIARIO = Diario.DIARIO;
+
+    /**
+     * The table <code>empresa</code>.
+     */
+    public final Empresa EMPRESA = Empresa.EMPRESA;
+
+    /**
      * The table <code>falha_entrada</code>.
      */
     public final FalhaEntrada FALHA_ENTRADA = FalhaEntrada.FALHA_ENTRADA;
+
+    /**
+     * The table <code>fatura</code>.
+     */
+    public final Fatura FATURA = Fatura.FATURA;
+
+    /**
+     * The table <code>fatura_linha</code>.
+     */
+    public final FaturaLinha FATURA_LINHA = FaturaLinha.FATURA_LINHA;
+
+    /**
+     * The table <code>fatura_pdf</code>.
+     */
+    public final FaturaPdf FATURA_PDF = FaturaPdf.FATURA_PDF;
+
+    /**
+     * The table <code>lancamento</code>.
+     */
+    public final Lancamento LANCAMENTO = Lancamento.LANCAMENTO;
 
     /**
      * The table <code>licenca_revisao</code>.
@@ -76,9 +129,19 @@ public class DefaultSchema extends SchemaImpl {
     public final PapelPermissao PAPEL_PERMISSAO = PapelPermissao.PAPEL_PERMISSAO;
 
     /**
+     * The table <code>partida</code>.
+     */
+    public final Partida PARTIDA = Partida.PARTIDA;
+
+    /**
      * The table <code>permissao</code>.
      */
     public final Permissao PERMISSAO = Permissao.PERMISSAO;
+
+    /**
+     * The table <code>produto</code>.
+     */
+    public final Produto PRODUTO = Produto.PRODUTO;
 
     /**
      * The table <code>registo_acesso</code>.
@@ -91,9 +154,19 @@ public class DefaultSchema extends SchemaImpl {
     public final Relogio RELOGIO = Relogio.RELOGIO;
 
     /**
+     * The table <code>serie_documento</code>.
+     */
+    public final SerieDocumento SERIE_DOCUMENTO = SerieDocumento.SERIE_DOCUMENTO;
+
+    /**
      * The table <code>sessao</code>.
      */
     public final Sessao SESSAO = Sessao.SESSAO;
+
+    /**
+     * The table <code>taxa_iva</code>.
+     */
+    public final TaxaIva TAXA_IVA = TaxaIva.TAXA_IVA;
 
     /**
      * The table <code>utilizador</code>.
@@ -119,19 +192,38 @@ public class DefaultSchema extends SchemaImpl {
     }
 
     @Override
+    public final List<Sequence<?>> getSequences() {
+        return Arrays.asList(
+            Sequences.CLIENTE_CODIGO
+        );
+    }
+
+    @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            Cliente.CLIENTE,
             CodigoRecuperacao.CODIGO_RECUPERACAO,
+            ContaPgc.CONTA_PGC,
             DesbloqueioAplicado.DESBLOQUEIO_APLICADO,
+            Diario.DIARIO,
+            Empresa.EMPRESA,
             FalhaEntrada.FALHA_ENTRADA,
+            Fatura.FATURA,
+            FaturaLinha.FATURA_LINHA,
+            FaturaPdf.FATURA_PDF,
+            Lancamento.LANCAMENTO,
             LicencaRevisao.LICENCA_REVISAO,
             ModuloDesligado.MODULO_DESLIGADO,
             Papel.PAPEL,
             PapelPermissao.PAPEL_PERMISSAO,
+            Partida.PARTIDA,
             Permissao.PERMISSAO,
+            Produto.PRODUTO,
             RegistoAcesso.REGISTO_ACESSO,
             Relogio.RELOGIO,
+            SerieDocumento.SERIE_DOCUMENTO,
             Sessao.SESSAO,
+            TaxaIva.TAXA_IVA,
             Utilizador.UTILIZADOR,
             UtilizadorPapel.UTILIZADOR_PAPEL
         );

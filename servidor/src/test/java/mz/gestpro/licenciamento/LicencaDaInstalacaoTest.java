@@ -18,6 +18,7 @@ import java.util.stream.IntStream;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.DireitoAosModulos;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.TitularDaInstalacao;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Motivo;
 import org.junit.jupiter.api.Test;
@@ -50,6 +51,15 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
         assertThat(importada.motivo()).isEmpty();
         assertThat(importada.relogioRecuado()).isFalse();
         assertThat(importada.licenca()).contains(new InformacaoDaLicenca.Dados(7, "Exemplo, Lda.", FIM, FIM.plus(DIA.multipliedBy(15)), new Limites(5, 3, null)));
+    }
+
+    @Test
+    void oTitularEODaLicencaMesmoDepoisDeExpirar() {
+        assertThat(licenca.titular()).isEmpty();
+        licenca.importar(emitir(1));
+        assertThat(licenca.titular()).contains(new TitularDaInstalacao.Titular("Exemplo, Lda.", "400000000"));
+        agora.instante = FIM.plus(DIA.multipliedBy(16));
+        assertThat(licenca.titular()).contains(new TitularDaInstalacao.Titular("Exemplo, Lda.", "400000000"));
     }
 
     @Test

@@ -10,6 +10,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `Ficheiros` | arranque | licenciamento, identidade |
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
+| `TitularDaInstalacao` | licenciamento | núcleo |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
 Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
@@ -63,3 +64,21 @@ O `id` da Instalação não se guarda em lado nenhum: calcula-se da chave públi
 ## Ficheiro da licença
 
 O ficheiro grava-se dentro da transacção que regista a Revisão, e os dois podem divergir se o `COMMIT` falhar. Por isso, ao verificar o ficheiro guardado, uma Revisão válida que não esteja na base é acrescentada (`ON CONFLICT DO NOTHING`: a tabela recusa `UPDATE`).
+
+## Núcleo e módulos vendidos
+
+O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações ficam em `nucleo.cadastros`, `nucleo.series` e `nucleo.contabilidade`. Cada módulo tem os seus controladores, que recebem o utilizador do atributo `UtilizadorAutenticado.ATRIBUTO`.
+
+| Interface | Para quê |
+| --- | --- |
+| `Empresas` | Quem emite: nome e NUIT do titular da Licença, resto da tabela `empresa` |
+| `Clientes`, `Produtos`, `TaxasDeIva` | Verificar o que uma fatura refere |
+| `Series` | Numerar sem falhas |
+| `Lancamentos` | Gravar um lançamento equilibrado |
+| `Maputo` | O dia civil dos documentos |
+
+**Ordem das trancas numa emissão:** série, depois diário. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
+
+**Uma fatura não sofre `UPDATE`**, nem durante a emissão: o id nasce no Posto, o lançamento grava-se antes dela e o PDF tem tabela própria.
+
+**Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.

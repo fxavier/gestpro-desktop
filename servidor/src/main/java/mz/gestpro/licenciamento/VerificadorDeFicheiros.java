@@ -56,7 +56,7 @@ class VerificadorDeFicheiros {
         exigirForma(Set.of("SEMESTRAL", "ANUAL").contains(texto(c, "periodicidade")));
         texto(c, "edicao");
         exigirForma(NUIT.matcher(texto(cliente, "nuit")).matches());
-        var licenca = new Licenca(conteudo.jws(), uuid(c, "licencaId"), positivo(c.path("revisao")), texto(cliente, "nome"), modulos(c.path("modulos")),
+        var licenca = new Licenca(conteudo.jws(), uuid(c, "licencaId"), positivo(c.path("revisao")), texto(cliente, "nome"), texto(cliente, "nuit"), modulos(c.path("modulos")),
             new InformacaoDaLicenca.Limites(limite(limites, "utilizadores"), limite(limites, "postos"), limite(limites, "armazens")),
             instante(c, "emitidaEm"), instante(c, "validaAte"));
         exigirEstaInstalacao(c);
