@@ -12,6 +12,7 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { emDinheiro, emQuantidade } from './dinheiro';
 import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro } from './servidor';
 
 /** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
@@ -63,6 +64,26 @@ const ROTULOS: Record<string, string> = {
   precoUnitario: 'Preço unitário',
   desconto: 'Desconto',
   motivoIsencao: 'Motivo de isenção',
+  codigo: 'Código',
+  armazem: 'Armazém',
+  origem: 'Armazém de origem',
+  destino: 'Armazém de destino',
+  razao: 'Razão',
+  motivo: 'Motivo',
+  custoUnitario: 'Custo unitário',
+  justificacao: 'Justificação',
+  limiteCredito: 'Limite de crédito',
+  conta: 'Conta do plano',
+  contaBancaria: 'Conta bancária',
+  sessaoCaixa: 'Sessão de caixa',
+  meio: 'Meio de pagamento',
+  valor: 'Valor',
+  recebidoEm: 'Data do recebimento',
+  fatura: 'Factura',
+  natureza: 'Natureza',
+  contaCredito: 'Conta a creditar',
+  conteudo: 'Ficheiro',
+  nomeFicheiro: 'Nome do ficheiro',
 };
 
 /** «linhas[0].quantidade» é «Linha 1, Quantidade». */
@@ -83,18 +104,47 @@ const CAMPO_DA_RECUSA: Partial<Record<CodigoErro, string>> = {
   CLIENTE_NAO_ATIVO: 'cliente',
   VENCIMENTO_ANTERIOR_A_EMISSAO: 'dataVencimento',
   DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE: 'dataEmissao',
+  NOTA_ANTERIOR_A_FATURA: 'dataEmissao',
+  ARMAZEM_EM_USO: 'codigo',
+  ARMAZEM_INACTIVO: 'armazem',
+  PRODUTO_SEM_STOCK: 'produto',
+  STOCK_INSUFICIENTE: 'quantidade',
+  CONTAGEM_EM_ABERTO: 'armazem',
+  CONTA_BANCARIA_EM_USO: 'nome',
+  PAGAMENTO_EXCEDE_SALDO: 'valor',
+  PAGAMENTO_ANTERIOR_A_EMISSAO: 'recebidoEm',
+  MEIO_PAGAMENTO_SEM_PERMISSAO: 'meio',
+  DEVOLUCAO_SEM_MEIO: 'meio',
+  SESSAO_CAIXA_FECHADA: 'sessaoCaixa',
+  SALDO_DE_CAIXA_INSUFICIENTE: 'sessaoCaixa',
+  CONTA_BANCARIA_INVALIDA: 'contaBancaria',
+  CONTA_CREDITO_INVALIDA: 'contaCredito',
+  FATURA_DE_OUTRO_CLIENTE: 'fatura',
 };
 
 export function camposDe(erro: unknown): Record<string, string> {
   if (!(erro instanceof Recusa)) return {};
   const campo = erro.codigo && CAMPO_DA_RECUSA[erro.codigo];
-  return erro.codigo && campo ? { [campo]: MENSAGENS_ERRO[erro.codigo] } : erro.campos;
+  const { codigo } = erro;
+  if (!codigo || !campo) return erro.campos;
+  // No formulário da conta bancária o campo que o servidor recusa é o da conta do plano.
+  const campos = codigo === 'CONTA_BANCARIA_INVALIDA' ? [campo, 'conta'] : [campo];
+  return Object.fromEntries(campos.map((c) => [c, MENSAGENS_ERRO[codigo]]));
 }
 
 /** Faz a mudança, desenha já o ecrã e leva o foco ao primeiro controlo do seletor. */
 export function mudarEFocar(mudanca: () => void, seletor: string) {
   flushSync(mudanca);
   document.querySelector<HTMLElement>(seletor)?.focus();
+}
+
+/** O que o servidor junta a uma recusa para ajudar a resolvê-la. */
+function detalheDe({ codigo, detalhes }: Recusa) {
+  if (codigo === 'STOCK_INSUFICIENTE' && detalhes.disponivel && detalhes.pedido) {
+    return `${detalhes.nome ? `${detalhes.nome}. ` : ''}Disponível: ${emQuantidade(detalhes.disponivel)}; pedido: ${emQuantidade(detalhes.pedido)}.`;
+  }
+  if (codigo === 'DEVOLUCAO_SEM_MEIO' && detalhes.aDevolver) return `A devolver: ${emDinheiro(detalhes.aDevolver)} MT.`;
+  return undefined;
 }
 
 export function Erro({ erro }: { erro: unknown }) {
@@ -107,6 +157,7 @@ export function Erro({ erro }: { erro: unknown }) {
   return (
     <div ref={caixa} role="alert" tabIndex={-1} className="erro">
       <p>{erro instanceof Error && erro.name === 'Aviso' ? erro.message : mensagemDe(erro)}</p>
+      {erro instanceof Recusa && detalheDe(erro) && <p>{detalheDe(erro)}</p>}
       {campos.length > 0 && (
         <ul>
           {campos.map(([campo, mensagem]) => (
@@ -276,5 +327,58 @@ export function Espera({ erro, repetir }: { erro: unknown; repetir: () => unknow
         Tentar novamente
       </button>
     </>
+  );
+}
+
+/** A pergunta antes de um acto que não se desfaz. */
+export function Confirmar({
+  titulo,
+  botao,
+  aDecorrer,
+  confirmar,
+  voltar,
+  children,
+}: {
+  titulo: string;
+  botao: string;
+  aDecorrer: boolean;
+  confirmar: () => void;
+  voltar: () => void;
+  children?: ReactNode;
+}) {
+  const id = useId();
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => caixa.current?.focus(), []);
+  return (
+    <div ref={caixa} role="alertdialog" aria-labelledby={id} tabIndex={-1} className="aviso">
+      <h2 id={id}>{titulo}</h2>
+      {children}
+      <div className="accoes">
+        <button type="button" disabled={aDecorrer} onClick={confirmar}>
+          {botao}
+        </button>
+        <button type="button" className="secundario" disabled={aDecorrer} onClick={voltar}>
+          Voltar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Termos e valores de um registo; o que não tem valor não se mostra. */
+export function Dados({ linhas }: { linhas: [string, ReactNode][] }) {
+  return (
+    <dl>
+      {linhas.map(
+        ([termo, valor]) =>
+          valor !== undefined &&
+          valor !== '' && (
+            <div key={termo}>
+              <dt>{termo}</dt>
+              <dd>{valor}</dd>
+            </div>
+          ),
+      )}
+    </dl>
   );
 }

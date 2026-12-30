@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { usePedir } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { useJaPassou } from './tempo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 
@@ -35,13 +35,31 @@ function situacaoAgora(
  * Porque é que agora não se grava (ou não se emite uma factura), se for o caso. O servidor volta a verificar:
  * isto só evita oferecer o que ele recusaria.
  */
-export function useIndisponivel(operacao: 'gravar' | 'emitir') {
+export function useIndisponivel(
+  operacao: 'gravar' | 'emitir',
+  modulo: CodigoModulo | undefined = operacao === 'emitir' ? 'FATURACAO' : undefined,
+) {
   const licenca = useLicenca().data;
-  const modulos = useModulos().data;
+  const emLeitura = useEmLeitura(modulo);
   if (licenca?.situacao === 'LEITURA') return MENSAGENS_ERRO.INSTALACAO_EM_LEITURA;
-  if (operacao === 'gravar') return undefined;
-  if (modulos?.find((m) => m.codigo === 'FATURACAO')?.estado === 'LEITURA') return MENSAGENS_ERRO.MODULO_EM_LEITURA;
-  return licenca?.relogioRecuado ? MENSAGENS_ERRO.RELOGIO_RECUADO : undefined;
+  if (emLeitura) return MENSAGENS_ERRO.MODULO_EM_LEITURA;
+  return operacao === 'emitir' && licenca?.relogioRecuado ? MENSAGENS_ERRO.RELOGIO_RECUADO : undefined;
+}
+
+type CodigoModulo = Esquemas['CodigoModulo'];
+
+export function useEmLeitura(modulo?: CodigoModulo) {
+  return useModulos().data?.find((m) => m.codigo === modulo)?.estado === 'LEITURA';
+}
+
+/**
+ * Se uma acção de escrita se mostra. Num módulo em Leitura o servidor tira a permissão: mostra-se indisponível,
+ * com a razão, em vez de desaparecer.
+ */
+export function useOferece(modulo?: CodigoModulo) {
+  const { pode } = useSessao();
+  const emLeitura = useEmLeitura(modulo);
+  return (permissao: string) => pode(permissao) || emLeitura;
 }
 
 export function useTaxas() {

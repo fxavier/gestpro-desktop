@@ -1,12 +1,13 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BotaoDeGravar, Erro, Formulario, Titulo, useAccao } from './comum';
-import { useIndisponivel } from './consultas';
-import { usePedir, useSessao } from './contexto';
+import { useIndisponivel, useOferece } from './consultas';
+import { usePedir } from './contexto';
 import { Paginas } from './Paginas';
+import type { Esquemas } from './servidor';
 
-/** Uma área de registos que se criam, alteram, activam e desactivam: Clientes e Produtos. */
-export function Registos<T extends { id: string; nome: string; activo: boolean }>({
+/** Uma área de registos que se criam, alteram, activam e desactivam: Clientes, Produtos, Armazéns, etc. */
+export function Registos<T extends { id: string; nome: string; activo?: boolean; activa?: boolean }>({
   titulo,
   singular,
   caminho,
@@ -14,6 +15,10 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
   colunas,
   campos,
   corpo,
+  modulo,
+  lista,
+  novo = 'Novo',
+  acoes,
 }: {
   titulo: string;
   singular: string;
@@ -21,12 +26,18 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
   permissoes: { criar: string; editar: string; activacao: string };
   colunas: [string, (registo: T) => ReactNode][];
   campos: (registo?: T) => ReactNode;
-  corpo: (dados: (nome: string) => string) => unknown;
+  corpo: (dados: (nome: string) => string, registo?: T) => unknown;
+  modulo?: Esquemas['CodigoModulo'];
+  /** Como a lista se consulta, quando não é a lista com pesquisa e páginas. */
+  lista?: { pesquisavel: boolean };
+  novo?: 'Novo' | 'Nova';
+  /** Mais acções em cada linha, só de consulta. */
+  acoes?: (registo: T) => ReactNode;
 }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const { pode } = useSessao();
-  const razao = useIndisponivel('gravar');
+  const pode = useOferece(modulo);
+  const razao = useIndisponivel('gravar', modulo);
   const { aDecorrer, erro, executar } = useAccao();
   const [aAlterar, setAAlterar] = useState<T | null>(null);
   const edita = pode(permissoes.editar);
@@ -37,8 +48,10 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
     <>
       <Titulo>{titulo}</Titulo>
       <Erro erro={erro} />
+      {razao && <p className="aviso">{razao}</p>}
       <Paginas<T>
         caminho={caminho}
+        pesquisavel={lista?.pesquisavel}
         tabela={(itens) => (
           <table>
             <thead>
@@ -49,7 +62,7 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
                   </th>
                 ))}
                 <th scope="col">Situação</th>
-                {(edita || activa) && <th scope="col">Acções</th>}
+                {(edita || activa || acoes) && <th scope="col">Acções</th>}
               </tr>
             </thead>
             <tbody>
@@ -64,9 +77,10 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
                       <td key={nome}>{valor(registo)}</td>
                     ),
                   )}
-                  <td>{registo.activo ? 'Activo' : 'Desactivado'}</td>
-                  {(edita || activa) && (
+                  <td>{estaActivo(registo) ? 'Activo' : 'Desactivado'}</td>
+                  {(edita || activa || acoes) && (
                     <td>
+                      {acoes?.(registo)}
                       {edita && (
                         <BotaoDeGravar
                           className="secundario"
@@ -82,15 +96,15 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
                           className="secundario"
                           razao={razao}
                           disabled={aDecorrer}
-                          aria-label={`${registo.activo ? 'Desactivar' : 'Activar'} ${registo.nome}`}
+                          aria-label={`${estaActivo(registo) ? 'Desactivar' : 'Activar'} ${registo.nome}`}
                           onClick={() =>
                             void executar(async () => {
-                              await pedir(registo.activo ? 'DELETE' : 'PUT', `${caminho}/${registo.id}/activacao`);
+                              await pedir(estaActivo(registo) ? 'DELETE' : 'PUT', `${caminho}/${registo.id}/activacao`);
                               await actualizar();
                             })
                           }
                         >
-                          {registo.activo ? 'Desactivar' : 'Activar'}
+                          {estaActivo(registo) ? 'Desactivar' : 'Activar'}
                         </BotaoDeGravar>
                       )}
                     </td>
@@ -110,7 +124,7 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
             indisponivel={razao}
             desistir={{ botao: 'Cancelar', aoDesistir: () => setAAlterar(null) }}
             enviar={async (dados) => {
-              await pedir('PUT', `${caminho}/${aAlterar.id}`, corpo(dados));
+              await pedir('PUT', `${caminho}/${aAlterar.id}`, corpo(dados, aAlterar));
               // Entretanto pode estar aberto outro registo, que não é de fechar.
               setAAlterar((actual) => (actual?.id === aAlterar.id ? null : actual));
               await actualizar();
@@ -121,8 +135,10 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
         </section>
       ) : (
         pode(permissoes.criar) && (
-          <section key="novo" aria-label={`Novo ${singular}`}>
-            <SubTitulo>Novo {singular}</SubTitulo>
+          <section key="novo" aria-label={`${novo} ${singular}`}>
+            <SubTitulo>
+              {novo} {singular}
+            </SubTitulo>
             <Formulario
               botao={`Criar ${singular}`}
               indisponivel={razao}
@@ -141,7 +157,9 @@ export function Registos<T extends { id: string; nome: string; activo: boolean }
   );
 }
 
-function SubTitulo({ focar, children }: { focar?: boolean; children: ReactNode }) {
+const estaActivo = (registo: { activo?: boolean; activa?: boolean }) => registo.activo ?? registo.activa;
+
+export function SubTitulo({ focar, children }: { focar?: boolean; children: ReactNode }) {
   const titulo = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (focar) titulo.current?.focus();

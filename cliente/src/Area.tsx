@@ -10,10 +10,12 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { Armazens } from './Armazens';
 import { Avisos } from './Avisos';
 import { Clientes } from './Clientes';
 import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
+import { Contagem, Contagens } from './Contagens';
 import { useModulos } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { ProvedorDeEmissao } from './emissao';
@@ -24,6 +26,7 @@ import { Modulos } from './Modulos';
 import { NovaFactura } from './NovaFactura';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
+import { Movimentos, Stock } from './Stock';
 import { Utilizadores } from './Utilizadores';
 
 /** O que se vê com sessão aberta. */
@@ -64,6 +67,11 @@ function criarRouter() {
       rota('/facturas', Facturas),
       rota('/facturas/nova', NovaFactura),
       rota('/facturas/$id', Factura),
+      rota('/armazens', Armazens),
+      rota('/stock', Stock),
+      rota('/movimentos', Movimentos),
+      rota('/contagens', Contagens),
+      rota('/contagens/$id', Contagem),
     ]),
     // Não há barra de endereço: o caminho não precisa de sair da memória.
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -145,12 +153,22 @@ function MenuDeModulos() {
 /** As áreas de trabalho: com a permissão e, nas de um módulo vendido, com o módulo utilizável. */
 function MenuDeAreas() {
   const { pode } = useSessao();
-  const faturacao = useModulos().data?.find((m) => m.codigo === 'FATURACAO')?.estado;
+  const modulos = useModulos().data;
+  const usavel = (codigo: Esquemas['CodigoModulo']) => {
+    const estado = modulos?.find((m) => m.codigo === codigo)?.estado;
+    return estado === 'ACTIVO' || estado === 'LEITURA';
+  };
+  const faturacao = usavel('FATURACAO');
+  const inventario = usavel('INVENTARIO');
   const areas = [
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
     { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
-    { para: '/facturas', nome: 'Facturas', visivel: pode('faturacao:ver') && (faturacao === 'ACTIVO' || faturacao === 'LEITURA') },
+    { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
+    { para: '/armazens', nome: 'Armazéns', visivel: inventario && pode('inventario:ver') },
+    { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
+    { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
+    { para: '/contagens', nome: 'Contagens', visivel: inventario && pode('inventario:contagens:ver') },
   ].filter((area) => area.visivel);
   if (!areas.length) return null;
   return (
@@ -197,6 +215,10 @@ function PaginaDoModulo() {
       {modulo.codigo === 'FATURACAO' ? (
         <p>
           Veja as <Link to="/facturas">Facturas</Link>.
+        </p>
+      ) : modulo.codigo === 'INVENTARIO' ? (
+        <p>
+          Veja o <Link to="/stock">Stock</Link>.
         </p>
       ) : (
         <p>Os ecrãs deste módulo chegam numa fase posterior.</p>
