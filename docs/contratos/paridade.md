@@ -32,6 +32,8 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 
 ## Diferenças esperadas da fase 2
 
+`paridade/gerar.sh` escreve também `stock-4362766.json` e `pos-4362766.json`. Cada passo guarda o resultado ou o código da recusa e tudo o que mudou; uma recusa não muda nada. `--defeitos` reproduz os defeitos do gespro, fora da referência.
+
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
 | `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |
@@ -50,3 +52,20 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Código de barras | Pode repetir-se | Único |
 | Movimento manual | Pode dizer que é uma venda | Só `Manual`, `Perda` e `StockInicial` |
 | Custo das vendas | Acerto mensal | Não há: faltam as compras e o fecho de períodos |
+| Permissões `caixa:configurar` e `pos:configurar` | Não existem | ADMIN e GESTOR |
+| Preço, taxa e desconto no POS | Os que o Posto mandar | Os do produto; sem desconto |
+| Quem anula ou devolve com vários caixas abertos | Sai de um qualquer | Sai do caixa onde tem a sessão POS |
+| Meios de pagamento | `M-PESA` e `E-MOLA` na Faturação, `MPESA` e `EMOLA` no POS | Sempre `MPESA` e `EMOLA` |
+| Anular um recebimento | Não há; estornar o lançamento deixa a fatura paga | Há, com lançamento contrário |
+| Lançamento de um recebimento | Documento `Fatura` ou `NotaDebito` | Documento `Recebimento` |
+| Linhas da nota de crédito | Livres, só o total conta | Cada uma credita uma linha da fatura; a última leva o que sobra, sem passar um cêntimo |
+| Data de uma nota de crédito | Pode ser anterior à da fatura | `NOTA_ANTERIOR_A_FATURA` |
+| Liquidar uma nota de crédito | Tudo numa só forma | Abate a dívida e devolve só o que se recebeu a mais |
+| Reembolso de uma fatura por pagar | Sai dinheiro | Abate-se à dívida |
+| Notas de débito no crédito utilizado | Não contam | Contam |
+| PDF das notas | Não há | Há |
+| Fatura vencida com pagamento parcial | Deixa de contar como vencida | Continua vencida |
+| Fornecedor | E-mail obrigatório | Opcional |
+| Cliente, produto e fornecedor | Sem auditoria | Com auditoria |
+| Importação de cadastros e stock | Não há | Há |
+| Anular 0,335 a 10,00 | Nota de 0,34 com um desconto de 0,05 inventado | Nota de 0,335, sem desconto |

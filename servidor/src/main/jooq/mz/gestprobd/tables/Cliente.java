@@ -4,6 +4,7 @@
 package mz.gestprobd.tables;
 
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
@@ -13,6 +14,9 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.Fatura.FaturaPath;
+import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
+import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
+import mz.gestprobd.tables.Venda.VendaPath;
 import mz.gestprobd.tables.records.ClienteRecord;
 
 import org.jooq.Check;
@@ -121,6 +125,11 @@ public class Cliente extends TableImpl<ClienteRecord> {
      */
     public final TableField<ClienteRecord, Instant> CRIADO_EM = createField(DSL.name("criado_em"), SQLDataType.INSTANT.nullable(false), this, "");
 
+    /**
+     * The column <code>cliente.limite_credito</code>.
+     */
+    public final TableField<ClienteRecord, BigDecimal> LIMITE_CREDITO = createField(DSL.name("limite_credito"), SQLDataType.NUMERIC(18, 2).nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.NUMERIC)), this, "");
+
     private Cliente(Name alias, Table<ClienteRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -210,10 +219,47 @@ public class Cliente extends TableImpl<ClienteRecord> {
         return _fatura;
     }
 
+    private transient NotaCreditoPath _notaCredito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito</code> table
+     */
+    public NotaCreditoPath notaCredito() {
+        if (_notaCredito == null)
+            _notaCredito = new NotaCreditoPath(this, null, Keys.NOTA_CREDITO__NOTA_CREDITO_CLIENTE_FKEY.getInverseKey());
+
+        return _notaCredito;
+    }
+
+    private transient NotaDebitoPath _notaDebito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_debito</code> table
+     */
+    public NotaDebitoPath notaDebito() {
+        if (_notaDebito == null)
+            _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_CLIENTE_FKEY.getInverseKey());
+
+        return _notaDebito;
+    }
+
+    private transient VendaPath _venda;
+
+    /**
+     * Get the implicit to-many join path to the <code>venda</code> table
+     */
+    public VendaPath venda() {
+        if (_venda == null)
+            _venda = new VendaPath(this, null, Keys.VENDA__VENDA_CLIENTE_FKEY.getInverseKey());
+
+        return _venda;
+    }
+
     @Override
     public List<Check<ClienteRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("cliente_dias_pagamento_check"), "(((dias_pagamento >= 0) AND (dias_pagamento <= 365)))", true),
+            Internal.createCheck(this, DSL.name("cliente_limite_credito_check"), "((limite_credito >= (0)::numeric))", true),
             Internal.createCheck(this, DSL.name("cliente_nuit_check"), "((nuit ~ '^[0-9]{9}$'::text))", true),
             Internal.createCheck(this, DSL.name("cliente_tipo_check"), "((tipo = ANY (ARRAY['FISICA'::text, 'JURIDICA'::text, 'REVENDEDOR'::text])))", true)
         );

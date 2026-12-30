@@ -15,7 +15,9 @@ import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.MovimentoCaixa.MovimentoCaixaPath;
+import mz.gestprobd.tables.SessaoPos.SessaoPosPath;
 import mz.gestprobd.tables.TerminalPos.TerminalPosPath;
+import mz.gestprobd.tables.VendaDevolucao.VendaDevolucaoPath;
 import mz.gestprobd.tables.records.SessaoCaixaRecord;
 
 import org.jooq.Check;
@@ -250,6 +252,31 @@ public class SessaoCaixa extends TableImpl<SessaoCaixaRecord> {
             _movimentoCaixa = new MovimentoCaixaPath(this, null, Keys.MOVIMENTO_CAIXA__MOVIMENTO_CAIXA_SESSAO_FKEY.getInverseKey());
 
         return _movimentoCaixa;
+    }
+
+    private transient SessaoPosPath _sessaoPos;
+
+    /**
+     * Get the implicit to-many join path to the <code>sessao_pos</code> table
+     */
+    public SessaoPosPath sessaoPos() {
+        if (_sessaoPos == null)
+            _sessaoPos = new SessaoPosPath(this, null, Keys.SESSAO_POS__SESSAO_POS_SESSAO_CAIXA_FKEY.getInverseKey());
+
+        return _sessaoPos;
+    }
+
+    private transient VendaDevolucaoPath _vendaDevolucao;
+
+    /**
+     * Get the implicit to-many join path to the <code>venda_devolucao</code>
+     * table
+     */
+    public VendaDevolucaoPath vendaDevolucao() {
+        if (_vendaDevolucao == null)
+            _vendaDevolucao = new VendaDevolucaoPath(this, null, Keys.VENDA_DEVOLUCAO__VENDA_DEVOLUCAO_SESSAO_CAIXA_FKEY.getInverseKey());
+
+        return _vendaDevolucao;
     }
 
     @Override

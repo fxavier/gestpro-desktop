@@ -63,3 +63,7 @@ CREATE TABLE movimento_caixa (
 );
 CREATE INDEX movimento_caixa_sessao ON movimento_caixa (sessao, criado_em);
 CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON movimento_caixa EXECUTE FUNCTION recusar_alteracao();
+
+-- O gespro não gere terminais, por isso não tem esta permissão.
+INSERT INTO permissao (codigo, descricao) VALUES ('caixa:configurar', 'Criar e alterar Terminais POS');
+INSERT INTO papel_permissao (papel, permissao) VALUES ('ADMIN', 'caixa:configurar'), ('GESTOR', 'caixa:configurar');

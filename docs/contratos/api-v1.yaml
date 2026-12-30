@@ -1001,6 +1001,541 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoDeCaixa' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /faturas/{id}/recebimentos:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: listarRecebimentos
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-por-construir: faturacao
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimentos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: receberFatura
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        Recusado com PAGAMENTO_EXCEDE_SALDO, ou PAGAMENTO_ANTERIOR_A_EMISSAO (comparam-se dias de Maputo).
+      x-modulo: FATURACAO
+      x-classe: ESCRITA
+      x-permissao: faturacao:fatura:pagar
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoRecebimento' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimento' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /recebimentos/{id}/anulacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: anularRecebimento
+      description: |
+        Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO ou SALDO_DE_CAIXA_INSUFICIENTE.
+      x-modulo: FATURACAO
+      x-classe: ESCRITA
+      x-permissao: faturacao:fatura:gerir
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AnulacaoDeRecebimento' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimento' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-credito:
+    get:
+      operationId: listarNotasDeCredito
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-por-construir: faturacao
+      parameters:
+        - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: fatura, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaNotasDeCredito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: emitirNotaDeCredito
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+        Cada linha credita uma linha da factura, com o preço, a taxa e a conta dela. A que esgota a quantidade leva o que sobra do valor.
+        Não muda o que está em aberto na factura: isso faz a liquidação. Recusado com NC_EXCEDE_FATURA ou NOTA_ANTERIOR_A_FATURA. As outras recusas são as de emitirFatura.
+      x-modulo: FATURACAO
+      x-classe: EMISSAO
+      x-permissao: faturacao:nc:emitir
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaNotaDeCredito' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-credito/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarNotaDeCredito
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-por-construir: faturacao
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-credito/{id}/pdf:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: descarregarNotaDeCredito
+      description: |
+        Como descarregarFatura.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-transaccao: propria
+      x-por-construir: faturacao
+      responses:
+        '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-credito/{id}/liquidacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: liquidarNotaDeCredito
+      description: |
+        Abate primeiro o que está em aberto na factura e devolve o resto, que nunca passa do que se recebeu. Só pede meio se houver o que devolver: DEVOLUCAO_SEM_MEIO, com aDevolver nos detalhes.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        Recusado com NOTA_JA_TERMINADA se já estiver liquidada ou cancelada.
+      x-modulo: FATURACAO
+      x-classe: ESCRITA
+      x-permissao: faturacao:nc:liquidar
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/LiquidacaoDeNota' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-credito/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarNotaDeCredito
+      description: |
+        Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA.
+      x-modulo: FATURACAO
+      x-classe: ESCRITA
+      x-permissao: faturacao:nc:cancelar
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeCredito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-debito:
+    get:
+      operationId: listarNotasDeDebito
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-por-construir: faturacao
+      parameters:
+        - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: cliente, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaNotasDeDebito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: emitirNotaDeDebito
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+        A natureza dá a conta creditada: ACERTO_PRECO 711, JUROS_MORA 781, PENALIZACAO 769. As outras pedem-na: CONTA_CREDITO_INVALIDA se faltar ou não for da classe certa.
+        Recusado com FATURA_DE_OUTRO_CLIENTE. As outras recusas são as de emitirFatura.
+      x-modulo: FATURACAO
+      x-classe: EMISSAO
+      x-permissao: faturacao:nd:emitir
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaNotaDeDebito' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeDebito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-debito/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarNotaDeDebito
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-por-construir: faturacao
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeDebito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-debito/{id}/pdf:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: descarregarNotaDeDebito
+      description: |
+        Como descarregarFatura.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-transaccao: propria
+      x-por-construir: faturacao
+      responses:
+        '200': { description: Resultado, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-debito/{id}/recebimentos:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: receberNotaDeDebito
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        Pelo total, de uma só vez: outro valor dá PAGAMENTO_EXCEDE_SALDO ou PEDIDO_INVALIDO.
+      x-modulo: FATURACAO
+      x-classe: ESCRITA
+      x-permissao: faturacao:nd:liquidar
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoRecebimento' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Recebimento' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-debito/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarNotaDeDebito
+      description: |
+        Como a de crédito. Só por receber: NOTA_JA_TERMINADA.
+      x-modulo: FATURACAO
+      x-classe: ESCRITA
+      x-permissao: faturacao:nd:cancelar
+      x-por-construir: faturacao
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Motivo' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/NotaDeDebito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturacao/documentos-do-mes:
+    get:
+      operationId: listarDocumentosDoMes
+      description: |
+        Todos os documentos de um mês de Maputo, para conferir e para o ficheiro mensal da AT. O formato oficial desse ficheiro não é conhecido e não se produz aqui.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:exportar
+      x-por-construir: faturacao
+      parameters:
+        - { name: mes, in: query, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentosDoMes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /clientes/{id}/conta-corrente:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarContaCorrente
+      description: |
+        O que o cliente deve e os documentos que o explicam, do mais recente para o mais antigo. As notas de débito contam.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      x-por-construir: faturacao
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaCorrente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /fornecedores:
+    get:
+      operationId: listarFornecedores
+      x-classe: CONSULTA
+      x-permissao: fornecedores:ver
+      x-por-construir: nucleo
+      parameters:
+        - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaFornecedores' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarFornecedor
+      description: |
+        Recusado com FORNECEDOR_EM_USO se o código ou o NUIT já existir.
+      x-classe: ESCRITA
+      x-permissao: fornecedores:criar
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoFornecedor' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /fornecedores/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarFornecedor
+      x-classe: CONSULTA
+      x-permissao: fornecedores:ver
+      x-por-construir: nucleo
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: alterarFornecedor
+      x-classe: ESCRITA
+      x-permissao: fornecedores:editar
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoFornecedor' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /fornecedores/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarFornecedor
+      x-classe: ESCRITA
+      x-permissao: fornecedores:arquivar
+      x-por-construir: nucleo
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarFornecedor
+      x-classe: ESCRITA
+      x-permissao: fornecedores:arquivar
+      x-por-construir: nucleo
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-bancarias:
+    get:
+      operationId: listarContasBancarias
+      x-classe: CONSULTA
+      x-permissao: financas:banca:contas:leitura
+      x-por-construir: nucleo
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContasBancarias' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarContaBancaria
+      description: |
+        A conta do plano tem de ser de depósitos (12) e aceitar lançamentos: CONTA_BANCARIA_INVALIDA.
+      x-classe: ESCRITA
+      x-permissao: financas:banca:contas:escrita
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-bancarias/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: alterarContaBancaria
+      x-classe: ESCRITA
+      x-permissao: financas:banca:contas:escrita
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-bancarias/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: activarContaBancaria
+      x-classe: ESCRITA
+      x-permissao: financas:banca:contas:escrita
+      x-por-construir: nucleo
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+    delete:
+      operationId: desactivarContaBancaria
+      x-classe: ESCRITA
+      x-permissao: financas:banca:contas:escrita
+      x-por-construir: nucleo
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+  /auditoria:
+    get:
+      operationId: listarAuditoria
+      description: |
+        Do mais recente para o mais antigo.
+      x-classe: CONSULTA
+      x-permissao: admin:ver_auditoria
+      x-por-construir: nucleo
+      parameters:
+        - { name: entidade, in: query, schema: { type: string, maxLength: 50 } }
+        - { name: entidadeId, in: query, schema: { type: string, maxLength: 50 } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaAuditoria' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /produtos/importacao:
+    post:
+      operationId: importarProdutos
+      description: |
+        Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+        O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+      x-classe: ESCRITA
+      x-permissao: produtos:criar
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /clientes/importacao:
+    post:
+      operationId: importarClientes
+      description: |
+        Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+        O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+      x-classe: ESCRITA
+      x-permissao: clientes:criar
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /fornecedores/importacao:
+    post:
+      operationId: importarFornecedores
+      description: |
+        Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+        O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+      x-classe: ESCRITA
+      x-permissao: fornecedores:criar
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /stock/importacao:
+    post:
+      operationId: importarStockInicial
+      description: |
+        Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+        O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+      x-modulo: INVENTARIO
+      x-classe: ESCRITA
+      x-permissao: inventario:movimentar
+      x-por-construir: nucleo
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/terminais/{id}/armazem:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: definirArmazemDoTerminal
+      description: |
+        De que armazém este Terminal POS vende.
+      x-modulo: VENDAS_POS
+      x-classe: ESCRITA
+      x-permissao: pos:configurar
+      x-por-construir: pos
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
+      responses:
+        '204': { description: Feito }
+        default: { $ref: '#/components/responses/Erro' }
+    get:
+      operationId: consultarArmazemDoTerminal
+      description: |
+        NAO_ENCONTRADO enquanto não se definir.
+      x-modulo: VENDAS_POS
+      x-classe: CONSULTA
+      x-permissao: pos:operar
+      x-por-construir: pos
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/sessoes:
+    post:
+      operationId: abrirSessaoPos
+      description: |
+        A sessão do próprio no caixa aberto deste terminal. Se já a tiver aberta, devolve-a. Recusado com TERMINAL_SEM_CAIXA ou TERMINAL_SEM_ARMAZEM.
+      x-modulo: VENDAS_POS
+      x-classe: ESCRITA
+      x-permissao: pos:operar
+      x-por-construir: pos
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaSessaoPos' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/sessoes/{id}/fecho:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: fecharSessaoPos
+      description: |
+        Só a própria: SESSAO_POS_DE_OUTRO.
+      x-modulo: VENDAS_POS
+      x-classe: ENCERRAMENTO
+      x-permissao: pos:operar
+      x-por-construir: pos
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/produtos:
+    get:
+      operationId: procurarProdutosPos
+      description: |
+        Por nome, código ou código de barras exacto. Só activos, no máximo 50, com o disponível no armazém do terminal.
+      x-modulo: VENDAS_POS
+      x-classe: CONSULTA
+      x-permissao: pos:operar
+      x-por-construir: pos
+      parameters:
+        - { name: terminal, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ProdutosPos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/vendas:
+    get:
+      operationId: listarVendas
+      x-modulo: VENDAS_POS
+      x-classe: CONSULTA
+      x-permissao: vendas:ver
+      x-por-construir: pos
+      parameters:
+        - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
+        - { name: sessaoCaixa, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaVendas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: vender
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+        Stock, factura, lançamento e caixa na mesma transacção. O preço e a taxa são os do produto. Os pagamentos, sem o troco, somam o total ao cêntimo: PAGAMENTOS_NAO_BATEM_TOTAL, com total nos detalhes.
+        Sem parte a crédito sai uma Factura-Recibo; com ela, uma Factura, e é preciso cliente: CLIENTE_OBRIGATORIO.
+        Recusado com SESSAO_POS_FECHADA, SESSAO_POS_DE_OUTRO, SESSAO_CAIXA_FECHADA, STOCK_INSUFICIENTE, PRODUTO_INACTIVO e com as recusas de emitirFatura.
+      x-modulo: VENDAS_POS
+      x-classe: EMISSAO
+      x-permissao: pos:operar
+      x-por-construir: pos
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaVenda' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/vendas/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarVenda
+      x-modulo: VENDAS_POS
+      x-classe: CONSULTA
+      x-permissao: vendas:ver
+      x-por-construir: pos
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /pos/vendas/{id}/devolucoes:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: devolverVenda
+      description: |
+        Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+        Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
+        Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
+        Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA.
+      x-modulo: VENDAS_POS
+      x-classe: EMISSAO
+      x-permissao: pos:operar
+      x-por-construir: pos
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaDevolucao' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
+        default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
     sessao: { type: http, scheme: bearer }
@@ -1110,6 +1645,32 @@ components:
         - SESSAO_CAIXA_DE_OUTRO
         - CAIXA_COM_MOVIMENTOS
         - SALDO_DE_CAIXA_INSUFICIENTE
+        - OPERACAO_JA_REGISTADA
+        - PAGAMENTO_EXCEDE_SALDO
+        - PAGAMENTO_ANTERIOR_A_EMISSAO
+        - MEIO_PAGAMENTO_SEM_PERMISSAO
+        - CONTA_BANCARIA_INVALIDA
+        - RECEBIMENTO_JA_ANULADO
+        - NC_EXCEDE_FATURA
+        - NOTA_ANTERIOR_A_FATURA
+        - DEVOLUCAO_SEM_MEIO
+        - NOTA_JA_TERMINADA
+        - CONTA_CREDITO_INVALIDA
+        - FATURA_DE_OUTRO_CLIENTE
+        - CLIENTE_COM_DIVIDA
+        - CLIENTE_TECNICO
+        - FORNECEDOR_EM_USO
+        - CONTA_BANCARIA_EM_USO
+        - IMPORTACAO_REPETIDA
+        - FICHEIRO_ILEGIVEL
+        - TERMINAL_SEM_CAIXA
+        - TERMINAL_SEM_ARMAZEM
+        - SESSAO_POS_FECHADA
+        - SESSAO_POS_DE_OUTRO
+        - PAGAMENTOS_NAO_BATEM_TOTAL
+        - CLIENTE_OBRIGATORIO
+        - PRODUTO_INACTIVO
+        - VENDA_JA_ANULADA
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -1224,6 +1785,7 @@ components:
         endereco: { type: string, maxLength: 200 }
         cidade: { type: string, maxLength: 100 }
         diasPagamento: { type: integer, minimum: 0, maximum: 365 }
+        limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. Ausente: sem limite' }
     Cliente:
       type: object
       required: [id, codigo, activo, nome, tipo, nuit, diasPagamento]
@@ -1239,6 +1801,7 @@ components:
         endereco: { type: string, maxLength: 200 }
         cidade: { type: string, maxLength: 100 }
         diasPagamento: { type: integer, minimum: 0, maximum: 365 }
+        limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. Ausente: sem limite' }
     DadosDoProduto:
       type: object
       required: [sku, nome, unidadeMedida, precoVenda, taxaIva]
@@ -1360,26 +1923,30 @@ components:
         total: { $ref: '#/components/schemas/Dinheiro' }
     ResumoDeFatura:
       type: object
-      required: [id, numero, clienteNome, dataEmissao, dataVencimento, vencida, total]
+      required: [id, numero, clienteNome, dataEmissao, dataVencimento, vencida, total, tipo, emAberto]
       properties:
         id: { type: string, format: uuid }
         numero: { type: string, examples: [FAT/2026/000001] }
         clienteNome: { type: string, description: Na data da emissão }
         dataEmissao: { type: string, format: date-time }
         dataVencimento: { type: string, format: date-time }
-        vencida: { type: boolean, description: Calculado na leitura. Passou o dia de vencimento em Maputo }
+        vencida: { type: boolean, description: Calculado na leitura. Passou o dia de vencimento em Maputo e há valor em aberto }
         total: { $ref: '#/components/schemas/Dinheiro' }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO] }
+        emAberto: { $ref: '#/components/schemas/Dinheiro' }
     Fatura:
       type: object
-      required: [id, numero, clienteNome, dataEmissao, dataVencimento, vencida, total, cliente, clienteNuit, subtotal, ivaTotal, hash, lancamento, linhas]
+      required: [id, numero, clienteNome, dataEmissao, dataVencimento, vencida, total, tipo, emAberto, cliente, clienteNuit, subtotal, ivaTotal, hash, lancamento, linhas]
       properties:
         id: { type: string, format: uuid }
         numero: { type: string, examples: [FAT/2026/000001] }
         clienteNome: { type: string, description: Na data da emissão }
         dataEmissao: { type: string, format: date-time }
         dataVencimento: { type: string, format: date-time }
-        vencida: { type: boolean, description: Calculado na leitura. Passou o dia de vencimento em Maputo }
+        vencida: { type: boolean, description: Calculado na leitura. Passou o dia de vencimento em Maputo e há valor em aberto }
         total: { $ref: '#/components/schemas/Dinheiro' }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO] }
+        emAberto: { $ref: '#/components/schemas/Dinheiro' }
         cliente: { type: string, format: uuid }
         clienteNuit: { $ref: '#/components/schemas/Nuit' }
         clienteMorada: { type: string }
@@ -1682,3 +2249,448 @@ components:
       properties:
         itens: { type: array, items: { $ref: '#/components/schemas/MovimentoDeCaixa' } }
         total: { type: integer, description: De todas as páginas }
+    NovoRecebimento:
+      type: object
+      required: [id, valor, recebidoEm, meio]
+      properties:
+        id: { type: string, format: uuid }
+        valor: { $ref: '#/components/schemas/Preco' }
+        recebidoEm: { type: string, format: date-time }
+        meio: { type: string, enum: [DINHEIRO, TRANSFERENCIA, CHEQUE, MPESA, EMOLA] }
+        contaBancaria: { type: string, format: uuid }
+        sessaoCaixa: { type: string, format: uuid }
+        observacoes: { type: string, maxLength: 500 }
+    Recebimento:
+      type: object
+      required: [id, valor, recebidoEm, meio, lancamento, autor, anulado]
+      properties:
+        id: { type: string, format: uuid }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        recebidoEm: { type: string, format: date-time }
+        meio: { type: string, enum: [DINHEIRO, TRANSFERENCIA, CHEQUE, MPESA, EMOLA] }
+        contaBancaria: { type: string, format: uuid }
+        sessaoCaixa: { type: string, format: uuid }
+        observacoes: { type: string }
+        lancamento: { type: string, format: uuid }
+        autor: { type: string, format: uuid }
+        anulado: { type: boolean }
+        motivoAnulacao: { type: string }
+    Recebimentos:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Recebimento' } }
+    AnulacaoDeRecebimento:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, minLength: 5, maxLength: 500 }
+        sessaoCaixa: { type: string, format: uuid }
+    LinhaACreditar:
+      type: object
+      required: [ordem, quantidade]
+      properties:
+        ordem: { type: integer, minimum: 0, maximum: 199, description: A da linha da factura }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+    NovaNotaDeCredito:
+      type: object
+      required: [id, fatura, motivo, dataEmissao, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        fatura: { type: string, format: uuid }
+        motivo: { type: string, minLength: 1, maxLength: 500 }
+        dataEmissao: { type: string, format: date-time }
+        linhas: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/LinhaACreditar' } }
+    ResumoDeNotaDeCredito:
+      type: object
+      required: [id, numero, fatura, faturaNumero, clienteNome, dataEmissao, total, estado]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fatura: { type: string, format: uuid }
+        faturaNumero: { type: string }
+        clienteNome: { type: string }
+        dataEmissao: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        estado: { type: string, enum: [EMITIDA, LIQUIDADA, CANCELADA] }
+    PaginaNotasDeCredito:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDeNotaDeCredito' } }
+        total: { type: integer, description: De todas as páginas }
+    LiquidacaoFeita:
+      type: object
+      required: [forma, valor]
+      properties:
+        forma: { type: string, enum: [COMPENSACAO, DEVOLUCAO] }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        meio: { type: string, enum: [DINHEIRO, CARTAO, CHEQUE, TRANSFERENCIA, MPESA, EMOLA] }
+    NotaDeCredito:
+      type: object
+      required: [id, numero, fatura, faturaNumero, clienteNome, dataEmissao, total, estado, cliente, clienteNuit, subtotal, ivaTotal, motivo, hash, lancamento, linhas, liquidacoes]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fatura: { type: string, format: uuid }
+        faturaNumero: { type: string }
+        clienteNome: { type: string }
+        dataEmissao: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        estado: { type: string, enum: [EMITIDA, LIQUIDADA, CANCELADA] }
+        cliente: { type: string, format: uuid }
+        clienteNuit: { $ref: '#/components/schemas/Nuit' }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        ivaTotal: { $ref: '#/components/schemas/Dinheiro' }
+        motivo: { type: string }
+        hash: { type: string }
+        lancamento: { type: string, format: uuid }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+        liquidacoes: { type: array, items: { $ref: '#/components/schemas/LiquidacaoFeita' } }
+    LiquidacaoDeNota:
+      type: object
+      properties:
+        meio: { type: string, enum: [DINHEIRO, TRANSFERENCIA, CHEQUE, MPESA, EMOLA] }
+        contaBancaria: { type: string, format: uuid }
+        sessaoCaixa: { type: string, format: uuid }
+    LinhaDeNotaDeDebito:
+      type: object
+      required: [descricao, quantidade, precoUnitario, desconto, taxaIva]
+      properties:
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoUnitario: { $ref: '#/components/schemas/Preco' }
+        desconto: { $ref: '#/components/schemas/Preco' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        motivoIsencao: { type: string, maxLength: 500 }
+    NovaNotaDeDebito:
+      type: object
+      required: [id, cliente, natureza, motivo, dataEmissao, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        cliente: { type: string, format: uuid }
+        fatura: { type: string, format: uuid }
+        natureza: { type: string, enum: [ACERTO_PRECO, JUROS_MORA, PENALIZACAO, DESPESAS_REPERCUTIDAS, OUTRO] }
+        contaCredito: { type: string, pattern: '^[67][0-9]{1,9}$' }
+        motivo: { type: string, minLength: 1, maxLength: 500 }
+        dataEmissao: { type: string, format: date-time }
+        linhas: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/LinhaDeNotaDeDebito' } }
+    ResumoDeNotaDeDebito:
+      type: object
+      required: [id, numero, clienteNome, dataEmissao, total, estado, natureza]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fatura: { type: string, format: uuid }
+        faturaNumero: { type: string }
+        clienteNome: { type: string }
+        dataEmissao: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        estado: { type: string, enum: [EMITIDA, LIQUIDADA, CANCELADA] }
+        natureza: { type: string, enum: [ACERTO_PRECO, JUROS_MORA, PENALIZACAO, DESPESAS_REPERCUTIDAS, OUTRO] }
+    PaginaNotasDeDebito:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDeNotaDeDebito' } }
+        total: { type: integer, description: De todas as páginas }
+    NotaDeDebito:
+      type: object
+      required: [id, numero, clienteNome, dataEmissao, total, estado, natureza, contaCredito, cliente, clienteNuit, subtotal, ivaTotal, motivo, hash, lancamento, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fatura: { type: string, format: uuid }
+        faturaNumero: { type: string }
+        clienteNome: { type: string }
+        dataEmissao: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        estado: { type: string, enum: [EMITIDA, LIQUIDADA, CANCELADA] }
+        natureza: { type: string, enum: [ACERTO_PRECO, JUROS_MORA, PENALIZACAO, DESPESAS_REPERCUTIDAS, OUTRO] }
+        contaCredito: { type: string }
+        cliente: { type: string, format: uuid }
+        clienteNuit: { $ref: '#/components/schemas/Nuit' }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        ivaTotal: { $ref: '#/components/schemas/Dinheiro' }
+        motivo: { type: string }
+        hash: { type: string }
+        lancamento: { type: string, format: uuid }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+        recebimento: { $ref: '#/components/schemas/Recebimento' }
+    BasePorTaxa:
+      type: object
+      required: [taxaIva, base, iva]
+      properties:
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        base: { $ref: '#/components/schemas/Dinheiro' }
+        iva: { $ref: '#/components/schemas/Dinheiro' }
+    DocumentoDoMes:
+      type: object
+      required: [id, tipo, numero, dataEmissao, clienteNome, clienteNuit, subtotal, ivaTotal, total, hash, cancelado, bases]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO, NOTA_CREDITO, NOTA_DEBITO] }
+        numero: { type: string }
+        dataEmissao: { type: string, format: date-time }
+        clienteNome: { type: string }
+        clienteNuit: { $ref: '#/components/schemas/Nuit' }
+        refere: { type: string, description: Número da factura referida por uma nota }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        ivaTotal: { $ref: '#/components/schemas/Dinheiro' }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        hash: { type: string }
+        cancelado: { type: boolean }
+        bases: { type: array, items: { $ref: '#/components/schemas/BasePorTaxa' } }
+    DocumentosDoMes:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/DocumentoDoMes' } }
+        total: { type: integer, description: De todas as páginas }
+    MovimentoDaConta:
+      type: object
+      required: [documento, tipo, numero, data, debito, credito]
+      properties:
+        documento: { type: string, format: uuid }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO, NOTA_CREDITO, NOTA_DEBITO, RECEBIMENTO, ANULACAO, DEVOLUCAO, CANCELAMENTO] }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        debito: { $ref: '#/components/schemas/Dinheiro' }
+        credito: { $ref: '#/components/schemas/Dinheiro' }
+    ContaCorrente:
+      type: object
+      required: [emAberto, vencido, creditoUtilizado, itens, total]
+      properties:
+        emAberto: { $ref: '#/components/schemas/Dinheiro' }
+        vencido: { $ref: '#/components/schemas/Dinheiro' }
+        creditoUtilizado: { $ref: '#/components/schemas/Dinheiro' }
+        limiteCredito: { type: string, description: 'Ausente: sem limite' }
+        itens: { type: array, items: { $ref: '#/components/schemas/MovimentoDaConta' } }
+        total: { type: integer, description: De todas as páginas }
+    DadosDoFornecedor:
+      type: object
+      required: [codigo, nome, tipo, nuit, diasPagamento]
+      properties:
+        codigo: { type: string, minLength: 1, maxLength: 20 }
+        nome: { type: string, minLength: 2, maxLength: 200 }
+        tipo: { type: string, enum: [FISICA, JURIDICA] }
+        nuit: { $ref: '#/components/schemas/Nuit' }
+        email: { type: string, format: email, maxLength: 200 }
+        telefone: { type: string, maxLength: 20 }
+        endereco: { type: string, maxLength: 200 }
+        cidade: { type: string, maxLength: 100 }
+        diasPagamento: { type: integer, minimum: 0, maximum: 365 }
+    Fornecedor:
+      type: object
+      required: [id, activo, codigo, nome, tipo, nuit, diasPagamento]
+      properties:
+        id: { type: string, format: uuid }
+        activo: { type: boolean }
+        codigo: { type: string, minLength: 1, maxLength: 20 }
+        nome: { type: string, minLength: 2, maxLength: 200 }
+        tipo: { type: string, enum: [FISICA, JURIDICA] }
+        nuit: { $ref: '#/components/schemas/Nuit' }
+        email: { type: string, format: email, maxLength: 200 }
+        telefone: { type: string, maxLength: 20 }
+        endereco: { type: string, maxLength: 200 }
+        cidade: { type: string, maxLength: 100 }
+        diasPagamento: { type: integer, minimum: 0, maximum: 365 }
+    PaginaFornecedores:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Fornecedor' } }
+        total: { type: integer, description: De todas as páginas }
+    DadosDaContaBancaria:
+      type: object
+      required: [nome, tipo, conta]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        tipo: { type: string, enum: [BANCO, CARTEIRA_MOVEL] }
+        conta: { type: string, pattern: '^12[0-9]{0,8}$' }
+    ContaBancaria:
+      type: object
+      required: [id, activa, nome, tipo, conta]
+      properties:
+        id: { type: string, format: uuid }
+        activa: { type: boolean }
+        nome: { type: string }
+        tipo: { type: string, enum: [BANCO, CARTEIRA_MOVEL] }
+        conta: { type: string }
+    ContasBancarias:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ContaBancaria' } }
+    FactoDeAuditoria:
+      type: object
+      required: [id, entidade, entidadeId, operacao, autor, registadoEm]
+      properties:
+        id: { type: string, format: uuid }
+        entidade: { type: string }
+        entidadeId: { type: string }
+        operacao: { type: string }
+        antes: { type: object, additionalProperties: true }
+        depois: { type: object, additionalProperties: true }
+        autor: { type: string, format: uuid }
+        registadoEm: { type: string, format: date-time }
+    PaginaAuditoria:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/FactoDeAuditoria' } }
+        total: { type: integer, description: De todas as páginas }
+    Importacao:
+      type: object
+      required: [nomeFicheiro, conteudo, simular]
+      properties:
+        nomeFicheiro: { type: string, minLength: 1, maxLength: 200 }
+        conteudo: { type: string, maxLength: 7000000, description: Em base64 }
+        simular: { type: boolean }
+    ErroDeLinha:
+      type: object
+      required: [linha, mensagem]
+      properties:
+        linha: { type: integer, description: Número da linha no ficheiro }
+        coluna: { type: string }
+        mensagem: { type: string }
+    ResultadoDaImportacao:
+      type: object
+      required: [linhas, gravadas, erros]
+      properties:
+        linhas: { type: integer }
+        gravadas: { type: integer }
+        erros: { type: array, description: No máximo 1000, items: { $ref: '#/components/schemas/ErroDeLinha' } }
+    ArmazemDoTerminal:
+      type: object
+      required: [armazem]
+      properties:
+        armazem: { type: string, format: uuid }
+    NovaSessaoPos:
+      type: object
+      required: [terminal]
+      properties:
+        terminal: { type: string, format: uuid }
+    SessaoPos:
+      type: object
+      required: [id, sessaoCaixa, terminal, operador, abertaEm]
+      properties:
+        id: { type: string, format: uuid }
+        sessaoCaixa: { type: string, format: uuid }
+        terminal: { type: string, format: uuid }
+        operador: { type: string, format: uuid }
+        abertaEm: { type: string, format: date-time }
+        fechadaEm: { type: string, format: date-time }
+    ProdutoPos:
+      type: object
+      required: [id, sku, nome, unidadeMedida, precoVenda, taxaIva]
+      properties:
+        id: { type: string, format: uuid }
+        sku: { type: string }
+        nome: { type: string }
+        unidadeMedida: { type: string }
+        precoVenda: { $ref: '#/components/schemas/Dinheiro' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        codigoBarras: { type: string }
+        disponivel: { type: string, description: Ausente se não controla stock }
+    ProdutosPos:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ProdutoPos' } }
+    LinhaDeVenda:
+      type: object
+      required: [produto, quantidade]
+      properties:
+        produto: { type: string, format: uuid }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        descontoPercentagem: { type: string, pattern: '^[0-9]{1,3}(\.[0-9]{1,2})?$', description: 'De 0 a 100. Por agora o servidor só aceita 0: PEDIDO_INVALIDO' }
+    PagamentoDeVenda:
+      type: object
+      required: [meio, valor]
+      properties:
+        meio: { type: string, enum: [DINHEIRO, CARTAO, TRANSFERENCIA, MPESA, EMOLA, CREDITO] }
+        valor: { $ref: '#/components/schemas/Preco' }
+        recebido: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só com DINHEIRO. O servidor calcula o troco' }
+        referencia: { type: string, maxLength: 100 }
+    NovaVenda:
+      type: object
+      required: [id, sessaoPos, linhas, pagamentos]
+      properties:
+        id: { type: string, format: uuid }
+        sessaoPos: { type: string, format: uuid }
+        cliente: { type: string, format: uuid }
+        linhas: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/LinhaDeVenda' } }
+        pagamentos: { type: array, minItems: 1, maxItems: 10, items: { $ref: '#/components/schemas/PagamentoDeVenda' } }
+    PagamentoFeito:
+      type: object
+      required: [meio, valor, troco]
+      properties:
+        meio: { type: string, enum: [DINHEIRO, CARTAO, TRANSFERENCIA, MPESA, EMOLA, CREDITO] }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        troco: { $ref: '#/components/schemas/Dinheiro' }
+        referencia: { type: string }
+    DevolucaoDeVenda:
+      type: object
+      required: [id, anulacao, notaCredito, motivo, autor, feitaEm, total]
+      properties:
+        id: { type: string, format: uuid }
+        anulacao: { type: boolean }
+        notaCredito: { type: string, description: Número }
+        motivo: { type: string }
+        autor: { type: string, format: uuid }
+        aprovadaPor: { type: string, format: uuid }
+        feitaEm: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+    ResumoDeVenda:
+      type: object
+      required: [id, numero, faturaNumero, vendidaEm, total, anulada]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        faturaNumero: { type: string }
+        clienteNome: { type: string }
+        vendidaEm: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        anulada: { type: boolean }
+    PaginaVendas:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDeVenda' } }
+        total: { type: integer, description: De todas as páginas }
+    Venda:
+      type: object
+      required: [id, numero, fatura, faturaNumero, faturaTipo, sessaoPos, operador, vendidaEm, clienteNome, subtotal, ivaTotal, total, anulada, linhas, pagamentos, devolucoes]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fatura: { type: string, format: uuid }
+        faturaNumero: { type: string }
+        faturaTipo: { type: string, enum: [FATURA, FATURA_RECIBO] }
+        sessaoPos: { type: string, format: uuid }
+        operador: { type: string, format: uuid }
+        vendidaEm: { type: string, format: date-time }
+        cliente: { type: string, format: uuid }
+        clienteNome: { type: string }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        ivaTotal: { $ref: '#/components/schemas/Dinheiro' }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        anulada: { type: boolean }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+        pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoFeito' } }
+        devolucoes: { type: array, items: { $ref: '#/components/schemas/DevolucaoDeVenda' } }
+    PagamentoADevolver:
+      type: object
+      required: [meio, valor]
+      properties:
+        meio: { type: string, enum: [DINHEIRO, CARTAO, TRANSFERENCIA, MPESA, EMOLA] }
+        valor: { $ref: '#/components/schemas/Preco' }
+    NovaDevolucao:
+      type: object
+      required: [id, motivo, devolucao]
+      properties:
+        id: { type: string, format: uuid }
+        motivo: { type: string, minLength: 5, maxLength: 500 }
+        linhas: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/LinhaACreditar' } }
+        devolucao: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/PagamentoADevolver' } }

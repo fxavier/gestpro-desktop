@@ -13,6 +13,7 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.SessaoCaixa.SessaoCaixaPath;
+import mz.gestprobd.tables.TerminalArmazem.TerminalArmazemPath;
 import mz.gestprobd.tables.records.TerminalPosRecord;
 
 import org.jooq.Condition;
@@ -172,6 +173,19 @@ public class TerminalPos extends TableImpl<TerminalPosRecord> {
             _sessaoCaixa = new SessaoCaixaPath(this, null, Keys.SESSAO_CAIXA__SESSAO_CAIXA_TERMINAL_FKEY.getInverseKey());
 
         return _sessaoCaixa;
+    }
+
+    private transient TerminalArmazemPath _terminalArmazem;
+
+    /**
+     * Get the implicit to-many join path to the <code>terminal_armazem</code>
+     * table
+     */
+    public TerminalArmazemPath terminalArmazem() {
+        if (_terminalArmazem == null)
+            _terminalArmazem = new TerminalArmazemPath(this, null, Keys.TERMINAL_ARMAZEM__TERMINAL_ARMAZEM_TERMINAL_FKEY.getInverseKey());
+
+        return _terminalArmazem;
     }
 
     @Override

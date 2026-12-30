@@ -10,16 +10,23 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | E1 | regras: inventário | — | — | fechado |
 | E2 | regras: caixa e POS | — | — | fechado |
 | E3 | regras: pagamentos, notas, importação e o resto da faturação | — | — | fechado |
-| E4 | desenho: Postos, PIN, cópias, periféricos | — | — | em curso |
-| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | em curso |
+| E4 | desenho: Postos, PIN, cópias, periféricos | — | — | fechado |
+| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | em revisão |
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
-| N1b | contratos de faturação e POS | fase-2/integracao | E3 | em curso |
+| N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | por fazer |
 | I | inventário, categorias e produto | fase-2/inventario | N1a | em curso |
-| C | caixa e terminais | fase-2/caixa | N1a | em curso |
+| C | caixa e terminais | fase-2/caixa | N1b | em curso |
+| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
+| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
+| V | POS | fase-2/pos | I C F | por fazer |
+| D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
 ## Registo
 - 2026-12-30: o utilizador aceitou as recomendações para caixa e POS («aceito as tuas recomendações para o caixa e POS. E depois implementa a fase 2»): Q-1 a Q-11 de `regras/caixa-e-pos.md`. Q-1: o caixa é do terminal, com um responsável que o abre e fecha, e cada operador vende nele com a sua sessão POS.
 - As dúvidas do inventário (`regras/inventario.md`, secção 10) ainda não têm resposta do utilizador.
 - Pressupostos até resposta do utilizador, tirados das recomendações: inventário 1 a 10 (sem custo das vendas; custo do stock inicial guardado; 4 casas; `controla_stock`; só armazéns; contagem corrigida; justificar exige contagem e aprovação; sem encomendas; armazém por Terminal POS; OPERADOR cria produtos) e faturação Q-1 a Q-11.
 - N1a, prova local: servidor 349 testes (348 na corrida completa, com uma expectativa errada corrigida e reconfirmada à parte), cliente 186, sem falhas. O `x-por-construir` do OpenAPI marca o que cada pista ainda deve; não pode restar nenhum no fecho.
+- N1b, prova local: servidor 349 testes, 0 falhas, 1 saltado; cliente 186, com a contagem de mensagens de erro (48 para 96) corrigida e o ficheiro repetido (26 passam). O gatilho `exigir_linhas_da_nota` ainda não tem teste: é da pista F.
+- Séries: o `ultimo_hash` proposto em `regras/desktop.md` fica para a pista do registo externo. A emissão tem de recusar quando falta o último documento (`IntegridadeTest`), por isso a pista F mantém a leitura do documento anterior num só sítio.
+- P (a053a52): 72 passos de stock e 72 de POS, corridos no gespro. Todos os defeitos suspeitos se confirmaram.

@@ -16,7 +16,14 @@ import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.Diario.DiarioPath;
 import mz.gestprobd.tables.Fatura.FaturaPath;
+import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
+import mz.gestprobd.tables.NotaCreditoCancelamento.NotaCreditoCancelamentoPath;
+import mz.gestprobd.tables.NotaCreditoLiquidacao.NotaCreditoLiquidacaoPath;
+import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
+import mz.gestprobd.tables.NotaDebitoCancelamento.NotaDebitoCancelamentoPath;
 import mz.gestprobd.tables.Partida.PartidaPath;
+import mz.gestprobd.tables.Recebimento.RecebimentoPath;
+import mz.gestprobd.tables.RecebimentoAnulacao.RecebimentoAnulacaoPath;
 import mz.gestprobd.tables.records.LancamentoRecord;
 
 import org.jooq.Check;
@@ -126,6 +133,11 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
      */
     public final TableField<LancamentoRecord, Instant> CRIADO_EM = createField(DSL.name("criado_em"), SQLDataType.INSTANT.nullable(false), this, "");
 
+    /**
+     * The column <code>lancamento.estorna</code>.
+     */
+    public final TableField<LancamentoRecord, UUID> ESTORNA = createField(DSL.name("estorna"), SQLDataType.UUID, this, "");
+
     private Lancamento(Name alias, Table<LancamentoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -205,12 +217,12 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
 
     @Override
     public List<UniqueKey<LancamentoRecord>> getUniqueKeys() {
-        return Arrays.asList(Keys.LANCAMENTO_DIARIO_PERIODO_NUMERO_KEY);
+        return Arrays.asList(Keys.LANCAMENTO_DIARIO_PERIODO_NUMERO_KEY, Keys.LANCAMENTO_ESTORNA_KEY);
     }
 
     @Override
     public List<ForeignKey<LancamentoRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.LANCAMENTO__LANCAMENTO_DIARIO_FKEY);
+        return Arrays.asList(Keys.LANCAMENTO__LANCAMENTO_DIARIO_FKEY, Keys.LANCAMENTO__LANCAMENTO_ESTORNA_FKEY);
     }
 
     private transient DiarioPath _diario;
@@ -225,6 +237,18 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
         return _diario;
     }
 
+    private transient LancamentoPath _lancamento;
+
+    /**
+     * Get the implicit join path to the <code>lancamento</code> table.
+     */
+    public LancamentoPath lancamento() {
+        if (_lancamento == null)
+            _lancamento = new LancamentoPath(this, Keys.LANCAMENTO__LANCAMENTO_ESTORNA_FKEY, null);
+
+        return _lancamento;
+    }
+
     private transient FaturaPath _fatura;
 
     /**
@@ -237,6 +261,69 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
         return _fatura;
     }
 
+    private transient NotaCreditoCancelamentoPath _notaCreditoCancelamento;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>nota_credito_cancelamento</code> table
+     */
+    public NotaCreditoCancelamentoPath notaCreditoCancelamento() {
+        if (_notaCreditoCancelamento == null)
+            _notaCreditoCancelamento = new NotaCreditoCancelamentoPath(this, null, Keys.NOTA_CREDITO_CANCELAMENTO__NOTA_CREDITO_CANCELAMENTO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _notaCreditoCancelamento;
+    }
+
+    private transient NotaCreditoPath _notaCredito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito</code> table
+     */
+    public NotaCreditoPath notaCredito() {
+        if (_notaCredito == null)
+            _notaCredito = new NotaCreditoPath(this, null, Keys.NOTA_CREDITO__NOTA_CREDITO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _notaCredito;
+    }
+
+    private transient NotaCreditoLiquidacaoPath _notaCreditoLiquidacao;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>nota_credito_liquidacao</code> table
+     */
+    public NotaCreditoLiquidacaoPath notaCreditoLiquidacao() {
+        if (_notaCreditoLiquidacao == null)
+            _notaCreditoLiquidacao = new NotaCreditoLiquidacaoPath(this, null, Keys.NOTA_CREDITO_LIQUIDACAO__NOTA_CREDITO_LIQUIDACAO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _notaCreditoLiquidacao;
+    }
+
+    private transient NotaDebitoCancelamentoPath _notaDebitoCancelamento;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>nota_debito_cancelamento</code> table
+     */
+    public NotaDebitoCancelamentoPath notaDebitoCancelamento() {
+        if (_notaDebitoCancelamento == null)
+            _notaDebitoCancelamento = new NotaDebitoCancelamentoPath(this, null, Keys.NOTA_DEBITO_CANCELAMENTO__NOTA_DEBITO_CANCELAMENTO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _notaDebitoCancelamento;
+    }
+
+    private transient NotaDebitoPath _notaDebito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_debito</code> table
+     */
+    public NotaDebitoPath notaDebito() {
+        if (_notaDebito == null)
+            _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _notaDebito;
+    }
+
     private transient PartidaPath _partida;
 
     /**
@@ -247,6 +334,31 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
             _partida = new PartidaPath(this, null, Keys.PARTIDA__PARTIDA_LANCAMENTO_FKEY.getInverseKey());
 
         return _partida;
+    }
+
+    private transient RecebimentoAnulacaoPath _recebimentoAnulacao;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>recebimento_anulacao</code> table
+     */
+    public RecebimentoAnulacaoPath recebimentoAnulacao() {
+        if (_recebimentoAnulacao == null)
+            _recebimentoAnulacao = new RecebimentoAnulacaoPath(this, null, Keys.RECEBIMENTO_ANULACAO__RECEBIMENTO_ANULACAO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _recebimentoAnulacao;
+    }
+
+    private transient RecebimentoPath _recebimento;
+
+    /**
+     * Get the implicit to-many join path to the <code>recebimento</code> table
+     */
+    public RecebimentoPath recebimento() {
+        if (_recebimento == null)
+            _recebimento = new RecebimentoPath(this, null, Keys.RECEBIMENTO__RECEBIMENTO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _recebimento;
     }
 
     @Override

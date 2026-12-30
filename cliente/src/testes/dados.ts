@@ -35,6 +35,8 @@ export const LICENCA_EM_LEITURA: Esquemas['Licenca'] = {
 
 export const FACTURA: Esquemas['Fatura'] = {
   id: 'cccccccc-0000-0000-0000-000000000001',
+  tipo: 'FATURA',
+  emAberto: '0.00',
   numero: 'FAT/2026/000001',
   cliente: JOSE.id,
   clienteNome: JOSE.nome,

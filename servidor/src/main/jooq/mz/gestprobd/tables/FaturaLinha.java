@@ -14,6 +14,7 @@ import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.ContaPgc.ContaPgcPath;
 import mz.gestprobd.tables.Fatura.FaturaPath;
+import mz.gestprobd.tables.NotaCreditoLinha.NotaCreditoLinhaPath;
 import mz.gestprobd.tables.Produto.ProdutoPath;
 import mz.gestprobd.tables.records.FaturaLinhaRecord;
 
@@ -239,6 +240,19 @@ public class FaturaLinha extends TableImpl<FaturaLinhaRecord> {
             _produto = new ProdutoPath(this, Keys.FATURA_LINHA__FATURA_LINHA_PRODUTO_FKEY, null);
 
         return _produto;
+    }
+
+    private transient NotaCreditoLinhaPath _notaCreditoLinha;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito_linha</code>
+     * table
+     */
+    public NotaCreditoLinhaPath notaCreditoLinha() {
+        if (_notaCreditoLinha == null)
+            _notaCreditoLinha = new NotaCreditoLinhaPath(this, null, Keys.NOTA_CREDITO_LINHA__NOTA_CREDITO_LINHA_FATURA_FATURA_ORDEM_FKEY.getInverseKey());
+
+        return _notaCreditoLinha;
     }
 
     @Override

@@ -13,6 +13,8 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.Fatura.FaturaPath;
+import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
+import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
 import mz.gestprobd.tables.records.SerieDocumentoRecord;
 
 import org.jooq.Check;
@@ -180,11 +182,35 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
         return _fatura;
     }
 
+    private transient NotaCreditoPath _notaCredito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito</code> table
+     */
+    public NotaCreditoPath notaCredito() {
+        if (_notaCredito == null)
+            _notaCredito = new NotaCreditoPath(this, null, Keys.NOTA_CREDITO__NOTA_CREDITO_SERIE_FKEY.getInverseKey());
+
+        return _notaCredito;
+    }
+
+    private transient NotaDebitoPath _notaDebito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_debito</code> table
+     */
+    public NotaDebitoPath notaDebito() {
+        if (_notaDebito == null)
+            _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_SERIE_FKEY.getInverseKey());
+
+        return _notaDebito;
+    }
+
     @Override
     public List<Check<SerieDocumentoRecord>> getChecks() {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("serie_documento_proximo_numero_check"), "((proximo_numero >= 1))", true),
-            Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'VENDA'::text, 'SESSAO_CAIXA'::text, 'CONTAGEM_STOCK'::text])))", true)
+            Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'FATURA_RECIBO'::text, 'NOTA_CREDITO'::text, 'NOTA_DEBITO'::text, 'VENDA'::text, 'SESSAO_CAIXA'::text, 'CONTAGEM_STOCK'::text])))", true)
         );
     }
 

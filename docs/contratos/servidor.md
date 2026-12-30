@@ -77,15 +77,15 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
 
-O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
+O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
-1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`);
+1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
 2. a venda, para anular ou devolver;
 3. a sessão POS e só depois a sessão de caixa;
 4. os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
-5. as séries: `VENDA`, `NOTA_CREDITO`, `FATURA`;
+5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
 6. os diários: `VD`, `CX`, `BN`.
 
 O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
@@ -99,3 +99,11 @@ O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o
 **O que a verificação de integridade não apanha**, se alguém desligar os triggers: na fatura, `data_vencimento`, `observacoes`, cliente, nome e morada do cliente, nome, morada, contacto e regime do emitente, `emitida_por` e `emitida_em`; na linha, `produto` e `conta_vendas`; no lançamento, tudo menos a ligação à fatura, o total e o equilíbrio; em `fatura_pdf`, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque o hash não tem chave: alterar uma fatura e recalcular o hash dela e das seguintes, ou apagar a última fatura com o seu lançamento e recuar a série. O hash do gespro também não cobre estes campos, e não se muda sem perder a paridade. Cobri-los exige um segundo hash, que se faz no início da fase 2.
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
+
+## Auditoria
+
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, contas bancárias, terminais, armazéns e taxas, e as anulações e cancelamentos. Os documentos fiscais não se repetem lá: já dizem quem os emitiu. Nunca leva palavras-passe, PIN nem códigos.
+
+## O segundo hash
+
+`hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver ou se for de antes da migração V13). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.

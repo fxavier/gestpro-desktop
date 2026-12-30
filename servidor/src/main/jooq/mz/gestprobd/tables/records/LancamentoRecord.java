@@ -190,6 +190,20 @@ public class LancamentoRecord extends UpdatableRecordImpl<LancamentoRecord> {
         return (Instant) get(11);
     }
 
+    /**
+     * Setter for <code>lancamento.estorna</code>.
+     */
+    public void setEstorna(UUID value) {
+        set(12, value);
+    }
+
+    /**
+     * Getter for <code>lancamento.estorna</code>.
+     */
+    public UUID getEstorna() {
+        return (UUID) get(12);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -213,7 +227,7 @@ public class LancamentoRecord extends UpdatableRecordImpl<LancamentoRecord> {
     /**
      * Create a detached, initialised LancamentoRecord
      */
-    public LancamentoRecord(UUID id, String diario, String periodo, Integer numero, Instant data, String origem, String documentoTipo, UUID documentoId, String historico, BigDecimal valorTotal, UUID criadoPor, Instant criadoEm) {
+    public LancamentoRecord(UUID id, String diario, String periodo, Integer numero, Instant data, String origem, String documentoTipo, UUID documentoId, String historico, BigDecimal valorTotal, UUID criadoPor, Instant criadoEm, UUID estorna) {
         super(Lancamento.LANCAMENTO);
 
         setId(id);
@@ -228,6 +242,7 @@ public class LancamentoRecord extends UpdatableRecordImpl<LancamentoRecord> {
         setValorTotal(valorTotal);
         setCriadoPor(criadoPor);
         setCriadoEm(criadoEm);
+        setEstorna(estorna);
         resetTouchedOnNotNull();
     }
 }
