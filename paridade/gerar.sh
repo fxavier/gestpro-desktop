@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
-# Corre o gespro congelado sobre o cenário e compara com a referência guardada no repositório.
-#   GESPRO=../gespro paridade/gerar.sh [pasta-de-trabalho]            compara; sai com erro se houver diferença
-#   GESPRO=../gespro paridade/gerar.sh --gravar [pasta-de-trabalho]   substitui a referência
+# Corre o gespro congelado sobre os cenários fixos e compara com as referências guardadas no repositório.
+#   GESPRO=../gespro paridade/gerar.sh [pasta-de-trabalho]             compara; sai com erro se houver diferença
+#   GESPRO=../gespro paridade/gerar.sh --gravar [pasta-de-trabalho]    substitui as referências
+#   GESPRO=../gespro paridade/gerar.sh --defeitos [pasta-de-trabalho]  reproduz os defeitos suspeitos; não toca nas referências
 # Nunca escreve no gespro: trabalha numa cópia do commit. Precisa de Docker, pnpm e Node 24.
 set -euo pipefail
 COMMIT=4362766
 RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 DADOS=$RAIZ/servidor/src/test/resources/paridade
-GRAVAR=; [ "${1:-}" = --gravar ] && { GRAVAR=1; shift; }
+MODO=comparar
+case "${1:-}" in --gravar) MODO=gravar; shift ;; --defeitos) MODO=defeitos; shift ;; esac
 COPIA=${1:-$(mktemp -d)}
 if [ ! -f "$COPIA/.pronto" ]; then
   mkdir -p "$COPIA"
@@ -19,10 +21,38 @@ if [ ! -f "$COPIA/.pronto" ]; then
   (cd "$COPIA" && CI=1 pnpm install --frozen-lockfile && cd apps/erp && pnpm exec prisma generate)
   touch "$COPIA/.pronto"
 fi
-cp "$RAIZ/paridade/fatura.test.ts" "$COPIA/apps/erp/test/integration/paridade-fatura.test.ts"
-SAIDA=$COPIA/fatura.json; rm -f "$SAIDA"
-# TZ=UTC: é o fuso do contentor de produção do gespro, que não define nenhum.
-(cd "$COPIA/apps/erp" && CI=1 TZ=UTC PARIDADE_CENARIO=$DADOS/fatura-cenario.json PARIDADE_SAIDA=$SAIDA \
-  pnpm exec vitest run --config vitest.integration.config.ts test/integration/paridade-fatura.test.ts)
-if [ -n "$GRAVAR" ]; then cp "$SAIDA" "$DADOS/fatura-$COMMIT.json"
-else diff -u "$DADOS/fatura-$COMMIT.json" "$SAIDA" && echo "Referência confirmada."; fi
+APP=$COPIA/apps/erp
+for f in fatura operacoes defeitos; do cp "$RAIZ/paridade/$f.test.ts" "$APP/test/integration/paridade-$f.test.ts"; done
+cp "$RAIZ/paridade/bancada.ts" "$APP/test/integration/paridade-bancada.ts"
+
+# Um PostgreSQL só deste programa, visível só nesta máquina. Cada cenário corre numa base sua.
+PG=gestpro-par2-$$
+trap 'docker rm -fv "$PG" >/dev/null 2>&1 || true' EXIT
+docker run -d --name "$PG" -e POSTGRES_PASSWORD=paridade -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
+for i in $(seq 60); do
+  docker exec "$PG" pg_isready -q -h 127.0.0.1 -U postgres && break
+  [ "$i" = 60 ] && { echo "O PostgreSQL não arrancou." >&2; exit 1; }
+  sleep 1
+done
+URL=postgresql://postgres:paridade@$(docker port "$PG" 5432/tcp | head -1)
+docker exec "$PG" createdb -U postgres modelo
+(cd "$APP" && DATABASE_URL=$URL/modelo DIRECT_URL=$URL/modelo pnpm exec prisma migrate deploy)
+
+# correr <teste> <base> [cenário] [saída]. TZ=UTC: é o fuso do contentor de produção do gespro, que não define nenhum.
+# SKIP_INTEGRATION: o arranque do gespro não cria o contentor dele; a base é a daqui.
+correr() {
+  docker exec "$PG" createdb -U postgres -T modelo "$2"
+  (cd "$APP" && CI=1 TZ=UTC SKIP_INTEGRATION=true DATABASE_URL=$URL/$2 DIRECT_URL=$URL/$2 \
+    PARIDADE_CENARIO=${3:-} PARIDADE_SAIDA=${4:-} \
+    pnpm exec vitest run --config vitest.integration.config.ts "test/integration/paridade-$1.test.ts")
+}
+if [ "$MODO" = defeitos ]; then correr defeitos defeitos; exit; fi
+FALHOU=0
+for c in fatura stock pos; do
+  SAIDA=$COPIA/$c.json; rm -f "$SAIDA"
+  correr "$([ $c = fatura ] && echo fatura || echo operacoes)" "$c" "$DADOS/$c-cenario.json" "$SAIDA"
+  if [ "$MODO" = gravar ]; then cp "$SAIDA" "$DADOS/$c-$COMMIT.json"
+  elif diff -u "$DADOS/$c-$COMMIT.json" "$SAIDA"; then echo "Referência confirmada: $c."
+  else echo "A referência de $c não bate com o gespro." >&2; FALHOU=1; fi
+done
+exit $FALHOU

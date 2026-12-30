@@ -1,0 +1,1026 @@
+{
+ "inicio": "2026-04-01T06:00:00Z",
+ "empresa": {
+  "nome": "Construções Índico, Lda",
+  "nuit": "400123456",
+  "endereco": "Av. 24 de Julho, 100",
+  "cidade": "Maputo",
+  "provincia": "Maputo",
+  "telefone": "840000000",
+  "email": "geral@indico.example",
+  "regimeIva": "NORMAL"
+ },
+ "terminais": {
+  "T1": {
+   "nome": "Balcão 1"
+  },
+  "T2": {
+   "nome": "Balcão 2"
+  },
+  "TX": {
+   "nome": "Avariado",
+   "ativo": false
+  }
+ },
+ "utilizadores": [
+  "Operador",
+  "Outro"
+ ],
+ "categorias": {
+  "Geral": null
+ },
+ "produtos": {
+  "P1": {
+   "nome": "Pão",
+   "categoria": "Geral",
+   "precoVenda": "10.01",
+   "taxaIva": "0.16"
+  },
+  "P2": {
+   "nome": "Queijo",
+   "categoria": "Geral",
+   "precoVenda": "33.33",
+   "taxaIva": "0.16"
+  },
+  "P3": {
+   "nome": "Presunto",
+   "categoria": "Geral",
+   "precoVenda": "500.00",
+   "taxaIva": "0.16"
+  },
+  "P4": {
+   "nome": "Garrafão",
+   "categoria": "Geral",
+   "precoVenda": "1000.00",
+   "taxaIva": "0.16"
+  },
+  "P5": {
+   "nome": "Rebuçado",
+   "categoria": "Geral",
+   "precoVenda": "0.03",
+   "taxaIva": "0.16"
+  },
+  "P6": {
+   "nome": "Livro «escolar»",
+   "categoria": "Geral",
+   "precoVenda": "250.00",
+   "taxaIva": "0"
+  },
+  "P7": {
+   "nome": "Bem à taxa reduzida",
+   "categoria": "Geral",
+   "precoVenda": "100.00",
+   "taxaIva": "0.05"
+  }
+ },
+ "armazens": {
+  "L1": {
+   "nome": "Loja"
+  }
+ },
+ "clientes": {
+  "K": {
+   "nome": "José & Filhos",
+   "tipo": "JURIDICA",
+   "nuit": "400000011",
+   "email": "k@cliente.example",
+   "telefone": "840000001",
+   "diasPagamento": 30,
+   "limiteCreditoMT": 1500
+  },
+  "INACTIVO": {
+   "nome": "Antigo",
+   "tipo": "JURIDICA",
+   "nuit": "400000033",
+   "email": "i@cliente.example",
+   "telefone": "840000003",
+   "inactivo": true
+  }
+ },
+ "passos": [
+  {
+   "nome": "stock de P1",
+   "op": "entrada",
+   "hora": "2026-04-01T06:05:00.000Z",
+   "produto": "P1",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "stock de P2",
+   "op": "entrada",
+   "hora": "2026-04-01T06:10:00.000Z",
+   "produto": "P2",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "stock de P3",
+   "op": "entrada",
+   "hora": "2026-04-01T06:15:00.000Z",
+   "produto": "P3",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "stock de P4",
+   "op": "entrada",
+   "hora": "2026-04-01T06:20:00.000Z",
+   "produto": "P4",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "stock de P5",
+   "op": "entrada",
+   "hora": "2026-04-01T06:25:00.000Z",
+   "produto": "P5",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "stock de P6",
+   "op": "entrada",
+   "hora": "2026-04-01T06:30:00.000Z",
+   "produto": "P6",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "stock de P7",
+   "op": "entrada",
+   "hora": "2026-04-01T06:35:00.000Z",
+   "produto": "P7",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "abrir num terminal inactivo",
+   "op": "abrirCaixa",
+   "hora": "2026-04-01T06:40:00.000Z",
+   "id": "NADA",
+   "terminal": "TX",
+   "fundo": 1000
+  },
+  {
+   "nome": "abrir num terminal que não existe",
+   "op": "abrirCaixa",
+   "hora": "2026-04-01T06:45:00.000Z",
+   "id": "NADA",
+   "terminal": "T9",
+   "fundo": 1000
+  },
+  {
+   "nome": "fundo com três casas",
+   "op": "abrirCaixa",
+   "hora": "2026-04-01T06:50:00.000Z",
+   "id": "NADA",
+   "terminal": "T1",
+   "fundo": 1000.005
+  },
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-04-01T06:55:00.000Z",
+   "id": "CX1",
+   "terminal": "T1",
+   "fundo": 1000
+  },
+  {
+   "nome": "abrir no terminal já ocupado",
+   "op": "abrirCaixa",
+   "hora": "2026-04-01T07:00:00.000Z",
+   "id": "NADA",
+   "terminal": "T1",
+   "fundo": 0,
+   "utilizador": "Outro"
+  },
+  {
+   "nome": "sessão POS sobre o caixa de outro",
+   "op": "abrirPos",
+   "hora": "2026-04-01T07:05:00.000Z",
+   "id": "NADA",
+   "caixa": "CX1",
+   "utilizador": "Outro"
+  },
+  {
+   "nome": "abrir a sessão POS",
+   "op": "abrirPos",
+   "hora": "2026-04-01T07:10:00.000Z",
+   "id": "POS1",
+   "caixa": "CX1"
+  },
+  {
+   "nome": "segunda sessão POS no mesmo terminal",
+   "op": "abrirPos",
+   "hora": "2026-04-01T07:15:00.000Z",
+   "id": "NADA",
+   "caixa": "CX1"
+  },
+  {
+   "nome": "dinheiro com troco; meio cêntimo para cima",
+   "op": "vender",
+   "hora": "2026-04-01T07:20:00.000Z",
+   "id": "V1",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1.5
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 20
+    }
+   ]
+  },
+  {
+   "nome": "desconto, linha isenta e pagamento misto",
+   "op": "vender",
+   "hora": "2026-04-01T07:25:00.000Z",
+   "id": "V2",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P2",
+     "quantidade": 3,
+     "desconto": 10
+    },
+    {
+     "produto": "P6",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CARTAO",
+     "valor": 200
+    },
+    {
+     "tipo": "DINHEIRO",
+     "valor": 160
+    }
+   ]
+  },
+  {
+   "nome": "parte a crédito",
+   "op": "vender",
+   "hora": "2026-04-01T07:30:00.000Z",
+   "id": "V3",
+   "pos": "POS1",
+   "cliente": "K",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 2
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 160
+    },
+    {
+     "tipo": "CREDITO",
+     "valor": 1000
+    }
+   ]
+  },
+  {
+   "nome": "dinheiro e M-Pesa",
+   "op": "vender",
+   "hora": "2026-04-01T07:35:00.000Z",
+   "id": "V4",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 300
+    },
+    {
+     "tipo": "MPESA",
+     "valor": 860
+    }
+   ]
+  },
+  {
+   "nome": "IVA somado das linhas arredondadas",
+   "op": "vender",
+   "hora": "2026-04-01T07:40:00.000Z",
+   "id": "V5",
+   "pos": "POS1",
+   "chave": "posto-1-0005",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 3
+    },
+    {
+     "produto": "P5",
+     "quantidade": 3
+    },
+    {
+     "produto": "P5",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 34.96
+    }
+   ]
+  },
+  {
+   "nome": "o mesmo pedido outra vez",
+   "op": "vender",
+   "hora": "2026-04-01T07:45:00.000Z",
+   "pos": "POS1",
+   "chave": "posto-1-0005",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 3
+    },
+    {
+     "produto": "P5",
+     "quantidade": 3
+    },
+    {
+     "produto": "P5",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 50
+    }
+   ]
+  },
+  {
+   "nome": "a mesma chave com outro conteúdo",
+   "op": "vender",
+   "hora": "2026-04-01T07:50:00.000Z",
+   "pos": "POS1",
+   "chave": "posto-1-0005",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 2
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 23.22
+    }
+   ]
+  },
+  {
+   "nome": "pagamentos um cêntimo abaixo",
+   "op": "vender",
+   "hora": "2026-04-01T07:55:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 1159.99
+    }
+   ]
+  },
+  {
+   "nome": "pagamentos sem descontar o troco",
+   "op": "vender",
+   "hora": "2026-04-01T08:00:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 1200,
+     "troco": 40
+    }
+   ]
+  },
+  {
+   "nome": "o terminal recusa o que falta",
+   "op": "vender",
+   "hora": "2026-04-01T08:05:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 1000
+    }
+   ]
+  },
+  {
+   "nome": "o cartão não dá troco",
+   "op": "vender",
+   "hora": "2026-04-01T08:10:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CARTAO",
+     "valor": 1200
+    }
+   ]
+  },
+  {
+   "nome": "stock insuficiente",
+   "op": "vender",
+   "hora": "2026-04-01T08:15:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    },
+    {
+     "produto": "P4",
+     "quantidade": 100
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "CARTAO",
+     "valor": 116011.61
+    }
+   ]
+  },
+  {
+   "nome": "crédito sem cliente",
+   "op": "vender",
+   "hora": "2026-04-01T08:20:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "CREDITO",
+     "valor": 1160
+    }
+   ]
+  },
+  {
+   "nome": "crédito a cliente inactivo",
+   "op": "vender",
+   "hora": "2026-04-01T08:25:00.000Z",
+   "pos": "POS1",
+   "cliente": "INACTIVO",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "CREDITO",
+     "valor": 1160
+    }
+   ]
+  },
+  {
+   "nome": "venda sem linhas",
+   "op": "vender",
+   "hora": "2026-04-01T08:30:00.000Z",
+   "pos": "POS1",
+   "linhas": [],
+   "pagamentos": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "quantidade zero",
+   "op": "vender",
+   "hora": "2026-04-01T08:35:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 0
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "desconto acima de 100%",
+   "op": "vender",
+   "hora": "2026-04-01T08:40:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1,
+     "desconto": 101
+    }
+   ],
+   "pagamentos": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 1
+    }
+   ]
+  },
+  {
+   "nome": "taxa reduzida de 5%",
+   "op": "vender",
+   "hora": "2026-04-01T08:45:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P7",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 105
+    }
+   ],
+   "diferenca": "o gespro só conhece 0% e 16%"
+  },
+  {
+   "nome": "sangria",
+   "op": "sangria",
+   "hora": "2026-04-01T08:50:00.000Z",
+   "caixa": "CX1",
+   "valor": 500,
+   "motivo": "Depósito no banco"
+  },
+  {
+   "nome": "reforço",
+   "op": "reforco",
+   "hora": "2026-04-01T08:55:00.000Z",
+   "caixa": "CX1",
+   "valor": 50,
+   "motivo": "Trocos"
+  },
+  {
+   "nome": "sangria de zero",
+   "op": "sangria",
+   "hora": "2026-04-01T09:00:00.000Z",
+   "caixa": "CX1",
+   "valor": 0,
+   "motivo": "Nada"
+  },
+  {
+   "nome": "sangria com três casas",
+   "op": "sangria",
+   "hora": "2026-04-01T09:05:00.000Z",
+   "caixa": "CX1",
+   "valor": 1.005,
+   "motivo": "Nada"
+  },
+  {
+   "nome": "sangria sem motivo",
+   "op": "sangria",
+   "hora": "2026-04-01T09:10:00.000Z",
+   "caixa": "CX1",
+   "valor": 1,
+   "motivo": ""
+  },
+  {
+   "nome": "anular a venda a dinheiro e M-Pesa",
+   "op": "anular",
+   "hora": "2026-04-01T09:15:00.000Z",
+   "venda": "V4",
+   "motivo": "Artigo com defeito"
+  },
+  {
+   "nome": "anular outra vez",
+   "op": "anular",
+   "hora": "2026-04-01T09:20:00.000Z",
+   "venda": "V4",
+   "motivo": "Artigo com defeito"
+  },
+  {
+   "nome": "anular sem motivo",
+   "op": "anular",
+   "hora": "2026-04-01T09:25:00.000Z",
+   "venda": "V5",
+   "motivo": "   "
+  },
+  {
+   "nome": "cancelar um caixa com movimentos",
+   "op": "cancelarCaixa",
+   "hora": "2026-04-01T09:30:00.000Z",
+   "caixa": "CX1",
+   "motivo": "Engano"
+  },
+  {
+   "nome": "fechar o caixa de outro",
+   "op": "fecharCaixa",
+   "hora": "2026-04-01T09:35:00.000Z",
+   "caixa": "CX1",
+   "contado": 916.7,
+   "utilizador": "Outro"
+  },
+  {
+   "nome": "fechar com 0,07 a menos",
+   "op": "fecharCaixa",
+   "hora": "2026-04-01T09:40:00.000Z",
+   "caixa": "CX1",
+   "contado": 916.7
+  },
+  {
+   "nome": "fechar outra vez",
+   "op": "fecharCaixa",
+   "hora": "2026-04-01T09:45:00.000Z",
+   "caixa": "CX1",
+   "contado": 916.7
+  },
+  {
+   "nome": "sangria num caixa fechado",
+   "op": "sangria",
+   "hora": "2026-04-01T09:50:00.000Z",
+   "caixa": "CX1",
+   "valor": 1,
+   "motivo": "Tarde de mais"
+  },
+  {
+   "nome": "vender com o caixa fechado",
+   "op": "vender",
+   "hora": "2026-04-01T09:55:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 11.61
+    }
+   ]
+  },
+  {
+   "nome": "anular a dinheiro sem caixa aberto",
+   "op": "anular",
+   "hora": "2026-04-01T10:00:00.000Z",
+   "venda": "V3",
+   "motivo": "Devolvido no dia seguinte"
+  },
+  {
+   "nome": "abrir no dia seguinte",
+   "op": "abrirCaixa",
+   "hora": "2026-04-02T06:00:00.000Z",
+   "id": "CX2",
+   "terminal": "T1",
+   "fundo": 200
+  },
+  {
+   "nome": "anular a venda mista da véspera",
+   "op": "anular",
+   "hora": "2026-04-02T06:05:00.000Z",
+   "venda": "V3",
+   "motivo": "Devolvido no dia seguinte"
+  },
+  {
+   "nome": "fechar certo",
+   "op": "fecharCaixa",
+   "hora": "2026-04-02T06:10:00.000Z",
+   "caixa": "CX2",
+   "contado": 40
+  },
+  {
+   "nome": "abrir um caixa por engano, com fundo zero",
+   "op": "abrirCaixa",
+   "hora": "2026-04-02T06:15:00.000Z",
+   "id": "CX3",
+   "terminal": "T2",
+   "fundo": 0
+  },
+  {
+   "nome": "cancelar sem motivo",
+   "op": "cancelarCaixa",
+   "hora": "2026-04-02T06:20:00.000Z",
+   "caixa": "CX3",
+   "motivo": " "
+  },
+  {
+   "nome": "cancelar o caixa vazio",
+   "op": "cancelarCaixa",
+   "hora": "2026-04-02T06:25:00.000Z",
+   "caixa": "CX3",
+   "motivo": "Terminal errado"
+  },
+  {
+   "nome": "terceiro dia",
+   "op": "abrirCaixa",
+   "hora": "2026-04-03T06:00:00.000Z",
+   "id": "CX4",
+   "terminal": "T1",
+   "fundo": 100
+  },
+  {
+   "nome": "sessão POS do terceiro dia",
+   "op": "abrirPos",
+   "hora": "2026-04-03T06:05:00.000Z",
+   "id": "POS4",
+   "caixa": "CX4"
+  },
+  {
+   "nome": "linha toda descontada em meio cêntimo",
+   "op": "vender",
+   "hora": "2026-04-03T06:10:00.000Z",
+   "id": "V6",
+   "pos": "POS4",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1.5,
+     "desconto": 100
+    },
+    {
+     "produto": "P2",
+     "quantidade": 0.33,
+     "desconto": 33.33
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 5.01
+    },
+    {
+     "tipo": "DINHEIRO",
+     "valor": 5.01
+    }
+   ]
+  },
+  {
+   "nome": "cliente identificado a pronto: Factura-Recibo com o NUIT",
+   "op": "vender",
+   "hora": "2026-04-03T06:15:00.000Z",
+   "id": "V7",
+   "pos": "POS4",
+   "cliente": "K",
+   "linhas": [
+    {
+     "produto": "P2",
+     "quantidade": 7,
+     "desconto": 12.5
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "TRANSFERENCIA",
+     "valor": 100
+    },
+    {
+     "tipo": "EMOLA",
+     "valor": 136.81
+    }
+   ]
+  },
+  {
+   "nome": "dois meios na mesma conta",
+   "op": "vender",
+   "hora": "2026-04-03T06:20:00.000Z",
+   "id": "V8",
+   "pos": "POS4",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1,
+     "desconto": 0.01
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CARTAO",
+     "valor": 300
+    },
+    {
+     "tipo": "MPESA",
+     "valor": 279.94
+    }
+   ]
+  },
+  {
+   "nome": "só isentos",
+   "op": "vender",
+   "hora": "2026-04-03T06:25:00.000Z",
+   "id": "V9",
+   "pos": "POS4",
+   "linhas": [
+    {
+     "produto": "P6",
+     "quantidade": 0.01
+    },
+    {
+     "produto": "P6",
+     "quantidade": 2,
+     "desconto": 5
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 500
+    }
+   ]
+  },
+  {
+   "nome": "tudo a crédito, dentro do limite",
+   "op": "vender",
+   "hora": "2026-04-03T06:30:00.000Z",
+   "id": "V10",
+   "pos": "POS4",
+   "cliente": "K",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CREDITO",
+     "valor": 580
+    }
+   ]
+  },
+  {
+   "nome": "tudo a crédito, acima do limite: só avisa",
+   "op": "vender",
+   "hora": "2026-04-03T06:35:00.000Z",
+   "id": "V11",
+   "pos": "POS4",
+   "cliente": "K",
+   "linhas": [
+    {
+     "produto": "P4",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CREDITO",
+     "valor": 1160
+    }
+   ]
+  },
+  {
+   "nome": "anular a venda toda a crédito: sem liquidação no diário",
+   "op": "anular",
+   "hora": "2026-04-03T06:40:00.000Z",
+   "venda": "V11",
+   "motivo": "Encomenda errada"
+  },
+  {
+   "nome": "anular a cartão e M-Pesa: um só crédito na 121",
+   "op": "anular",
+   "hora": "2026-04-03T06:45:00.000Z",
+   "venda": "V8",
+   "motivo": "Artigo com defeito"
+  },
+  {
+   "nome": "anular uma venda com desconto e isentos",
+   "op": "anular",
+   "hora": "2026-04-03T06:50:00.000Z",
+   "venda": "V2",
+   "motivo": "Artigo com defeito"
+  },
+  {
+   "nome": "fechar com 1 a mais",
+   "op": "fecharCaixa",
+   "hora": "2026-04-03T06:55:00.000Z",
+   "caixa": "CX4",
+   "contado": 432.61
+  },
+  {
+   "nome": "último dia do ano",
+   "op": "abrirCaixa",
+   "hora": "2026-12-31T21:49:00.000Z",
+   "id": "CX5",
+   "terminal": "T1",
+   "fundo": 10
+  },
+  {
+   "nome": "sessão POS do último dia",
+   "op": "abrirPos",
+   "hora": "2026-12-31T21:54:00.000Z",
+   "id": "POS5",
+   "caixa": "CX5"
+  },
+  {
+   "nome": "23:59 em Maputo ainda é 2026",
+   "op": "vender",
+   "hora": "2026-12-31T21:59:00.000Z",
+   "id": "V12",
+   "pos": "POS5",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 20
+    }
+   ]
+  },
+  {
+   "nome": "00:05 em Maputo já é 2027",
+   "op": "vender",
+   "hora": "2026-12-31T22:05:00.000Z",
+   "id": "V13",
+   "pos": "POS5",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 20
+    }
+   ]
+  },
+  {
+   "nome": "a nota de crédito é do ano em que se anula",
+   "op": "anular",
+   "hora": "2026-12-31T22:10:00.000Z",
+   "venda": "V12",
+   "motivo": "Artigo com defeito"
+  },
+  {
+   "nome": "fechar já em 2027",
+   "op": "fecharCaixa",
+   "hora": "2026-12-31T22:15:00.000Z",
+   "caixa": "CX5",
+   "contado": 21.61
+  }
+ ],
+ "balancetes": [
+  [
+   "2026-04-01",
+   "2026-04-30"
+  ],
+  [
+   "2026-01-01",
+   "2027-12-31"
+  ]
+ ]
+}
