@@ -62,7 +62,7 @@ class ClientesNaBase implements Clientes {
         var c = registo(id);
         preencher(c, d);
         Campos.semRepetir(CodigoErro.NUIT_EM_USO, c::update);
-        return cliente(c);
+        return consultar(id);
     }
 
     void activar(UUID id, boolean activo) {

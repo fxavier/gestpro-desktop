@@ -8,12 +8,30 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Set;
 import mz.gestpro.nucleo.TaxasDeIva;
+import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
 
-/** A base só traz taxas sem data de fim, e ninguém as altera na aplicação: o fim da vigência fica por provar. */
+@TestPropertySource(properties = "teste.contexto=taxas") // muda as taxas em vigor
 class TaxasDeIvaTest extends CenarioDeCadastros {
     @Autowired TaxasDeIva taxas;
+    @Autowired DSLContext bd;
+
+    /** O que fará a migração que um dia mudar a taxa: fecha uma e abre outra. */
+    @Test
+    void numaMudancaDeTaxaAAntigaValeAteAoFimDoUltimoDiaEANovaDesdeOSeguinte() {
+        bd.execute("UPDATE taxa_iva SET vigente_ate = '2030-06-30' WHERE taxa = 0.16");
+        bd.execute("INSERT INTO taxa_iva (taxa, vigente_desde) VALUES (0.17, '2030-07-01')");
+        var antiga = Set.of(new BigDecimal("0.16"));
+        var nova = Set.of(new BigDecimal("0.17"));
+        var ultimo = Instant.parse("2030-06-30T21:59:59Z");
+        var seguinte = Instant.parse("2030-06-30T22:00:00Z");
+        taxas.exigirVigentes(antiga, ultimo);
+        taxas.exigirVigentes(nova, seguinte);
+        assertThatThrownBy(() -> taxas.exigirVigentes(nova, ultimo)).hasMessage("TAXA_IVA_SEM_VIGENCIA");
+        assertThatThrownBy(() -> taxas.exigirVigentes(antiga, seguinte)).hasMessage("TAXA_IVA_SEM_VIGENCIA");
+    }
 
     @Test
     void listaAsQueVigoramHojeDaMaiorParaAMenorSoComASessao() {
