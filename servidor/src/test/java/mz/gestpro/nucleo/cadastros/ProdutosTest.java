@@ -94,7 +94,7 @@ class ProdutosTest extends CenarioDaApi {
         assertThat(pedir("POST", "/produtos", admin, com(produto(), "taxaIva", "0.17")).codigo()).isEqualTo(TAXA_IVA_SEM_VIGENCIA);
         var dados = produto();
         var id = criar(dados).texto("id");
-        assertThat(pedir("PUT", "/produtos/" + id, admin, com(dados, "taxaIva", "0.05")).codigo()).isEqualTo(TAXA_IVA_SEM_VIGENCIA);
+        assertThat(pedir("PUT", "/produtos/" + id, admin, com(dados, "taxaIva", "0.12")).codigo()).isEqualTo(TAXA_IVA_SEM_VIGENCIA);
 
         // As taxas valem desde 2023-01-01, dia de Maputo, que começa às 22:00 UTC da véspera.
         relogio.agora = Instant.parse("2022-12-31T21:59:59.999Z");

@@ -11,6 +11,8 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
 
 class FaturasTest extends CenarioDeFaturacao {
@@ -32,6 +34,21 @@ class FaturasTest extends CenarioDeFaturacao {
         var lista = pedir("GET", "/faturas?pesquisa=" + url(f.get("numero").asString()), admin, null).corpo();
         assertThat(lista.get("total").asInt()).isEqualTo(1);
         assertThat(lista.get("itens").get(0).get("id")).isEqualTo(f.get("id"));
+    }
+
+    /** Diferença esperada: o gespro recusa os 5%. */
+    @Test
+    void aTaxaReduzidaDe5PorCentoSomaSeAs16EVaiParaOMesmoIvaLiquidado() throws Exception {
+        var consulta = linha("descricao", "Consulta de clínica geral", "quantidade", "1", "precoUnitario", "99.90", "taxaIva", "0.05");
+        var f = emitida(fatura("linhas", List.of(consulta, linha()))).corpo();
+        assertThat(f.get("linhas").valueStream().map(l -> l.get("taxaIva").asString() + " " + l.get("iva").asString()).toList()).containsExactly("0.05 5.00", "0.16 776.80");
+        assertThat(List.of("subtotal", "ivaTotal", "total")).extracting(c -> f.get(c).asString()).containsExactly("4954.90", "781.80", "5736.70");
+        var lancamento = pedir("GET", "/contabilidade/lancamentos/" + f.get("lancamento").asString(), admin, null).corpo();
+        assertThat(lancamento.get("partidas").valueStream().map(p -> p.get("conta").asString() + " " + p.get("valor").asString()).toList())
+            .containsExactly("411 5736.70", "711 4954.90", "44331 781.80");
+        try (var pdf = Loader.loadPDF(pedirBytes("/faturas/" + f.get("id").asString() + "/pdf", admin).corpo())) {
+            assertThat(new PDFTextStripper().getText(pdf).replaceAll("\\s+", " ")).contains("5% 99,90 5,00");
+        }
     }
 
     @Test
