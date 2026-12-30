@@ -26,7 +26,8 @@ import tools.jackson.databind.json.JsonMapper;
 class FaturaParidadeTest extends CenarioDaApi {
     /** Diferença esperada: a mesma recusa, com outro código. */
     private static final Map<String, String> CODIGOS = Map.of("moeda estrangeira", "PEDIDO_INVALIDO", "desconto maior do que a linha", "DESCONTO_EXCEDE_A_LINHA",
-        "taxa que não existe", "TAXA_IVA_SEM_VIGENCIA", "vencimento antes da emissão", "VENCIMENTO_ANTERIOR_A_EMISSAO");
+        "taxa que não existe", "TAXA_IVA_SEM_VIGENCIA", "vencimento antes da emissão", "VENCIMENTO_ANTERIOR_A_EMISSAO",
+        "ano sem série", "PEDIDO_INVALIDO"); // é uma data futura
     /** Diferença esperada: não há fecho de períodos. Não se emite, porque aqui era aceite. */
     private static final List<String> SALTADOS = List.of("período fechado");
     /** O que a referência traz. Um campo novo tem de ser comparado, ou explicado em paridade.md. */
@@ -63,6 +64,13 @@ class FaturaParidadeTest extends CenarioDaApi {
             assertThat(CAMPOS).as(nome).containsAll(esperado.propertyNames());
             if (esperado.has("lancamento")) assertThat(CAMPOS).as(nome).containsAll(esperado.get("lancamento").propertyNames());
             if (SALTADOS.contains(nome)) continue;
+            // Diferença esperada: o gespro emite com data futura. Aqui espera-se pelo dia.
+            var data = Instant.parse(texto(pedidos.get(nome), "dataEmissao"));
+            if (esperado.has("numero") && data.isAfter(relogio.agora)) {
+                assertThat(pedir("POST", "/faturas", admin, pedido(pedidos.get(nome), clientes, produtos)).codigo()).as(nome).hasToString("PEDIDO_INVALIDO");
+                relogio.agora = data;
+                admin = entrar("admin");
+            }
             var r = pedir("POST", "/faturas", admin, pedido(pedidos.get(nome), clientes, produtos));
             if (esperado.has("recusa")) {
                 assertThat(r.codigo()).as(nome).hasToString(CODIGOS.getOrDefault(nome, texto(esperado, "recusa")));
