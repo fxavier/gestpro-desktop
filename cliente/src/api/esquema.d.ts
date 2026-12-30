@@ -49,7 +49,7 @@ export interface paths {
         put?: never;
         /**
          * @description Só enquanto não existir nenhum utilizador, e com o código de arranque que o servidor escreveu na pasta de dados.
-         *     Devolve o Código de recuperação, que não volta a ser mostrado.
+         *     Devolve o Código de recuperação, que não volta a ser mostrado. Emparelha o Posto que o chama, com o segredo que ele traz em `X-GestPro-Posto`.
          */
         post: operations["criarPrimeiroAdministrador"];
         delete?: never;
@@ -67,8 +67,31 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo. */
+        /**
+         * @description Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo.
+         *     Emparelha o Posto que o chama, com o segredo que ele traz em `X-GestPro-Posto`, salvo se já estiver activo. Com o limite cheio substitui o que não se usa há mais tempo e diz qual foi.
+         */
         post: operations["recuperarAdministrador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recuperacao/codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Um Código de recuperação novo, que anula o anterior: para quem o perdeu, ou não chegou a vê-lo porque a resposta se perdeu.
+         *     Pede a palavra-passe outra vez, e uma errada conta para o bloqueio: CREDENCIAIS_INVALIDAS.
+         */
+        post: operations["gerarCodigoDeRecuperacao"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1702,7 +1725,7 @@ export interface paths {
         get: operations["listarPostos"];
         put?: never;
         /**
-         * @description Gasta um código de Emparelhamento. O segredo do Posto segue no cabeçalho `X-GestPro-Posto-Novo` e nunca no corpo: é a ligação nativa que o guarda.
+         * @description Gasta um código de Emparelhamento. O Posto fica com o segredo que traz em `X-GestPro-Posto`: é a ligação nativa que o cria e o guarda, antes de pedir. Se esse segredo já for de um Posto activo, devolve-o e não gasta o código.
          *     Código errado, gasto ou expirado: CODIGO_EMPARELHAMENTO_INVALIDO. LIMITE_DE_POSTOS não gasta o código. Passa em Leitura.
          */
         post: operations["emparelharPosto"];
@@ -1857,6 +1880,8 @@ export interface components {
         Papeis: ("ADMIN" | "GESTOR" | "FINANCEIRO" | "OPERADOR" | "LEITURA")[];
         CodigoRecuperacao: {
             codigoRecuperacao: string;
+            /** @description Nome do Posto que a recuperação desactivou, por o limite estar cheio */
+            postoSubstituido?: string;
         };
         UtilizadorAutenticado: {
             /** Format: uuid */
@@ -1891,7 +1916,7 @@ export interface components {
             /** @enum {string} */
             situacao: "VALIDA" | "TOLERANCIA" | "LEITURA";
             relogioRecuado: boolean;
-            /** @description Há mais utilizadores activos do que a Licença permite */
+            /** @description Há mais utilizadores activos */
             excedida: boolean;
             /**
              * @description Porque não há licença verificável. Ausente se ela existe, mesmo expirada.
@@ -2375,6 +2400,13 @@ export interface components {
              * @description Sessão de caixa aberta
              */
             caixaAberto?: string;
+            /**
+             * Format: uuid
+             * @description Posto em que funciona. Ausente se ainda não tem nenhum
+             */
+            posto?: string;
+            /** @description Funciona no Posto de onde vem o pedido */
+            destePosto: boolean;
         };
         TerminaisPos: {
             itens: components["schemas"]["TerminalPos"][];
@@ -2656,6 +2688,11 @@ export interface components {
             total: components["schemas"]["Dinheiro"];
             hash: string;
             cancelado: boolean;
+            /**
+             * Format: date-time
+             * @description Só se cancelado. Pode ser de um mês posterior
+             */
+            canceladoEm?: string;
             bases: components["schemas"]["BasePorTaxa"][];
         };
         DocumentosDoMes: {
@@ -2925,11 +2962,6 @@ export interface components {
             activo: boolean;
             /** @description É o Posto de onde vem o pedido */
             esteProprio: boolean;
-            /**
-             * Format: uuid
-             * @description Terminal POS ligado a este Posto
-             */
-            terminal?: string;
         };
         Postos: {
             itens: components["schemas"]["Posto"][];
@@ -3105,6 +3137,33 @@ export interface operations {
         responses: {
             /** @description Acesso reposto */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodigoRecuperacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    gerarCodigoDeRecuperacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    palavraPasse: components["schemas"]["PalavraPasse"];
+                };
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

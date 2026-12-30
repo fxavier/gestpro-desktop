@@ -1,6 +1,7 @@
 package mz.gestpro.identidade;
 
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
@@ -16,6 +17,13 @@ final class Codigo {
         return IntStream.range(0, grupos)
             .mapToObj(g -> ACASO.ints(4, 0, ALFABETO.length()).mapToObj(i -> ALFABETO.substring(i, i + 1)).collect(Collectors.joining()))
             .collect(Collectors.joining("-"));
+    }
+
+    /** 256 bits, em texto que cabe num cabeçalho HTTP. */
+    static String segredo() {
+        var bytes = new byte[32];
+        ACASO.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
     /** O que se compara: quem escreve pode trocar maiúsculas, espaços e hífenes. */

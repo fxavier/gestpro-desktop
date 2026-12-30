@@ -31,7 +31,7 @@ import org.yaml.snakeyaml.Yaml;
 /** Nenhum endpoint escapa ao ponto único, e cada um declara exactamente o que o contrato diz. */
 @TesteDoServidor
 class OperacoesDoContratoTest {
-    record Declarada(String modulo, String classe, String permissao, boolean publica, boolean transaccaoPropria) {}
+    record Declarada(String modulo, String classe, String permissao, boolean publica, boolean transaccaoPropria, boolean semPosto, boolean porPin, boolean aprovavel) {}
 
     @Autowired RequestMappingHandlerMapping rotas;
     @Autowired List<HandlerMapping> mapeamentos;
@@ -46,6 +46,9 @@ class OperacoesDoContratoTest {
             assertThat(operacao).as("%s em %s", rota, metodo).isNotNull();
             // Sem verbo, a rota escaparia à comparação com o contrato.
             if (metodo.getBeanType() != OperacaoDesconhecida.class) assertThat(rota.getMethodsCondition().getMethods()).as("%s", rota).isNotEmpty();
+            // Sem Posto não há sessão, e uma operação pública não tem quem a aprove.
+            if (operacao.semPosto()) assertThat(operacao.publica()).as("%s", rota).isTrue();
+            if (operacao.aprovavel()) assertThat(operacao.publica()).as("%s", rota).isFalse();
             if (!operacao.permissao().isEmpty()) assertThat(PermissoesEfectivas.modulo(operacao.permissao())).as("%s", rota).contains(operacao.modulo());
             // Uma resposta produzida mais tarde correria fora da transacção.
             assertThat(metodo.getReturnType().getParameterType()).as("%s", rota).satisfies(t -> {
@@ -90,7 +93,8 @@ class OperacoesDoContratoTest {
             if (o == null || metodo.getBeanType() == OperacaoDesconhecida.class) return;
             for (var caminho : rota.getPatternValues())
                 for (var verbo : rota.getMethodsCondition().getMethods())
-                    obtidas.put(verbo + " " + caminho, new Declarada(o.modulo().name(), o.classe().name(), o.permissao(), o.publica(), o.transaccaoPropria()));
+                    obtidas.put(verbo + " " + caminho, new Declarada(o.modulo().name(), o.classe().name(), o.permissao(), o.publica(), o.transaccaoPropria(),
+                        o.semPosto(), o.porPin(), o.aprovavel()));
         });
         assertThat(obtidas).isEqualTo(doContrato(false));
         // Uma operação já feita não pode ficar marcada: a marca tira-se com ela.
@@ -107,7 +111,8 @@ class OperacoesDoContratoTest {
             var o = (Map<String, Object>) valor;
             if (o.containsKey("x-por-construir") != porConstruir) return;
             esperadas.put(verbo.toUpperCase() + " /api/v1" + caminho, new Declarada((String) o.getOrDefault("x-modulo", Modulo.NUCLEO.name()), (String) o.get("x-classe"),
-                (String) o.getOrDefault("x-permissao", ""), List.of().equals(o.get("security")), "propria".equals(o.get("x-transaccao"))));
+                (String) o.getOrDefault("x-permissao", ""), List.of().equals(o.get("security")), "propria".equals(o.get("x-transaccao")),
+                o.containsKey("x-sem-posto"), o.containsKey("x-por-pin"), o.containsKey("x-aprovavel")));
         }));
         return esperadas;
     }

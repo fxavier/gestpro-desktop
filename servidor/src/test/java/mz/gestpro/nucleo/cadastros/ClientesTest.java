@@ -74,7 +74,7 @@ class ClientesTest extends CenarioDaApi {
         var criado = criar(com(cliente(), "endereco", "Av. 25 de Setembro, 10", "cidade", "Maputo"));
         var id = UUID.fromString(criado.texto("id"));
         var adquirente = clientes.paraCredito(id);
-        assertThat(adquirente).isEqualTo(new Clientes.Adquirente(id, "Mercearia Central", criado.texto("nuit"), "Av. 25 de Setembro, 10, Maputo"));
+        assertThat(adquirente).isEqualTo(new Clientes.Adquirente(id, "Mercearia Central", criado.texto("nuit"), "Av. 25 de Setembro, 10, Maputo", criado.corpo().get("diasPagamento").asInt(), new java.math.BigDecimal("0.00")));
         assertThat(clientes.paraCredito(UUID.fromString(criar(com(cliente(), "cidade", "Beira")).texto("id"))).morada()).isEqualTo("Beira");
         assertThat(clientes.paraCredito(UUID.fromString(criar(cliente()).texto("id"))).morada()).isNull();
 

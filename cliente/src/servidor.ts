@@ -154,6 +154,8 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   SEM_PAPEL: 'A impressora não tem papel. Nada foi enviado.',
   TAMPA_ABERTA: 'A tampa da impressora está aberta. Nada foi enviado.',
   CONTEUDO_INVALIDO: 'O que se ia imprimir não se consegue ler ou é grande demais. Nada foi enviado. Contacte o suporte.',
+  POSTO_NAO_GUARDADO:
+    'Não se conseguiu gravar neste computador o segredo que o identifica. Nada foi enviado e nenhum código se gastou. Liberte espaço no disco ou corrija as permissões da pasta da aplicação e repita.',
 };
 
 export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {

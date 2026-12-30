@@ -91,6 +91,20 @@ public class TerminalPosRecord extends UpdatableRecordImpl<TerminalPosRecord> {
         return (Instant) get(4);
     }
 
+    /**
+     * Setter for <code>terminal_pos.posto</code>.
+     */
+    public void setPosto(UUID value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>terminal_pos.posto</code>.
+     */
+    public UUID getPosto() {
+        return (UUID) get(5);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -114,7 +128,7 @@ public class TerminalPosRecord extends UpdatableRecordImpl<TerminalPosRecord> {
     /**
      * Create a detached, initialised TerminalPosRecord
      */
-    public TerminalPosRecord(UUID id, String codigo, String nome, Boolean activo, Instant criadoEm) {
+    public TerminalPosRecord(UUID id, String codigo, String nome, Boolean activo, Instant criadoEm, UUID posto) {
         super(TerminalPos.TERMINAL_POS);
 
         setId(id);
@@ -122,6 +136,7 @@ public class TerminalPosRecord extends UpdatableRecordImpl<TerminalPosRecord> {
         setNome(nome);
         setActivo(activo);
         setCriadoEm(criadoEm);
+        setPosto(posto);
         resetTouchedOnNotNull();
     }
 }

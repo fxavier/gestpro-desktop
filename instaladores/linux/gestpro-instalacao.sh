@@ -163,7 +163,7 @@ case "${1:-}" in
     else
       echo 'O primeiro administrador já foi criado.'
     fi
-    if command -v ufw >/dev/null && ufw status | grep -q '^Status: active'; then
+    if command -v ufw >/dev/null && ufw status | grep '^Status: active' >/dev/null; then
       echo
       echo "A firewall deste computador está ligada. Para outros Postos entrarem: sudo ufw allow $PORTO/tcp"
     fi

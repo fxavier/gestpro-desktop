@@ -6,12 +6,15 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | --- | --- | --- |
 | `Autenticacao` | identidade | ponto único |
 | `UtilizadoresActivos` | identidade | ponto único |
+| `PostosActivos` | identidade | caixa, ao ligar um Terminal |
+| `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
 | `Ficheiros` | arranque | licenciamento, identidade |
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
 | `TitularDaInstalacao` | licenciamento | núcleo |
 | `EstadoDeModulo` | licenciamento | quem é chamado por outro módulo e não pela API: o Caixa, na `Gaveta` |
+| `nucleo.StockDeProdutos` | inventário | núcleo, antes de um produto deixar de controlar stock |
 | `java.time.Clock` | arranque | todos; ninguém lê a hora de outra forma |
 
 Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com uma base de dados e uma pasta de dados novas. Um teste que precise de outra peça declara o seu próprio bean `@Primary`.
@@ -20,7 +23,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -82,12 +85,16 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
-1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
+1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
 2. a venda, para anular ou devolver;
 3. a sessão POS e só depois a sessão de caixa;
-4. a linha da contagem, se houver uma, e depois os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
+4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
 5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
 6. os diários: `VD`, `CX`, `BN`.
+
+**Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
+
+`ligarTerminalAoPosto` tranca `terminal-e-posto` (consultiva) e depois os Terminais. Uma sangria e um reforço lêem o Posto do Terminal sem o trancar. O POS chama `caixa.Caixas.exigirNoPosto(terminal, posto)` antes de abrir sessão ou vender, depois de ver se o pedido é repetido.
 
 A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 
@@ -97,7 +104,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 **PDF de uma fatura:** confere-se o hash da fatura e gera-se em memória, fora de qualquer transacção para não prender uma ligação; depois insere-se a linha em `fatura_pdf` com `ON CONFLICT DO NOTHING`, e só quem a inseriu grava o ficheiro, antes do `COMMIT`. Quem não inseriu lê o que ficou. De outro modo, dois pedidos simultâneos deixavam o SHA-256 de um com o ficheiro do outro, sem conserto possível.
 
-**O que a verificação de integridade não apanha**, se alguém desligar os triggers: na fatura, `data_vencimento`, `observacoes`, cliente, nome e morada do cliente, nome, morada, contacto e regime do emitente, `emitida_por` e `emitida_em`; na linha, `produto` e `conta_vendas`; no lançamento, tudo menos a ligação à fatura, o total e o equilíbrio; em `fatura_pdf`, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque o hash não tem chave: alterar uma fatura e recalcular o hash dela e das seguintes, ou apagar a última fatura com o seu lançamento e recuar a série. O hash do gespro também não cobre estes campos, e não se muda sem perder a paridade. Cobri-los exige um segundo hash, que se faz no início da fase 2.
+**O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão e o autor; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento.
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
 
@@ -107,4 +114,4 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 ## O segundo hash
 
-`hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver ou se for de antes da migração V13). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.
+`hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.

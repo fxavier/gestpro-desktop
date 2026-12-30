@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntFunction;
@@ -49,6 +50,8 @@ public abstract class CenarioDaApi {
     protected static final Instant INICIO = Instant.parse("2027-01-15T09:00:00Z");
     protected static final String PALAVRA_PASSE = "palavra-passe boa";
     private static final AtomicInteger SEQUENCIA = new AtomicInteger();
+    /** Por pasta de dados, como {@link PostosDeTeste}. */
+    protected static final Map<String, String> RECUPERACAO = new ConcurrentHashMap<>();
 
     @LocalServerPort protected int porto;
     @Value("${gestpro.dados}") protected String dados;
@@ -80,8 +83,12 @@ public abstract class CenarioDaApi {
         relogio.agora = relogio.inicio;
         if (pedir("GET", "/arranque", null, null).corpo().get("faltaAdministrador").asBoolean()) {
             var codigo = new String(ficheiros.ler("arranque/codigo-administrador.txt").orElseThrow(), StandardCharsets.UTF_8);
-            assertThat(pedir("POST", "/arranque/administrador", null, Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
-                "palavraPasse", PALAVRA_PASSE)).estado()).isEqualTo(201);
+            var segredo = PostosDeTeste.novoSegredo();
+            var criado = pedirDe(segredo, "POST", "/arranque/administrador", null, Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
+                "palavraPasse", PALAVRA_PASSE));
+            assertThat(criado.estado()).isEqualTo(201);
+            PostosDeTeste.principal(dados, segredo);
+            RECUPERACAO.put(dados, criado.texto("codigoRecuperacao"));
         }
         admin = entrar("admin");
         if (comLicenca()) licenciar();
@@ -91,7 +98,10 @@ public abstract class CenarioDaApi {
         return true;
     }
 
-    protected void alterarLicenca(Map<String, Object> licenca) {}
+    /** Sem limites: os testes que partilham a base criam cada um os seus utilizadores, Postos e armazéns. */
+    protected void alterarLicenca(Map<String, Object> licenca) {
+        licenca.put("limites", com(Map.of(), "utilizadores", null, "postos", null, "armazens", null));
+    }
 
     private void licenciar() {
         var situacao = pedir("GET", "/licenca", admin, null);
@@ -100,10 +110,52 @@ public abstract class CenarioDaApi {
         assertThat(pedir("PUT", "/licenca", admin, Map.of("ficheiro", ficheiro)).estado()).isEqualTo(200);
     }
 
+    /** Um Posto só tem uma sessão: cada pessoa entra no seu, e o administrador no principal. */
     protected String entrar(String nome) {
-        var r = pedir("POST", "/sessao", null, Map.of("nomeUtilizador", nome, "palavraPasse", PALAVRA_PASSE));
-        assertThat(r.estado()).isEqualTo(201);
-        return r.corpo().get("testemunho").asString();
+        return entrar(nome, nome.equals("admin") ? PostosDeTeste.principal(dados) : emparelhar());
+    }
+
+    protected String entrar(String nome, String segredo) {
+        var r = pedirDe(segredo, "POST", "/sessao", null, Map.of("nomeUtilizador", nome, "palavraPasse", PALAVRA_PASSE));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        PostosDeTeste.abriu(r.texto("testemunho"), segredo);
+        return r.texto("testemunho");
+    }
+
+    /** Um Posto novo, como em produção: o administrador gera o código e o Posto gasta-o. Devolve o segredo. */
+    protected String emparelhar() {
+        // Um de cada vez: um código novo anula o anterior do mesmo administrador.
+        synchronized (RECUPERACAO) {
+            var segredo = PostosDeTeste.novoSegredo();
+            var novo = pedirDe(segredo, "POST", "/postos", null, Map.of("codigo", codigoDeEmparelhamento(admin), "nome", "Balcão " + unico()));
+            assertThat(novo.estado()).as("%s", novo.corpo()).isEqualTo(201);
+            PostosDeTeste.ID.put(segredo, novo.texto("id"));
+            return segredo;
+        }
+    }
+
+    /** O id do Posto onde esta pessoa entrou. */
+    protected String postoDe(String testemunho) {
+        return PostosDeTeste.ID.computeIfAbsent(PostosDeTeste.da(testemunho, dados), s -> pedir("GET", "/postos", testemunho, null).corpo().get("itens").valueStream()
+            .filter(p -> p.get("esteProprio").asBoolean()).findFirst().orElseThrow().get("id").asString());
+    }
+
+    protected String codigoDeEmparelhamento(String administrador) {
+        var r = pedir("POST", "/postos/codigos", administrador, null);
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        return r.texto("codigo");
+    }
+
+    /** Muda de cada vez que se usa. */
+    protected String codigoDeRecuperacao() {
+        return RECUPERACAO.get(dados);
+    }
+
+    /** Repõe o acesso do administrador, com a mesma palavra-passe, a partir do Posto com este segredo. */
+    protected R recuperar(String segredo, String codigo) {
+        var r = pedirDe(segredo, "POST", "/recuperacao", null, Map.of("codigoRecuperacao", codigo, "nomeUtilizador", "admin", "palavraPasse", PALAVRA_PASSE));
+        if (r.estado() == 200) RECUPERACAO.put(dados, r.texto("codigoRecuperacao"));
+        return r;
     }
 
     protected String entrarComo(String papel) {
@@ -145,12 +197,20 @@ public abstract class CenarioDaApi {
 
     /** Um corpo em texto vai tal e qual: serve para o que o Java não sabe codificar, como um substituto solto. */
     protected R pedir(String metodo, String caminho, String testemunho, Object corpo) {
-        var r = enviar(metodo, caminho, testemunho, corpo);
+        return pedirDe(PostosDeTeste.da(testemunho, dados), metodo, caminho, testemunho, corpo);
+    }
+
+    /** De um certo Posto, ou de nenhum se o segredo for nulo. Os cabeçalhos vêm aos pares. */
+    protected R pedirDe(String segredo, String metodo, String caminho, String testemunho, Object corpo, String... cabecalhos) {
+        return resposta(enviar(segredo, metodo, caminho, testemunho, corpo, cabecalhos));
+    }
+
+    private static R resposta(HttpResponse<byte[]> r) {
         return new R(r.statusCode(), r.body().length == 0 ? null : JsonMapper.shared().readTree(r.body()));
     }
 
     protected Bytes pedirBytes(String caminho, String testemunho) {
-        var r = enviar("GET", caminho, testemunho, null);
+        var r = enviar(PostosDeTeste.da(testemunho, dados), "GET", caminho, testemunho, null);
         return new Bytes(r.statusCode(), r.headers().firstValue("Content-Type").orElse(null), r.body());
     }
 
@@ -158,11 +218,13 @@ public abstract class CenarioDaApi {
         return corpo instanceof String json ? json : JsonMapper.shared().writeValueAsString(corpo);
     }
 
-    private HttpResponse<byte[]> enviar(String metodo, String caminho, String testemunho, Object corpo) {
+    protected HttpResponse<byte[]> enviar(String segredo, String metodo, String caminho, String testemunho, Object corpo, String... cabecalhos) {
         var pedido = HttpRequest.newBuilder(URI.create("https://localhost:" + porto + "/api/v1" + caminho))
             .timeout(Duration.ofSeconds(30)).version(HttpClient.Version.HTTP_1_1).header("Content-Type", "application/json")
             .method(metodo, corpo == null ? BodyPublishers.noBody() : BodyPublishers.ofString(json(corpo)));
         if (testemunho != null) pedido.header("Authorization", "Bearer " + testemunho);
+        if (segredo != null) pedido.header(PostosDeTeste.CABECALHO, segredo);
+        if (cabecalhos.length > 0) pedido.headers(cabecalhos);
         try (var cliente = ClienteFixado.cliente(dados)) {
             return cliente.send(pedido.build(), BodyHandlers.ofByteArray());
         } catch (Exception e) {

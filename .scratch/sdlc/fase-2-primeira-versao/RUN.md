@@ -15,11 +15,11 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
 | N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
 | N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
-| I | inventário, categorias e produto | fase-2/inventario | N1a | a corrigir a revisão |
+| I | inventário, categorias e produto | fase-2/inventario | N1a | fechado (PR #32) |
 | C | caixa e terminais | fase-2/caixa | N1b | fechado |
-| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | em curso |
-| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | por fazer |
-| V | POS | fase-2/pos | I C F | por fazer |
+| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | fechado (PR #33) |
+| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | em revisão (9c620c8), falta importar produtos |
+| V | POS | fase-2/pos | I C F | em curso (3040294) |
 | D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
 
 ## Registo
@@ -46,3 +46,18 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - I: revisão CHANGES NEEDED: `controlaStock` desligado com saldo, `contarItem` repetido depois de uma venda, ecrã de produtos que apaga os campos novos. Contratos em 09a71c3.
 - M: na execução 52826838883 o servidor instalou-se sem rede em Apple Silicon e a prova parou na verificação seguinte (leitura de `IsHidden`). Corrigido em 213ed30; à espera do CI. Windows e Ubuntu verdes nessa execução. Antes de vender: libiconv e libintl (LGPL) no PostgreSQL de macOS; compilar sem elas.
 - D1: em curso desde 2c463b2.
+- F: 398 testes, 0 falhas, 1 saltado. Em revisão. Dívidas para a integração: `gerarJooq` (restrição nova da V13), tranca `recebimento:` e ordem das colunas do segundo hash em `servidor.md`, linhas novas em `paridade.md`, voltar a provar o dinheiro com a `Gaveta` verdadeira, conta de vendas da categoria. Para a pista NU: endpoint das contas bancárias (sem ele não se recebe por banco nem por M-Pesa) e escritor de `limite_credito`.
+- D5 (periféricos): `fase-2/perifericos`, em curso desde 7b6f990.
+- I: junto pelo PR #32. Servidor 457 testes, 0 falhas, 1 saltado; cliente 190. Sem CI do ramo: conta o do bloco.
+- F: revisão CHANGES NEEDED: datas futuras em notas e recibos, segundo hash todo a nulo e recibo apagado sem aviso, cliente com dívida desactivado, cinco linhas em falta em `paridade.md`. A corrigir.
+- D1: 384 testes, 0 falhas, 1 saltado; Rust 31; cliente 187. Em revisão de segurança (24757fe). Integração junta no ramo, com `porPin` e `aprovavel` nas operações do caixa. O Terminal passa a dizer `posto` e `destePosto`; retirei `Posto.terminal`, que ninguém preenchia. Falta: `ligarTerminalAoPosto`, exigir o Posto do Terminal ao abrir e movimentar o caixa (o POS também), e aprovar o fecho do caixa de outro. Vai com as correcções da revisão.
+- NU, primeira volta: fornecedores, auditoria, importação de clientes, fornecedores e stock. Segunda volta: contas bancárias e limite de crédito (depois de F), importação de produtos (depois de D6).
+- F: junto. Depois de juntar a integração: servidor 511 testes, 0 falhas, 1 saltado; cliente 190. Os testes de dinheiro da Faturação usam agora o Caixa verdadeiro. Por provar: hash das notas de débito contra o gespro (falta uma ND no cenário de `paridade/`).
+- D1: revisão CHANGES NEEDED: uma resposta perdida no arranque ou na recuperação trancava o cliente fora. Decisão: o Posto cria e grava o segredo antes de pedir, e há `gerarCodigoDeRecuperacao`. Substitui o cabeçalho `X-GestPro-Posto-Novo` de `regras/desktop.md`. A corrigir desde 5d052ec, com a ligação do Terminal ao Posto.
+- D1: correcções da revisão em 3040294, com a integração junta; segunda revisão e suite completa a correr.
+- D5: revisão CHANGES NEEDED (estado ASB confundido com resposta, prazos do spooler, código próprio para a escolha que não se gravou). Correcções escritas, à espera de Cargo. A execução 52843785431 foi cancelada por mim: já não era o código a provar.
+- D6 (taxas): `fase-2/taxas`, em curso desde 4a3c039, com a V16.
+- M: PR #34 em rascunho. Execução 52836184912 toda verde menos «Cliente · macOS Apple Silicon», que não chegou a correr. A segunda revisão achou root a carregar código pela pasta pessoal de quem instala; corrigido em 737c031 com prova própria, à espera do CI (52849089310).
+- NU: 9c620c8, 563 testes, 0 falhas, 1 saltado. Em revisão independente. Por fazer no contrato (fio principal): `avisoDeCredito` na emissão de factura e venda (F-11), `motivo` ao desactivar cliente ou fornecedor (F-15), linha do limite e da auditoria em `paridade.md`. A ver em cada pista: que mudanças de utilizadores, licença, empresa, armazéns, séries e taxas chamam a Auditoria.
+- D5: PR #35, correcções aprovadas por revisor independente; fila CUPS verdadeira provada em Ubuntu na execução 52849568550.
+- M: 737c031 aprovado por revisor independente. O instalador de Ubuntu falhou nas execuções 52849089310 e 52849568550 por defeito da prova (`pg_restore | grep -q` com pipefail; 36 falhas em 200 reproduzidas). Corrigido em 3338724 e 488b0ee; nova execução 52850626280 sobre ef7e953.

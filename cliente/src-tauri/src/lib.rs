@@ -62,7 +62,8 @@ pub fn executar() -> tauri::Result<()> {
         ])
         .build(tauri::generate_context!())?;
     // Aqui e não em `setup`, que corre já com a janela aberta e podia perder o primeiro pedido.
-    let pasta = app.path().app_config_dir()?;
+    // A local: em Windows, a de configuração segue o utilizador para outros computadores, e o segredo é só deste.
+    let pasta = app.path().app_local_data_dir()?;
     app.manage(Servidor::abrir(&pasta, Limites::CONTRATO));
     app.manage(Impressoras::abrir(&pasta, Ambiente::contrato()));
     let cache = app.path().app_cache_dir()?;

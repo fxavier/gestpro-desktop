@@ -33,6 +33,11 @@ class PalavrasPasse {
         return comLugar(() -> argon2.encode(palavraPasse));
     }
 
+    /** Um PIN já validado por {@link Pins#exigirForte}. O resumo não o protege de quem roube a base: são poucos. */
+    String cifrarPin(String pin) {
+        return comLugar(() -> argon2.encode(pin));
+    }
+
     /** Sem resumo com que comparar demora o mesmo e devolve falso. */
     boolean confere(String palavraPasse, String resumo) {
         return comLugar(() -> igual(palavraPasse, resumo));

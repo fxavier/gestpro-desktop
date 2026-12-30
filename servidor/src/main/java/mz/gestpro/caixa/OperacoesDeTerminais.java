@@ -2,8 +2,10 @@ package mz.gestpro.caixa;
 
 import static mz.gestpro.contratos.Modulo.CAIXA;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
+import static mz.gestpro.contratos.Operacao.Classe.ENCERRAMENTO;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -36,7 +38,13 @@ class OperacoesDeTerminais {
         }
     }
 
-    record Lista(List<TerminaisPos.Terminal> itens) {}
+    /** Sem {@code posto}, o Terminal fica sem nenhum. */
+    record PostoDoTerminal(UUID posto) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Terminal(UUID id, String codigo, String nome, boolean activo, UUID caixaAberto, UUID posto, boolean destePosto) {}
+
+    record Lista(List<Terminal> itens) {}
 
     private final TerminaisPos terminais;
 
@@ -45,23 +53,23 @@ class OperacoesDeTerminais {
     }
 
     @GetMapping
-    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura")
-    Lista listarTerminais() {
-        return new Lista(terminais.listar());
+    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura", porPin = true)
+    Lista listarTerminais(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor) {
+        return new Lista(terminais.listar().stream().map(t -> paraFora(t, autor)).toList());
     }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:configurar")
-    TerminaisPos.Terminal criarTerminal(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody DadosDoTerminal d) {
-        return terminais.criar(d.codigo(), d.nome(), autor.id());
+    Terminal criarTerminal(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody DadosDoTerminal d) {
+        return paraFora(terminais.criar(d.codigo(), d.nome(), autor.id()), autor);
     }
 
     @PutMapping("/{id}")
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:configurar")
-    TerminaisPos.Terminal alterarTerminal(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id,
+    Terminal alterarTerminal(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id,
         @Valid @RequestBody DadosDoTerminal d) {
-        return terminais.alterar(id, d.codigo(), d.nome(), autor.id());
+        return paraFora(terminais.alterar(id, d.codigo(), d.nome(), autor.id()), autor);
     }
 
     @PutMapping("/{id}/activacao")
@@ -76,5 +84,16 @@ class OperacoesDeTerminais {
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:configurar")
     void desactivarTerminal(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
         terminais.activar(id, false, autor.id());
+    }
+
+    @PutMapping("/{id}/posto")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operacao(classe = ENCERRAMENTO, modulo = CAIXA, permissao = "caixa:configurar")
+    void ligarTerminalAoPosto(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @RequestBody PostoDoTerminal p) {
+        terminais.ligar(id, p.posto(), autor.id());
+    }
+
+    private static Terminal paraFora(TerminaisPos.Terminal t, UtilizadorAutenticado autor) {
+        return new Terminal(t.id(), t.codigo(), t.nome(), t.activo(), t.caixaAberto(), t.posto(), autor.posto().equals(t.posto()));
     }
 }
