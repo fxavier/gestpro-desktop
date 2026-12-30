@@ -50,7 +50,7 @@ passo 'Servidor instalado sem rede'
 ps "if ((Get-Service GestProServidor, GestProBaseDados | Where-Object Status -ne Running)) { throw 'Um dos serviços não está a correr.' }
     foreach (\$s in 'GestProServidor', 'GestProBaseDados') {
       \$c = Get-CimInstance Win32_Service -Filter \"Name='\$s'\"
-      if (\$c.StartName -ne \"NT SERVICE\\\$s\" -or \$c.StartMode -ne 'Auto') { throw \"\$s: \$(\$c.StartName), \$(\$c.StartMode)\" }
+      if (\$c.StartName -ne \"NT SERVICE\\\$s\" -or \$c.StartMode -ne 'Auto') { throw \"\${s}: \$(\$c.StartName), \$(\$c.StartMode)\" }
     }
     \$bd = Get-Process postgres | Where-Object Path -like '$programa\\*'
     \$fora = Get-NetTCPConnection -State Listen -OwningProcess \$bd.Id -ErrorAction SilentlyContinue | Where-Object LocalAddress -ne '127.0.0.1'
@@ -64,11 +64,13 @@ net user gestprova "$senha" /add >/dev/null
 SENHA=$senha ps "
   \$c = New-Object pscredential (\"\$env:COMPUTERNAME\\gestprova\", (ConvertTo-SecureString \$env:SENHA -AsPlainText -Force))
   function Outra(\$comando) { (Start-Process cmd.exe -ArgumentList \"/c \$comando\" -Credential \$c -WorkingDirectory C:\\Windows\\System32 -Wait -PassThru).ExitCode }
-  if ((Outra 'type C:\\Windows\\win.ini') -ne 0) { throw 'A outra conta não corre comandos: a prova não vale.' }
+  # Lê e escreve onde pode, com os mesmos comandos: o que falha abaixo é por permissões.
+  if ((Outra 'type \"$programa\\pacote\\versao.txt\"') -ne 0) { throw 'A outra conta não lê o que devia: a prova não vale.' }
+  if ((Outra 'echo x> \"C:\\Users\\Public\\prova x.dll\"') -ne 0) { throw 'A outra conta não escreve onde devia: a prova não vale.' }
   foreach (\$f in 'administrador-da-base.txt', 'servidor.properties', 'dados\\PG_VERSION') {
     if ((Outra \"type \"\"$base\\\$f\"\"\") -eq 0) { throw \"Outra conta lê \$f\" }
   }
-  if ((Outra 'echo x> \"\"$programa\\pacote\\java\\bin\\x.dll\"\"') -eq 0) { throw 'Outra conta escreve ao lado do java.' }"
+  if ((Outra 'echo x> \"$programa\\pacote\\java\\bin\\x.dll\"') -eq 0) { throw 'Outra conta escreve ao lado do java.' }"
 passo 'Outra conta não lê as palavras-passe nem os dados, nem altera o programa'
 
 impressao=$(acesso 'Impressão digital')

@@ -37,7 +37,7 @@ function Ler-DoServico([string]$Relativo) {
 }
 
 function Mostrar-Registos {
-    Get-Content "$Base\logs\$Nome.out.log", "$Base\logs\$Nome.err.log" -Tail 20 -ErrorAction SilentlyContinue
+    Get-Content "$Base\logs\$Nome.out.log", "$Base\logs\$Nome.err.log" -Tail 20 -Encoding utf8 -ErrorAction SilentlyContinue
 }
 
 # Um reinício pendente (depois de uma falha) também se cancela: o Stop-Service não o apanha, porque o
