@@ -5,9 +5,8 @@ ALTER TABLE fatura
     ADD tipo                text          NOT NULL DEFAULT 'FATURA' CHECK (tipo IN ('FATURA', 'FATURA_RECIBO')),
     ADD recebido_na_emissao numeric(18,2) NOT NULL DEFAULT 0,
     -- Cobre o que o hash do gespro deixa de fora, mais ele próprio e o hash_completo anterior da série.
-    ADD hash_completo       text          CHECK (hash_completo ~ '^[0-9a-f]{64}$'),
+    ADD hash_completo       text          NOT NULL CHECK (hash_completo ~ '^[0-9a-f]{64}$'),
     ADD CONSTRAINT recebido_certo CHECK (recebido_na_emissao BETWEEN 0 AND total AND (tipo = 'FATURA' OR recebido_na_emissao = total));
-    -- As emitidas antes desta migração não têm hash_completo, e não se alteram.
 
 CREATE TABLE nota_credito (
     id                  uuid           PRIMARY KEY, -- escolhido pelo Posto

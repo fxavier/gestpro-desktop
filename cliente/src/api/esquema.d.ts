@@ -2688,6 +2688,11 @@ export interface components {
             total: components["schemas"]["Dinheiro"];
             hash: string;
             cancelado: boolean;
+            /**
+             * Format: date-time
+             * @description Só se cancelado. Pode ser de um mês posterior
+             */
+            canceladoEm?: string;
             bases: components["schemas"]["BasePorTaxa"][];
         };
         DocumentosDoMes: {

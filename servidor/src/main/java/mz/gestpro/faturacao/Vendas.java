@@ -21,8 +21,14 @@ public interface Vendas {
     /** @param cliente vazio: Consumidor Final */
     Preparada preparar(UUID id, UUID cliente, List<Linha> linhas, List<Pagamento> pagamentos, UUID autor);
 
-    /** Factura-Recibo, ou Factura se alguma parte for a crédito. O histórico do lançamento cita {@code numeroDaVenda}. */
-    Emitida emitir(Preparada preparada, String numeroDaVenda);
+    /**
+     * Factura-Recibo, ou Factura se alguma parte for a crédito. O histórico do lançamento cita o número do documento, como no
+     * gespro; o movimento de caixa, que também se regista aqui, cita {@code numeroDaVenda}.
+     *
+     * @param sessaoCaixa onde entra o dinheiro; pode faltar se nada for pago em dinheiro. Sem ela, ou sem Caixa, recusa com
+     *                    {@code SESSAO_CAIXA_FECHADA}. Quem trancar stock pelo meio tranca-a antes
+     */
+    Emitida emitir(Preparada preparada, String numeroDaVenda, UUID sessaoCaixa);
 
     interface Preparada {
         BigDecimal total();
@@ -38,9 +44,10 @@ public interface Vendas {
 
     /**
      * Emite a nota e liquida-a: abate primeiro o que estiver em aberto na fatura e devolve o resto pelos meios indicados,
-     * que têm de somar {@code aDevolver} ao cêntimo.
+     * que têm de somar {@code aDevolver} ao cêntimo: {@code PAGAMENTOS_NAO_BATEM_TOTAL}. O movimento de caixa regista-se aqui e
+     * cita {@code numeroDaVenda}. Quem trancar stock pelo meio tranca antes a sessão, com {@code Gaveta.exigirAbertaComSaldo}.
      */
-    Emitida creditar(CreditoPreparado preparado, List<Pagamento> devolucao, UUID sessaoCaixa);
+    Emitida creditar(CreditoPreparado preparado, String numeroDaVenda, List<Pagamento> devolucao, UUID sessaoCaixa);
 
     interface CreditoPreparado {
         BigDecimal total();

@@ -28,12 +28,12 @@ class HashDaFaturaParidadeTest {
                     .containsExactly(decimal(l, "subtotal"), decimal(l, "ivaItem"), decimal(l, "total"));
                 linhas.add(linha);
             }
-            var subtotal = Faturas.somar(linhas, LinhaDeFatura::subtotal);
-            var iva = Faturas.somar(linhas, LinhaDeFatura::iva);
+            var subtotal = Documento.somar(linhas, LinhaDeFatura::subtotal);
+            var iva = Documento.somar(linhas, LinhaDeFatura::iva);
             assertThat(List.of(subtotal, iva)).as(nome).containsExactly(decimal(p, "subtotal"), decimal(p, "ivaTotal"));
 
             var numero = p.get("numero").asString();
-            var serializacao = HashDaFatura.serializar(numero, Instant.parse(p.get("dataEmissao").asString()), p.get("nuitEmitente").asString(), p.get("nuitCliente").asString(),
+            var serializacao = HashDaFatura.serializar("FATURA", numero, Instant.parse(p.get("dataEmissao").asString()), p.get("nuitEmitente").asString(), p.get("nuitCliente").asString(),
                 subtotal, iva, subtotal.add(iva), linhas);
             assertThat(serializacao).as(nome).isEqualTo(p.get("serializacao").asString());
             var serie = numero.substring(0, 8);
