@@ -77,3 +77,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Integração e01d598 (blocos I, C, F, D1, D5 e NU): execução verde, com os instaladores de Windows e Ubuntu: https://github.com/fxavier/gestpro-desktop/actions/runs/52861372837
 - D6: a suite depois da junção deu 2 falhas em 691, ambas dos testes (campo `taxa_iva` na lista da auditoria; pacote 0 num contexto que importa). Corrigidas; suite a repetir. PR #38 em rascunho até ficar verde.
 - D8, interface 1: pronta no ramo, 234 testes do cliente, 15 passos de `SO_API=1` contra o servidor verdadeiro. Em revisão independente. Falha conhecida: o `id` perde-se ao mudar de ecrã, e um recebimento ou movimento em dúvida pode duplicar-se. Faltas do contrato: quantidade já creditada por linha, exportar documentos do mês, nome do Terminal na sessão de caixa.
+- D6: fechado, PR #38. Suite 691/0/1 com a integração junta. Ficam: `importarProdutos` e a pergunta da regra 9.
