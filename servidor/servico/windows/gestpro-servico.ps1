@@ -1,8 +1,9 @@
-# Serviço Windows do servidor GestPro (WinSW). Corre como administrador.
+﻿# Serviço Windows do servidor GestPro (WinSW). Corre como administrador.
 #   gestpro-servico.ps1 instalar -Jar <servidor.jar> -Java <java.exe> -Config <servidor.properties> [-WinSW <WinSW-x64.exe>]
 #   gestpro-servico.ps1 arrancar | parar | estado | impressao | codigo | remover
 # O serviço executa o <java.exe> indicado: ele e as pastas acima têm de ser do sistema, dos administradores ou de
-# quem instala, sem ligações. Só se confere o dono: as permissões de escrita nessas pastas são de confiança.
+# quem instala, sem ligações, e mais ninguém as pode alterar.
+# Tem de correr no PowerShell 5.1, o que vem com o Windows: os .ps1 levam BOM, senão ele lê mal os acentos.
 # Grupos e contas identificam-se por SID ou enumeração: os nomes mudam com a língua do Windows.
 # A palavra-passe da base de dados vai no ficheiro de configuração, nunca na linha de comandos.
 param(
@@ -10,36 +11,15 @@ param(
     [string]$Jar, [string]$Java, [string]$Config, [string]$WinSW
 )
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'comum.ps1')
 
 $VersaoWinSW = '2.15.0'
 $SomaWinSW = '224bc2a25e9a7897cd465fa77e1e042d8fe317e48ab45c6f8ae1f15452f8f99a'
-$Nome = 'GestProServidor'
 $Conta = "NT SERVICE\$Nome"
-$Programa = Join-Path $env:ProgramFiles 'GestPro'
+# Uma subpasta só do serviço: «remover» apaga-a inteira, e ao lado está a janela.
+$Programa = Join-Path $env:ProgramFiles 'GestPro Servidor\servico'
 $Base = Join-Path $env:ProgramData 'GestPro'
 $Exe = Join-Path $Programa "$Nome.exe"
-$Sistema = '*S-1-5-18'
-$Administradores = '*S-1-5-32-544'
-$TrustedInstaller = 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464'
-
-function Executar([string]$Comando) {
-    & $Comando @args
-    if ($LASTEXITCODE -ne 0) { throw "$Comando falhou ($LASTEXITCODE)." }
-}
-
-# Quem é dono de um ficheiro pode sempre voltar a dar acesso a si próprio: em ProgramData, onde qualquer
-# utilizador cria pastas, só se aceita o que é do sistema, dos administradores, de quem instala ou do serviço.
-function Exigir-Confianca([IO.FileSystemInfo]$Item, [string[]]$TambemAceites) {
-    if ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
-        throw "«$($Item.FullName)» é uma ligação para outro sítio. Apague-a e volte a instalar."
-    }
-    $servico = [regex]::Match((sc.exe showsid $Nome | Out-String), 'S-1-5-80-[\d-]+').Value
-    $aceites = @('S-1-5-18', 'S-1-5-32-544', [Security.Principal.WindowsIdentity]::GetCurrent().User.Value, $servico) + $TambemAceites
-    $dono = (Get-Acl -LiteralPath $Item.FullName).GetOwner([Security.Principal.SecurityIdentifier]).Value
-    if ($aceites -notcontains $dono) {
-        throw "«$($Item.FullName)» foi criado por outra conta ($dono). Não se instala: mude-lhe o nome, apague-o ou indique outro caminho."
-    }
-}
 
 # A pasta de dados e a de arranque são só do serviço: um administrador lê-as em modo de cópia de segurança (/B).
 function Ler-DoServico([string]$Relativo) {
@@ -48,7 +28,7 @@ function Ler-DoServico([string]$Relativo) {
     $copia = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
     try {
         # /S a partir de «dados»: uma subpasta que ainda não exista não conta como falha.
-        robocopy "$Base\dados" $copia (Split-Path $Relativo -Leaf) /S /B /R:0 /W:0 | Out-Null
+        robocopy "$Base\dados" $copia (Split-Path $Relativo -Leaf) /S /B /XJ /R:0 /W:0 | Out-Null
         if ($LASTEXITCODE -ge 8) { throw "Não foi possível ler «$Relativo» (robocopy $LASTEXITCODE)." }
         $lido = Join-Path $copia $Relativo
         if (Test-Path -LiteralPath $lido) { Get-Content -LiteralPath $lido }
@@ -57,20 +37,22 @@ function Ler-DoServico([string]$Relativo) {
 }
 
 function Mostrar-Registos {
-    Get-Content "$Base\logs\$Nome.out.log", "$Base\logs\$Nome.err.log" -Tail 20 -ErrorAction SilentlyContinue
+    Get-Content "$Base\logs\$Nome.out.log", "$Base\logs\$Nome.err.log" -Tail 20 -Encoding utf8 -ErrorAction SilentlyContinue
 }
 
 # Um reinício pendente (depois de uma falha) também se cancela: o Stop-Service não o apanha, porque o
 # serviço já está parado. Desactivado, o reinício falha; passado o atraso, repõe-se o arranque com o Windows.
 function Parar {
     if (-not (Get-Service $Nome -ErrorAction SilentlyContinue)) { return }
+    # Só se espera pelo processo deste serviço, e não por outro com o mesmo nome.
+    $processo = (Get-CimInstance Win32_Service -Filter "Name='$Nome'").ProcessId
     Executar sc.exe config $Nome start= disabled | Out-Null
     try {
         try { Stop-Service $Nome }
         catch { if ((Get-Service $Nome).Status -ne 'Stopped') { throw } }
         Start-Sleep 15 # mais do que o «delay» do onfailure no XML
         # O executável só se pode substituir depois de o processo do WinSW acabar.
-        Get-Process -Name $Nome -ErrorAction SilentlyContinue | Wait-Process -Timeout 30
+        if ($processo) { Get-Process -Id $processo -ErrorAction SilentlyContinue | Where-Object Name -eq $Nome | Wait-Process -Timeout 30 }
     }
     finally { Executar sc.exe config $Nome start= delayed-auto | Out-Null }
 }
@@ -94,6 +76,7 @@ switch ($Accao) {
         $item = Get-Item -LiteralPath $Java -Force
         while ($item) {
             Exigir-Confianca $item $TrustedInstaller
+            Exigir-SoAdministradoresEscrevem $item
             $item = if ($item -is [IO.FileInfo]) { $item.Directory } else { $item.Parent }
         }
         # Reinstalar por cima de um serviço a correr: pára-se antes de lhe trocar o programa.
@@ -128,7 +111,7 @@ switch ($Accao) {
         }
         Move-Item $novo $Exe -Force
         Copy-Item $Jar (Join-Path $Programa 'servidor.jar') -Force
-        (Get-Content (Join-Path $PSScriptRoot 'gestpro-servidor.xml') -Raw).Replace('@JAVA@', [Security.SecurityElement]::Escape($Java)) |
+        (Get-Content (Join-Path $PSScriptRoot 'gestpro-servidor.xml') -Raw -Encoding utf8).Replace('@JAVA@', [Security.SecurityElement]::Escape($Java)) |
             Set-Content (Join-Path $Programa "$Nome.xml") -Encoding utf8
         if (-not (Get-Service $Nome -ErrorAction SilentlyContinue)) { Executar $Exe install }
         # Conta virtual do próprio serviço: sem palavra-passe e sem os poderes de LocalSystem.
@@ -146,6 +129,8 @@ switch ($Accao) {
         Set-Content -LiteralPath $destino (Get-Content $Config -Raw) -NoNewline
     }
     'arrancar' {
+        # Se um «parar» foi interrompido a meio, o serviço ficou desactivado.
+        if ((Get-Service $Nome).StartType -eq 'Disabled') { Executar sc.exe config $Nome start= delayed-auto | Out-Null }
         $registo = "$Base\logs\$Nome.out.log"
         $desde = if (Test-Path $registo) { (Get-Item $registo).Length } else { 0 }
         if ((Get-Service $Nome).Status -ne 'Running') { Start-Service $Nome -ErrorAction SilentlyContinue }
