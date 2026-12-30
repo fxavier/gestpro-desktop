@@ -512,7 +512,6 @@ paths:
         Todas, por nome, incluindo as arquivadas.
       x-classe: CONSULTA
       x-permissao: produtos:ver
-      x-por-construir: inventario
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categorias' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -522,7 +521,6 @@ paths:
         Recusado com CATEGORIA_EM_USO se o nome já existir, mesmo arquivada.
       x-classe: ESCRITA
       x-permissao: produtos:criar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaCategoria' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
@@ -535,7 +533,6 @@ paths:
         Não muda a conta de vendas.
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaCategoria' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }
@@ -546,7 +543,6 @@ paths:
       operationId: activarCategoria
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -556,7 +552,6 @@ paths:
         Arquiva-a. Os produtos ficam nela.
       x-classe: ESCRITA
       x-permissao: produtos:editar
-      x-por-construir: inventario
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -568,7 +563,6 @@ paths:
         Vazia: a família volta à 711. Recusado com CONTA_VENDAS_INVALIDA. As facturas já emitidas não mudam.
       x-classe: ESCRITA
       x-permissao: financas:configurar
-      x-por-construir: inventario
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ContaDeVendas' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Categoria' } } } }

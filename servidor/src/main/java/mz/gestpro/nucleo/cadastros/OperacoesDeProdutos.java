@@ -31,7 +31,11 @@ class OperacoesDeProdutos {
         @NotNull(message = Campos.FALTA)
         @Pattern(regexp = "[0-9]{1,12}(\\.[0-9]{1,2})?", message = "Indique um valor com ponto decimal e até 2 casas.") String precoVenda,
         @NotNull(message = Campos.FALTA)
-        @Pattern(regexp = "0(\\.[0-9]{1,6})?", message = "Indique a taxa como fracção, por exemplo 0.16.") String taxaIva) {
+        @Pattern(regexp = "0(\\.[0-9]{1,6})?", message = "Indique a taxa como fracção, por exemplo 0.16.") String taxaIva,
+        UUID categoria,
+        @Pattern(regexp = Campos.DE_1_A_50, message = "No máximo 50 caracteres, sem o carácter nulo.") String codigoBarras,
+        @Pattern(regexp = "[0-9]{1,10}(\\.[0-9]{1,4})?", message = "Indique uma quantidade com ponto decimal e até 4 casas.") String stockMinimo,
+        Boolean controlaStock) {
 
         DadosDoProduto {
             sku = Campos.aparar(sku);
@@ -39,6 +43,8 @@ class OperacoesDeProdutos {
             unidadeMedida = Campos.aparar(unidadeMedida);
             precoVenda = Campos.aparar(precoVenda);
             taxaIva = Campos.aparar(taxaIva);
+            codigoBarras = Campos.aparar(codigoBarras);
+            stockMinimo = Campos.aparar(stockMinimo);
         }
     }
 
@@ -57,19 +63,19 @@ class OperacoesDeProdutos {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:criar")
-    ProdutosNaBase.Produto criarProduto(@Valid @RequestBody DadosDoProduto dados) {
+    ProdutosNaBase.Ficha criarProduto(@Valid @RequestBody DadosDoProduto dados) {
         return produtos.criar(dados);
     }
 
     @GetMapping("/{id}")
     @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "produtos:ver")
-    ProdutosNaBase.Produto consultarProduto(@PathVariable UUID id) {
+    ProdutosNaBase.Ficha consultarProduto(@PathVariable UUID id) {
         return produtos.consultar(id);
     }
 
     @PutMapping("/{id}")
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:editar")
-    ProdutosNaBase.Produto alterarProduto(@PathVariable UUID id, @Valid @RequestBody DadosDoProduto dados) {
+    ProdutosNaBase.Ficha alterarProduto(@PathVariable UUID id, @Valid @RequestBody DadosDoProduto dados) {
         return produtos.alterar(id, dados);
     }
 
