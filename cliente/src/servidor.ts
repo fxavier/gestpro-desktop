@@ -145,6 +145,14 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   PEDIDO_RECUSADO: 'A aplicação recusou fazer este pedido. Contacte o suporte.',
   LIGACAO_NAO_GUARDADA:
     'O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua.',
+  SEM_IMPRESSORA: 'Ainda não se escolheu a impressora de talões deste Posto.',
+  IMPRESSORA_INVALIDA:
+    'Confirme a impressora: o endereço é só um nome ou um IP, a porta vai de 1 a 65535 e a fila tem de ter nome.',
+  IMPRESSORA_INACESSIVEL:
+    'A impressora não responde ou a fila já não existe. Nada foi enviado. Confirme que está ligada.',
+  SEM_PAPEL: 'A impressora não tem papel. Nada foi enviado.',
+  TAMPA_ABERTA: 'A tampa da impressora está aberta. Nada foi enviado.',
+  CONTEUDO_INVALIDO: 'O que se ia imprimir não se consegue ler ou é grande demais. Nada foi enviado. Contacte o suporte.',
 };
 
 export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {

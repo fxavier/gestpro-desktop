@@ -1,0 +1,15 @@
+[package]
+name = "gestpro-spooler"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61.2", features = ["Win32_Graphics_Gdi", "Win32_Graphics_Printing"] }
+
+[lints.rust]
+warnings = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"

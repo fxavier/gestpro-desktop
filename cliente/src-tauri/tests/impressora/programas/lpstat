@@ -1,0 +1,4 @@
+#!/bin/sh
+# `lpstat` a fingir.
+[ "$*" = "-e" ] || exit 1
+printf 'Talões\n-estranha\n'
