@@ -45,6 +45,9 @@ import org.springframework.web.bind.annotation.RestController;
 class OperacoesDeFaturacao {
     private static final String FALTA = "É obrigatório.", PRECO = "[0-9]{1,12}(\\.[0-9]{1,2})?", DUAS_CASAS = "Indique um valor com até 2 casas decimais.";
 
+    /** Os anos de um documento no gespro: de 2000 a 2100. */
+    private static final Instant DESDE = Instant.parse("2000-01-01T00:00:00Z"), ATE = Instant.parse("2101-01-01T00:00:00Z");
+
     record PedidoDeLinha(UUID produto,
         @NotNull(message = FALTA) @Size(min = 1, max = 500, message = "Tem de ter entre 1 e 500 caracteres.") String descricao,
         @NotNull(message = FALTA) @Pattern(regexp = "[0-9]{1,10}(\\.[0-9]{1,4})?", message = "Indique uma quantidade com até 4 casas decimais.")
@@ -66,6 +69,7 @@ class OperacoesDeFaturacao {
         List<@NotNull(message = FALTA) @Valid PedidoDeLinha> linhas) {
 
         Conteudo conteudo() {
+            for (var data : List.of(dataEmissao, dataVencimento)) if (data.isBefore(DESDE) || !data.isBefore(ATE)) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
             return new Conteudo(cliente, dataEmissao.truncatedTo(ChronoUnit.MILLIS), dataVencimento.truncatedTo(ChronoUnit.MILLIS),
                 observacoes == null || observacoes.isBlank() ? null : guardavel(observacoes), linhas.stream().map(PedidoDeLinha::calcular).toList());
         }
@@ -112,7 +116,7 @@ class OperacoesDeFaturacao {
     @GetMapping("/integridade")
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura")
     Integridade.Resultado verificarFaturas() {
-        return integridade.verificar();
+        return integridade.verificar(Integridade.LOTE);
     }
 
     @GetMapping("/{id}")
@@ -122,7 +126,7 @@ class OperacoesDeFaturacao {
     }
 
     @GetMapping("/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver")
+    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver", transaccaoPropria = true)
     ResponseEntity<byte[]> descarregarFatura(@PathVariable UUID id) {
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(id));
     }

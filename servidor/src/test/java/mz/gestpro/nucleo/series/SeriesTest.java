@@ -34,8 +34,21 @@ class SeriesTest {
 
     @BeforeEach
     void semSeries() {
-        bd.execute("DELETE FROM serie_documento");
+        bd.transaction(t -> {
+            t.dsl().execute("SET LOCAL session_replication_role = replica"); // a base não deixa apagar séries
+            t.dsl().execute("DELETE FROM serie_documento");
+        });
         ano = Maputo.dia(clock.instant()).getYear();
+    }
+
+    @Test
+    void umaSerieNaoSeApagaNemAndaParaTras() {
+        numerar(em("06-15"));
+        numerar(em("06-16"));
+        for (var sql : new String[] {"UPDATE serie_documento SET proximo_numero = proximo_numero - 1", "UPDATE serie_documento SET ultima_data = ultima_data - 1",
+            "UPDATE serie_documento SET ultima_data = NULL", "UPDATE serie_documento SET ano = ano + 1", "DELETE FROM serie_documento", "TRUNCATE serie_documento CASCADE"})
+            assertThatThrownBy(() -> bd.execute(sql)).as(sql).hasMessageContaining("série");
+        assertThat(numerar(em("06-16"))).endsWith("/000003");
     }
 
     @Test

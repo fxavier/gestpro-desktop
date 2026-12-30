@@ -47,7 +47,8 @@ public enum CodigoErro {
     PDF_POR_GERAR(503, "O documento foi emitido, mas o PDF ainda não pôde ser gerado. Tente de novo."),
     VALOR_DEMASIADO_GRANDE(422, "O valor é demasiado grande."),
     FATURA_JA_EMITIDA(409, "Esta factura já foi emitida com outros dados. Consulte-a antes de emitir de novo."),
-    PDF_ALTERADO(409, "O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança.");
+    PDF_ALTERADO(409, "O PDF guardado falta ou foi alterado. Reponha-o a partir de uma cópia de segurança."),
+    FATURA_ALTERADA(409, "A fatura foi alterada na base de dados depois de emitida. Reponha-a a partir de uma cópia de segurança.");
 
     private final int estadoHttp;
     private final String mensagem;

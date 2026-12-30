@@ -58,6 +58,19 @@ CREATE TABLE serie_documento (
     UNIQUE (tipo, ano),
     UNIQUE (prefixo, ano)
 );
+-- Um número usado não volta a sair, nem por engano de quem mexa na base.
+CREATE FUNCTION so_avancar_serie() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP <> 'UPDATE' THEN RAISE EXCEPTION 'Uma série não se apaga';
+    END IF;
+    IF NEW.proximo_numero < OLD.proximo_numero OR (OLD.ultima_data IS NOT NULL AND NEW.ultima_data IS DISTINCT FROM greatest(NEW.ultima_data, OLD.ultima_data))
+        OR (NEW.id, NEW.tipo, NEW.prefixo, NEW.ano) IS DISTINCT FROM (OLD.id, OLD.tipo, OLD.prefixo, OLD.ano)
+    THEN RAISE EXCEPTION 'Uma série só avança';
+    END IF;
+    RETURN NEW;
+END $$;
+CREATE TRIGGER so_avanca BEFORE UPDATE OR DELETE ON serie_documento FOR EACH ROW EXECUTE FUNCTION so_avancar_serie();
+CREATE TRIGGER nao_se_esvazia BEFORE TRUNCATE ON serie_documento EXECUTE FUNCTION so_avancar_serie();
 
 CREATE TABLE conta_pgc (
     codigo            text    PRIMARY KEY,

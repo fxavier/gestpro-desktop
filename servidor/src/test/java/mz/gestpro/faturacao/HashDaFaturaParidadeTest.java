@@ -42,7 +42,7 @@ class HashDaFaturaParidadeTest {
             anteriores.put(serie, hash);
             comparadas++;
         }
-        assertThat(comparadas).isEqualTo(12);
+        assertThat(comparadas).isEqualTo(13);
     }
 
     private static BigDecimal decimal(JsonNode n, String campo) {

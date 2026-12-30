@@ -24,11 +24,14 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @TestPropertySource(properties = {"teste.contexto=paridade-fatura", "teste.inicio=2026-06-01T08:00:00Z"})
 class FaturaParidadeTest extends CenarioDaApi {
-    /** Diferença esperada: o mesmo motivo, com um código mais preciso. */
-    private static final Map<String, String> CODIGOS = Map.of("desconto maior do que a linha", "DESCONTO_EXCEDE_A_LINHA",
+    /** Diferença esperada: a mesma recusa, com outro código. */
+    private static final Map<String, String> CODIGOS = Map.of("moeda estrangeira", "PEDIDO_INVALIDO", "desconto maior do que a linha", "DESCONTO_EXCEDE_A_LINHA",
         "taxa que não existe", "TAXA_IVA_SEM_VIGENCIA", "vencimento antes da emissão", "VENCIMENTO_ANTERIOR_A_EMISSAO");
-    /** Diferença esperada: não há fecho de períodos nem outra moeda. Não se emitem, porque aqui eram aceites. */
-    private static final List<String> SALTADOS = List.of("período fechado", "moeda estrangeira");
+    /** Diferença esperada: não há fecho de períodos. Não se emite, porque aqui era aceite. */
+    private static final List<String> SALTADOS = List.of("período fechado");
+    /** O que a referência traz. Um campo novo tem de ser comparado, ou explicado em paridade.md. */
+    private static final List<String> CAMPOS = List.of("nome", "recusa", "campos", "numero", "dataEmissao", "status", "nuitEmitente", "nuitCliente", "subtotal", "ivaTotal", "total", "linhas",
+        "serializacao", "hash", "lancamento", "documento", "diario", "periodo", "data", "origem", "tipo", "historico", "valorTotal", "partidas");
 
     @Autowired DSLContext bd;
     @Autowired Series series;
@@ -57,6 +60,8 @@ class FaturaParidadeTest extends CenarioDaApi {
         int emitidas = 0, recusadas = 0;
         for (var esperado : referencia.get("passos")) {
             var nome = texto(esperado, "nome");
+            assertThat(CAMPOS).as(nome).containsAll(esperado.propertyNames());
+            if (esperado.has("lancamento")) assertThat(CAMPOS).as(nome).containsAll(esperado.get("lancamento").propertyNames());
             if (SALTADOS.contains(nome)) continue;
             var r = pedir("POST", "/faturas", admin, pedido(pedidos.get(nome), clientes, produtos));
             if (esperado.has("recusa")) {
@@ -68,10 +73,10 @@ class FaturaParidadeTest extends CenarioDaApi {
                 emitidas++;
             }
         }
-        assertThat(List.of(emitidas, recusadas, referencia.get("passos").size())).containsExactly(12, 8, 22);
+        assertThat(List.of(emitidas, recusadas, referencia.get("passos").size())).containsExactly(13, 10, 24);
 
-        assertThat(series.estados(Series.Tipo.FATURA).stream().map(s -> s.ano() + " " + (s.ultimo() + 1)).sorted().toList())
-            .isEqualTo(referencia.get("series").valueStream().map(s -> s.get("ano").asInt() + " " + s.get("proximoNumero").asInt()).sorted().toList());
+        assertThat(series.estados(Series.Tipo.FATURA).stream().map(s -> s.numero(1).substring(0, 3) + " " + s.ano() + " " + (s.ultimo() + 1)).sorted().toList())
+            .isEqualTo(referencia.get("series").valueStream().map(s -> texto(s, "prefixo") + " " + s.get("ano").asInt() + " " + s.get("proximoNumero").asInt()).sorted().toList());
         assertThat(referencia.get("balancetes")).hasSize(3);
         for (var esperado : referencia.get("balancetes")) {
             var obtido = pedir("GET", "/contabilidade/balancete?de=" + texto(esperado, "dataInicio") + "&ate=" + texto(esperado, "dataFim"), admin, null).corpo();
@@ -79,7 +84,7 @@ class FaturaParidadeTest extends CenarioDaApi {
             assertThat(textos(obtido, "totalDebitos", "totalCreditos")).isEqualTo(textos(esperado, "totalDebitos", "totalCreditos"));
         }
         var integridade = pedir("GET", "/faturas/integridade", admin, null).corpo();
-        assertThat(integridade.get("verificadas").asInt()).isEqualTo(12);
+        assertThat(integridade.get("verificadas").asInt()).isEqualTo(13);
         assertThat(integridade.get("falhas")).isEmpty();
     }
 
@@ -93,6 +98,7 @@ class FaturaParidadeTest extends CenarioDaApi {
         var lancamento = pedir("GET", "/contabilidade/lancamentos/" + texto(f, "lancamento"), admin, null).corpo();
         var l = esperado.get("lancamento");
         assertThat(textos(lancamento, "diario", "numero", "periodo", "historico", "valorTotal")).as(nome).isEqualTo(textos(l, "diario", "numero", "periodo", "historico", "valorTotal"));
+        assertThat(bd.fetchSingle("SELECT origem FROM lancamento WHERE id = '" + texto(f, "lancamento") + "'").get(0)).as(nome).isEqualTo(texto(l, "origem"));
         assertThat(Instant.parse(texto(lancamento, "data"))).as(nome).isEqualTo(texto(l, "data"));
         assertThat(lancamento.get("partidas").valueStream().map(p -> textos(p, "conta", "lado", "valor", "historico")).toList()).as(nome)
             .isEqualTo(l.get("partidas").valueStream().map(p -> textos(p, "conta", "tipo", "valor", "historico")).toList());
@@ -126,7 +132,7 @@ class FaturaParidadeTest extends CenarioDaApi {
             if (l.has("produto")) linha.put("produto", produtos.get(texto(l, "produto")));
             linhas.add(linha);
         }
-        var pedido = campos(f, "dataEmissao", "dataVencimento", "observacoes");
+        var pedido = campos(f, "dataEmissao", "dataVencimento", "observacoes", "moeda");
         pedido.putAll(Map.of("id", UUID.randomUUID(), "cliente", clientes.get(texto(f, "cliente")), "linhas", linhas));
         return pedido;
     }

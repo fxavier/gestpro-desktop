@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -38,6 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class Faturas implements UsoDoModulo {
     static final int POR_PAGINA = 50;
+    static final String DOCUMENTO = "Fatura";
     private static final BigDecimal LIMITE = BigDecimal.TEN.pow(13);
     private static final String CLIENTES_CC = "411", VENDAS = "711", IVA_LIQUIDADO = "44331";
 
@@ -111,7 +113,7 @@ class Faturas implements UsoDoModulo {
 
         var numero = series.numerar(Series.Tipo.FATURA, pedido.dataEmissao());
         var hash = HashDaFatura.calcular(HashDaFatura.serializar(numero.texto(), pedido.dataEmissao(), emitente.nuit(), cliente.nuit(), subtotal, iva, total, linhas),
-            hashAnterior(numero));
+            hashAnterior(numero.serie(), numero.sequencia()));
         var lancamento = lancamentos.registar(lancamento(id, numero.texto(), pedido.dataEmissao(), subtotal, iva, total, autor));
 
         var f = bd.newRecord(FATURA);
@@ -173,11 +175,24 @@ class Faturas implements UsoDoModulo {
         return cabecalhos.stream().map(c -> new Fatura(c, linhas.getOrDefault(c.getId(), List.of()))).toList();
     }
 
-    /** A série está trancada: o anterior já não muda. */
-    private String hashAnterior(Series.Numero numero) {
-        if (numero.sequencia() == 1) return "";
-        return bd.select(FATURA.HASH).from(FATURA).where(FATURA.SERIE.eq(numero.serie()), FATURA.SEQUENCIA.eq(numero.sequencia() - 1)).fetchOptional(FATURA.HASH)
-            .orElseThrow(() -> new IllegalStateException("Falta a fatura anterior a " + numero.texto()));
+    /** Recusa a fatura que já não bate com o seu hash. */
+    @Transactional(readOnly = true)
+    Fatura obterIntacta(UUID id) {
+        var f = obter(id);
+        var c = f.cabecalho();
+        if (!HashDaFatura.calcular(f.serializacao(), hashAnterior(c.getSerie(), c.getSequencia())).equals(c.getHash())) throw new Recusa(CodigoErro.FATURA_ALTERADA);
+        return f;
+    }
+
+    Set<UUID> existentes(List<UUID> ids) {
+        return bd.select(FATURA.ID).from(FATURA).where(FATURA.ID.in(ids)).fetchSet(FATURA.ID);
+    }
+
+    /** Ao emitir, a série está trancada: o anterior já não muda. */
+    private String hashAnterior(UUID serie, int sequencia) {
+        if (sequencia == 1) return "";
+        return bd.select(FATURA.HASH).from(FATURA).where(FATURA.SERIE.eq(serie), FATURA.SEQUENCIA.eq(sequencia - 1)).fetchOptional(FATURA.HASH)
+            .orElseThrow(() -> new IllegalStateException("Falta a fatura anterior ao número " + sequencia));
     }
 
     private static Lancamento lancamento(UUID id, String numero, Instant data, BigDecimal subtotal, BigDecimal iva, BigDecimal total, UUID autor) {
@@ -186,7 +201,7 @@ class Faturas implements UsoDoModulo {
             new Partida(CLIENTES_CC, Lado.DEBITO, total, historico + " — clientes a receber"),
             new Partida(VENDAS, Lado.CREDITO, subtotal, historico + " — receita de vendas")));
         if (iva.signum() > 0) partidas.add(new Partida(IVA_LIQUIDADO, Lado.CREDITO, iva, historico + " — IVA liquidado"));
-        return new Lancamento("VD", data, "VENDA", "Fatura", id, historico, autor, partidas);
+        return new Lancamento("VD", data, "VENDA", DOCUMENTO, id, historico, autor, partidas);
     }
 
     private void gravarLinhas(UUID fatura, List<LinhaDeFatura> linhas) {

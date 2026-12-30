@@ -737,6 +737,10 @@
    "recusa": "MOTIVO_ISENCAO_EM_FALTA"
   },
   {
+   "nome": "motivo só com espaço não separável",
+   "recusa": "MOTIVO_ISENCAO_EM_FALTA"
+  },
+  {
    "nome": "moeda estrangeira",
    "recusa": "MOEDA_NAO_SUPORTADA"
   },
@@ -1760,12 +1764,170 @@
    }
   },
   {
+   "nome": "o que se apara no motivo e o IVA sobre a base arredondada",
+   "numero": "FAT/2026/000011",
+   "dataEmissao": "2026-03-18T10:00:00.000Z",
+   "status": "EMITIDA",
+   "nuitEmitente": "400123456",
+   "nuitCliente": "400000011",
+   "subtotal": "20.03",
+   "ivaTotal": "0.00",
+   "total": "20.03",
+   "linhas": [
+    {
+     "ordem": 0,
+     "descricao": "colado do Word",
+     "quantidade": "1.0000",
+     "taxaIva": "0.0000",
+     "precoUnitario": "10.00",
+     "desconto": "0.00",
+     "subtotal": "10.00",
+     "ivaItem": "0.00",
+     "total": "10.00",
+     "motivoIsencao": "Artigo 9",
+     "contaVendas": "711"
+    },
+    {
+     "ordem": 1,
+     "descricao": "separador de unidades",
+     "quantidade": "1.0000",
+     "taxaIva": "0.0000",
+     "precoUnitario": "10.00",
+     "desconto": "0.00",
+     "subtotal": "10.00",
+     "ivaItem": "0.00",
+     "total": "10.00",
+     "motivoIsencao": "\u001fArtigo 9",
+     "contaVendas": "711"
+    },
+    {
+     "ordem": 2,
+     "descricao": "cêntimo",
+     "quantidade": "0.3400",
+     "taxaIva": "0.1600",
+     "precoUnitario": "0.10",
+     "desconto": "0.00",
+     "subtotal": "0.03",
+     "ivaItem": "0.00",
+     "total": "0.03",
+     "motivoIsencao": null,
+     "contaVendas": "711"
+    }
+   ],
+   "serializacao": "[\"FAT/2026/000011\",\"FATURA\",\"MZN\",\"2026-03-18T10:00:00.000Z\",\"400123456\",\"400000011\",\"20.03\",\"0\",\"20.03\",[[\"colado do Word\",\"1\",\"10\",\"0\",\"0\",\"10\",\"0\",\"10\",\"Artigo 9\"],[\"separador de unidades\",\"1\",\"10\",\"0\",\"0\",\"10\",\"0\",\"10\",\"\\u001fArtigo 9\"],[\"cêntimo\",\"0.34\",\"0.1\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"]]]",
+   "hash": "3ef3147139ee0734a44bc8ccd5f04c20c571d45e7bb6a0cc77583bfb5a10a4d4",
+   "lancamento": {
+    "diario": "VD",
+    "numero": "000011",
+    "periodo": "2026-03",
+    "data": "2026-03-18T10:00:00.000Z",
+    "origem": "VENDA",
+    "tipo": "AUTOMATICO",
+    "status": "LANCADO",
+    "historico": "Fatura FAT/2026/000011",
+    "valorTotal": "20.03",
+    "partidas": [
+     {
+      "conta": "411",
+      "tipo": "DEBITO",
+      "valor": "20.03",
+      "historico": "Fatura FAT/2026/000011 — clientes a receber"
+     },
+     {
+      "conta": "711",
+      "tipo": "CREDITO",
+      "valor": "20.03",
+      "historico": "Fatura FAT/2026/000011 — receita de vendas"
+     }
+    ]
+   },
+   "documento": {
+    "designacao": "Factura",
+    "numero": "FAT/2026/000011",
+    "moeda": "MZN",
+    "dataEmissao": "18/03/2026",
+    "dataVencimento": "31/12/2027",
+    "emitente": {
+     "nome": "Construções Índico, Lda",
+     "nuit": "400123456",
+     "morada": "Av. 24 de Julho, 100, Maputo, Maputo",
+     "contacto": "840000000 · geral@indico.example",
+     "regimeIva": "NORMAL"
+    },
+    "adquirente": {
+     "nome": "José & Filhos «Obras»",
+     "nuit": "400000011",
+     "morada": "Rua da Sé, 12, Beira"
+    },
+    "linhas": [
+     {
+      "descricao": "colado do Word",
+      "quantidade": "1,00",
+      "precoUnitario": "10,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "0%",
+      "incidencia": "10,00",
+      "iva": "0,00",
+      "total": "10,00",
+      "motivoIsencao": "Artigo 9"
+     },
+     {
+      "descricao": "separador de unidades",
+      "quantidade": "1,00",
+      "precoUnitario": "10,00",
+      "desconto": "0,00",
+      "taxaIvaPercent": "0%",
+      "incidencia": "10,00",
+      "iva": "0,00",
+      "total": "10,00",
+      "motivoIsencao": "\u001fArtigo 9"
+     },
+     {
+      "descricao": "cêntimo",
+      "quantidade": "0,34",
+      "precoUnitario": "0,10",
+      "desconto": "0,00",
+      "taxaIvaPercent": "16%",
+      "incidencia": "0,03",
+      "iva": "0,00",
+      "total": "0,03",
+      "motivoIsencao": null
+     }
+    ],
+    "resumoIva": [
+     {
+      "taxaPercent": "0%",
+      "incidencia": "20,00",
+      "iva": "0,00"
+     },
+     {
+      "taxaPercent": "16%",
+      "incidencia": "0,03",
+      "iva": "0,00"
+     }
+    ],
+    "totais": {
+     "subtotal": "20,03",
+     "ivaTotal": "0,00",
+     "total": "20,03",
+     "totalPago": "0,00"
+    },
+    "mencoesLegais": [
+     "IVA incluído às taxas indicadas (0%, 16%).",
+     "Documento processado por programa informático.",
+     "Documento emitido nos termos do Código do IVA (Moçambique)."
+    ],
+    "observacoes": null,
+    "hashIntegridade": "3ef3147139ee0734a44bc8ccd5f04c20c571d45e7bb6a0cc77583bfb5a10a4d4"
+   }
+  },
+  {
    "nome": "período fechado",
    "recusa": "PERIODO_FECHADO"
   },
   {
    "nome": "fim do dia UTC já é o mês seguinte em Maputo",
-   "numero": "FAT/2026/000011",
+   "numero": "FAT/2026/000012",
    "dataEmissao": "2026-06-30T22:30:00.000Z",
    "status": "EMITIDA",
    "nuitEmitente": "400123456",
@@ -1788,8 +1950,8 @@
      "contaVendas": "711"
     }
    ],
-   "serializacao": "[\"FAT/2026/000011\",\"FATURA\",\"MZN\",\"2026-06-30T22:30:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Serviço\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
-   "hash": "c66122c48f91057cf228aef506b1a434b74f5d92ca39cede804f582c7a6121f7",
+   "serializacao": "[\"FAT/2026/000012\",\"FATURA\",\"MZN\",\"2026-06-30T22:30:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Serviço\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+   "hash": "7fb198fc89a2ab2cb39adbc6266f21b9805ff22559074681b8444602a284ee97",
    "lancamento": {
     "diario": "VD",
     "numero": "000001",
@@ -1798,32 +1960,32 @@
     "origem": "VENDA",
     "tipo": "AUTOMATICO",
     "status": "LANCADO",
-    "historico": "Fatura FAT/2026/000011",
+    "historico": "Fatura FAT/2026/000012",
     "valorTotal": "116.00",
     "partidas": [
      {
       "conta": "411",
       "tipo": "DEBITO",
       "valor": "116.00",
-      "historico": "Fatura FAT/2026/000011 — clientes a receber"
+      "historico": "Fatura FAT/2026/000012 — clientes a receber"
      },
      {
       "conta": "711",
       "tipo": "CREDITO",
       "valor": "100.00",
-      "historico": "Fatura FAT/2026/000011 — receita de vendas"
+      "historico": "Fatura FAT/2026/000012 — receita de vendas"
      },
      {
       "conta": "44331",
       "tipo": "CREDITO",
       "valor": "16.00",
-      "historico": "Fatura FAT/2026/000011 — IVA liquidado"
+      "historico": "Fatura FAT/2026/000012 — IVA liquidado"
      }
     ]
    },
    "documento": {
     "designacao": "Factura",
-    "numero": "FAT/2026/000011",
+    "numero": "FAT/2026/000012",
     "moeda": "MZN",
     "dataEmissao": "30/06/2026",
     "dataVencimento": "31/12/2027",
@@ -1871,7 +2033,7 @@
      "Documento emitido nos termos do Código do IVA (Moçambique)."
     ],
     "observacoes": null,
-    "hashIntegridade": "c66122c48f91057cf228aef506b1a434b74f5d92ca39cede804f582c7a6121f7"
+    "hashIntegridade": "7fb198fc89a2ab2cb39adbc6266f21b9805ff22559074681b8444602a284ee97"
    }
   },
   {
@@ -1994,7 +2156,7 @@
   {
    "prefixo": "FAT",
    "ano": 2026,
-   "proximoNumero": 12
+   "proximoNumero": 13
   },
   {
    "prefixo": "FAT",
@@ -2006,16 +2168,16 @@
   {
    "dataInicio": "2026-03-01",
    "dataFim": "2026-03-31",
-   "totalDebitos": "11414428241.14",
-   "totalCreditos": "11414428241.14",
+   "totalDebitos": "11414428261.17",
+   "totalCreditos": "11414428261.17",
    "contas": [
     {
      "codigo": "411",
      "nome": "Clientes c/c",
      "saldoAnterior": "0.00",
-     "debitos": "11414428241.14",
+     "debitos": "11414428261.17",
      "creditos": "0.00",
-     "saldoAtual": "11414428241.14"
+     "saldoAtual": "11414428261.17"
     },
     {
      "codigo": "44331",
@@ -2030,8 +2192,8 @@
      "nome": "Mercadorias",
      "saldoAnterior": "0.00",
      "debitos": "0.00",
-     "creditos": "11219335132.22",
-     "saldoAtual": "11219335132.22"
+     "creditos": "11219335152.25",
+     "saldoAtual": "11219335152.25"
     }
    ]
   },
@@ -2044,10 +2206,10 @@
     {
      "codigo": "411",
      "nome": "Clientes c/c",
-     "saldoAnterior": "11414428241.14",
+     "saldoAnterior": "11414428261.17",
      "debitos": "116.00",
      "creditos": "0.00",
-     "saldoAtual": "11414428357.14"
+     "saldoAtual": "11414428377.17"
     },
     {
      "codigo": "44331",
@@ -2060,26 +2222,26 @@
     {
      "codigo": "711",
      "nome": "Mercadorias",
-     "saldoAnterior": "11219335132.22",
+     "saldoAnterior": "11219335152.25",
      "debitos": "0.00",
      "creditos": "100.00",
-     "saldoAtual": "11219335232.22"
+     "saldoAtual": "11219335252.25"
     }
    ]
   },
   {
    "dataInicio": "2026-01-01",
    "dataFim": "2027-12-31",
-   "totalDebitos": "11414428473.14",
-   "totalCreditos": "11414428473.14",
+   "totalDebitos": "11414428493.17",
+   "totalCreditos": "11414428493.17",
    "contas": [
     {
      "codigo": "411",
      "nome": "Clientes c/c",
      "saldoAnterior": "0.00",
-     "debitos": "11414428473.14",
+     "debitos": "11414428493.17",
      "creditos": "0.00",
-     "saldoAtual": "11414428473.14"
+     "saldoAtual": "11414428493.17"
     },
     {
      "codigo": "44331",
@@ -2094,8 +2256,8 @@
      "nome": "Mercadorias",
      "saldoAnterior": "0.00",
      "debitos": "0.00",
-     "creditos": "11219335332.22",
-     "saldoAtual": "11219335332.22"
+     "creditos": "11219335352.25",
+     "saldoAtual": "11219335352.25"
     }
    ]
   }

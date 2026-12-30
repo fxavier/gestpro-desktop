@@ -28,7 +28,7 @@ class PdfDaFaturaTest {
             exigirIgualAoDoGespro(PdfDaFatura.gerar(fatura(p)), p);
             comparados++;
         }
-        assertThat(comparados).isEqualTo(12);
+        assertThat(comparados).isEqualTo(13);
     }
 
     static void exigirIgualAoDoGespro(byte[] pdf, JsonNode passo) throws Exception {
@@ -130,7 +130,7 @@ class PdfDaFaturaTest {
     }
 
     private static String semEspacos(String s) {
-        return Normalizer.normalize(s, Normalizer.Form.NFC).replaceAll("[\\s\u00a0\\u2028\\u2029]+", "").replaceAll("\\p{Cntrl}", "?");
+        return Normalizer.normalize(s, Normalizer.Form.NFC).replaceAll("[\\s\u00a0\\u2028\\u2029]+", "").replaceAll("\\p{Cc}", "?");
     }
 
     private static String texto(JsonNode n, String campo) {

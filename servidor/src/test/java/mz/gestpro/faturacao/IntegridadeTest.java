@@ -4,10 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 @TestPropertySource(properties = "teste.contexto=integridade") // estraga a cadeia
 class IntegridadeTest extends CenarioDeFaturacao {
+    @Autowired Integridade integridade;
+
     /** O que faria quem tem a palavra-passe da base: desliga os triggers e mexe. */
     private void asEscondidas(String... comandos) {
         bd.transaction(t -> {
@@ -23,7 +26,7 @@ class IntegridadeTest extends CenarioDeFaturacao {
 
     @Test
     void apanhaCadaAlteracaoFeitaComOsTriggersDesligados() {
-        for (int i = 0; i < 6; i++) emitida(fatura());
+        for (int i = 0; i < 8; i++) emitida(fatura());
         assertThat(falhas()).isEmpty();
         var numero = " WHERE numero = 'FAT/2027/00000";
 
@@ -37,6 +40,15 @@ class IntegridadeTest extends CenarioDeFaturacao {
         assertThat(falhas()).contains("000004 TOTAIS_NAO_BATEM", "000004 HASH_NAO_BATE").hasSize(4);
 
         asEscondidas("DELETE FROM fatura_linha WHERE fatura = (SELECT id FROM fatura" + numero + "6')", "DELETE FROM fatura" + numero + "6'");
-        assertThat(falhas()).as("a última também se dá por falta").contains("000006 NUMERO_EM_FALTA").hasSize(5);
+        assertThat(falhas()).as("um buraco a meio, e o lançamento que ficou").contains("000006 NUMERO_EM_FALTA", "000006 FATURA_EM_FALTA", "000007 HASH_NAO_BATE").hasSize(7);
+
+        asEscondidas("DELETE FROM fatura_linha WHERE fatura = (SELECT id FROM fatura" + numero + "8')", "DELETE FROM fatura" + numero + "8'");
+        assertThat(falhas()).as("a última também se dá por falta").contains("000008 NUMERO_EM_FALTA", "000008 FATURA_EM_FALTA").hasSize(9);
+        asEscondidas("UPDATE serie_documento SET proximo_numero = 8");
+        assertThat(falhas()).as("mesmo que se recue a série").contains("000008 FATURA_EM_FALTA").hasSize(8);
+
+        asEscondidas("UPDATE partida SET valor = valor + 1 WHERE conta = '711' AND lancamento = (SELECT lancamento FROM fatura" + numero + "7')");
+        assertThat(falhas()).contains("000007 LANCAMENTO_NAO_BATE").hasSize(9);
+        assertThat(integridade.verificar(2)).as("o tamanho do lote não muda nada").isEqualTo(integridade.verificar(Integridade.LOTE));
     }
 }

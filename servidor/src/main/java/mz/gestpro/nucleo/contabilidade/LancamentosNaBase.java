@@ -5,7 +5,10 @@ import static mz.gestprobd.Tables.CONTA_PGC;
 import static mz.gestprobd.Tables.DIARIO;
 import static mz.gestprobd.Tables.LANCAMENTO;
 import static mz.gestprobd.Tables.PARTIDA;
+import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.max;
+import static org.jooq.impl.DSL.sum;
+import static org.jooq.impl.DSL.when;
 
 import java.math.BigDecimal;
 import java.time.Clock;
@@ -61,6 +64,18 @@ class LancamentosNaBase implements Lancamentos {
                 .execute();
         }
         return id;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<DeDocumento> deDocumentos(String documentoTipo) {
+        var debitos = sum(PARTIDA.VALOR).filterWhere(PARTIDA.LADO.eq(Lado.DEBITO.name()));
+        var creditos = sum(PARTIDA.VALOR).filterWhere(PARTIDA.LADO.eq(Lado.CREDITO.name()));
+        var certo = coalesce(debitos.eq(LANCAMENTO.VALOR_TOTAL).and(creditos.eq(LANCAMENTO.VALOR_TOTAL)), false);
+        return bd.select(LANCAMENTO.ID, LANCAMENTO.DOCUMENTO_ID, LANCAMENTO.HISTORICO, when(certo, LANCAMENTO.VALOR_TOTAL))
+            .from(LANCAMENTO).leftJoin(PARTIDA).on(PARTIDA.LANCAMENTO.eq(LANCAMENTO.ID))
+            .where(LANCAMENTO.DOCUMENTO_TIPO.eq(documentoTipo)).groupBy(LANCAMENTO.ID).orderBy(LANCAMENTO.DATA, LANCAMENTO.NUMERO)
+            .fetch(l -> new DeDocumento(l.value1(), l.value2(), l.value3(), l.value4()));
     }
 
     /** Antes de trancar o diário. Devolve o total, que é o de cada lado. */

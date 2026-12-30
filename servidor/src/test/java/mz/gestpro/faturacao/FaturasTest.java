@@ -40,7 +40,8 @@ class FaturasTest extends CenarioDeFaturacao {
         var primeira = emitida(pedido);
         var antes = gravado();
         assertThat(emitida(pedido).corpo()).isEqualTo(primeira.corpo());
-        for (var outro : List.<Map<String, Object>>of(com(pedido, "observacoes", "x"), com(pedido, "linhas", List.of(linha())), com(pedido, "cliente", criarCliente())))
+        for (var outro : List.<Map<String, Object>>of(com(pedido, "observacoes", "x"), com(pedido, "linhas", List.of(linha())), com(pedido, "cliente", criarCliente()),
+            com(pedido, "dataEmissao", INICIO.plusMillis(1)), com(pedido, "dataVencimento", INICIO.plusSeconds(86_400))))
             assertThat(emitir(outro).codigo()).isEqualTo(FATURA_JA_EMITIDA);
         assertThat(gravado()).isEqualTo(antes);
     }
@@ -106,6 +107,12 @@ class FaturasTest extends CenarioDeFaturacao {
             linha("descricao", null), linha("taxaIva", null),
             linha("precoUnitario", 485.5), linha("quantidade", 10), linha("descricao", true)))
             assertThat(emitir(fatura("linhas", List.of(l))).codigo()).as("%s", l).isEqualTo(PEDIDO_INVALIDO);
+        for (var data : List.<Object>of("+300000-01-01T00:00:00Z", "1999-12-31T23:59:59Z", "2101-01-01T00:00:00Z", 1_800_000_000, 1.5, ""))
+            for (var campo : List.of("dataEmissao", "dataVencimento")) assertThat(emitir(fatura(campo, data)).codigo()).as("%s %s", campo, data).isEqualTo(PEDIDO_INVALIDO);
+        // O que o contrato não conhece não se ignora: podia ser um desconto com o nome trocado.
+        assertThat(emitir(fatura("moeda", "USD")).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        assertThat(emitir(fatura("linhas", List.of(linha("Desconto", "10")))).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        assertThat(emitir(fatura("linhas", List.of(linha("produto", "")))).codigo()).isEqualTo(PEDIDO_INVALIDO);
         for (var campo : List.of("id", "cliente", "dataEmissao", "dataVencimento", "linhas"))
             assertThat(emitir(fatura(campo, null)).codigo()).as(campo).isEqualTo(PEDIDO_INVALIDO);
         assertThat(emitir(fatura("linhas", List.of())).codigo()).isEqualTo(PEDIDO_INVALIDO);
@@ -113,6 +120,12 @@ class FaturasTest extends CenarioDeFaturacao {
         var meioPar = json(fatura("observacoes", "MEIO")).replace("MEIO", "\\ud83d");
         assertThat(pedir("POST", "/faturas", admin, meioPar).codigo()).isEqualTo(PEDIDO_INVALIDO);
         assertThat(gravado()).isEqualTo(antes);
+    }
+
+    @Test
+    void aEmissaoGuardaMilissegundosComoEntramNoHash() {
+        assertThat(emitida(fatura("dataEmissao", "2027-01-15T09:00:00.999999Z")).texto("dataEmissao")).isEqualTo("2027-01-15T09:00:00.999Z");
+        assertThat(pedir("GET", "/faturas/integridade", admin, null).corpo().get("falhas")).isEmpty();
     }
 
     @Test
