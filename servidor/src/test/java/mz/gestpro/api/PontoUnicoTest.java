@@ -103,6 +103,21 @@ class PontoUnicoTest {
         }
     }
 
+    /** Fechar o que ficou a meio passa num Módulo em Leitura e com a Instalação em Leitura, mas nunca sem sessão. */
+    @Test
+    void emLeituraSoSeFechaOQueFicouAMeio() {
+        licenciar(EnumSet.of(Modulo.FATURACAO), null);
+        assertThat(pedir("POST", "/teste/RH", admin, null).codigo()).isEqualTo(MODULO_EM_LEITURA);
+        assertThat(pedir("POST", "/teste/encerramento", admin, null).estado()).isEqualTo(200);
+
+        licenciar(VENDIDOS, null);
+        relogio.agora = FIM.plus(Duration.ofDays(16));
+        admin = entrar("admin");
+        assertThat(pedir("POST", "/teste/RH", admin, null).codigo()).isEqualTo(INSTALACAO_EM_LEITURA);
+        assertThat(pedir("POST", "/teste/encerramento", admin, null).estado()).isEqualTo(200);
+        assertThat(pedir("POST", "/teste/encerramento", null, null).codigo()).isEqualTo(SESSAO_INVALIDA);
+    }
+
     @Test
     void umModuloDesligadoNaoRespondeELigarRepoe() {
         assertThat(pedir("DELETE", "/modulos/VENDAS_POS/ligacao", admin, null).estado()).isEqualTo(204);
