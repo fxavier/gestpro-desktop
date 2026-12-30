@@ -71,6 +71,11 @@ class ProdutosNaBase implements Produtos {
     }
 
     @Override
+    public Map<String, Produto> porSku(Set<String> skus) {
+        return publicados(PRODUTO.SKU.eq(DSL.any(skus.toArray(String[]::new))), skus.size(), PRODUTO.ID).stream().collect(Collectors.toMap(Produto::sku, Function.identity()));
+    }
+
+    @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public Map<UUID, Produto> trancar(Set<UUID> produtos) {
         bd.select(PRODUTO.ID).from(PRODUTO).where(PRODUTO.ID.eq(DSL.any(produtos.toArray(UUID[]::new)))).orderBy(PRODUTO.ID).forShare().fetch();

@@ -51,14 +51,24 @@ class ClientesNaBase implements Clientes {
     }
 
     Cliente criar(OperacoesDeClientes.DadosDoCliente d, UUID autor) {
-        var c = bd.newRecord(CLIENTE);
-        c.setId(UUID.randomUUID());
-        c.setCodigo("CLI-%04d".formatted(bd.nextval(CLIENTE_CODIGO)));
-        c.setCriadoEm(clock.instant());
-        preencher(c, d);
-        Campos.semRepetir(CodigoErro.NUIT_EM_USO, c::insert);
-        historico.criar(c, autor);
-        return consultar(c.getId());
+        return consultar(criar(List.of(d), autor).getFirst());
+    }
+
+    /** Ou todos ou nenhum. */
+    List<UUID> criar(List<OperacoesDeClientes.DadosDoCliente> dados, UUID autor) {
+        var codigos = bd.nextvals(CLIENTE_CODIGO, dados.size()).iterator();
+        var agora = clock.instant();
+        var novos = dados.stream().map(d -> {
+            var c = bd.newRecord(CLIENTE);
+            c.setId(UUID.randomUUID());
+            c.setCodigo("CLI-%04d".formatted(codigos.next()));
+            c.setCriadoEm(agora);
+            preencher(c, d);
+            return c;
+        }).toList();
+        Campos.semRepetir(CodigoErro.NUIT_EM_USO, () -> bd.batchInsert(novos).execute());
+        historico.criar(novos, autor);
+        return novos.stream().map(ClienteRecord::getId).toList();
     }
 
     Cliente alterar(UUID id, OperacoesDeClientes.DadosDoCliente d, UUID autor) {

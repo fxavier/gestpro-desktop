@@ -38,14 +38,22 @@ class FornecedoresNaBase {
     }
 
     Fornecedor criar(OperacoesDeFornecedores.DadosDoFornecedor d, UUID autor) {
-        var f = bd.newRecord(FORNECEDOR);
-        f.setId(UUID.randomUUID());
-        f.setActivo(true);
-        f.setCriadoEm(clock.instant());
-        preencher(f, d);
-        Campos.semRepetir(CodigoErro.FORNECEDOR_EM_USO, f::insert);
-        historico.criar(f, autor);
-        return fornecedor(f);
+        return consultar(criar(List.of(d), autor).getFirst());
+    }
+
+    /** Ou todos ou nenhum. */
+    List<UUID> criar(List<OperacoesDeFornecedores.DadosDoFornecedor> dados, UUID autor) {
+        var agora = clock.instant();
+        var novos = dados.stream().map(d -> {
+            var f = bd.newRecord(FORNECEDOR);
+            f.setId(UUID.randomUUID());
+            f.setCriadoEm(agora);
+            preencher(f, d);
+            return f;
+        }).toList();
+        Campos.semRepetir(CodigoErro.FORNECEDOR_EM_USO, () -> bd.batchInsert(novos).execute());
+        historico.criar(novos, autor);
+        return novos.stream().map(FornecedorRecord::getId).toList();
     }
 
     Fornecedor alterar(UUID id, OperacoesDeFornecedores.DadosDoFornecedor d, UUID autor) {

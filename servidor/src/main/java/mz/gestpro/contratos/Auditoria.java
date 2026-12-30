@@ -1,5 +1,6 @@
 package mz.gestpro.contratos;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -11,4 +12,9 @@ public interface Auditoria {
      * @param depois   os mesmos campos, com o valor novo
      */
     void registar(String entidade, String id, String operacao, Map<String, ?> antes, Map<String, ?> depois, UUID autor);
+
+    /** O mesmo para muitas de uma vez: uma importação traz milhares de fichas. */
+    void registar(List<Mudanca> mudancas, UUID autor);
+
+    record Mudanca(String entidade, String id, String operacao, Map<String, ?> antes, Map<String, ?> depois) {}
 }

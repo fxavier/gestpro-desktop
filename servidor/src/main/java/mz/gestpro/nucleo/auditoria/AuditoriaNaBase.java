@@ -36,16 +36,25 @@ class AuditoriaNaBase implements Auditoria {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void registar(String entidade, String id, String operacao, Map<String, ?> antes, Map<String, ?> depois, UUID autor) {
-        var r = bd.newRecord(REGISTO_AUDITORIA);
-        r.setId(UUID.randomUUID());
-        r.setEntidade(entidade);
-        r.setEntidadeId(id);
-        r.setOperacao(operacao);
-        r.setAntes(json(antes));
-        r.setDepois(json(depois));
-        r.setAutor(autor);
-        r.setRegistadoEm(clock.instant());
-        r.insert();
+        registar(List.of(new Mudanca(entidade, id, operacao, antes, depois)), autor);
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void registar(List<Mudanca> mudancas, UUID autor) {
+        var agora = clock.instant();
+        bd.batchInsert(mudancas.stream().map(m -> {
+            var r = bd.newRecord(REGISTO_AUDITORIA);
+            r.setId(UUID.randomUUID());
+            r.setEntidade(m.entidade());
+            r.setEntidadeId(m.id());
+            r.setOperacao(m.operacao());
+            r.setAntes(json(m.antes()));
+            r.setDepois(json(m.depois()));
+            r.setAutor(autor);
+            r.setRegistadoEm(agora);
+            return r;
+        }).toList()).execute();
     }
 
     /** Do mais recente para o mais antigo. */

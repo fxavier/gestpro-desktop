@@ -2,10 +2,12 @@ package mz.gestpro.nucleo.cadastros;
 
 import java.math.BigDecimal;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import mz.gestpro.contratos.Auditoria;
+import mz.gestpro.contratos.Auditoria.Mudanca;
 import org.jooq.Field;
 import org.jooq.UpdatableRecord;
 import org.springframework.stereotype.Component;
@@ -20,10 +22,18 @@ class Historico {
     }
 
     void criar(UpdatableRecord<?> ficha, UUID autor) {
+        criar(List.of(ficha), autor);
+    }
+
+    void criar(List<? extends UpdatableRecord<?>> fichas, UUID autor) {
+        auditoria.registar(fichas.stream().map(Historico::criada).toList(), autor);
+    }
+
+    private static Mudanca criada(UpdatableRecord<?> ficha) {
         var depois = new LinkedHashMap<String, Object>();
         for (var campo : ficha.fields())
             if (ficha.get(campo) != null && !campo.getName().equals("id") && !campo.getName().equals("criado_em")) depois.put(campo.getName(), valor(campo, ficha.get(campo)));
-        registar(ficha, "CRIAR", Map.of(), depois, autor);
+        return new Mudanca(ficha.getTable().getName(), ficha.get("id").toString(), "CRIAR", Map.of(), depois);
     }
 
     void alterar(UpdatableRecord<?> ficha, UUID autor) {
@@ -45,11 +55,7 @@ class Historico {
             antes.put(campo.getName(), era);
             depois.put(campo.getName(), fica);
         }
-        if (!depois.isEmpty()) registar(ficha, operacao, antes, depois, autor);
-    }
-
-    private void registar(UpdatableRecord<?> ficha, String operacao, Map<String, ?> antes, Map<String, ?> depois, UUID autor) {
-        auditoria.registar(ficha.getTable().getName(), ficha.get("id").toString(), operacao, antes, depois, autor);
+        if (!depois.isEmpty()) auditoria.registar(ficha.getTable().getName(), ficha.get("id").toString(), operacao, antes, depois, autor);
     }
 
     /** Dinheiro e quantidades em texto, com as casas da coluna: 450 e 450.00 são o mesmo. */

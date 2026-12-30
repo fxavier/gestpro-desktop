@@ -5,6 +5,7 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.Set;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,13 +18,16 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 
 /**
  * Antes de tudo o resto, porque basta um filtro ler o corpo para uma máquina da rede, sem sessão, encher a memória.
- * O limite chega para um ficheiro de licença; só as faturas, com 200 linhas de texto longo, precisam de mais.
+ * O limite chega para um ficheiro de licença; só as faturas, com 200 linhas de texto longo, e as importações precisam de mais.
  */
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE)
 class LimiteDoCorpo extends OncePerRequestFilter {
     static final int MAXIMO = 64 * 1024;
     static final int MAXIMO_DE_UMA_FATURA = 1024 * 1024;
+    /** Os 7 000 000 de caracteres em base64 do contrato, que levam 5 MB, mais o resto do pedido. */
+    static final int MAXIMO_DE_UMA_IMPORTACAO = 7_000_000 + MAXIMO;
+    private static final Set<String> IMPORTACOES = Set.of("/api/v1/clientes/importacao", "/api/v1/fornecedores/importacao", "/api/v1/stock/importacao");
     private final HandlerExceptionResolver erros;
 
     LimiteDoCorpo(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) {
@@ -32,8 +36,10 @@ class LimiteDoCorpo extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest pedido, HttpServletResponse resposta, FilterChain resto) throws ServletException, IOException {
+        var maximo = MAXIMO;
+        if (pedido.getRequestURI().equals("/api/v1/faturas")) maximo = MAXIMO_DE_UMA_FATURA;
+        if (IMPORTACOES.contains(pedido.getRequestURI())) maximo = MAXIMO_DE_UMA_IMPORTACAO;
         // Aos bocados não se sabe o tamanho à partida; o Posto envia-o sempre.
-        var maximo = pedido.getRequestURI().equals("/api/v1/faturas") ? MAXIMO_DE_UMA_FATURA : MAXIMO;
         if (pedido.getContentLengthLong() > maximo || pedido.getHeader(HttpHeaders.TRANSFER_ENCODING) != null)
             erros.resolveException(pedido, resposta, null, new Recusa(CodigoErro.PEDIDO_INVALIDO));
         else resto.doFilter(pedido, resposta);

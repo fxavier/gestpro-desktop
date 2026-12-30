@@ -13,6 +13,9 @@ public interface Produtos {
     /** Os pedidos, com os inactivos. Recusa com {@code NAO_ENCONTRADO} se algum não existir. */
     Map<UUID, Produto> obter(Set<UUID> produtos);
 
+    /** Por SKU, tal como está escrito, os que existirem, com os inactivos. */
+    Map<String, Produto> porSku(Set<String> skus);
+
     /**
      * Como {@code obter}, mas até ao fim da transacção de quem chama ninguém os altera. Chama-se antes de trancar saldos e de decidir por
      * {@code controlaStock}; não impede outros de os trancarem também.
