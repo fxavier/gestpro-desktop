@@ -1,11 +1,13 @@
 package mz.gestpro.faturacao;
 
 import static mz.gestpro.contratos.CodigoErro.FATURA_ALTERADA;
+import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
 import static mz.gestpro.contratos.CodigoErro.SERIE_INCOMPLETA;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -52,7 +54,7 @@ class IntegridadeTest extends CenarioDeFaturacao {
 
         asEscondidas("UPDATE serie_documento SET proximo_numero = 1");
         assertThat(falhas()).as("recuar a série não esconde nada").contains("000002 HASH_NAO_BATE", "000001 NUMERO_ACIMA_DO_ULTIMO", "000008 NUMERO_ACIMA_DO_ULTIMO").hasSize(12);
-        assertThat(emitir(fatura()).codigo()).as("nem se emite por cima").isEqualTo(SERIE_INCOMPLETA);
+        assertThat(emitir(fatura()).codigo()).as("nem se emite por cima: o Registo externo está à frente").isEqualTo(SERIES_POR_CONFIRMAR);
         asEscondidas("UPDATE serie_documento SET proximo_numero = 2000000000");
         assertThat(falhas()).as("um salto enorme não enche a memória").contains("000002 HASH_NAO_BATE", "000009 NUMERO_EM_FALTA").hasSize(Integridade.MAXIMO);
         asEscondidas("UPDATE serie_documento SET proximo_numero = 9");
@@ -80,6 +82,11 @@ class IntegridadeTest extends CenarioDeFaturacao {
         asEscondidas("UPDATE partida SET valor = valor + 1 WHERE conta = '711' AND lancamento = (SELECT lancamento FROM fatura" + numero + "7')");
         assertThat(falhas()).contains("000007 LANCAMENTO_NAO_BATE").hasSize(9);
         assertThat(integridade.verificar(2)).as("o tamanho do lote não muda nada").isEqualTo(integridade.verificar(Integridade.LOTE));
+
+        // Apagar o último e recuar a série: a base fica coerente, mas o Registo externo lembra-se dele.
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        assertThat(pedir("POST", "/series/decisao", admin, Map.of("decisao", "CONTINUAR")).estado()).isEqualTo(204);
+        assertThat(emitida(fatura()).texto("numero")).as("o 8 não volta a sair").isEqualTo("FAT/2027/000009");
     }
 
     /** Nem que se apaguem todos de uma vez: a falta do segundo hash é sempre uma alteração. */

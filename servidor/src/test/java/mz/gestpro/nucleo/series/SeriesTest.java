@@ -10,6 +10,7 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import mz.gestpro.TesteDoServidor;
+import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Series;
@@ -28,6 +29,8 @@ class SeriesTest {
     @Autowired Series series;
     @Autowired DSLContext bd;
     @Autowired Clock clock;
+    @Autowired Ficheiros ficheiros;
+    @Autowired RegistoDeSeries registo;
     @Autowired PlatformTransactionManager gestor;
 
     int ano;
@@ -37,7 +40,11 @@ class SeriesTest {
         bd.transaction(t -> {
             t.dsl().execute("SET LOCAL session_replication_role = replica"); // a base não deixa apagar séries
             t.dsl().execute("DELETE FROM serie_documento");
+            t.dsl().execute("DELETE FROM registo_externo");
         });
+        // Sem séries nem registo, como numa Instalação nova: de outro modo as séries apagadas eram uma base que recuou.
+        ficheiros.apagar(RegistoDeSeries.FICHEIRO);
+        new TransactionTemplate(gestor).executeWithoutResult(t -> registo.aoArrancar());
         ano = Maputo.dia(clock.instant()).getYear();
     }
 
@@ -86,6 +93,20 @@ class SeriesTest {
             assertThat(e.ano()).isEqualTo(ano);
             assertThat(e.ultimo()).isEqualTo(2);
         });
+    }
+
+    /** Uma venda numera duas séries. Ao numerar a segunda, a primeira já se vê na base, mas ainda se pode desfazer. */
+    @Test
+    void oQueATransaccaoNumerouNaoVaiParaORegistoAntesDoCommit() {
+        numerar(em("06-15"));
+        new TransactionTemplate(gestor).executeWithoutResult(t -> {
+            series.numerar(Series.Tipo.FATURA, em("06-15"));
+            series.numerar(Series.Tipo.NOTA_DEBITO, em("06-15"));
+            series.numerar(Series.Tipo.NOTA_CREDITO, em("06-15"));
+            t.setRollbackOnly();
+        });
+        assertThat(registo.ler().series()).hasEntrySatisfying("FAT/" + ano, e -> assertThat(e.ultimo()).isEqualTo(1)).doesNotContainKeys("ND/" + ano, "NC/" + ano);
+        assertThat(numerar(em("06-15"))).endsWith("/000002");
     }
 
     @Test

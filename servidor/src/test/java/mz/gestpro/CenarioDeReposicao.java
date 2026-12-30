@@ -1,0 +1,267 @@
+package mz.gestpro;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.Function;
+import mz.gestpro.contratos.Ficheiros;
+import mz.gestpro.contratos.IdentidadeDaInstalacao;
+import mz.gestpro.licenciamento.ChavesDeLicenca;
+import mz.gestpro.nucleo.Reposicoes;
+import org.jooq.DSLContext;
+import org.jooq.SQLDialect;
+import org.jooq.impl.DSL;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.config.BeanPostProcessor;
+import org.springframework.boot.context.TypeExcludeFilter;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.boot.builder.SpringApplicationBuilder;
+import org.springframework.context.ConfigurableApplicationContext;
+import org.springframework.context.support.GenericApplicationContext;
+import org.springframework.core.env.MapPropertySource;
+import org.springframework.core.type.classreading.MetadataReader;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * Um servidor só deste teste, que se pára, cuja base se copia e repõe, e que volta a arrancar. As cópias são bases de
+ * dados inteiras ({@code CREATE DATABASE … TEMPLATE}); a pasta de dados fica onde está, como numa reposição verdadeira.
+ */
+public abstract class CenarioDeReposicao extends CenarioDaApi {
+    protected static final String REGISTO = "series/registo.json";
+    private static final Duration ANO = Duration.ofDays(365);
+
+    @TempDir protected Path pasta;
+    protected final Disco disco = new Disco();
+    protected String base;
+    protected String cliente;
+    private final List<String> bases = new ArrayList<>();
+    private ConfigurableApplicationContext servidor;
+
+    /** O disco do servidor, que o teste estraga. Só o registo é que falha. */
+    protected static class Disco {
+        public volatile BooleanSupplier falha = () -> false;
+        public volatile long livre = Long.MAX_VALUE;
+        /** Corre antes de cada gravação do registo. */
+        public volatile Runnable antes = () -> {};
+    }
+
+    @BeforeEach
+    void servidorNovo() {
+        base = novaBase("");
+        dados = pasta.resolve("dados").toString();
+        relogio = new Relogio(INICIO);
+        arrancar();
+        administrador();
+        assertThat(pedir("PUT", "/empresa", admin, Map.of("endereco", "Av. 24 de Julho, 100", "cidade", "Maputo", "provincia", "Maputo", "regimeIva", "NORMAL")).estado()).isEqualTo(200);
+        var r = pedir("POST", "/clientes", admin, Map.of("nome", "Mercearia Central", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        cliente = r.texto("id");
+    }
+
+    @AfterEach
+    void apagarTudo() {
+        parar();
+        for (var b : bases) BaseDadosTeste.executar("DROP DATABASE IF EXISTS " + b + " WITH (FORCE)");
+    }
+
+    protected String novaBase(String modelo) {
+        var nome = "teste_" + UUID.randomUUID().toString().replace("-", "");
+        BaseDadosTeste.executar("CREATE DATABASE " + nome + (modelo.isEmpty() ? "" : " TEMPLATE " + modelo));
+        bases.add(nome);
+        return nome;
+    }
+
+    protected void arrancar() {
+        servidor = arrancar(base, dados, relogio, emissor.chaves(), disco);
+        porto = Integer.parseInt(servidor.getEnvironment().getRequiredProperty("local.server.port"));
+        ficheiros = servidor.getBean(Ficheiros.class);
+        instalacao = servidor.getBean(IdentidadeDaInstalacao.class);
+    }
+
+    static ConfigurableApplicationContext arrancar(String base, String dados, Clock relogio, ChavesDeLicenca chaves, Disco disco) {
+        return new SpringApplicationBuilder(GestProServidor.class).initializers(c -> {
+            c.getEnvironment().getPropertySources().addFirst(new MapPropertySource("reposicao", Map.of("spring.datasource.url", BaseDadosTeste.url(base),
+                "gestpro.dados", dados, "server.address", "127.0.0.1", "server.port", "0", "spring.main.banner-mode", "off")));
+            var g = (GenericApplicationContext) c;
+            // As peças dos outros testes estão no mesmo pacote; fora de um teste do Spring, ninguém as exclui.
+            g.getBeanFactory().registerSingleton("semPecasDeTeste", new TypeExcludeFilter() {
+                @Override
+                public boolean match(MetadataReader lido, MetadataReaderFactory fabrica) {
+                    return lido.getAnnotationMetadata().hasAnnotation(TestConfiguration.class.getName());
+                }
+            });
+            g.registerBean("relogioDeTeste", Clock.class, () -> relogio, d -> d.setPrimary(true));
+            g.registerBean("chavesDeTeste", ChavesDeLicenca.class, () -> chaves, d -> d.setPrimary(true));
+            g.registerBean("discoQueFalha", BeanPostProcessor.class, () -> new BeanPostProcessor() {
+                @Override
+                public Object postProcessAfterInitialization(Object bean, String nome) {
+                    return bean instanceof Ficheiros f ? comFalhas(f, disco) : bean;
+                }
+            });
+        }).run();
+    }
+
+    private static Ficheiros comFalhas(Ficheiros f, Disco disco) {
+        return new Ficheiros() {
+            @Override
+            public Optional<byte[]> ler(String caminho) {
+                return f.ler(caminho);
+            }
+
+            @Override
+            public void gravar(String caminho, byte[] conteudo) {
+                if (caminho.equals(REGISTO)) {
+                    disco.antes.run();
+                    if (disco.falha.getAsBoolean()) throw new UncheckedIOException(new IOException("No space left on device"));
+                }
+                f.gravar(caminho, conteudo);
+            }
+
+            @Override
+            public void apagar(String caminho) {
+                f.apagar(caminho);
+            }
+
+            @Override
+            public long espacoLivre() {
+                return Math.min(disco.livre, f.espacoLivre());
+            }
+        };
+    }
+
+    protected void parar() {
+        if (servidor != null) servidor.close();
+        servidor = null;
+    }
+
+    /** Uma cópia de segurança: a base como está agora. */
+    protected String copiar() {
+        parar();
+        var copia = novaBase(base);
+        arrancar();
+        return copia;
+    }
+
+    /** O que a ferramenta de restauro há-de fazer. A mesma cópia pode repor-se várias vezes. */
+    protected void repor(String copia) {
+        reporAMao(copia, b -> new Reposicoes(b, relogio).registar(INICIO));
+    }
+
+    /** Sem a ferramenta: ninguém avisa a base de que foi reposta. */
+    protected void reporAMao(String copia) {
+        reporAMao(copia, b -> {});
+    }
+
+    private void reporAMao(String copia, Consumer<DSLContext> depois) {
+        parar();
+        base = novaBase(copia);
+        naBase(b -> {
+            depois.accept(b);
+            return null;
+        });
+        arrancar();
+    }
+
+    /** Lê a base por fora do servidor. */
+    protected <T> T naBase(Function<DSLContext, T> pergunta) {
+        try (var c = DriverManager.getConnection(BaseDadosTeste.url(base), BaseDadosTeste.ambiente("GESTPRO_BD_UTILIZADOR"), BaseDadosTeste.ambiente("GESTPRO_BD_PALAVRA_PASSE"))) {
+            return pergunta.apply(DSL.using(c, SQLDialect.POSTGRES));
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    protected int contar(String tabela) {
+        return naBase(b -> b.fetchCount(DSL.table(tabela)));
+    }
+
+    protected Path ficheiroDoRegisto() {
+        return Path.of(dados).resolve(REGISTO);
+    }
+
+    protected JsonNode registo() {
+        try {
+            return JsonMapper.shared().readTree(Files.readAllBytes(ficheiroDoRegisto())).get("series");
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
+    /** Zero se o registo não conhece a série. */
+    protected int noRegisto(String serie) {
+        return registo().has(serie) ? registo().get(serie).get("ultimo").asInt() : 0;
+    }
+
+    /** Número («FAT/2027/000003») em série e sequência. */
+    protected static String serie(String numero) {
+        return numero.substring(0, numero.lastIndexOf('/'));
+    }
+
+    protected static int sequencia(String numero) {
+        return Integer.parseInt(numero.substring(numero.lastIndexOf('/') + 1));
+    }
+
+    protected Map<String, Object> fatura(Object... mudancas) {
+        return com(Map.of("id", UUID.randomUUID(), "cliente", cliente, "dataEmissao", relogio.agora, "dataVencimento", relogio.agora.plus(ANO.dividedBy(12)), "linhas",
+            List.of(Map.of("descricao", "Cimento 50 kg", "quantidade", "10", "precoUnitario", "485.50", "taxaIva", "0.16"))), mudancas);
+    }
+
+    protected Map<String, Object> notaDeDebito() {
+        return Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", "Juros de mora", "dataEmissao", relogio.agora, "linhas",
+            List.of(Map.of("descricao", "Juros", "quantidade", "1", "precoUnitario", "100", "desconto", "0", "taxaIva", "0", "motivoIsencao", "Não sujeito")));
+    }
+
+    protected R emitir(Map<String, Object> fatura) {
+        return pedir("POST", "/faturas", admin, fatura);
+    }
+
+    /** Emite e devolve o número. */
+    protected String numero(Map<String, Object> fatura) {
+        var r = emitir(fatura);
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        return r.texto("numero");
+    }
+
+    protected List<String> emitir(int quantas) {
+        var numeros = new ArrayList<String>();
+        for (int i = 0; i < quantas; i++) numeros.add(numero(fatura()));
+        return numeros;
+    }
+
+    protected R decidir(String decisao) {
+        return pedir("POST", "/series/decisao", admin, Map.of("decisao", decisao));
+    }
+
+    protected JsonNode situacao() {
+        var r = pedir("GET", "/series/registo", admin, null);
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(200);
+        return r.corpo();
+    }
+
+    protected JsonNode integridade() {
+        return pedir("GET", "/faturas/integridade", admin, null).corpo();
+    }
+
+    protected static Instant em(String instante) {
+        return Instant.parse(instante);
+    }
+}
