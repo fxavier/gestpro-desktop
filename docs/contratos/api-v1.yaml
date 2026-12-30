@@ -839,7 +839,6 @@ paths:
       x-modulo: CAIXA
       x-classe: CONSULTA
       x-permissao: caixa:leitura
-      x-por-construir: caixa
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminaisPos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -850,7 +849,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
@@ -862,7 +860,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoTerminal' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TerminalPos' } } } }
@@ -874,7 +871,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -885,7 +881,6 @@ paths:
       x-modulo: CAIXA
       x-classe: ESCRITA
       x-permissao: caixa:configurar
-      x-por-construir: caixa
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
