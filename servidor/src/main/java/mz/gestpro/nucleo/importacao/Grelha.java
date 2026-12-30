@@ -23,6 +23,7 @@ final class Grelha implements Destino {
     private final Map<String, Coluna> pedidas = new LinkedHashMap<>();
     /** {@code null} antes do cabeçalho. */
     private Map<Integer, String> posicoes;
+    private int largura;
     private Erro erroDoCabecalho;
     private int total;
     private final List<LinhaLida> linhas = new ArrayList<>();
@@ -48,7 +49,8 @@ final class Grelha implements Destino {
         if (erroDoCabecalho != null) return;
         var linha = new LinhaLida(numero, validador);
         for (int i = 0; i < celulas.size(); i++) {
-            if (celulas.get(i) == null) continue;
+            // Mesmo vazia: num .csv, um campo a mais quer dizer que os outros andaram para o lado.
+            if (celulas.get(i) == null && i < largura) continue;
             var coluna = posicoes.get(i);
             if (coluna == null) linha.recusar(null, "Há dados fora das colunas do cabeçalho.");
             else linha.guardar(coluna, celulas.get(i));
@@ -58,6 +60,7 @@ final class Grelha implements Destino {
 
     private void lerCabecalho(List<Celula> celulas) {
         posicoes = new HashMap<>();
+        largura = celulas.size();
         var desconhecidas = new ArrayList<String>();
         var repetidas = new ArrayList<String>();
         for (int i = 0; i < celulas.size(); i++) {

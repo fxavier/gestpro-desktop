@@ -83,7 +83,7 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
-1. `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
+1. numa importação, `importacao:` com o tipo de ficheiro; depois `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
 2. a venda, para anular ou devolver;
 3. a sessão POS e só depois a sessão de caixa;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;

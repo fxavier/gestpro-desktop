@@ -68,6 +68,18 @@ class ImportacaoDeStockTest extends CenarioDeInventario {
         assertThat(bd.fetchValue("SELECT count(*) FROM movimento_stock WHERE pedido = (SELECT pedido FROM movimento_stock WHERE produto = ?)", id(novo))).isEqualTo(2L);
     }
 
+    /** Voltar a gravar o Excel muda o ficheiro e não o que lá está: o stock não pode entrar a dobrar. */
+    @Test
+    void oStockInicialDeUmProdutoSoEntraUmaVezEmCadaArmazem() {
+        var produto = criarProduto();
+        var csv = "codigo;armazem;quantidade\n" + sku(produto) + ";" + codigo(armazem) + ";5";
+        aceite(importar(csv, false), 1);
+        for (boolean simular : new boolean[] {true, false})
+            assertThat(erros(importar(csv + "\n", simular))).containsExactly("2 codigo: Este produto já tem stock inicial neste armazém. Para o corrigir, faça uma contagem.");
+        assertThat(saldo(produto)).isEqualTo("5.0000");
+        aceite(importar("codigo;armazem;quantidade\n" + sku(produto) + ";" + codigo(criarArmazem()) + ";2", false), 1);
+    }
+
     @Test
     void numExcelOsNumerosLeemSePeloValor() {
         var produto = criarProduto();
@@ -103,11 +115,13 @@ class ImportacaoDeStockTest extends CenarioDeInventario {
         var produtos = IntStream.range(0, 60).mapToObj(i -> comStock("1000")).toList();
         var skus = produtos.stream().map(this::sku).toList();
         var codigo = codigo(armazem);
+        var outros = IntStream.range(0, 4).mapToObj(i -> codigo(criarArmazem())).toList();
         var r = aoMesmoTempo(12, i -> {
             if (i % 3 == 0) {
                 var ordem = new ArrayList<>(skus);
                 Collections.shuffle(ordem, new java.util.Random(i));
-                return importar("codigo;armazem;quantidade\n" + ordem.stream().map(s -> s + ";" + codigo + ";10").collect(Collectors.joining("\n")), false).corpo().get("gravadas").asInt();
+                // Cada ficheiro traz os produtos todos, e um quarto deles para o armazém onde se vende.
+                return importar("codigo;armazem;quantidade\n" + ordem.stream().map(s -> s + ";" + (skus.indexOf(s) % 4 == i / 3 ? codigo : outros.get(i / 3)) + ";10").collect(Collectors.joining("\n")), false).corpo().get("gravadas").asInt();
             }
             for (int n = 0; n < 20; n++) {
                 var ordem = new ArrayList<>(produtos);
@@ -117,8 +131,8 @@ class ImportacaoDeStockTest extends CenarioDeInventario {
             return -1;
         });
         assertThat(r).filteredOn(g -> g >= 0).containsOnly(60).hasSize(4);
-        // 60 × 1000 iniciais, 4 ficheiros × 60 × 10, menos 8 vendedores × 20 vendas × 20 produtos.
-        assertThat(produtos.stream().map(p -> new BigDecimal(saldo(p))).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("59200");
+        // 60 × 1000 iniciais, 60 × 10 dos ficheiros, menos 8 vendedores × 20 vendas × 20 produtos.
+        assertThat(produtos.stream().map(p -> new BigDecimal(saldo(p))).reduce(BigDecimal.ZERO, BigDecimal::add)).isEqualByComparingTo("57400");
     }
 
     @Test

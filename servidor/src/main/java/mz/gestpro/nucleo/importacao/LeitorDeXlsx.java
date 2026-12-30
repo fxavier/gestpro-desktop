@@ -6,8 +6,11 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.net.URI;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
+import java.util.regex.Pattern;
 import java.util.zip.ZipInputStream;
 import javax.xml.stream.XMLInputFactory;
 import javax.xml.stream.XMLStreamConstants;
@@ -24,9 +27,16 @@ final class LeitorDeXlsx {
     /** O Excel só garante 15 algarismos: guarda 16.1 como 16.100000000000001. */
     private static final MathContext PRECISAO = new MathContext(15);
 
+    /** O que num formato não conta: textos entre aspas, caracteres soltos e cores ou moedas. Horas entre parênteses rectos contam. */
+    private static final Pattern ENFEITES = Pattern.compile("\"[^\"]*\"|[\\\\_*].|\\[(?![hmsHMS]+\\])[^\\]]*\\]");
+    private static final Pattern DATA_OU_HORA = Pattern.compile("[dmyhsDMYHS]");
+
     private final XMLInputFactory xml = fabrica();
     private final byte[] zip;
-    private List<String> textos = List.of();
+    /** Já aparados, para um texto citado mil vezes não dar mil cópias. */
+    private List<Celula> textos = List.of();
+    /** Os estilos que mostram uma data ou uma hora. */
+    private final BitSet datas = new BitSet();
 
     private LeitorDeXlsx(byte[] zip) {
         this.zip = zip;
@@ -37,6 +47,7 @@ final class LeitorDeXlsx {
         leitor.conferirZip();
         var folha = leitor.caminhoDaPrimeiraFolha();
         leitor.lerTextos();
+        leitor.lerEstilos();
         leitor.lerFolha(folha, destino);
     }
 
@@ -120,11 +131,41 @@ final class LeitorDeXlsx {
     }
 
     private void lerTextos() throws IOException, XMLStreamException {
-        var lidos = new ArrayList<String>();
+        var lidos = new ArrayList<Celula>();
         parte("xl/sharedStrings.xml", x -> {
-            for (int e; (e = seguinte(x)) != -1; ) if (e == XMLStreamConstants.START_ELEMENT && x.getLocalName().equals("si")) lidos.add(textoRico(x, "si"));
+            for (int e; (e = seguinte(x)) != -1; ) if (e == XMLStreamConstants.START_ELEMENT && x.getLocalName().equals("si")) lidos.add(Celula.texto(textoRico(x, "si")));
         });
         textos = lidos;
+    }
+
+    private void lerEstilos() throws IOException, XMLStreamException {
+        parte("xl/styles.xml", x -> {
+            var deData = new HashSet<Integer>();
+            boolean dasCelulas = false;
+            int estilo = 0;
+            for (int e; (e = seguinte(x)) != -1; ) {
+                boolean abre = e == XMLStreamConstants.START_ELEMENT;
+                switch (x.getLocalName()) {
+                    case "numFmt" -> {
+                        if (abre && DATA_OU_HORA.matcher(ENFEITES.matcher(x.getAttributeValue(null, "formatCode")).replaceAll("")).find())
+                            deData.add(Integer.parseInt(x.getAttributeValue(null, "numFmtId")));
+                    }
+                    case "cellXfs" -> dasCelulas = abre;
+                    case "xf" -> {
+                        if (!abre || !dasCelulas) continue;
+                        var formato = x.getAttributeValue(null, "numFmtId");
+                        if (formato != null && (deData.contains(Integer.valueOf(formato)) || dataEmbutida(Integer.parseInt(formato)))) datas.set(estilo);
+                        estilo++;
+                    }
+                    default -> {}
+                }
+            }
+        });
+    }
+
+    /** Os formatos que o Excel não descreve no ficheiro; 27 a 36 e 50 a 58 são datas nas versões asiáticas. */
+    private static boolean dataEmbutida(int formato) {
+        return formato >= 14 && formato <= 22 || formato >= 27 && formato <= 36 || formato >= 45 && formato <= 47 || formato >= 50 && formato <= 58;
     }
 
     /** Junta os bocados com formatações diferentes, sem a leitura fonética. */
@@ -190,6 +231,8 @@ final class LeitorDeXlsx {
 
     private Celula celula(XMLStreamReader x) throws XMLStreamException {
         var tipo = x.getAttributeValue(null, "t");
+        var estilo = x.getAttributeValue(null, "s");
+        boolean data = "d".equals(tipo) || estilo != null && (tipo == null || tipo.equals("n")) && datas.get(Integer.parseInt(estilo));
         String valor = null;
         boolean formula = false;
         for (int e; (e = seguinte(x)) != -1; ) {
@@ -197,7 +240,7 @@ final class LeitorDeXlsx {
             switch (x.getLocalName()) {
                 case "c" -> {
                     if (abre) throw new XMLStreamException("Célula dentro de outra");
-                    return celula(tipo == null ? "n" : tipo, valor, formula);
+                    return celula(data ? "d" : tipo == null ? "n" : tipo, valor, formula);
                 }
                 case "f" -> formula = true;
                 case "v" -> valor = curto(x.getElementText());
@@ -213,7 +256,9 @@ final class LeitorDeXlsx {
             return formula && !tipo.equals("str") ? new Celula("A fórmula não tem resultado guardado. Grave o ficheiro no Excel e tente de novo.", Celula.Especie.ERRO) : null;
         return switch (tipo) {
             case "n" -> new Celula(new BigDecimal(Double.parseDouble(valor), PRECISAO).stripTrailingZeros().toPlainString(), Celula.Especie.NUMERO);
-            case "s" -> Celula.texto(textos.get(Integer.parseInt(valor.strip())));
+            case "s" -> textos.get(Integer.parseInt(valor.strip()));
+            // Nenhuma coluna é uma data: foi o Excel que trocou um 1.5 ou um 3-4 por um dia, e o que se escreveu já não está cá.
+            case "d" -> new Celula("O Excel guardou esta célula como data. Mude-lhe o formato para Texto ou Número e escreva de novo o valor.", Celula.Especie.ERRO);
             case "e" -> new Celula("A célula tem um erro do Excel.", Celula.Especie.ERRO);
             default -> Celula.texto(valor);
         };

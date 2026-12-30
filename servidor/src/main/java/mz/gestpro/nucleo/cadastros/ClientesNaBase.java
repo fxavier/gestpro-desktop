@@ -79,6 +79,7 @@ class ClientesNaBase implements Clientes {
             c.setId(UUID.randomUUID());
             c.setCodigo("CLI-%04d".formatted(codigos.next()));
             c.setCriadoEm(agora);
+            c.setLimiteCredito(BigDecimal.ZERO);
             preencher(c, d);
             return c;
         }).toList();
@@ -131,7 +132,8 @@ class ClientesNaBase implements Clientes {
         c.setEndereco(d.endereco());
         c.setCidade(d.cidade());
         c.setDiasPagamento(d.diasPagamento().intValueExact());
-        c.setLimiteCredito(d.limiteCredito() == null ? BigDecimal.ZERO : new BigDecimal(d.limiteCredito()));
+        // Ausente fica como está: quem não o vê não o pode apagar.
+        if (d.limiteCredito() != null) c.setLimiteCredito(new BigDecimal(d.limiteCredito()));
     }
 
     private static Cliente cliente(ClienteRecord c) {

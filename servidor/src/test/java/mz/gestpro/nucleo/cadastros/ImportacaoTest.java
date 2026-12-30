@@ -226,6 +226,17 @@ class ImportacaoTest extends CenarioDaApi {
         assertThat(registos.getAll()).doesNotContain("Zacarias", "Segredo");
     }
 
+    /** Um texto grande guardado uma vez e citado em todas as linhas: poucos KB que, repetidos, não cabem na memória. */
+    @Test
+    void umTextoPartilhadoPorTodasAsLinhasNaoEsgotaAMemoria() {
+        var linhas = "<row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>1</v></c><c t=\"s\"><v>2</v></c></row>" + "<row><c t=\"s\"><v>3</v></c><c t=\"s\"><v>4</v></c><c t=\"s\"><v>5</v></c></row>".repeat(20_000);
+        for (var grande : List.of("9".repeat(32_767), "9".repeat(32_766) + " ")) {
+            var ficheiro = FicheiroExcel.com(linhas, "<t>nome</t>", "<t>tipo</t>", "<t>nuit</t>", "<t>Ana Sitoe</t>", "<t>singular</t>", "<t xml:space=\"preserve\">" + grande + "</t>");
+            assertThat(ficheiro.length).isLessThan(20_000);
+            assertThat(erros(importar("clientes", "grande.xlsx", ficheiro, true))).hasSize(1000).first().asString().startsWith("2 nuit: ");
+        }
+    }
+
     /** As recusas e os erros por linha não deixam nos registos quem estava no ficheiro. */
     @Test
     void osRegistosNaoFicamComDadosDoFicheiro(CapturedOutput registos) {

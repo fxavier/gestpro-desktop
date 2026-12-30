@@ -49,6 +49,10 @@ class ImportacaoDeStock {
             armazens.listar().itens().forEach(a -> dosArmazens.put(a.codigo(), a));
             var entradas = linhas.stream().map(l -> entrada(l, porCodigo, dosArmazens)).toList();
             Importacoes.semRepetir(linhas, "codigo", "armazem");
+            var jaTem = stock.comStockInicial(entradas.stream().map(EntradaDeStock::produto).filter(Objects::nonNull).collect(Collectors.toSet()));
+            for (int i = 0; i < linhas.size(); i++)
+                if (jaTem.contains(new StockNaBase.Lugar(entradas.get(i).produto(), entradas.get(i).armazem())))
+                    linhas.get(i).recusar("codigo", "Este produto já tem stock inicial neste armazém. Para o corrigir, faça uma contagem.");
             return importacao -> stock.importar(importacao, autor, entradas.stream().map(ImportacaoDeStock::movimento).toList());
         });
     }

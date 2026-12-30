@@ -149,6 +149,14 @@ class StockNaBase implements Stock {
         for (var m : movimentos) mover(pedido, null, m, autor);
     }
 
+    record Lugar(UUID produto, UUID armazem) {}
+
+    /** Onde estes produtos já tiveram stock inicial, de um ficheiro ou à mão. */
+    Set<Lugar> comStockInicial(Set<UUID> dosProdutos) {
+        return bd.selectDistinct(MOVIMENTO_STOCK.PRODUTO, MOVIMENTO_STOCK.ARMAZEM).from(MOVIMENTO_STOCK)
+            .where(MOVIMENTO_STOCK.PRODUTO.eq(DSL.any(ids(dosProdutos))), MOVIMENTO_STOCK.DOCUMENTO_TIPO.eq(Razao.StockInicial.name())).fetchSet(m -> new Lugar(m.value1(), m.value2()));
+    }
+
     /** O stock inicial de um ficheiro: só entradas, sem repetir o produto no mesmo armazém. Os saldos trancam-se pela ordem de toda a gente. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void importar(UUID importacao, UUID autor, List<Movimento> entradas) {

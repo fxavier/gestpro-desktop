@@ -110,7 +110,7 @@ class ClientesTest extends CenarioDaApi {
     }
 
     @Test
-    void oLimiteDeCreditoGuardaSeEAusenteNaoHa() {
+    void oLimiteDeCreditoSoMudaSeVierNoPedido() {
         var criado = criar(com(cliente(), "limiteCredito", "5000.5"));
         var id = UUID.fromString(criado.texto("id"));
         assertThat(criado.texto("limiteCredito")).isEqualTo("5000.50");
@@ -118,7 +118,9 @@ class ClientesTest extends CenarioDaApi {
         for (var limite : List.of("-1", "1.234", "1234567890123", "1,5", "", "abc")) recusaOCampo("PUT", "/clientes/" + id, com(cliente(), "limiteCredito", limite), "limiteCredito");
         assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", 5000)).codigo()).isEqualTo(PEDIDO_INVALIDO);
         assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", "999999999999.99")).texto("limiteCredito")).isEqualTo("999999999999.99");
-        assertThat(pedir("PUT", "/clientes/" + id, admin, cliente()).corpo().has("limiteCredito")).isFalse();
+        // Quem só corrige o telefone, num ecrã que não o mostra, não pode apagá-lo sem dar por isso.
+        assertThat(pedir("PUT", "/clientes/" + id, admin, cliente()).texto("limiteCredito")).isEqualTo("999999999999.99");
+        assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", "0")).corpo().has("limiteCredito")).isFalse();
         assertThat(clientes.obter(id).limiteCredito()).isZero();
         assertThat(criar(com(cliente(), "limiteCredito", "0")).corpo().has("limiteCredito")).isFalse();
     }

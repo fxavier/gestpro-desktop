@@ -134,6 +134,34 @@ class LeituraDeFicheirosTest {
         assertThat(lido(g)).containsExactly("3: A3|Sal & açúcar|16.1", "4: 400000011|null|1.234", "7: A7|1|1500");
     }
 
+    /** Escrever 1.5 num Excel em português dá 1 de Maio: a célula fica com o número do dia e não com o que se escreveu. */
+    @Test
+    void umaDataDoExcelNaoPassaPorNumeroNemPorTexto() throws Exception {
+        var estilos = """
+            <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+            <numFmts count="6"><numFmt numFmtId="164" formatCode="dd\\-mmm"/><numFmt numFmtId="165" formatCode="#,##0.00\\ &quot;MT de dia&quot;;[Red]\\-#,##0.00"/><numFmt numFmtId="166" formatCode="[$-816]d/m/yy"/>
+            <numFmt numFmtId="167" formatCode="[h]"/><numFmt numFmtId="168" formatCode="_-* #,##0.00\\ [$MTn-470]_-"/><numFmt numFmtId="169" formatCode="0.00E+00"/></numFmts>
+            <cellStyleXfs count="1"><xf numFmtId="14"/></cellStyleXfs>
+            <cellXfs count="10"><xf numFmtId="0"/><xf numFmtId="16"/><xf numFmtId="164"/><xf numFmtId="166"/><xf numFmtId="167"/><xf numFmtId="21"/><xf numFmtId="4"/><xf numFmtId="165"/><xf numFmtId="168"/><xf numFmtId="169"/></cellXfs></styleSheet>""";
+        for (int estilo = 0; estilo < 10; estilo++) {
+            var partes = FicheiroExcel.partes("<sheetData>" + linha(1, "codigo", "preco") + "<row r=\"2\"><c r=\"A2\" s=\"" + estilo + "\"><v>46143</v></c><c r=\"B2\" s=\"" + estilo + "\"><v>46143</v></c></row></sheetData>");
+            partes.put("xl/styles.xml", estilos);
+            var g = excel(FicheiroExcel.zip(partes));
+            var l = g.linhas().getFirst();
+            boolean data = estilo >= 1 && estilo <= 5;
+            assertThat(l.texto("codigo")).as("estilo " + estilo).isEqualTo(data ? null : "46143");
+            assertThat(l.decimal("preco")).as("estilo " + estilo).isEqualTo(data ? null : "46143");
+            assertThat(g.erros()).as("estilo " + estilo).hasSize(data ? 2 : 0).allSatisfy(e -> assertThat(e.mensagem()).startsWith("O Excel guardou esta célula como data"));
+        }
+    }
+
+    /** 1500,50 sem aspas, num ficheiro separado por vírgulas, são dois campos: tudo o que vem a seguir anda uma coluna para o lado. */
+    @Test
+    void umaLinhaComMaisCamposDoQueOCabecalhoRecusaSe() throws Exception {
+        assertThat(csv("codigo,preco,nome\nA1,1500,50,").erros()).containsExactly(new Erro(2, null, "Há dados fora das colunas do cabeçalho."));
+        assertThat(lido(csv("codigo;preco;\nA1;1;"))).containsExactly("2: A1|null|1");
+    }
+
     @Test
     void semReferenciasContaSePelaOrdem() throws Exception {
         assertThat(lido(excel(FicheiroExcel.com("<row><c t=\"str\"><v>codigo</v></c><c t=\"str\"><v>nome</v></c></row><row><c><v>1</v></c><c t=\"str\"><v>b</v></c></row>"))))

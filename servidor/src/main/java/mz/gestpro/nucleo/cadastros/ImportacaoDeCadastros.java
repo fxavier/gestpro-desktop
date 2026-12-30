@@ -88,7 +88,8 @@ class ImportacaoDeCadastros {
 
     /** Aqui só se avisa, linha a linha. Quem decide continua a ser a restrição da base, ao gravar. */
     private void recusarExistentes(List<Linha> linhas, String coluna, TableField<?, String> campo, CodigoErro codigo) {
-        var chaves = linhas.stream().map(l -> l.texto(coluna)).filter(Objects::nonNull).toArray(String[]::new);
+        // Sem repetir: um texto enorme citado em todas as linhas não cabia na memória.
+        var chaves = linhas.stream().map(l -> l.texto(coluna)).filter(Objects::nonNull).distinct().toArray(String[]::new);
         var existentes = bd.select(campo).from(campo.getTable()).where(campo.eq(DSL.any(chaves))).fetchSet(campo);
         for (var l : linhas) if (existentes.contains(l.texto(coluna))) l.recusar(coluna, codigo.mensagem());
     }
