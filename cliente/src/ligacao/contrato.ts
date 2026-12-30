@@ -11,6 +11,8 @@ export interface Pedido {
   caminho: string;
   testemunho?: string;
   corpo?: unknown;
+  /** Quem aprova este pedido, com o seu PIN. Só numa operação com `x-aprovavel`. */
+  aprovacao?: { utilizador: string; pin: string };
 }
 
 /** Qualquer resposta HTTP, incluindo as recusas do servidor. `corpo` é null sem conteúdo. */
@@ -34,7 +36,8 @@ export type CodigoFalhaLigacao =
   | 'RESPOSTA_INVALIDA'
   | 'PEDIDO_RECUSADO'
   | 'DOCUMENTO_NAO_ABERTO'
-  | 'LIGACAO_NAO_GUARDADA';
+  | 'LIGACAO_NAO_GUARDADA'
+  | 'POSTO_NAO_GUARDADO';
 
 /** Com que as promessas falham quando não chega a haver resposta HTTP. */
 export interface FalhaLigacao {

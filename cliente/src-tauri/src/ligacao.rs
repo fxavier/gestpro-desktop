@@ -1,14 +1,15 @@
 //! Ligação ao servidor. Contrato em docs/contratos/ligacao-nativa.md.
 //!
-//! `Pedido` e `Resposta` não têm `Debug` de propósito: levam testemunhos e palavras-passe.
+//! `Pedido`, `Resposta`, `Guardada` e `Activa` não têm `Debug` de propósito: levam testemunhos, palavras-passe, PIN e
+//! o segredo do Posto.
 
-use std::fs::{self, File};
+use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use reqwest::header::CONTENT_TYPE;
+use reqwest::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use reqwest::redirect::Policy;
 use reqwest::{Client, Method};
 use serde::{Deserialize, Serialize};
@@ -17,12 +18,25 @@ use url::Url;
 
 use crate::certificado::{Impressao, configurar_tls, e_do_certificado};
 
+const POSTO: HeaderName = HeaderName::from_static("x-gestpro-posto");
+const POSTO_NOVO: HeaderName = HeaderName::from_static("x-gestpro-posto-novo");
+const APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovador");
+const PIN_DO_APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovacao");
+
+/// Quem aprova este pedido, com o seu PIN. Vai só neste e não se guarda.
+#[derive(Deserialize)]
+pub struct Aprovacao {
+    pub utilizador: String,
+    pub pin: String,
+}
+
 #[derive(Deserialize)]
 pub struct Pedido {
     pub metodo: String,
     pub caminho: String,
     pub testemunho: Option<String>,
     pub corpo: Option<Value>,
+    pub aprovacao: Option<Aprovacao>,
 }
 
 #[derive(Serialize)]
@@ -38,6 +52,15 @@ pub struct Ligacao {
     pub impressao_digital: String,
 }
 
+/// O que fica no disco: a ligação e, depois do Emparelhamento, o segredo do Posto.
+#[derive(Serialize, Deserialize)]
+struct Guardada {
+    #[serde(flatten)]
+    ligacao: Ligacao,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    posto: Option<String>,
+}
+
 /// Serializa como `{ "codigo": "SEM_LIGACAO" }`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(tag = "codigo", rename_all = "SCREAMING_SNAKE_CASE")]
@@ -50,6 +73,7 @@ pub enum Falha {
     PedidoRecusado,
     DocumentoNaoAberto,
     LigacaoNaoGuardada,
+    PostoNaoGuardado,
 }
 
 /// Um PDF, ou o que o servidor respondeu em vez dele.
@@ -61,6 +85,7 @@ pub enum Documento {
 struct Recebida {
     estado: u16,
     pdf: bool,
+    posto_novo: Option<HeaderValue>,
     bytes: Vec<u8>,
 }
 
@@ -98,6 +123,7 @@ impl Limites {
 #[derive(Clone)]
 struct Activa {
     ligacao: Ligacao,
+    posto: Option<HeaderValue>,
     http: Client,
     limite_da_resposta: usize,
 }
@@ -116,7 +142,11 @@ impl Servidor {
         let activa = fs::read(&ficheiro)
             .ok()
             .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-            .and_then(|ligacao| Activa::nova(&ligacao, limites).ok());
+            .and_then(|guardada: Guardada| {
+                let mut activa = Activa::nova(&guardada.ligacao, limites).ok()?;
+                activa.posto = guardada.posto.and_then(|s| secreto(&s));
+                Some(activa)
+            });
         Self {
             ficheiro,
             limites,
@@ -129,25 +159,46 @@ impl Servidor {
     }
 
     pub async fn definir(&self, ligacao: Ligacao) -> Result<(), Falha> {
-        let nova = Activa::nova(&ligacao, self.limites)?;
+        let mut nova = Activa::nova(&ligacao, self.limites)?;
         // Qualquer estado serve, mesmo 503: o que se confirma é o certificado. O corpo tem de ser JSON ou vazio.
         nova.pedir(Pedido {
             metodo: "GET".to_owned(),
             caminho: "/saude".to_owned(),
             testemunho: None,
             corpo: None,
+            aprovacao: None,
         })
         .await?;
         let mut activa = self.activa();
-        self.guardar(&nova.ligacao)
-            .map_err(|_| Falha::LigacaoNaoGuardada)?;
+        // O segredo é da Instalação com aquele certificado: outra nunca o pode receber.
+        nova.posto = activa
+            .as_ref()
+            .filter(|a| a.ligacao.impressao_digital == nova.ligacao.impressao_digital)
+            .and_then(|a| a.posto.clone());
+        self.guardar(&nova).map_err(|_| Falha::LigacaoNaoGuardada)?;
         *activa = Some(nova);
         Ok(())
     }
 
     pub async fn pedir(&self, pedido: Pedido) -> Result<Resposta, Falha> {
         let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
-        activa.pedir(pedido).await
+        let mut recebida = activa.receber(pedido).await?;
+        if let Some(segredo) = recebida.posto_novo.take() {
+            self.guardar_posto(&activa.ligacao, segredo)?;
+        }
+        recebida.json()
+    }
+
+    /// Se o disco falhar, serve ainda até a aplicação fechar, mas quem pediu fica a saber.
+    fn guardar_posto(&self, de: &Ligacao, segredo: HeaderValue) -> Result<(), Falha> {
+        let mut activa = self.activa();
+        // Entretanto pode ter-se escolhido outro servidor.
+        let actual = activa
+            .as_mut()
+            .filter(|a| a.ligacao.impressao_digital == de.impressao_digital)
+            .ok_or(Falha::PostoNaoGuardado)?;
+        actual.posto = Some(segredo);
+        self.guardar(actual).map_err(|_| Falha::PostoNaoGuardado)
     }
 
     pub async fn pedir_pdf(&self, caminho: String, testemunho: String) -> Result<Documento, Falha> {
@@ -158,6 +209,7 @@ impl Servidor {
                 caminho,
                 testemunho: Some(testemunho),
                 corpo: None,
+                aprovacao: None,
             })
             .await?;
         match (recebida.estado, recebida.pdf) {
@@ -168,13 +220,28 @@ impl Servidor {
     }
 
     /// Escreve ao lado e troca, para uma falha a meio nunca estragar a ligação anterior.
-    fn guardar(&self, ligacao: &Ligacao) -> io::Result<()> {
+    fn guardar(&self, activa: &Activa) -> io::Result<()> {
+        let posto = activa.posto.as_ref().map(HeaderValue::to_str).transpose();
+        let conteudo = serde_json::to_vec(&Guardada {
+            ligacao: activa.ligacao.clone(),
+            posto: posto.map_err(io::Error::other)?.map(str::to_owned),
+        })?;
         if let Some(pasta) = self.ficheiro.parent() {
             fs::create_dir_all(pasta)?;
         }
         let novo = self.ficheiro.with_extension("novo");
-        let mut escrita = File::create(&novo)?;
-        escrita.write_all(&serde_json::to_vec(ligacao)?)?;
+        // Sempre um ficheiro novo: as permissões só se aplicam ao criar, e pode ter sobrado um.
+        match fs::remove_file(&novo) {
+            Err(erro) if erro.kind() != io::ErrorKind::NotFound => return Err(erro),
+            _ => {}
+        }
+        let mut opcoes = OpenOptions::new();
+        opcoes.write(true).create_new(true);
+        // Em Windows a pasta de configuração já só a lê a conta do utilizador.
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut opcoes, 0o600);
+        let mut escrita = opcoes.open(&novo)?;
+        escrita.write_all(&conteudo)?;
         escrita.sync_all()?;
         drop(escrita);
         fs::rename(&novo, &self.ficheiro)
@@ -204,6 +271,7 @@ impl Activa {
                 endereco,
                 impressao_digital,
             },
+            posto: None,
             http,
             limite_da_resposta: limites.resposta,
         })
@@ -227,6 +295,16 @@ impl Activa {
         if let Some(testemunho) = pedido.testemunho {
             http = http.bearer_auth(testemunho);
         }
+        if let Some(posto) = &self.posto {
+            http = http.header(POSTO, posto.clone());
+        }
+        if let Some(Aprovacao { utilizador, pin }) = pedido.aprovacao {
+            let utilizador = secreto(&utilizador).ok_or(Falha::PedidoRecusado)?;
+            let pin = secreto(&pin).ok_or(Falha::PedidoRecusado)?;
+            http = http
+                .header(APROVADOR, utilizador)
+                .header(PIN_DO_APROVADOR, pin);
+        }
         if let Some(corpo) = pedido.corpo {
             http = http.json(&corpo);
         }
@@ -236,6 +314,11 @@ impl Activa {
             .headers()
             .get(CONTENT_TYPE)
             .is_some_and(|t| t.as_bytes().starts_with(b"application/pdf"));
+        let posto_novo = resposta
+            .headers()
+            .get(POSTO_NOVO)
+            .filter(|_| resposta.status().is_success())
+            .and_then(|s| secreto(s.to_str().ok()?));
         let mut bytes = Vec::new();
         while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
             if bytes.len() + bloco.len() > self.limite_da_resposta {
@@ -243,8 +326,20 @@ impl Activa {
             }
             bytes.extend_from_slice(&bloco);
         }
-        Ok(Recebida { estado, pdf, bytes })
+        Ok(Recebida {
+            estado,
+            pdf,
+            posto_novo,
+            bytes,
+        })
     }
+}
+
+/// Marcado para nenhuma biblioteca o escrever nos registos. `None` se não couber num cabeçalho.
+fn secreto(valor: &str) -> Option<HeaderValue> {
+    let mut valor = HeaderValue::from_str(valor).ok()?;
+    valor.set_sensitive(true);
+    Some(valor)
 }
 
 fn classificar(erro: reqwest::Error) -> Falha {

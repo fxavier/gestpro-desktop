@@ -467,6 +467,7 @@ fn os_limites_e_as_falhas_sao_os_do_contrato() {
         (Falha::PedidoRecusado, "PEDIDO_RECUSADO"),
         (Falha::DocumentoNaoAberto, "DOCUMENTO_NAO_ABERTO"),
         (Falha::LigacaoNaoGuardada, "LIGACAO_NAO_GUARDADA"),
+        (Falha::PostoNaoGuardado, "POSTO_NAO_GUARDADO"),
     ] {
         assert_eq!(
             serde_json::to_value(falha).expect("json"),
@@ -628,4 +629,184 @@ fn os_documentos_recebidos_desaparecem_no_arranque_seguinte() {
     assert_eq!(std::fs::read(&um).expect("ler"), b"um");
     drop(Documentos::abrir(&pasta.0));
     assert!(!um.exists() && !dois.exists());
+}
+
+const SEGREDO: &str = "um-segredo-de-256-bits";
+
+/// Responde a tudo como quem acaba de emparelhar, com este estado.
+fn emparelha(estado: &str) -> Comportamento {
+    em_bruto(&format!(
+        "HTTP/1.1 {estado}\r\nX-GestPro-Posto-Novo: {SEGREDO}\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{{}}"
+    ))
+}
+
+fn emparelhar() -> Pedido {
+    pedido(
+        json!({ "metodo": "POST", "caminho": "/postos", "corpo": { "codigo": "ABCD-EFGH", "nome": "Balcão" } }),
+    )
+}
+
+/// Quantos pedidos levaram o segredo do Posto.
+fn com_segredo(servidor: &ServidorDeTeste) -> usize {
+    let cabecalho = format!("x-gestpro-posto: {SEGREDO}\r\n");
+    servidor.recebido().matches(&cabecalho).count()
+}
+
+#[tokio::test]
+async fn o_segredo_do_posto_junta_se_aos_pedidos_e_nunca_chega_a_interface() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(emparelha("201 Created")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+
+    let entregue = cliente.pedir(emparelhar()).await.expect("resposta");
+    let entregue = serde_json::to_string(&entregue).expect("json");
+    assert!(!entregue.contains(SEGREDO), "{entregue}");
+    assert_eq!(com_segredo(&servidor), 0, "antes de o ter");
+    let ligacao = serde_json::to_string(&cliente.obter()).expect("json");
+    assert!(!ligacao.contains(SEGREDO), "{ligacao}");
+
+    cliente.pedir(consulta()).await.expect("resposta");
+    assert_eq!(com_segredo(&servidor), 1);
+    let pdf = cliente.pedir_pdf("/faturas/1/pdf".to_owned(), "abc".to_owned());
+    pdf.await.expect("resposta");
+    assert_eq!(com_segredo(&servidor), 2, "abrir_pdf também o leva");
+
+    let reaberto = Servidor::abrir(&pasta.0, LIMITES);
+    reaberto.pedir(consulta()).await.expect("resposta");
+    assert_eq!(com_segredo(&servidor), 3, "sobrevive ao fecho");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn so_a_conta_do_utilizador_le_o_segredo() {
+    use std::os::unix::fs::PermissionsExt;
+    let pasta = Pasta::nova();
+    std::fs::create_dir_all(&pasta.0).expect("pasta");
+    // Um resto de outra escrita, que todos podiam ler.
+    let resto = pasta.0.join("ligacao.novo");
+    std::fs::write(&resto, "").expect("resto");
+    std::fs::set_permissions(&resto, PermissionsExt::from_mode(0o644)).expect("permissões");
+    let servidor = ServidorDeTeste::novo(emparelha("201 Created")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    cliente.pedir(emparelhar()).await.expect("resposta");
+
+    let ficheiro = pasta.0.join("ligacao.json");
+    let conteudo = std::fs::read_to_string(&ficheiro).expect("conteúdo");
+    assert!(conteudo.contains(SEGREDO));
+    let modo = std::fs::metadata(&ficheiro)
+        .expect("ficheiro")
+        .permissions();
+    assert_eq!(modo.mode() & 0o777, 0o600);
+}
+
+#[tokio::test]
+async fn um_servidor_com_outro_certificado_nunca_recebe_o_codigo_nem_o_segredo() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(emparelha("201 Created")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    let mut errada = servidor.ligacao();
+    errada.impressao_digital = impressao(&nova_chave());
+    cliente
+        .definir(errada)
+        .await
+        .expect_err("outro certificado");
+    let falha = cliente.pedir(emparelhar()).await.err();
+    assert_eq!(falha, Some(Falha::SemLigacao));
+
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    let impostora = nova_chave();
+    servidor.apresentar(&impostora, &impostora);
+    let falha = cliente.pedir(emparelhar()).await.err();
+    assert_eq!(falha, Some(Falha::CertificadoInesperado));
+    assert!(!servidor.recebido().contains("ABCD-EFGH"));
+
+    servidor.apresentar(servidor.chave(), servidor.chave());
+    cliente.pedir(emparelhar()).await.expect("emparelhado");
+    servidor.apresentar(&impostora, &impostora);
+    let falha = cliente.pedir(consulta()).await.err();
+    assert_eq!(falha, Some(Falha::CertificadoInesperado));
+    assert_eq!(com_segredo(&servidor), 0);
+}
+
+#[tokio::test]
+async fn mudar_o_endereco_mantem_o_segredo_e_mudar_de_servidor_apaga_o() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(emparelha("201 Created")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    cliente.pedir(emparelhar()).await.expect("emparelhado");
+
+    let mut outro_nome = servidor.ligacao();
+    outro_nome.endereco = format!("https://localhost:{}", servidor.morada.port());
+    cliente.definir(outro_nome).await.expect("ligação");
+    assert_eq!(com_segredo(&servidor), 0, "/saude dispensa-o");
+    cliente.pedir(consulta()).await.expect("resposta");
+    assert_eq!(com_segredo(&servidor), 1);
+
+    let outro = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    cliente.definir(outro.ligacao()).await.expect("ligação");
+    cliente.pedir(consulta()).await.expect("resposta");
+    assert_eq!(com_segredo(&outro), 0);
+    let guardado = std::fs::read_to_string(pasta.0.join("ligacao.json")).expect("conteúdo");
+    assert!(!guardado.contains(SEGREDO));
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    cliente.pedir(consulta()).await.expect("resposta");
+    assert_eq!(com_segredo(&servidor), 1, "não volta");
+}
+
+#[tokio::test]
+async fn uma_recusa_nao_traz_segredo_nenhum() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(emparelha("403 Forbidden")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    cliente.pedir(emparelhar()).await.expect("resposta");
+    cliente.pedir(consulta()).await.expect("resposta");
+    assert_eq!(com_segredo(&servidor), 0);
+}
+
+#[tokio::test]
+async fn se_nao_conseguir_guardar_o_segredo_diz_o() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(emparelha("201 Created")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    std::fs::remove_dir_all(&pasta.0).expect("limpeza");
+    std::fs::write(&pasta.0, "não é uma pasta").expect("ficheiro");
+
+    let falha = cliente.pedir(emparelhar()).await.err();
+    assert_eq!(falha, Some(Falha::PostoNaoGuardado));
+    // Até fechar ainda serve: o código já está gasto.
+    let falha = cliente.pedir(consulta()).await.err();
+    assert_eq!(com_segredo(&servidor), 1);
+    assert_eq!(falha, Some(Falha::PostoNaoGuardado));
+    std::fs::remove_file(&pasta.0).expect("limpeza");
+}
+
+#[tokio::test]
+async fn a_aprovacao_vai_so_no_seu_pedido() {
+    let pasta = Pasta::nova();
+    let servidor = ServidorDeTeste::novo(resposta("200 OK", "{}")).await;
+    let cliente = Servidor::abrir(&pasta.0, LIMITES);
+    cliente.definir(servidor.ligacao()).await.expect("ligação");
+    let com = |utilizador: &str, pin: &str| {
+        pedido(json!({
+            "metodo": "POST", "caminho": "/pos/vendas/1/devolucoes",
+            "aprovacao": { "utilizador": utilizador, "pin": pin }
+        }))
+    };
+
+    cliente.pedir(com("ana", "7391")).await.expect("resposta");
+    cliente.pedir(consulta()).await.expect("resposta");
+    let recebido = servidor.recebido();
+    assert_eq!(recebido.matches("x-gestpro-aprovador: ana\r\n").count(), 1);
+    assert_eq!(recebido.matches("x-gestpro-aprovacao: 7391\r\n").count(), 1);
+
+    for (utilizador, pin) in [("ana", "1\r\nX: y"), ("a\nb", "7391")] {
+        let falha = cliente.pedir(com(utilizador, pin)).await.err();
+        assert_eq!(falha, Some(Falha::PedidoRecusado));
+    }
+    assert_eq!(servidor.recebido(), recebido);
 }
