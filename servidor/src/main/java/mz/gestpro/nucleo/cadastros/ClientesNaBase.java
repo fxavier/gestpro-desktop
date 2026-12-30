@@ -13,9 +13,11 @@ import java.util.stream.Stream;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Clientes;
+import mz.gestpro.nucleo.DividaDeClientes;
 import mz.gestprobd.tables.records.ClienteRecord;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -31,19 +33,32 @@ class ClientesNaBase implements Clientes {
     private final DSLContext bd;
     private final Clock clock;
     private final Historico historico;
+    private final ObjectProvider<DividaDeClientes> dividas; // quem a implementa precisa de Clientes: só se resolve ao usar
 
-    ClientesNaBase(DSLContext bd, Clock clock, Historico historico) {
+    ClientesNaBase(DSLContext bd, Clock clock, Historico historico, ObjectProvider<DividaDeClientes> dividas) {
         this.bd = bd;
         this.clock = clock;
         this.historico = historico;
+        this.dividas = dividas;
+    }
+
+    @Override
+    public Adquirente obter(UUID cliente) {
+        return adquirente(registo(cliente));
     }
 
     @Override
     public Adquirente paraCredito(UUID cliente) {
-        var c = registo(cliente);
+        if (cliente.equals(CONSUMIDOR_FINAL)) throw new Recusa(CodigoErro.CLIENTE_TECNICO);
+        // Quem o desactivar entretanto espera por esta venda, e depois já vê a dívida.
+        var c = bd.selectFrom(CLIENTE).where(CLIENTE.ID.eq(cliente)).forShare().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
         if (!c.getActivo()) throw new Recusa(CodigoErro.CLIENTE_NAO_ATIVO);
+        return adquirente(c);
+    }
+
+    private static Adquirente adquirente(ClienteRecord c) {
         var morada = Stream.of(c.getEndereco(), c.getCidade()).filter(Objects::nonNull).collect(Collectors.joining(", "));
-        return new Adquirente(c.getId(), c.getNome(), c.getNuit(), morada.isEmpty() ? null : morada);
+        return new Adquirente(c.getId(), c.getNome(), c.getNuit(), morada.isEmpty() ? null : morada, c.getDiasPagamento(), c.getLimiteCredito());
     }
 
     Cliente consultar(UUID id) {
@@ -81,6 +96,8 @@ class ClientesNaBase implements Clientes {
 
     void activar(UUID id, boolean activo, UUID autor) {
         var c = trancar(id);
+        // Depois de o trancar: já se vê o que estava a ser emitido.
+        if (!activo && dividas.stream().anyMatch(d -> d.temPorPagar(id))) throw new Recusa(CodigoErro.CLIENTE_COM_DIVIDA);
         c.setActivo(activo);
         historico.activar(c, activo, autor);
         c.update();

@@ -205,7 +205,7 @@ public class Fatura extends TableImpl<FaturaRecord> {
     /**
      * The column <code>fatura.hash_completo</code>.
      */
-    public final TableField<FaturaRecord, String> HASH_COMPLETO = createField(DSL.name("hash_completo"), SQLDataType.CLOB, this, "");
+    public final TableField<FaturaRecord, String> HASH_COMPLETO = createField(DSL.name("hash_completo"), SQLDataType.CLOB.nullable(false), this, "");
 
     private Fatura(Name alias, Table<FaturaRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
