@@ -28,6 +28,8 @@ import mz.gestpro.faturacao.Faturas.Fatura;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -82,11 +84,13 @@ class OperacoesDeFaturacao {
 
     private final Faturas faturas;
     private final Integridade integridade;
+    private final PdfsDasFaturas pdfs;
     private final Clock clock;
 
-    OperacoesDeFaturacao(Faturas faturas, Integridade integridade, Clock clock) {
+    OperacoesDeFaturacao(Faturas faturas, Integridade integridade, PdfsDasFaturas pdfs, Clock clock) {
         this.faturas = faturas;
         this.integridade = integridade;
+        this.pdfs = pdfs;
         this.clock = clock;
     }
 
@@ -115,6 +119,12 @@ class OperacoesDeFaturacao {
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver")
     FaturaCompleta consultarFatura(@PathVariable UUID id) {
         return completa(faturas.obter(id));
+    }
+
+    @GetMapping("/{id}/pdf")
+    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver")
+    ResponseEntity<byte[]> descarregarFatura(@PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(id));
     }
 
     private Resumo resumo(FaturaRecord f) {
