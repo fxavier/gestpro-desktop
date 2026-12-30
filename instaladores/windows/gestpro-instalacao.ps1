@@ -36,7 +36,7 @@ function Porto-Livre {
     throw 'Não há nenhum porto livre para a base de dados.'
 }
 
-# Escreve ao lado e troca: com o disco cheio ou a luz a faltar, fica o ficheiro antigo inteiro.
+# Escreve ao lado e troca: com o disco cheio, fica o ficheiro antigo inteiro.
 function Escrever([string]$Destino, [string[]]$Linhas) {
     Set-Content -LiteralPath "$Destino.novo" $Linhas -Encoding ascii
     if (Test-Path -LiteralPath $Destino) { [IO.File]::Replace("$Destino.novo", $Destino, [NullString]::Value) }
@@ -125,8 +125,12 @@ switch ($Accao) {
     'instalar' {
         $nova = Get-Content -LiteralPath (Join-Path $Pacote 'versao.txt')
         Preparar-Pasta
-        # Só falta numa primeira instalação que não chegou ao fim. Ilegível, não se adivinha: o [version] recusa-a.
-        $anterior = if (Test-Path -LiteralPath $VersaoInstalada) { [version]"$(Get-Content -LiteralPath $VersaoInstalada)" }
+        # Só falta numa primeira instalação que não chegou ao fim. Ilegível, não se adivinha.
+        $anterior = $null
+        if (Test-Path -LiteralPath $VersaoInstalada) {
+            try { $anterior = [version]"$(Get-Content -LiteralPath $VersaoInstalada)" }
+            catch { throw "O ficheiro «$VersaoInstalada» está estragado e não se sabe de que versão são os dados. Nada foi alterado. Contacte o suporte do GestPro." }
+        }
         # As migrações só andam para a frente: um servidor antigo não conhece a base que um novo deixou.
         if ($anterior -and [version]$nova -lt $anterior) {
             throw "Os dados são da versão $anterior e este instalador é da $nova. Use a versão $anterior ou outra mais recente."

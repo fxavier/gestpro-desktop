@@ -48,8 +48,12 @@ if correr "$(cygpath -w "$servidor")" '/D=C:\GestPro'; then echo 'Instalou numa 
 ps "if ((Test-Path 'C:\GestPro\pacote') -or (Get-Service GestPro* -ErrorAction SilentlyContinue)) { throw 'Deixou alguma coisa.' }"
 passo 'Recusa outra pasta e não deixa nada'
 
+# Como se uma instalação anterior tivesse parado a meio de criar a base.
+ps "New-Item -ItemType Directory '$base\\novo\\dados' -Force | Out-Null; Set-Content '$base\\novo\\senha' x"
+
 correr "$(cygpath -w "$servidor")"
-passo 'Servidor instalado sem rede'
+ps "if (Test-Path '$base\\novo') { throw 'Ficaram os restos.' }"
+passo 'Servidor instalado sem rede, por cima dos restos de uma instalação interrompida'
 
 ps "if ((Get-Service GestProServidor, GestProBaseDados | Where-Object Status -ne Running)) { throw 'Um dos serviços não está a correr.' }
     foreach (\$s in 'GestProServidor', 'GestProBaseDados') {
@@ -111,7 +115,8 @@ node instaladores/provar.mjs depois "$impressao" "$estado"
 tr -d '\r\n' <"$RUNNER_TEMP/recusa.txt" | grep -q '99\.0\.0'
 # Um ficheiro estragado não passa por primeira instalação.
 ps "Set-Content '$base\\versao.txt' ''"
-if instalacao instalar; then echo 'Aceitou dados sem versão legível.' >&2; exit 1; fi
+if instalacao instalar 2>"$RUNNER_TEMP/recusa.txt" >&2; then echo 'Aceitou dados sem versão legível.' >&2; exit 1; fi
+tr -d '\r\n' <"$RUNNER_TEMP/recusa.txt" | grep -q 'Contacte'
 ps "Set-Content '$base\\versao.txt' (Get-Content '$programa\\pacote\\versao.txt') -NoNewline"
 passo 'Versão mais antiga recusada'
 

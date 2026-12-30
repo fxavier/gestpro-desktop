@@ -21,7 +21,7 @@ Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a j
 - Antes de mudar de versão faz-se um `pg_dump` da base, que fica sem cifra e só para administradores. A reposição automática fica para a fase 3.
 - Uma versão mais antiga do que `versao.txt` recusa-se, porque as migrações só andam para a frente. Um `versao.txt` ilegível também.
 - Remover tira os programas, os serviços e a regra da firewall. Os dados ficam.
-- As palavras-passe nunca vão na linha de comandos, e o PostgreSQL não escreve instruções nem valores nos registos.
+- As palavras-passe nunca vão na linha de comandos, e o PostgreSQL não escreve nos registos as instruções nem os pormenores dos erros.
 
 **A saber:** o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.
 
