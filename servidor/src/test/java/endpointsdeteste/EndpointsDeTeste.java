@@ -55,7 +55,7 @@ public class EndpointsDeTeste {
         @GetMapping("/ANALYTICS") @Operacao(classe = CONSULTA, modulo = Modulo.ANALYTICS) void c14() {}
         @PostMapping("/ANALYTICS") @Operacao(classe = ESCRITA, modulo = Modulo.ANALYTICS) void e14() {}
         @PostMapping("/emissao") @Operacao(classe = EMISSAO, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:emitir") void emissao() {}
-        @PostMapping("/encerramento") @Operacao(classe = ENCERRAMENTO, modulo = Modulo.CAIXA) void encerramento() {}
+        @PostMapping("/encerramento") @Operacao(classe = ENCERRAMENTO, modulo = Modulo.RH) void encerramento() {}
         @PostMapping("/permissao") @Operacao(classe = ESCRITA, modulo = Modulo.RH, permissao = "nao:existe") void permissao() {}
     }
 
