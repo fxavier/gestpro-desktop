@@ -13,7 +13,9 @@ import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.sum;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -39,13 +41,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class Integridade {
     static final int LOTE = 500, MAXIMO = 1000;
-    private static final Pattern NUMERO = Pattern.compile("[A-Z]+/[0-9]{4}/[0-9]{6,}");
+    private static final Pattern NUMERO = Pattern.compile("[A-Z]+(-[A-Z0-9]{4})?/[0-9]{4}/[0-9]{6,}");
 
     enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA }
 
     record Falha(String numero, Motivo motivo) {}
 
-    record Resultado(int verificadas, List<Falha> falhas) {}
+    record Intervalo(String desde, String ate) {}
+
+    /** @param perdidos números que um restauro perdeu, já decididos: não são falhas. Vazio não sai na resposta */
+    record Resultado(int verificadas, @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Intervalo> perdidos, List<Falha> falhas) {}
 
     private final DSLContext bd;
     private final Documentos documentos;
@@ -63,20 +68,25 @@ class Integridade {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     Resultado verificar(int lote) {
         var falhas = new LinkedHashSet<Falha>();
+        var perdidos = new ArrayList<Intervalo>();
         int verificadas = 0;
         for (var especie : Especie.values()) {
             var porLancar = new LinkedHashMap<UUID, DeDocumento>();
             for (var l : lancamentos.deDocumentos(especie.documento)) porLancar.put(l.lancamento(), l);
             if (especie == Especie.NOTA_CREDITO) tirarDevolucoes(porLancar);
             for (var tipo : especie.series)
-                for (var serie : series.estados(tipo)) verificadas += verificar(especie, serie, lote, porLancar, falhas);
+                for (var serie : series.estados(tipo)) {
+                    var lacunas = series.lacunas(serie.serie());
+                    for (var l : lacunas) perdidos.add(new Intervalo(serie.numero(l.desde()), serie.numero(l.ate())));
+                    verificadas += verificar(especie, serie, lacunas, lote, porLancar, falhas);
+                }
             // Os que sobram: o documento foi apagado, ou já tem outro lançamento.
             var existem = documentos.existentes(especie.tabela, porLancar.values().stream().map(DeDocumento::documento).toList());
             for (var l : porLancar.values())
                 falhas.add(new Falha(numero(l.historico()), existem.contains(l.documento()) ? Motivo.LANCAMENTO_NAO_BATE : Motivo.FATURA_EM_FALTA));
         }
         verificarMovimentos(falhas);
-        return new Resultado(verificadas, falhas.stream().limit(MAXIMO).toList());
+        return new Resultado(verificadas, perdidos, falhas.stream().limit(MAXIMO).toList());
     }
 
     /** Uma nota tem o lançamento da emissão e, se se devolveu dinheiro, outro. Só sai daqui o que bate com o que se devolveu. */
@@ -119,7 +129,7 @@ class Integridade {
         for (var l : porLancar.values()) falhas.add(new Falha(numero(l.historico()), Motivo.LANCAMENTO_NAO_BATE));
     }
 
-    private int verificar(Especie especie, Series.Estado serie, int lote, LinkedHashMap<UUID, DeDocumento> porLancar, Set<Falha> falhas) {
+    private int verificar(Especie especie, Series.Estado serie, List<Series.Lacuna> lacunas, int lote, LinkedHashMap<UUID, DeDocumento> porLancar, Set<Falha> falhas) {
         int verificados = 0, esperado = 1;
         var anterior = Anterior.NENHUM;
         List<? extends Documento<?>> seguintes;
@@ -127,7 +137,8 @@ class Integridade {
             seguintes = documentos.daSerie(especie.tabela, serie.serie(), esperado, lote);
             for (var d : seguintes) {
                 var numero = d.texto("numero");
-                emFalta(serie, esperado, d.sequencia(), falhas);
+                emFalta(serie, lacunas, esperado, d.sequencia(), falhas);
+                if (d.sequencia() > esperado) anterior = lacunas.stream().filter(l -> l.ate() == d.sequencia() - 1).findFirst().map(Anterior::de).orElse(anterior);
                 esperado = d.sequencia() + 1;
                 verificados++;
                 if (d.sequencia() > serie.ultimo()) falhas.add(new Falha(numero, Motivo.NUMERO_ACIMA_DO_ULTIMO));
@@ -139,7 +150,7 @@ class Integridade {
                 anterior = Anterior.de(d.cabecalho());
             }
         } while (seguintes.size() == lote);
-        emFalta(serie, esperado, serie.ultimo() + 1, falhas);
+        emFalta(serie, lacunas, esperado, serie.ultimo() + 1, falhas);
         return verificados;
     }
 
@@ -150,8 +161,11 @@ class Integridade {
     }
 
     /** Um contador adulterado pode saltar milhões de números: param no máximo, para não esgotar a memória. */
-    private static void emFalta(Series.Estado serie, int desde, int ate, Set<Falha> falhas) {
-        for (int n = desde; n < ate && falhas.size() < MAXIMO; n++) falhas.add(new Falha(serie.numero(n), Motivo.NUMERO_EM_FALTA));
+    private static void emFalta(Series.Estado serie, List<Series.Lacuna> lacunas, int desde, int ate, Set<Falha> falhas) {
+        for (int i = desde; i < ate && falhas.size() < MAXIMO; i++) {
+            int n = i;
+            if (lacunas.stream().noneMatch(l -> l.tem(n))) falhas.add(new Falha(serie.numero(n), Motivo.NUMERO_EM_FALTA));
+        }
     }
 
     private static boolean totaisCertos(Documento<?> d) {

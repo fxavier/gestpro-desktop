@@ -51,6 +51,10 @@ class Documentos {
         static Anterior de(TableRecord<?> cabecalho) {
             return new Anterior(cabecalho.get(HASH), cabecalho.get(HASH_COMPLETO));
         }
+
+        static Anterior de(Series.Lacuna perdidos) {
+            return new Anterior(perdidos.hash(), perdidos.hashCompleto());
+        }
     }
 
     private final DSLContext bd;
@@ -99,7 +103,10 @@ class Documentos {
         var numero = series.numerar(tipo, data);
         // A série recuou: o número já saiu.
         if (bd.fetchExists(c.getTable(), SERIE.eq(numero.serie()), SEQUENCIA.ge(numero.sequencia()))) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
-        var anterior = anterior(c.getTable(), numero.serie(), numero.sequencia());
+        // Encadeia no que a série guardou, mas o documento tem de lá estar, a não ser que se tenha perdido num restauro.
+        anterior(c.getTable(), numero.serie(), numero.sequencia());
+        if (numero.sequencia() > 1 && numero.hashAnterior() == null) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
+        var anterior = numero.sequencia() == 1 ? Anterior.NENHUM : new Anterior(numero.hashAnterior(), numero.hashCompletoAnterior());
 
         var campos = new HashMap<String, Object>();
         campos.put("serie", numero.serie());
@@ -129,6 +136,7 @@ class Documentos {
         c.attach(bd.configuration());
         c.insert();
         bd.batchInsert(linhas).execute();
+        series.selar(numero.serie(), c.get(HASH), c.get(HASH_COMPLETO));
         return d;
     }
 
@@ -150,6 +158,12 @@ class Documentos {
         var d = obter(tabela, id);
         if (!intacto(d, anterior(tabela, d.uuid("serie"), d.sequencia()))) throw new Recusa(CodigoErro.FATURA_ALTERADA);
         return d;
+    }
+
+    /** Antes de o entregar. Um documento que não exista fica para quem o for ler. */
+    @Transactional
+    void exigirNoRegisto(Table<?> tabela, UUID id) {
+        bd.select(SERIE, SEQUENCIA).from(tabela).where(ID.eq(id)).fetchOptional().ifPresent(d -> series.exigirNoRegisto(d.value1(), d.value2()));
     }
 
     static boolean intacto(Documento<?> d, Anterior anterior) {
@@ -175,12 +189,13 @@ class Documentos {
 
     /**
      * O único sítio que lê os hashes do documento anterior, para todas as espécies. Ao emitir, a série está trancada: o
-     * anterior já não muda. Se faltar, recusa.
+     * anterior já não muda. Se faltar sem se ter perdido num restauro, recusa.
      */
     private Anterior anterior(Table<?> tabela, UUID serie, int sequencia) {
         if (sequencia == 1) return Anterior.NENHUM;
         return bd.select(HASH, HASH_COMPLETO).from(tabela).where(SERIE.eq(serie), SEQUENCIA.eq(sequencia - 1))
-            .fetchOptional(r -> new Anterior(r.value1(), r.value2())).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
+            .fetchOptional(r -> new Anterior(r.value1(), r.value2()))
+            .or(() -> series.lacunas(serie).stream().filter(l -> l.ate() == sequencia - 1).findFirst().map(Anterior::de)).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
     }
 
     private <R extends TableRecord<?>> List<Documento<R>> comLinhas(Table<R> tabela, List<R> cabecalhos) {

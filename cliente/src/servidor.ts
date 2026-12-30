@@ -130,6 +130,10 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PIN_FRACO: 'Escolha um PIN sem algarismos todos iguais nem em sequência.',
   APROVACAO_NECESSARIA: 'É preciso a aprovação de um supervisor.',
   PRODUTO_COM_STOCK: 'Este produto ainda tem stock ou está a ser contado.',
+  SERIES_POR_CONFIRMAR: 'A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir.',
+  REGISTO_DE_SERIES_INDISPONIVEL:
+    'O servidor não consegue gravar o Registo externo de séries. Liberte espaço no disco do servidor e repita: um documento já emitido não se emite duas vezes.',
+  SEM_PROVA: 'O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

@@ -67,6 +67,15 @@ class FicheirosNaPasta implements Ficheiros {
         }
     }
 
+    @Override
+    public long espacoLivre() {
+        try {
+            return Files.getFileStore(raiz).getUsableSpace();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Quem lê vê o conteúdo anterior ou o novo, nunca parte; e o novo sobrevive a um corte de energia. */
     static void substituir(Path destino, byte[] conteudo) throws IOException {
         publicar(destino, conteudo, temporario -> Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING));

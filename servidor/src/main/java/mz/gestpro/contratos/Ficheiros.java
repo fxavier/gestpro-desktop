@@ -11,4 +11,9 @@ public interface Ficheiros {
     void gravar(String caminho, byte[] conteudo);
 
     void apagar(String caminho);
+
+    /** Em octetos. Sem limite conhecido, o máximo. */
+    default long espacoLivre() {
+        return Long.MAX_VALUE;
+    }
 }

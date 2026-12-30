@@ -110,7 +110,10 @@ public enum CodigoErro {
     PIN_BLOQUEADO(403, "O PIN está bloqueado. Entre com a palavra-passe para o desbloquear."),
     PIN_FRACO(422, "Escolha um PIN sem algarismos todos iguais nem em sequência."),
     APROVACAO_NECESSARIA(403, "É preciso a aprovação de um supervisor."),
-    PRODUTO_COM_STOCK(409, "Este produto ainda tem stock ou está a ser contado.");
+    PRODUTO_COM_STOCK(409, "Este produto ainda tem stock ou está a ser contado."),
+    SERIES_POR_CONFIRMAR(409, "A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir."),
+    REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue gravar o Registo externo de séries. Liberte espaço no disco do servidor e repita: um documento já emitido não se emite duas vezes."),
+    SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.");
 
     private final int estadoHttp;
     private final String mensagem;
