@@ -5,6 +5,7 @@ import static mz.gestprobd.Tables.PRODUTO;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
@@ -38,6 +39,14 @@ class ProdutosNaBase implements Produtos {
     @Override
     public void exigir(Set<UUID> produtos) {
         if (bd.fetchCount(PRODUTO, PRODUTO.ID.in(produtos)) != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+    }
+
+    @Override
+    public Map<UUID, Produtos.Produto> obter(Set<UUID> produtos) {
+        var encontrados = bd.selectFrom(PRODUTO).where(PRODUTO.ID.in(produtos)).fetchMap(PRODUTO.ID, p -> new Produtos.Produto(p.getId(), p.getSku(), p.getNome(),
+            p.getUnidadeMedida(), p.getPrecoVenda(), p.getTaxaIva(), p.getControlaStock(), p.getActivo(), "711"));
+        if (encontrados.size() != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        return encontrados;
     }
 
     Produto consultar(UUID id) {

@@ -24,7 +24,6 @@ import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.faturacao.Faturas.Conteudo;
-import mz.gestpro.faturacao.Faturas.Fatura;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.springframework.http.HttpStatus;
@@ -128,7 +127,7 @@ class OperacoesDeFaturacao {
     @GetMapping("/{id}/pdf")
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver", transaccaoPropria = true)
     ResponseEntity<byte[]> descarregarFatura(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(id));
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.FATURA, id));
     }
 
     private Resumo resumo(FaturaRecord f) {
@@ -136,7 +135,7 @@ class OperacoesDeFaturacao {
         return new Resumo(f.getId(), f.getNumero(), f.getClienteNome(), f.getDataEmissao(), f.getDataVencimento(), vencida, f.getTotal().toPlainString());
     }
 
-    private FaturaCompleta completa(Fatura fatura) {
+    private FaturaCompleta completa(Documento<FaturaRecord> fatura) {
         var f = fatura.cabecalho();
         return new FaturaCompleta(resumo(f), f.getCliente(), f.getClienteNuit(), f.getClienteMorada(), f.getSubtotal().toPlainString(), f.getIvaTotal().toPlainString(),
             f.getObservacoes(), f.getHash(), f.getLancamento(), fatura.linhas().stream().map(l -> new Linha(l.produto(), l.descricao(), l.quantidade().toPlainString(),

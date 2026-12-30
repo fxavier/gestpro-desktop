@@ -8,7 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import mz.gestpro.faturacao.Faturas.Fatura;
+import java.util.Map;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -42,7 +42,7 @@ class PdfDaFaturaTest {
         var linhas = Collections.nCopies(200, LinhaDeFatura.calcular(null, "W".repeat(500), new BigDecimal("9999999999"), new BigDecimal("0.01"), BigDecimal.ZERO, BigDecimal.ZERO, "M".repeat(500)));
         var f = cabecalho();
         f.setObservacoes("ø\n".repeat(500));
-        var lido = ler(PdfDaFatura.gerar(new Fatura(f, linhas)));
+        var lido = ler(PdfDaFatura.gerar(documento(f, linhas)));
         assertThat(lido.folhas).isGreaterThan(100);
         assertThat(lido.texto.chars().filter(c -> c == 'W').count()).isEqualTo(200 * 500);
         assertThat(lido.texto.chars().filter(c -> c == 'ø').count()).isEqualTo(500);
@@ -53,7 +53,7 @@ class PdfDaFaturaTest {
     @Test
     void oQueALetraNaoTemSaiComoInterrogacao() throws Exception {
         var linha = LinhaDeFatura.calcular(null, "Pão 🍞 \u0007 fi\tç 中", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, new BigDecimal("0.16"), null);
-        assertThat(ler(PdfDaFatura.gerar(new Fatura(cabecalho(), List.of(linha)))).texto).contains("Pão??fiç?1,00");
+        assertThat(ler(PdfDaFatura.gerar(documento(cabecalho(), List.of(linha)))).texto).contains("Pão??fiç?1,00");
     }
 
     @Test
@@ -63,7 +63,7 @@ class PdfDaFaturaTest {
         assertThat(PdfDaFatura.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
     }
 
-    private static Fatura fatura(JsonNode p) {
+    private static Documento<FaturaRecord> fatura(JsonNode p) {
         var d = p.get("documento");
         var f = new FaturaRecord();
         f.setNumero(texto(d, "numero"));
@@ -86,7 +86,11 @@ class PdfDaFaturaTest {
         for (var l : p.get("linhas"))
             linhas.add(LinhaDeFatura.calcular(null, texto(l, "descricao"), new BigDecimal(texto(l, "quantidade")), new BigDecimal(texto(l, "precoUnitario")), new BigDecimal(texto(l, "desconto")),
                 new BigDecimal(texto(l, "taxaIva")), texto(l, "motivoIsencao")));
-        return new Fatura(f, linhas);
+        return documento(f, linhas);
+    }
+
+    private static Documento<FaturaRecord> documento(FaturaRecord cabecalho, List<LinhaDeFatura> linhas) {
+        return new Documento<>(cabecalho, Faturas.registos(null, linhas, Map.of()));
     }
 
     private static FaturaRecord cabecalho() {
