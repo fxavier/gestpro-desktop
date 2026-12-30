@@ -42,10 +42,11 @@ import tools.jackson.databind.json.JsonMapper;
 @TestPropertySource(properties = {"teste.contexto=pos-paridade", "teste.inicio=2026-04-01T06:00:00Z"})
 class PosParidadeTest extends CenarioDoPos {
     private static final String OUTRO_VENDE = "Vender no caixa de outra pessoa", VALIDACAO = "Campos das recusas `VALIDACAO`", DE_OUTRO = "Fechar ou cancelar o caixa de outra pessoa",
-        TAXA = "Taxa reduzida de 5%", DESCONTO = "Preço, taxa e desconto no POS", DE_QUE_CAIXA = "Quem anula ou devolve com vários caixas abertos", CREDITO = "Limite de crédito, auditoria e histórico do cliente †";
+        TAXA = "Taxa reduzida de 5%", DESCONTO = "Preço, taxa e desconto no POS", DE_QUE_CAIXA = "Quem anula ou devolve com vários caixas abertos";
     /** Linhas propostas para paridade.md, que esta pista não pode alterar. Quando lá estiverem, tiram-se daqui. */
-    private static final String REABRIR = "Abrir outra vez a sessão POS", HISTORICO = "Histórico das partidas ao devolver o dinheiro";
-    private static final Set<String> PROPOSTAS = Set.of(REABRIR, HISTORICO);
+    private static final String REABRIR = "Abrir outra vez a sessão POS", HISTORICO = "Histórico das partidas ao devolver o dinheiro",
+        AVISO = "Aviso de limite de crédito ao vender";
+    private static final Set<String> PROPOSTAS = Set.of(REABRIR, HISTORICO, AVISO);
 
     /** O mesmo motivo de recusa, com o nome que tem aqui. */
     private static final Map<String, String> CODIGOS = Map.ofEntries(entry("TERMINAL_INATIVO", "TERMINAL_INACTIVO"), entry("TERMINAL_COM_SESSAO_ABERTA", "TERMINAL_COM_CAIXA_ABERTO"),
@@ -107,7 +108,7 @@ class PosParidadeTest extends CenarioDoPos {
         }
         assertThat(List.of(vendas, anulacoes, recusas, referencia.get("passos").size())).containsExactly(14, 6, 27, 72);
         noFim();
-        assertThat(aceites).as("o que se aceita e já não acontece é de tirar").containsExactlyInAnyOrder(OUTRO_VENDE, VALIDACAO, DE_OUTRO, TAXA, DESCONTO, DE_QUE_CAIXA, CREDITO, REABRIR, HISTORICO);
+        assertThat(aceites).as("o que se aceita e já não acontece é de tirar").containsExactlyInAnyOrder(OUTRO_VENDE, VALIDACAO, DE_OUTRO, TAXA, DESCONTO, DE_QUE_CAIXA, REABRIR, HISTORICO, AVISO);
     }
 
     private void preparar() {
@@ -116,6 +117,7 @@ class PosParidadeTest extends CenarioDoPos {
         cenario.get("clientes").properties().forEach(c -> {
             var dados = dados(c.getValue(), "nome", "tipo", "nuit", "email", "telefone");
             dados.put("diasPagamento", c.getValue().path("diasPagamento").asInt(30));
+            if (c.getValue().has("limiteCreditoMT")) dados.put("limiteCredito", texto(c.getValue(), "limiteCreditoMT"));
             registar(c.getKey(), pedir("POST", "/clientes", admin, dados));
             if (c.getValue().has("inactivo")) feito(204, pedir("DELETE", "/clientes/" + ids.get(c.getKey()) + "/activacao", admin, null));
         });
@@ -203,7 +205,7 @@ class PosParidadeTest extends CenarioDoPos {
         var linhas = p.get("linhas").valueStream().map(l -> com(linha(ids.get(texto(l, "produto")), numero(l, "quantidade")), "descontoPercentagem", l.has("desconto") ? numero(l, "desconto") : null)).toList();
         var pedido = Map.<String, Object>of("id", id, "sessaoPos", ids.get(texto(p, "pos")), "linhas", linhas, "pagamentos", pagamentos);
         if (p.has("cliente")) pedido = com(pedido, "cliente", ids.get(texto(p, "cliente")));
-        if (gespro.has("avisos")) aceite(CREDITO);
+        if (gespro.has("avisos")) aceite(AVISO);
         // A API recusa descontos, mas os números, os hashes e o stock dos passos seguintes contam com estas vendas.
         var descontada = gespro.has("venda") && linhas.stream().anyMatch(l -> l.get("descontoPercentagem") != null);
         if (descontada) {
