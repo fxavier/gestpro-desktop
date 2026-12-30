@@ -208,7 +208,8 @@
    "hora": "2026-04-01T07:05:00.000Z",
    "id": "NADA",
    "caixa": "CX1",
-   "utilizador": "Outro"
+   "utilizador": "Outro",
+   "diferenca": "o caixa é do terminal: outro operador também vende nele"
   },
   {
    "nome": "abrir a sessão POS",

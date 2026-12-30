@@ -221,6 +221,7 @@
    "nome": "sessão POS sobre o caixa de outro",
    "op": "abrirPos",
    "hora": "2026-04-01T07:05:00.000Z",
+   "diferenca": "o caixa é do terminal: outro operador também vende nele",
    "recusa": "SESSAO_CAIXA_DE_OUTRO_UTILIZADOR"
   },
   {
@@ -263,6 +264,8 @@
      "cliente": null,
      "documento": "FR/2026/000001",
      "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
      "data": "2026-04-01T07:20:00.000Z",
      "subtotal": "15.02",
      "ivaTotal": "2.40",
@@ -303,6 +306,7 @@
      "ivaTotal": "2.40",
      "total": "17.42",
      "totalPago": "17.42",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -403,6 +407,8 @@
      "cliente": null,
      "documento": "FR/2026/000002",
      "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
      "data": "2026-04-01T07:25:00.000Z",
      "subtotal": "339.99",
      "ivaTotal": "14.40",
@@ -458,6 +464,7 @@
      "ivaTotal": "14.40",
      "total": "354.39",
      "totalPago": "354.39",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -589,6 +596,8 @@
      "cliente": "K",
      "documento": "FAT/2026/000001",
      "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
      "data": "2026-04-01T07:30:00.000Z",
      "subtotal": "1000.00",
      "ivaTotal": "160.00",
@@ -634,6 +643,7 @@
      "ivaTotal": "160.00",
      "total": "1160.00",
      "totalPago": "160.00",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -739,6 +749,8 @@
      "cliente": null,
      "documento": "FR/2026/000003",
      "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
      "data": "2026-04-01T07:35:00.000Z",
      "subtotal": "1000.00",
      "ivaTotal": "160.00",
@@ -784,6 +796,7 @@
      "ivaTotal": "160.00",
      "total": "1160.00",
      "totalPago": "1160.00",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -890,6 +903,8 @@
      "cliente": null,
      "documento": "FR/2026/000004",
      "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
      "data": "2026-04-01T07:40:00.000Z",
      "subtotal": "30.15",
      "ivaTotal": "4.81",
@@ -950,6 +965,7 @@
      "ivaTotal": "4.81",
      "total": "34.96",
      "totalPago": "34.96",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -1527,7 +1543,8 @@
     {
      "numero": "FAT/2026/000001",
      "estado": "PAGA",
-     "totalPago": "1160.00"
+     "totalPago": "1160.00",
+     "dataPagamento": "2026-04-02T06:05:00.000Z"
     }
    ],
    "notasCredito": [
@@ -1800,6 +1817,8 @@
      "cliente": null,
      "documento": "FR/2026/000005",
      "caixa": "CXS/2026/000004",
+     "sessao": "POS4",
+     "operador": "Operador",
      "data": "2026-04-03T06:10:00.000Z",
      "subtotal": "7.33",
      "ivaTotal": "1.17",
@@ -1855,6 +1874,7 @@
      "ivaTotal": "1.17",
      "total": "8.50",
      "totalPago": "8.50",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -1986,6 +2006,8 @@
      "cliente": "K",
      "documento": "FR/2026/000006",
      "caixa": "CXS/2026/000004",
+     "sessao": "POS4",
+     "operador": "Operador",
      "data": "2026-04-03T06:15:00.000Z",
      "subtotal": "204.15",
      "ivaTotal": "32.66",
@@ -2031,6 +2053,7 @@
      "ivaTotal": "32.66",
      "total": "236.81",
      "totalPago": "236.81",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -2125,6 +2148,8 @@
      "cliente": null,
      "documento": "FR/2026/000007",
      "caixa": "CXS/2026/000004",
+     "sessao": "POS4",
+     "operador": "Operador",
      "data": "2026-04-03T06:20:00.000Z",
      "subtotal": "499.95",
      "ivaTotal": "79.99",
@@ -2170,6 +2195,7 @@
      "ivaTotal": "79.99",
      "total": "579.94",
      "totalPago": "579.94",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -2264,6 +2290,8 @@
      "cliente": null,
      "documento": "FR/2026/000008",
      "caixa": "CXS/2026/000004",
+     "sessao": "POS4",
+     "operador": "Operador",
      "data": "2026-04-03T06:25:00.000Z",
      "subtotal": "477.50",
      "ivaTotal": "0.00",
@@ -2314,6 +2342,7 @@
      "ivaTotal": "0.00",
      "total": "477.50",
      "totalPago": "477.50",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -2433,6 +2462,8 @@
      "cliente": "K",
      "documento": "FAT/2026/000002",
      "caixa": "CXS/2026/000004",
+     "sessao": "POS4",
+     "operador": "Operador",
      "data": "2026-04-03T06:30:00.000Z",
      "subtotal": "500.00",
      "ivaTotal": "80.00",
@@ -2473,6 +2504,7 @@
      "ivaTotal": "80.00",
      "total": "580.00",
      "totalPago": "0.00",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -2564,6 +2596,8 @@
      "cliente": "K",
      "documento": "FAT/2026/000003",
      "caixa": "CXS/2026/000004",
+     "sessao": "POS4",
+     "operador": "Operador",
      "data": "2026-04-03T06:35:00.000Z",
      "subtotal": "1000.00",
      "ivaTotal": "160.00",
@@ -2604,6 +2638,7 @@
      "ivaTotal": "160.00",
      "total": "1160.00",
      "totalPago": "0.00",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -2693,7 +2728,8 @@
     {
      "numero": "FAT/2026/000003",
      "estado": "PAGA",
-     "totalPago": "1160.00"
+     "totalPago": "1160.00",
+     "dataPagamento": "2026-04-03T06:40:00.000Z"
     }
    ],
    "notasCredito": [
@@ -3168,6 +3204,8 @@
      "cliente": null,
      "documento": "FR/2026/000009",
      "caixa": "CXS/2026/000005",
+     "sessao": "POS5",
+     "operador": "Operador",
      "data": "2026-12-31T21:59:00.000Z",
      "subtotal": "10.01",
      "ivaTotal": "1.60",
@@ -3208,6 +3246,7 @@
      "ivaTotal": "1.60",
      "total": "11.61",
      "totalPago": "11.61",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,
@@ -3307,6 +3346,8 @@
      "cliente": null,
      "documento": "FR/2027/000001",
      "caixa": "CXS/2026/000005",
+     "sessao": "POS5",
+     "operador": "Operador",
      "data": "2026-12-31T22:05:00.000Z",
      "subtotal": "10.01",
      "ivaTotal": "1.60",
@@ -3347,6 +3388,7 @@
      "ivaTotal": "1.60",
      "total": "11.61",
      "totalPago": "11.61",
+     "dataPagamento": null,
      "linhas": [
       {
        "ordem": 0,

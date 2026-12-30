@@ -10,7 +10,12 @@ RAIZ=$(cd "$(dirname "$0")/.." && pwd)
 DADOS=$RAIZ/servidor/src/test/resources/paridade
 MODO=comparar
 case "${1:-}" in --gravar) MODO=gravar; shift ;; --defeitos) MODO=defeitos; shift ;; esac
-COPIA=${1:-$(mktemp -d)}
+PG=gestpro-par2-$$
+PROPRIA=
+COPIA=${1:-}
+if [ -z "$COPIA" ]; then COPIA=$(mktemp -d); PROPRIA=$COPIA; fi
+# Só apaga o contentor e a pasta que ele próprio criou.
+trap 'docker rm -fv "$PG" >/dev/null 2>&1 || true; if [ -n "$PROPRIA" ]; then rm -rf "$PROPRIA"; fi' EXIT
 if [ ! -f "$COPIA/.pronto" ]; then
   mkdir -p "$COPIA"
   git -C "${GESPRO:?caminho do clone do gespro}" archive "$COMMIT" -- . ':!.scratch' | tar -xf - -C "$COPIA"
@@ -26,8 +31,6 @@ for f in fatura operacoes defeitos; do cp "$RAIZ/paridade/$f.test.ts" "$APP/test
 cp "$RAIZ/paridade/bancada.ts" "$APP/test/integration/paridade-bancada.ts"
 
 # Um PostgreSQL só deste programa, visível só nesta máquina. Cada cenário corre numa base sua.
-PG=gestpro-par2-$$
-trap 'docker rm -fv "$PG" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$PG" -e POSTGRES_PASSWORD=paridade -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
 for i in $(seq 60); do
   docker exec "$PG" pg_isready -q -h 127.0.0.1 -U postgres && break
@@ -51,8 +54,10 @@ FALHOU=0
 for c in fatura stock pos; do
   SAIDA=$COPIA/$c.json; rm -f "$SAIDA"
   correr "$([ $c = fatura ] && echo fatura || echo operacoes)" "$c" "$DADOS/$c-cenario.json" "$SAIDA"
-  if [ "$MODO" = gravar ]; then cp "$SAIDA" "$DADOS/$c-$COMMIT.json"
+  if [ "$MODO" = gravar ]; then continue
   elif diff -u "$DADOS/$c-$COMMIT.json" "$SAIDA"; then echo "Referência confirmada: $c."
   else echo "A referência de $c não bate com o gespro." >&2; FALHOU=1; fi
 done
+# Só depois de todos correrem: uma falha a meio não deixa referências misturadas.
+if [ "$MODO" = gravar ]; then for c in fatura stock pos; do cp "$COPIA/$c.json" "$DADOS/$c-$COMMIT.json"; done; fi
 exit $FALHOU

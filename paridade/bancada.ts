@@ -158,7 +158,7 @@ export async function montar(c: Reg) {
         sessao: nomeDe(x.id), caixa: nomeDe(x.sessaoCaixaId), operador: nomeDe(x.vendedorId), estado: x.status, abertaEm: iso(x.abertoEm), fechadaEm: iso(x.fechadoEm),
       })),
       vendas: mapa(vendas, (x) => x.id, (x) => ({
-        numero: x.numero, estado: x.status, cliente: nomeDe(x.clienteId), documento: nomeDe(x.faturaId), caixa: nomeDe(x.sessaoCaixaId), data: iso(x.dataVenda),
+        numero: x.numero, estado: x.status, cliente: nomeDe(x.clienteId), documento: nomeDe(x.faturaId), caixa: nomeDe(x.sessaoCaixaId), sessao: nomeDe(x.sessaoPOSId), operador: nomeDe(x.vendedorId), data: iso(x.dataVenda),
         subtotal: d(x.subtotal), ivaTotal: d(x.ivaTotal), total: d(x.total),
         // O gespro não numera as linhas da venda; a ordem oficial é a do documento.
         linhas: x.itens.map((i: any) => ({
@@ -170,7 +170,7 @@ export async function montar(c: Reg) {
       documentos: mapa(faturas, (x) => x.id, (x) => ({
         numero: x.numero, tipo: x.serieDocumento.tipo, estado: x.status, venda: nomeDe(x.vendaId), cliente: nomeDe(x.clienteId), nuitEmitente: x.nuitEmitente,
         nuitCliente: x.nuitCliente, dataEmissao: iso(x.dataEmissao), dataVencimento: iso(x.dataVencimento), subtotal: d(x.subtotal), ivaTotal: d(x.ivaTotal),
-        total: d(x.total), totalPago: d(x.totalPago), linhas: x.linhas.map(linhaDoc),
+        total: d(x.total), totalPago: d(x.totalPago), dataPagamento: iso(x.dataPagamento), linhas: x.linhas.map(linhaDoc),
         ...selo(x.numero, x.hashValidacao, serializarDocumentoParaHash({ ...x, serieTipo: x.serieDocumento.tipo }, { nuitEmitente: x.nuitEmitente, nuitAdquirente: x.nuitCliente })),
         lancamento: ref(x.lancamentoId),
       })),

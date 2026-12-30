@@ -121,7 +121,7 @@ c("abrir num terminal que não existe", "abrirCaixa", id="NADA", terminal="T9", 
 c("fundo com três casas", "abrirCaixa", id="NADA", terminal="T1", fundo=1000.005)
 c("abrir o caixa", "abrirCaixa", id="CX1", terminal="T1", fundo=1000)
 c("abrir no terminal já ocupado", "abrirCaixa", id="NADA", terminal="T1", fundo=0, utilizador="Outro")
-c("sessão POS sobre o caixa de outro", "abrirPos", id="NADA", caixa="CX1", utilizador="Outro")
+c("sessão POS sobre o caixa de outro", "abrirPos", id="NADA", caixa="CX1", utilizador="Outro", diferenca="o caixa é do terminal: outro operador também vende nele")
 c("abrir a sessão POS", "abrirPos", id="POS1", caixa="CX1")
 c("segunda sessão POS no mesmo terminal", "abrirPos", id="NADA", caixa="CX1")
 c("dinheiro com troco; meio cêntimo para cima", "vender", id="V1", pos="POS1", linhas=[l("P1", 1.5)], recebido=[pg(DIN, 20)])
