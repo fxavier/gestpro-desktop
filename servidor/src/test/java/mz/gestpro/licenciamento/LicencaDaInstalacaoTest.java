@@ -82,10 +82,10 @@ class LicencaDaInstalacaoTest extends CenarioDeLicenciamento {
     void osDiasRestantesPermitemAvisarAos30Aos15Aos7ETodosOsDiasDaTolerancia() {
         licenca.importar(emitir(1));
         for (int dias : List.of(30, 15, 7, 1)) {
+            agora.instante = FIM.minus(DIA.multipliedBy(dias)).minusNanos(1);
+            assertThat(licenca.consultar().diasRestantes()).hasValue(dias + 1);
             agora.instante = FIM.minus(DIA.multipliedBy(dias));
             assertThat(licenca.consultar().diasRestantes()).hasValue(dias);
-            agora.instante = agora.instante.minusNanos(1);
-            assertThat(licenca.consultar().diasRestantes()).hasValue(dias + 1);
         }
         agora.instante = FIM;
         assertThat(licenca.consultar().diasRestantes()).hasValue(0);

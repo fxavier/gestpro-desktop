@@ -29,7 +29,8 @@ export function Avisos() {
       )}
       {licenca?.relogioRecuado && (
         <p className="aviso urgente">
-          O relógio do servidor está atrasado: não se emitem documentos até o acertar. O resto continua a funcionar.{' '}
+          O relógio do servidor está atrasado: não se emitem documentos até o acertar.{' '}
+          {licenca.situacao !== 'LEITURA' && 'O resto continua a funcionar. '}
           {RELOGIO_CERTO}
         </p>
       )}

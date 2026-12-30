@@ -50,6 +50,39 @@ class RelogioDaInstalacaoTest extends CenarioDeLicenciamento {
         assertThat(licenca.importar(emitir(2)).licenca().orElseThrow().revisao()).isEqualTo(2);
     }
 
+    @Test
+    void atrasarORelogioNaoRessuscitaUmaLicencaExpirada() {
+        licenca.importar(emitir(1));
+        agora.instante = FIM.plus(DIA);
+        licenca.actual();
+        agora.instante = INICIO;
+        assertThat(licenca.actual().situacao()).isEqualTo(TOLERANCIA);
+        assertThat(licenca.consultar().diasRestantes()).hasValue(14);
+
+        agora.instante = FIM.plus(DIA.multipliedBy(16));
+        licenca.actual();
+        agora.instante = INICIO;
+        assertThat(licenca.actual().situacao()).isEqualTo(LEITURA);
+        assertThat(licenca.actual().modulos()).isEmpty();
+        assertThat(licenca.consultar().situacao()).isEqualTo(LEITURA);
+        assertThat(licenca.importar(emitir(2)).situacao()).isEqualTo(LEITURA);
+    }
+
+    /** O custo aceite: um relógio que esteve em 2035 leva a Leitura, e só um desbloqueio a desfaz. */
+    @Test
+    void umUltimoInstanteErradoLevaALeituraEODesbloqueioRepoeSemReiniciar() {
+        licenca.importar(emitir(1));
+        agora.instante = Instant.parse("2035-01-01T00:00:00Z");
+        licenca.actual();
+        agora.instante = INICIO.plus(DIA);
+        assertThat(licenca.actual().situacao()).isEqualTo(LEITURA);
+
+        relogio.desbloquear(emissor.desbloqueio(instalacao, agora.instante));
+        assertThat(licenca.actual().situacao()).isEqualTo(VALIDA);
+        assertThat(licenca.actual().modulos()).hasSize(4);
+        assertThat(licenca.consultar().relogioRecuado()).isFalse();
+    }
+
     /** O intervalo entre escritas é de um minuto: até aí, o último instante fica o anterior. */
     @Test
     void naoGravaAntesDePassarUmMinuto() {

@@ -356,11 +356,15 @@ try {
   await confirmar(directa, 'GET', '/teste/RH', null);
   await confirmar(directa, 'GET', '/utilizadores', null);
   if (!soApi) await ver('A Licença terminou e a Tolerância passou.');
+  adiantar(10 * DIA);
+  await situacao('LEITURA', undefined);
+  await confirmar(directa, 'POST', '/teste/FATURACAO', 'INSTALACAO_EM_LEITURA');
+  adiantar(75 * DIA + 3600);
   await aplicar('revisao-5');
   await confirmar(directa, 'POST', '/teste/FATURACAO', null);
   if (!soApi) await verMenu(conjuntos[3][1]);
   assert.equal(servidor.processo.exitCode, null);
-  passo('Critério 4: Tolerância, Leitura e volta à escrita com a Revisão superior, sem reiniciar');
+  passo('Critério 4: Tolerância, Leitura (mesmo atrasando o relógio) e volta à escrita com a Revisão superior, sem reiniciar');
 
   adiantar(75 * DIA);
   await confirmar(directa, 'POST', '/teste/emissao', 'RELOGIO_RECUADO');

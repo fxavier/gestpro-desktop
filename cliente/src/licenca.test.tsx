@@ -176,4 +176,12 @@ it('avisa do relógio recuado e de limites excedidos', async () => {
   const regiao = await avisos({ relogioRecuado: true, excedida: true });
   expect(await within(regiao).findByText(/O relógio do servidor está atrasado/)).toBeVisible();
   expect(within(regiao).getByText(/Excedido/)).toBeVisible();
+  expect(regiao).toHaveTextContent('O resto continua a funcionar.');
+});
+
+it('com o relógio recuado e em Leitura, não promete que o resto funciona', async () => {
+  const regiao = await avisos({ relogioRecuado: true, situacao: 'LEITURA', diasRestantes: undefined });
+  await within(regiao).findByText('Instalação em Leitura.');
+  expect(regiao).toHaveTextContent('.desbloqueio');
+  expect(regiao).not.toHaveTextContent('O resto continua a funcionar');
 });

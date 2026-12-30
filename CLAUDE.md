@@ -95,7 +95,7 @@ A single server-side enforcement point runs in this order: session → module st
 - Module state (Activo, Desligado, Leitura, Indisponível) is always computed, never stored (ADR-0051). The doc contains tested Java reference code for state calculation and signature verification.
 - **Invert the old default**: in TypeScript, no subscription means all modules (`server/modulos/estado.ts`). Here, no valid licence means consult and export only.
 - `validaAte` is mandatory. After expiry come 15 days of grace, then the whole installation goes into Leitura: consult, export, back up, produce the monthly AT file, import a licence and close open cash sessions, but start or issue nothing new. Never block customers from their own documents.
-- If the clock is behind the last time seen, block issuing and keep everything readable until it is corrected. If the last time seen is itself wrong, a signed unlock file from us resets it.
+- If the clock is behind the last time seen, block issuing and keep everything readable until it is corrected. Licence validity uses the later of the clock and the last time seen, so setting the clock back never revives an expired licence. If the last time seen is itself wrong, a signed unlock file from us resets it.
 - Unlicensed modules stay loaded and their migrations always run. Do not use `@ConditionalOnProperty` to remove them: it breaks read-only mode and forces restarts.
 - The Licenciador (issuing tool) lives in a separate private repo. Neither it nor its signing key ever ships in the product.
 

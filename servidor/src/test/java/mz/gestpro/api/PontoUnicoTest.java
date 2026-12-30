@@ -139,6 +139,19 @@ class PontoUnicoTest {
     }
 
     @Test
+    void comALicencaExpiradaAtrasarORelogioNaoRepoeAEscritaEODesbloqueioSim() {
+        relogio.agora = FIM.plus(Duration.ofDays(16));
+        admin = entrar("admin");
+        assertThat(pedir("POST", "/teste/RH", admin, null).codigo()).isEqualTo(INSTALACAO_EM_LEITURA);
+        relogio.agora = INICIO;
+        assertThat(pedir("POST", "/teste/RH", admin, null).codigo()).isEqualTo(INSTALACAO_EM_LEITURA);
+        assertThat(pedir("GET", "/teste/RH", admin, null).estado()).isEqualTo(200);
+        assertThat(pedir("GET", "/licenca", admin, null).corpo().get("situacao").asString()).isEqualTo("LEITURA");
+        assertThat(pedir("PUT", "/licenca/desbloqueio", admin, Map.of("ficheiro", emissor.desbloqueio(instalacao, INICIO))).estado()).isEqualTo(204);
+        assertThat(pedir("POST", "/teste/RH", admin, null).estado()).isEqualTo(200);
+    }
+
+    @Test
     void aOrdemESessaoModuloPermissao() {
         licenciar(EnumSet.of(Modulo.FATURACAO), null);
         assertThat(pedir("POST", "/teste/VENDAS_POS", null, null).codigo()).isEqualTo(SESSAO_INVALIDA);

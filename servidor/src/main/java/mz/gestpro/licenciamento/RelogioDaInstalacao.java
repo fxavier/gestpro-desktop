@@ -58,7 +58,11 @@ public class RelogioDaInstalacao {
             .onConflict(RELOGIO.UNICA).doUpdate().set(RELOGIO.ULTIMO_INSTANTE, excluded(RELOGIO.ULTIMO_INSTANTE)).execute();
     }
 
-    void ver(Instant agora) {
+    /**
+     * Regista a hora do servidor e devolve o instante que conta para a validade da Licença: nunca antes do último
+     * visto, para que atrasar o relógio não ressuscite uma licença expirada.
+     */
+    Instant ver(Instant agora) {
         var ultimo = ultimo();
         if (ultimo.isEmpty()) contar(agora);
         else if (agora.isAfter(ultimo.get().plus(ENTRE_GRAVACOES)))
@@ -66,6 +70,7 @@ public class RelogioDaInstalacao {
             bd.update(RELOGIO).set(RELOGIO.ULTIMO_INSTANTE, agora)
                 .where(RELOGIO.UNICA.in(select(RELOGIO.UNICA).from(RELOGIO).where(RELOGIO.ULTIMO_INSTANTE.lt(agora)).forUpdate().skipLocked()))
                 .execute();
+        return ultimo.filter(agora::isBefore).orElse(agora);
     }
 
     /** Conta já, sem esperar pelo minuto, e nunca faz recuar. */

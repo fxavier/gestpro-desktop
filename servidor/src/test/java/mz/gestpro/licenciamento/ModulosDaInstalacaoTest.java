@@ -19,8 +19,7 @@ class ModulosDaInstalacaoTest extends CenarioDeLicenciamento {
     /** Religa tudo pelo próprio serviço, pela ordem das dependências. */
     @AfterEach
     void religar() {
-        instalacao.actual = instalacaoQualquer();
-        agora.instante = INICIO;
+        instalacaoNova(); // repõe também o último instante visto, com um desbloqueio
         licenca.importar(emitirCom(1, TODOS));
         TODOS.forEach(modulos::ligar);
         assertThat(estados().values()).containsOnly(ACTIVO);
