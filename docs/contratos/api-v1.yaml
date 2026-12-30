@@ -1265,7 +1265,6 @@ paths:
       operationId: listarContasBancarias
       x-classe: CONSULTA
       x-permissao: financas:banca:contas:leitura
-      x-por-construir: nucleo
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContasBancarias' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1275,7 +1274,6 @@ paths:
         A conta do plano tem de ser de depósitos (12) e aceitar lançamentos: CONTA_BANCARIA_INVALIDA.
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
@@ -1286,7 +1284,6 @@ paths:
       operationId: alterarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
@@ -1297,7 +1294,6 @@ paths:
       operationId: activarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1305,7 +1301,6 @@ paths:
       operationId: desactivarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }

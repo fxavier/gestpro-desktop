@@ -4,7 +4,7 @@ import java.util.UUID;
 import mz.gestpro.nucleo.ContasBancarias.Tipo;
 import org.springframework.boot.test.context.TestComponent;
 
-/** Cria contas pelo serviço, para os testes dos outros módulos: os endpoints delas ainda não existem. */
+/** Cria contas pelo serviço, para os testes dos outros módulos que não passam pela API. */
 @TestComponent
 public class ContasBancariasDeTeste {
     private final ContasBancariasNaBase contas;

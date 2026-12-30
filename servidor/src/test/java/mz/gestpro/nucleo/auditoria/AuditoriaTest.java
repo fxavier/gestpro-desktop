@@ -79,6 +79,8 @@ class AuditoriaTest extends CenarioDaApi {
     @Test
     void cadaMudancaDeCadastroFicaRegistadaComOQueMudou() {
         percorrer("cliente", "/clientes", pessoa(), "diasPagamento", 60, "{\"dias_pagamento\":30}", "{\"dias_pagamento\":60}", "activo");
+        percorrer("cliente", "/clientes", pessoa(), "limiteCredito", "5000", "{\"limite_credito\":\"0.00\"}", "{\"limite_credito\":\"5000.00\"}", "activo");
+        percorrer("conta_bancaria", "/contas-bancarias", Map.of("nome", "BCI " + unico(), "tipo", "BANCO", "conta", "121"), "conta", "122", "{\"conta\":\"121\"}", "{\"conta\":\"122\"}", "activa");
         percorrer("fornecedor", "/fornecedores", com(pessoa(), "codigo", "F" + unico()), "email", "a@b.co.mz", "{\"email\":null}", "{\"email\":\"a@b.co.mz\"}", "activo");
         percorrer("produto", "/produtos", produto(), "precoVenda", "500.5", "{\"preco_venda\":\"450.00\"}", "{\"preco_venda\":\"500.50\"}", "activo");
         percorrer("categoria_produto", "/categorias", Map.of("nome", "Bebidas " + unico()), "descricao", "Frias", "{\"descricao\":null}", "{\"descricao\":\"Frias\"}", "activa");
@@ -125,7 +127,7 @@ class AuditoriaTest extends CenarioDaApi {
         fazer("PUT", "/licenca", Map.of("ficheiro", licenca), 200);
         var campos = bd.fetch("SELECT DISTINCT jsonb_object_keys(coalesce(antes, '{}') || coalesce(depois, '{}')) FROM registo_auditoria").getValues(0, String.class);
         assertThat(campos).isSubsetOf("codigo", "nome", "tipo", "nuit", "email", "telefone", "endereco", "cidade", "dias_pagamento", "limite_credito", "activo", "activa",
-            "sku", "unidade_medida", "preco_venda", "taxa_iva", "categoria", "codigo_barras", "stock_minimo", "controla_stock", "descricao", "conta_vendas");
+            "sku", "unidade_medida", "preco_venda", "taxa_iva", "categoria", "codigo_barras", "stock_minimo", "controla_stock", "descricao", "conta_vendas", "conta");
         assertThat(bd.fetchValue("SELECT string_agg(r::text, ' ') FROM registo_auditoria r").toString()).doesNotContain(PALAVRA_PASSE, admin, licenca, "argon2");
     }
 

@@ -28,7 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ImportacaoDeCadastros {
     private static final String DIAS = "dias de pagamento";
     private static final String LIMITE = "limite de credito";
-    private static final Map<String, String> COLUNA_DO_CAMPO = Map.of("diasPagamento", DIAS);
+    private static final Map<String, String> COLUNA_DO_CAMPO = Map.of("diasPagamento", DIAS, "limiteCredito", LIMITE);
     private static final BigDecimal DIAS_POR_OMISSAO = BigDecimal.valueOf(30);
     private static final List<Coluna> DE_CLIENTES = List.of(new Coluna("nome", true), new Coluna("tipo", true), new Coluna("nuit", true), new Coluna("email", false),
         new Coluna("telefone", false), new Coluna("endereco", false), new Coluna("cidade", false), new Coluna(DIAS, false), new Coluna(LIMITE, false));
@@ -69,8 +69,7 @@ class ImportacaoDeCadastros {
 
     private static DadosDoCliente cliente(Linha l) {
         var d = new DadosDoCliente(l.texto("nome"), l.escolha("tipo", Map.of("singular", "FISICA", "empresa", "JURIDICA", "revendedor", "REVENDEDOR")), l.texto("nuit"),
-            l.texto("email"), l.texto("telefone"), l.texto("endereco"), l.texto("cidade"), dias(l));
-        if (l.texto(LIMITE) != null) l.recusar(LIMITE, "O limite de crédito ainda não se importa. Deixe a coluna vazia.");
+            l.texto("email"), l.texto("telefone"), l.texto("endereco"), l.texto("cidade"), dias(l), l.decimal(LIMITE));
         l.validar(d, COLUNA_DO_CAMPO);
         return d;
     }

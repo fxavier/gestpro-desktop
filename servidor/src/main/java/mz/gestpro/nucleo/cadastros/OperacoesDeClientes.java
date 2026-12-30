@@ -39,7 +39,8 @@ class OperacoesDeClientes {
         @Pattern(regexp = Campos.ATE_200, message = "No máximo 200 caracteres, sem o carácter nulo.") String endereco,
         @Pattern(regexp = Campos.ATE_100, message = "No máximo 100 caracteres, sem o carácter nulo.") String cidade,
         @NotNull(message = Campos.FALTA) @DecimalMin(value = "0", message = Campos.DIAS) @DecimalMax(value = "365", message = Campos.DIAS)
-        @Digits(integer = 3, fraction = 0, message = Campos.DIAS) BigDecimal diasPagamento) {
+        @Digits(integer = 3, fraction = 0, message = Campos.DIAS) BigDecimal diasPagamento,
+        @Pattern(regexp = "[0-9]{1,12}(\\.[0-9]{1,2})?", message = "Indique um valor com até 2 casas decimais.") String limiteCredito) {
 
         DadosDoCliente {
             nome = Campos.aparar(nome);

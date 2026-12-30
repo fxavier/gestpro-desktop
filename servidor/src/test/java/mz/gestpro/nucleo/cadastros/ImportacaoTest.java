@@ -172,12 +172,15 @@ class ImportacaoTest extends CenarioDaApi {
         assertThat(erros(importar("fornecedores", "codigo;nome;tipo;nuit\nF1;Moagem;revendedor;" + unico(), true))).containsExactly("2 tipo: Escolha uma destas: empresa, singular.");
     }
 
-    /** Ainda não há onde o guardar: antes recusar do que perdê-lo sem dizer nada. */
     @Test
-    void oLimiteDeCreditoAindaNaoSeImporta() {
-        var csv = "nome;tipo;nuit;limite de crédito\nAna Sitoe;singular;" + unico() + ";";
-        assertThat(erros(importar("clientes", csv + "5000", false))).containsExactly("2 limite de credito: O limite de crédito ainda não se importa. Deixe a coluna vazia.");
-        aceite(importar("clientes", csv, false), 1, 1);
+    void oLimiteDeCreditoImportaSeEVazioNaoHa() {
+        String com = unico(), sem = unico();
+        var cabecalho = "nome;tipo;nuit;limite de crédito\n";
+        assertThat(erros(importar("clientes", cabecalho + "Ana Sitoe;singular;" + com + ";-1\nRui Melo;singular;" + sem + ";10,5055", false)))
+            .containsExactly("2 limite de credito: Indique um valor com até 2 casas decimais.", "3 limite de credito: Indique um valor com até 2 casas decimais.");
+        aceite(importar("clientes", cabecalho + "Ana Sitoe;singular;" + com + ";5.000,5\nRui Melo;singular;" + sem + ";", false), 2, 2);
+        assertThat(pedir("GET", "/clientes?pesquisa=" + com, admin, null).corpo().get("itens").get(0).get("limiteCredito").asString()).isEqualTo("5000.50");
+        assertThat(pedir("GET", "/clientes?pesquisa=" + sem, admin, null).corpo().get("itens").get(0).has("limiteCredito")).isFalse();
     }
 
     /** Alguém cria à mão, sem ainda confirmar, um NUIT que o ficheiro também traz: a base recusa a meio e desfaz-se tudo. */
@@ -188,7 +191,7 @@ class ImportacaoTest extends CenarioDaApi {
         R importado;
         try (var fio = Executors.newSingleThreadExecutor()) {
             importado = new TransactionTemplate(gestor).execute(t -> {
-                clientes.criar(new OperacoesDeClientes.DadosDoCliente("À mão", "FISICA", disputado, null, null, null, null, BigDecimal.ZERO), UUID.randomUUID());
+                clientes.criar(new OperacoesDeClientes.DadosDoCliente("À mão", "FISICA", disputado, null, null, null, null, BigDecimal.ZERO, null), UUID.randomUUID());
                 var r = fio.submit(() -> importar("clientes", csv, false));
                 await().pollInSameThread().until(() -> r.isDone() || bd.fetchValue("SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))").equals(1L));
                 return r;

@@ -4,6 +4,7 @@ import static mz.gestprobd.Sequences.CLIENTE_CODIGO;
 import static mz.gestprobd.Tables.CLIENTE;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.List;
 import java.util.Objects;
@@ -26,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 class ClientesNaBase implements Clientes {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Cliente(UUID id, String codigo, boolean activo, String nome, String tipo, String nuit, String email, String telefone,
-        String endereco, String cidade, int diasPagamento) {}
+        String endereco, String cidade, int diasPagamento, String limiteCredito) {}
 
     record Pagina(List<Cliente> itens, int total) {}
 
@@ -115,7 +116,9 @@ class ClientesNaBase implements Clientes {
         return bd.selectFrom(CLIENTE).where(CLIENTE.ID.eq(id)).fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
+    /** Para o mudar. O Consumidor Final é nosso: as vendas do POS contam com ele como a migração o criou. */
     private ClienteRecord trancar(UUID id) {
+        if (id.equals(CONSUMIDOR_FINAL)) throw new Recusa(CodigoErro.CLIENTE_TECNICO);
         return bd.selectFrom(CLIENTE).where(CLIENTE.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
@@ -128,10 +131,11 @@ class ClientesNaBase implements Clientes {
         c.setEndereco(d.endereco());
         c.setCidade(d.cidade());
         c.setDiasPagamento(d.diasPagamento().intValueExact());
+        c.setLimiteCredito(d.limiteCredito() == null ? BigDecimal.ZERO : new BigDecimal(d.limiteCredito()));
     }
 
     private static Cliente cliente(ClienteRecord c) {
         return new Cliente(c.getId(), c.getCodigo(), c.getActivo(), c.getNome(), c.getTipo(), c.getNuit(), c.getEmail(), c.getTelefone(),
-            c.getEndereco(), c.getCidade(), c.getDiasPagamento());
+            c.getEndereco(), c.getCidade(), c.getDiasPagamento(), c.getLimiteCredito().signum() == 0 ? null : c.getLimiteCredito().toPlainString());
     }
 }

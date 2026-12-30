@@ -110,6 +110,31 @@ class ClientesTest extends CenarioDaApi {
     }
 
     @Test
+    void oLimiteDeCreditoGuardaSeEAusenteNaoHa() {
+        var criado = criar(com(cliente(), "limiteCredito", "5000.5"));
+        var id = UUID.fromString(criado.texto("id"));
+        assertThat(criado.texto("limiteCredito")).isEqualTo("5000.50");
+        assertThat(clientes.obter(id).limiteCredito()).isEqualByComparingTo("5000.50");
+        for (var limite : List.of("-1", "1.234", "1234567890123", "1,5", "", "abc")) recusaOCampo("PUT", "/clientes/" + id, com(cliente(), "limiteCredito", limite), "limiteCredito");
+        assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", 5000)).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", "999999999999.99")).texto("limiteCredito")).isEqualTo("999999999999.99");
+        assertThat(pedir("PUT", "/clientes/" + id, admin, cliente()).corpo().has("limiteCredito")).isFalse();
+        assertThat(clientes.obter(id).limiteCredito()).isZero();
+        assertThat(criar(com(cliente(), "limiteCredito", "0")).corpo().has("limiteCredito")).isFalse();
+    }
+
+    @Test
+    void oConsumidorFinalNaoSeAlteraNemDesactiva() {
+        var caminho = "/clientes/" + Clientes.CONSUMIDOR_FINAL;
+        var antes = pedir("GET", caminho, admin, null);
+        assertThat(antes.estado()).isEqualTo(200);
+        assertThat(List.of(pedir("PUT", caminho, admin, cliente()), pedir("DELETE", caminho + "/activacao", admin, null), pedir("PUT", caminho + "/activacao", admin, null)))
+            .extracting(R::codigo).containsOnly(CLIENTE_TECNICO);
+        assertThat(pedir("GET", caminho, admin, null).corpo()).isEqualTo(antes.corpo());
+        assertThat(antes.corpo().get("activo").asBoolean()).isTrue();
+    }
+
+    @Test
     void oNuitNaoSeRepete() {
         var primeiro = criar(cliente());
         var segundo = criar(cliente());
