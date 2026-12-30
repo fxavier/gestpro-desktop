@@ -98,7 +98,18 @@ public enum CodigoErro {
     PAGAMENTOS_NAO_BATEM_TOTAL(422, "Os pagamentos não somam o total."),
     CLIENTE_OBRIGATORIO(422, "Uma venda a crédito precisa de cliente."),
     PRODUTO_INACTIVO(409, "O produto está desactivado."),
-    VENDA_JA_ANULADA(409, "Esta venda já foi anulada.");
+    VENDA_JA_ANULADA(409, "Esta venda já foi anulada."),
+    POSTO_NAO_EMPARELHADO(401, "Este computador não está emparelhado com o servidor."),
+    CODIGO_EMPARELHAMENTO_INVALIDO(403, "O código de emparelhamento está errado, já foi usado ou passou do prazo."),
+    LIMITE_DE_POSTOS(409, "A Licença não permite mais Postos activos."),
+    POSTO_EM_USO(409, "Não pode desactivar o Posto onde está a trabalhar."),
+    NOME_DE_POSTO_EM_USO(409, "Já existe um Posto com esse nome."),
+    TERMINAL_DE_OUTRO_POSTO(409, "Este Terminal POS funciona noutro Posto."),
+    EXIGE_PALAVRA_PASSE(403, "Para isto, entre com a palavra-passe."),
+    PIN_ERRADO(401, "O PIN está errado."),
+    PIN_BLOQUEADO(403, "O PIN está bloqueado. Entre com a palavra-passe para o desbloquear."),
+    PIN_FRACO(422, "Escolha um PIN sem algarismos todos iguais nem em sequência."),
+    APROVACAO_NECESSARIA(403, "É preciso a aprovação de um supervisor.");
 
     private final int estadoHttp;
     private final String mensagem;

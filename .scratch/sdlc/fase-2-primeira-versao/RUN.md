@@ -24,9 +24,12 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 
 ## Registo
 - 2026-12-30: o utilizador aceitou as recomendações para caixa e POS («aceito as tuas recomendações para o caixa e POS. E depois implementa a fase 2»): Q-1 a Q-11 de `regras/caixa-e-pos.md`. Q-1: o caixa é do terminal, com um responsável que o abre e fecha, e cada operador vende nele com a sua sessão POS.
-- As dúvidas do inventário (`regras/inventario.md`, secção 10) ainda não têm resposta do utilizador.
-- Pressupostos até resposta do utilizador, tirados das recomendações: inventário 1 a 10 (sem custo das vendas; custo do stock inicial guardado; 4 casas; `controla_stock`; só armazéns; contagem corrigida; justificar exige contagem e aprovação; sem encomendas; armazém por Terminal POS; OPERADOR cria produtos) e faturação Q-1 a Q-11.
+- 2026-12-30: «aceito as tuas recomendações, incluindo o acerto do ADR 0002». Ficam decididos:
+  - Desktop Q-1: o talão de 80 mm é a própria Factura-Recibo; substitui a P-29 de `regras/caixa-e-pos.md` («não serve de factura»). Q-2: o PIN chega para abrir, movimentar e fechar o caixa, num Posto emparelhado. Q-3: sem prova, as séries encerram-se e nascem outras com nome novo. Q-4: o produto guarda a categoria de IVA, antes da importação. Q-5: cópias só para discos ou pens locais.
+  - Primeira versão sem custo das vendas. O cliente-piloto e o contabilista têm de o saber.
+- Decididos também, pelas recomendações: inventário 1 a 10 (sem custo das vendas; custo do stock inicial guardado; 4 casas; `controla_stock`; só armazéns; contagem corrigida; justificar exige contagem e aprovação; sem encomendas; armazém por Terminal POS; OPERADOR cria produtos) e faturação Q-1 a Q-11.
 - N1a, prova local: servidor 349 testes (348 na corrida completa, com uma expectativa errada corrigida e reconfirmada à parte), cliente 186, sem falhas. O `x-por-construir` do OpenAPI marca o que cada pista ainda deve; não pode restar nenhum no fecho.
 - N1b, prova local: servidor 349 testes, 0 falhas, 1 saltado; cliente 186, com a contagem de mensagens de erro (48 para 96) corrigida e o ficheiro repetido (26 passam). O gatilho `exigir_linhas_da_nota` ainda não tem teste: é da pista F.
 - Séries: o `ultimo_hash` proposto em `regras/desktop.md` fica para a pista do registo externo. A emissão tem de recusar quando falta o último documento (`IntegridadeTest`), por isso a pista F mantém a leitura do documento anterior num só sítio.
 - P (a053a52): 72 passos de stock e 72 de POS, corridos no gespro. Todos os defeitos suspeitos se confirmaram.
+- 2026-12-30: o utilizador disse que `docs/prompts/05-licenciador.md` está a ser feito por outros agentes. Fora do âmbito desta fase. O contrato partilhado é `docs/contratos/licenca-v1.md` e os seus vectores: aqui não se alteram. O pacote de taxas, que o Licenciador também assinará, precisa de contrato comum antes da pista D6.
