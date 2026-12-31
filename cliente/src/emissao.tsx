@@ -112,7 +112,7 @@ const NAO_DIZEM: CodigoErro[] = [
  * Se, depois desta falha, a factura pode ter ficado emitida. Na primeira tentativa, só sem uma resposta que se
  * perceba ou com um erro do servidor; numa repetição, a dúvida só se desfaz quando o servidor responde sobre o id.
  */
-function ficaEmDuvida(erro: unknown, repeticao: boolean) {
+export function ficaEmDuvida(erro: unknown, repeticao: boolean) {
   if (erro instanceof Recusa) {
     return erro.estado >= 500 || (repeticao && (!erro.codigo || NAO_DIZEM.includes(erro.codigo)));
   }

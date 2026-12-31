@@ -28,7 +28,7 @@ class LimiteDoCorpo extends OncePerRequestFilter {
     /** Os 7 000 000 de caracteres em base64 do contrato, que levam 5 MB, mais o resto do pedido. */
     static final int MAXIMO_DE_UMA_IMPORTACAO = 7_000_000 + MAXIMO;
     private static final Set<String> DOCUMENTOS = Set.of("/api/v1/faturas", "/api/v1/notas-credito", "/api/v1/notas-debito");
-    private static final Set<String> IMPORTACOES = Set.of("/api/v1/clientes/importacao", "/api/v1/fornecedores/importacao", "/api/v1/stock/importacao");
+    private static final Set<String> IMPORTACOES = Set.of("/api/v1/produtos/importacao", "/api/v1/clientes/importacao", "/api/v1/fornecedores/importacao", "/api/v1/stock/importacao");
     private final HandlerExceptionResolver erros;
 
     LimiteDoCorpo(@Qualifier("handlerExceptionResolver") HandlerExceptionResolver erros) {

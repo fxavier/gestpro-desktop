@@ -143,7 +143,8 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         disco.falha = () -> true;
         var r = decidir("ENCERRAR");
         assertThat(r.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
-        assertThat(r.corpo().get("detalhes").toString()).as("o ficheiro que há ainda vale: acerta-se na emissão seguinte").isEqualTo("{\"decidido\":\"sim\",\"falha\":\"gravacao\"}");
+        assertThat(r.corpo().get("detalhes").properties().stream().map(d -> d.getKey() + "=" + d.getValue().asString()))
+            .as("o ficheiro que há ainda vale: acerta-se na emissão seguinte").containsExactlyInAnyOrder("decidido=sim", "falha=gravacao");
         disco.falha = () -> false;
         assertThat(numero(fatura())).startsWith("FAT-");
 

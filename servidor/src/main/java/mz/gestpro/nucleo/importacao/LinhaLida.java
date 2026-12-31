@@ -17,7 +17,8 @@ final class LinhaLida implements Linha {
     private static final Pattern COM_MILHARES = Pattern.compile("(-?[0-9]{1,3}(?:([., \u00a0\u202f])[0-9]{3})(?:\\2[0-9]{3})*)(?:(?!\\2)[.,]([0-9]+))?");
     private static final Map<String, Boolean> SIM_OU_NAO = Map.of("sim", true, "s", true, "1", true, "nao", false, "n", false, "0", false);
 
-    private static final int MAXIMO_DE_UM_NUMERO = 50;
+    /** De um número ou de uma escolha: convertidos em milhares de linhas, textos enormes esgotavam a memória e o tempo. */
+    private static final int MAXIMO = 50;
 
     private final int numero;
     private final Validator validador;
@@ -55,8 +56,7 @@ final class LinhaLida implements Linha {
     public String decimal(String coluna) {
         var texto = texto(coluna);
         if (texto == null || celulas.get(coluna).especie() == Celula.Especie.NUMERO) return texto;
-        // Nenhum número precisa de tantos: convertido em milhares de linhas, um texto enorme esgotava a memória.
-        if (texto.length() > MAXIMO_DE_UM_NUMERO) {
+        if (texto.length() > MAXIMO) {
             recusar(coluna, "Não é um número.");
             return null;
         }
@@ -84,7 +84,7 @@ final class LinhaLida implements Linha {
     private <T> T traduzir(String coluna, Map<String, T> opcoes, String mensagem) {
         var texto = texto(coluna);
         if (texto == null) return null;
-        var valor = opcoes.get(Grelha.chave(texto));
+        var valor = texto.length() > MAXIMO ? null : opcoes.get(Grelha.chave(texto));
         if (valor == null) recusar(coluna, mensagem);
         return valor;
     }
