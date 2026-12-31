@@ -90,6 +90,7 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
         <NovoRecebimento
           caminho={`/faturas/${fatura.id}/recebimentos`}
           valor={fatura.emAberto}
+          fatura={fatura.id}
           fechar={() => setAReceber(false)}
           feito={() => {
             setAReceber(false);

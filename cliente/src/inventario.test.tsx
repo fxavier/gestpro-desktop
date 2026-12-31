@@ -155,7 +155,7 @@ it('repetir uma entrada depois de uma falha de rede manda o mesmo id; a seguinte
   await utilizador.click(await screen.findByRole('button', { name: 'Nova entrada' }));
   await escolherProduto(utilizador);
   await preencher(utilizador, { Quantidade: '12,5' });
-  simulador.rotas['POST /stock/entradas'] = () => Promise.reject({ codigo: 'PEDIDO_RECUSADO' });
+  simulador.rotas['POST /stock/entradas'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
   await utilizador.click(screen.getByRole('button', { name: 'Registar entrada' }));
   await screen.findByRole('alert');
   simulador.rotas['POST /stock/entradas'] = () => resposta(201, SALDO);
@@ -269,7 +269,7 @@ it('uma contagem do princípio ao fim: contar, justificar, reconciliar e conclui
   await preencher(utilizador, { 'Quantidade contada': '8' });
   const rota = `/contagens/n1/itens/${CIMENTO.id}`;
   const contar = simulador.rotas['PUT /contagens/{id}/itens/{produto}'];
-  simulador.rotas['PUT /contagens/{id}/itens/{produto}'] = () => Promise.reject({ codigo: 'PEDIDO_RECUSADO' });
+  simulador.rotas['PUT /contagens/{id}/itens/{produto}'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
   await utilizador.click(screen.getByRole('button', { name: 'Registar contagem' }));
   await screen.findByRole('alert');
   simulador.rotas['PUT /contagens/{id}/itens/{produto}'] = contar;

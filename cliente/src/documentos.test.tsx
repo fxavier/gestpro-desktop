@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
+import { comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
 import { modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const VER = ['faturacao:ver', 'faturacao:leitura', 'clientes:ver'];
@@ -111,7 +111,7 @@ function servidor(permissoes = TUDO) {
         { id: 'b2', activa: true, nome: 'M-Pesa', tipo: 'CARTEIRA_MOVEL', conta: '122' },
       ],
     });
-  simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0']);
+  simulador.rotas['GET /taxas'] = () => resposta(200, TAXAS);
   simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE], total: 1 });
   simulador.rotas['GET /notas-credito'] = () => resposta(200, { itens: [NC], total: 1 });
   simulador.rotas['POST /notas-credito'] = () => resposta(201, NC);
@@ -169,7 +169,7 @@ async function abrirFactura(simulador: Simulador) {
 const enviados = (simulador: Simulador, caminho: string) =>
   simulador.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === caminho).map((p) => p.corpo as Record<string, unknown>);
 
-const cair = () => Promise.reject({ codigo: 'PEDIDO_RECUSADO' });
+const cair = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
 const clicar = async (utilizador: UserEvent, nome: string) => utilizador.click(await screen.findByRole('button', { name: nome }));
 const escolher = async (utilizador: UserEvent, rotulo: string, valor: string) =>
   utilizador.selectOptions(await screen.findByLabelText(rotulo), valor);
@@ -201,6 +201,7 @@ it('recebe em dinheiro na sessão de caixa aberta; repetir manda o mesmo pedido'
 it('recebe por carteira móvel: só as carteiras, e a recusa fica no campo', async () => {
   const simulador = servidor();
   simulador.rotas['POST /faturas/{id}/recebimentos'] = () => recusa('PAGAMENTO_EXCEDE_SALDO', 409);
+  simulador.rotas['GET /notas-credito'] = () => resposta(200, { itens: [], total: 0 });
   const utilizador = await abrirFactura(simulador);
   await clicar(utilizador, 'Receber');
   await escolher(utilizador, 'Meio de pagamento', 'MPESA');
@@ -318,13 +319,12 @@ it('emite uma nota de débito e recebe-a pelo total', async () => {
   expect(enviados(simulador, '/notas-debito/d1/recebimentos')[0]).toMatchObject({ valor: '116.00', meio: 'CHEQUE', contaBancaria: 'b1' });
 });
 
-it('sem permissão não há acções; em Leitura mostram-se indisponíveis', async () => {
-  const utilizador = await abrirFactura(servidor(VER));
+it('sem permissão não há acções', async () => {
+  await abrirFactura(servidor(VER));
   await screen.findByRole('table', { name: 'Recebimentos' });
   for (const nome of ['Receber', 'Emitir nota de crédito', 'Emitir nota de débito']) {
     expect(screen.queryByRole('button', { name: nome })).not.toBeInTheDocument();
   }
-  expect(utilizador).toBeDefined();
 });
 
 it('em Leitura não se recebe nem se emite, e o ecrã diz porquê', async () => {

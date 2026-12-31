@@ -1,14 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { BotaoDeGravar, Campo, Confirmar, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
+import { BotaoDeGravar, Campo, Confirmar, Dados, Erro, Escolha, Espera, Formulario, mudarEFocar, Titulo, useAccao } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { emQuantidade } from './dinheiro';
 import { EscolhaDeArmazem, EscolhaDeProduto, useArmazens } from './Escolhas';
 import { opcionais, recusaDoCampo } from './formularios';
 import { diaEHora } from './maputo';
-import { decimalDe, useOperacao } from './operacao';
+import { decimalDe, JaRegistada, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
 import { SubTitulo } from './Registos';
 import type { Esquemas } from './servidor';
@@ -92,7 +92,7 @@ export function Contagens() {
               await navegar({ to: '/contagens/$id', params: { id: contagem.id } });
             }}
           >
-            <EscolhaDeArmazem rotulo="Armazém" name="armazem" />
+            <EscolhaDeArmazem rotulo="Armazém" name="armazem" desactivados />
             {pode('produtos:ver') && (
               <Escolha rotulo="Categoria" name="categoria">
                 <option value="">Todas</option>
@@ -240,7 +240,7 @@ export function Contagem() {
           </BotaoDeGravar>
         )}
         {emContagem && oferece('inventario:contagens:reconciliar') && (
-          <BotaoDeGravar razao={razao} disabled={aDecorrer} onClick={() => setActo({ tipo: 'reconciliar' })}>
+          <BotaoDeGravar razao={razao} disabled={aDecorrer} data-foco="reconciliar" onClick={() => setActo({ tipo: 'reconciliar' })}>
             Reconciliar
           </BotaoDeGravar>
         )}
@@ -291,7 +291,7 @@ export function Contagem() {
           botao="Confirmar e reconciliar"
           aDecorrer={aDecorrer}
           confirmar={() => passar('reconciliacao')}
-          voltar={fechar}
+          voltar={() => mudarEFocar(fechar, '[data-foco="reconciliar"]')}
         >
           <p>As diferenças passam para o stock e não se pode voltar atrás.</p>
         </Confirmar>
@@ -324,7 +324,7 @@ function Contar({
   fechar: () => void;
 }) {
   const pedir = usePedir();
-  const operacao = useOperacao();
+  const operacao = useOperacao(`contagem ${contagem} ${produto}`);
   const razao = useIndisponivel('gravar', 'INVENTARIO');
   return (
     <Formulario
@@ -338,6 +338,7 @@ function Contar({
       }}
     >
       <Campo rotulo="Quantidade contada" name="quantidade" inputMode="decimal" />
+      <JaRegistada operacao={operacao} />
     </Formulario>
   );
 }

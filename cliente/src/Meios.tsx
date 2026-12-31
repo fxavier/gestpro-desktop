@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { Campo, Escolha, Espera, Formulario } from './comum';
 import { useIndisponivel } from './consultas';
 import { usePedir, useSessao } from './contexto';
+import { emDinheiro } from './dinheiro';
 import { opcionais, recusaDoCampo } from './formularios';
-import { dia, doCampo, paraCampo } from './maputo';
+import { dia, paraCampo } from './maputo';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
-import type { Esquemas } from './servidor';
+import { Recusa, type Esquemas } from './servidor';
 
 type Meio = Esquemas['Recebimento']['meio'];
 
@@ -115,20 +116,23 @@ export function NovoRecebimento({
   caminho,
   valor,
   fixo,
+  fatura,
   feito,
   fechar,
 }: {
   caminho: string;
   valor: string;
   fixo?: boolean;
+  /** Quando se recebe uma factura, para explicar um valor recusado. */
+  fatura?: string;
   feito: () => void;
   fechar: () => void;
 }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const operacao = useOperacao();
+  const operacao = useOperacao(caminho);
   const razao = useIndisponivel('gravar', 'FATURACAO');
-  const [aoAbrir] = useState(() => paraCampo(new Date().toISOString()));
+  const [aoAbrir] = useState(() => paraCampo(operacao.guardado || new Date().toISOString()));
   return (
     <>
       <Formulario
@@ -136,8 +140,8 @@ export function NovoRecebimento({
         indisponivel={razao}
         desistir={{ botao: 'Fechar', aoDesistir: fechar }}
         enviar={async (dados) => {
-          // Sem mexer, é o instante exacto: cortado ao minuto podia ficar antes da emissão.
-          const quando = dados('recebidoEm') === aoAbrir ? operacao.agora() : doCampo(dados('recebidoEm'));
+          // No mesmo minuto vai o instante exacto: cortado podia ficar antes da emissão.
+          const quando = operacao.instante(dados('recebidoEm'));
           if (!quando) throw recusaDoCampo('recebidoEm', 'Indique a data e a hora.');
           const pedido = {
             id: operacao.id(),
@@ -146,7 +150,19 @@ export function NovoRecebimento({
             ...meioDoPedido(dados),
             ...opcionais(dados, 'observacoes'),
           };
-          await operacao.fazer(() => pedir('POST', caminho, pedido));
+          try {
+            await operacao.fazer(() => pedir('POST', caminho, pedido));
+          } catch (erro) {
+            if (!fatura || !(erro instanceof Recusa) || erro.codigo !== 'PAGAMENTO_EXCEDE_SALDO') throw erro;
+            const notas = await pedir<Esquemas['PaginaNotasDeCredito']>('GET', `/notas-credito?fatura=${fatura}`);
+            const porLiquidar = notas.itens.filter((n) => n.estado === 'EMITIDA');
+            if (!porLiquidar.length) throw erro;
+            const quais = porLiquidar.map((n) => `${n.numero}, ${emDinheiro(n.total)} MT`).join('; ');
+            throw recusaDoCampo(
+              'valor',
+              `O valor é maior do que o que se pode receber: há notas de crédito por liquidar (${quais}). Liquide-as ou cancele-as, ou indique um valor menor.`,
+            );
+          }
           await consultas.invalidateQueries();
           feito();
         }}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, Titulo, useAccao } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
 import { useAbrirPdf, usePedir } from './contexto';
-import { emDinheiro, emQuantidade } from './dinheiro';
+import { emDinheiro, emQuantidade, estimar, somar, type Valores } from './dinheiro';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { LinhasDoDocumento } from './Facturas';
 import { recusaDoCampo } from './formularios';
@@ -81,13 +81,27 @@ function naLinhaDaFactura(erro: unknown, pedido: Esquemas['NovaNotaDeCredito']) 
   return new Recusa(erro.estado, erro.codigo, Object.fromEntries(campos) as Record<string, string>, erro.detalhes);
 }
 
+/** Com o desconto na proporção do que se credita; o servidor acerta os cêntimos na última nota da linha. */
+function totalEstimado(fatura: Esquemas['Fatura'], linhas: Esquemas['NovaNotaDeCredito']['linhas']) {
+  const valores = linhas.flatMap(({ ordem, quantidade }): Valores[] => {
+    const linha = fatura.linhas[ordem];
+    if (!linha) return [];
+    const parte = (Number(quantidade) || 0) / Number(linha.quantidade);
+    // Só o desconto passa por number, e só nesta estimativa de ecrã.
+    const desconto = (Number(linha.desconto) * parte).toFixed(2);
+    const { valores } = estimar({ ...linha, quantidade, desconto });
+    return valores ? [valores] : [];
+  });
+  return valores.length === linhas.length ? `, total estimado de ${emDinheiro(somar(valores).total)} MT` : '';
+}
+
 export function NovaNotaDeCredito({ fatura, fechar }: { fatura: Esquemas['Fatura']; fechar: () => void }) {
   const pedir = usePedir();
   const navegar = useNavigate();
   const consultas = useQueryClient();
-  const operacao = useOperacao();
+  const operacao = useOperacao(`nota de crédito ${fatura.id}`);
   const razao = useIndisponivel('emitir');
-  const [aoAbrir] = useState(() => paraCampo(new Date().toISOString()));
+  const [aoAbrir] = useState(() => paraCampo(operacao.guardado || new Date().toISOString()));
   return (
     <section aria-label="Nova nota de crédito">
       <h2>Nova nota de crédito</h2>
@@ -112,9 +126,10 @@ export function NovaNotaDeCredito({ fatura, fechar }: { fatura: Esquemas['Fatura
         resumo={(pedido) => (
           <>
             <p>
-              Sobre a factura {fatura.numero}, com data de {diaEHora(pedido.dataEmissao)}. Depois de emitida, não se
-              pode alterar.
+              Sobre a factura {fatura.numero}, com data de {diaEHora(pedido.dataEmissao)}
+              {totalEstimado(fatura, pedido.linhas)}. Depois de emitida, não se pode alterar.
             </p>
+            <p>A nota de crédito não repõe stock. Numa venda do POS, repõe-se devolvendo no POS.</p>
             <ul>
               {pedido.linhas.map((l) => (
                 <li key={l.ordem}>
@@ -244,6 +259,7 @@ export function NotaDeCredito() {
           }}
         >
           <p>Abate primeiro o que está em aberto na factura. Só o que sobrar se devolve, e é preciso dizer como.</p>
+          <ADevolver fatura={n.fatura} total={n.total} />
           <CamposDoMeio semMeio="Sem devolução (só abate na factura)" />
         </Formulario>
       )}
@@ -262,5 +278,21 @@ export function NotaDeCredito() {
         </Formulario>
       )}
     </>
+  );
+}
+
+/** Quanto sai ao liquidar, pelo que a factura tem hoje em aberto; quem decide é o servidor. */
+function ADevolver({ fatura, total }: { fatura: string; total: string }) {
+  const pedir = usePedir();
+  const { data, error, refetch } = useQuery({
+    queryKey: ['fatura', fatura],
+    queryFn: () => pedir<Esquemas['Fatura']>('GET', `/faturas/${fatura}`),
+  });
+  if (!data) return <Espera erro={error} repetir={refetch} />;
+  const sobra = BigInt(total.replace('.', '')) - BigInt(data.emAberto.replace('.', ''));
+  return (
+    <p role="status">
+      A devolver: {emDinheiro(sobra > 0n ? sobra : 0n)} MT (em aberto na factura: {emDinheiro(data.emAberto)} MT).
+    </p>
   );
 }

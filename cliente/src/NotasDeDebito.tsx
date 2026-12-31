@@ -14,7 +14,8 @@ import { NovoRecebimento } from './Meios';
 import { ESTADOS_DE_NOTA } from './NotasDeCredito';
 import { decimalDe, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
-import type { Esquemas } from './servidor';
+import { taxaNoDia, taxasNoDia } from './iva';
+import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 
 type Natureza = Esquemas['NotaDeDebito']['natureza'];
 
@@ -85,7 +86,7 @@ export function NotasDeDebito() {
 /** O total estimado, com as contas do ecrã; o que fica no documento é o do servidor. */
 function estimativa(linhas: Esquemas['LinhaDeNotaDeDebito'][]) {
   const valores = linhas.flatMap((l): Valores[] => {
-    const { valores } = estimar({ ...l, desconto: l.desconto });
+    const { valores } = estimar(l);
     return valores ? [valores] : [];
   });
   return valores.length === linhas.length ? emDinheiro(somar(valores).total) : undefined;
@@ -95,14 +96,19 @@ export function NovaNotaDeDebito({ fatura, fechar }: { fatura?: Esquemas['Fatura
   const pedir = usePedir();
   const navegar = useNavigate();
   const consultas = useQueryClient();
-  const operacao = useOperacao();
+  const operacao = useOperacao(`nota de débito ${fatura?.id ?? ''}`);
   const razao = useIndisponivel('emitir');
   const { pode } = useSessao();
   const { taxas, erro, repetir } = useTaxas();
   const [cliente, setCliente] = useState<Esquemas['Cliente']>();
   const [natureza, setNatureza] = useState<Natureza>('ACERTO_PRECO');
   const [linhas, setLinhas] = useState(() => [crypto.randomUUID()]);
-  const [aoAbrir] = useState(() => paraCampo(new Date().toISOString()));
+  const [aoAbrir] = useState(() => paraCampo(operacao.guardado || new Date().toISOString()));
+  // A taxa de cada linha é a do dia da nota.
+  const [data, setData] = useState(aoAbrir);
+  const tabela = taxas?.iva ?? [];
+  const taxasDoDia = taxasNoDia(tabela, data.slice(0, 10));
+  const normal = taxaNoDia(tabela, 'NORMAL', data.slice(0, 10)) ?? '';
   return (
     <section aria-label="Nova nota de débito">
       <h2>Nova nota de débito</h2>
@@ -135,6 +141,9 @@ export function NovaNotaDeDebito({ fatura, fechar }: { fatura?: Esquemas['Fatura
             linhas: linhas.map((_, i) => {
               const de = (campo: string) => `linhas[${i}].${campo}`;
               const taxaIva = dados(de('taxaIva'));
+              if (!taxaIva) {
+                throw recusaDoCampo(de('taxaIva'), tabela.length ? MENSAGENS_ERRO.TAXA_IVA_SEM_VIGENCIA : 'As taxas ainda não chegaram.');
+              }
               return {
                 descricao: dados(de('descricao')).trim(),
                 quantidade: decimalDe(dados, de('quantidade')),
@@ -157,7 +166,15 @@ export function NovaNotaDeDebito({ fatura, fechar }: { fatura?: Esquemas['Fatura
           );
         }}
         enviar={async (pedido) => {
-          const nota = await operacao.fazer(() => pedir<Esquemas['NotaDeDebito']>('POST', '/notas-debito', pedido));
+          const nota = await operacao
+            .fazer(() => pedir<Esquemas['NotaDeDebito']>('POST', '/notas-debito', pedido))
+            .catch(async (falha: unknown) => {
+              // Outro Posto importou um pacote com este formulário aberto.
+              if (falha instanceof Recusa && falha.codigo === 'TAXA_IVA_SEM_VIGENCIA') {
+                await consultas.invalidateQueries({ queryKey: ['taxas'] });
+              }
+              throw falha;
+            });
           consultas.setQueryData(['nota-debito', nota.id], nota);
           await navegar({ to: '/notas-debito/$id', params: { id: nota.id } });
         }}
@@ -169,7 +186,7 @@ export function NovaNotaDeDebito({ fatura, fechar }: { fatura?: Esquemas['Fatura
         ) : cliente ? (
           <p>
             Cliente: {cliente.nome}{' '}
-            <button type="button" className="secundario" onClick={() => setCliente(undefined)}>
+            <button type="button" className="secundario" autoFocus onClick={() => setCliente(undefined)}>
               Mudar de cliente
             </button>
           </p>
@@ -195,12 +212,19 @@ export function NovaNotaDeDebito({ fatura, fechar }: { fatura?: Esquemas['Fatura
           <Campo rotulo="Conta a creditar" name="contaCredito" inputMode="numeric" ajuda="Uma conta das classes 6 ou 7." />
         )}
         <Campo rotulo="Motivo" name="motivo" maxLength={500} />
-        <Campo rotulo="Data de emissão (hora de Maputo)" name="dataEmissao" type="datetime-local" defaultValue={aoAbrir} />
+        <Campo
+          rotulo="Data de emissão (hora de Maputo)"
+          name="dataEmissao"
+          type="datetime-local"
+          value={data}
+          onChange={(e) => setData(e.target.value)}
+        />
         {linhas.map((chave, i) => (
           <LinhaNova
             key={chave}
             numero={i + 1}
-            taxas={taxas}
+            taxas={taxasDoDia}
+            normal={normal}
             retirar={linhas.length > 1 ? () => setLinhas(linhas.filter((c) => c !== chave)) : undefined}
           />
         ))}
@@ -217,9 +241,9 @@ const opcionaisDe = (dados: (nome: string) => string, campo: string) => {
   return motivoIsencao ? { motivoIsencao } : {};
 };
 
-function LinhaNova({ numero, taxas, retirar }: { numero: number; taxas: string[]; retirar?: () => void }) {
+function LinhaNova({ numero, taxas, normal, retirar }: { numero: number; taxas: string[]; normal: string; retirar?: () => void }) {
   const [escolhida, setTaxa] = useState('');
-  const taxa = escolhida || (taxas[0] ?? '');
+  const taxa = escolhida || normal;
   const nome = (campo: string) => `linhas[${numero - 1}].${campo}`;
   return (
     <fieldset>
@@ -229,9 +253,9 @@ function LinhaNova({ numero, taxas, retirar }: { numero: number; taxas: string[]
       <Campo rotulo="Preço unitário (MT)" name={nome('precoUnitario')} inputMode="decimal" />
       <Campo rotulo="Desconto (MT)" name={nome('desconto')} inputMode="decimal" />
       <Escolha rotulo="Taxa de IVA" name={nome('taxaIva')} value={taxa} onChange={(e) => setTaxa(e.target.value)}>
-        {taxas.map((t) => (
+        {[...new Set([...taxas, taxa])].map((t) => (
           <option key={t} value={t}>
-            {emPercentagem(t)}
+            {t ? emPercentagem(t) : 'Sem taxa em vigor'}
           </option>
         ))}
       </Escolha>

@@ -211,7 +211,7 @@ export function Movimentos() {
 function NovoMovimento({ tipo, fechar }: { tipo: Movimento; fechar: () => void }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const operacao = useOperacao();
+  const operacao = useOperacao(MOVIMENTOS[tipo].caminho);
   const [produto, setProduto] = useState<Esquemas['Produto']>();
   const [razaoDaEntrada, setRazao] = useState('Manual');
   const [feito, setFeito] = useState('');
@@ -258,11 +258,11 @@ function NovoMovimento({ tipo, fechar }: { tipo: Movimento; fechar: () => void }
         <EscolhaDeProduto produto={produto} escolher={setProduto} />
         {tipo === 'transferencia' ? (
           <>
-            <EscolhaDeArmazem rotulo="Armazém de origem" name="origem" />
+            <EscolhaDeArmazem rotulo="Armazém de origem" name="origem" desactivados />
             <EscolhaDeArmazem rotulo="Armazém de destino" name="destino" inicial={1} />
           </>
         ) : (
-          <EscolhaDeArmazem rotulo="Armazém" name="armazem" />
+          <EscolhaDeArmazem rotulo="Armazém" name="armazem" desactivados={tipo === 'saida'} />
         )}
         <Campo rotulo="Quantidade" name="quantidade" inputMode="decimal" />
         {tipo === 'entrada' && (
