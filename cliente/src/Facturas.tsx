@@ -111,7 +111,7 @@ export function Factura() {
         <p className="aviso">Contingência: factura passada em papel numa paragem; o documento é o papel.</p>
       ) : (
         <>
-          <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
+          <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: não o repita." comPdf />
           <BotaoPdf caminho={`/faturas/${f.id}`} />
         </>
       )}

@@ -152,7 +152,7 @@ export function VendaDoPos() {
                   caminho={`/notas-credito/${d.id}`}
                   rotulo={`Imprimir talão da nota ${d.notaCredito}`}
                   nome={`nota ${d.notaCredito}`}
-                  garantia="A devolução está feita: não a repita. Só o talão é que não saiu."
+                  garantia="A devolução está feita: não a repita."
                 />
               </li>
             ))}

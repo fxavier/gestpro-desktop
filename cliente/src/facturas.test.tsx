@@ -1038,6 +1038,17 @@ it('o talão que falha avisa na zona fixa, fora da área, até se fechar ou sair
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
+it('quando não se sabe se o talão da factura saiu, o aviso não afirma que não saiu', async () => {
+  const simulador = comImpressora();
+  const utilizador = await abrirDetalhe(simulador);
+  simulador.imprimir = () => Promise.reject(new Error('caiu a meio'));
+  await utilizador.click(await talao());
+  const alerta = await screen.findByRole('alert');
+  expect(alerta).toHaveTextContent(`Talão da factura ${FACTURA.numero}: pode ter saído, veja o papel.`);
+  expect(alerta).toHaveTextContent('O documento está emitido: não o repita.');
+  expect(alerta).not.toHaveTextContent('não saiu');
+});
+
 it('o aviso do talão fecha-se à mão', async () => {
   const simulador = comImpressora();
   const utilizador = await abrirDetalhe(simulador);
