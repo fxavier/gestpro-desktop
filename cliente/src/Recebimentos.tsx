@@ -1,23 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { aviso, BotaoDeGravar, Campo, Espera, Formulario } from './comum';
+import { BotaoDeGravar, Campo, Espera, Formulario } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { emCentimos, emDinheiro } from './dinheiro';
 import { diaEHora } from './maputo';
 import { useGaveta } from './Impressao';
 import { EscolhaDeSessao, MEIOS, NovoRecebimento } from './Meios';
-import { CONSUMIDOR_FINAL, Recusa, type Esquemas } from './servidor';
+import { CONSUMIDOR_FINAL, type Esquemas } from './servidor';
 
 /** Só nestes meios se dá por recebido um dinheiro que pode nunca chegar. */
 const PODE_FALHAR: Esquemas['Recebimento']['meio'][] = ['CHEQUE', 'TRANSFERENCIA'];
-
-function explicar(falha: unknown) {
-  if (!(falha instanceof Recusa) || falha.codigo !== 'CLIENTE_TECNICO') return falha;
-  return aviso(
-    'Esta factura é do Consumidor Final, que não pode ficar a dever: o recebimento não se anula. Se foi engano, corrija com uma nota de crédito. Um cheque sem cobertura cobra-se fora do GestPro.',
-  );
-}
 
 export function useRecebimentos(fatura: string) {
   const pedir = usePedir();
@@ -40,7 +33,9 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const [aAnular, setAAnular] = useState<Esquemas['Recebimento']>();
   const [feito, setFeito] = useState('');
   const { data, error, refetch } = useRecebimentos(fatura.id);
-  const gere = oferece('faturacao:fatura:gerir') && fatura.cliente !== CONSUMIDOR_FINAL;
+  const podeGerir = oferece('faturacao:fatura:gerir');
+  const doConsumidorFinal = fatura.cliente === CONSUMIDOR_FINAL;
+  const gere = podeGerir && !doConsumidorFinal;
   const emAberto = BigInt(fatura.emAberto.replace('.', '')) > 0n;
   if (!pode('faturacao:leitura')) return null;
   return (
@@ -117,6 +112,9 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
           </table>
         </div>
       )}
+      {podeGerir && doConsumidorFinal && data?.itens.some((r) => !r.anulado) && (
+        <p>O recebimento do Consumidor Final não se anula: corrige-se com uma nota de crédito.</p>
+      )}
       {aAnular && (
         <Formulario
           key={aAnular.id}
@@ -128,8 +126,6 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
               motivo: dados('motivo').trim(),
               ...(dados('sessaoCaixa') && { sessaoCaixa: dados('sessaoCaixa') }),
               ...(dados('naoCobrado') && { naoCobrado: true }),
-            }).catch((falha: unknown) => {
-              throw explicar(falha);
             });
             abrirGaveta(anulado.abrirGaveta, `anulação ${aAnular.id}`);
             setAAnular(undefined);
@@ -148,7 +144,8 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
                 Depois de anular, ficam em aberto{' '}
                 {emDinheiro((emCentimos(fatura.emAberto) ?? 0n) + (emCentimos(aAnular.valor) ?? 0n))} MT nesta
                 factura. Se já devolveu dinheiro por uma nota de crédito, esse valor também fica em dívida, porque o cliente
-                o recebeu sem ter pago; nesse caso, só se anula com a opção marcada.
+                o recebeu sem ter pago; nesse caso, se os outros recebimentos não chegarem para o que devolveu, só se anula
+                com a opção marcada.
               </p>
             </>
           )}

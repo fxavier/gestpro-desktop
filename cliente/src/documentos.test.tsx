@@ -1,7 +1,7 @@
 import { screen, within, act } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { MENSAGENS_ERRO, type Esquemas } from './servidor';
+import { CONSUMIDOR_FINAL, MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS, IMPRESSORA } from './testes/dados';
 import { modulos, recusa, resposta, Simulador, adiada } from './testes/simulador';
@@ -253,7 +253,7 @@ async function abrirAnulacao(meio: Esquemas['Recebimento']['meio']) {
 it.each(['CHEQUE', 'TRANSFERENCIA'] as const)('%s que não foi cobrado: explica o efeito no saldo e anula-se como tal', async (meio) => {
   const { simulador, utilizador } = await abrirAnulacao(meio);
   expect(screen.getByText(/ficam em aberto 158,00 MT/)).toBeVisible();
-  expect(screen.getByText(/já devolveu dinheiro.*esse valor também fica em dívida/)).toBeVisible();
+  expect(screen.getByText(/já devolveu dinheiro.*esse valor também fica em dívida/)).toHaveTextContent('se os outros recebimentos não chegarem para o que devolveu');
   await utilizador.click(screen.getByLabelText(new RegExp(NAO_COBRADO)));
   await preencher(utilizador, { 'Motivo da anulação': 'Voltou para trás' });
   await clicar(utilizador, 'Confirmar anulação');
@@ -275,12 +275,12 @@ it.each(['DINHEIRO', 'MPESA', 'EMOLA'] as const)('%s não tem a opção de não 
   expect(screen.queryByLabelText(new RegExp(NAO_COBRADO))).not.toBeInTheDocument();
 });
 
-it('do Consumidor Final, a recusa diz como se corrige', async () => {
-  const { simulador, utilizador } = await abrirAnulacao('CHEQUE');
-  simulador.rotas['POST /recebimentos/{id}/anulacao'] = () => recusa('CLIENTE_TECNICO', 409);
-  await preencher(utilizador, { 'Motivo da anulação': 'Sem cobertura' });
-  await clicar(utilizador, 'Confirmar anulação');
-  expect(await screen.findByRole('alert')).toHaveTextContent(/não pode ficar a dever.*nota de crédito.*fora do GestPro/);
+it('do Consumidor Final não se anula, e diz-se como se corrige', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /faturas/{id}'] = () => resposta(200, { ...F, cliente: CONSUMIDOR_FINAL });
+  await abrirFactura(simulador);
+  expect(await screen.findByText(/recebimento do Consumidor Final não se anula.*nota de crédito/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /^Anular recebimento/ })).not.toBeInTheDocument();
 });
 
 it('a lista distingue o que não foi cobrado', async () => {
