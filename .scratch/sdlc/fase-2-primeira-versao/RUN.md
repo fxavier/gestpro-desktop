@@ -150,3 +150,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D3 (cópias): quarta revisão APPROVED. Dois acertos em c883fff: `mostrado.json` ilegível troca-se por um ficheiro vazio (tirá-lo deixava repetir um número), e o aviso já não se repete em cada venda. Integração junta em 4a4ff7f, 563 testes do cliente, no CI. Limite aceite: cerca de 4 ms por factura por cada história desmentida.
 - D3 (cópias): fechada, PR #55 (14b5f4b), CI 13 de 13 em 4a4ff7f à primeira, execução 53025931315.
 - D7 (período provisório): a arrancar a partir de 14b5f4b, em `fase-2/provisorio`.
+- Fila de testes parada 80 minutos (19:55 às 21:15): a prova de Linux dos instaladores ficou à espera do Código de recuperação numa entrada que ninguém fechava. Terminada pela própria pista; `pesado.sh` passou a acabar com o que passe de 60 minutos.
+- D8, interface 7: cinco commits até d258a97, 592 testes do cliente, em revisão independente. O campo ficou `soEncerrar`, com a razão. Testes do servidor a correr. Falta juntar a integração 14b5f4b.
