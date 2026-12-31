@@ -117,18 +117,18 @@ jobs:
           $viaCmd = New-ScheduledTaskAction -Execute 'C:\Windows\System32\cmd.exe' -Argument "/d /c `"$X\correr.cmd`"" -WorkingDirectory 'C:\Windows\System32'
           $viaJava = New-ScheduledTaskAction -Execute $java -Argument "`"@$X\args.txt`"" -WorkingDirectory 'C:\Windows\System32'
           $viaJavaw = New-ScheduledTaskAction -Execute $javaw -Argument "`"@$X\args.txt`"" -WorkingDirectory 'C:\Windows\System32'
-          function Tarefa([string]$Via, $Accao, [string]$Logon, [bool]$RunEx) {
+          function Tarefa([string]$ViaT, $Accao, [string]$Logon, [bool]$RunEx) {
             try {
               $a = @{ TaskName = 'gestpro-prova-t'; Action = $Accao; Force = $true; ErrorAction = 'Stop' }
               if ($Logon) { $a.Principal = New-ScheduledTaskPrincipal -UserId $C -LogonType $Logon }
               Register-ScheduledTask @a | Out-Null
-              $t = $agenda.GetFolder('\').GetTask('gestpro-prova-t')
-              if ($RunEx) { $t.RunEx($null, 0, 0, $C) | Out-Null } else { $t.Run($null) | Out-Null }
-              foreach ($i in 1..15) { Start-Sleep 1; $t = $agenda.GetFolder('\').GetTask('gestpro-prova-t'); if ($t.State -ne 4 -and $t.State -ne 2) { break } }
-              "tarefa [$Via]: estado $($t.State), resultado 0x$('{0:x}' -f $t.LastTaskResult)"
-            } catch { "tarefa [$Via]: ERRO $($_.Exception.Message)" }
+              $ta = $agenda.GetFolder('\').GetTask('gestpro-prova-t')
+              if ($RunEx) { $ta.RunEx($null, 0, 0, $C) | Out-Null } else { $ta.Run($null) | Out-Null }
+              foreach ($i in 1..15) { Start-Sleep 1; $ta = $agenda.GetFolder('\').GetTask('gestpro-prova-t'); if ($ta.State -ne 4 -and $ta.State -ne 2) { break } }
+              "tarefa [$ViaT]: estado $($ta.State), resultado 0x$('{0:x}' -f $ta.LastTaskResult)"
+            } catch { "tarefa [$ViaT]: ERRO $($_.Exception.Message)" }
             Unregister-ScheduledTask 'gestpro-prova-t' -Confirm:$false -ErrorAction SilentlyContinue
-            Mostrar "c: $Via"
+            Mostrar "c: $ViaT"
           }
           Tarefa 'RunEx, cmd (o que há hoje)' $viaCmd '' $true
           Tarefa 'RunEx, java' $viaJava '' $true
@@ -190,15 +190,15 @@ jobs:
           }
 
           "`n===== d) um segredo que desaparece com quem o escreveu (DeleteOnClose)"
-          $criar = "`$f = New-Object IO.FileStream ('$D\morre.properties', 'CreateNew', 'Write', 'Read, Delete', 4096, 'DeleteOnClose, WriteThrough'); `$b = [Text.Encoding]::ASCII.GetBytes('SEGREDO=morre-comigo'); `$f.Write(`$b, 0, `$b.Length); `$f.Flush(); Start-Sleep 120"
+          $criar = "`$f = New-Object IO.FileStream ('$X\morre.properties', [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]'Read, Delete', 4096, [IO.FileOptions]::DeleteOnClose); `$b = [Text.Encoding]::ASCII.GetBytes('SEGREDO=morre-comigo'); `$f.Write(`$b, 0, `$b.Length); `$f.Flush(); Start-Sleep 120"
           $filho = Start-Process powershell.exe -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($criar))) -PassThru
           Start-Sleep 5
-          "existe com o dono vivo: $(Test-Path "$D\morre.properties")"
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$D\morre.properties")
+          "existe com o dono vivo: $(Test-Path "$X\morre.properties")"
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$X\morre.properties")
           Tarefa 'principal ServiceAccount, a ler o segredo' $viaCmd 'ServiceAccount' $false
-          "existe depois de lido: $(Test-Path "$D\morre.properties")"
+          "existe depois de lido: $(Test-Path "$X\morre.properties")"
           Stop-Process $filho -Force; Start-Sleep 1
-          "existe com o dono morto à força: $(Test-Path "$D\morre.properties")"
+          "existe com o dono morto à força: $(Test-Path "$X\morre.properties")"
 
           "`n===== a conta: serviço (b) e tarefa (c)"
           Get-Content "$T\whoami-b.txt"
@@ -210,3 +210,41 @@ jobs:
           exit 0
           FIMPS
           powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$RUNNER_TEMP/vias.ps1" </dev/null
+
+  # Cópia do ci.yml.
+  instalador-windows:
+    name: Instalador · Windows
+    runs-on: windows-2025
+    timeout-minutes: 60
+    defaults: { run: { shell: bash } }
+    env:
+      PG_DIR: ${{ github.workspace }}/.pg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with: { cache-provider: basic }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: cliente/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: cliente/pnpm-lock.yaml }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: cliente/src-tauri }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .pg
+          key: pg-18.7-3-${{ runner.os }}
+      - name: Chave de licenças que só existe nesta execução
+        run: node instaladores/provar.mjs chave
+      - name: Compilar os pacotes do Servidor e do Posto
+        run: |
+          (cd servidor && ./gradlew bootJar --console=plain) & servidor=$!
+          (cd cliente && pnpm install --frozen-lockfile && pnpm tauri build --no-bundle) & janela=$!
+          wait "$servidor" && instaladores/preparar.sh
+          wait "$janela"
+          cd cliente
+          pnpm tauri bundle --bundles nsis
+          pnpm tauri bundle --bundles nsis --config src-tauri/tauri.servidor.conf.json
+      - name: Instalar sem rede, usar, reinstalar, actualizar e remover
+        run: instaladores/windows/provar.sh
