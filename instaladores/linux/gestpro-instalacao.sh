@@ -211,7 +211,8 @@ destino() {
   [ -d "$pasta" ] || falhar "«$pasta» não é uma pasta. Nada foi alterado."
   # Só se muda o dono do que está vazio: uma pasta com outras coisas é de alguém.
   if ! como_conta test -w "$pasta" && [ -z "$(ls -A -- "$pasta")" ]; then
-    { chown -h $CONTA:$CONTA -- "$pasta" && chmod 700 -- "$pasta"; } 2>/dev/null || true # em FAT32 e exFAT não há donos
+    # O chmod segue ligações: com a conta do serviço, uma que alguém ponha aqui entretanto não chega ao que é dos outros.
+    { chown -h $CONTA:$CONTA -- "$pasta" && como_conta chmod 700 -- "$pasta"; } 2>/dev/null || true # em FAT32 e exFAT não há donos
   fi
   if ! como_conta test -w "$pasta" -a -x "$pasta"; then
     onde=$(barreira "$pasta")

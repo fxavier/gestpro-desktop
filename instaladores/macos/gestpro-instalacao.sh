@@ -271,7 +271,8 @@ destino() {
   [ -d "$pasta" ] || falhar "«${pasta}» não é uma pasta. Nada foi alterado."
   # Só se muda o dono do que está vazio: uma pasta com outras coisas é de alguém. Num disco sem donos não faz nada.
   if ! como_conta test -w "$pasta" && [ -z "$(ls -A "$pasta")" ]; then
-    { chown -h $CONTA:$CONTA "$pasta" && chmod 700 "$pasta"; } 2>/dev/null || true
+    # O chmod segue ligações: com a conta do serviço, uma que alguém ponha aqui entretanto não chega ao que é dos outros.
+    { chown -h $CONTA:$CONTA "$pasta" && como_conta chmod 700 "$pasta"; } 2>/dev/null || true
   fi
   if ! como_conta test -w "$pasta" -a -x "$pasta"; then
     onde=$(barreira "$pasta")
