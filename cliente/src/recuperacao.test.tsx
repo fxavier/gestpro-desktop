@@ -196,7 +196,7 @@ it('noutro servidor não se avisa de nada, e ao voltar a este sim', async () => 
 
 it('a impressão digital escrita com maiúsculas e «:» é a mesma que o programa guarda', async () => {
   const simulador = servidor();
-  const { endereco } = simulador.ligacao!;
+  const endereco = 'https://192.168.1.10:8443';
   simulador.ligacao = { endereco, impressaoDigital: Array(32).fill('AB').join(':') };
   await interromper(simulador);
   simulador.ligacao = { endereco, impressaoDigital: 'ab'.repeat(32) };
