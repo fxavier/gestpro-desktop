@@ -146,3 +146,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D3 (cópias): correcção de A em 09ed04d, suite 1022/0/1; ponta bb527b5 com o menu. Quarta revisão, só do ponto A, a correr.
 - Remates: quatro commits até b93c2d5. Suite 912 com 1 falha do teste novo de paridade, corrigida, sem repetir a suite inteira; o revisor repete-a. Limites: o cheque do Consumidor Final não se anula; um documento com data de um ano passado é recusado se esse ano não teve série desse tipo.
 - Pistas novas, a partir de bb527b5: `fase-2/interface-7` (ecrãs das cópias, «não foi cobrado», campo para encerrar) e `fase-2/instaladores-copias` (`destino`, `repor`, base de prova).
+- D8, interface 6: fechada, PR #54 (5fa29f6), CI 13 de 13 em 0e55573, execução 53016257561, tentativa 3 (as anteriores sem máquina macOS).
+- D3 (cópias): quarta revisão APPROVED. Dois acertos em c883fff: `mostrado.json` ilegível troca-se por um ficheiro vazio (tirá-lo deixava repetir um número), e o aviso já não se repete em cada venda. Integração junta em 4a4ff7f, 563 testes do cliente, no CI. Limite aceite: cerca de 4 ms por factura por cada história desmentida.
