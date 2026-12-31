@@ -47,7 +47,8 @@ function servidor(permissoes = TUDO) {
   simulador.rotas['GET /clientes/{id}'] = () => resposta(200, { ...JOSE });
   simulador.rotas['PUT /clientes/{id}'] = (pedido) => {
     const dados = pedido.corpo as Esquemas['DadosDoCliente'];
-    const alterado = { ...JOSE, ...dados };
+    // Como o servidor: o que não vai no pedido fica como está.
+    const alterado = { ...clientes[0], ...JOSE, limiteCredito: clientes[0]?.limiteCredito, ...dados };
     clientes = [alterado];
     return resposta(200, alterado);
   };
@@ -75,7 +76,7 @@ async function abrirEm(simulador: Simulador, area: string) {
 const enviados = (simulador: Simulador, metodo: string) =>
   simulador.pedidos.filter((p) => p.metodo === metodo && p.caminho !== '/sessao').map((p) => p.corpo as Record<string, unknown>);
 
-it('o limite de crédito vê-se, segue sempre que está preenchido e apagá-lo manda 0', async () => {
+it('o limite de crédito vê-se, só segue se mudar, e apagá-lo manda 0', async () => {
   const simulador = servidor();
   const utilizador = await abrirEm(simulador, 'Clientes');
   expect((await screen.findByRole('rowheader', { name: JOSE.nome })).parentElement).toHaveTextContent(/5\s?000,00/);
@@ -83,7 +84,7 @@ it('o limite de crédito vê-se, segue sempre que está preenchido e apagá-lo m
   expect(screen.getByLabelText('Limite de crédito (MT)')).toHaveValue('5000,00');
   await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
   await screen.findByRole('heading', { name: 'Novo cliente' });
-  expect(enviados(simulador, 'PUT')[0]).toMatchObject({ limiteCredito: '5000.00' });
+  expect(enviados(simulador, 'PUT')[0]).not.toHaveProperty('limiteCredito');
 
   await utilizador.click(await screen.findByRole('button', { name: `Alterar ${JOSE.nome}` }));
   await utilizador.clear(screen.getByLabelText('Limite de crédito (MT)'));

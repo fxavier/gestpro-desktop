@@ -56,7 +56,9 @@ export function Clientes() {
           diasPagamento: Number(dias),
           ...opcionais(dados, 'email', 'telefone', 'endereco', 'cidade'),
           // Ausente fica como está: apagar o campo de quem tinha limite tem de mandar «0».
-          ...(limite ? { limiteCredito: limite } : actual?.limiteCredito !== undefined && { limiteCredito: '0' }),
+          ...((limite && com2Casas(limite)) !== (actual?.limiteCredito ? com2Casas(actual.limiteCredito) : '') && {
+            limiteCredito: limite || '0',
+          }),
         };
       }}
       campos={(c) => (

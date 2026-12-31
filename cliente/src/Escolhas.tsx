@@ -20,16 +20,28 @@ export function useArmazens() {
   };
 }
 
-/** Um armazém activo, para um formulário. */
-export function EscolhaDeArmazem({ rotulo, name, inicial = 0 }: { rotulo: string; name: string; inicial?: number }) {
-  const { activos, erro, repetir } = useArmazens();
+/** Um armazém para um formulário; os desactivados só onde se tira ou conta o que lá ficou. */
+export function EscolhaDeArmazem({
+  rotulo,
+  name,
+  inicial = 0,
+  desactivados,
+}: {
+  rotulo: string;
+  name: string;
+  inicial?: number;
+  desactivados?: boolean;
+}) {
+  const { armazens, activos, erro, repetir } = useArmazens();
+  const lista = desactivados ? [...activos, ...armazens.filter((a) => !a.activo)] : activos;
   if (erro) return <Espera erro={erro} repetir={repetir} />;
   return (
     // A chave repõe a escolha quando os armazéns chegam depois do formulário.
-    <Escolha key={activos.length} rotulo={rotulo} name={name} defaultValue={activos[inicial]?.id}>
-      {activos.map((a) => (
+    <Escolha key={lista.length} rotulo={rotulo} name={name} defaultValue={lista[inicial]?.id}>
+      {lista.map((a) => (
         <option key={a.id} value={a.id}>
           {a.nome}
+          {!a.activo && ' (desactivado)'}
         </option>
       ))}
     </Escolha>
@@ -48,7 +60,7 @@ export function EscolhaDeProduto({
   return produto ? (
     <p>
       Produto: {produto.sku} — {produto.nome}{' '}
-      <button type="button" className="secundario" onClick={() => escolher(undefined)}>
+      <button type="button" className="secundario" autoFocus onClick={() => escolher(undefined)}>
         Mudar de produto
       </button>
     </p>
