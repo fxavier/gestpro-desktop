@@ -82,3 +82,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D8, interface 1: revisão CHANGES NEEDED. Duplicação provada no servidor quando se muda de ecrã em dúvida; mais cinco correcções. A corrigir.
 - D2 (Registo externo de séries): bb32213, 584 testes, 0 falhas, 1 saltado. Em revisão independente. Falta juntar a integração (conflitos só no cliente).
 - `importarProdutos`: `fase-2/importar-produtos`, no fio principal. Vermelho visto (5 testes). Uma célula de Excel com 16% vale 0,16: aceitam-se as duas escritas.
+- `importarProdutos`: PR #39 em rascunho, 695 testes, 0 falhas, 1 saltado. Em revisão.
+- D8, interface 1: seis achados corrigidos em 225fc99, 291 testes do cliente, 19 passos de `SO_API=1`. Em segunda revisão.
+- D2: revisão CHANGES NEEDED. Provados: FAT/2028/000001 repetido se o relógio estiver adiantado anos ao encerrar; impasse em que as duas decisões dão 500; erro de leitura passageiro gravado como registo em falta; PDF antigos bloqueados na primeira subida; lacuna inventada esconde um documento apagado. A corrigir. Custo medido: cerca de 43 ms por emissão para gravar o registo; 8 Postos dão cerca de 16 emissões por segundo.
+- D3 (cópias e restauro) arranca de `fase-2/registo-de-series` depois de junto.
