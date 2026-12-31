@@ -1,0 +1,5 @@
+Este instalador põe neste Mac o servidor GestPro: a base de dados, o serviço que arranca com o computador e a janela. Não precisa de internet.
+
+Se já cá estiver uma versão anterior, os dados mantêm-se e faz-se uma cópia antes de os actualizar.
+
+Se a instalação falhar, a razão está no menu Janela > Registo do instalador (Window > Installer Log). Pode repeti-la: os dados não se perdem.

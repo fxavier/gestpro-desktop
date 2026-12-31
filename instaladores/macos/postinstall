@@ -1,0 +1,3 @@
+#!/bin/bash
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+exec bash "/Library/Application Support/GestPro Servidor/pacote/instalacao/gestpro-instalacao.sh" instalar
