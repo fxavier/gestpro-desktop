@@ -71,7 +71,7 @@ export function useTaxas() {
 export function useTerminais(activa = true) {
   const pedir = usePedir();
   return useQuery({
-    queryKey: ['terminais'],
+    queryKey: ['/terminais-pos'],
     queryFn: () => pedir<Esquemas['TerminaisPos']>('GET', '/terminais-pos'),
     enabled: activa,
   });

@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useAprovacao } from './Aprovacao';
-import { BotaoDeGravar, Campo, Dados, Espera, aviso, Formulario, Titulo } from './comum';
+import { BotaoDeGravar, Campo, Dados, Erro, Espera, aviso, Formulario, Titulo, useAccao } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { decimalDigitado, emDinheiro, emQuantidade } from './dinheiro';
@@ -68,6 +68,9 @@ export function VendaDoPos() {
   });
   const [accao, setAccao] = useState<'anular' | 'devolver'>();
   const [feito, setFeito] = useState('');
+  // Aqui, e não no formulário: um pedido por confirmar repete-se mesmo que a venda já venha anulada.
+  const operacao = useOperacao(caminhoDasDevolucoes(id));
+  const porRepetir = operacao.emDuvida ? (operacao.corpo() as Esquemas['NovaDevolucao'] | undefined) : undefined;
   if (!venda) return <Espera erro={error} repetir={refetch} />;
   const escolher = (nova: 'anular' | 'devolver') => {
     setFeito('');
@@ -114,7 +117,7 @@ export function VendaDoPos() {
         </>
       )}
       {/* Sem a permissão, o servidor pede a aprovação de um supervisor: a acção mostra-se a quem opera o POS. */}
-      {!venda.anulada && oferece('pos:operar') && (
+      {!porRepetir && !venda.anulada && oferece('pos:operar') && (
         <>
           {razao && <p className="aviso">{razao}</p>}
           <div className="accoes">
@@ -127,11 +130,13 @@ export function VendaDoPos() {
           </div>
         </>
       )}
-      {accao && !venda.anulada && (
+      {(porRepetir || (accao && !venda.anulada)) && (
         <Devolver
           key={accao}
           venda={venda}
-          anular={accao === 'anular'}
+          operacao={operacao}
+          porRepetir={porRepetir}
+          anular={porRepetir ? !porRepetir.linhas : accao === 'anular'}
           razao={razao}
           fechar={() => setAccao(undefined)}
           feito={(texto) => {
@@ -147,14 +152,20 @@ export function VendaDoPos() {
 const MEIOS_A_DEVOLVER = ['DINHEIRO', 'CARTAO', 'TRANSFERENCIA', 'MPESA', 'EMOLA'] as const;
 type MeioADevolver = (typeof MEIOS_A_DEVOLVER)[number];
 
+const caminhoDasDevolucoes = (venda: string) => `/pos/vendas/${venda}/devolucoes`;
+
 function Devolver({
   venda,
+  operacao,
+  porRepetir,
   anular,
   razao,
   feito,
   fechar,
 }: {
   venda: Venda;
+  operacao: ReturnType<typeof useOperacao>;
+  porRepetir?: Esquemas['NovaDevolucao'];
   anular: boolean;
   razao?: string;
   feito: (texto: string) => void;
@@ -162,14 +173,62 @@ function Devolver({
 }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const caminho = `/pos/vendas/${venda.id}/devolucoes`;
-  const operacao = useOperacao(caminho);
+  const caminho = caminhoDasDevolucoes(venda.id);
+  const repetir = useAccao();
+  const [falha, setFalha] = useState<unknown>(null);
   const { aprovar, aPedir, dialogo } = useAprovacao();
   // Anular o que ainda não teve devoluções devolve pelos meios com que se pagou.
   const [valores, setValores] = useState<Partial<Record<MeioADevolver, string>>>(() => {
     const pagos = anular && venda.devolucoes.length === 0 ? venda.pagamentos : [];
     return Object.fromEntries(pagos.flatMap((p) => (p.meio === 'CREDITO' ? [] : [[p.meio, p.valor.replace('.', ',')]])));
   });
+  async function enviar(pedido: Esquemas['NovaDevolucao']) {
+    setFalha(null);
+    try {
+      await operacao.fazer(() => aprovar((credencial) => pedir('POST', caminho, pedido, credencial)), pedido);
+    } catch (erro) {
+      setFalha(erro);
+      // O dinheiro sai da gaveta da sessão POS de quem devolve.
+      if (erro instanceof Recusa && erro.codigo === 'SESSAO_POS_FECHADA') {
+        throw aviso('Para devolver dinheiro precisa de uma sessão POS sua neste Posto. Abra-a no ecrã «POS» e repita.');
+      }
+      const aDevolver = erro instanceof Recusa ? erro.detalhes.aDevolver : undefined;
+      if (!aDevolver) throw erro;
+      setValores({ DINHEIRO: aDevolver.replace('.', ',') });
+      throw aviso(`A devolver: ${emDinheiro(aDevolver)} MT. Confirme por que meios e repita.`);
+    }
+    await consultas.invalidateQueries();
+    feito(pedido.linhas ? 'Devolução registada.' : 'Venda anulada.');
+  }
+
+  if (porRepetir) {
+    const nome = anular ? 'anulação' : 'devolução';
+    // Com `emitido`, o servidor gravou o documento: falta-lhe o Registo externo de séries.
+    const registada = falha instanceof Recusa && falha.detalhes.emitido;
+    return (
+      <section aria-label={`A ${nome} por confirmar`}>
+        <SubTitulo focar>A {nome} por confirmar</SubTitulo>
+        <Erro erro={repetir.erro ?? falha} />
+        <JaRegistada
+          operacao={operacao}
+          duvida={
+            registada
+              ? `A ${nome} ficou registada, mas o servidor ainda não gravou o Registo externo de séries. Repetir o pedido acaba o registo sem a fazer outra vez.`
+              : undefined
+          }
+        />
+        <BotaoDeGravar
+          razao={razao}
+          disabled={repetir.aDecorrer || aPedir}
+          onClick={() => void repetir.executar(() => enviar(porRepetir))}
+        >
+          Repetir o pedido
+        </BotaoDeGravar>
+        {dialogo}
+      </section>
+    );
+  }
+
   return (
     <section aria-label={anular ? 'Anular a venda' : 'Devolver artigos'}>
       <SubTitulo focar>{anular ? 'Anular a venda' : 'Devolver artigos'}</SubTitulo>
@@ -194,20 +253,7 @@ function Devolver({
             ...(!anular && { linhas }),
             devolucao,
           } satisfies Esquemas['NovaDevolucao'];
-          try {
-            await operacao.fazer(() => aprovar((credencial) => pedir('POST', caminho, pedido, credencial)));
-          } catch (falha) {
-            // O dinheiro sai da gaveta da sessão POS de quem devolve.
-            if (falha instanceof Recusa && falha.codigo === 'SESSAO_POS_FECHADA') {
-              throw aviso('Para devolver dinheiro precisa de uma sessão POS sua neste Posto. Abra-a no ecrã «POS» e repita.');
-            }
-            const aDevolver = falha instanceof Recusa ? falha.detalhes.aDevolver : undefined;
-            if (!aDevolver) throw falha;
-            setValores({ DINHEIRO: aDevolver.replace('.', ',') });
-            throw aviso(`A devolver: ${emDinheiro(aDevolver)} MT. Confirme por que meios e repita.`);
-          }
-          await consultas.invalidateQueries();
-          feito(anular ? 'Venda anulada.' : 'Devolução registada.');
+          await enviar(pedido);
         }}
       >
         <Campo rotulo="Motivo" name="motivo" maxLength={500} ajuda="Pelo menos 5 caracteres." />

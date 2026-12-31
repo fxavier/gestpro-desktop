@@ -73,7 +73,9 @@ function EmDuvida({ razao }: { razao?: string }) {
     <section aria-label="Venda por confirmar">
       <Erro erro={erro} />
       <p className="aviso urgente">
-        Não se sabe se a venda ficou registada. Repetir não vende duas vezes: manda o mesmo pedido.
+        {erro instanceof Recusa && erro.detalhes.emitido
+          ? 'A venda ficou registada, mas o servidor ainda não gravou o Registo externo de séries. Repetir devolve-a sem vender outra vez.'
+          : 'Não se sabe se a venda ficou registada. Repetir não vende duas vezes: manda o mesmo pedido.'}
       </p>
       <p className="total">Total: {emDinheiro(total)} MT</p>
       <ul>
@@ -590,6 +592,12 @@ function Concluida() {
           ['Troco (MT)', emDinheiro(troco)],
         ]}
       />
+      {vendida.avisoDeCredito && (
+        <p role="alert" className="aviso urgente">
+          O cliente passa do limite de crédito: deve {emDinheiro(vendida.avisoDeCredito.utilizado)} MT de um limite de{' '}
+          {emDinheiro(vendida.avisoDeCredito.limite)} MT.
+        </p>
+      )}
       <div className="accoes">
         {/* O talão e a 2.ª via são da pista seguinte: o botão entra aqui. */}
         <button

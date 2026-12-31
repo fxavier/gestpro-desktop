@@ -540,7 +540,7 @@ it('uma devolução com a resposta perdida mantém o id depois de sair e voltar'
   await utilizador.click(screen.getByRole('link', { name: 'Vendas do POS' }));
   await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
   await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
-  await devolverUm(utilizador);
+  await utilizador.click(screen.getByRole('button', { name: 'Repetir o pedido' }));
   await screen.findByRole('alert');
   const [a, b] = devolucoes(simulador).map((p) => p.corpo);
   expect(b).toEqual(a);
@@ -579,7 +579,7 @@ it('sair do ecrã com a aprovação a caminho não dá a operação por recusada
   await act(async () => lenta.entregar(recusa('ERRO_INTERNO', 500)));
   await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
   await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
-  await anular(utilizador);
+  await utilizador.click(screen.getByRole('button', { name: 'Repetir o pedido' }));
   await screen.findByRole('dialog');
   const ids = devolucoes(simulador).map((p) => (p.corpo as { id: string }).id);
   expect(new Set(ids).size).toBe(1);
@@ -791,4 +791,58 @@ it('a venda por confirmar mostra o total e os artigos, e começar outra pede con
   await utilizador.click(screen.getByRole('button', { name: 'começar outra venda' }));
   await utilizador.click(screen.getByRole('button', { name: 'Apagar e começar outra' }));
   expect(await screen.findByText(/Carrinho vazio/)).toBeVisible();
+});
+
+/** O documento ficou gravado; falta o servidor escrever o Registo externo de séries. */
+const porRegistar = () => ({
+  estado: 503,
+  corpo: { ...recusa('REGISTO_DE_SERIES_INDISPONIVEL', 503).corpo, detalhes: { falha: 'gravacao', emitido: 'true' } },
+});
+
+it('uma venda emitida sem o Registo de séries gravado não é uma recusa: repete-se o mesmo pedido', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas'] = porRegistar;
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  expect(await screen.findByText(/A venda ficou registada/)).toBeVisible();
+  expect(screen.queryByText(/Não se sabe se a venda/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Concluir a venda (F9)' })).not.toBeInTheDocument();
+  simulador.rotas['POST /pos/vendas'] = () => resposta(201, VENDA);
+  await utilizador.click(screen.getByRole('button', { name: 'Repetir a venda' }));
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  const [a, b] = vendas(simulador);
+  expect(b).toEqual(a);
+});
+
+it('uma anulação emitida sem o Registo gravado repete-se com o mesmo corpo, mesmo já anulada', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = porRegistar;
+  const utilizador = await abrirVenda(simulador);
+  // O servidor gravou: a venda já vem anulada.
+  simulador.rotas['GET /pos/vendas/{id}'] = () => resposta(200, { ...VENDA, anulada: true });
+  await anular(utilizador);
+  expect(await screen.findByText(/A anulação ficou registada/)).toBeVisible();
+  await utilizador.click(screen.getByRole('link', { name: 'Vendas do POS' }));
+  await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = () => resposta(201, { ...VENDA, anulada: true });
+  await utilizador.click(await screen.findByRole('button', { name: 'Repetir o pedido' }));
+  expect(await screen.findByText('Venda anulada.')).toBeVisible();
+  const [a, b] = devolucoes(simulador).map((p) => p.corpo);
+  expect(b).toEqual(a);
+  expect(screen.queryByRole('button', { name: 'Repetir o pedido' })).not.toBeInTheDocument();
+});
+
+it('uma venda a crédito que passa do limite avisa, sem impedir', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas'] = () =>
+    resposta(201, { ...VENDA, avisoDeCredito: { utilizado: '6000.00', limite: '5000.00' } });
+  await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  expect(screen.getByRole('alert')).toHaveTextContent('6000,00 MT de um limite de 5000,00 MT');
 });

@@ -581,6 +581,36 @@ try {
     assert.deepEqual([anulada.anulada, anulada.devolucoes.length, await saldoEm(armazem)], [true, 1, '13.5000']);
     passo('Venda ao balcão e a sua anulação, repetidas sem duplicar, com o stock de volta');
 
+    // Devolver como o ecrã: primeiro sem meios, o servidor diz quanto, e repete-se o mesmo id com o valor.
+    const devolver = async (vendida, pedido) => {
+      const semMeios = (await cru('POST', `/pos/vendas/${vendida.id}/devolucoes`, pedido)).corpo;
+      assert.equal(semMeios.codigo, 'PAGAMENTOS_NAO_BATEM_TOTAL', JSON.stringify(semMeios));
+      const devolucao = [{ meio: 'DINHEIRO', valor: semMeios.detalhes.aDevolver }];
+      return aceite(directa, 'POST', `/pos/vendas/${vendida.id}/devolucoes`, { ...pedido, devolucao });
+    };
+    const aDevolverEmParte = await aceite(directa, 'POST', '/pos/vendas', aoBalcao(errada.detalhes.total));
+    const emParte = await devolver(aDevolverEmParte, { id: randomUUID(), motivo: 'Um saco rasgado', linhas: [{ ordem: 0, quantidade: '1' }], devolucao: [] });
+    assert.deepEqual([emParte.anulada, emParte.devolucoes.length, await saldoEm(armazem)], [false, 1, '12.5000']);
+    const resto = await devolver(aDevolverEmParte, { id: randomUUID(), motivo: 'E o outro também', devolucao: [] });
+    assert.deepEqual([resto.anulada, resto.devolucoes.length, await saldoEm(armazem)], [true, 2, '13.5000']);
+    passo('Devolução de parte e anulação do resto: o servidor diz quanto se devolve');
+
+    const comLimite = (limiteCredito) =>
+      aceite(directa, 'PUT', `/clientes/${cliente.id}`, { nome: cliente.nome, tipo: cliente.tipo, nuit: cliente.nuit, diasPagamento: cliente.diasPagamento, limiteCredito });
+    await comLimite('1');
+    const aCredito = await aceite(directa, 'POST', '/pos/vendas', {
+      ...aoBalcao(errada.detalhes.total),
+      cliente: cliente.id,
+      pagamentos: [{ meio: 'CREDITO', valor: errada.detalhes.total }],
+    });
+    assert.equal(aCredito.faturaTipo, 'FATURA');
+    assert.equal(aCredito.avisoDeCredito?.limite, '1.00', JSON.stringify(aCredito));
+    // Nada foi pago, nada se devolve: o corpo do ecrã leva a lista vazia.
+    const semDinheiro = await aceite(directa, 'POST', `/pos/vendas/${aCredito.id}/devolucoes`, { id: randomUUID(), motivo: 'Engano na venda', devolucao: [] });
+    assert.deepEqual([semDinheiro.anulada, await saldoEm(armazem)], [true, '13.5000']);
+    await comLimite('0');
+    passo('Venda a crédito acima do limite avisa, e anula-se sem nada a devolver');
+
     const fornecedor = { codigo: 'FOR-9', nome: 'Areias', tipo: 'JURIDICA', nuit: '400000037', diasPagamento: 30 };
     const criado = await aceite(directa, 'POST', '/fornecedores', fornecedor);
     const alterado = await aceite(directa, 'PUT', `/fornecedores/${criado.id}`, { ...fornecedor, nome: 'Areias, Lda', diasPagamento: 15 });
