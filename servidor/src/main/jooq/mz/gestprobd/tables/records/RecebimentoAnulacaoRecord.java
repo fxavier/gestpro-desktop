@@ -105,6 +105,20 @@ public class RecebimentoAnulacaoRecord extends UpdatableRecordImpl<RecebimentoAn
         return (Instant) get(5);
     }
 
+    /**
+     * Setter for <code>recebimento_anulacao.nao_cobrado</code>.
+     */
+    public void setNaoCobrado(Boolean value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>recebimento_anulacao.nao_cobrado</code>.
+     */
+    public Boolean getNaoCobrado() {
+        return (Boolean) get(6);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -128,7 +142,7 @@ public class RecebimentoAnulacaoRecord extends UpdatableRecordImpl<RecebimentoAn
     /**
      * Create a detached, initialised RecebimentoAnulacaoRecord
      */
-    public RecebimentoAnulacaoRecord(UUID recebimento, String motivo, UUID sessaoCaixa, UUID lancamento, UUID autor, Instant anuladoEm) {
+    public RecebimentoAnulacaoRecord(UUID recebimento, String motivo, UUID sessaoCaixa, UUID lancamento, UUID autor, Instant anuladoEm, Boolean naoCobrado) {
         super(RecebimentoAnulacao.RECEBIMENTO_ANULACAO);
 
         setRecebimento(recebimento);
@@ -137,6 +151,7 @@ public class RecebimentoAnulacaoRecord extends UpdatableRecordImpl<RecebimentoAn
         setLancamento(lancamento);
         setAutor(autor);
         setAnuladoEm(anuladoEm);
+        setNaoCobrado(naoCobrado);
         resetTouchedOnNotNull();
     }
 }

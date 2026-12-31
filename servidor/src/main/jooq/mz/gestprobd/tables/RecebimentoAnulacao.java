@@ -16,6 +16,7 @@ import mz.gestprobd.tables.Lancamento.LancamentoPath;
 import mz.gestprobd.tables.Recebimento.RecebimentoPath;
 import mz.gestprobd.tables.records.RecebimentoAnulacaoRecord;
 
+import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.ForeignKey;
@@ -90,6 +91,11 @@ public class RecebimentoAnulacao extends TableImpl<RecebimentoAnulacaoRecord> {
      * The column <code>recebimento_anulacao.anulado_em</code>.
      */
     public final TableField<RecebimentoAnulacaoRecord, Instant> ANULADO_EM = createField(DSL.name("anulado_em"), SQLDataType.INSTANT.nullable(false), this, "");
+
+    /**
+     * The column <code>recebimento_anulacao.nao_cobrado</code>.
+     */
+    public final TableField<RecebimentoAnulacaoRecord, Boolean> NAO_COBRADO = createField(DSL.name("nao_cobrado"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
 
     private RecebimentoAnulacao(Name alias, Table<RecebimentoAnulacaoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -195,6 +201,13 @@ public class RecebimentoAnulacao extends TableImpl<RecebimentoAnulacaoRecord> {
             _recebimento = new RecebimentoPath(this, Keys.RECEBIMENTO_ANULACAO__RECEBIMENTO_ANULACAO_RECEBIMENTO_FKEY, null);
 
         return _recebimento;
+    }
+
+    @Override
+    public List<Check<RecebimentoAnulacaoRecord>> getChecks() {
+        return Arrays.asList(
+            Internal.createCheck(this, DSL.name("nao_cobrado_sem_caixa"), "(((NOT nao_cobrado) OR (sessao_caixa IS NULL)))", true)
+        );
     }
 
     @Override

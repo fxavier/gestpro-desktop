@@ -44,7 +44,7 @@ class Recebimentos {
     record Pedido(UUID id, BigDecimal valor, Instant recebidoEm, Escolha por, String observacoes) {}
 
     /** @param motivoDaAnulacao vazio se não foi anulado */
-    record Recebido(RecebimentoRecord recebimento, String motivoDaAnulacao) {}
+    record Recebido(RecebimentoRecord recebimento, String motivoDaAnulacao, boolean naoCobrado) {}
 
     private final DSLContext bd;
     private final Clock clock;
@@ -140,11 +140,15 @@ class Recebimentos {
         r.setRegistadoEm(registadoEm);
         r.insert();
         if (emDinheiro) meios.registar(p.por().sessaoCaixa(), Movimento.RECEBIMENTO, p.valor(), historico, DOCUMENTO, p.id(), autor.id());
-        return new Recebido(r, null);
+        return new Recebido(r, null, false);
     }
 
-    /** O dinheiro sai de uma sessão aberta agora, que pode não ser aquela onde entrou. */
-    Recebido anular(UUID id, String motivo, UUID sessaoCaixa, UtilizadorAutenticado autor) {
+    /**
+     * O dinheiro sai de uma sessão aberta agora, que pode não ser aquela onde entrou.
+     *
+     * @param naoCobrado um cheque devolvido ou uma transferência que falhou: o dinheiro nunca entrou, e por isso não há o que devolver
+     */
+    Recebido anular(UUID id, String motivo, UUID sessaoCaixa, boolean naoCobrado, UtilizadorAutenticado autor) {
         var r = bd.fetchOptional(RECEBIMENTO, RECEBIMENTO.ID.eq(id)).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
         if (r.getFatura() != null) documentos.trancar("fatura", r.getFatura());
         else documentos.trancar("nota", r.getNotaDebito());
@@ -154,8 +158,9 @@ class Recebimentos {
         var meio = Meio.valueOf(r.getMeio());
         var emDinheiro = meio == Meio.DINHEIRO;
         meios.exigirPermissao(meio, autor);
-        // Com a fatura trancada. De uma nota de débito nunca se devolve nada: só se anula o recebimento, e uma vez.
-        if (r.getFatura() != null && saldos.recebidoPorDevolver(r.getFatura()).compareTo(r.getValor()) < 0) throw new Recusa(CodigoErro.RECEBIMENTO_JA_DEVOLVIDO);
+        if (naoCobrado && meio != Meio.CHEQUE && meio != Meio.TRANSFERENCIA) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+        // Com a fatura trancada. O que uma nota já devolveu por conta de um cheque sem cobertura volta a ser dívida do cliente. De uma nota de débito nunca se devolve nada: só se anula o recebimento, e uma vez.
+        if (!naoCobrado && r.getFatura() != null && saldos.recebidoPorDevolver(r.getFatura()).compareTo(r.getValor()) < 0) throw new Recusa(CodigoErro.RECEBIMENTO_JA_DEVOLVIDO);
         if (emDinheiro) meios.exigirAbertaComSaldo(sessaoCaixa, autor.posto(), r.getValor());
         else if (sessaoCaixa != null) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
 
@@ -164,14 +169,15 @@ class Recebimentos {
         a.setRecebimento(id);
         a.setMotivo(motivo);
         a.setSessaoCaixa(sessaoCaixa);
+        a.setNaoCobrado(naoCobrado);
         a.setLancamento(lancamentos.estornar(r.getLancamento(), agora, autor.id()));
         a.setAutor(autor.id());
         a.setAnuladoEm(agora);
         a.insert();
         var numero = r.getFatura() != null ? bd.fetchValue(FATURA.NUMERO, FATURA.ID.eq(r.getFatura())) : bd.fetchValue(NOTA_DEBITO.NUMERO, NOTA_DEBITO.ID.eq(r.getNotaDebito()));
         if (emDinheiro) meios.registar(sessaoCaixa, Movimento.DEVOLUCAO, r.getValor(), "Anulação do recebimento de " + numero, DOCUMENTO, id, autor.id());
-        auditoria.registar("recebimento", id.toString(), "ANULAR", Map.of("anulado", false), Map.of("anulado", true, "motivo", motivo), autor.id());
-        return new Recebido(r, motivo);
+        auditoria.registar("recebimento", id.toString(), "ANULAR", Map.of("anulado", false), Map.of("anulado", true, "motivo", motivo, "naoCobrado", naoCobrado), autor.id());
+        return new Recebido(r, motivo, naoCobrado);
     }
 
     @Transactional(readOnly = true)
@@ -187,7 +193,7 @@ class Recebimentos {
     }
 
     private List<Recebido> ler(Condition quais) {
-        return bd.select(RECEBIMENTO, RECEBIMENTO_ANULACAO.MOTIVO).from(RECEBIMENTO).leftJoin(RECEBIMENTO_ANULACAO).on(RECEBIMENTO_ANULACAO.RECEBIMENTO.eq(RECEBIMENTO.ID))
-            .where(quais).orderBy(RECEBIMENTO.REGISTADO_EM, RECEBIMENTO.ID).fetch(r -> new Recebido(r.value1(), r.value2()));
+        return bd.select(RECEBIMENTO, RECEBIMENTO_ANULACAO.MOTIVO, RECEBIMENTO_ANULACAO.NAO_COBRADO).from(RECEBIMENTO).leftJoin(RECEBIMENTO_ANULACAO).on(RECEBIMENTO_ANULACAO.RECEBIMENTO.eq(RECEBIMENTO.ID))
+            .where(quais).orderBy(RECEBIMENTO.REGISTADO_EM, RECEBIMENTO.ID).fetch(r -> new Recebido(r.value1(), r.value2(), Boolean.TRUE.equals(r.value3())));
     }
 }

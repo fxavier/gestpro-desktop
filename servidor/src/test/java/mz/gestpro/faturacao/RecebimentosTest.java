@@ -4,6 +4,7 @@ import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -103,6 +104,104 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(anular(juros, "sessaoCaixa", caixa).estado()).isEqualTo(200);
     }
 
+    /** Em aberto na factura, por pagar na conta e saldo da 411 deste cliente: os três têm de dizer o mesmo. */
+    private void deve(String fatura, String valor) {
+        assertThat(emAberto(fatura)).isEqualTo(valor);
+        var conta = pedir("GET", "/clientes/" + cliente + "/conta-corrente", admin, null).corpo();
+        assertThat(conta.get("emAberto").asString()).isEqualTo(valor);
+        var saldo = conta.get("itens").valueStream().map(m -> d(m.get("debito").asString()).subtract(d(m.get("credito").asString()))).reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertThat(saldo).isEqualByComparingTo(valor);
+        assertThat(bd.fetchSingle("SELECT coalesce(sum(CASE p.lado WHEN 'DEBITO' THEN p.valor ELSE -p.valor END), 0) FROM partida p WHERE p.conta = '411' AND p.lancamento IN ("
+            + "SELECT lancamento FROM fatura WHERE cliente = '" + cliente + "' UNION SELECT lancamento FROM nota_credito WHERE cliente = '" + cliente + "'"
+            + " UNION SELECT l.lancamento FROM nota_credito_liquidacao l JOIN nota_credito n ON n.id = l.nota WHERE n.cliente = '" + cliente + "'"
+            + " UNION SELECT r.lancamento FROM recebimento r JOIN fatura f ON f.id = r.fatura WHERE f.cliente = '" + cliente + "'"
+            + " UNION SELECT a.lancamento FROM recebimento_anulacao a JOIN recebimento r ON r.id = a.recebimento JOIN fatura f ON f.id = r.fatura WHERE f.cliente = '" + cliente + "')")
+            .get(0, BigDecimal.class)).as("411").isEqualByComparingTo(valor);
+    }
+
+    private String creditadaEmMetade(String fatura) {
+        return creditada(nota(fatura, "linhas", List.of(aCreditar(0, "0.5")))).texto("id");
+    }
+
+    /** 116 pagos por cheque e 58 devolvidos em dinheiro. O cheque volta: deve os 58 que ficaram na factura e os 58 que recebeu sem ter pago. */
+    @Test
+    void umChequeDevolvidoAnulaSeMesmoDepoisDeUmaNotaDevolvidaEmDinheiro() {
+        var fatura = faturaDe116();
+        var cheque = recebido(fatura, porBanco("116", "CHEQUE", banco)).texto("id");
+        assertThat(liquidar(creditadaEmMetade(fatura), Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        deve(fatura, "0.00");
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(cheque));
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(cheque, "naoCobrado", false));
+        recusa(PEDIDO_INVALIDO, () -> anular(cheque, "naoCobrado", true, "sessaoCaixa", caixa));
+        var r = anular(cheque, "naoCobrado", true, "motivo", "Cheque sem cobertura");
+        assertThat(campos(r.corpo(), "anulado", "naoCobrado", "motivoAnulacao")).containsExactly("true", "true", "Cheque sem cobertura");
+        assertThat(pedir("GET", "/faturas/" + fatura + "/recebimentos", admin, null).corpo().get("itens").get(0)).isEqualTo(r.corpo());
+        assertThat(bd.fetchSingle("SELECT depois::text FROM registo_auditoria WHERE operacao = 'ANULAR' AND entidade_id = '" + cheque + "'").get(0, String.class)).contains("\"naoCobrado\": true");
+        deve(fatura, "116.00");
+        assertThat(saldoDeCaixa(caixa)).as("do caixa só saiu a devolução").isEqualByComparingTo("942");
+        recusa(RECEBIMENTO_JA_ANULADO, () -> anular(cheque, "naoCobrado", true));
+
+        // Creditar o resto já não devolve nada: abate os outros 58 e ficam por cobrar os que saíram do caixa.
+        assertThat(liquidar(creditada(nota(fatura, "linhas", List.of(aCreditar(0, "0.5")))).texto("id"), Map.of()).estado()).isEqualTo(200);
+        deve(fatura, "58.00");
+        recusa(PAGAMENTO_EXCEDE_SALDO, () -> receber(fatura, recebimento("58.01")));
+        recebido(fatura, recebimento("58"));
+        deve(fatura, "0.00");
+        assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("1000");
+    }
+
+    /** 50 em dinheiro e 66 por transferência que falha, com 58 devolvidos: pagou 50, levou 58 e ficou com metade. */
+    @Test
+    void umaTransferenciaFalhadaNumaFacturaPagaEmParte() {
+        var fatura = faturaDe116();
+        var dinheiro = recebido(fatura, recebimento("50")).texto("id");
+        var transferencia = recebido(fatura, porBanco("66", "TRANSFERENCIA", banco)).texto("id");
+        assertThat(liquidar(creditadaEmMetade(fatura), Map.of("meio", "TRANSFERENCIA", "contaBancaria", banco)).estado()).isEqualTo(200);
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(transferencia));
+        assertThat(anular(transferencia, "naoCobrado", true).estado()).isEqualTo(200);
+        deve(fatura, "66.00");
+        // O que entrou mesmo continua a não poder sair duas vezes.
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(dinheiro, "sessaoCaixa", caixa));
+        recusa(PEDIDO_INVALIDO, () -> anular(dinheiro, "naoCobrado", true));
+        recusa(PEDIDO_INVALIDO, () -> anular(dinheiro, "naoCobrado", true, "sessaoCaixa", caixa));
+        recebido(fatura, recebimento("66"));
+        deve(fatura, "0.00");
+    }
+
+    /** Uma nota abatida em parte (50 na dívida, 8 devolvidos), e outra ainda por liquidar. */
+    @Test
+    void umChequeDevolvidoComNotasAbatidasOuPorLiquidar() {
+        var fatura = faturaDe116();
+        var cheque = recebido(fatura, porBanco("66", "CHEQUE", banco)).texto("id");
+        assertThat(liquidar(creditadaEmMetade(fatura), Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("992");
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(cheque));
+        assertThat(anular(cheque, "naoCobrado", true).estado()).isEqualTo(200);
+        deve(fatura, "66.00");
+
+        cliente = criarCliente();
+        var outra = faturaDe116();
+        var segundo = recebido(outra, porBanco("116", "CHEQUE", banco)).texto("id");
+        var porLiquidar = creditadaEmMetade(outra);
+        assertThat(anular(segundo, "naoCobrado", true).estado()).isEqualTo(200);
+        assertThat(emAberto(outra)).as("a nota ainda não se abateu").isEqualTo("116.00");
+        recusa(PAGAMENTO_EXCEDE_SALDO, () -> receber(outra, recebimento("58.01")));
+        assertThat(liquidar(porLiquidar, Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        assertThat(saldoDeCaixa(caixa)).as("já não há nada a devolver").isEqualByComparingTo("992");
+        deve(outra, "58.00");
+    }
+
+    /** Numa nota de débito nada se devolve; o motivo guarda-se na mesma. As carteiras móveis e o dinheiro não voltam para trás assim. */
+    @Test
+    void naoCobradoNumaNotaDeDebitoESoNosMeiosQuePodemFalhar() {
+        var debito = debitada(debito()).texto("id");
+        var r = receberDebito(debito, porBanco("116", "CHEQUE", banco)).texto("id");
+        assertThat(anular(r, "naoCobrado", true).texto("naoCobrado")).isEqualTo("true");
+        assertThat(anular(receberDebito(debito, porBanco("116", "CHEQUE", banco)).texto("id")).corpo().has("naoCobrado")).isFalse();
+        var mpesa = recebido(faturaDe116(), porBanco("1", "MPESA", carteira)).texto("id");
+        recusa(PEDIDO_INVALIDO, () -> anular(mpesa, "naoCobrado", true));
+    }
+
     @Test
     void repetirDevolveOMesmoEComOutrosDadosRecusa() throws Exception {
         var fatura = faturaDe116();
@@ -155,7 +254,7 @@ class RecebimentosTest extends CenarioComDinheiro {
             var pedido = new Recebimentos.Pedido(UUID.randomUUID(), d("1.00"), INICIO, meio, null);
             assertThatThrownBy(() -> recebimentos.receberFatura(fatura, pedido, quem(autor, outra))).hasMessage(MEIO_PAGAMENTO_SEM_PERMISSAO.name());
             assertThat(recebimentos.receberFatura(fatura, pedido, quem(autor, certa)).recebimento().getValor()).isEqualByComparingTo("1");
-            assertThatThrownBy(() -> recebimentos.anular(pedido.id(), "Engano no valor", meio.sessaoCaixa(), quem(autor, outra))).hasMessage(MEIO_PAGAMENTO_SEM_PERMISSAO.name());
+            assertThatThrownBy(() -> recebimentos.anular(pedido.id(), "Engano no valor", meio.sessaoCaixa(), false, quem(autor, outra))).hasMessage(MEIO_PAGAMENTO_SEM_PERMISSAO.name());
         }
     }
 
