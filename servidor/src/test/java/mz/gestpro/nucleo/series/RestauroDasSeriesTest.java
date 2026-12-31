@@ -528,6 +528,26 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         assertThat(situacao().get("podeContinuar").asBoolean()).isFalse();
     }
 
+    /** O número está no registo, mas é de outra fatura: entregá-la dava dois papéis com o mesmo número. */
+    @Test
+    void oPdfDeUmDocumentoQueNaoEODoRegistoNaoSai() throws Exception {
+        emitir(1);
+        var copia = copiar();
+        var um = Files.readAllBytes(ficheiroDoRegisto());
+        var retida = emitir(fatura("observacoes", "Ficou por registar"));
+        assertThat(retida.texto("numero")).isEqualTo("FAT/2027/000002");
+        parar();
+        var primeira = base;
+        base = novaBase(copia);
+        Files.write(ficheiroDoRegisto(), um);
+        arrancar();
+        assertThat(numero(fatura("observacoes", "A que saiu"))).isEqualTo("FAT/2027/000002");
+        parar();
+        base = primeira;
+        arrancar();
+        assertThat(pedirBytes("/faturas/" + retida.texto("id") + "/pdf", admin).estado()).isEqualTo(409);
+    }
+
     /** Uma série atrás e outra à frente são duas histórias, mesmo que só por um. */
     @Test
     void umaSerieAtrasEOutraAFrenteNaoProva() throws Exception {

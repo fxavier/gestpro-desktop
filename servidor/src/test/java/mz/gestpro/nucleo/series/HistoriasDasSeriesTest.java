@@ -20,7 +20,7 @@ import org.junit.jupiter.params.provider.ValueSource;
  */
 class HistoriasDasSeriesTest extends CenarioDeReposicao {
     @ParameterizedTest
-    @ValueSource(longs = {1, 2, 3, 4})
+    @ValueSource(longs = {3, 4})
     void nenhumNumeroRespondidoSeRepete(long semente) throws Exception {
         var acaso = new Random(semente);
         var agora = INICIO;

@@ -24,7 +24,8 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @TesteDoServidor
-@TestPropertySource(properties = "teste.contexto=series") // apaga as séries: não partilha a base com quem emite
+// Apaga as séries: não partilha a base com quem emite. Cinquenta fios esperam por dez ligações: num disco ocupado passavam os 3 s de sempre.
+@TestPropertySource(properties = {"teste.contexto=series", "spring.datasource.hikari.connection-timeout=30000"})
 class SeriesTest {
     @Autowired Series series;
     @Autowired DSLContext bd;
@@ -111,8 +112,7 @@ class SeriesTest {
 
     @Test
     void cinquentaAoMesmoTempoSemFalhasNemRepetidosMesmoComUmaEmCadaCincoDesfeita() throws Exception {
-        // Tantos quantas as ligações à base: os outros só esperavam por uma, e com o disco ocupado passava o prazo dela.
-        try (var executor = Executors.newFixedThreadPool(10)) {
+        try (var executor = Executors.newFixedThreadPool(50)) {
             var tarefas = new ArrayList<Callable<String>>();
             for (int i = 0; i < 50; i++) {
                 boolean falha = i % 5 == 0;

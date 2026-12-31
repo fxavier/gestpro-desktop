@@ -144,7 +144,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 `ENCERRAR` nunca é recusado por causa do estado das séries. Se a decisão ficar tomada mas o registo não se gravar, o 503 leva `decidido` nos detalhes; leva também `repetir` se for preciso decidir outra vez, porque nasceu uma história que o ficheiro não tem.
 
-**A ferramenta de restauro** nunca toca em `series/registo.json`. Depois de repor e migrar a base, e antes de arrancar o servidor, chama `nucleo.Reposicoes.registar`, que não precisa do Spring. Limite conhecido: quem repuser uma imagem do disco inteiro, base e registo ao mesmo tempo, não é detectado; nem quem reponha à mão, num computador novo já arrancado, uma cópia de antes da V17 que não tenha série nenhuma.
+**A ferramenta de restauro** nunca toca em `series/registo.json`. Depois de repor e migrar a base, e antes de arrancar o servidor, chama `nucleo.Reposicoes.registar`, que não precisa do Spring. Limite conhecido: quem repuser uma imagem do disco inteiro, base e registo ao mesmo tempo, não é detectado; nem quem reponha à mão, num computador novo já arrancado, uma cópia de antes da V17: sem história na base nem ficheiro, passa por uma primeira execução. Outro: depois de `ENCERRAR`, a base passa a valer no registo, e o PDF de um documento que tinha ficado retido sai, mesmo que outra história já tenha dado esse número.
 
 ## Auditoria
 

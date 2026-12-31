@@ -249,7 +249,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     void exigir(SerieDocumentoRecord serie, int sequencia) {
         if (sequencia < ultimo(serie)) return;
         if (!iniciado && !bd.fetchExists(REGISTO_EXTERNO)) return;
-        if (tem(ler(), chave(serie), sequencia)) return;
+        if (tem(ler(), serie, sequencia)) return;
         try {
             acertar(Set.of());
         } catch (Recusa e) {
@@ -257,9 +257,11 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         }
     }
 
-    private static boolean tem(Ficheiro ficheiro, String serie, int sequencia) {
-        var entrada = ficheiro == null ? null : ficheiro.series().get(serie);
-        return entrada != null && entrada.ultimo() >= sequencia;
+    /** O número não chega: depois de duas reposições à mão, o do registo pode ser de outro documento. */
+    private boolean tem(Ficheiro ficheiro, SerieDocumentoRecord serie, int sequencia) {
+        var e = ficheiro == null ? null : ficheiro.series().get(chave(serie));
+        if (e == null || e.ultimo() < sequencia) return false;
+        return e.ultimo() > sequencia || e.hash() == null || new Hashes(e.hash(), e.hashCompleto()).equals(hashes(serie, sequencia));
     }
 
     /** Nulo se bate certo ou se o registo está só atrasado. */
