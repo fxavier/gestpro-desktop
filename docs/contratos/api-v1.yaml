@@ -158,9 +158,12 @@ paths:
   /copias:
     get:
       operationId: consultarCopias
-      description: O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro.
+      description: |
+        O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro.
+        Um destino que não responda em poucos segundos aparece com DESTINO_INACESSIVEL.
       x-classe: CONSULTA
       x-permissao: core_tenancy:ver
+      x-transaccao: propria
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/EstadoDasCopias' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -386,6 +389,7 @@ paths:
         `destino` é o que diz a cópia do registo no destino das cópias de segurança. Não prova nada, mas desmente: se estiver à frente do registo, é REGISTO_DIVERGENTE e só se pode encerrar.
       x-classe: CONSULTA
       x-permissao: core_tenancy:ver
+      x-transaccao: propria
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/RegistoDeSeries' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -393,11 +397,12 @@ paths:
     post:
       operationId: decidirSeries
       description: |
-        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
+        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. DESTINO_DAS_COPIAS_INDISPONIVEL se o destino das cópias não responder, ou se foi ele que desmentiu o registo e agora não está lá: liga-se e repete-se, ou encerra-se.
         ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
         NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
+      x-transaccao: propria
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDasSeries' } } } }
       responses:
         '204': { description: Decidido }
@@ -2193,7 +2198,7 @@ components:
         motivo: { type: string, enum: [REPOSICAO, BASE_ATRASADA, REGISTO_EM_FALTA, REGISTO_DIVERGENTE], description: Só com POR_CONFIRMAR }
         detectadoEm: { type: string, format: date-time }
         copiaDe: { type: string, format: date-time, description: 'De quando é a cópia reposta, se se sabe' }
-        podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir e o registo prova os últimos números' }
+        podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir, o registo prova os últimos números e o destino das cópias, se for preciso ouvi-lo, está lá' }
         series:
           type: array
           items:

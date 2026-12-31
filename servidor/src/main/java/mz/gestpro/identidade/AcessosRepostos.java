@@ -1,10 +1,12 @@
 package mz.gestpro.identidade;
 
 import static mz.gestprobd.Tables.CODIGO_EMPARELHAMENTO;
+import static mz.gestprobd.Tables.CODIGO_RECUPERACAO;
 import static mz.gestprobd.Tables.POSTO;
 import static mz.gestprobd.Tables.SESSAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
 
+import java.time.Instant;
 import java.util.List;
 import org.jooq.DSLContext;
 
@@ -19,6 +21,15 @@ public final class AcessosRepostos {
     public static void terminar(DSLContext bd) {
         bd.deleteFrom(SESSAO).execute();
         bd.deleteFrom(CODIGO_EMPARELHAMENTO).execute();
+    }
+
+    /**
+     * O Código de recuperação com que se abriu a cópia passa a ser o desta base. O que ela traz é o da altura em que se
+     * copiou, que o cliente já pode ter trocado e deitado fora.
+     */
+    public static void guardarCodigo(DSLContext bd, String codigo, Instant agora) {
+        var c = CODIGO_RECUPERACAO;
+        bd.insertInto(c).set(c.CODIGO, new PalavrasPasse().cifrar(codigo)).set(c.CRIADO_EM, agora).onConflict(c.UNICA).doUpdate().setAllToExcluded().execute();
     }
 
     public static PorRever porRever(DSLContext bd) {

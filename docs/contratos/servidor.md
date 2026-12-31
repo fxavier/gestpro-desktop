@@ -27,7 +27,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `copiarAgora` e `confirmarCodigo`, que mexem num disco que pode não responder, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `copiarAgora`, `confirmarCodigo`, `consultarCopias`, `consultarRegistoDeSeries` e `decidirSeries`, que mexem num disco que pode não responder, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -162,7 +162,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Cópias de segurança
 
-Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a última tem quatro horas, mudou a chave ou a escolha do cliente, ou o destino não a tem; vê-se de 15 em 15 minutos, num fio só para isso. A pasta do destino e a do PostgreSQL vêm da configuração do serviço (`instalacao.md`), nunca da janela.
+Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a última tem quatro horas, não leva a chave ou a escolha actuais do cliente, ou o destino não a tem; vê-se de 15 em 15 minutos. Comparam-se as chaves e não as datas, que vêm de um relógio que pode ter estado errado. Cada cópia ou teste corre num fio seu, um de cada vez. O que não acabar em quatro horas abandona-se, conta como `DESTINO_INACESSIVEL`, e faz-se a seguinte. A pasta do destino e a do PostgreSQL vêm da configuração do serviço (`instalacao.md`), nunca da janela.
 
 **No destino:**
 
@@ -173,19 +173,24 @@ Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a �
 | `AAAA-MM-DDTHHMMSSZ/` | uma cópia: `base.cms` (`pg_dump -Fc`), `chave.p8`, `licenca.cms`, `registo-series.json` (as séries nessa altura) e `manifesto.json` |
 | `documentos/<conjunto>/` | os PDF, um CMS cada um. Só se copiam uma vez |
 
-- **Cifra:** CMS AuthEnvelopedData, AES-256-GCM, com a chave de cada ficheiro cifrada para RSA-3072 (OAEP, SHA-256). Abre-se com `openssl cms -decrypt -inform DER -inkey chave.p8`, sem o GestPro. A palavra-passe é o Código de recuperação em maiúsculas, sem espaços nem hífenes.
+**Um disco pode não responder**, sem dar erro. Fora do fio das cópias, o destino só se lê por `DestinoDasCopias.ver`: uma leitura de cada vez, num fio seu, e quem pede espera no máximo três segundos, sem uma ligação à base nem uma tranca. Passado o prazo, vale como ausente. Quando a resposta chegar, compara-se logo o registo que lá está com o local.
+
+- **Cifra:** CMS AuthEnvelopedData, AES-256-GCM, com a chave de cada ficheiro cifrada para RSA-3072 (OAEP, SHA-256). Abre-se com o OpenSSL 3, `openssl cms -decrypt -inform DER -inkey chave.p8`, sem o GestPro. A palavra-passe é o Código de recuperação em maiúsculas, sem espaços nem hífenes.
 - **Quem abre:** o par do cliente, cuja chave privada vai na cópia protegida pelo código; a chave local (`copias/chave-local.pem`), que só serve para o teste e para repor nesta máquina, e nunca sai dela; e a do fornecedor, se o cliente a aceitou. Esta vem do recurso embebido `/copias/chaves-de-recuperacao.json`, com as regras das outras chaves públicas; está `{}`.
 - **`<conjunto>`** é tirado das chaves que abrem. Se mudarem, os PDF voltam a copiar-se noutra pasta: de outro modo, uma cópia nova trazia documentos que a sua chave não abre. A pasta apaga-se com a última cópia que a usa.
-- **Uma cópia só tem o nome final** depois de o `pg_dump` sair com 0 e de se reler tudo. Até lá é `….parte`, e a tentativa seguinte apaga-a. As contagens, as séries e o `pg_dump` são do mesmo retrato da base.
-- **Ficam** as 30 mais recentes e a primeira de cada um dos 12 meses mais recentes que as tenham; nunca se apaga a que se acabou de fazer nem a última que passou o teste. Conta-se pelas que há, para um relógio adiantado não as apagar.
+- **Uma cópia só tem o nome final** depois de o `pg_dump` sair com 0, de se reler tudo pela mesma leitura que a reposição faz e de se confirmar que o par do cliente abre cada ficheiro. Até lá é `….parte`, e a tentativa seguinte apaga-a. As contagens, as séries e o `pg_dump` são do mesmo retrato da base.
+- **Ficam** as 30 mais recentes e a primeira de cada um dos 12 meses mais recentes que as tenham; nunca se apaga a que se acabou de fazer nem a última que passou o teste. Conta-se pelas que há, para um relógio adiantado não as apagar. As que têm data futura contam à parte, com os mesmos limites: não tomam o lugar das verdadeiras.
+- **`manifesto.json`** leva a contagem dos PDF que faltavam, e não a lista, e o tamanho da base.
 - **Código de recuperação:** quem o muda chama `AoMudarCodigoDeRecuperacao` na mesma transacção, com o anterior, se o souber. Com ele, só muda a protecção da chave; sem ele nasce outro par.
 - **`copia`** só aceita acréscimos e guarda um código de erro, nunca o que os programas escreveram.
 
-**Teste do restauro:** de sete em sete dias, ou um dia depois de falhar. Repõe a última cópia, lida do destino, na base `<base>_prova`, e compara o esquema, as contagens, as séries, o equilíbrio de cada lançamento e o SHA-256 dos PDF. No fim esvazia-a. O servidor não cria essa base: se faltar, `TESTE_SEM_BASE_DE_PROVA`.
+**Teste do restauro:** de sete em sete dias, ou um dia depois de falhar. Repõe a última cópia, lida do destino, na base `<base>_prova`, e compara o esquema, as contagens, as séries, o equilíbrio de cada lançamento e o SHA-256 dos PDF. No fim esvazia-a. Exige livres duas vezes o tamanho da base (as linhas e o diário do PostgreSQL) e mais 300 MB, para nunca comer os 200 MB sem os quais não se emite. O servidor não cria essa base: se faltar, `TESTE_SEM_BASE_DE_PROVA`.
 
 **O registo de séries no destino** actualiza-se depois de cada gravação do local, noutro fio: a venda nunca espera pelo destino. Não prova, por poder estar parado no tempo, mas desmente. Se está à frente do local, ou é de uma história que a base não conhece, o motivo é `REGISTO_DIVERGENTE` e só se pode encerrar. Vê-se ao arrancar, ao consultar e ao decidir, e quando o fio o vai actualizar. Enquanto houver o que decidir, não se escreve por cima dele.
 
-**A ferramenta** (`java -jar servidor.jar repor|destino`) corre sem o Spring e com o servidor parado; o uso está em `instalacao.md`. Monta a cópia numa base nova, com a conta do servidor e nunca com a de administrador, porque uma cópia adulterada pode trazer instruções. Migra-a, regista a reposição, termina as sessões e só então troca os nomes das duas bases, numa transacção. A anterior fica como `<base>_antes_<data>`, e também numa cópia cifrada em `salvaguardas/`.
+Esconder o destino não devolve a prova que ele tirava. Com um `REGISTO_DIVERGENTE` por decidir, ou com um destino que não responde, `CONTINUAR` dá `DESTINO_DAS_COPIAS_INDISPONIVEL`. `ENCERRAR` passa sempre, e com história nova. Limite: com a pen fora desde antes de repor, e sem nada detectado, `CONTINUAR` vale o que valer o registo local; se ela voltar à frente, bloqueia-se nessa altura.
+
+**A ferramenta** (`java -jar servidor.jar repor|destino`) corre sem o Spring e com o servidor parado; o uso está em `instalacao.md`. Monta a cópia numa base nova, com a conta do servidor e nunca com a de administrador, porque uma cópia adulterada pode trazer instruções. Migra-a, regista a reposição, termina as sessões e só então troca os nomes das duas bases, numa transacção. Se a cópia se abriu com um Código de recuperação, é esse que fica a valer; se foi com a chave desta máquina, volta a valer o da data da cópia, e a ferramenta manda gerar outro. A anterior fica como `<base>_antes_<data>`, e também numa cópia cifrada em `salvaguardas/`.
 
 **Limites conhecidos:**
 
@@ -193,5 +198,7 @@ Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a �
 - O teste vê a cópia que está no destino nesse dia, não as anteriores.
 - `gerarCodigoDeRecuperacao` sem o código actual deixa as cópias antigas a depender do antigo.
 - A Licença vai na cópia, mas a ferramenta não a repõe: noutra máquina seria de outra Instalação.
+- Ainda não se abre uma cópia com a chave do fornecedor: a ferramenta só usa a desta máquina ou o código. Falta fazê-lo quando essa chave existir.
+- Um fio preso num disco que nunca responde fica preso até o servidor reiniciar. Abandonam-se cada vez mais devagar.
 - Só discos e pens ligados ao servidor. Uma pasta de rede não está provada.
 - Uma reposição não traz de volta os pacotes de taxas importados depois da cópia.

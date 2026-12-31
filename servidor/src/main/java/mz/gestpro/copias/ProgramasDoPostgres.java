@@ -64,6 +64,12 @@ class ProgramasDoPostgres {
         }
     }
 
+    /** Os testes põem outro no lugar dele. */
+    List<String> comando(String programa) {
+        var nome = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows") ? programa + ".exe" : programa;
+        return List.of(pasta.isBlank() ? nome : Path.of(pasta).resolve(nome).toString());
+    }
+
     /** Os testes matam-no aqui. */
     void depoisDeArrancar(Process processo) {}
 
@@ -97,9 +103,7 @@ class ProgramasDoPostgres {
     }
 
     private Process arrancar(String programa, Ligacao base, List<String> argumentos, ProcessBuilder.Redirect saida) throws Falha {
-        var nome = System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("windows") ? programa + ".exe" : programa;
-        var comando = new ArrayList<String>();
-        comando.add(pasta.isBlank() ? nome : Path.of(pasta).resolve(nome).toString());
+        var comando = new ArrayList<>(comando(programa));
         comando.addAll(argumentos);
         var construtor = new ProcessBuilder(comando).redirectOutput(saida).redirectError(ProcessBuilder.Redirect.DISCARD);
         var ambiente = construtor.environment();
@@ -127,6 +131,6 @@ class ProgramasDoPostgres {
 
     private void terminar(Process processo) {
         processo.destroyForcibly();
-        emCurso = null;
+        if (emCurso == processo) emCurso = null; // o de um trabalho abandonado não apaga o do seguinte
     }
 }

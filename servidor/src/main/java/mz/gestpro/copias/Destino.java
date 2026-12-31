@@ -78,16 +78,15 @@ record Destino(Path raiz, String instalacao) {
 
     /**
      * Ficam as mais recentes e a primeira de cada mês. Conta-se pelas que há e não pela data de hoje: um relógio adiantado
-     * apagava-as quase todas.
+     * apagava-as quase todas. As de data futura, de quando ele esteve adiantado, contam à parte: senão, passavam por ser as
+     * mais recentes durante anos, e as verdadeiras apagavam-se.
      *
      * @param nunca as que não se apagam em caso nenhum: a que se acabou de fazer e a última que passou o teste
      */
-    void aplicarRetencao(Set<String> nunca) throws IOException {
+    void aplicarRetencao(Set<String> nunca, Instant agora) throws IOException {
         var copias = copias();
         var ficam = new HashSet<>(nunca);
-        copias.stream().limit(RECENTES).forEach(ficam::add);
-        copias.stream().collect(Collectors.toMap(n -> n.substring(0, 7), n -> n, (a, b) -> a.compareTo(b) < 0 ? a : b)).entrySet().stream()
-            .sorted((a, b) -> b.getKey().compareTo(a.getKey())).limit(MESES).forEach(m -> ficam.add(m.getValue()));
+        copias.stream().collect(Collectors.partitioningBy(n -> n.compareTo(nome(agora)) > 0)).values().forEach(parte -> ficam.addAll(asQueFicam(parte)));
         for (var nome : copias) {
             if (ficam.contains(nome)) continue;
             // Primeiro deixa de parecer uma cópia: a meio de apagar, já não está completa.
@@ -97,6 +96,13 @@ record Destino(Path raiz, String instalacao) {
             DiscoDoDestino.apagarPasta(parte);
         }
         apagarDocumentosSemCopia();
+    }
+
+    private static Set<String> asQueFicam(List<String> copias) {
+        var ficam = copias.stream().limit(RECENTES).collect(Collectors.toCollection(HashSet::new));
+        copias.stream().collect(Collectors.toMap(n -> n.substring(0, 7), n -> n, (a, b) -> a.compareTo(b) < 0 ? a : b)).entrySet().stream()
+            .sorted((a, b) -> b.getKey().compareTo(a.getKey())).limit(MESES).forEach(m -> ficam.add(m.getValue()));
+        return ficam;
     }
 
     /** Cada conjunto de chaves tem a sua pasta de documentos: apaga-se com a última cópia que a usa. */

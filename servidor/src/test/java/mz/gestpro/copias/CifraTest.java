@@ -60,10 +60,10 @@ class CifraTest {
         assertThatThrownBy(() -> Cifra.desproteger(protegida, "")).isInstanceOf(Cifra.NaoAbre.class);
     }
 
-    /** Uma base de vários GB não pode caber na memória. Aqui passam 1,5 GB por um servidor de 512 MB. */
+    /** Uma base de vários GB não pode caber na memória. Aqui passa mais do que a memória toda. */
     @Test
     void cifraEAbreSemGuardarTudoEmMemoria() throws Exception {
-        long tamanho = 3L * Runtime.getRuntime().maxMemory();
+        long tamanho = Runtime.getRuntime().maxMemory() / 4 * 5;
         try (var ligado = new java.io.PipedInputStream(1 << 20); var saida = new java.io.PipedOutputStream(ligado)) {
             var fio = Thread.ofVirtual().start(() -> {
                 try (saida; var cms = Cifra.cifrar(saida, List.of(UM.getPublic()))) {

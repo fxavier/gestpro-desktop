@@ -126,7 +126,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro. */
+        /**
+         * @description O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro.
+         *     Um destino que não responda em poucos segundos aparece com DESTINO_INACESSIVEL.
+         */
         get: operations["consultarCopias"];
         put?: never;
         /**
@@ -346,7 +349,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
+         * @description CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. DESTINO_DAS_COPIAS_INDISPONIVEL se o destino das cópias não responder, ou se foi ele que desmentiu o registo e agora não está lá: liga-se e repete-se, ou encerra-se.
          *     ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
          *     NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
          */
@@ -2315,7 +2318,7 @@ export interface components {
              * @description De quando é a cópia reposta, se se sabe
              */
             copiaDe?: string;
-            /** @description Verdadeiro se há o que decidir e o registo prova os últimos números */
+            /** @description Verdadeiro se há o que decidir, o registo prova os últimos números e o destino das cópias, se for preciso ouvi-lo, está lá */
             podeContinuar: boolean;
             series: {
                 /** @description Prefixo e ano, por exemplo FAT/2027 ou FAT-7F3K/2027 */

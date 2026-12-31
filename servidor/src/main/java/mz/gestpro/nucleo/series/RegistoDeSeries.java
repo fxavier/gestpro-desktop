@@ -123,7 +123,9 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
     public void iniciar() {
         if (iniciado) return;
         try {
-            transaccao.executeWithoutResult(t -> aoArrancar());
+            // Antes do registo local (ao contrário, parecia à frente dele) e sem uma ligação à base presa: pode demorar.
+            var destino = doDestino().ficheiro();
+            transaccao.executeWithoutResult(t -> aoArrancar(destino));
             iniciado = true;
         } catch (Recusa e) {
             porqueNaoIniciou = e;
@@ -136,9 +138,8 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
      * uma prova. O ficheiro grava-se antes do COMMIT da história: um corte entre os dois deixa um ficheiro igual à base, e
      * ela fica com a história dele. Qualquer outro ficheiro, com a base ainda sem história, é de outra.
      */
-    synchronized void aoArrancar() {
+    synchronized void aoArrancar(Ficheiro destino) {
         if (porDecidir().isPresent()) return;
-        var destino = noDestino(copia.ler()); // antes do registo local: ao contrário, parecia à frente dele
         if (historia() == null) {
             if (!existe() && destino != null) {
                 // Já houve registo nesta Instalação, e a base é de antes dele.
@@ -305,9 +306,13 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
         return bd.fetchExists(REGISTO_EXTERNO, REGISTO_EXTERNO.HISTORIA.eq(historia));
     }
 
-    /** Lê-se sempre antes do registo local. Nulo se não houver, ou não prestar: do destino nada depende para vender. */
-    Ficheiro doDestino() {
-        return noDestino(copia.ler());
+    /** @param ficheiro nulo se não houver, ou não prestar: do destino nada depende para vender */
+    record Destino(CopiaDoRegisto.Estado estado, Ficheiro ficheiro) {}
+
+    /** Lê-se sempre antes do registo local e fora de qualquer transacção: o disco pode não responder. */
+    Destino doDestino() {
+        var lido = copia.ler();
+        return new Destino(lido.estado(), noDestino(lido.octetos()));
     }
 
     private Ficheiro noDestino(Optional<byte[]> octetos) {

@@ -4,17 +4,18 @@ import static mz.gestprobd.Tables.CHAVE_DAS_COPIAS;
 import static mz.gestprobd.Tables.COPIA;
 import static mz.gestprobd.Tables.COPIA_CONFIG;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.DocumentosGuardados;
 import mz.gestpro.contratos.Ficheiros;
@@ -32,7 +33,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * De 15 em 15 minutos vê se é preciso copiar ou testar. Um computador que estava desligado apanha a cópia ao arrancar, sem
- * mais nada. Uma coisa de cada vez, num fio só seu: nenhum pedido espera por isto.
+ * mais nada. Uma coisa de cada vez, e nenhum pedido espera por isto.
  */
 @Component
 class Vigia implements SmartLifecycle {
@@ -57,11 +58,12 @@ class Vigia implements SmartLifecycle {
     private final Copiador copiador;
     private final TesteDeRestauro teste;
     private final Duration cada;
-    private final AtomicBoolean ocupado = new AtomicBoolean();
-    private volatile ScheduledExecutorService fio;
+    private final CopiadorDoRegisto registo;
+    private volatile ScheduledExecutorService relogio;
+    private volatile Trabalho trabalho;
 
     Vigia(DSLContext bd, Clock clock, ChavesDasCopias chaves, DestinoDasCopias destino, DocumentosGuardados documentos, ProgramasDoPostgres programas, DiscoDoDestino disco,
-            Ficheiros ficheiros, IdentidadeDaInstalacao instalacao, Ligacao ligacao, @Value("${gestpro.copias.verificar-cada:15m}") Duration cada) {
+            Ficheiros ficheiros, IdentidadeDaInstalacao instalacao, Ligacao ligacao, CopiadorDoRegisto registo, @Value("${gestpro.copias.verificar-cada:15m}") Duration cada) {
         this.bd = bd;
         this.clock = clock;
         this.chaves = chaves;
@@ -71,29 +73,71 @@ class Vigia implements SmartLifecycle {
         this.copiador = new Copiador(ligacao, programas, disco, ficheiros, instalacao.id());
         this.teste = new TesteDeRestauro(ligacao, programas, ficheiros, documentos);
         this.cada = cada;
+        this.registo = registo;
     }
 
     @Override
     public void start() {
-        fio = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("copias").daemon().factory());
+        relogio = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("vigia-das-copias").daemon().factory());
         // Não logo: ao ligar o computador, o disco e a base têm mais que fazer.
-        fio.scheduleWithFixedDelay(this::verificar, cada.toMillis() / 15, cada.toMillis(), TimeUnit.MILLISECONDS);
+        relogio.scheduleWithFixedDelay(this::comecar, cada.toMillis() / 15, cada.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     @Override
-    public void stop() {
-        fio.shutdownNow();
-        programas.interromper();
-        fio = null;
+    public synchronized void stop() {
+        relogio.shutdownNow();
+        relogio = null;
+        if (trabalho != null) trabalho.interromper();
     }
 
     @Override
     public boolean isRunning() {
-        return fio != null;
+        return relogio != null;
     }
 
     boolean emCurso() {
-        return ocupado.get();
+        var actual = trabalho;
+        return actual != null && actual.isAlive();
+    }
+
+    /** Uma cópia ou um teste, num fio só seu: o disco pode não responder, e o que fica preso é ele. */
+    private class Trabalho extends Thread {
+        private final Instant desde = agora();
+        private volatile Tipo tipo = Tipo.COPIA;
+
+        Trabalho(Runnable tarefa) {
+            super(tarefa, "copias");
+            setDaemon(true);
+        }
+
+        void interromper() {
+            interrupt();
+            programas.interromper();
+        }
+    }
+
+    /**
+     * Um de cada vez. O que ainda não acabou quando já era altura do seguinte abandona-se: de outro modo, uma pen que nunca
+     * respondesse a uma escrita acabava com as cópias até alguém reiniciar o servidor.
+     */
+    private synchronized Optional<Thread> ocupar(Runnable tarefa) {
+        if (emCurso()) {
+            if (!passaram(trabalho.desde, ENTRE_COPIAS)) return Optional.empty();
+            var preso = trabalho;
+            LOG.warn("Há quatro horas que uma cópia ou um teste não acaba. Abandona-se.");
+            trabalho = null; // o que ele ainda faça já não conta
+            preso.interromper();
+            gravar(preso.tipo, preso.desde, null, 0, ErroDeCopia.DESTINO_INACESSIVEL);
+        }
+        trabalho = new Trabalho(() -> {
+            try {
+                tarefa.run();
+            } catch (RuntimeException e) {
+                LOG.warn("Uma cópia ou um teste falhou: {}", e.getClass().getName());
+            }
+        });
+        trabalho.start();
+        return Optional.of(trabalho);
     }
 
     /** O que falta para se poderem fazer cópias. Vazio se não falta nada. */
@@ -105,48 +149,41 @@ class Vigia implements SmartLifecycle {
     }
 
     /** Nunca lança: uma excepção parava as verificações seguintes. */
-    void verificar() {
-        destino.mudou(); // e o Registo de séries, se da outra vez a pen estava fora
+    private Optional<Thread> comecar() {
         try {
-            if (impedimento().isPresent() || !ocupado.compareAndSet(false, true)) return;
-            try {
+            registo.acordar(); // se da outra vez a pen estava fora
+            if (impedimento().isPresent()) return Optional.empty();
+            return ocupar(() -> {
                 if (deveCopiar()) copiar();
                 if (deveTestar()) testar();
-            } finally {
-                ocupado.set(false);
-            }
+            });
         } catch (RuntimeException e) {
             LOG.warn("A verificação das cópias falhou: {}", e.getClass().getName());
+            return Optional.empty();
         }
+    }
+
+    /** O que se faz de 15 em 15 minutos, mas à espera do fim. */
+    void verificar() {
+        comecar().ifPresent(fio -> {
+            try {
+                fio.join();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        });
     }
 
     /** Começa uma cópia, sem esperar por ela. */
     void pedirCopia() {
         impedimento().ifPresent(codigo -> { throw new Recusa(codigo); });
         exigirDestino();
-        if (!ocupado.compareAndSet(false, true)) throw new Recusa(CodigoErro.COPIA_EM_CURSO);
-        try {
-            fio.execute(() -> {
-                try {
-                    copiar();
-                } catch (RuntimeException e) {
-                    LOG.warn("A cópia pedida falhou: {}", e.getClass().getName());
-                } finally {
-                    ocupado.set(false);
-                }
-            });
-        } catch (RuntimeException e) {
-            ocupado.set(false);
-            throw e;
-        }
+        if (ocupar(this::copiar).isEmpty()) throw new Recusa(CodigoErro.COPIA_EM_CURSO);
     }
 
-    private void exigirDestino() {
-        try {
-            destino.actual().orElseThrow().exigir();
-        } catch (Falha e) {
-            throw indisponivel(e.erro.name());
-        }
+    void exigirDestino() {
+        var erro = destino.ver().erro();
+        if (erro != null) throw indisponivel(erro.name());
     }
 
     static Recusa indisponivel(String erro) {
@@ -159,12 +196,17 @@ class Vigia implements SmartLifecycle {
         var feita = ultima.get().getIniciadaEm();
         // Se está no futuro, o relógio andou para trás: não se espera que lá chegue.
         if (passaram(feita, ENTRE_COPIAS)) return true;
-        // A chave ou a escolha mudaram: a cópia seguinte tem de as levar.
-        var mudanca = bd.select(CHAVE_DAS_COPIAS.MUDADA_EM).from(CHAVE_DAS_COPIAS).union(bd.select(COPIA_CONFIG.DECIDIDO_EM).from(COPIA_CONFIG)).fetch(0, Instant.class);
-        if (mudanca.stream().anyMatch(m -> !m.isBefore(feita))) return true;
-        // Uma pen nova, vazia, não pode esperar quatro horas pela primeira.
-        var d = destino.actual().orElseThrow();
-        return Files.exists(d.pasta(Destino.MARCA)) && Files.notExists(d.pasta(ultima.get().getPasta()));
+        if (destino.ver().erro() != null) return false;
+        // Compara-se com o que ela leva, e não as datas da mudança: essas vêm do mesmo relógio, que pode ter estado errado.
+        // Uma pen nova, vazia, também não pode esperar quatro horas pela primeira.
+        var par = ChavesDasCopias.doCliente(bd).orElseThrow();
+        try {
+            var copia = CopiaGuardada.abrir(destino.actual().orElseThrow().pasta(ultima.get().getPasta()));
+            return !Arrays.equals(Files.readAllBytes(copia.pasta().resolve(CopiaGuardada.CHAVE)), par.protegida())
+                || !Copiador.conjunto(chaves.destinatarios(par)).equals(copia.manifesto().documentos());
+        } catch (IOException | Falha e) {
+            return true;
+        }
     }
 
     private boolean deveTestar() {
@@ -181,6 +223,7 @@ class Vigia implements SmartLifecycle {
     private void copiar() {
         var d = destino.actual().orElseThrow();
         registar(Tipo.COPIA, null, () -> {
+            exigirResposta();
             var par = ChavesDasCopias.doCliente(bd).orElseThrow();
             return copiador.paraODestino(d, agora(), par, chaves.destinatarios(par), documentos);
         }).ifPresent(feita -> {
@@ -188,16 +231,23 @@ class Vigia implements SmartLifecycle {
             ficam.add(feita);
             ultimaBoa(Tipo.TESTE).map(CopiaRecord::getPasta).ifPresent(ficam::add);
             try {
-                d.aplicarRetencao(ficam);
-            } catch (java.io.IOException e) {
+                d.aplicarRetencao(ficam, clock.instant());
+            } catch (IOException e) {
                 LOG.warn("Não foi possível apagar cópias antigas: {}", e.getClass().getName());
             }
         });
     }
 
+    /** Um disco que não responde a uma leitura também prendia este fio. */
+    private void exigirResposta() throws Falha {
+        var erro = destino.ver().erro();
+        if (erro != null) throw new Falha(erro);
+    }
+
     private void testar() {
         var nome = ultimaBoa(Tipo.COPIA).orElseThrow().getPasta();
         registar(Tipo.TESTE, nome, () -> {
+            exigirResposta();
             teste.testar(destino.actual().orElseThrow(), nome);
             return new Copiador.Feita(nome, 0);
         });
@@ -205,25 +255,38 @@ class Vigia implements SmartLifecycle {
 
     /** Uma linha por tentativa, no fim. Devolve a pasta se correu bem. */
     private Optional<String> registar(Tipo tipo, String pasta, Tarefa tarefa) {
-        var linha = bd.newRecord(COPIA);
-        linha.setTipo(tipo.name());
-        linha.setIniciadaEm(agora());
-        linha.setPasta(pasta);
+        var eu = (Trabalho) Thread.currentThread();
+        if (trabalho != eu) return Optional.empty(); // abandonado: já há quem conte por ele
+        eu.tipo = tipo;
+        var inicio = agora();
+        Copiador.Feita feita = null;
+        ErroDeCopia erro = null;
         try {
-            var feita = tarefa.fazer();
-            linha.setPasta(feita.nome());
-            linha.setDocumentosEmFalta(feita.documentosEmFalta());
+            feita = tarefa.fazer();
         } catch (Falha e) {
-            linha.setErro(e.erro.name());
+            erro = e.erro;
         } catch (RuntimeException e) {
             LOG.warn("{} falhou: {}", tipo, e.getClass().getName());
-            linha.setErro(ErroDeCopia.ERRO_INTERNO.name());
+            erro = ErroDeCopia.ERRO_INTERNO;
         }
+        synchronized (this) {
+            if (trabalho != eu) return Optional.empty();
+            gravar(tipo, inicio, feita == null ? pasta : feita.nome(), feita == null ? 0 : feita.documentosEmFalta(), erro);
+        }
+        return Optional.ofNullable(feita).map(Copiador.Feita::nome);
+    }
+
+    private void gravar(Tipo tipo, Instant inicio, String pasta, int documentosEmFalta, ErroDeCopia erro) {
+        var linha = bd.newRecord(COPIA);
+        linha.setTipo(tipo.name());
+        linha.setIniciadaEm(inicio);
         linha.setTerminadaEm(agora());
+        linha.setPasta(pasta);
+        linha.setDocumentosEmFalta(documentosEmFalta);
+        linha.setErro(erro == null ? null : erro.name());
         linha.insert();
-        if (linha.getErro() == null) LOG.info("{} de segurança: feito.", tipo);
-        else LOG.warn("{} de segurança: {}.", tipo, linha.getErro());
-        return linha.getErro() == null ? Optional.of(linha.getPasta()) : Optional.empty();
+        if (erro == null) LOG.info("{} de segurança: feito.", tipo);
+        else LOG.warn("{} de segurança: {}.", tipo, erro);
     }
 
     Optional<CopiaRecord> ultimaCopia() {

@@ -8,6 +8,7 @@ import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -66,6 +67,13 @@ class ChavesDasCopias implements AoMudarCodigoDeRecuperacao {
         linha.setPrivadaCifrada(Cifra.proteger(privada, novo));
         linha.setMudadaEm(clock.instant());
         linha.store();
+    }
+
+    /** Numa base reposta: a chave que abriu a cópia, protegida pelo código que a abriu. */
+    static void guardar(DSLContext bd, PrivateKey chave, String codigo, Instant agora) {
+        var c = CHAVE_DAS_COPIAS;
+        bd.insertInto(c).set(c.PUBLICA, publica(chave).getEncoded()).set(c.PRIVADA_CIFRADA, Cifra.proteger(chave, codigo)).set(c.MUDADA_EM, agora)
+            .onConflict(c.UNICA).doUpdate().setAllToExcluded().execute();
     }
 
     /** Vazio nas instalações de antes das cópias, até se gerar um código novo. */

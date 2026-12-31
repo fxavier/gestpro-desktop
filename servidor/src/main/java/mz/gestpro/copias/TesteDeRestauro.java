@@ -5,7 +5,6 @@ import java.io.OutputStream;
 import java.nio.file.Files;
 import java.security.PrivateKey;
 import java.sql.SQLException;
-import java.util.HashSet;
 import mz.gestpro.contratos.DocumentosGuardados;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.copias.ErroDeCopia.Falha;
@@ -77,19 +76,24 @@ final class TesteDeRestauro {
         exigir(Copiador.contagens(bd).equals(m.contagens()), "as contagens");
         exigir(Conferencia.equilibrada(bd), "os lançamentos");
         exigir(JsonMapper.shared().<JsonNode>valueToTree(Conferencia.series(bd)).equals(series), "as séries");
-        var emFalta = new HashSet<>(m.documentosEmFalta());
+        var conjunto = copia.pasta().resolveSibling(Destino.DOCUMENTOS).resolve(m.documentos());
+        int emFalta = 0;
         var estragado = false;
         for (var d : documentos.em(bd)) {
-            if (emFalta.contains(d.caminho())) continue;
+            var ficheiro = CopiaGuardada.ficheiroDoDocumento(conjunto, d);
+            if (Files.notExists(ficheiro)) {
+                emFalta++;
+                continue;
+            }
             try {
                 copia.documento(d, chave);
             } catch (IOException | Cifra.NaoAbre e) {
                 // Apaga-se para a cópia seguinte o voltar a escrever: de outro modo, por lá estar, ficava assim para sempre.
-                Files.deleteIfExists(CopiaGuardada.ficheiroDoDocumento(copia.pasta().resolveSibling(Destino.DOCUMENTOS).resolve(m.documentos()), d));
+                Files.deleteIfExists(ficheiro);
                 estragado = true;
             }
         }
-        if (estragado) throw new Falha(ErroDeCopia.TESTE_DOCUMENTO_ESTRAGADO);
+        if (estragado || emFalta > m.documentosEmFalta()) throw new Falha(ErroDeCopia.TESTE_DOCUMENTO_ESTRAGADO);
     }
 
     private static void exigir(boolean certo, String oque) throws Falha {
@@ -101,8 +105,7 @@ final class TesteDeRestauro {
     /** O instalador põe a base e os dados no mesmo disco. */
     private void exigirEspaco() throws SQLException, Falha {
         try (var ligacao = base.abrir()) {
-            long tamanho = Ligacao.sobre(ligacao).fetchValue("SELECT pg_database_size(current_database())") instanceof Number n ? n.longValue() : 0;
-            if (ficheiros.espacoLivre() < tamanho + (tamanho >> 1)) throw new Falha(ErroDeCopia.TESTE_SEM_ESPACO);
+            if (ficheiros.espacoLivre() < Espaco.paraRepor(Espaco.daBase(Ligacao.sobre(ligacao)))) throw new Falha(ErroDeCopia.TESTE_SEM_ESPACO);
         }
     }
 

@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -22,8 +23,10 @@ import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.CopiaDoRegisto;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Series.Tipo;
+import mz.gestpro.nucleo.series.RegistoDeSeries.Destino;
 import mz.gestpro.nucleo.series.RegistoDeSeries.Entrada;
 import mz.gestpro.nucleo.series.RegistoDeSeries.Ficheiro;
 import mz.gestpro.nucleo.series.RegistoDeSeries.Motivo;
@@ -36,10 +39,10 @@ import org.jooq.impl.DSL;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** O que o administrador faz às séries quando a base e o registo não batem certo. É o único a encerrar séries. */
 @Service
@@ -64,17 +67,27 @@ class DecisaoDasSeries {
     private final RegistoDeSeries registo;
     /** Até o registo ficar gravado, e não só até ao COMMIT: senão, o segundo de dois pedidos ainda o via em falta. */
     private final ReentrantLock vez = new ReentrantLock();
+    private final TransactionTemplate leitura;
+    private final TransactionTemplate escrita;
 
-    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo) {
+    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo, PlatformTransactionManager gestor) {
+        this.leitura = new TransactionTemplate(gestor);
+        this.leitura.setReadOnly(true);
+        this.escrita = new TransactionTemplate(gestor);
         this.bd = bd;
         this.clock = clock;
         this.registo = registo;
     }
 
-    @Transactional(readOnly = true)
     Estado consultar() {
-        // Primeiro o ficheiro e depois a base, como em toda a parte. Se não se conseguir ler, a resposta é a do registo indisponível.
+        registo.iniciar();
         var destino = registo.doDestino();
+        return leitura.execute(t -> consultar(destino));
+    }
+
+    private Estado consultar(Destino visto) {
+        // Primeiro o ficheiro e depois a base, como em toda a parte. Se não se conseguir ler, a resposta é a do registo indisponível.
+        var destino = visto.ficheiro();
         var ficheiro = registo.ler();
         var base = registo.base();
         var porDecidir = registo.porDecidir();
@@ -97,16 +110,21 @@ class DecisaoDasSeries {
             return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false, linhas);
         }
         return new Estado(Situacao.POR_CONFIRMAR, porDecidir.map(r -> Motivo.valueOf(r.getMotivo())).orElse(motivo), porDecidir.map(RestauroRecord::getDetectadoEm).orElse(null),
-            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo), linhas);
+            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo) && !faltaVer(visto, porDecidir), linhas);
     }
 
     private static Map<String, Entrada> series(Ficheiro ficheiro) {
         return ficheiro == null ? Map.of() : ficheiro.series();
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
     void decidir(Decisao decisao, UUID autor) {
+        registo.iniciar();
         var destino = registo.doDestino(); // antes das trancas: um disco lento não pára as vendas
+        escrita.executeWithoutResult(t -> decidir(decisao, autor, destino));
+    }
+
+    private void decidir(Decisao decisao, UUID autor, Destino visto) {
+        var destino = visto.ficheiro();
         vez.lock();
         // Sem prova nasce outra história: se não chegar ao ficheiro, ele não combina com a base e só outra decisão o acerta.
         var repetir = new AtomicBoolean();
@@ -132,16 +150,19 @@ class DecisaoDasSeries {
         var base = registo.base();
         var motivo = registo.motivo(ficheiro, base, destino);
         var agora = clock.instant();
-        if (registo.porDecidir().isEmpty()) {
+        var porDecidir = registo.porDecidir();
+        if (porDecidir.isEmpty()) {
             if (motivo != null) registo.detectado(motivo); // apareceu com o servidor a andar
             else if (decisao != Decisao.ENCERRAR || !presa(base, Maputo.dia(agora))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         }
         if (decisao == Decisao.CONTINUAR && !prova(motivo)) throw new Recusa(CodigoErro.SEM_PROVA);
+        var faltaVer = faltaVer(visto, porDecidir);
+        if (decisao == Decisao.CONTINUAR && faltaVer) throw new Recusa(CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL);
         registo.exigirEspaco();
 
         if (ficheiro != null) trazerDoRegisto(ficheiro, base, autor, agora);
         if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, destino, autor, agora);
-        if (!prova(motivo)) {
+        if (!prova(motivo) || faltaVer) {
             registo.novaHistoria(destino);
             repetir.set(true);
         }
@@ -156,6 +177,15 @@ class DecisaoDasSeries {
 
     private static boolean prova(Motivo motivo) {
         return motivo == null || motivo == Motivo.BASE_ATRASADA;
+    }
+
+    /**
+     * O destino desmente o registo local, por isso tirá-lo da frente não o pode fazer valer: nem um disco pendurado, que não
+     * se sabe o que diz, nem uma pen retirada depois de se ter visto que as histórias são duas.
+     */
+    private static boolean faltaVer(Destino visto, Optional<RestauroRecord> porDecidir) {
+        return visto.estado() == CopiaDoRegisto.Estado.SEM_RESPOSTA
+            || visto.estado() == CopiaDoRegisto.Estado.AUSENTE && porDecidir.filter(r -> r.getMotivo().equals(Motivo.REGISTO_DIVERGENTE.name())).isPresent();
     }
 
     /** Tudo o que o registo sabe a mais passa para a base: o que se perdeu fica em {@code serie_lacuna}. */

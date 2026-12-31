@@ -109,9 +109,11 @@ class TesteDoRestauroTest extends CenarioDeCopias {
     void semEspacoNaoSeRepoe() {
         baseDeProva();
         var nome = copia().getFileName().toString();
-        disco.livre = 1 << 20;
+        long tamanho = naBase(b -> ((Number) b.fetchValue("SELECT pg_database_size(current_database())")).longValue());
+        // A base escreve-se nela e no diário do PostgreSQL, e os 200 MB sem os quais não se emite têm de sobrar.
+        disco.livre = 2 * tamanho + (299L << 20);
         assertThat(testar(nome)).isEqualTo("TESTE_SEM_ESPACO");
-        disco.livre = Long.MAX_VALUE;
+        disco.livre = 2 * tamanho + (310L << 20);
         assertThat(testar(nome)).isNull();
     }
 
@@ -127,6 +129,37 @@ class TesteDoRestauroTest extends CenarioDeCopias {
         assertThat(pdf).doesNotExist();
         assertThat(testar(copia().getFileName().toString())).isNull();
         assertThat(pdf).exists();
+        Files.delete(pdf);
+        assertThat(testar(noDestino().getFirst())).as("a cópia dizia que o levava").isEqualTo("TESTE_DOCUMENTO_ESTRAGADO");
+    }
+
+    /** Com o relógio adiantado fizeram-se trinta. Depois de o acertar, as verdadeiras não podem perder para elas. */
+    @Test
+    void asCopiasDeDataFuturaContamAParte() throws Exception {
+        var d = new Destino(destino, instalacao.id());
+        var modelo = Files.readAllBytes(copia().resolve(Manifesto.NOME));
+        DiscoDoDestino.apagarPasta(destino.resolve(noDestino().getFirst()));
+        for (int i = 0; i < 71; i++) {
+            var quando = i < 31 ? Instant.parse("2031-01-01T00:00:00Z").plus(Duration.ofHours(4L * i)) : Instant.parse("2027-02-10T00:00:00Z").plus(Duration.ofHours(4L * (i - 31)));
+            Files.write(Files.createDirectory(destino.resolve(Destino.nome(quando))).resolve(Manifesto.NOME), modelo);
+            d.aplicarRetencao(Set.of(Destino.nome(quando)), quando);
+        }
+        assertThat(noDestino().stream().filter(n -> n.startsWith("2027"))).hasSize(31);
+    }
+
+    /** A última que passou o teste pode ser a única que presta: a vigia nunca a apaga. */
+    @Test
+    void aVigiaGuardaAUltimaTestadaPorMaisCopiasQueSeFacam() throws Exception {
+        baseDeProva();
+        var modelo = Files.readAllBytes(copia().resolve(Manifesto.NOME));
+        assertThat(testar()).isNull();
+        var testada = estado().get("ultimoTeste").get("pasta").asString();
+        for (int i = 1; i <= 40; i++) {
+            relogio.agora = relogio.agora.plus(Duration.ofMinutes(1));
+            Files.write(Files.createDirectory(destino.resolve(Destino.nome(relogio.agora))).resolve(Manifesto.NOME), modelo);
+        }
+        copia();
+        assertThat(noDestino()).contains(testada).hasSize(32); // e a primeira do mês
     }
 
     /** O destino de quatro em quatro horas durante dois anos. */
@@ -140,12 +173,12 @@ class TesteDoRestauroTest extends CenarioDeCopias {
             Files.write(pasta.resolve(Manifesto.NOME), modelo);
         }
         var alheia = Files.createDirectory(destino.resolve("fotografias"));
-        d.aplicarRetencao(Set.of("2025-03-05T130000Z"));
+        d.aplicarRetencao(Set.of("2025-03-05T130000Z"), Instant.parse("2027-01-01T00:00:00Z"));
         var ficaram = noDestino();
         assertThat(ficaram).hasSize(30 + 12 + 1).contains("2025-03-05T130000Z", "2026-01-01T010000Z", "2026-02-01T010000Z", "2026-12-01T010000Z", "2026-12-31T130000Z", "2026-12-17T010000Z")
             .doesNotContain("2025-12-01T010000Z", "2026-02-01T130000Z", "2026-12-16T130000Z");
         assertThat(alheia).as("só se apaga o que é nosso").exists();
-        d.aplicarRetencao(Set.of("2025-03-05T130000Z"));
+        d.aplicarRetencao(Set.of("2025-03-05T130000Z"), Instant.parse("2027-01-01T00:00:00Z"));
         assertThat(noDestino()).isEqualTo(ficaram);
         assertThat(List.of(destino.toFile().list())).noneMatch(n -> n.endsWith(".parte"));
     }

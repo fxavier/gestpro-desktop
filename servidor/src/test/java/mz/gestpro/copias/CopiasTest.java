@@ -2,6 +2,7 @@ package mz.gestpro.copias;
 
 import static mz.gestpro.contratos.CodigoErro.CODIGO_RECUPERACAO_INVALIDO;
 import static mz.gestpro.contratos.CodigoErro.COPIAS_SEM_CODIGO;
+import static mz.gestpro.contratos.CodigoErro.COPIA_EM_CURSO;
 import static mz.gestpro.contratos.CodigoErro.COPIAS_SEM_ESCOLHA;
 import static mz.gestpro.contratos.CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL;
 import static mz.gestpro.contratos.CodigoErro.INSTALACAO_EM_LEITURA;
@@ -271,6 +272,85 @@ class CopiasTest extends CenarioDeCopias {
         assertThat(abrir(primeira, FORNECEDOR.getPrivate())).isNotEmpty();
     }
 
+    /** O código de saída, sem que nada mais corra mal: escreve uma parte, fecha tudo em ordem e sai com 1. */
+    @Test
+    void umPgDumpQueSaiComErroNaoDaCopia() {
+        activarCopias();
+        pgDump = List.of(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-cp", System.getProperty("java.class.path"), PgDumpQueFalha.class.getName());
+        assertThat(pedirCopia().get("erro").asString()).isEqualTo("PG_DUMP_FALHOU");
+        assertThat(noDestino()).isEmpty();
+        assertThat(partes()).isEmpty();
+    }
+
+    /** Uma pen avariada aceita tudo e guarda outra coisa. */
+    @Test
+    void oQueSeReleTemDeSerOQueSeEscreveu() {
+        activarCopias();
+        for (var ficheiro : List.of(CopiaGuardada.BASE, CopiaGuardada.CHAVE)) {
+            pen.estraga = ficheiro;
+            assertThat(pedirCopia().get("erro").asString()).as(ficheiro).isEqualTo("COPIA_NAO_CONFERE");
+            assertThat(noDestino()).isEmpty();
+        }
+        pen.estraga = null;
+        copia();
+    }
+
+    /** Sem o par do cliente entre quem a abre, era uma cópia que ele nunca conseguia usar. */
+    @Test
+    void umaCopiaQueOClienteNaoAbreNaoFica() throws Exception {
+        activarCopias();
+        var par = naBase(b -> ChavesDasCopias.doCliente(b).orElseThrow());
+        var copiador = new Copiador(peca(Ligacao.class), peca(ProgramasDoPostgres.class), pen, ficheiros, instalacao.id());
+        assertThatThrownBy(() -> copiador.paraODestino(new Destino(destino, instalacao.id()), relogio.agora, par, List.of(FORNECEDOR.getPublic()), new mz.gestpro.faturacao.PdfsGuardados()))
+            .hasMessage("COPIA_NAO_CONFERE");
+        assertThat(noDestino()).isEmpty();
+    }
+
+    @Test
+    void umaDeCadaVez() throws Exception {
+        activarCopias();
+        var preso = new java.util.concurrent.CountDownLatch(1);
+        var solta = new java.util.concurrent.CountDownLatch(1);
+        aoDespejar = p -> {
+            preso.countDown();
+            esperar(solta);
+        };
+        relogio.agora = relogio.agora.plus(Duration.ofMinutes(1));
+        assertThat(pedir("POST", "/copias", admin, null).estado()).isEqualTo(202);
+        assertThat(preso.await(30, TimeUnit.SECONDS)).isTrue();
+        assertThat(estado().get("emCurso").asBoolean()).isTrue();
+        assertThat(pedir("POST", "/copias", admin, null).codigo()).isEqualTo(COPIA_EM_CURSO);
+        relogio.agora = relogio.agora.plus(Duration.ofMinutes(15));
+        peca(Vigia.class).verificar();
+        solta.countDown();
+        ate(() -> !estado().get("emCurso").asBoolean());
+        assertThat(noDestino()).hasSize(1);
+        assertThat(contar("copia")).isEqualTo(1);
+    }
+
+    private static void esperar(java.util.concurrent.CountDownLatch solta) {
+        try {
+            solta.await(60, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** O código trocou-se com o relógio adiantado: a cópia já o leva, e a data da mudança continua no futuro. */
+    @Test
+    void umaMudancaComDataFuturaNaoFazCopiarSempre() {
+        activarCopias();
+        relogio.agora = relogio.agora.plus(Duration.ofDays(20));
+        admin = entrar("admin");
+        assertThat(gerar(Map.of("palavraPasse", PALAVRA_PASSE)).estado()).isEqualTo(201);
+        relogio.agora = relogio.agora.minus(Duration.ofDays(20));
+        for (int i = 0; i < 4; i++) {
+            passar(Duration.ofMinutes(15));
+            peca(Vigia.class).verificar();
+        }
+        assertThat(noDestino()).hasSize(1);
+    }
+
     /** Um PDF perdido no servidor não pode parar as cópias para sempre, mas tem de se saber. */
     @Test
     void umPdfEmFaltaNoServidorNaoImpedeACopia() throws Exception {
@@ -279,6 +359,11 @@ class CopiasTest extends CenarioDeCopias {
         Files.delete(Path.of(dados, "faturas", um + ".pdf"));
         copia();
         assertThat(estado().get("ultimaCopia").get("documentosEmFalta").asInt()).isEqualTo(1);
+        // Alterado no disco é o mesmo que perdido: não se leva como se fosse o documento.
+        Files.writeString(Path.of(dados, "faturas", um + ".pdf"), "outro");
+        var copia = copia();
+        assertThat(estado().get("ultimaCopia").get("documentosEmFalta").asInt()).isEqualTo(1);
+        assertThat(documentoNoDestino(copia, um)).doesNotExist();
     }
 
     @Test
@@ -375,10 +460,19 @@ class CopiasTest extends CenarioDeCopias {
         var comando = new ProcessBuilder("openssl", "cms", "-decrypt", "-binary", "-inform", "DER", "-in", copia.resolve("base.cms").toString(), "-inkey",
             daChave.resolve("chave.p8").toString(), "-passin", "env:CODIGO", "-out", claro.toString()).redirectErrorStream(true);
         comando.environment().put("CODIGO", Codigo.normalizar(codigo));
+        exigirOpenssl3();
         var processo = comando.start();
         var texto = new String(processo.getInputStream().readAllBytes(), StandardCharsets.UTF_8);
         if (processo.waitFor() != 0) throw new IOException(texto);
         return Files.readAllBytes(claro);
+    }
+
+    /** O LibreSSL que vem com o macOS também se chama openssl, e não lê este formato. */
+    private static void exigirOpenssl3() throws Exception {
+        var processo = new ProcessBuilder("openssl", "version").redirectErrorStream(true).start();
+        var versao = new String(processo.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
+        if (!versao.matches("(?s)OpenSSL ([3-9]|[1-9]\\d).*"))
+            throw new IllegalStateException("É preciso o OpenSSL 3 no PATH, e o que lá está é «" + versao + "». Em macOS: $(brew --prefix openssl@3)/bin.");
     }
 
     private static byte[] abrir(Path copia, java.security.PrivateKey chave) throws Exception {

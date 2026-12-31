@@ -24,6 +24,9 @@ class DiscoDoDestino {
         void para(OutputStream ficheiro) throws IOException, ErroDeCopia.Falha, E;
     }
 
+    /** Os testes penduram-no aqui. */
+    void antesDeLer() {}
+
     OutputStream abrir(Path ficheiro) throws IOException {
         return Channels.newOutputStream(FileChannel.open(ficheiro, CREATE, WRITE, TRUNCATE_EXISTING));
     }

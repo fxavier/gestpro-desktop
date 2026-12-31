@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
+import java.security.PublicKey;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.DocumentosGuardados.Documento;
 import mz.gestpro.copias.ErroDeCopia.Falha;
@@ -33,7 +34,7 @@ record CopiaGuardada(Path pasta, Manifesto manifesto) {
         } catch (RuntimeException e) {
             throw new Falha(ErroDeCopia.COPIA_NAO_CONFERE);
         }
-        if (m == null || m.feitaEm() == null || m.ficheiros() == null || !m.ficheiros().containsKey(BASE) || m.documentos() != null && !CONJUNTO.matcher(m.documentos()).matches())
+        if (m == null || m.feitaEm() == null || m.tamanho() < 0 || m.documentosEmFalta() < 0 || m.ficheiros() == null || !m.ficheiros().containsKey(BASE) || m.documentos() != null && !CONJUNTO.matcher(m.documentos()).matches())
             throw new Falha(ErroDeCopia.COPIA_NAO_CONFERE);
         return new CopiaGuardada(pasta, m);
     }
@@ -45,6 +46,13 @@ record CopiaGuardada(Path pasta, Manifesto manifesto) {
             if (!nome.matches("[a-z0-9-]+\\.(cms|p8|json)") || f.getValue() == null) throw new Falha(ErroDeCopia.COPIA_NAO_CONFERE);
             var ficheiro = pasta.resolve(nome);
             if (!Files.isRegularFile(ficheiro) || !resumo(ficheiro).equals(f.getValue().sha256())) throw new Falha(ErroDeCopia.COPIA_NAO_CONFERE);
+        }
+    }
+
+    /** Sem a chave não se pode abrir, mas vê-se para quem está cifrada. */
+    void exigirPara(PublicKey chave) throws IOException, Falha {
+        try (var cifrado = ler(pasta.resolve(BASE))) {
+            if (!Cifra.eDestinatario(cifrado, chave)) throw new Falha(ErroDeCopia.COPIA_NAO_CONFERE);
         }
     }
 

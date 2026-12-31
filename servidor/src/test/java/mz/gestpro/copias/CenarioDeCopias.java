@@ -44,6 +44,8 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
     protected boolean haChaveDoFornecedor = true;
     protected final PenDeTeste pen = new PenDeTeste();
     protected volatile Consumer<Process> aoDespejar = p -> {};
+    /** No lugar do verdadeiro, se não for nulo. */
+    protected volatile List<String> pgDump;
 
     record Saida(int codigo, String texto) {}
 
@@ -52,6 +54,14 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
         /** Quantos octetos ainda cabem. */
         volatile long cabem = Long.MAX_VALUE;
         volatile Runnable aoAbrir = () -> {};
+        volatile Runnable aoLer = () -> {};
+        /** O nome do ficheiro em que troca um octeto, sem dar erro. */
+        volatile String estraga;
+
+        @Override
+        void antesDeLer() {
+            aoLer.run();
+        }
 
         @Override
         OutputStream abrir(Path ficheiro) throws IOException {
@@ -64,6 +74,10 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
                         throw new IOException("No space left on device");
                     }
                     if (cabem != Long.MAX_VALUE) cabem -= quantos;
+                    if (ficheiro.getFileName().toString().equals(estraga + Destino.PARTE)) {
+                        octetos = octetos.clone();
+                        octetos[de] ^= 1;
+                    }
                     out.write(octetos, de, quantos);
                 }
 
@@ -150,6 +164,11 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
             @Override
             void depoisDeArrancar(Process processo) {
                 aoDespejar.accept(processo);
+            }
+
+            @Override
+            List<String> comando(String programa) {
+                return pgDump != null && programa.equals("pg_dump") ? pgDump : super.comando(programa);
             }
         }, d -> d.setPrimary(true));
     }

@@ -126,6 +126,14 @@ final class Cifra {
         }
     }
 
+    static boolean eDestinatario(InputStream cifrado, PublicKey chave) {
+        try {
+            return new CMSAuthEnvelopedDataParser(cifrado).getRecipientInfos().get(new KeyTransRecipientId(identificador(chave))) != null;
+        } catch (CMSException | IOException | GeneralSecurityException | RuntimeException e) {
+            return false;
+        }
+    }
+
     /** PEM, para o openssl. A palavra-passe é o código já normalizado: maiúsculas, sem espaços nem hífenes. */
     static byte[] proteger(PrivateKey privada, String codigo) {
         try {

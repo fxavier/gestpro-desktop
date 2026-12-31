@@ -63,6 +63,7 @@ final class Copiador {
             var parte = escrita.nova(nome);
             Map<String, Long> contagens;
             int esquema;
+            long tamanho;
             // Tudo do mesmo retrato: o que se conta aqui é o que vai no ficheiro, mesmo a vender.
             try (var ligacao = base.abrir()) {
                 ligacao.setAutoCommit(false);
@@ -72,6 +73,7 @@ final class Copiador {
                 var retrato = bd.fetchValue("SELECT pg_export_snapshot()").toString();
                 contagens = contagens(bd);
                 esquema = esquema(bd);
+                tamanho = Espaco.daBase(bd);
                 escrita.ficheiro(parte, "registo-series.json", JsonMapper.shared().writeValueAsBytes(Conferencia.series(bd)));
                 escrita.cifrado(parte.resolve(CopiaGuardada.BASE), CopiaGuardada.BASE, claro -> programas.despejar(base, retrato, claro));
             }
@@ -87,11 +89,11 @@ final class Copiador {
             var conjunto = conjunto(destinatarios);
             var emFalta = copiarDocumentos(destino, escrita, conjunto, referidos);
 
-            escrita.reler(parte);
-            escrita.manifesto(parte, new Manifesto(Manifesto.VERSAO, instalacao, agora, Programa.versao(), esquema, conjunto, emFalta, escrita.feitos, contagens));
+            escrita.manifesto(parte, new Manifesto(Manifesto.VERSAO, instalacao, agora, Programa.versao(), esquema, conjunto, emFalta, tamanho, escrita.feitos, contagens));
+            conferir(parte).exigirPara(doCliente.publica());
             destino.exigir(); // uma pen que saiu a meio deixa a pasta onde estava montada
             escrita.dar(parte, destino.pasta(nome));
-            return new Feita(nome, emFalta.size());
+            return new Feita(nome, emFalta);
         } catch (IOException | SQLException | RuntimeException e) {
             throw escrita.falha(e);
         } finally {
@@ -110,10 +112,12 @@ final class Copiador {
             Files.createDirectories(onde);
             var parte = escrita.nova(nome);
             int esquema;
+            long tamanho;
             ChavesDasCopias.Par doCliente;
             try (var ligacao = base.abrir()) {
                 var bd = Ligacao.sobre(ligacao);
                 esquema = esquema(bd);
+                tamanho = Espaco.daBase(bd);
                 doCliente = esquema < 18 ? null : ChavesDasCopias.doCliente(bd).orElse(null);
             }
             var destinatarios = new ArrayList<>(List.of(Cifra.publica(ChavesDasCopias.local(ficheiros))));
@@ -123,8 +127,8 @@ final class Copiador {
             }
             escrita.destinatarios = destinatarios;
             escrita.cifrado(parte.resolve(CopiaGuardada.BASE), CopiaGuardada.BASE, claro -> programas.despejar(base, null, claro));
-            escrita.reler(parte);
-            escrita.manifesto(parte, new Manifesto(Manifesto.VERSAO, instalacao, agora, Programa.versao(), esquema, null, null, escrita.feitos, null));
+            escrita.manifesto(parte, new Manifesto(Manifesto.VERSAO, instalacao, agora, Programa.versao(), esquema, null, 0, tamanho, escrita.feitos, null));
+            conferir(parte);
             escrita.dar(parte, onde.resolve(nome));
             return nome;
         } catch (IOException | SQLException | java.security.GeneralSecurityException | RuntimeException e) {
@@ -134,22 +138,29 @@ final class Copiador {
         }
     }
 
-    /** @return os que faltam no servidor ou já não são o que a base diz. Não impedem a cópia do resto */
-    private List<String> copiarDocumentos(Destino destino, Escrita escrita, String conjunto, List<Documento> referidos) throws IOException, Falha {
+    /** Relê tudo do disco, tal como o há-de fazer quem a repuser. Só depois ela ganha o nome. */
+    private static CopiaGuardada conferir(Path parte) throws IOException, Falha {
+        var copia = CopiaGuardada.abrir(parte);
+        copia.conferir();
+        return copia;
+    }
+
+    /** @return quantos faltam no servidor ou já não são o que a base diz. Não impedem a cópia do resto */
+    private int copiarDocumentos(Destino destino, Escrita escrita, String conjunto, List<Documento> referidos) throws IOException, Falha {
         var pasta = destino.pasta(Destino.DOCUMENTOS).resolve(conjunto);
-        var emFalta = new ArrayList<String>();
+        int emFalta = 0;
         for (var d : referidos) {
             var ficheiro = CopiaGuardada.ficheiroDoDocumento(pasta, d);
             if (Files.exists(ficheiro)) continue;
             var pdf = ficheiros.ler(d.caminho()).filter(p -> MessageDigest.isEqual(Cifra.sha256().digest(p), d.sha256()));
             if (pdf.isEmpty()) {
-                emFalta.add(d.caminho());
+                emFalta++;
                 continue;
             }
             Files.createDirectories(ficheiro.getParent());
             escrita.documento(ficheiro, pdf.get());
         }
-        if (!emFalta.isEmpty()) LOG.warn("Há {} PDF que a base refere e que faltam no servidor ou foram alterados. A cópia fez-se sem eles.", emFalta.size());
+        if (emFalta > 0) LOG.warn("Há {} PDF que a base refere e que faltam no servidor ou foram alterados. A cópia fez-se sem eles.", emFalta);
         return emFalta;
     }
 
@@ -228,11 +239,6 @@ final class Copiador {
                 }
             });
             return new Manifesto.Ficheiro(Cifra.hex(sha256.digest()), ultimo.total);
-        }
-
-        void reler(Path pasta) throws IOException, Falha {
-            for (var f : feitos.entrySet())
-                if (!CopiaGuardada.resumo(pasta.resolve(f.getKey())).equals(f.getValue().sha256())) throw new Falha(ErroDeCopia.COPIA_NAO_CONFERE);
         }
 
         void manifesto(Path pasta, Manifesto m) throws IOException, Falha {

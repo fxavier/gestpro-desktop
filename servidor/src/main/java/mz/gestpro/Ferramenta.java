@@ -59,7 +59,7 @@ final class Ferramenta {
         var configuracao = new Properties();
         try {
             for (var a : argumentos) {
-                if (a.startsWith("--configuracao=")) configuracao.load(Files.newBufferedReader(Path.of(a.substring("--configuracao=".length())), StandardCharsets.UTF_8));
+                if (a.startsWith("--configuracao=")) ler(configuracao, Path.of(a.substring("--configuracao=".length())));
                 else (a.startsWith("--") ? opcoes : soltos).add(a);
             }
             var ferramenta = new Ferramenta(v -> ambiente.getOrDefault(v, configuracao.getProperty(v)), entrada, saida, clock);
@@ -74,6 +74,13 @@ final class Ferramenta {
         } catch (IOException | IllegalStateException | IllegalArgumentException e) {
             saida.println(e instanceof IOException ? "Não se consegue ler o ficheiro de configuração." : e.getMessage());
             return USO;
+        }
+    }
+
+    /** Em octetos, como o Spring lê o mesmo ficheiro: um acento que um entenda, o outro também entende. */
+    private static void ler(Properties configuracao, Path ficheiro) throws IOException {
+        try (var entrada = Files.newInputStream(ficheiro)) {
+            configuracao.load(entrada);
         }
     }
 
@@ -103,6 +110,10 @@ final class Ferramenta {
         saida.println("Reveja quem tem acesso, porque a cópia pode ter trazido de volta quem já não o devia ter.");
         saida.println("  Postos activos:       " + String.join(", ", r.porRever().postos()));
         saida.println("  Utilizadores activos: " + String.join(", ", r.porRever().utilizadores()));
+        if (r.codigoDaCopia()) {
+            saida.println("AVISO: o Código de recuperação que vale agora é o que valia na data desta cópia. Se o trocou depois disso, o que tem guardado já não serve.");
+            saida.println("Gere outro na janela do GestPro, e guarde-o.");
+        } else saida.println("O Código de recuperação que usou é o que fica a valer.");
         saida.println("Se tinha importado um pacote de taxas depois desta cópia, importe-o outra vez.");
         return documentos(r.documentosEmFalta());
     }

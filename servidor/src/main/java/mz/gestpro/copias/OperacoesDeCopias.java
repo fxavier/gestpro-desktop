@@ -21,7 +21,6 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
-import mz.gestpro.copias.ErroDeCopia.Falha;
 import mz.gestpro.identidade.Codigo;
 import mz.gestprobd.tables.records.CopiaRecord;
 import org.jooq.DSLContext;
@@ -44,7 +43,11 @@ class OperacoesDeCopias {
     enum Situacao { ACTIVAS, SEM_DESTINO, SEM_CODIGO, SEM_ESCOLHA }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record EstadoDoDestino(String pasta, boolean noDiscoDosDados, ErroDeCopia erro) {}
+    record EstadoDoDestino(String pasta, boolean noDiscoDosDados, ErroDeCopia erro) {
+        EstadoDoDestino(Destino d, DestinoDasCopias.Visto visto) {
+            this(d.raiz().toString(), visto.noVolumeDosDados(), visto.erro());
+        }
+    }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Tentativa(Instant em, String pasta, Integer documentosEmFalta, ErroDeCopia erro) {}
@@ -76,8 +79,10 @@ class OperacoesDeCopias {
     }
 
     @GetMapping("/copias")
-    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "core_tenancy:ver")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "core_tenancy:ver", transaccaoPropria = true)
     Estado consultarCopias() {
+        // Antes de pedir uma ligação à base: o disco pode não responder.
+        var visto = destino.actual().map(d -> new EstadoDoDestino(d, destino.ver())).orElse(null);
         var situacao = vigia.impedimento().map(c -> switch (c) {
             case COPIAS_SEM_DESTINO -> Situacao.SEM_DESTINO;
             case COPIAS_SEM_CODIGO -> Situacao.SEM_CODIGO;
@@ -86,18 +91,8 @@ class OperacoesDeCopias {
         var ultima = vigia.ultimaCopia();
         var atrasada = situacao == Situacao.ACTIVAS
             && ultima.map(u -> Duration.between(u.getIniciadaEm(), clock.instant()).abs().compareTo(ATRASADA) >= 0).orElse(true);
-        return new Estado(situacao, vigia.emCurso(), atrasada, destino.actual().map(this::estado).orElse(null), chaves.haDoFornecedor(), escolhida(),
+        return new Estado(situacao, vigia.emCurso(), atrasada, visto, chaves.haDoFornecedor(), escolhida(),
             tentativa(ultima), tentativa(vigia.ultimaTentativa()), tentativa(vigia.ultimoTeste()));
-    }
-
-    private EstadoDoDestino estado(Destino d) {
-        ErroDeCopia erro = null;
-        try {
-            d.exigir();
-        } catch (Falha e) {
-            erro = e.erro;
-        }
-        return new EstadoDoDestino(d.raiz().toString(), destino.noVolumeDosDados(), erro);
     }
 
     private static Tentativa tentativa(Optional<CopiaRecord> linha) {
@@ -135,14 +130,12 @@ class OperacoesDeCopias {
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar", transaccaoPropria = true)
     Resultado confirmarCodigo(@Valid @RequestBody Confirmacao p) {
         var d = destino.actual().orElseThrow(() -> new Recusa(CodigoErro.COPIAS_SEM_DESTINO));
+        vigia.exigirDestino();
         byte[] protegida;
         try {
-            d.exigir();
             List<String> copias = d.copias();
             if (copias.isEmpty()) throw Vigia.indisponivel("SEM_COPIAS");
             protegida = Files.readAllBytes(d.pasta(copias.getFirst()).resolve(CopiaGuardada.CHAVE));
-        } catch (Falha e) {
-            throw Vigia.indisponivel(e.erro.name());
         } catch (IOException e) {
             throw Vigia.indisponivel(ErroDeCopia.DESTINO_INACESSIVEL.name());
         }

@@ -1,66 +1,102 @@
 package mz.gestpro.copias;
 
 import java.io.IOException;
+import java.time.Duration;
 import mz.gestpro.copias.ErroDeCopia.Falha;
 import mz.gestpro.nucleo.RegistoParaCopiar;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
 /**
  * Leva o Registo externo de séries para o destino, num fio à parte, sempre que ele muda. Se o destino não estiver lá, fica
- * para a mudança seguinte ou para quando a {@link Vigia} o acordar: uma venda nunca espera por uma pen.
+ * para a mudança seguinte, para quando ele responder ou para quando a {@link Vigia} o acordar: uma venda nunca espera por uma pen.
  */
 @Component
 class CopiadorDoRegisto implements SmartLifecycle {
     private static final Logger LOG = LoggerFactory.getLogger(CopiadorDoRegisto.class);
+    private static final Duration ABANDONO = Duration.ofMinutes(15);
 
     private final DestinoDasCopias destino;
     private final RegistoParaCopiar registo;
     private final DiscoDoDestino disco;
-    private volatile Thread fio;
+    private final Duration abandono;
+    private Thread fio;
+    /** Quando começou a escrita em curso; zero se não há nenhuma. */
+    private volatile long aEscrever;
 
+    @Autowired
     CopiadorDoRegisto(DestinoDasCopias destino, RegistoParaCopiar registo, DiscoDoDestino disco) {
+        this(destino, registo, disco, ABANDONO);
+    }
+
+    CopiadorDoRegisto(DestinoDasCopias destino, RegistoParaCopiar registo, DiscoDoDestino disco, Duration abandono) {
         this.destino = destino;
         this.registo = registo;
         this.disco = disco;
+        this.abandono = abandono;
     }
 
     @Override
-    public void start() {
+    public synchronized void start() {
         if (destino.actual().isEmpty()) return;
-        fio = Thread.ofPlatform().name("copia-do-registo").daemon().start(() -> {
-            try {
-                while (true) {
-                    destino.esperarMudanca();
-                    copiar(destino.actual().orElseThrow());
-                }
-            } catch (InterruptedException e) {
-                // O servidor está a parar. O arranque seguinte copia o que faltar.
+        fio = Thread.ofPlatform().name("copia-do-registo").daemon().start(this::correr);
+    }
+
+    /** Só este fio, enquanto for o actual: um que se abandonou não volta ao trabalho. */
+    private void correr() {
+        try {
+            while (eOActual()) {
+                destino.esperarMudanca();
+                copiar(destino.actual().orElseThrow());
             }
-        });
+        } catch (InterruptedException e) {
+            // O servidor está a parar. O arranque seguinte copia o que faltar.
+        }
+    }
+
+    private synchronized boolean eOActual() {
+        return fio == Thread.currentThread();
+    }
+
+    /** Uma escrita que nunca volta não pode deixar de fora os registos seguintes, nem a comparação com o destino. */
+    synchronized void acordar() {
+        if (fio != null && aEscrever != 0 && System.nanoTime() - aEscrever >= abandono.toNanos()) {
+            LOG.warn("A cópia do Registo externo de séries para o destino não acaba. Começa-se outra.");
+            fio.interrupt();
+            aEscrever = 0;
+            start();
+        }
+        destino.mudou();
     }
 
     private void copiar(Destino onde) {
         try {
-            onde.exigir();
-            var novo = registo.paraODestino(destino.lerRegisto());
-            if (novo.isPresent()) disco.<RuntimeException>gravar(onde.pasta(Destino.REGISTO), saida -> saida.write(novo.get()));
+            var visto = destino.ver();
+            if (visto.erro() != null) throw new Falha(visto.erro());
+            if (visto.registoIlegivel()) throw new IOException("ilegível");
+            var novo = registo.paraODestino(visto.registo());
+            if (novo.isEmpty()) return;
+            aEscrever = System.nanoTime() | 1;
+            disco.<RuntimeException>gravar(onde.pasta(Destino.REGISTO), saida -> saida.write(novo.get()));
         } catch (Falha | IOException | RuntimeException e) {
             LOG.warn("O Registo externo de séries não se copiou para o destino: {}", e instanceof Falha f ? f.erro : e.getClass().getName());
+        } finally {
+            if (eOActual()) aEscrever = 0;
         }
     }
 
     @Override
-    public void stop() {
+    public synchronized void stop() {
         var actual = fio;
         fio = null;
         if (actual != null) actual.interrupt();
     }
 
     @Override
-    public boolean isRunning() {
+    public synchronized boolean isRunning() {
         return fio != null;
     }
 }

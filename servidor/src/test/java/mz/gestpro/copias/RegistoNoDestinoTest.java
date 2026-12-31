@@ -113,6 +113,40 @@ class RegistoNoDestinoTest extends CenarioDeCopias {
         assertThat(situacao().get("situacao").asString()).as("não volta a alarmar").isEqualTo("EM_DIA");
     }
 
+    /** O destino conta uma história que esta base não conhece: encerra-se uma vez, e não outra a cada arranque. */
+    @Test
+    void depoisDeEncerrarContraOutraHistoriaODestinoNaoVoltaAAlarmar() throws Exception {
+        emitir(2);
+        ate(() -> ultimo() == 2);
+        var copia = copiar();
+        var antigo = ler(ficheiroDoRegisto());
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        arrancar();
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        numero(fatura());
+        ate(() -> historiaNoDestino().equals(historia()));
+        parar();
+        escrever(ficheiroDoRegisto(), antigo);
+        reporAMao(copia);
+
+        assertThat(situacao().get("motivo").asString()).isEqualTo("REGISTO_DIVERGENTE");
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        numero(fatura());
+        ate(() -> historiaNoDestino().equals(historia()));
+        parar();
+        arrancar();
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+    }
+
+    private String historia() {
+        return JsonMapper.shared().readTree(ler(ficheiroDoRegisto())).get("historia").asString();
+    }
+
+    private String historiaNoDestino() {
+        return JsonMapper.shared().readTree(ler(noDestinoORegisto())).get("registo").get("historia").asString();
+    }
+
     /** A pen estava fora ao arrancar, e já se numerou por cima: bloqueia assim que ela volta. */
     @Test
     void sePenVoltaComUmRegistoMaisRecenteBloqueiaNessaAltura() throws Exception {

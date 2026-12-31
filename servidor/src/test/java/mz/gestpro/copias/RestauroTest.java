@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import mz.gestpro.arranque.InstalacaoParada;
+import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.copias.Restauro.Passo;
 import mz.gestpro.faturacao.PdfsGuardados;
 import org.junit.jupiter.api.BeforeEach;
@@ -61,6 +62,7 @@ class RestauroTest extends CenarioDeCopias {
     @Test
     void reporNaMesmaMaquinaContinuaNoNoveEOsPdfDeTodosContinuamAcessiveis() throws Exception {
         var ids = cinco();
+        codigoDeEmparelhamento(admin); // por usar, e vai na cópia
         var copia = copia();
         var pdf1 = pedirBytes("/faturas/" + ids.getFirst() + "/pdf", admin).corpo();
         for (int i = 0; i < 3; i++) ids.add(comPdf(fatura()));
@@ -75,6 +77,10 @@ class RestauroTest extends CenarioDeCopias {
         assertThat(r.texto()).as("a chave local chega: não se pede o Código").doesNotContain("Código de recuperação:").contains("Postos activos:", "Utilizadores activos: admin" + System.lineSeparator(), "_antes_");
         assertThat(Files.readAllBytes(ficheiroDoRegisto())).as("a prova desta máquina").isEqualTo(registo);
         assertThat(contar("sessao")).isZero();
+        assertThat(contar("codigo_emparelhamento")).isZero();
+        assertThat(r.texto()).contains("AVISO: o Código de recuperação que vale agora é o que valia na data desta cópia");
+        boolean fechada = naBase(b -> (Boolean) b.fetchValue("SELECT datacl IS NOT NULL AND NOT EXISTS (SELECT FROM aclexplode(datacl) WHERE grantee = 0) FROM pg_database WHERE datname = current_database()"));
+        assertThat(fechada).as("nenhuma outra conta do PostgreSQL lá entra").isTrue();
         assertThat(Files.readString(Path.of(pdf(ids.get(1)) + ".antes"))).isEqualTo("estragado");
 
         arrancar();
@@ -139,7 +145,7 @@ class RestauroTest extends CenarioDeCopias {
         assertThat(estado().get("destino").get("erro").asString()).as("o destino ainda é o do outro computador").isEqualTo("DESTINO_DE_OUTRA_INSTALACAO");
     }
 
-    /** Trocou-se o código: a cópia antiga abre-se com o novo, pela chave de uma posterior. */
+    /** Trocou-se o código: a cópia antiga abre-se com o novo, pela chave de uma posterior, e o novo continua a ser o que vale. */
     @Test
     void umaCopiaAntigaAbreComOCodigoNovoSeHouverUmaPosterior() {
         emitir(1);
@@ -149,20 +155,33 @@ class RestauroTest extends CenarioDeCopias {
         computadorNovo();
         var ambiente = ambiente();
         ambiente.put("GESTPRO_CODIGO_DE_RECUPERACAO", novo);
-        assertThat(ferramenta(List.of("repor", antiga.toString()), ambiente, "", System.out, relogio)).isZero();
+        var texto = new java.io.ByteArrayOutputStream();
+        assertThat(ferramenta(List.of("repor", antiga.toString()), ambiente, "", new java.io.PrintStream(texto, true, java.nio.charset.StandardCharsets.UTF_8), relogio)).isZero();
+        assertThat(texto.toString(java.nio.charset.StandardCharsets.UTF_8)).contains("O Código de recuperação que usou é o que fica a valer.").doesNotContain("AVISO");
         assertThat(contar("fatura")).isEqualTo(1);
+
+        destino = pasta.resolve("destino-novo");
+        assertThat(ferramenta("", "destino", destino.toString()).codigo()).isZero();
+        voltar();
+        var nova = copia();
+        assertThat(pedir("POST", "/recuperacao/codigo/confirmacao", admin, Map.of("codigoRecuperacao", novo)).corpo().get("abre").asBoolean()).isTrue();
+        assertThat(ler(nova.resolve("chave.p8"))).isNotEmpty();
+        assertThat(recuperar(mz.gestpro.PostosDeTeste.principal(dados), novo).estado()).as("e também repõe o acesso").isEqualTo(200);
     }
 
-    private int comFalha(Path copia, Consumer<Passo> falha) throws Restauro.Parado {
+    private Restauro.Resultado comFalha(Path copia, Consumer<Passo> falha) throws Restauro.Parado {
+        return comFalha(copia, null, falha);
+    }
+
+    private Restauro.Resultado comFalha(Path copia, Ficheiros disco, Consumer<Passo> falha) throws Restauro.Parado {
         var i = InstalacaoParada.abrir(Path.of(dados));
         var servidor = new Ligacao(ambiente().get("GESTPRO_BD_URL"), CONTA, SENHA_DA_CONTA);
         var admin = new Ligacao(servidor.url(), ambiente().get("GESTPRO_BD_ADMIN_UTILIZADOR"), ambiente().get("GESTPRO_BD_ADMIN_PALAVRA_PASSE"));
-        new Restauro(servidor, admin, i.dados(), i.ficheiros(), i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), relogio, falha).repor(copia, true, () -> "");
-        return 0;
+        return new Restauro(servidor, admin, i.dados(), disco == null ? i.ficheiros() : disco, i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), relogio, falha).repor(copia, true, () -> "");
     }
 
     @ParameterizedTest
-    @EnumSource
+    @EnumSource(mode = EnumSource.Mode.EXCLUDE, names = "TROCADA")
     void umaFalhaAntesDaTrocaDeixaABaseAnteriorIntacta(Passo onde) throws Exception {
         emitir(1);
         var copia = copia();
@@ -195,6 +214,41 @@ class RestauroTest extends CenarioDeCopias {
             if (p == Passo.TROCAR) comoAdministrador("DROP DATABASE " + base + "_nova WITH (FORCE)");
         })).isInstanceOfSatisfying(Restauro.Parado.class, e -> assertThat(e.motivo).isEqualTo(Restauro.Motivo.FALHOU));
         intacta(Files.readAllBytes(ficheiroDoRegisto()));
+    }
+
+    /** O COMMIT fez-se e a resposta perdeu-se: dizer que a base ficou como estava era mentira. */
+    @Test
+    void seALigacaoCairDepoisDaTrocaNaoSeDizQueFalhou() throws Exception {
+        emitir(1);
+        var copia = copia();
+        emitir(1);
+        parar();
+        var r = comFalha(copia, p -> {
+            if (p == Passo.TROCADA) {
+                comoAdministrador("SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'postgres' AND query LIKE '%" + base + "%' AND pid <> pg_backend_pid()");
+                throw new IllegalStateException("a ligação caiu");
+            }
+        });
+        assertThat(basesComecadasPor(base)).containsExactly(base, r.anterior());
+        assertThat(contar("fatura")).isEqualTo(1);
+    }
+
+    /** Com o disco cheio, o PostgreSQL parava para toda a gente: vê-se antes, já com a salvaguarda. */
+    @Test
+    void semEspacoNemSeComeca() throws Exception {
+        emitir(1);
+        var copia = copia();
+        disco.livre = Long.MAX_VALUE;
+        long tamanho = naBase(b -> ((Number) b.fetchValue("SELECT pg_database_size(current_database())")).longValue());
+        parar();
+        disco.livre = 2 * tamanho + (300L << 20); // chegava, sem a salvaguarda
+        assertThatThrownBy(() -> comFalha(copia, ficheiros, p -> {
+            if (p == Passo.SALVAGUARDA) throw new IllegalStateException("já começou");
+        })).isInstanceOfSatisfying(Restauro.Parado.class, e -> assertThat(e.motivo).isEqualTo(Restauro.Motivo.SEM_ESPACO));
+        assertThat(Path.of(dados, "salvaguardas")).doesNotExist();
+        assertThat(basesComecadasPor(base)).containsExactly(base);
+        disco.livre = 4 * tamanho + (300L << 20);
+        assertThat(comFalha(copia, ficheiros, p -> {}).anterior()).isNotNull();
     }
 
     @Test
@@ -311,6 +365,34 @@ class RestauroTest extends CenarioDeCopias {
         assertThat(visto).containsExactly(CONTA + " false 42501");
     }
 
+    /** O nome da pasta dos documentos vem do manifesto, que qualquer pessoa altera. */
+    @Test
+    void umManifestoNaoMandaLerForaDaCopia() {
+        var copia = copia();
+        for (var fora : List.of("../../../segredos", "..", "/etc", "0123456789abcdeg")) {
+            mudarManifesto(copia, m -> {
+                m.put("documentos", fora);
+                return m;
+            });
+            assertThat(repor(copia, "").codigo()).as(fora).isEqualTo(3);
+        }
+    }
+
+    /** Milhares de PDF perdidos no servidor não podem fazer uma cópia que depois se recusa. */
+    @Test
+    void umaCopiaComMuitosPdfEmFaltaRepoeSe() throws Exception {
+        emitir(1);
+        var perdidos = java.util.stream.IntStream.range(0, 21_000)
+            .mapToObj(i -> new mz.gestpro.contratos.DocumentosGuardados.Documento("faturas/" + java.util.UUID.randomUUID() + ".pdf", new byte[32])).toList();
+        var par = naBase(b -> ChavesDasCopias.doCliente(b).orElseThrow());
+        var local = Cifra.publica(ChavesDasCopias.local(ficheiros));
+        var feita = new Copiador(peca(Ligacao.class), peca(ProgramasDoPostgres.class), pen, ficheiros, instalacao.id())
+            .paraODestino(new Destino(destino, instalacao.id()), relogio.agora, par, List.of(par.publica(), local), bd -> perdidos);
+        assertThat(feita.documentosEmFalta()).isEqualTo(21_000);
+        var r = repor(destino.resolve(feita.nome()), "");
+        assertThat(r.codigo()).as(r.texto()).isZero();
+    }
+
     /** Já com a base trocada: diz o que falta, e volta-se a tentar só isso. */
     @Test
     void osPdfQueFaltemDizemSeEReporSeDepois() throws Exception {
@@ -356,5 +438,21 @@ class RestauroTest extends CenarioDeCopias {
         }
         assertThat(ferramenta(List.of("repor", copia.toString(), "--configuracao=" + ficheiro), Map.of(), "", System.out, relogio)).isZero();
         assertThat(ficheiro).as("apagá-lo é do script, que o criou").exists();
+    }
+
+    /** O mesmo ficheiro lê-se da mesma maneira aqui e no servidor. */
+    @Test
+    void oFicheiroDeConfiguracaoLeSeComoOServidorOLe() throws Exception {
+        parar();
+        var comAcento = pasta.resolve("Situação");
+        Files.move(Path.of(dados), comAcento);
+        var ficheiro = pasta.resolve("servidor.properties");
+        var valor = comAcento.toString().replace("\\", "\\\\");
+        for (var linha : List.of("GESTPRO_DADOS=" + valor, "GESTPRO_DADOS=" + valor.replace("ç", "\\u00e7").replace("ã", "\\u00e3"))) {
+            Files.write(ficheiro, linha.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+            var noServidor = new org.springframework.boot.env.PropertiesPropertySourceLoader().load("x", new org.springframework.core.io.FileSystemResource(ficheiro)).getFirst().getProperty("GESTPRO_DADOS");
+            assertThat(noServidor).hasToString(comAcento.toString());
+            assertThat(ferramenta(List.of("destino", destino.toString(), "--configuracao=" + ficheiro), Map.of(), "", System.out, relogio)).as(linha).isZero();
+        }
     }
 }

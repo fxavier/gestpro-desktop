@@ -7,9 +7,15 @@ import java.util.Optional;
  * atrasada; mas se estiver <b>à frente</b> do registo local, foi este que recuou. As Cópias implementam-na.
  */
 public interface CopiaDoRegisto {
+    /** {@code AUSENTE}: há um destino, mas não está ligado ou não é o desta Instalação. {@code SEM_RESPOSTA}: o disco pendurou. */
+    enum Estado { VISTO, AUSENTE, SEM_RESPOSTA }
+
+    /** @param octetos vazio se não houver cópia do registo, ou não houver destino nenhum configurado */
+    record Leitura(Estado estado, Optional<byte[]> octetos) {}
+
     /** O registo mudou. Não espera pelo destino: chama-se a meio de uma venda. */
     void mudou();
 
-    /** O que lá está agora. Vazio se o destino faltar, for de outra Instalação ou não se ler. */
-    Optional<byte[]> ler();
+    /** O que lá está agora. Pode demorar uns segundos: nunca com uma ligação à base presa. */
+    Leitura ler();
 }

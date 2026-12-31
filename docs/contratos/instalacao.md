@@ -31,6 +31,10 @@ O cliente recebe uma pasta por versão do Ubuntu, com o `.deb`, tudo de que ele 
 - Uma versão mais antiga recusa-se antes de se trocar qualquer ficheiro. Remover, mesmo com `purge`, deixa os dados.
 - O instalador não mexe na firewall. Se o `ufw` estiver ligado, os dados de acesso dizem o que fazer.
 
+## macOS
+
+Ainda não há instalador. Quando houver, as cópias pedem-lhe o mesmo que aos outros, com isto de diferente: o serviço é um `LaunchDaemon` com uma conta própria, e a ferramenta corre com ela (`sudo -u`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco». **Nada disto está provado.**
+
 ## Regras de quem instala
 
 - Se há `versao.txt` mas faltam os dados (outro disco, por exemplo), recusa-se: nunca se cria uma base vazia por cima.
@@ -47,12 +51,14 @@ O que está nesta secção é o que o servidor já faz e o que `gestpro-instalac
 **Ao instalar e ao actualizar:**
 
 1. Criar a base de prova, se não existir, com o administrador: `CREATE DATABASE gestpro_prova OWNER gestpro` e `REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC`. O nome é o da base do servidor com `_prova`. A conta `gestpro` continua sem `CREATEDB`.
-2. Escrever em `servidor.properties`:
+2. Escrever no `servidor.properties` da pasta da base de dados (`/var/lib/gestpro-bd/` ou `ProgramData\GestPro Base de Dados\`). Esse é o original: `instalar` copia-o por cima do que o servidor lê (`/etc/gestpro/` ou `ProgramData\GestPro\`), e o que só estivesse neste perdia-se na actualização seguinte. Depois copia-se, como `instalar` faz.
 
 | Chave | Valor |
 | --- | --- |
 | `GESTPRO_POSTGRES_BIN` | a pasta `pgsql/bin` do pacote. Vazia, usam-se os programas do `PATH`, que têm de ser da versão 18 |
 | `GESTPRO_COPIAS` | a pasta do destino. Vazia, não se fazem cópias. Mantém-se ao actualizar |
+
+O servidor e a ferramenta lêem este ficheiro da mesma maneira, em ISO-8859-1, e a `\` é especial: escreve-se `\\`, e cada letra com acento como `\uXXXX` (`D:\\C\u00f3pias` para `D:\Cópias`). Um acento em UTF-8 dava uma pasta com outro nome.
 
 A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 
@@ -60,7 +66,9 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 
 1. Criar a pasta, se faltar, e dar à conta do serviço o direito de lá escrever, só nessa pasta. Em Linux o serviço corre com `ProtectSystem=strict` e `ProtectHome=yes`: é preciso um `ReadWritePaths=-<pasta>` num ficheiro de `gestpro-servidor.service.d/` (o `-` deixa arrancar sem a pen), e uma pasta em `/home` não serve. Uma pen em FAT32 ou exFAT não tem donos: monta-se com `uid=` da conta do serviço.
 2. Correr a ferramenta com `destino <pasta>`, **com a conta do serviço**. Marca a pasta e avisa se está no disco dos dados.
-3. Se saiu com 0, escrever `GESTPRO_COPIAS` e reiniciar o serviço.
+3. Se saiu com 0, escrever `GESTPRO_COPIAS`, no original e na cópia, e reiniciar o serviço.
+
+**O que fica às claras no destino**, para quem apanhar a pen: o `id` da Instalação; o último número, a data e os hashes de cada série; o nome da Empresa e o NUIT, na Licença; as datas das cópias, as versões, o tamanho da base, quantos PDF há e o nome de cada um, que é o identificador da factura. A base e o conteúdo dos PDF vão cifrados.
 
 **`gestpro-instalacao repor <pasta da cópia>`**, como administrador:
 
@@ -100,12 +108,14 @@ As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=
 | 8 | falhou a meio |
 | 9 | **a base ficou reposta**, mas faltam PDF. A lista vem escrita |
 | 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
+| 11 | falta espaço no disco dos dados. Vem escrito quanto é preciso |
 
 Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer (a JVM que não arranca, por exemplo) trata-se como 8.
 
-- **A conta do serviço é obrigatória**, porque o que outra conta escrevesse na pasta de dados o servidor não o conseguia ler. Em Linux, `runuser -u gestpro-servidor --`. Em Windows, onde ninguém entra com `NT SERVICE\GestProServidor`, o caminho previsto é uma tarefa agendada com essa conta e um `--configuracao` temporário, numa pasta que só ela e os administradores leiam, apagado no fim. **Está por provar.**
-- **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda). A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` deve dizer como as apagar.
+- **A conta do serviço é obrigatória**, porque o que outra conta escrevesse na pasta de dados o servidor não o conseguia ler. Em Linux, `runuser -u gestpro-servidor --`. Em Windows, onde ninguém entra com `NT SERVICE\GestProServidor`, o caminho previsto é uma tarefa agendada com essa conta e um `--configuracao` temporário, numa pasta que só ela e os administradores leiam, apagado no fim. A tarefa não tem terminal: a saída da ferramenta vai para um ficheiro nessa pasta, que o script mostra e apaga, e o código vai no `--configuracao`. Só se pede depois de uma saída 5, e então repete-se a tarefa com ele. **Está por provar.**
+- **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda), e o PostgreSQL escreve a nova duas vezes. A ferramenta exige livres o dobro da base da cópia, mais a actual, se houver salvaguarda, e 300 MB; se não houver, sai com 11 antes de começar. A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` deve dizer como as apagar.
 - **Num computador novo**, instala-se o Servidor, arranca-se uma vez e só depois se repõe. O `id` é outro: é preciso uma Licença nova, encerrar as séries e, para copiar, um destino novo, que pode ser outra pasta do mesmo disco.
+- **Abrir uma cópia sem o GestPro** pede o OpenSSL 3. O `/usr/bin/openssl` do macOS é o LibreSSL, que não lê este formato («content type not enveloped data»): usa-se o do Homebrew (`openssl@3`).
 - O `pg_dump` sem cifra de antes de cada actualização continua como está, e não conta como cópia de segurança.
 
 **A saber:** em Windows, o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.

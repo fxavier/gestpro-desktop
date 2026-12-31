@@ -35,7 +35,7 @@ import org.slf4j.LoggerFactory;
 public final class Restauro {
     /** Com que saída acaba a ferramenta. Os números são um contrato com os scripts (docs/contratos/instalacao.md). */
     public enum Motivo {
-        COPIA_RECUSADA(3), VERSAO_MAIS_RECENTE(4), CODIGO_ERRADO(5), SERVIDOR_A_CORRER(6), SEM_SALVAGUARDA(7), FALHOU(8), DESTINO_RECUSADO(10);
+        COPIA_RECUSADA(3), VERSAO_MAIS_RECENTE(4), CODIGO_ERRADO(5), SERVIDOR_A_CORRER(6), SEM_SALVAGUARDA(7), FALHOU(8), DESTINO_RECUSADO(10), SEM_ESPACO(11);
 
         public final int saida;
 
@@ -53,13 +53,18 @@ public final class Restauro {
         }
     }
 
-    enum Passo { MANIFESTO, CHAVE, SALVAGUARDA, BASE_NOVA, REPOR, MIGRAR, MARCAR, TROCAR }
+    enum Passo { MANIFESTO, CHAVE, SALVAGUARDA, BASE_NOVA, REPOR, MIGRAR, MARCAR, TROCAR, TROCADA }
 
     /**
      * @param anterior          o nome com que ficou a base que se trocou. Nulo se não havia
+     * @param codigoDaCopia     falso se se usou o Código de recuperação, e é esse que fica a valer. Verdadeiro se a chave desta
+     *                          máquina chegou: volta a valer o da data da cópia
      * @param documentosEmFalta os PDF que a base refere e que não se conseguiram repor
      */
-    public record Resultado(String anterior, Instant copiaDe, List<String> documentosEmFalta, AcessosRepostos.PorRever porRever) {}
+    public record Resultado(String anterior, Instant copiaDe, boolean codigoDaCopia, List<String> documentosEmFalta, AcessosRepostos.PorRever porRever) {}
+
+    /** @param codigo o Código de recuperação que a abriu, normalizado. Nulo se foi a chave desta máquina */
+    private record Chave(PrivateKey privada, String codigo) {}
 
     private static final Logger LOG = LoggerFactory.getLogger(Restauro.class);
     private static final String NOVA = "_nova";
@@ -119,7 +124,7 @@ public final class Restauro {
      */
     public Resultado repor(Path pasta, boolean salvaguardar, Supplier<String> pedirCodigo) throws Parado {
         CopiaGuardada copia;
-        PrivateKey chave;
+        Chave chave;
         try {
             copia = abrir(pasta);
             aoComecar.accept(Passo.CHAVE);
@@ -156,12 +161,12 @@ public final class Restauro {
     }
 
     /** Lê a cópia inteira antes de parar seja o que for: só no fim se sabe que ninguém a alterou. */
-    private PrivateKey chave(CopiaGuardada copia, Supplier<String> pedirCodigo) throws IOException, Parado {
+    private Chave chave(CopiaGuardada copia, Supplier<String> pedirCodigo) throws IOException, Parado {
         var local = ChavesDasCopias.localQueHaja(ficheiros);
         if (local.isPresent())
             try {
                 copia.decifrarBase(local.get(), OutputStream.nullOutputStream());
-                return local.get();
+                return new Chave(local.get(), null);
             } catch (Cifra.NaoAbre e) {
                 // De outra máquina, ou de antes de se perder a chave local.
             }
@@ -172,7 +177,7 @@ public final class Restauro {
                 var chave = Cifra.desproteger(protegida, codigo);
                 algumaAbriu = true;
                 copia.decifrarBase(chave, OutputStream.nullOutputStream());
-                return chave;
+                return new Chave(chave, codigo);
             } catch (Cifra.NaoAbre e) {
                 // A seguinte.
             }
@@ -195,7 +200,7 @@ public final class Restauro {
         return chaves;
     }
 
-    private Resultado trocar(Connection admin, CopiaGuardada copia, PrivateKey chave, boolean salvaguardar) throws SQLException, IOException, Parado {
+    private Resultado trocar(Connection admin, CopiaGuardada copia, Chave chave, boolean salvaguardar) throws SQLException, IOException, Parado {
         var bd = Ligacao.sobre(admin);
         var nome = base.base();
         var nova = base.comBase(nome + NOVA);
@@ -204,6 +209,8 @@ public final class Restauro {
         exigirParado(bd, nome);
         var agora = clock.instant();
         var haBase = existe(bd, nome);
+
+        exigirEspaco(copia, haBase && salvaguardar ? ((Number) bd.fetchValue("SELECT pg_database_size(?)", nome)).longValue() : 0);
 
         aoComecar.accept(Passo.SALVAGUARDA);
         if (haBase && salvaguardar)
@@ -221,7 +228,7 @@ public final class Restauro {
             bd.execute("REVOKE ALL ON DATABASE " + citar(nova.base()) + " FROM PUBLIC");
             aoComecar.accept(Passo.REPOR);
             try {
-                if (!programas.repor(nova, claro -> copia.decifrarBase(chave, claro)))
+                if (!programas.repor(nova, claro -> copia.decifrarBase(chave.privada(), claro)))
                     throw new Parado(Motivo.COPIA_RECUSADA, "O PostgreSQL recusou o conteúdo da cópia. A base de dados que havia ficou como estava. Escolha outra cópia.");
             } catch (Cifra.NaoAbre e) {
                 throw new Parado(Motivo.COPIA_RECUSADA, "A cópia mudou enquanto se lia. A base de dados que havia ficou como estava.");
@@ -244,6 +251,10 @@ public final class Restauro {
                 ligacao.setAutoCommit(false);
                 new Reposicoes(reposta, clock).registar(copia.manifesto().feitaEm());
                 AcessosRepostos.terminar(reposta);
+                if (chave.codigo() != null) {
+                    AcessosRepostos.guardarCodigo(reposta, chave.codigo(), agora);
+                    ChavesDasCopias.guardar(reposta, chave.privada(), chave.codigo(), agora);
+                }
                 ligacao.commit();
                 porRever = AcessosRepostos.porRever(reposta);
                 referidos = documentos.em(reposta);
@@ -252,26 +263,39 @@ public final class Restauro {
             aoComecar.accept(Passo.TROCAR);
             exigirParado(bd, nome);
             var anterior = haBase ? nome + "_antes_" + SUFIXO.format(agora) : null;
-            admin.setAutoCommit(false); // as duas trocas, ou nenhuma
             try {
+                admin.setAutoCommit(false); // as duas trocas, ou nenhuma
                 if (anterior != null) bd.execute("ALTER DATABASE " + citar(nome) + " RENAME TO " + citar(anterior));
                 bd.execute("ALTER DATABASE " + citar(nova.base()) + " RENAME TO " + citar(nome));
                 admin.commit();
+                aoComecar.accept(Passo.TROCADA);
             } catch (SQLException | RuntimeException e) {
-                admin.rollback();
-                throw e;
-            } finally {
-                admin.setAutoCommit(true);
+                if (!existeDepoisDaTroca(admin, anterior == null ? nome : anterior)) throw e;
+                LOG.warn("Perdeu-se a ligação à base depois da troca, que ficou feita.");
             }
             trocada = true;
-            return new Resultado(anterior, copia.manifesto().feitaEm(), reporDocumentos(copia, chave, referidos), porRever);
+            return new Resultado(anterior, copia.manifesto().feitaEm(), chave.codigo() == null, reporDocumentos(copia, chave.privada(), referidos), porRever);
         } finally {
             if (!trocada)
-                try {
-                    apagar(bd, nova.base());
-                } catch (RuntimeException e) {
+                try (var outra = administracao.abrir()) {
+                    apagar(Ligacao.sobre(outra), nova.base());
+                } catch (SQLException | RuntimeException e) {
                     LOG.warn("Ficou por apagar a base {}. A reposição seguinte apaga-a.", nova.base());
                 }
+        }
+    }
+
+    /** Quem ficou sem resposta ao COMMIT não sabe se ele se fez. Pergunta-se de novo, por outra ligação. */
+    private boolean existeDepoisDaTroca(Connection admin, String nome) throws Parado {
+        try {
+            admin.close(); // desfaz o que não tenha chegado ao COMMIT
+        } catch (SQLException e) {
+            // Já estava fechada.
+        }
+        try (var outra = administracao.abrir()) {
+            return existe(Ligacao.sobre(outra), nome);
+        } catch (SQLException | RuntimeException e) {
+            throw new Parado(Motivo.FALHOU, "Perdeu-se a ligação ao PostgreSQL no momento da troca e não se sabe se ela se fez. Nada se perdeu. Arranque o servidor: se ele pedir para decidir as séries, a cópia está reposta.");
         }
     }
 
@@ -285,7 +309,7 @@ public final class Restauro {
             var copia = abrir(pasta);
             var chave = chave(copia, pedirCodigo);
             try (var ligacao = base.abrir()) {
-                return reporDocumentos(copia, chave, documentos.em(Ligacao.sobre(ligacao)));
+                return reporDocumentos(copia, chave.privada(), documentos.em(Ligacao.sobre(ligacao)));
             }
         } catch (IOException | SQLException e) {
             throw new Parado(Motivo.FALHOU, "Não se conseguiram repor os documentos (" + e.getClass().getSimpleName() + ").");
@@ -309,6 +333,14 @@ public final class Restauro {
             }
         }
         return emFalta;
+    }
+
+    private void exigirEspaco(CopiaGuardada copia, long salvaguarda) throws IOException, Parado {
+        // O tamanho vem às claras no manifesto, que pode mentir: uma base nunca é menor do que a cópia dela, que vai comprimida.
+        long tamanho = Math.max(copia.manifesto().tamanho(), Files.size(copia.pasta().resolve(CopiaGuardada.BASE)));
+        long preciso = Espaco.paraRepor(tamanho) + salvaguarda;
+        if (preciso < 0 || ficheiros.espacoLivre() < preciso)
+            throw new Parado(Motivo.SEM_ESPACO, "Não há espaço no disco dos dados: são precisos " + (preciso >>> 20) + " MB livres. Nada foi alterado.");
     }
 
     private static void exigirParado(DSLContext bd, String nome) throws Parado {
