@@ -111,3 +111,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D8, interface 2: segunda revisão com dois achados (`SERIES_POR_CONFIRMAR` numa repetição largava o id; repetição recusada não dizia nada), corrigidos no fio principal com 4 vermelhos vistos. 389 testes do cliente. PR #43 (merge d27ac17). Bloco «Vender» completo na integração, menos o talão.
 - D4 (talões e «2.ª via»): `fase-2/taloes`, em curso desde b01ef9b, com autorização para a V19.
 - CI: 52888308594 (b01ef9b) foi cancelada pelo push seguinte, com 9 trabalhos verdes; não conta. «Servidor · Windows» já levava 20 dos 25 minutos: limite subido para 45.
+- Integração b4708ff (POS, interface 2), execução 52891051118: 10 de 11 verdes, com os servidores e os instaladores; «Cliente · macOS Apple Silicon» sem máquina. Esse sistema fica por provar neste commit.
+- D8, interface 3 («Numeração»): PR #44. Revisão com dois achados (aconselhava encerrar quando bastava repor o ficheiro; agia sobre uma situação velha), corrigidos em 02e5360. 432 testes. Falta no contrato um campo para encerrar outra vez com o relógio adiantado: fazer depois das cópias.
