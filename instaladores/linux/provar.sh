@@ -20,13 +20,34 @@ BASE=/var/lib/gestpro-bd
 SCRIPT=/usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh
 estado=$RUNNER_TEMP/estado-$versao.json
 
-passo() { echo "✓ $1 ($SECONDS s)"; }
-em() { docker exec -i "$maquina" "$@"; }
-sh_em() { docker exec -i "$maquina" bash -euo pipefail -c "$1"; }
+# Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
+exec </dev/null
+ultimo='o princípio'
+passo() { ultimo=$1; echo "✓ $1 ($SECONDS s)"; }
+# limite <segundos> <comando...>
+limite() {
+  local saida=0
+  timeout -k 10 "$@" || saida=$?
+  case $saida in 124 | 137) echo "PASSOU O LIMITE de $1 s, no passo a seguir a «$ultimo»: ${*:2}" | cut -c1-400 >&2 ;; esac
+  return $saida
+}
+em() { limite 600 docker exec -i "$maquina" "$@"; }
+sh_em() { limite 600 docker exec -i "$maquina" bash -euo pipefail -c "$1"; }
 # Na rede da máquina, que só tem o localhost.
 api() {
-  docker run --rm --network "container:$maquina" -e CI=true -e RUNNER_TEMP=/temp -v "$RUNNER_TEMP:/temp" -v "$aqui:/instaladores:ro" \
+  limite 400 docker run --rm --label "gestpro-prova=$maquina" --network "container:$maquina" -e CI=true -e RUNNER_TEMP=/temp -v "$RUNNER_TEMP:/temp" -v "$aqui:/instaladores:ro" \
     node:24-slim node /instaladores/provar.mjs "$@"
+}
+sobre_o_estado() { api "$1" "$impressao" "/temp/estado-$versao.json" "${@:2}"; }
+# termina_com <saída> <texto esperado> <comando...>
+termina_com() {
+  local saida=0
+  "${@:3}" >"$RUNNER_TEMP/dito-$versao.txt" 2>&1 || saida=$?
+  if [ "$saida" != "$1" ] || ! grep -qF -- "$2" "$RUNNER_TEMP/dito-$versao.txt"; then
+    cat "$RUNNER_TEMP/dito-$versao.txt" >&2
+    echo "Saiu com $saida, e esperava-se $1 e «$2»." >&2
+    return 1
+  fi
 }
 depois() { api depois "$impressao" "/temp/estado-$versao.json"; }
 acesso() { em $SCRIPT acesso | sed -n "s/^  $1: *//p"; }
@@ -40,19 +61,29 @@ arrancado() {
   echo 'O sistema não arrancou.' >&2
   return 1
 }
+# Uma pen com o seu próprio disco, montada como o /etc/fstab a montaria.
+por_pen() { em mount -o loop /var/tmp/pen.img /mnt/pen; }
 ocupar_porto() {
   docker run -d --rm --name "$maquina-ocupa" --network "container:$maquina" node:24-slim \
     node -e 'require("net").createServer().listen(28432, "127.0.0.1"); setTimeout(() => process.exit(), 120000)' >/dev/null
   sleep 2
 }
-limpar() { docker rm -f "$maquina" "$ecra" "$maquina-ocupa" >/dev/null 2>&1 || true; docker volume rm "$ecra" >/dev/null 2>&1 || true; }
+limpar() {
+  # Matar o cliente do Docker deixa o contentor dele a correr.
+  local id
+  for id in $(docker ps -aq --filter "label=gestpro-prova=$maquina"); do docker rm -f "$id" >/dev/null 2>&1 || true; done
+  docker rm -f "$maquina" "$ecra" "$maquina-ocupa" >/dev/null 2>&1 || true
+  docker volume rm "$ecra" >/dev/null 2>&1 || true
+}
 fim() {
   codigo=$?
+  [ "$codigo" = 0 ] || echo "Falhou no passo a seguir a «$ultimo» ($SECONDS s)." >&2
   [ "$codigo" = 0 ] || sh_em "journalctl -u gestpro-servidor -u gestpro-base-dados --no-pager | tail -60; tail -40 $BASE/dados/log/* || true" || true
   limpar
   exit "$codigo"
 }
 trap fim EXIT
+trap 'exit 143' INT TERM HUP
 limpar
 rm -f "$estado"
 
@@ -69,6 +100,67 @@ D
 docker volume create "$ecra" >/dev/null
 ligar
 if em bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null; then echo 'A máquina tem rede.' >&2; exit 1; fi
+
+# Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
+copias() {
+  local pen='/mnt/pen/Cópias de segurança' copia series dito
+  # Num Ubuntu a sério é assim; num contentor, o systemd não o faz, e o serviço nunca via o que se monta depois de ele arrancar.
+  sh_em 'mount --make-rshared /; truncate -s 200M /var/tmp/pen.img; mkfs.ext4 -q /var/tmp/pen.img; mkdir /mnt/pen'
+  por_pen
+
+  termina_com 1 'não chega a «/home/ana/copias»' em $SCRIPT destino /home/ana/copias
+  sh_em 'mkdir -p /srv/alheia /srv/fechada/copias /srv/de-outra; echo x >/srv/alheia/carta.txt; chmod 700 /srv/fechada; echo outra >/srv/de-outra/gestpro-destino.txt; chown -R gestpro-servidor: /srv/de-outra'
+  termina_com 10 'já tem outras coisas' em $SCRIPT destino /srv/alheia
+  termina_com 10 'entrar em «/srv/fechada»' em $SCRIPT destino /srv/fechada/copias
+  termina_com 10 'outra Instalação' em $SCRIPT destino /srv/de-outra
+  sh_em "[ \"\$(stat -c '%U %a' /srv/alheia /srv/fechada | tr '\n' ' ')\" = 'root 755 root 700 ' ]
+    if grep -q GESTPRO_COPIAS $BASE/servidor.properties /etc/gestpro/servidor.properties; then exit 1; fi"
+  depois
+  passo 'Destinos que não servem recusados, sem mudar permissões nem configuração'
+
+  termina_com 0 'no mesmo disco dos dados' em $SCRIPT destino '/srv/Cópias 100% nossas'
+  sobre_o_estado destino '/srv/Cópias 100% nossas'
+  termina_com 0 'As cópias de segurança vão para' em $SCRIPT destino "$pen"
+  if grep -q AVISO "$RUNNER_TEMP/dito-$versao.txt"; then cat "$RUNNER_TEMP/dito-$versao.txt" >&2; exit 1; fi
+  sobre_o_estado destino "$pen"
+  sh_em "grep -qxF 'GESTPRO_COPIAS=/mnt/pen/C\\u00f3pias de seguran\\u00e7a' $BASE/servidor.properties; cmp $BASE/servidor.properties /etc/gestpro/servidor.properties
+    [ \"\$(stat -c '%U %a' '$pen')\" = 'gestpro-servidor 700' ]"
+  em umount /mnt/pen
+  sobre_o_estado sem-pen
+  por_pen
+  depois
+  passo 'Destino numa pasta e numa pen, com espaços e acentos, e a pen sai e volta'
+
+  sobre_o_estado copiar
+  copia=$pen/$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
+  depois
+  sh_em "cp -a '$copia' '$pen/estragada'; echo x >>'$pen/estragada/base.cms'"
+  termina_com 3 'Escolha outra cópia' em $SCRIPT repor "$pen/estragada"
+  depois
+  passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
+
+  series=$(sh_em 'cd /var/lib/gestpro/dados/series; sha256sum *; stat -c "%n %U %a" *')
+  termina_com 0 'gestpro_antes_' em $SCRIPT repor "$copia"
+  [ "$(sh_em 'cd /var/lib/gestpro/dados/series; sha256sum *; stat -c "%n %U %a" *')" = "$series" ]
+  # O que se diz para apagar o que ficou é mesmo assim que se apaga.
+  sed -n 's/^  sudo //p' "$RUNNER_TEMP/dito-$versao.txt" >"$RUNNER_TEMP/restos-$versao.txt"
+  [ "$(wc -l <"$RUNNER_TEMP/restos-$versao.txt")" -eq 2 ]
+  em bash -e <"$RUNNER_TEMP/restos-$versao.txt" >/dev/null
+  sh_em "if test -e /var/lib/gestpro/dados/salvaguardas; then exit 1; fi"
+  sh_em 'set -- /var/lib/gestpro/dados/faturas/*.pdf; test -f "$1"; rm "$1"'
+  termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia" --so-documentos
+  sobre_o_estado reposta
+  passo 'Cópia reposta: os dados voltaram, as séries não se tocaram e nada se emitiu até se decidir'
+
+  # Como noutro computador: sem a chave desta máquina, só o Código de recuperação a abre.
+  em rm /var/lib/gestpro/dados/copias/chave-local.pem
+  # Sem terminal, e com uma entrada que ninguém fecha: tem de acabar, e não ficar à espera do Código.
+  termina_com 5 'Código de recuperação que valia' em $SCRIPT repor "$copia" < <(exec sleep 90 >/dev/null 2>&1)
+  dito=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")
+  termina_com 0 'O Código de recuperação que usou' em $SCRIPT repor "$copia" --sem-salvaguarda <<<"$dito"
+  sobre_o_estado reposta
+  passo 'Cópia reposta com o Código de recuperação, dado na entrada'
+}
 
 servidor() {
   # Como se uma instalação anterior tivesse parado a meio de criar a base.
@@ -143,6 +235,8 @@ servidor() {
   sh_em 'for _ in $(seq 90); do [ -z "$(ss -ltnH "sport = :8443")" ] || exit 0; sleep 1; done; exit 1'
   depois
   passo 'Voltam sozinhos quando o porto da base fica livre'
+
+  copias
 
   em '/media/GestPro Servidor/instalar.sh' >/dev/null
   [ "$(acesso 'Impressão digital')" = "$impressao" ]

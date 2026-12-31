@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Serviço systemd do servidor GestPro. Corre como root.
 #   gestpro-servico.sh instalar <servidor.jar> <java> <servidor.properties>
+#   gestpro-servico.sh configurar <servidor.properties>
 #   gestpro-servico.sh arrancar | parar | estado | impressao | codigo | remover
 # O serviço executa o <java> indicado: depois de resolvidas as ligações, ele e as pastas acima têm de ser de root.
 # A palavra-passe da base de dados vai no ficheiro de configuração, nunca na linha de comandos.
@@ -51,6 +52,8 @@ esperar_arranque() {
   return 1
 }
 
+configurar() { install -m 640 -o root -g $CONTA "$1" /etc/gestpro/servidor.properties; }
+
 case "${1:-}" in
   instalar)
     jar=$2 java=$(readlink -f "$3") config=$4
@@ -67,11 +70,12 @@ case "${1:-}" in
     if systemctl cat "$NOME" >/dev/null 2>&1; then systemctl stop "$NOME"; fi
     install -d -m 755 -o root -g root "$PROGRAMA" /etc/gestpro
     install -m 644 "$jar" "$PROGRAMA/servidor.jar"
-    install -m 640 -o root -g $CONTA "$config" /etc/gestpro/servidor.properties
+    configurar "$config"
     sed "s|@JAVA@|$java|" "$AQUI/$NOME.service" >"/etc/systemd/system/$NOME.service"
     systemctl daemon-reload
     systemctl enable "$NOME"
     ;;
+  configurar) configurar "$2" ;; # vale no arranque seguinte
   arrancar)
     # O cursor e não a hora: no mesmo segundo pode estar a falha do arranque anterior.
     journalctl --sync
@@ -96,5 +100,5 @@ case "${1:-}" in
     rm -rf "$PROGRAMA"
     systemctl daemon-reload
     ;;
-  *) echo "Uso: $0 instalar <jar> <java> <configuração> | arrancar | parar | estado | impressao | codigo | remover" >&2; exit 2 ;;
+  *) echo "Uso: $0 instalar <jar> <java> <configuração> | configurar <configuração> | arrancar | parar | estado | impressao | codigo | remover" >&2; exit 2 ;;
 esac
