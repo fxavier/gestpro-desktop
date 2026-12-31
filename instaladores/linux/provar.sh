@@ -18,6 +18,7 @@ maquina=gestpro-prova-$parte-$versao ecra=gestpro-ecra-$parte-$versao
 imagem=gestpro-limpo:$versao
 BASE=/var/lib/gestpro-bd
 SCRIPT=/usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh
+TRINCO=/run/gestpro-instalacao.lock
 estado=$RUNNER_TEMP/estado-$versao.json
 
 # Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
@@ -61,6 +62,9 @@ arrancado() {
   echo 'O sistema não arrancou.' >&2
   return 1
 }
+# Espera que alguém o tenha, sem o pedir: tirava-o a quem se espera.
+com_o_trinco() { sh_em "for _ in \$(seq 100); do if grep -q \":\$(stat -c %i $TRINCO) \" /proc/locks; then exit 0; fi; sleep 0.1; done; echo 'Ninguém tem o trinco.' >&2; exit 1"; }
+prender_o_trinco() { docker exec -d "$maquina" flock $TRINCO sleep 300; com_o_trinco; }
 # Uma pen com o seu próprio disco, montada como o /etc/fstab a montaria.
 por_pen() { em mount -o loop /var/tmp/pen.img /mnt/pen; }
 ocupar_porto() {
@@ -172,6 +176,37 @@ copias() {
   termina_com 0 'O Código de recuperação que usou' em $SCRIPT repor "$copia" --sem-salvaguarda <<<"$dito"
   sobre_o_estado reposta
   passo 'Cópia reposta com o Código de recuperação, dado na entrada'
+
+  # Dois ao mesmo tempo: o primeiro acaba bem, e o segundo não mexe em nada.
+  local primeiro ocupado='Já há outra instalação, mudança de destino ou reposição'
+  em $SCRIPT repor "$copia" >"$RUNNER_TEMP/primeiro-$versao.txt" 2>&1 & primeiro=$!
+  com_o_trinco
+  termina_com 1 "$ocupado" em $SCRIPT repor "$copia"
+  # Ainda é o primeiro, e o segundo não arrancou o servidor.
+  sh_em 'for _ in $(seq 50); do if [ "$(systemctl is-active gestpro-servidor)" = inactive ]; then exit 0; fi; sleep 0.2; done; exit 1'
+  wait $primeiro || { cat "$RUNNER_TEMP/primeiro-$versao.txt" >&2; return 1; }
+  grep -q 'outra vez a responder' "$RUNNER_TEMP/primeiro-$versao.txt"
+  sobre_o_estado reposta
+  # Se o primeiro morrer, o trinco solta-se.
+  em $SCRIPT repor "$copia" >/dev/null 2>&1 & primeiro=$!
+  com_o_trinco
+  sleep 5
+  sh_em "pkill -9 -f '[g]estpro-instalacao.sh repor'; pkill -9 -f '[s]ervidor.jar repor' || true"
+  if wait $primeiro; then echo 'Acabou antes de a matarem.' >&2; return 1; fi
+  sh_em "flock -w 10 $TRINCO true"
+  termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia"
+  sobre_o_estado reposta
+  # Os outros recusam pela mesma razão, com o servidor sempre a correr.
+  series=$(em systemctl show -p MainPID --value gestpro-servidor)
+  prender_o_trinco
+  termina_com 1 "$ocupado" em $SCRIPT destino /srv/outra
+  termina_com 1 "$ocupado" em $SCRIPT instalar
+  termina_com 1 "$ocupado" em '/media/GestPro Servidor/instalar.sh'
+  em pkill -f 'sleep 300'
+  em test ! -e /srv/outra
+  [ "$(em systemctl show -p MainPID --value gestpro-servidor)" = "$series" ]
+  depois
+  passo 'Duas reposições ao mesmo tempo: a segunda recusa sem mexer em nada, e se a primeira morrer pode repetir-se'
 }
 
 servidor() {
@@ -301,7 +336,15 @@ servidor() {
   # Uma actualização verdadeira: o mesmo pacote com outra versão. Depois, o antigo por cima dela.
   sh_em 'cp /media/GestPro\ Servidor/pacotes/GestPro*.deb /var/tmp/antigo.deb; cd /var/tmp; dpkg-deb -R antigo.deb novo
     sed -i "s/^Version:.*/Version: 99.1.0/" novo/DEBIAN/control; printf 99.1.0 >novo/usr/lib/gestpro-servidor/pacote/versao.txt
-    sed -i "s/$(dpkg-deb -f antigo.deb Version)/99.1.0/g" novo/DEBIAN/preinst; dpkg-deb -Znone -b novo novo.deb >/dev/null; dpkg -i novo.deb'
+    sed -i "s/$(dpkg-deb -f antigo.deb Version)/99.1.0/g" novo/DEBIAN/preinst; dpkg-deb -Znone -b novo novo.deb >/dev/null'
+  # Com outra operação a decorrer, o pacote recusa e fica tudo como estava, também para o dpkg.
+  antes=$(em systemctl show -p MainPID --value gestpro-servidor)
+  prender_o_trinco
+  termina_com 1 'Já há outra instalação, mudança de destino ou reposição' em dpkg -i /var/tmp/novo.deb
+  sh_em '[ "$(dpkg-query -W -f "\${db:Status-Status} \${Version}" gest-pro-servidor)" = "installed $(dpkg-deb -f /var/tmp/antigo.deb Version)" ]'
+  [ "$(em systemctl show -p MainPID --value gestpro-servidor)" = "$antes" ]
+  em pkill -f 'sleep 300'
+  em dpkg -i /var/tmp/novo.deb
   depois
   if em '/media/GestPro Servidor/instalar.sh' >"$RUNNER_TEMP/recusa-$versao.txt" 2>&1; then echo 'A pasta antiga instalou-se.' >&2; exit 1; fi
   grep -q 'já tem a versão 99.1.0' "$RUNNER_TEMP/recusa-$versao.txt"

@@ -23,8 +23,16 @@ ESCRITA_NO_DESTINO=$PASTA_BD/destino.conf
 CONTA=gestpro-servidor
 DADOS=/var/lib/gestpro/dados
 PORTO=8443
+TRINCO=/run/gestpro-instalacao.lock
 
 falhar() { echo "$*" >&2; exit 1; }
+
+# Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. Solta-se quando este processo e os que
+# ele chamou acabarem, mesmo à força. Os serviços arranca-os o systemd, que não o herda.
+trinco() {
+  exec 9>"$TRINCO"
+  flock -n 9 || falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.'
+}
 
 # Escreve ao lado e troca: com o disco cheio, fica o ficheiro antigo inteiro.
 escrever() {
@@ -306,10 +314,11 @@ repor() {
 
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
 case "${1:-}" in
-  instalar) instalar ;;
-  parar) parar_tudo ;;
+  instalar) trinco; instalar ;;
+  parar) trinco; parar_tudo ;;
   remover)
     # Os dados ficam em /var/lib e /etc/gestpro: nunca se apagam sozinhos.
+    trinco
     parar_tudo
     bash "$SERVICO" remover
     systemctl disable --quiet $SERVICO_BD 2>/dev/null || true
@@ -336,11 +345,13 @@ case "${1:-}" in
     ;;
   destino)
     [ $# = 2 ] && [ -n "$2" ] || { echo "Uso: $0 destino <pasta>" >&2; exit 2; }
+    trinco
     exigir_instalado
     destino "$2"
     ;;
   repor)
     case "$#${3:-}" in 2 | 3--sem-salvaguarda | 3--so-documentos) ;; *) echo "Uso: $0 repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]" >&2; exit 2 ;; esac
+    trinco
     exigir_instalado
     shift
     repor "$@"

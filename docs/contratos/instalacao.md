@@ -55,6 +55,7 @@ O **Servidor** é um `.pkg` só para Apple Silicon; o **Posto** é um `.dmg` par
 - Antes de mudar de versão faz-se um `pg_dump` da base, que fica sem cifra e só para administradores. A reposição automática fica para a fase 3.
 - Uma versão mais antiga do que `versao.txt` recusa-se, porque as migrações só andam para a frente. Um `versao.txt` ilegível também.
 - Remover tira os programas e os serviços, e em Windows a regra da firewall. Os dados ficam.
+- Instalar, actualizar, remover, `destino` e `repor` correm um de cada vez. O segundo sai com 1, diz porquê e não mexe em nada, nem pára o serviço. O trinco solta-se sozinho se o primeiro morrer; em Linux, só depois de acabar também o que ele tinha chamado.
 - As palavras-passe nunca vão na linha de comandos, e o PostgreSQL não escreve nos registos as instruções nem os pormenores dos erros.
 
 ## Cópias de segurança e reposição

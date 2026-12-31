@@ -32,8 +32,22 @@ CONTA=_gestpro
 SERVIDOR="/Library/Application Support/GestPro"
 DADOS=$SERVIDOR/dados
 PORTO=8443
+TRINCO=/var/run/gestpro-instalacao.lock
 
 falhar() { echo "$*" >&2; exit 1; }
+
+# Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. O macOS não traz o flock: pede-o o perl,
+# e quem fica com ele é o ficheiro aberto aqui. Solta-se quando este processo acabar, mesmo à força.
+trinco() {
+  local saida=0
+  exec 9>"$TRINCO"
+  perl -MFcntl=:flock -e 'open(my $t, ">&=", 9) or exit 2; exit(flock($t, LOCK_EX | LOCK_NB) ? 0 : $!{EWOULDBLOCK} ? 1 : 2)' || saida=$?
+  case $saida in
+    0) ;;
+    1) falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste Mac. Espere que acabe e repita. Nada foi alterado.' ;;
+    *) falhar 'Não se consegue confirmar que não há outra instalação ou reposição a decorrer. Nada foi alterado. Contacte o suporte do GestPro.' ;;
+  esac
+}
 
 # Escreve ao lado e troca: com o disco cheio, fica o ficheiro antigo inteiro.
 escrever() {
@@ -357,10 +371,11 @@ repor() {
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
 case "${1:-}" in
   verificar) verificar ;;
-  instalar) instalar ;;
-  parar) parar_tudo ;;
+  instalar) trinco; instalar ;;
+  parar) trinco; parar_tudo ;;
   remover)
     # Os dados ficam em «GestPro» e «GestPro Base de Dados»: nunca se apagam sozinhos.
+    trinco
     parar_tudo
     bash "$SERVICO" remover
     rm -f "$PLIST_BD"
@@ -389,11 +404,13 @@ case "${1:-}" in
     ;;
   destino)
     [ $# = 2 ] && [ -n "$2" ] || { echo "Uso: $0 destino <pasta>" >&2; exit 2; }
+    trinco
     exigir_instalado
     destino "$2"
     ;;
   repor)
     case "$#${3:-}" in 2 | 3--sem-salvaguarda | 3--so-documentos) ;; *) echo "Uso: $0 repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]" >&2; exit 2 ;; esac
+    trinco
     exigir_instalado
     shift
     repor "$@"
