@@ -86,3 +86,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D8, interface 1: seis achados corrigidos em 225fc99, 291 testes do cliente, 19 passos de `SO_API=1`. Em segunda revisão.
 - D2: revisão CHANGES NEEDED. Provados: FAT/2028/000001 repetido se o relógio estiver adiantado anos ao encerrar; impasse em que as duas decisões dão 500; erro de leitura passageiro gravado como registo em falta; PDF antigos bloqueados na primeira subida; lacuna inventada esconde um documento apagado. A corrigir. Custo medido: cerca de 43 ms por emissão para gravar o registo; 8 Postos dão cerca de 16 emissões por segundo.
 - D3 (cópias e restauro) arranca de `fase-2/registo-de-series` depois de junto.
+- Integração 5f7db67 (com as Taxas), execução 52866244216: 10 de 11 trabalhos verdes; «Servidor · macOS Apple Silicon» não teve máquina. Repetido só esse; até acabar, esse sistema não conta como verde.
