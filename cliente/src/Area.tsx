@@ -32,6 +32,7 @@ import { Modulos } from './Modulos';
 import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
 import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
+import { Postos } from './Postos';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
@@ -69,6 +70,7 @@ function criarRouter() {
       rota('/modulos', Modulos),
       rota('/licenca', Licenca),
       rota('/taxas', Taxas),
+      rota('/postos', Postos),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
       rota('/empresa', Empresa),
@@ -131,6 +133,11 @@ function Moldura() {
             <li>
               <Link to="/taxas">Taxas</Link>
             </li>
+            {pode('core_tenancy:ver') && (
+              <li>
+                <Link to="/postos">Postos</Link>
+              </li>
+            )}
             {pode('admin:ver_utilizadores') && (
               <li>
                 <Link to="/utilizadores">Utilizadores</Link>

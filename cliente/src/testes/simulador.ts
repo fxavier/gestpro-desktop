@@ -36,6 +36,7 @@ export class Simulador implements LigacaoNativa {
   rotas: { [R in Rota]?: Tratar<R> } = {
     'GET /saude': () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' }),
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
+    'GET /sessao/operadores': () => resposta(200, { itens: [] }),
   };
 
   async obterLigacao() {

@@ -15,7 +15,9 @@ interface Props {
   retomas: number;
 }
 
-type Passo = 'arranque' | 'entrar' | 'recuperar';
+type Passo = 'arranque' | 'entrar' | 'recuperar' | 'emparelhar';
+
+const porEmparelhar = (falha: unknown) => falha instanceof Recusa && falha.codigo === 'POSTO_NAO_EMPARELHADO';
 
 /** Tudo o que se faz antes de haver sessão. */
 export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Props) {
@@ -37,6 +39,16 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
   useEffect(() => {
     if (porSaber) consultarArranque();
   }, [consultarArranque, porSaber, retomas]);
+
+  // A lista de quem entra por PIN exige o Posto: é por ela que se sabe se este computador está emparelhado.
+  useEffect(() => {
+    if (passo !== 'entrar') return;
+    let actual = true;
+    pedir<Esquemas['Operadores']>('GET', '/sessao/operadores').catch((falha: unknown) => {
+      if (actual && porEmparelhar(falha)) setPasso('emparelhar');
+    });
+    return () => void (actual = false);
+  }, [pedir, passo, retomas]);
 
   const irPara = (novo: Passo) => {
     recordar(null);
@@ -110,17 +122,51 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
           {recado && <p role="status">{recado}</p>}
           <Formulario
             botao="Entrar"
-            enviar={async (dados) =>
-              entrou(
-                await pedir<SessaoAberta>('POST', '/sessao', {
-                  nomeUtilizador: dados('nomeUtilizador'),
-                  palavraPasse: dados('palavraPasse'),
-                }),
-              )
-            }
+            enviar={async (dados) => {
+              try {
+                entrou(
+                  await pedir<SessaoAberta>('POST', '/sessao', {
+                    nomeUtilizador: dados('nomeUtilizador'),
+                    palavraPasse: dados('palavraPasse'),
+                  }),
+                );
+              } catch (falha) {
+                if (!porEmparelhar(falha)) throw falha;
+                setPasso('emparelhar');
+              }
+            }}
           >
             <Campo rotulo="Nome de utilizador" name="nomeUtilizador" autoComplete="username" />
             <Campo rotulo="Palavra-passe" name="palavraPasse" type="password" autoComplete="current-password" />
+          </Formulario>
+          <div className="accoes">
+            <button type="button" className="secundario" onClick={() => irPara('recuperar')}>
+              Repor o acesso do administrador
+            </button>
+            <button type="button" className="secundario" onClick={mudarServidor}>
+              Mudar de servidor
+            </button>
+          </div>
+        </>
+      )}
+      {passo === 'emparelhar' && (
+        <>
+          <Titulo key={passo}>Emparelhar este computador</Titulo>
+          {recado && <p role="status">{recado}</p>}
+          <p>
+            Este computador ainda não é um Posto desta Instalação. Peça a um administrador um código de emparelhamento,
+            no ecrã «Postos».
+          </p>
+          <Formulario
+            botao="Emparelhar"
+            enviar={async (dados) => {
+              await pedir('POST', '/postos', { codigo: dados('codigo').trim(), nome: dados('nome').trim() });
+              recordar('Este computador ficou emparelhado.');
+              setPasso('entrar');
+            }}
+          >
+            <Campo rotulo="Código de emparelhamento" name="codigo" maxLength={40} />
+            <Campo rotulo="Nome deste computador" name="nome" maxLength={60} ajuda="Por exemplo «Balcão»" />
           </Formulario>
           <div className="accoes">
             <button type="button" className="secundario" onClick={() => irPara('recuperar')}>

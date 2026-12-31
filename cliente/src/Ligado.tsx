@@ -96,8 +96,9 @@ export function Ligado({
       const problema = resposta.corpo as Partial<Esquemas['Erro']> | null;
       const recusa = new Recusa(resposta.estado, problema?.codigo, problema?.campos, problema?.detalhes);
       // Uma resposta atrasada de uma sessão anterior não termina a actual.
-      if (recusa.codigo === 'SESSAO_INVALIDA' && usado && usado === testemunho.current) {
-        terminarSessao(MENSAGENS_ERRO.SESSAO_INVALIDA);
+      // O Posto desactivado perde a sessão: volta-se à entrada, que pede o Emparelhamento.
+      if ((recusa.codigo === 'SESSAO_INVALIDA' || recusa.codigo === 'POSTO_NAO_EMPARELHADO') && usado && usado === testemunho.current) {
+        terminarSessao(MENSAGENS_ERRO[recusa.codigo]);
       }
       if (recusa.codigo === 'BASE_DADOS_INDISPONIVEL') bloquear({ tipo: 'baseDados' });
       if (metodo !== 'GET' && recusa.codigo && ESTADO_MUDOU.includes(recusa.codigo)) void consultas.invalidateQueries();
