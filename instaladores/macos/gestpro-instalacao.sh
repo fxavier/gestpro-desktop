@@ -86,13 +86,13 @@ verificar() {
   [ -e "$VERSAO_INSTALADA" ] || return 0
   anterior=$(cat "$VERSAO_INSTALADA")
   [[ $anterior =~ ^[0-9]+(\.[0-9]+)+$ ]] ||
-    falhar "O ficheiro «$VERSAO_INSTALADA» está estragado e não se sabe de que versão são os dados. Nada foi alterado. Contacte o suporte do GestPro."
+    falhar "O ficheiro «${VERSAO_INSTALADA}» está estragado e não se sabe de que versão são os dados. Nada foi alterado. Contacte o suporte do GestPro."
   # As migrações só andam para a frente: um servidor antigo não conhece a base que um novo deixou.
   if anterior_a "$nova" "$anterior"; then
     falhar "Os dados são da versão $anterior e este pacote é da $nova. Nada foi alterado. Use a versão $anterior ou outra mais recente."
   fi
   [ -d "$DADOS_BD" ] ||
-    falhar "Faltam os dados do GestPro em «$DADOS_BD». Se estão noutro disco, ligue-o e repita. Não se cria uma base vazia por cima."
+    falhar "Faltam os dados do GestPro em «${DADOS_BD}». Se estão noutro disco, ligue-o e repita. Não se cria uma base vazia por cima."
 }
 
 # O que está nas pastas da base faz-se com a conta dela: root seguiria uma ligação para qualquer ficheiro.
@@ -238,29 +238,29 @@ destino() {
     *[\"\\\$]* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «..» nem mudanças de linha. Nada foi alterado.' ;;
     /Users/Shared/*) ;;
     / | /Users | /Users/* | /private/tmp | /private/tmp/* | /private/var | /private/var/* | /System | /System/* | /Volumes | /dev | /dev/*)
-      falhar "O serviço do GestPro não chega a «$pasta», ou o macOS apaga o que lá está. Escolha um disco externo ou uma pasta como «/Users/Shared/Copias do GestPro». Nada foi alterado." ;;
+      falhar "O serviço do GestPro não chega a «${pasta}», ou o macOS apaga o que lá está. Escolha um disco externo ou uma pasta como «/Users/Shared/Copias do GestPro». Nada foi alterado." ;;
     "$DADOS" | "$DADOS"/* | "$SERVIDOR" | "$PASTA_BD" | "$PASTA_BD"/*) falhar 'O destino não pode ficar dentro da pasta de dados do GestPro. Nada foi alterado.' ;;
     /Volumes/*)
       # Sem o disco, criava-se a pasta no do sistema, e o macOS dava-lhe outro nome quando voltasse.
       disco=${pasta#/Volumes/}
       disco=/Volumes/${disco%%/*}
-      if [ ! -d "$disco" ] || [ "$(stat -f %d "$disco")" = "$(stat -f %d /Volumes)" ]; then falhar "O disco «$disco» não está ligado. Nada foi alterado."; fi
+      if [ ! -d "$disco" ] || [ "$(stat -f %d "$disco")" = "$(stat -f %d /Volumes)" ]; then falhar "O disco «${disco}» não está ligado. Nada foi alterado."; fi
       ;;
   esac
   if [ ! -e "$pasta" ]; then
-    (umask 022; mkdir -p "$pasta") || falhar "Não se consegue criar «$pasta». Nada foi alterado."
+    (umask 022; mkdir -p "$pasta") || falhar "Não se consegue criar «${pasta}». Nada foi alterado."
     criada=1
   fi
-  [ -d "$pasta" ] || falhar "«$pasta» não é uma pasta. Nada foi alterado."
+  [ -d "$pasta" ] || falhar "«${pasta}» não é uma pasta. Nada foi alterado."
   # Só se muda o dono do que está vazio: uma pasta com outras coisas é de alguém. Num disco sem donos não faz nada.
   if ! como_conta test -w "$pasta" && [ -z "$(ls -A "$pasta")" ]; then
     { chown -h $CONTA:$CONTA "$pasta" && chmod 700 "$pasta"; } 2>/dev/null || true
   fi
   if ! como_conta test -w "$pasta" -a -x "$pasta"; then
     onde=$(barreira "$pasta")
-    echo "A conta do serviço ($CONTA) não consegue escrever em «$pasta». O destino não mudou." >&2
+    echo "A conta do serviço ($CONTA) não consegue escrever em «${pasta}». O destino não mudou." >&2
     if [ -n "$onde" ] && [ "$onde" != "$pasta" ]; then
-      echo "Não a deixam entrar em «$onde». Escolha outra pasta." >&2
+      echo "Não a deixam entrar em «${onde}». Escolha outra pasta." >&2
     elif [ -z "$criada" ] && [ -n "$(ls -A "$pasta")" ]; then
       echo "A pasta já tem outras coisas. Escolha uma nova ou vazia. Se são cópias deste servidor, dê-lhas: sudo chown -R $CONTA '$pasta'" >&2
     else
@@ -283,7 +283,7 @@ destino() {
   # O macOS decide o acesso a discos amovíveis pelo programa que começou tudo: o Terminal pode ter um que o serviço não tem.
   # Só o que o serviço lá escreve prova que chega à pasta.
   for _ in $(seq 20); do if como_conta test -e "$pasta/registo-series.json"; then return; fi; sleep 1; done
-  echo "AVISO: o serviço ainda não escreveu em «$pasta». Veja o estado das cópias na janela do GestPro. Se o destino lá aparecer com" >&2
+  echo "AVISO: o serviço ainda não escreveu em «${pasta}». Veja o estado das cópias na janela do GestPro. Se o destino lá aparecer com" >&2
   echo "erro, dê o acesso em Definições > Privacidade e segurança > Acesso total ao disco a «$PACOTE/java/bin/java» e repita, ou escolha outra pasta." >&2
 }
 
@@ -306,10 +306,10 @@ repor() {
   local pasta codigo=0
   pasta=$(absoluto "$1")
   shift
-  [ -d "$pasta" ] || falhar "«$pasta» não existe. Se está numa pen, ligue-a. Nada foi alterado."
-  [ -e "$pasta/manifesto.json" ] || falhar "«$pasta» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+  [ -d "$pasta" ] || falhar "«${pasta}» não existe. Se está numa pen, ligue-a. Nada foi alterado."
+  [ -e "$pasta/manifesto.json" ] || falhar "«${pasta}» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
   como_conta test -r "$pasta/manifesto.json" -a -r "$pasta/base.cms" ||
-    falhar "A conta do serviço ($CONTA) não consegue ler «$pasta». Copie a pasta das cópias inteira para «/Users/Shared/copia-gestpro», dê-lha com «sudo chown -R $CONTA /Users/Shared/copia-gestpro», e repita com a que lá ficou. Nada foi alterado."
+    falhar "A conta do serviço ($CONTA) não consegue ler «${pasta}». Copie a pasta das cópias inteira para «/Users/Shared/copia-gestpro», dê-lha com «sudo chown -R $CONTA /Users/Shared/copia-gestpro», e repita com a que lá ficou. Nada foi alterado."
   carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD" || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
   # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
   trap voltar_a_arrancar EXIT

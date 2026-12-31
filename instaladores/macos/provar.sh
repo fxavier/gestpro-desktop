@@ -26,16 +26,18 @@ limite() {
   shift
   if [ "$1" = sudo ]; then root=sudo; shift; fi
   $root perl -e 'alarm shift; exec @ARGV or die' "$segundos" "$@" || saida=$?
-  if [ $saida = 142 ]; then echo "PASSOU O LIMITE de $segundos s, no passo a seguir a «$ultimo»: $*" >&2; fi
+  if [ $saida = 142 ]; then echo "PASSOU O LIMITE de $segundos s, no passo a seguir a «${ultimo}»: $*" >&2; fi
   return $saida
 }
 falhar() { echo "$*" >&2; exit 1; }
+# O bash 3.2 do macOS junta ao nome da variável o que se lhe colar fora do ASCII: em vez da mensagem, dava «unbound variable».
+if LC_ALL=C grep -nE '\$[A-Za-z_][A-Za-z_0-9]*[^ -~]' "$aqui"/*.sh "$aqui"/../../servidor/servico/macos/*.sh; then falhar 'Falta ${} à volta da variável.'; fi
 
 fim() {
   codigo=$?
   if [ -n "$ocupa" ]; then kill "$ocupa" 2>/dev/null || true; fi
   if [ "$codigo" != 0 ]; then
-    echo "Falhou no passo a seguir a «$ultimo» ($SECONDS s)." >&2
+    echo "Falhou no passo a seguir a «${ultimo}» ($SECONDS s)." >&2
     echo "Parou aqui: ${parou:-sem comando falhado}" >&2
     tail -n 60 /var/log/install.log || true
     if [ "$parte" = servidor ]; then
@@ -127,9 +129,14 @@ tirar() { # tira o serviço do launchd e espera que desapareça
   falhar "$1 não parou."
 }
 por() { sudo launchctl bootstrap system "$DAEMONS/$1.plist"; }
-ocupar_porto() {
-  node -e 'require("net").createServer().listen(+process.argv[1], "127.0.0.1"); setTimeout(() => process.exit(), 180000)' "$1" & ocupa=$!
-  for _ in $(seq 20); do if nc -z 127.0.0.1 "$1"; then return; fi; sleep 0.5; done
+ocupar_porto() { # o PostgreSQL pode levar um instante a largá-lo; e só conta se quem o ocupa formos nós
+  rm -f "$temp/ocupado"
+  node -e 'const s = require("net").createServer();
+    s.on("error", () => setTimeout(tentar, 500)).on("listening", () => require("fs").writeFileSync(process.argv[2], ""));
+    const tentar = () => s.listen(+process.argv[1], "127.0.0.1");
+    tentar(); setTimeout(() => process.exit(), 180000)' "$1" "$temp/ocupado" & ocupa=$!
+  for _ in $(seq 60); do if [ -e "$temp/ocupado" ]; then return; fi; sleep 0.5; done
+  sudo lsof -nP -iTCP:"$1" >&2 || true
   falhar 'O porto não ficou ocupado: a prova não vale.'
 }
 libertar_porto() { kill "$ocupa"; wait "$ocupa" 2>/dev/null || true; ocupa=; }
