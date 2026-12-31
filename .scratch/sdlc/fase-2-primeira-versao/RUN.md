@@ -128,3 +128,13 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Contingência: `fase-2/contingencia`, com a V20. Desenho aprovado: tabela `fatura` com `serie` vazia, uma só classe com as regras, cadeia própria. Limite: um papel passado com a taxa antiga depois da mudança da lei recusa-se, porque o total não bate.
 - Taxas tardias: `fase-2/taxas-tardias`, em curso.
 - Por fazer depois: ecrãs das cópias, da contingência, do histórico e do diagnóstico; campo para encerrar séries com o relógio adiantado; instaladores (`destino`, `repor`); D7; motivo «não foi cobrado»; nota de débito na paridade; prova ponta a ponta com talões.
+- **Decidido pelo utilizador (31/12, tarde)**: continuar por todas as fases com pistas em paralelo; perante uma dúvida vale a nossa recomendação, que se regista aqui. `main` continua a precisar de pedido.
+- D8, botões de venda estáveis: PR #50 (3272203), CI 13 de 13 em 69bd4cf, execução 52982337458.
+- `FaturasTest.cinquentaAoMesmoTempo…`: o 503 em Windows era falta de ligações na base em 3 s; o teste repete o pedido, como o Posto. Impressão e gaveta nos ecrãs: PR #49.
+- Taxas tardias: revisão APPROVED; b261340 no CI (52992780288). «Servidor · Ubuntu» falhou por 429 do Maven Central depois de os testes passarem; repetido.
+- Contingência: revisão APPROVED em 27c0286; dois acertos (permissão de receber, nome na integridade) e junção em 43b4a99, CI 52993165739. Decidido: a tolerância de 0,01 por linha conta também as isentas.
+- D8, interface 5 (histórico, motivo, diagnóstico): duas revisões APPROVED. Decidido: o diagnóstico grava-se em Transferências, sem substituir nada. A prova na janela falha sempre no clique em «Produtos» depois de criar um cliente: em diagnóstico num contentor; a primeira explicação (instante do clique) estava errada.
+- D8, interface 6 (ecrã da contingência): revisão com dois bloqueantes (um total mal escrito deitava a aplicação abaixo; a conferência não dizia que ficava por receber), corrigidos em d8565c2, APPROVED, 563 testes. Limites aceites: sair perde o que não se registou; total 0 só o servidor avalia.
+- D3 (cópias): 13484cd, CI 13 de 13 (52985630225). Terceira revisão: disco lento APPROVED; o desmentido do destino ainda se perdia ao trocar de base ou com o registo local em falta. Decidido: o que o destino mostrou guarda-se também na pasta de dados. Em correcção, com a junção da contingência.
+- Remates da Faturação: `fase-2/remates` («não foi cobrado», hash da nota de débito na paridade, impasses com tudo misturado, contingência na prova ponta a ponta). V21 se precisar.
+- Explorações, só de leitura: Compras em `.scratch/sdlc/fase-4-compras/regras/`; plano da fase 3 em curso. O código das duas espera pela fase 2 em `main`.
