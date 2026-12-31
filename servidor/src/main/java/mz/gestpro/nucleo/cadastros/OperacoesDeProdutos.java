@@ -48,6 +48,10 @@ class OperacoesDeProdutos {
             codigoBarras = Campos.aparar(codigoBarras);
             stockMinimo = Campos.aparar(stockMinimo);
         }
+
+        DadosDoProduto na(UUID categoria) {
+            return new DadosDoProduto(sku, nome, unidadeMedida, precoVenda, categoriaIva, categoria, codigoBarras, stockMinimo, controlaStock);
+        }
     }
 
     private final ProdutosNaBase produtos;

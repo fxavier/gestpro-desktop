@@ -20,6 +20,12 @@ class OperacoesDeImportacao {
         this.importacao = importacao;
     }
 
+    @PostMapping("/api/v1/produtos/importacao")
+    @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "produtos:criar")
+    Importacoes.Resultado importarProdutos(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Importacoes.Pedido pedido) {
+        return importacao.produtos(pedido, autor.id());
+    }
+
     @PostMapping("/api/v1/clientes/importacao")
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:criar")
     Importacoes.Resultado importarClientes(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Importacoes.Pedido pedido) {
