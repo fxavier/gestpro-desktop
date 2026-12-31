@@ -11,6 +11,11 @@ export const PORQUE_LEITURA: Record<NonNullable<Esquemas['Licenca']['motivo']>, 
   FICHEIRO_RECUSADO: 'O ficheiro da Licença foi recusado.',
 };
 
+function porqueLeitura({ motivo, periodoProvisorio }: Esquemas['Licenca']) {
+  if (periodoProvisorio && !periodoProvisorio.porIniciar) return 'O Período provisório terminou.';
+  return motivo ? PORQUE_LEITURA[motivo] : 'A Licença terminou e a Tolerância passou.';
+}
+
 /** Os avisos sobre a Licença, o que bloqueia mais primeiro. */
 function useAvisosDaLicenca() {
   const { data: licenca, error, refetch } = useLicenca();
@@ -30,9 +35,8 @@ function useAvisosDaLicenca() {
     ),
     licenca?.situacao === 'LEITURA' && (
       <p key="leitura" className="aviso urgente">
-        <strong>Instalação em Leitura.</strong>{' '}
-        {licenca.motivo ? PORQUE_LEITURA[licenca.motivo] : 'A Licença terminou e a Tolerância passou.'} Pode consultar,
-        exportar e fechar o que ficou a meio; não se inicia nem se emite nada.
+        <strong>Instalação em Leitura.</strong> {porqueLeitura(licenca)} Pode consultar, exportar e fechar o que ficou a
+        meio; não se inicia nem se emite nada.
       </p>
     ),
     licenca?.relogioRecuado && (
@@ -46,6 +50,12 @@ function useAvisosDaLicenca() {
       <p key="tolerancia" className="aviso urgente">
         A Licença terminou a {data(licenca.validaAte)}. Tolerância: {dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`}{' '}
         para a Instalação passar a Leitura.
+      </p>
+    ),
+    administrador && licenca?.situacao === 'PROVISORIA' && dias !== undefined && (
+      <p key="provisorio" className="aviso urgente">
+        Período provisório: {dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`} para a Instalação passar a Leitura. Peça a
+        Licença desta Instalação no ecrã «Licença».
       </p>
     ),
     administrador && licenca?.situacao === 'VALIDA' && dias !== undefined && dias <= 30 && (

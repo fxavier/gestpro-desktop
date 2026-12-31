@@ -7,7 +7,8 @@ import java.util.Set;
 public interface DireitoAosModulos {
     Direito actual();
 
-    enum Situacao { VALIDA, TOLERANCIA, LEITURA }
+    /** {@code PROVISORIA}: vale por uns dias o direito da Instalação anterior, depois de repor uma cópia noutro computador. */
+    enum Situacao { VALIDA, TOLERANCIA, PROVISORIA, LEITURA }
 
     /**
      * @param modulos     com direito, sem o Núcleo; vazio em {@link Situacao#LEITURA}

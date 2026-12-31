@@ -107,6 +107,7 @@ final class Ferramenta {
         saida.println("A cópia de " + r.copiaDe() + " está reposta.");
         if (r.anterior() != null) saida.println("A base de dados que havia ficou guardada com o nome «" + r.anterior() + "».");
         saida.println("Falta o administrador decidir as séries na janela do GestPro: até lá, nada se emite.");
+        saida.println("Se este computador é novo, peça uma Licença com o id que está no ecrã da Licença. Depois de decidir as séries, pode iniciar lá o Período provisório, que são 7 dias de trabalho enquanto ela não chega.");
         saida.println("Reveja quem tem acesso, porque a cópia pode ter trazido de volta quem já não o devia ter.");
         saida.println("  Postos activos:       " + String.join(", ", r.porRever().postos()));
         saida.println("  Utilizadores activos: " + String.join(", ", r.porRever().utilizadores()));

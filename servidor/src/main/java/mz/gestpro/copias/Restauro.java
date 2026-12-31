@@ -68,6 +68,8 @@ public final class Restauro {
 
     private static final Logger LOG = LoggerFactory.getLogger(Restauro.class);
     private static final String NOVA = "_nova";
+    /** Lido por {@code licenciamento.PeriodoProvisorio}. */
+    private static final String LICENCA_ANTERIOR = "licenca/anterior.lic";
     private static final DateTimeFormatter SUFIXO = DateTimeFormatter.ofPattern("uuuuMMddHHmmss").withZone(ZoneOffset.UTC);
 
     private final Ligacao base;
@@ -319,6 +321,7 @@ public final class Restauro {
 
     /** Já com a base trocada: nada aqui pode falhar por inteiro. Os que sobram não se apagam, são a prova dos documentos perdidos. */
     private List<String> reporDocumentos(CopiaGuardada copia, PrivateKey chave, List<DocumentosGuardados.Documento> referidos) {
+        reporLicenca(copia, chave);
         var emFalta = new ArrayList<String>();
         for (var d : referidos) {
             try {
@@ -334,6 +337,19 @@ public final class Restauro {
             }
         }
         return emFalta;
+    }
+
+    /**
+     * Ao lado da desta Instalação, sem lhe tocar: num computador novo é a de outra, e só serve para o Período provisório. Quem a
+     * verifica é o servidor.
+     */
+    private void reporLicenca(CopiaGuardada copia, PrivateKey chave) {
+        try {
+            var licenca = copia.licenca(chave);
+            if (licenca.isPresent()) ficheiros.gravar(LICENCA_ANTERIOR, licenca.get());
+        } catch (IOException | Cifra.NaoAbre | RuntimeException e) {
+            LOG.warn("A Licença que vinha na cópia não se guardou, e sem ela não há Período provisório. Repita com --so-documentos. ({})", e.getClass().getName());
+        }
     }
 
     /** Numa base de antes disto, ou tão estragada que não responda, não há o que levar: vale {@code series/mostrado.json}. */

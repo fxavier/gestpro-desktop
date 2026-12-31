@@ -15,15 +15,16 @@ export function useLicenca() {
   // Com o ecrã parado, as datas que já vieram dizem quando a situação muda, sem pedir nada.
   const semValidade = useJaPassou(data?.validaAte, dataUpdatedAt);
   const semTolerancia = useJaPassou(data?.toleranciaAte, dataUpdatedAt);
-  return { ...consulta, data: data && situacaoAgora(data, semValidade, semTolerancia) };
+  const semPeriodo = useJaPassou(data?.situacao === 'PROVISORIA' ? data.periodoProvisorio?.ate : undefined, dataUpdatedAt);
+  return { ...consulta, data: data && situacaoAgora(data, semValidade, semTolerancia || semPeriodo) };
 }
 
 function situacaoAgora(
   licenca: Esquemas['Licenca'],
   semValidade: boolean,
-  semTolerancia: boolean,
+  terminou: boolean,
 ): Esquemas['Licenca'] {
-  if (semTolerancia) return { ...licenca, situacao: 'LEITURA', diasRestantes: undefined };
+  if (terminou) return { ...licenca, situacao: 'LEITURA', diasRestantes: undefined };
   if (semValidade && licenca.situacao === 'VALIDA') {
     const resta = Date.parse(licenca.toleranciaAte ?? '') - Date.now();
     return { ...licenca, situacao: 'TOLERANCIA', diasRestantes: Math.ceil(resta / 86_400_000) };
