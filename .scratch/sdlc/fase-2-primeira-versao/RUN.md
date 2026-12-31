@@ -113,3 +113,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - CI: 52888308594 (b01ef9b) foi cancelada pelo push seguinte, com 9 trabalhos verdes; não conta. «Servidor · Windows» já levava 20 dos 25 minutos: limite subido para 45.
 - Integração b4708ff (POS, interface 2), execução 52891051118: 10 de 11 verdes, com os servidores e os instaladores; «Cliente · macOS Apple Silicon» sem máquina. Esse sistema fica por provar neste commit.
 - D8, interface 3 («Numeração»): PR #44. Revisão com dois achados (aconselhava encerrar quando bastava repor o ficheiro; agia sobre uma situação velha), corrigidos em 02e5360. 432 testes. Falta no contrato um campo para encerrar outra vez com o relógio adiantado: fazer depois das cópias.
+- Integração cbaa581 (bloco «Vender» e interface 3): verde nos 11 trabalhos: https://github.com/fxavier/gestpro-desktop/actions/runs/52895812061. PR em rascunho para `main`: https://github.com/fxavier/gestpro-desktop/pull/45
+- D4 (talões): 4bafd66, 843 testes, 0 falhas, 1 saltado; 10 mutações mortas. Em revisão independente. Decisões: o talão mostra meio de pagamento, recebido e troco, como o gespro; a devolução em numerário abre a gaveta, como a sangria. Entram com as correcções.
+- D9 (dados: histórico do cliente, auditoria em falta, motivo, diagnóstico): `fase-2/dados`, em curso desde cbaa581.
