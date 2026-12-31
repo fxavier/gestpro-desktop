@@ -252,7 +252,7 @@ destino() {
   local pasta disco criada='' onde codigo=0 antes depois
   pasta=$(absoluto "$1")
   case $pasta in
-    *[\"\\\$]* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «..» nem mudanças de linha. Nada foi alterado.' ;;
+    *[\"\\\$]* | *'#{'* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «#{», «..» nem mudanças de linha. Nada foi alterado.' ;;
     /Users/Shared/*) ;;
     / | /Users | /Users/* | /private/tmp | /private/tmp/* | /private/var | /private/var/* | /System | /System/* | /Volumes | /dev | /dev/*)
       falhar "O serviço do GestPro não chega a «${pasta}», ou o macOS apaga o que lá está. Escolha um disco externo ou uma pasta como «/Users/Shared/Copias do GestPro». Nada foi alterado." ;;

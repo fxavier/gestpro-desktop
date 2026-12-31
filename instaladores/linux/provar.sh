@@ -113,6 +113,8 @@ copias() {
   por_pen
 
   termina_com 1 'não chega a «/home/ana/copias»' em $SCRIPT destino /home/ana/copias
+  termina_com 1 'não pode ter aspas' em $SCRIPT destino '/srv/#{1+1}'
+  em test ! -e '/srv/#{1+1}'
   sh_em 'mkdir -p /srv/alheia /srv/fechada/copias /srv/de-outra; echo x >/srv/alheia/carta.txt; chmod 700 /srv/fechada; echo outra >/srv/de-outra/gestpro-destino.txt; chown -R gestpro-servidor: /srv/de-outra'
   termina_com 10 'já tem outras coisas' em $SCRIPT destino /srv/alheia
   termina_com 10 'entrar em «/srv/fechada»' em $SCRIPT destino /srv/fechada/copias

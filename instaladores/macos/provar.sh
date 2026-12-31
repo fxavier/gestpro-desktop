@@ -170,7 +170,8 @@ copias() {
 
   termina_com 1 'não chega a «/Users/ana/copias»' instalacao destino /Users/ana/copias
   termina_com 1 'não está ligado' instalacao destino '/Volumes/Não está cá/copias'
-  if [ -e /Users/ana ] || [ -e '/Volumes/Não está cá' ]; then falhar 'A recusa deixou uma pasta.'; fi
+  termina_com 1 'não pode ter aspas' instalacao destino '/Users/Shared/#{1+1}'
+  if [ -e '/Users/Shared/#{1+1}' ] || [ -e /Users/ana ] || [ -e '/Volumes/Não está cá' ]; then falhar 'A recusa deixou uma pasta.'; fi
   sudo bash -ec 'umask 022; cd /Users/Shared; mkdir -p alheia fechada/copias de-outra; echo x >alheia/carta.txt; chmod 700 fechada
     echo outra >de-outra/gestpro-destino.txt; chown -R _gestpro de-outra'
   termina_com 10 'já tem outras coisas' instalacao destino /Users/Shared/alheia
