@@ -95,7 +95,7 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 2. a venda, para anular ou devolver; depois o cliente, e `nucleo:taxas`, partilhada por quem emite e tomada antes de ler as taxas. Só a importação de um pacote a toma exclusiva, e não prende mais nenhuma;
 3. a sessão POS e só depois a sessão de caixa;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
-5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
+5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`; uma factura de contingência tranca aqui `faturacao:contingencia` (consultiva), em vez de uma série;
 6. os diários: `VD`, `CX`, `BN`.
 
 **Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
@@ -116,7 +116,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 - **O talão é o documento fiscal**, com tudo o que o PDF leva de obrigatório e o mesmo hash. Compõe-se em cada pedido a partir do documento já conferido, e não se guarda. O que mudar no texto do talão muda também as segundas vias dos documentos antigos.
 - **O PDF regista a entrega**, porque quem o tem imprime-o sem nós sabermos. Por isso os três `GET …/pdf` são `MANUTENCAO`. Só se regista depois de o ficheiro estar conferido; a marca escreve-se numa cópia em memória, e o ficheiro e o SHA-256 não mudam. Um PDF entregue conta sempre: não aceita `FALHOU`, e um pedido repetido por falha de rede sai marcado. O ponto único recusa um HEAD a tudo o que não seja `CONSULTA`, porque o Spring o atende com o método do GET. Os PDF entregues antes da V19 não estão no registo, e a primeira entrega depois dela sai sem marca: não há instalações com dados a manter, por isso não se inventaram linhas para eles.
-- **A gaveta** abre só na primeira via de uma venda com numerário, e só se o talão for pedido no Posto a que o Terminal dessa venda está hoje ligado: noutro, abria a gaveta errada (`Gaveta.recebeuNaVenda`, que é uma leitura e responde também com o Caixa em Leitura). O que mexe em numerário sem talão de venda traz o impulso em `abrirGaveta`, na própria resposta: sangria, reforço, devolução e anulação no POS, recebimento de uma factura ou nota de débito e a anulação dele, liquidação de uma nota de crédito que devolveu numerário. Vem também ao repetir, mas só com o caixa ainda aberto e no Posto do Terminal dele (`Gaveta.impulso`, a única regra); a anulação do recebimento e a liquidação recusam-se ao repetir, por isso só o trazem uma vez. Excepção: repetir com o mesmo `id` o pedido de um talão de primeira via devolve os mesmos octetos, com a gaveta, mesmo que o caixa tenha fechado entretanto (se entre os dois pedidos se ligar o Terminal a outro Posto, o impulso deixa de ir). É o Posto que o manda à impressora.
+- **A gaveta** abre só na primeira via de uma venda com numerário, e só se o talão for pedido no Posto a que o Terminal dessa venda está hoje ligado: noutro, abria a gaveta errada (`Gaveta.recebeuNaVenda`, que é uma leitura e responde também com o Caixa em Leitura). O que mexe em numerário sem talão de venda traz o impulso em `abrirGaveta`, na própria resposta: sangria, reforço, devolução e anulação no POS, recebimento de uma factura ou nota de débito e a anulação dele, registo de uma factura de contingência com numerário, liquidação de uma nota de crédito que devolveu numerário. Vem também ao repetir, mas só com o caixa ainda aberto e no Posto do Terminal dele (`Gaveta.impulso`, a única regra); a anulação do recebimento e a liquidação recusam-se ao repetir, por isso só o trazem uma vez. Excepção: repetir com o mesmo `id` o pedido de um talão de primeira via devolve os mesmos octetos, com a gaveta, mesmo que o caixa tenha fechado entretanto (se entre os dois pedidos se ligar o Terminal a outro Posto, o impulso deixa de ir). É o Posto que o manda à impressora.
 - **Os meios de pagamento** saem no talão como no gespro: o que o cliente entregou, o troco, e «A crédito» o que ficou por pagar ao emitir (não é a dívida de hoje, que uma 2.ª via não sabe). O PDF tem só «Recebido», que é o líquido. Numa venda paga em parte a crédito, esse valor não está escrito no talão: é a soma dos «Recebido» menos o troco. É a única diferença de valores entre os dois.
 - **O resultado** só o diz o Posto que pediu a impressão.
 - **«Não saiu» não chega para dizer `FALHOU`:** sem confirmação, o talão pode sair mais tarde (ficou na fila do sistema, ou a impressora de rede espera por papel ou pela tampa fechada), e a cópia seguinte seria um segundo original. O Posto pede a certeza (trabalho apagado da fila; na rede, que não vai sair): só então diz `FALHOU`; na dúvida diz `SEM_CONFIRMACAO`, e a cópia seguinte sai com «2.ª via». O `FALHOU` que o Posto diz sozinho quando nada foi enviado mantém-se.
@@ -128,9 +128,37 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
 
+## Facturas de contingência
+
+**PROVISÓRIO** até à resposta à questão C7. Numa paragem a loja passa facturas em papel; depois registam-se com o número e a data do papel. As regras estão todas em `faturacao.Contingencia`.
+
+- São linhas de `fatura` **sem série**: é isso que as distingue. O `tipo` é `FATURA`, e por isso contam sem mais código na dívida, no crédito utilizado, na conta-corrente, no histórico, nos documentos do mês e nas taxas, e recebem-se e corrigem-se como as outras. Quem ler `fatura.serie` tem de contar com ela vazia, e nunca a juntar a `serie_documento` com um `JOIN` interno.
+- Não gastam números nossos, não passam pela regra das datas crescentes e não entram no Registo externo: registam-se mesmo com as séries por decidir. A operação é `ESCRITA`, e não `EMISSAO`: um relógio recuado não a impede.
+- O número é único entre todas as facturas, em maiúsculas e sem espaços a mais, e nunca tem a forma dos nossos. A base repete a regra (`CHECK contingencia`).
+- Têm a sua cadeia de hashes, com a ordem do registo em `sequencia`. A verificação de integridade percorre-a; uma que falte a meio aparece como `CONTINGENCIA/0/000003`.
+- Vale o total do papel. Até 0,01 de diferença por linha acerta-se no IVA da linha com mais IVA; acima disso, `TOTAL_DIFERENTE_DO_PAPEL`.
+- Não têm PDF nem talão nosso (`FATURA_SEM_PDF`): o documento é o papel, e outro seria um segundo original. As notas de crédito e de débito sobre elas são nossas e têm.
+- Não mexem em stock. A saída regista-se à parte.
+- O pedido pode trazer os recebimentos, com as regras dos outros, e fica tudo ou nada. Com cliente são opcionais e podem ser parciais. O **Consumidor Final** nunca fica a dever: a soma tem de ser o total do papel (`PAGAMENTOS_NAO_BATEM_TOTAL`), e um recebimento de uma factura dele não se anula (`CLIENTE_TECNICO`); o que ele pagou volta por uma nota de crédito. Uma nota de débito já o recusava com o mesmo código.
+- Com recebimentos exige-se também `faturacao:fatura:pagar`, além da permissão de cada meio, e recusa-se com `SEM_PERMISSAO` antes de gravar seja o que for. Sem eles basta a da contingência.
+- O lançamento da factura leva a data do papel; o do recebimento, a de hoje, e o numerário entra na sessão de caixa aberta agora, não na do dia do papel. `recebidoEm` tem por isso de ser de hoje.
+- As trancas dos recebimentos (`recebimento:` e a sessão de caixa) tomam-se antes de gravar a factura, para a ordem ser a de cima, e o dinheiro regista-se antes dos outros meios: `CX` antes de `BN`.
+- Os recebimentos do mesmo pedido ficam com `registado_em` igual a `emitida_em` da factura. É assim que uma repetição se distingue de um pedido diferente, e dos recebimentos feitos depois.
+
+**O relógio.** A data do papel compara-se com o dia de Maputo do relógio do servidor. Adiantado, deixa passar uma data que ainda não chegou, se quem regista se enganar; adiantado ou não, um papel com a data certa entra com a data certa. Recuado, recusa como futuro um papel de um dia a que ele ainda não chegou: acerta-se o relógio e repete-se.
+
+**Limites que ficam:**
+
+- Um papel mal transcrito não se altera nem se anula: corrige-se com uma nota, e o número fica gasto.
+- Dois números só parecidos (`A/12` e `A 12`) são dois papéis.
+- As que se registarem depois da última cópia perdem-se num restauro **sem aviso**, porque o Registo externo não as conhece. Registam-se outra vez a partir do papel.
+- Se alguém com os triggers desligados apagar a última com o lançamento dela, a verificação não dá por isso: não há contador que diga quantas eram.
+- Um pacote de taxas que chegue tarde muda a taxa de dias passados. Um papel desses dias, registado depois do pacote, já só aceita a taxa nova: com a antiga dá `TAXA_IVA_SEM_VIGENCIA`; com a nova, as linhas não somam o total do papel e dá `TOTAL_DIFERENTE_DO_PAPEL`. Por agora não há como o registar. Os que já estavam registados ficam como estão e aparecem nos documentos afectados.
+- A tabela de taxas começa em 2023-01-01: um papel anterior a isso não se regista.
+
 ## Registo externo de séries
 
-Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda a história a que pertence e, por série (`FAT/2027`), o último número, a data, os dois hashes e se está encerrada. Entram **todas** as séries, também `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`: o número da venda sai no talão, os outros em papéis da casa, e uma regra sem excepções não deixa esquecer a série seguinte. Estas três não têm hash; só se lhes compara o número.
+Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda a história a que pertence e, por série (`FAT/2027`), o último número, a data, os dois hashes e se está encerrada. As facturas de contingência não têm série e ficam de fora. Entram **todas** as séries, também `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`: o número da venda sai no talão, os outros em papéis da casa, e uma regra sem excepções não deixa esquecer a série seguinte. Estas três não têm hash; só se lhes compara o número.
 
 **Ordem: COMMIT, registo, resposta.** Antes do COMMIT não pode ser: um COMMIT que falhasse deixava o registo à frente, igual a uma base que recuou. Daqui saem duas garantias: tudo o que chegou a uma resposta está no registo, e numa Instalação sã o registo nunca está à frente da base.
 
@@ -167,7 +195,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. A excepção é registar uma factura de contingência (`REGISTAR_CONTINGENCIA`): quem a regista não é quem a passou. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
 
 ## Histórico do cliente
 

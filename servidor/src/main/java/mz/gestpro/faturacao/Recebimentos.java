@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.CodigoErro;
@@ -20,6 +21,7 @@ import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.faturacao.Meios.Escolha;
 import mz.gestpro.faturacao.NotasDeCredito.Estado;
 import mz.gestpro.faturacao.Vendas.Meio;
+import mz.gestpro.nucleo.Clientes;
 import mz.gestpro.nucleo.Gaveta.Movimento;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.Lado;
@@ -65,6 +67,11 @@ class Recebimentos {
     }
 
     Recebido receberFatura(UUID fatura, Pedido p, UtilizadorAutenticado autor) {
+        return receberFatura(fatura, p, clock.instant(), autor);
+    }
+
+    /** @param registadoEm o instante em que se registou a própria factura, se for no mesmo passo ({@link Contingencia}) */
+    Recebido receberFatura(UUID fatura, Pedido p, Instant registadoEm, UtilizadorAutenticado autor) {
         // Dois recebimentos ao mesmo tempo: o segundo espera aqui e já conta com o primeiro.
         documentos.trancar("fatura", fatura);
         var repetido = repetido(fatura, null, p);
@@ -73,7 +80,7 @@ class Recebimentos {
         exigirDepoisDaEmissao(p.recebidoEm(), f.getDataEmissao());
         documentos.exigirQueNaoSejaFutura(p.recebidoEm());
         if (p.valor().compareTo(saldos.daFatura(fatura).aReceber()) > 0) throw new Recusa(CodigoErro.PAGAMENTO_EXCEDE_SALDO);
-        return receber(fatura, null, "da factura " + f.getNumero(), p, autor);
+        return receber(fatura, null, "da factura " + f.getNumero(), p, registadoEm, autor);
     }
 
     /** Uma nota de débito paga-se inteira. */
@@ -86,7 +93,7 @@ class Recebimentos {
         documentos.exigirQueNaoSejaFutura(p.recebidoEm());
         int diferenca = p.valor().compareTo(n.getTotal());
         if (diferenca != 0) throw new Recusa(diferenca > 0 ? CodigoErro.PAGAMENTO_EXCEDE_SALDO : CodigoErro.PEDIDO_INVALIDO);
-        return receber(null, nota, "da nota de débito " + n.getNumero(), p, autor);
+        return receber(null, nota, "da nota de débito " + n.getNumero(), p, clock.instant(), autor);
     }
 
     static void exigirDepoisDaEmissao(Instant data, Instant emissao) {
@@ -98,13 +105,21 @@ class Recebimentos {
         documentos.trancar("recebimento", p.id());
         var gravado = ler(RECEBIMENTO.ID.eq(p.id())).stream().findFirst();
         gravado.map(Recebido::recebimento).ifPresent(r -> {
-            var igual = new Pedido(r.getId(), r.getValor(), r.getRecebidoEm(), new Escolha(Meio.valueOf(r.getMeio()), r.getContaBancaria(), r.getSessaoCaixa()), r.getObservacoes()).equals(p);
-            if (!igual || !Objects.equals(r.getFatura(), fatura) || !Objects.equals(r.getNotaDebito(), nota)) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            if (!pedido(r).equals(p) || !Objects.equals(r.getFatura(), fatura) || !Objects.equals(r.getNotaDebito(), nota)) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
         });
         return gravado;
     }
 
-    private Recebido receber(UUID fatura, UUID nota, String deQue, Pedido p, UtilizadorAutenticado autor) {
+    private static Pedido pedido(RecebimentoRecord r) {
+        return new Pedido(r.getId(), r.getValor(), r.getRecebidoEm(), new Escolha(Meio.valueOf(r.getMeio()), r.getContaBancaria(), r.getSessaoCaixa()), r.getObservacoes());
+    }
+
+    /** Os que se registaram com a factura, mesmo os que depois se anularam. Os seguintes são sempre de um instante posterior. */
+    Set<Pedido> registadosEm(UUID fatura, Instant quando) {
+        return bd.selectFrom(RECEBIMENTO).where(RECEBIMENTO.FATURA.eq(fatura), RECEBIMENTO.REGISTADO_EM.eq(quando)).fetchSet(Recebimentos::pedido);
+    }
+
+    private Recebido receber(UUID fatura, UUID nota, String deQue, Pedido p, Instant registadoEm, UtilizadorAutenticado autor) {
         var destino = meios.resolver(p.por(), autor);
         var emDinheiro = p.por().meio() == Meio.DINHEIRO;
         if (emDinheiro) meios.exigirAberta(p.por().sessaoCaixa(), autor.posto());
@@ -122,7 +137,7 @@ class Recebimentos {
         r.setLancamento(lancamentos.registar(new Lancamento(destino.diario(), p.recebidoEm(), "PAGAMENTO", DOCUMENTO, p.id(), historico, autor.id(),
             List.of(new Partida(destino.conta(), Lado.DEBITO, p.valor(), historico), new Partida(Contas.CLIENTES, Lado.CREDITO, p.valor(), historico)))));
         r.setAutor(autor.id());
-        r.setRegistadoEm(clock.instant());
+        r.setRegistadoEm(registadoEm);
         r.insert();
         if (emDinheiro) meios.registar(p.por().sessaoCaixa(), Movimento.RECEBIMENTO, p.valor(), historico, DOCUMENTO, p.id(), autor.id());
         return new Recebido(r, null);
@@ -134,6 +149,8 @@ class Recebimentos {
         if (r.getFatura() != null) documentos.trancar("fatura", r.getFatura());
         else documentos.trancar("nota", r.getNotaDebito());
         if (bd.fetchExists(RECEBIMENTO_ANULACAO, RECEBIMENTO_ANULACAO.RECEBIMENTO.eq(id))) throw new Recusa(CodigoErro.RECEBIMENTO_JA_ANULADO);
+        // O Consumidor Final nunca fica a dever: o que ele pagou só volta por uma nota de crédito.
+        if (r.getFatura() != null && bd.fetchValue(FATURA.CLIENTE, FATURA.ID.eq(r.getFatura())).equals(Clientes.CONSUMIDOR_FINAL)) throw new Recusa(CodigoErro.CLIENTE_TECNICO);
         var meio = Meio.valueOf(r.getMeio());
         var emDinheiro = meio == Meio.DINHEIRO;
         meios.exigirPermissao(meio, autor);
