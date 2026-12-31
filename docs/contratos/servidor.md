@@ -99,7 +99,9 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 **Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
 
-`ligarTerminalAoPosto` tranca `terminal-e-posto` (consultiva) e depois os Terminais. Uma sangria e um reforço lêem o Posto do Terminal sem o trancar. O POS chama `caixa.Caixas.exigirNoPosto(terminal, posto)` antes de abrir sessão ou vender, depois de ver se o pedido é repetido.
+`ligarTerminalAoPosto` tranca `terminal-e-posto` (consultiva) e depois os Terminais. Uma sangria e um reforço lêem o Posto do Terminal sem o trancar. O POS chama `caixa.Caixas.exigirNoPosto(terminal, posto)` antes de abrir sessão ou vender, depois de ver se o pedido é repetido. Todo o dinheiro da Faturação entra e sai pela `Gaveta`, que recebe o Posto do pedido e recusa o caixa de outro.
+
+**Notas de crédito e stock:** uma nota de crédito da Faturação não mexe em stock; só devolver ou anular no POS o repõe. Anular é creditar tudo o que resta, por isso espera que não haja notas por liquidar: uma que se cancelasse depois deixava unidades facturadas numa venda já anulada. Anular um recebimento lê, com a fatura trancada, o que já se devolveu por notas de crédito.
 
 A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 

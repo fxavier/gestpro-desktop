@@ -59,7 +59,7 @@ h1:focus {
   max-width: 28rem;
 }
 
-input:not([type='checkbox'], [type='file']),
+input:not([type='checkbox'], [type='radio'], [type='file']),
 select,
 textarea {
   font: inherit;
@@ -329,4 +329,25 @@ fieldset.linha {
   border: 0;
   padding: 0;
   margin: 0;
+}
+
+.total {
+  font-size: 2rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.atalhos {
+  color: #47545f;
+}
+
+kbd {
+  padding: 0 0.35rem;
+  border: 1px solid #5b6b7a;
+  border-radius: 4px;
+  background: #fff;
+}
+
+td input {
+  width: 6rem !important;
 }

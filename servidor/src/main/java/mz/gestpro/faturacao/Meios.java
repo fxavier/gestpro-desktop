@@ -33,7 +33,7 @@ class Meios {
 
     /** Quem mexe em dinheiro precisa da permissão desse meio, além da permissão da operação. */
     void exigirPermissao(Meio meio, UtilizadorAutenticado autor) {
-        if (!autor.permissoes().contains(meio == Meio.DINHEIRO ? "caixa:operar" : "financas:banca:escrita")) throw new Recusa(CodigoErro.MEIO_PAGAMENTO_SEM_PERMISSAO);
+        if (!autor.permissoes().contains(meio.permissao())) throw new Recusa(CodigoErro.MEIO_PAGAMENTO_SEM_PERMISSAO);
     }
 
     Destino resolver(Escolha e, UtilizadorAutenticado autor) {
@@ -47,13 +47,13 @@ class Meios {
     }
 
     /** Tranca a sessão, por isso chama-se antes da série e do diário. */
-    void exigirAberta(UUID sessao) {
-        gaveta(sessao).exigirAberta(sessao);
+    void exigirAberta(UUID sessao, UUID posto) {
+        gaveta(sessao).exigirAberta(sessao, posto);
     }
 
     /** O mesmo, para tirar. */
-    void exigirAbertaComSaldo(UUID sessao, BigDecimal valor) {
-        gaveta(sessao).exigirAbertaComSaldo(sessao, valor);
+    void exigirAbertaComSaldo(UUID sessao, UUID posto, BigDecimal valor) {
+        gaveta(sessao).exigirAbertaComSaldo(sessao, posto, valor);
     }
 
     void registar(UUID sessao, Gaveta.Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor) {

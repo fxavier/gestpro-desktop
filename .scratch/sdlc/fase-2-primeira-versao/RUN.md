@@ -101,3 +101,18 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D2: terceira revisão APPROVED. A suspeita das duas ligações não se confirma (máximo 1 por fio, 24 rondas). Tratados os quatro pontos opcionais: o PDF exige o mesmo documento no registo e não só o número (vermelho visto: 200 em vez de 409), 50 fios repostos, duas sementes, dois limites escritos. Integração junta, suite a correr.
 - POS: segunda revisão APPROVED (8162b05). Limite aceite e escrito: `RECEBIMENTO_JA_DEVOLVIDO` também recusa um cheque ou transferência que nunca entrou, se já se devolveu dinheiro; falta um motivo «não foi cobrado» (por fazer). Integração junta; o ecrã só oferece os caixas do próprio Posto; passo do POS na prova ponta a ponta, a correr.
 - D8, interface 2: 949cb30, 356 testes do cliente, `SO_API=1` verde nas áreas 1 a 3; POS só contra o simulador. Em revisão independente.
+- D2: fechado, PR #41 (merge 3a122bf). Suite 744 com 1 falha de teste (ordem de um mapa), corrigida e a classe repetida verde. CI: execução 52886306208, a correr.
+- POS: prova ponta a ponta verde nos 20 passos, com venda e anulação no servidor verdadeiro. Integração com o registo de séries junta ao ramo; suite a correr.
+- D8, interface 2: revisão CHANGES NEEDED (949cb30). Anular e devolver sem valores falhava contra o servidor; uma leitura partida podia concluir uma venda; faltava a contagem cega (Q-6). Em correcção.
+- D3 (cópias e restauro, servidor): `fase-2/copias`, em curso desde 3a122bf, com autorização para a V18. Scripts dos instaladores e período provisório (D7) ficam para depois.
+- POS: fechado, PR #42 (merge b01ef9b). Suite com a integração e o registo de séries: 800/0/1. CI: execução 52888308594 (as anteriores, substituídas, foram canceladas e não contam).
+- D8, interface 2: correcções em 786e2e0, 378 testes, 10 mutações mortas. A juntar o POS e a prová-lo contra o servidor verdadeiro.
+- D4 (talões e «2.ª via») pode arrancar.
+- D8, interface 2: segunda revisão com dois achados (`SERIES_POR_CONFIRMAR` numa repetição largava o id; repetição recusada não dizia nada), corrigidos no fio principal com 4 vermelhos vistos. 389 testes do cliente. PR #43 (merge d27ac17). Bloco «Vender» completo na integração, menos o talão.
+- D4 (talões e «2.ª via»): `fase-2/taloes`, em curso desde b01ef9b, com autorização para a V19.
+- CI: 52888308594 (b01ef9b) foi cancelada pelo push seguinte, com 9 trabalhos verdes; não conta. «Servidor · Windows» já levava 20 dos 25 minutos: limite subido para 45.
+- Integração b4708ff (POS, interface 2), execução 52891051118: 10 de 11 verdes, com os servidores e os instaladores; «Cliente · macOS Apple Silicon» sem máquina. Esse sistema fica por provar neste commit.
+- D8, interface 3 («Numeração»): PR #44. Revisão com dois achados (aconselhava encerrar quando bastava repor o ficheiro; agia sobre uma situação velha), corrigidos em 02e5360. 432 testes. Falta no contrato um campo para encerrar outra vez com o relógio adiantado: fazer depois das cópias.
+- Integração cbaa581 (bloco «Vender» e interface 3): verde nos 11 trabalhos: https://github.com/fxavier/gestpro-desktop/actions/runs/52895812061. PR em rascunho para `main`: https://github.com/fxavier/gestpro-desktop/pull/45
+- D4 (talões): 4bafd66, 843 testes, 0 falhas, 1 saltado; 10 mutações mortas. Em revisão independente. Decisões: o talão mostra meio de pagamento, recebido e troco, como o gespro; a devolução em numerário abre a gaveta, como a sangria. Entram com as correcções.
+- D9 (dados: histórico do cliente, auditoria em falta, motivo, diagnóstico): `fase-2/dados`, em curso desde cbaa581.

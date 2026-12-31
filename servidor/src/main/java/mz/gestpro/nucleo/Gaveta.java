@@ -13,14 +13,17 @@ public interface Gaveta {
 
     enum Movimento { VENDA, RECEBIMENTO, DEVOLUCAO, PAGAMENTO }
 
-    /** Impede que o caixa feche até ao fim da transacção. Recusa com {@code NAO_ENCONTRADO} ou {@code SESSAO_CAIXA_FECHADA}. */
-    Aberta exigirAberta(UUID sessao);
+    /**
+     * Impede que o caixa feche até ao fim da transacção. Recusa com {@code NAO_ENCONTRADO}, {@code SESSAO_CAIXA_FECHADA} ou, se o
+     * Terminal dele não funciona no Posto de onde vem o pedido, {@code TERMINAL_DE_OUTRO_POSTO}: o dinheiro é o da gaveta à frente de quem mexe nele.
+     */
+    Aberta exigirAberta(UUID sessao, UUID posto);
 
     /**
      * O mesmo, para tirar dinheiro: serializa as saídas desta sessão e recusa com {@code SALDO_DE_CAIXA_INSUFICIENTE}
      * se o saldo esperado não chegar. Chama-se em vez de {@code exigirAberta}, nunca depois: subir de tranca dá impasse.
      */
-    Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor);
+    Aberta exigirAbertaComSaldo(UUID sessao, UUID posto, BigDecimal valor);
 
     /** Só depois de um dos métodos anteriores, na mesma transacção. O valor é positivo; o sentido vem do tipo. */
     void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor);

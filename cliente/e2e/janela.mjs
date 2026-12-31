@@ -46,7 +46,7 @@ function arrancarServidor() {
 let posto;
 
 /** Um pedido directo à API, só ao servidor com a impressão digital esperada. Um `segredo` nulo não leva Posto. */
-function pedir(metodo, caminho, { testemunho, corpo, segredo = posto } = {}) {
+function pedir(metodo, caminho, { testemunho, corpo, segredo = posto, aprovacao } = {}) {
   return new Promise((resolver, rejeitar) => {
     const texto = corpo === undefined ? undefined : JSON.stringify(corpo);
     const pedido = https.request(
@@ -61,6 +61,7 @@ function pedir(metodo, caminho, { testemunho, corpo, segredo = posto } = {}) {
           'Content-Length': Buffer.byteLength(texto ?? ''),
           ...(segredo && { 'X-GestPro-Posto': segredo }),
           ...(testemunho && { Authorization: `Bearer ${testemunho}` }),
+          ...(aprovacao && { 'X-GestPro-Aprovador': aprovacao.utilizador, 'X-GestPro-Aprovacao': aprovacao.pin }),
         },
       },
       (resposta) => {
@@ -340,8 +341,8 @@ try {
     ['revisao-3', ['Núcleo', 'Tesouraria', 'Recursos Humanos'], ['TESOURARIA', 'RH']],
     [
       'revisao-4',
-      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
-      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'COMPRAS', 'PRODUCAO'],
+      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
+      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'VENDAS_POS', 'COMPRAS', 'PRODUCAO'],
     ],
   ];
   await aplicar('revisao-1');
@@ -557,6 +558,59 @@ try {
     assert.equal((await aceite(directa, 'POST', `/notas-debito/${outra.id}/cancelamento`, cancelamento)).estado, 'CANCELADA');
     passo('Nota de débito recebida pelo total, e cancelamentos de notas');
 
+    await aceite(directa, 'PUT', `/pos/terminais/${terminal.id}/armazem`, { armazem: armazem.id });
+    const noPos = await aceite(directa, 'POST', '/pos/sessoes', { terminal: terminal.id });
+    const achados = (await aceite(directa, 'GET', `/pos/produtos?terminal=${terminal.id}&pesquisa=${produto.sku}`)).itens;
+    assert.deepEqual(achados.map((p) => p.id), [produto.id]);
+    const aoBalcao = (valor) => ({
+      id: randomUUID(),
+      sessaoPos: noPos.id,
+      linhas: [{ produto: produto.id, quantidade: '2' }],
+      pagamentos: [{ meio: 'DINHEIRO', valor }],
+    });
+    const errada = (await cru('POST', '/pos/vendas', aoBalcao('1'))).corpo;
+    assert.equal(errada.codigo, 'PAGAMENTOS_NAO_BATEM_TOTAL');
+    const aVender = aoBalcao(errada.detalhes.total);
+    const venda = await aceite(directa, 'POST', '/pos/vendas', aVender);
+    assert.deepEqual(await aceite(directa, 'POST', '/pos/vendas', aVender), venda);
+    assert.equal(venda.faturaTipo, 'FATURA_RECIBO');
+    assert.equal(await saldoEm(armazem), '11.5000');
+    const devolucao = { id: randomUUID(), motivo: 'Devolvida na prova', devolucao: [{ meio: 'DINHEIRO', valor: venda.total }] };
+    const anulada = await aceite(directa, 'POST', `/pos/vendas/${venda.id}/devolucoes`, devolucao);
+    assert.deepEqual(await aceite(directa, 'POST', `/pos/vendas/${venda.id}/devolucoes`, devolucao), anulada);
+    assert.deepEqual([anulada.anulada, anulada.devolucoes.length, await saldoEm(armazem)], [true, 1, '13.5000']);
+    passo('Venda ao balcão e a sua anulação, repetidas sem duplicar, com o stock de volta');
+
+    // Devolver como o ecrã: primeiro sem meios, o servidor diz quanto, e repete-se o mesmo id com o valor.
+    const devolver = async (vendida, pedido) => {
+      const semMeios = (await cru('POST', `/pos/vendas/${vendida.id}/devolucoes`, pedido)).corpo;
+      assert.equal(semMeios.codigo, 'PAGAMENTOS_NAO_BATEM_TOTAL', JSON.stringify(semMeios));
+      const devolucao = [{ meio: 'DINHEIRO', valor: semMeios.detalhes.aDevolver }];
+      return aceite(directa, 'POST', `/pos/vendas/${vendida.id}/devolucoes`, { ...pedido, devolucao });
+    };
+    const aDevolverEmParte = await aceite(directa, 'POST', '/pos/vendas', aoBalcao(errada.detalhes.total));
+    const emParte = await devolver(aDevolverEmParte, { id: randomUUID(), motivo: 'Um saco rasgado', linhas: [{ ordem: 0, quantidade: '1' }], devolucao: [] });
+    assert.deepEqual([emParte.anulada, emParte.devolucoes.length, await saldoEm(armazem)], [false, 1, '12.5000']);
+    const resto = await devolver(aDevolverEmParte, { id: randomUUID(), motivo: 'E o outro também', devolucao: [] });
+    assert.deepEqual([resto.anulada, resto.devolucoes.length, await saldoEm(armazem)], [true, 2, '13.5000']);
+    passo('Devolução de parte e anulação do resto: o servidor diz quanto se devolve');
+
+    const comLimite = (limiteCredito) =>
+      aceite(directa, 'PUT', `/clientes/${cliente.id}`, { nome: cliente.nome, tipo: cliente.tipo, nuit: cliente.nuit, diasPagamento: cliente.diasPagamento, limiteCredito });
+    await comLimite('1');
+    const aCredito = await aceite(directa, 'POST', '/pos/vendas', {
+      ...aoBalcao(errada.detalhes.total),
+      cliente: cliente.id,
+      pagamentos: [{ meio: 'CREDITO', valor: errada.detalhes.total }],
+    });
+    assert.equal(aCredito.faturaTipo, 'FATURA');
+    assert.equal(aCredito.avisoDeCredito?.limite, '1.00', JSON.stringify(aCredito));
+    // Nada foi pago, nada se devolve: o corpo do ecrã leva a lista vazia.
+    const semDinheiro = await aceite(directa, 'POST', `/pos/vendas/${aCredito.id}/devolucoes`, { id: randomUUID(), motivo: 'Engano na venda', devolucao: [] });
+    assert.deepEqual([semDinheiro.anulada, await saldoEm(armazem)], [true, '13.5000']);
+    await comLimite('0');
+    passo('Venda a crédito acima do limite avisa, e anula-se sem nada a devolver');
+
     const fornecedor = { codigo: 'FOR-9', nome: 'Areias', tipo: 'JURIDICA', nuit: '400000037', diasPagamento: 30 };
     const criado = await aceite(directa, 'POST', '/fornecedores', fornecedor);
     const alterado = await aceite(directa, 'PUT', `/fornecedores/${criado.id}`, { ...fornecedor, nome: 'Areias, Lda', diasPagamento: 15 });
@@ -571,6 +625,70 @@ try {
     }
     assert.deepEqual(limites, ['5000.50', '5000.50', undefined], 'ausente não muda o limite, «0» tira-o');
     passo('Fornecedores e limite de crédito');
+
+    // Os pedidos dos ecrãs de Postos.
+    const postos = await aceite(directa, 'GET', '/postos');
+    const proprio = postos.itens.find((p) => p.esteProprio);
+    const outroPosto = postos.itens.find((p) => !p.esteProprio && p.activo);
+    assert.equal(proprio.id, emparelhado.corpo.id);
+    assert.equal(await codigoDe('DELETE', `/postos/${proprio.id}/activacao`), 'POSTO_EM_USO');
+    const convite = await aceite(directa, 'POST', '/postos/codigos');
+    assert.equal(convite.impressaoDigital, impressao);
+    assert.ok(convite.enderecos.length > 0);
+    await aceite(directa, 'DELETE', `/postos/${outroPosto.id}/activacao`);
+    assert.equal((await aceite(directa, 'GET', '/postos')).itens.find((p) => p.id === outroPosto.id).activo, false);
+    passo('Postos: listar, gerar o convite, desactivar outro e não o próprio');
+
+    // Os dos ecrãs de Terminais POS e de sessões de caixa.
+    assert.equal((await aceite(directa, 'GET', '/terminais-pos')).itens.find((t) => t.id === terminal.id).destePosto, true);
+    const reforco = { id: randomUUID(), valor: '50', motivo: 'Trocos' };
+    const antesDoReforco = (await aceite(directa, 'GET', `/caixa/sessoes/${caixa.id}`)).esperado;
+    await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/reforcos`, reforco);
+    const reforcado = await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/reforcos`, reforco);
+    const centimos = (v) => BigInt(v.replace('.', ''));
+    assert.equal(centimos(reforcado.esperado) - centimos(antesDoReforco), 5000n);
+    const sangria = { id: randomUUID(), valor: '999999', motivo: 'Depósito' };
+    assert.equal(await codigoDe('POST', `/caixa/sessoes/${caixa.id}/sangrias`, sangria), 'SALDO_DE_CAIXA_INSUFICIENTE');
+    await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/sangrias`, { ...sangria, valor: '20' });
+    assert.ok((await aceite(directa, 'GET', `/caixa/sessoes/${caixa.id}/movimentos`)).total >= 3);
+    assert.equal(await codigoDe('POST', `/caixa/sessoes/${caixa.id}/cancelamento`, { motivo: 'Aberto por engano' }), 'CAIXA_COM_MOVIMENTOS');
+    passo('Caixa: reforço repetido sem duplicar, sangria, movimentos e cancelamento recusado');
+
+    // Os do PIN: definir, entrar, o que a sessão não passa, bloqueio e aprovação do supervisor.
+    assert.equal(await codigoDe('PUT', '/sessao/pin', { palavraPasse: PALAVRA_PASSE, pin: '1234' }), 'PIN_FRACO');
+    await aceite(directa, 'PUT', '/sessao/pin', { palavraPasse: PALAVRA_PASSE, pin: '2580' });
+    const rui = await aceite(directa, 'POST', '/utilizadores', { nomeUtilizador: 'rui', nome: 'Rui', palavraPasse: PALAVRA_PASSE, papeis: ['OPERADOR'] });
+    const doRui = await aceite(null, 'POST', '/sessao', { nomeUtilizador: 'rui', palavraPasse: PALAVRA_PASSE });
+    await aceite(doRui.testemunho, 'PUT', '/sessao/pin', { palavraPasse: PALAVRA_PASSE, pin: '9753' });
+    const operadores = (await aceite(null, 'GET', '/sessao/operadores')).itens;
+    const ana = operadores.find((o) => o.nome === 'Ana').id;
+    assert.deepEqual(operadores.map((o) => o.nome), ['Ana', 'Rui']);
+    const porPin = await aceite(null, 'POST', '/sessao/pin', { utilizador: rui.id, pin: '9753' });
+    assert.equal((await pedir('GET', '/utilizadores', { testemunho: porPin.testemunho })).corpo.codigo, 'EXIGE_PALAVRA_PASSE');
+    const fecho = { testemunho: porPin.testemunho, corpo: { contado: '100' } };
+    const fechar = async (aprovacao) => pedir('POST', `/caixa/sessoes/${caixa.id}/fecho`, { ...fecho, aprovacao });
+    assert.equal((await fechar()).corpo.codigo, 'APROVACAO_NECESSARIA');
+    assert.equal((await fechar({ utilizador: ana, pin: '0852' })).corpo.codigo, 'PIN_ERRADO');
+    const fechado = (await fechar({ utilizador: ana, pin: '2580' })).corpo;
+    assert.equal(fechado.estado, 'FECHADA', JSON.stringify(fechado));
+    assert.equal(centimos(fechado.diferenca), 10000n - centimos(fechado.esperado));
+    for (let i = 0; i < 5; i++) await pedir('POST', '/sessao/pin', { corpo: { utilizador: rui.id, pin: '1111' } });
+    const bloqueado = await pedir('POST', '/sessao/pin', { corpo: { utilizador: rui.id, pin: '9753' } });
+    assert.equal(bloqueado.corpo.codigo, 'PIN_BLOQUEADO');
+    await aceite(null, 'POST', '/sessao', { nomeUtilizador: 'rui', palavraPasse: PALAVRA_PASSE });
+    await aceite(null, 'POST', '/sessao/pin', { utilizador: rui.id, pin: '9753' });
+    directa = await sessaoDirecta();
+    await aceite(directa, 'DELETE', `/utilizadores/${rui.id}/pin`);
+    assert.deepEqual((await aceite(null, 'GET', '/sessao/operadores')).itens.map((o) => o.nome), ['Ana']);
+    passo('PIN: definir, entrar, só o do POS, bloqueio, palavra-passe que desbloqueia e fecho aprovado por supervisor');
+
+    // O pedido do ecrã «Numeração».
+    {
+      const registo = await aceite(directa, 'GET', '/series/registo');
+      assert.equal(registo.situacao, 'EM_DIA', JSON.stringify(registo));
+      assert.ok(registo.series.length > 0 && registo.series.every((s) => s.encerrada || s.base === s.registo));
+      passo('Numeração: a base de dados e o Registo externo de séries em dia');
+    }
   }
 
   const recusas = {

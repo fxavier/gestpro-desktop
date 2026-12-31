@@ -87,7 +87,7 @@ class CaixaConcorrenciaTest extends CenarioDeCaixa {
         var registado = new CountDownLatch(1);
         var acabar = new CountDownLatch(1);
         var venda = CompletableFuture.runAsync(() -> emTransaccao(() -> {
-            caixas.exigirAberta(UUID.fromString(c));
+            caixas.exigirAberta(UUID.fromString(c), postoDoCaixa(UUID.fromString(c)));
             caixas.registar(UUID.fromString(c), VENDA, new BigDecimal("50"), "x", "Venda", UUID.randomUUID(), UUID.randomUUID());
             registado.countDown();
             esperar(acabar);

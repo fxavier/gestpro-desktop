@@ -107,7 +107,7 @@ class Recebimentos {
     private Recebido receber(UUID fatura, UUID nota, String deQue, Pedido p, UtilizadorAutenticado autor) {
         var destino = meios.resolver(p.por(), autor);
         var emDinheiro = p.por().meio() == Meio.DINHEIRO;
-        if (emDinheiro) meios.exigirAberta(p.por().sessaoCaixa());
+        if (emDinheiro) meios.exigirAberta(p.por().sessaoCaixa(), autor.posto());
         var historico = "Recebimento " + deQue;
         var r = bd.newRecord(RECEBIMENTO);
         r.setId(p.id());
@@ -137,7 +137,9 @@ class Recebimentos {
         var meio = Meio.valueOf(r.getMeio());
         var emDinheiro = meio == Meio.DINHEIRO;
         meios.exigirPermissao(meio, autor);
-        if (emDinheiro) meios.exigirAbertaComSaldo(sessaoCaixa, r.getValor());
+        // Com a fatura trancada. De uma nota de débito nunca se devolve nada: só se anula o recebimento, e uma vez.
+        if (r.getFatura() != null && saldos.recebidoPorDevolver(r.getFatura()).compareTo(r.getValor()) < 0) throw new Recusa(CodigoErro.RECEBIMENTO_JA_DEVOLVIDO);
+        if (emDinheiro) meios.exigirAbertaComSaldo(sessaoCaixa, autor.posto(), r.getValor());
         else if (sessaoCaixa != null) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
 
         var agora = clock.instant();

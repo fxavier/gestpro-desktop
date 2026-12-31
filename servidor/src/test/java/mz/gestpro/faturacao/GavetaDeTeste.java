@@ -23,13 +23,13 @@ class GavetaDeTeste implements Gaveta {
     }
 
     @Override
-    public Aberta exigirAberta(UUID sessao) {
-        return caixas.exigirAberta(sessao);
+    public Aberta exigirAberta(UUID sessao, UUID posto) {
+        return caixas.exigirAberta(sessao, posto);
     }
 
     @Override
-    public Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor) {
-        return caixas.exigirAbertaComSaldo(sessao, valor);
+    public Aberta exigirAbertaComSaldo(UUID sessao, UUID posto, BigDecimal valor) {
+        return caixas.exigirAbertaComSaldo(sessao, posto, valor);
     }
 
     @Override

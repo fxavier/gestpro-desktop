@@ -1119,7 +1119,7 @@ paths:
       operationId: receberFatura
       description: |
         Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
-        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
         Recusado com PAGAMENTO_EXCEDE_SALDO, ou PAGAMENTO_ANTERIOR_A_EMISSAO (comparam-se dias de Maputo).
       x-modulo: FATURACAO
       x-classe: ESCRITA
@@ -1133,7 +1133,8 @@ paths:
     post:
       operationId: anularRecebimento
       description: |
-        Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO ou SALDO_DE_CAIXA_INSUFICIENTE.
+        Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
+        Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram, mesmo que o dinheiro dele nunca tenha entrado.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:fatura:gerir
@@ -1196,7 +1197,7 @@ paths:
       operationId: liquidarNotaDeCredito
       description: |
         Abate primeiro o que está em aberto na factura e devolve o resto, que nunca passa do que se recebeu. Só pede meio se houver o que devolver: DEVOLUCAO_SEM_MEIO, com aDevolver nos detalhes.
-        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
         Recusado com NOTA_JA_TERMINADA se já estiver liquidada ou cancelada.
       x-modulo: FATURACAO
       x-classe: ESCRITA
@@ -1493,7 +1494,6 @@ paths:
       x-modulo: VENDAS_POS
       x-classe: ESCRITA
       x-permissao: pos:configurar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
       responses:
         '204': { description: Feito }
@@ -1505,7 +1505,6 @@ paths:
       x-modulo: VENDAS_POS
       x-classe: CONSULTA
       x-permissao: pos:operar
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1518,7 +1517,6 @@ paths:
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaSessaoPos' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
@@ -1533,7 +1531,6 @@ paths:
       x-por-pin: true
       x-classe: ENCERRAMENTO
       x-permissao: pos:operar
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1546,7 +1543,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: pos:operar
-      x-por-construir: pos
       parameters:
         - { name: terminal, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
@@ -1560,7 +1556,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: vendas:ver
-      x-por-construir: pos
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: sessaoCaixa, in: query, schema: { type: string, format: uuid } }
@@ -1579,7 +1574,6 @@ paths:
       x-por-pin: true
       x-classe: EMISSAO
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaVenda' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
@@ -1592,7 +1586,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: vendas:ver
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1604,13 +1597,13 @@ paths:
         Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
         Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
         Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
-        Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA.
+        Cada meio pede ainda a sua permissão, a quem devolve ou a quem aprova: caixa:operar para o dinheiro, financas:banca:escrita para os outros. Senão, MEIO_PAGAMENTO_SEM_PERMISSAO.
+        Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA. Anular recusa-se com VENDA_COM_NOTA_CREDITO enquanto a factura tiver uma nota de crédito por liquidar.
       x-modulo: VENDAS_POS
       x-por-pin: true
       x-aprovavel: true
       x-classe: EMISSAO
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaDevolucao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
@@ -1848,6 +1841,7 @@ components:
         - MEIO_PAGAMENTO_SEM_PERMISSAO
         - CONTA_BANCARIA_INVALIDA
         - RECEBIMENTO_JA_ANULADO
+        - RECEBIMENTO_JA_DEVOLVIDO
         - NC_EXCEDE_FATURA
         - NOTA_ANTERIOR_A_FATURA
         - DEVOLUCAO_SEM_MEIO
@@ -1868,6 +1862,7 @@ components:
         - CLIENTE_OBRIGATORIO
         - PRODUTO_INACTIVO
         - VENDA_JA_ANULADA
+        - VENDA_COM_NOTA_CREDITO
         - POSTO_NAO_EMPARELHADO
         - CODIGO_EMPARELHAMENTO_INVALIDO
         - LIMITE_DE_POSTOS
@@ -1893,6 +1888,14 @@ components:
         - COPIAS_SEM_ESCOLHA
         - COPIA_EM_CURSO
         - DESTINO_DAS_COPIAS_INDISPONIVEL
+    AvisoDeCredito:
+      type: object
+      description: |
+        Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre.
+      required: [utilizado, limite]
+      properties:
+        utilizado: { $ref: '#/components/schemas/Dinheiro' }
+        limite: { $ref: '#/components/schemas/Dinheiro' }
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -2181,6 +2184,7 @@ components:
         hash: { type: string }
         lancamento: { type: string, format: uuid }
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+        avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
     RegistoDeSeries:
       type: object
       required: [situacao, podeContinuar, series]
@@ -2972,6 +2976,7 @@ components:
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
         pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoFeito' } }
         devolucoes: { type: array, items: { $ref: '#/components/schemas/DevolucaoDeVenda' } }
+        avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
     PagamentoADevolver:
       type: object
       required: [meio, valor]
