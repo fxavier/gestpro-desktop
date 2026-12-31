@@ -178,7 +178,7 @@ public class MovimentoCaixa extends TableImpl<MovimentoCaixaRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.MOVIMENTO_CAIXA_SESSAO);
+        return Arrays.asList(Indexes.MOVIMENTO_CAIXA_DOCUMENTO, Indexes.MOVIMENTO_CAIXA_SESSAO);
     }
 
     @Override

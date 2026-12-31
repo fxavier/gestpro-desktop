@@ -549,7 +549,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
+        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Cada entrega fica no registo de impressões, porque quem tem o ficheiro o pode imprimir: se já houve outra impressão ou entrega deste documento que não se saiba ter falhado, vem com «2.ª via» no alto de cada folha, escrita numa cópia. O guardado não muda. Um HEAD dá NAO_ENCONTRADO, para não gastar uma entrega. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
         get: operations["descarregarFatura"];
         put?: never;
         post?: never;
@@ -1948,6 +1948,131 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/faturas/{id}/impressoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Talões e entregas do PDF desta factura, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso. */
+        get: operations["listarImpressoes"];
+        put?: never;
+        /**
+         * @description O talão da factura ou da Factura-Recibo, que é o próprio documento fiscal, em octetos ESC/POS para o comando nativo `imprimir`. Regista a impressão antes de a entregar.
+         *     Leva «2.ª via» se já houve outra impressão, ou entrega do PDF, que não se saiba ter falhado. Só a primeira via de uma venda com numerário abre a gaveta.
+         *     Numa venda do POS mostra cada meio de pagamento com o que o cliente entregou, o troco e o que fica em dívida.
+         *     O `id` é do Posto. Repetir o pedido depois de uma falha de rede devolve os mesmos octetos. Dá OPERACAO_JA_REGISTADA com outros dados, de outra pessoa ou de outro Posto, e também depois de se dizer o resultado: para imprimir outra vez usa-se outro `id`.
+         *     Recusado com FATURA_ALTERADA e SERIE_INCOMPLETA, como o PDF, e com REGISTO_DE_SERIES_INDISPONIVEL se o número ainda não estiver no Registo externo: nada fica registado.
+         */
+        post: operations["imprimirDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito/{id}/impressoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Talões e entregas do PDF desta nota, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso. */
+        get: operations["listarImpressoesDaNotaDeCredito"];
+        put?: never;
+        /** @description Como imprimirDocumento. Nunca abre a gaveta. */
+        post: operations["imprimirNotaDeCredito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito/{id}/impressoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Talões e entregas do PDF desta nota, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso. */
+        get: operations["listarImpressoesDaNotaDeDebito"];
+        put?: never;
+        /** @description Como imprimirDocumento. Nunca abre a gaveta. */
+        post: operations["imprimirNotaDeDebito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/impressoes/{id}/resultado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description O que aconteceu a uma impressão. Só o Posto que a pediu o diz; de outro dá NAO_ENCONTRADO. Cada uma tem um só resultado: repetir o mesmo não faz nada, outro dá OPERACAO_JA_REGISTADA.
+         *     Um PDF entregue conta sempre: com FALHOU dá PEDIDO_INVALIDO.
+         *     Só com FALHOU a impressão deixa de contar para a «2.ª via». Por isso, numa impressora que não confirma, só se envia quando o operador diz que não saiu ou segue em frente.
+         */
+        put: operations["registarResultado"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/impressoes/prova": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Folha para escolher a largura e a página de código da impressora, em octetos ESC/POS. Traz as quatro páginas com o número que a Epson lhes dá, e a do pedido se for outra. Não grava nada nem abre a gaveta. */
+        post: operations["folhaDeTeste"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description O resumo de um caixa já fechado ou cancelado, em octetos ESC/POS. Com ele aberto dá TERMINAL_COM_CAIXA_ABERTO, porque a contagem é cega e o papel mostrava o esperado. Não é um documento fiscal: não se regista nem leva «2.ª via», e não abre a gaveta. */
+        post: operations["imprimirResumoDeCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2600,6 +2725,8 @@ export interface components {
             diferenca?: components["schemas"]["Saldo"];
             observacoes?: string;
             motivoCancelamento?: string;
+            /** @description Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         PaginaSessoesDeCaixa: {
             itens: components["schemas"]["SessaoDeCaixa"][];
@@ -2659,6 +2786,8 @@ export interface components {
             autor: string;
             anulado: boolean;
             motivoAnulacao?: string;
+            /** @description Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         Recebimentos: {
             itens: components["schemas"]["Recebimento"][];
@@ -2733,6 +2862,8 @@ export interface components {
             lancamento: string;
             linhas: components["schemas"]["LinhaDeFatura"][];
             liquidacoes: components["schemas"]["LiquidacaoFeita"][];
+            /** @description Só na resposta a uma liquidação que devolveu numerário: envia-se à impressora, que abre a gaveta sem gastar papel */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         LiquidacaoDeNota: {
             /** @enum {string} */
@@ -3124,6 +3255,8 @@ export interface components {
             pagamentos: components["schemas"]["PagamentoFeito"][];
             devolucoes: components["schemas"]["DevolucaoDeVenda"][];
             avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
+            /** @description Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         PagamentoADevolver: {
             /** @enum {string} */
@@ -3215,6 +3348,70 @@ export interface components {
             /** Format: date-time */
             emitidoEm: string;
             iva: components["schemas"]["TaxaDaTabela"][];
+        };
+        /** @description Octetos ESC/POS para o comando nativo `imprimir`, até 1 MB */
+        ConteudoEscPos: string;
+        Octetos: {
+            conteudo: components["schemas"]["ConteudoEscPos"];
+        };
+        PaginaDeCodigo: {
+            /** @enum {string} */
+            nome: "windows-1252" | "IBM00858" | "IBM860" | "IBM850";
+            /** @description O que a impressora lhe dá em `ESC t`. Depende do modelo */
+            numero: number;
+        };
+        ConfiguracaoDaImpressora: {
+            /** @enum {integer} */
+            colunas: 32 | 42 | 48;
+            paginaDeCodigo: components["schemas"]["PaginaDeCodigo"];
+        };
+        PedidoDeImpressao: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {integer} */
+            colunas: 32 | 42 | 48;
+            paginaDeCodigo: components["schemas"]["PaginaDeCodigo"];
+        };
+        ImpressaoPedida: {
+            /** Format: uuid */
+            id: string;
+            segundaVia: boolean;
+            conteudo: components["schemas"]["ConteudoEscPos"];
+        };
+        /** @enum {string} */
+        ResultadoDaImpressao: "IMPRESSA" | "SEM_CONFIRMACAO" | "FALHOU";
+        ResultadoDeImpressao: {
+            resultado: components["schemas"]["ResultadoDaImpressao"];
+            /** @description O código da ligação nativa, ou o que disse o operador */
+            motivo?: string;
+        };
+        Impressao: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            formato: "TALAO" | "A4";
+            /** @description O que se imprimiu */
+            segundaVia: boolean;
+            /** Format: uuid */
+            pedidaPor: string;
+            /** Format: uuid */
+            posto: string;
+            /** Format: date-time */
+            pedidaEm: string;
+            resultado?: components["schemas"]["ResultadoDaImpressao"];
+            motivo?: string;
+            /**
+             * Format: uuid
+             * @description Quem disse o resultado
+             */
+            registadoPor?: string;
+            /** Format: date-time */
+            registadoEm?: string;
+        };
+        PaginaImpressoes: {
+            itens: components["schemas"]["Impressao"][];
+            /** @description De todas as páginas */
+            total: number;
         };
     };
     responses: {
@@ -6527,6 +6724,239 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Taxas"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarImpressoes: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaImpressoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpressaoPedida"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarImpressoesDaNotaDeCredito: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaImpressoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpressaoPedida"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarImpressoesDaNotaDeDebito: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaImpressoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpressaoPedida"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarResultado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultadoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    folhaDeTeste: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfiguracaoDaImpressora"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Octetos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirResumoDeCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfiguracaoDaImpressora"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Octetos"];
                 };
             };
             default: components["responses"]["Erro"];

@@ -58,6 +58,8 @@ class PontoUnico implements HandlerInterceptor {
     @Override
     public boolean preHandle(HttpServletRequest pedido, HttpServletResponse resposta, Object destino) {
         var operacao = operacao(destino).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        // O Spring atende um HEAD com o método do GET. O que grava, como a entrega de um PDF, só se faz a quem o recebe.
+        if (pedido.getMethod().equals("HEAD") && operacao.classe() != Classe.CONSULTA) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         UUID posto = null;
         if (!operacao.semPosto()) {
             posto = postos.porSegredo(pedido.getHeader(SEGREDO_DO_POSTO)).orElseThrow(() -> new Recusa(CodigoErro.POSTO_NAO_EMPARELHADO));

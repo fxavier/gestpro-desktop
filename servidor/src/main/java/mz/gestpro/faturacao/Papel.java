@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.apache.fontbox.ttf.TTFParser;
+import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -25,13 +26,19 @@ final class Papel implements AutoCloseable {
     private static final int INTERROGACAO = '?';
     private static final float AUSENTE = -1;
 
-    final PDDocument documento = new PDDocument();
+    final PDDocument documento;
     float y;
     private final PDFont letra;
     private final Map<Integer, Float> larguras = new HashMap<>();
     private PDPageContentStream folha;
 
     Papel() throws IOException {
+        this(new PDDocument());
+        novaFolha();
+    }
+
+    private Papel(PDDocument documento) throws IOException {
+        this.documento = documento;
         try (var ttf = PDFont.class.getResourceAsStream("/org/apache/pdfbox/resources/ttf/LiberationSans-Regular.ttf")) {
             var fonte = new TTFParser().parse(new RandomAccessReadBuffer(ttf));
             documento.registerTrueTypeFontForClosing(fonte);
@@ -39,7 +46,20 @@ final class Papel implements AutoCloseable {
             fonte.setEnableGsub(false);
             letra = PDType0Font.load(documento, fonte, true);
         }
-        novaFolha();
+    }
+
+    /** Uma cópia do ficheiro com a marca na margem de cima de cada folha, onde o {@link PdfDaFatura} nunca escreve, e no título. */
+    static byte[] marcar(byte[] pdf, String marca) throws IOException {
+        try (var original = Loader.loadPDF(pdf); var papel = new Papel(original)) {
+            var info = original.getDocumentInformation();
+            info.setTitle(info.getTitle() + " (" + marca + ")");
+            for (var pagina : original.getPages()) {
+                papel.folha = new PDPageContentStream(original, pagina, AppendMode.APPEND, true, true);
+                papel.texto(marca, MARGEM, TOPO + 22, LARGURA, 14, TINTA, true);
+                papel.folha.close();
+            }
+            return papel.gravar();
+        }
     }
 
     void novaFolha() throws IOException {
@@ -133,6 +153,10 @@ final class Papel implements AutoCloseable {
             texto((i + 1) + "/" + total, MARGEM + LARGURA - 40, FUNDO - 16, 40, 7, SUAVE, true);
             folha.close();
         }
+        return gravar();
+    }
+
+    private byte[] gravar() throws IOException {
         var saida = new ByteArrayOutputStream();
         documento.save(saida);
         return saida.toByteArray();

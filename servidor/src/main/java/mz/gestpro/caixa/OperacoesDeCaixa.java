@@ -20,6 +20,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.Talao;
 import mz.gestprobd.tables.records.MovimentoCaixaRecord;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -66,7 +67,8 @@ class OperacoesDeCaixa {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Sessao(UUID id, String numero, UUID terminal, UUID responsavel, String estado, Instant abertaEm, Instant terminadaEm, UUID terminadaPor,
-        String fundoInicial, String totalEntradas, String totalSaidas, String esperado, String contado, String diferenca, String observacoes, String motivoCancelamento) {}
+        String fundoInicial, String totalEntradas, String totalSaidas, String esperado, String contado, String diferenca, String observacoes, String motivoCancelamento,
+        byte[] abrirGaveta) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Movimento(UUID id, String tipo, String valor, String descricao, String documentoTipo, UUID documento, UUID criadoPor, Instant criadoEm) {}
@@ -109,14 +111,14 @@ class OperacoesDeCaixa {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:reforco", porPin = true)
     Sessao reforcarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MovimentoManual p) {
-        return sessao(sessoes.mover(p.id(), id, Manual.REFORCO, dinheiro(p.valor()), p.motivo(), autor));
+        return sessao(sessoes.mover(p.id(), id, Manual.REFORCO, dinheiro(p.valor()), p.motivo(), autor), sessoes.impulso(id, autor.posto()));
     }
 
     @PostMapping("/{id}/sangrias")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:sangria", porPin = true)
     Sessao sangrarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MovimentoManual p) {
-        return sessao(sessoes.mover(p.id(), id, Manual.SANGRIA, dinheiro(p.valor()), p.motivo(), autor));
+        return sessao(sessoes.mover(p.id(), id, Manual.SANGRIA, dinheiro(p.valor()), p.motivo(), autor), sessoes.impulso(id, autor.posto()));
     }
 
     @PostMapping("/{id}/fecho")
@@ -131,6 +133,12 @@ class OperacoesDeCaixa {
         return sessao(sessoes.cancelar(id, p.motivo(), autor));
     }
 
+    @PostMapping("/{id}/resumo")
+    @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura", porPin = true)
+    Talao.Octetos imprimirResumoDeCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @RequestBody Talao.Impressora impressora) {
+        return new Talao.Octetos(ResumoDeCaixa.compor(sessoes.resumir(id), autor.nome(), impressora));
+    }
+
     private static int valida(int pagina) {
         if (pagina < 0 || pagina > 100_000) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         return pagina;
@@ -142,10 +150,15 @@ class OperacoesDeCaixa {
     }
 
     private static Sessao sessao(SessoesDeCaixa.Sessao sessao) {
+        return sessao(sessao, null);
+    }
+
+    /** @param abrirGaveta só numa sangria ou num reforço: para o Posto mandar à impressora */
+    private static Sessao sessao(SessoesDeCaixa.Sessao sessao, byte[] abrirGaveta) {
         var s = sessao.dados();
         return new Sessao(s.getId(), s.getNumero(), s.getTerminal(), s.getResponsavel(), s.getEstado(), instante(s.getAbertaEm()), instante(s.getTerminadaEm()),
             s.getTerminadaPor(), texto(s.getFundoInicial()), texto(sessao.entradas()), texto(sessao.saidas()), texto(sessao.esperado()), texto(s.getContado()),
-            texto(s.getDiferenca()), s.getObservacoes(), s.getMotivoCancelamento());
+            texto(s.getDiferenca()), s.getObservacoes(), s.getMotivoCancelamento(), abrirGaveta);
     }
 
     private static Movimento movimento(MovimentoCaixaRecord m) {
