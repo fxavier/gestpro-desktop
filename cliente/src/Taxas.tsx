@@ -1,10 +1,16 @@
+import { useQuery } from '@tanstack/react-query';
 import { Espera, Titulo } from './comum';
 import { useTaxas } from './consultas';
-import { useSessao } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { emPercentagem } from './dinheiro';
+import { TIPOS } from './DocumentosDoMes';
 import { CATEGORIAS_IVA } from './iva';
 import { Importacao } from './Licenca';
 import { dia } from './maputo';
+import { Paginas } from './Paginas';
+import type { Esquemas } from './servidor';
+
+const AFECTADOS = '/taxas/documentos-afectados';
 
 /** O pacote de taxas em uso: de quando é, o que diz, e como se troca. */
 export function Taxas() {
@@ -26,6 +32,62 @@ export function Taxas() {
           ]}
         />
       )}
+      {pode('core_tenancy:ver') && <Afectados />}
+    </>
+  );
+}
+
+/** Só informa: como se corrigem é com o contabilista. */
+function Afectados() {
+  const pedir = usePedir();
+  // A chave é a da primeira página de Paginas: um só pedido serve o aviso e a lista.
+  const { data, error, refetch } = useQuery({
+    queryKey: [AFECTADOS, '', 0],
+    queryFn: () => pedir<Esquemas['DocumentosAfectados']>('GET', AFECTADOS),
+  });
+  if (error) return <Espera erro={error} repetir={refetch} />;
+  if (!data?.total) return null;
+  return (
+    <>
+      <h2>Documentos afectados</h2>
+      <p className="aviso forte">
+        {data.total === 1
+          ? 'Há 1 documento com uma taxa que não estava em vigor na data dele. Nada foi alterado: ficou com a taxa antiga. Confirme com o seu contabilista como o corrigir.'
+          : `Há ${data.total} documentos com uma taxa que não estava em vigor na data deles. Nada foi alterado: ficaram com a taxa antiga. Confirme com o seu contabilista como os corrigir.`}
+      </p>
+      <Paginas<Esquemas['DocumentoAfectado']>
+        caminho={AFECTADOS}
+        pesquisavel={false}
+        tabela={(documentos) => (
+          <table aria-label="Documentos afectados">
+            <thead>
+              <tr>
+                {['Data', 'Tipo', 'Número', 'Taxas'].map((nome) => (
+                  <th key={nome} scope="col">
+                    {nome}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {documentos.map((d) => (
+                <tr key={d.id}>
+                  <td>{dia(d.dataEmissao)}</td>
+                  <td>{TIPOS[d.tipo]}</td>
+                  <th scope="row">{d.numero}</th>
+                  <td>
+                    {d.taxas.map((t) => (
+                      <div key={t.usada}>
+                        {emPercentagem(t.usada)} (em vigor: {t.emVigor ? emPercentagem(t.emVigor) : 'por confirmar'})
+                      </div>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      />
     </>
   );
 }

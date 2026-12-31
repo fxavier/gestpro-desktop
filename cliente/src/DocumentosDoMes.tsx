@@ -5,7 +5,7 @@ import { dia, paraCampo } from './maputo';
 import { Paginas } from './Paginas';
 import type { Esquemas } from './servidor';
 
-const TIPOS: Record<Esquemas['DocumentoDoMes']['tipo'], string> = {
+export const TIPOS: Record<Esquemas['DocumentoDoMes']['tipo'], string> = {
   FATURA: 'Factura',
   FATURA_RECIBO: 'Factura-recibo',
   NOTA_CREDITO: 'Nota de crédito',
