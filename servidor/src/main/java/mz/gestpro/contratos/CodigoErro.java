@@ -118,7 +118,6 @@ public enum CodigoErro {
     PACOTE_ANTERIOR(409, "Este pacote de taxas é mais antigo do que o que está em uso."),
     PACOTE_EM_CONFLITO(409, "Já se importou outro pacote de taxas com este número. Contacte o suporte."),
     TAXAS_INCOMPLETAS(422, "Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte."),
-    TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte."),
     SERIES_POR_CONFIRMAR(409, "A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir."),
     REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue ler ou gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete."),
     SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas."),

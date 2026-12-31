@@ -411,6 +411,24 @@ class ContingenciaTest extends CenarioComDinheiro {
         recusa(TOTAL_DIFERENTE_DO_PAPEL, () -> registar(papel("dataEmissao", "2027-01-13", "total", "116", "linhas", umaDe("100", "0.17"))));
     }
 
+    /** Registada antes de o pacote chegar: fica como está, e assinalada como as nossas. */
+    @Test
+    void umPacoteTardioAssinalaAFacturaDeContingencia() {
+        registada(papel("dataEmissao", "2027-01-12", "total", "116", "linhas", umaDe("100", "0.16")));
+        var afectada = registada(papel("dataEmissao", "2027-01-13", "total", "116", "linhas", umaDe("100", "0.16")));
+        assertThat(ler("/taxas/documentos-afectados").get("total").asInt()).isZero();
+        var r = importar(EmissorDeTaxas.tabela("2027-01-12", EmissorDeTaxas.linha("NORMAL", "0.17", "2027-01-13", null)));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(200);
+        assertThat(r.corpo().get("documentosAfectados").asInt()).isEqualTo(1);
+
+        var lista = ler("/taxas/documentos-afectados");
+        assertThat(lista.get("total").asInt()).isEqualTo(1);
+        assertThat(lista.get("itens")).hasSize(1);
+        assertThat(campos(lista.get("itens").get(0), "id", "tipo", "numero", "dataEmissao")).containsExactly(afectada.texto("id"), "FATURA", afectada.texto("numero"), afectada.texto("dataEmissao"));
+        assertThat(lista.get("itens").get(0).get("taxas").toString()).isEqualTo("[{\"usada\":\"0.16\",\"emVigor\":\"0.17\"}]");
+        assertThat(lida(afectada.texto("id")).get("ivaTotal").asString()).isEqualTo("16.00");
+    }
+
     private R importar(List<Map<String, Object>> iva) {
         return pedir("PUT", "/taxas", admin, Map.of("ficheiro", emissorDeTaxas.pacote(1, iva)));
     }

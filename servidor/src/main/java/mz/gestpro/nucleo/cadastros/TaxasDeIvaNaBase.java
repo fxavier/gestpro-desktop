@@ -5,12 +5,12 @@ import static mz.gestprobd.Tables.PRODUTO;
 import static mz.gestprobd.Tables.TAXA_IVA;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -41,6 +41,15 @@ class TaxasDeIvaNaBase implements TaxasDeIva {
     record Linha(String categoria, String taxa, LocalDate desde, LocalDate ate) {}
 
     record Taxas(int numero, Instant emitidoEm, List<Linha> iva) {}
+
+    record Importadas(@JsonUnwrapped Taxas taxas, int documentosAfectados) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record TaxaAfectada(String usada, String emVigor) {}
+
+    record DocumentoAfectado(UUID id, String tipo, String numero, Instant dataEmissao, List<TaxaAfectada> taxas) {}
+
+    record Afectados(List<DocumentoAfectado> itens, int total) {}
 
     private final DSLContext bd;
     private final Clock clock;
@@ -98,30 +107,41 @@ class TaxasDeIvaNaBase implements TaxasDeIva {
             tabela().stream().map(v -> new Linha(v.categoria(), texto(v.taxa()), v.desde(), v.ate())).toList());
     }
 
-    /** Recusa com o código da primeira regra do contrato que falhar. Repetir o último pacote não faz nada. */
-    Taxas importar(String ficheiro, UUID autor) {
+    /** Calcula-se com a tabela de agora: não há sinal gravado, e um pacote que corrija o anterior fá-lo desaparecer. */
+    Afectados afectados(int pagina) {
+        var tabela = tabela();
+        var itens = documentos.listarAfectados(tabela, pagina).stream().map(d -> new DocumentoAfectado(d.id(), d.tipo(), d.numero(), d.dataEmissao(),
+            d.taxas().stream().map(t -> new TaxaAfectada(texto(t), emVez(t, Maputo.dia(d.dataEmissao()), tabela))).toList())).toList();
+        return new Afectados(itens, documentos.contarAfectados(tabela));
+    }
+
+    /** A que vigorava nesse dia na categoria desta. Nula se não houver nenhuma, ou se esta for de mais de uma categoria: a linha do documento não diz de qual. */
+    private static String emVez(BigDecimal taxa, LocalDate dia, List<Vigencia> tabela) {
+        var categorias = tabela.stream().filter(v -> v.taxa().compareTo(taxa) == 0).map(Vigencia::categoria).distinct().toList();
+        if (categorias.size() != 1) return null;
+        return tabela.stream().filter(v -> v.categoria().equals(categorias.getFirst()) && v.vigora(dia)).map(v -> texto(v.taxa())).findFirst().orElse(null);
+    }
+
+    /** Recusa com o código da primeira regra do contrato que falhar. Repetir o último pacote não muda nada. */
+    Importadas importar(String ficheiro, UUID autor) {
         var pacote = PacoteDeTaxas.ler(ficheiro, chaves);
-        // Um pacote de cada vez, e sem nenhuma emissão a meio: a que já leu as taxas acaba primeiro, e o documento dela conta na regra 9.
+        // Um pacote de cada vez, e sem nenhuma emissão a meio: a que já leu as taxas acaba primeiro, e o documento dela já se conta.
         bd.fetch("SELECT pg_advisory_xact_lock(hashtext('nucleo:taxas'))");
         var ultimo = ultimo();
         if (pacote.numero() < numero(ultimo)) throw new Recusa(CodigoErro.PACOTE_ANTERIOR);
         if (pacote.numero() == numero(ultimo)) {
             if (!pacote.jws().equals(ultimo.getFicheiro())) throw new Recusa(CodigoErro.PACOTE_EM_CONFLITO);
-            return consultar();
+            return new Importadas(consultar(), documentos.contarAfectados(tabela()));
         }
 
         var novas = new ArrayList<>(pacote.iva());
         var mudadas = new ArrayList<Vigencia>();
-        var encurtadas = new ArrayList<LocalDate>();
         for (var antes : tabela()) {
             var depois = novas.stream().filter(v -> v.categoria().equals(antes.categoria()) && v.desde().equals(antes.desde()) && v.taxa().compareTo(antes.taxa()) == 0)
                 .findFirst().orElseThrow(() -> new Recusa(CodigoErro.TAXAS_INCOMPLETAS));
             novas.remove(depois);
             mudadas.add(depois);
-            if (depois.ate() != null && (antes.ate() == null || depois.ate().isBefore(antes.ate()))) encurtadas.add(depois.ate());
         }
-        if (!encurtadas.isEmpty() && documentos.comTaxaForaDe(pacote.iva(), encurtadas.stream().min(Comparator.naturalOrder()).orElseThrow()))
-            throw new Recusa(CodigoErro.TAXAS_CONTRA_DOCUMENTOS);
 
         // Primeiro as que já existem: uma nova pode começar onde uma antiga passa a acabar.
         for (var v : mudadas)
@@ -135,8 +155,9 @@ class TaxasDeIvaNaBase implements TaxasDeIva {
         p.setAplicadoPor(autor);
         p.setAplicadoEm(clock.instant());
         p.insert();
-        auditoria.registar("pacote_taxas", String.valueOf(pacote.numero()), "IMPORTAR", Map.of("numero", numero(ultimo)), Map.of("numero", pacote.numero()), autor);
-        return consultar();
+        var afectados = documentos.contarAfectados(tabela());
+        auditoria.registar("pacote_taxas", String.valueOf(pacote.numero()), "IMPORTAR", Map.of("numero", numero(ultimo)), Map.of("numero", pacote.numero(), "documentosAfectados", afectados), autor);
+        return new Importadas(consultar(), afectados);
     }
 
     private PacoteTaxasRecord ultimo() {

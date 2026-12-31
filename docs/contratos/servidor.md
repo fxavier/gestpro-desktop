@@ -81,7 +81,11 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
 | `Talao`, `Formatos` | Compor um papel em ESC/POS para a impressora do Posto, e escrever números e datas como no PDF |
-| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe antes de encurtar uma taxa |
+| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe que documentos têm uma taxa que a tabela não tem em vigor na data deles. Calcula-se sempre, nunca se grava |
+
+**Importar taxas fora das horas de venda.** As emissões esperam enquanto a importação conta os documentos afectados, porque a contagem percorre todas as linhas de facturas e notas de débito. Medido com 1,3 milhões de linhas: 0,5 a 0,7 s, e 2,9 s à primeira.
+
+Uma nota de débito cancelada e uma factura já toda creditada continuam na lista dos afectados, porque foram emitidas assim.
 
 O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS, e `faturacao.PagamentosDaVenda`, que o POS implementa para o talão mostrar os meios e o troco. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
 
@@ -149,7 +153,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 - Dois números só parecidos (`A/12` e `A 12`) são dois papéis.
 - As que se registarem depois da última cópia perdem-se num restauro **sem aviso**, porque o Registo externo não as conhece. Registam-se outra vez a partir do papel.
 - Se alguém com os triggers desligados apagar a última com o lançamento dela, a verificação não dá por isso: não há contador que diga quantas eram.
-- Um pacote de taxas que chegue tarde muda a taxa de dias passados. Um papel desses dias, registado depois do pacote, já só aceita a taxa nova: com a antiga dá `TAXA_IVA_SEM_VIGENCIA`; com a nova, as linhas não somam o total do papel e dá `TOTAL_DIFERENTE_DO_PAPEL`. Por agora não há como o registar.
+- Um pacote de taxas que chegue tarde muda a taxa de dias passados. Um papel desses dias, registado depois do pacote, já só aceita a taxa nova: com a antiga dá `TAXA_IVA_SEM_VIGENCIA`; com a nova, as linhas não somam o total do papel e dá `TOTAL_DIFERENTE_DO_PAPEL`. Por agora não há como o registar. Os que já estavam registados ficam como estão e aparecem nos documentos afectados.
 - A tabela de taxas começa em 2023-01-01: um papel anterior a isso não se regista.
 
 ## Registo externo de séries
