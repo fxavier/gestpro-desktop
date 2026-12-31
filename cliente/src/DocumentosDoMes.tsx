@@ -45,7 +45,10 @@ export function DocumentosDoMes() {
                   <tr key={d.id}>
                     <td>{dia(d.dataEmissao)}</td>
                     <td>{TIPOS[d.tipo]}</td>
-                    <th scope="row">{d.numero}</th>
+                    <th scope="row">
+                      {d.numero}
+                      {d.contingencia && <small> (Contingência)</small>}
+                    </th>
                     <td>{d.refere}</td>
                     <td>{d.clienteNome}</td>
                     <td>{d.clienteNuit}</td>

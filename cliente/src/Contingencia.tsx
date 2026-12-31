@@ -19,16 +19,16 @@ import { dia, doCampo, paraCampo } from './maputo';
 import { CamposDoMeio, MEIOS, meioDoPedido } from './Meios';
 import { LinhaDoRascunho } from './NovaFactura';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
-import { Recusa, type Esquemas } from './servidor';
+import { CONSUMIDOR_FINAL, Recusa, type Esquemas } from './servidor';
 
 type Pedido = Esquemas['PedidoDeContingencia'];
 
 const TITULO = 'Registar factura de contingência';
 const PERMISSAO = 'faturacao:contingencia:registar';
 
-/** O cliente que o servidor cria em todas as instalações. O contrato não publica o identificador. */
-const CONSUMIDOR_FINAL: Esquemas['Cliente'] = {
-  id: '00000000-0000-4000-8000-000000000999',
+/** O cliente que o servidor cria em todas as instalações. */
+const CLIENTE_FINAL: Esquemas['Cliente'] = {
+  id: CONSUMIDOR_FINAL,
   codigo: 'CF-000000',
   activo: true,
   nome: 'Consumidor Final',
@@ -162,7 +162,7 @@ function Copia({
   const [cliente, setCliente] = useState<Esquemas['Cliente']>();
   const [vencimento, setVencimento] = useState<string | null>(null);
   const [linhas, setLinhas] = useState(() => [linhaNova()]);
-  const consumidorFinal = cliente?.id === CONSUMIDOR_FINAL.id;
+  const consumidorFinal = cliente?.id === CONSUMIDOR_FINAL;
   const recebe = pode('faturacao:fatura:pagar');
   /** O Consumidor Final nunca fica a dever: começa com um pagamento. */
   const [juntos, setJuntos] = useState<string[]>([]);
@@ -370,7 +370,7 @@ function Cliente({
             <button
               type="button"
               className="secundario"
-              onClick={() => mudarEFocar(() => escolher(CONSUMIDOR_FINAL), '[name="numero"]')}
+              onClick={() => mudarEFocar(() => escolher(CLIENTE_FINAL), '[name="numero"]')}
             >
               Consumidor Final
             </button>

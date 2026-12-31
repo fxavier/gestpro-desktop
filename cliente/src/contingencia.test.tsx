@@ -247,6 +247,24 @@ it('na lista e no detalhe a factura do papel vem marcada, sem PDF nem talão', a
   expect(screen.queryByRole('button', { name: /Imprimir talão/ })).not.toBeInTheDocument();
 });
 
+it.each([
+  ['do Consumidor Final', CONSUMIDOR_FINAL, 0],
+  ['de um cliente', JOSE.id, 1],
+])('numa factura %s, só se oferece o que o servidor aceita', async (_, cliente, quantos) => {
+  const simulador = servidor([...TUDO, 'faturacao:leitura', 'faturacao:fatura:gerir', 'faturacao:nc:emitir', 'faturacao:nd:emitir']);
+  simulador.rotas['GET /faturas/{id}'] = () => resposta(200, { ...FACTURA, cliente });
+  simulador.rotas['GET /notas-credito'] = () => resposta(200, { itens: [], total: 0 });
+  simulador.rotas['GET /faturas/{id}/recebimentos'] = () =>
+    resposta(200, {
+      itens: [{ id: 'r1', valor: '10.00', meio: 'MPESA', recebidoEm: '2026-03-10T10:00:00Z', lancamento: 'l1', autor: 'u1', anulado: false }],
+    });
+  const utilizador = await abrirFacturas(simulador);
+  await utilizador.click(screen.getByRole('link', { name: FACTURA.numero }));
+  expect(await screen.findByRole('button', { name: 'Emitir nota de crédito' })).toBeVisible();
+  expect(screen.queryAllByRole('button', { name: 'Emitir nota de débito' })).toHaveLength(quantos);
+  expect(screen.queryAllByRole('button', { name: /^Anular recebimento/ })).toHaveLength(quantos);
+});
+
 it('se o id já tem factura, há ligação para ela e começa-se outra com outro id', async () => {
   const simulador = servidor();
   const registar = simulador.rotas['POST /faturas/contingencia'];

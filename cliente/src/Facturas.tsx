@@ -13,7 +13,7 @@ import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
 import { NovaNotaDeDebito } from './NotasDeDebito';
 import { Paginas } from './Paginas';
 import { Recebimentos, useRecebimentos } from './Recebimentos';
-import type { Esquemas } from './servidor';
+import { CONSUMIDOR_FINAL, type Esquemas } from './servidor';
 
 export function Facturas() {
   const { pode } = useSessao();
@@ -163,7 +163,7 @@ function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
             Emitir nota de crédito
           </BotaoDeGravar>
         )}
-        {isFetched && oferece('faturacao:nd:emitir') && (
+        {isFetched && oferece('faturacao:nd:emitir') && fatura.cliente !== CONSUMIDOR_FINAL && (
           <BotaoDeGravar className="secundario" razao={razao} onClick={() => setAEmitir('debito')}>
             Emitir nota de débito
           </BotaoDeGravar>

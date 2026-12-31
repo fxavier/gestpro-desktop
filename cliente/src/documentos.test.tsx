@@ -148,6 +148,7 @@ function servidor(permissoes = TUDO) {
           total: '563.18',
           hash: 'abc',
           cancelado: true,
+          contingencia: true,
           canceladoEm: '2026-04-02T10:00:00.000Z',
           bases: [{ taxaIva: '0.16', base: '485.50', iva: '77.68' }],
         },
@@ -353,7 +354,7 @@ it('os documentos do mês pedem o mês e mostram as bases por taxa', async () =>
   await utilizador.clear(campo);
   await utilizador.type(campo, '2026-03');
   const tabela = await screen.findByRole('table', { name: 'Documentos do mês' });
-  expect(tabela).toHaveTextContent(/Nota de crédito.*NC\/2026\/000001.*563,18.*16%.*485,50.*Cancelado/);
+  expect(tabela).toHaveTextContent(/Nota de crédito.*NC\/2026\/000001.*Contingência.*563,18.*16%.*485,50.*Cancelado/);
   expect(simulador.pedidos.at(-1)?.caminho).toBe('/faturacao/documentos-do-mes?mes=2026-03');
 });
 
