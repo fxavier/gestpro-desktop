@@ -26,6 +26,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
     private static final String STOCK = "O movimento de stock é imutável e diz quem o fez";
     private static final String CAIXA = "O movimento de caixa diz quem o fez, e a sessão quem a abriu";
     private static final String DINHEIRO = "Documento imutável que diz quem o registou";
+    private static final String IMPRESSAO = "O registo de impressões só aceita acréscimos e diz quem a pediu, e quem disse o resultado";
 
     /** Só documentos fiscais e movimentos, que já dizem quem os fez, e o que cada um só pode fazer a si. Configuração e cadastros nunca entram aqui. */
     private static final Map<String, String> EXCEPCOES = Map.ofEntries(
@@ -34,6 +35,8 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         Map.entry("abrirContagem", "A contagem diz quem a abriu"), Map.entry("reconciliarContagem", "A contagem diz quem a reconciliou, e os ajustes são movimentos"),
         Map.entry("abrirCaixa", CAIXA), Map.entry("reforcarCaixa", CAIXA), Map.entry("sangrarCaixa", CAIXA),
         Map.entry("receberFatura", DINHEIRO), Map.entry("receberNotaDeDebito", DINHEIRO), Map.entry("liquidarNotaDeCredito", DINHEIRO),
+        Map.entry("imprimirDocumento", IMPRESSAO), Map.entry("imprimirNotaDeCredito", IMPRESSAO), Map.entry("imprimirNotaDeDebito", IMPRESSAO), Map.entry("registarResultado", IMPRESSAO),
+        Map.entry("descarregarFatura", IMPRESSAO), Map.entry("descarregarNotaDeCredito", IMPRESSAO), Map.entry("descarregarNotaDeDebito", IMPRESSAO),
         Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"),
         Map.entry("fecharSessaoPos", "Só o próprio operador a fecha (SESSAO_POS_DE_OUTRO), e a sessão diz quem é"));
 
