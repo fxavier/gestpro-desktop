@@ -10,8 +10,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Executors;
 import mz.gestpro.nucleo.Clientes;
 import mz.gestpro.nucleo.EmissorDeTaxas;
+import org.jooq.impl.DSL;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
@@ -305,6 +307,26 @@ class ContingenciaTest extends CenarioComDinheiro {
         assertThat(feitas).allSatisfy(r -> assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201));
         assertThat(saldoDeCaixa(UUID.fromString(outroCaixa))).isEqualByComparingTo("400");
         assertThat(bd.fetch("SELECT sequencia FROM fatura WHERE serie IS NULL ORDER BY sequencia").getValues(0, Integer.class)).containsExactly(1, 2, 3, 4, 5, 6, 7, 8);
+        nadaDeve();
+    }
+
+    /** Com o BN ocupado, o registo já tem de ter o CX: pela ordem contrária, encravava com uma venda mista do POS. */
+    @Test
+    void oDiarioDeCaixaTrancaSeAntesDoDeBanco() throws Exception {
+        var tranca = "SELECT 1 FROM diario WHERE codigo = '%s' FOR UPDATE %s";
+        try (var fio = Executors.newSingleThreadExecutor()) {
+            var parado = emTransaccao(() -> {
+                bd.fetch(tranca.formatted("BN", ""));
+                var r = fio.submit(() -> registar(venda(porBanco("16", "MPESA", carteira), recebimento("100"))));
+                for (int i = 0; i < 500 && !r.isDone() && bd.fetchCount(DSL.table("pg_locks"), DSL.condition("NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))")) == 0; i++) {
+                    try { Thread.sleep(20); } catch (InterruptedException e) { throw new IllegalStateException(e); }
+                }
+                assertThat(r.isDone()).as("o BN está ocupado").isFalse();
+                assertThat(bd.fetch(tranca.formatted("CX", "SKIP LOCKED"))).as("o CX já é do registo").isEmpty();
+                return r;
+            });
+            assertThat(parado.get().estado()).isEqualTo(201);
+        }
         nadaDeve();
     }
 
