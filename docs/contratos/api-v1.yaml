@@ -1256,6 +1256,20 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaCorrente' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /clientes/{id}/historico:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarHistoricoDoCliente
+      description: |
+        Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricoDoCliente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /fornecedores:
     get:
       operationId: listarFornecedores
@@ -2651,6 +2665,25 @@ components:
         data: { type: string, format: date-time }
         debito: { $ref: '#/components/schemas/Dinheiro' }
         credito: { $ref: '#/components/schemas/Dinheiro' }
+    FactoDoCliente:
+      type: object
+      required: [id, tipo, data]
+      properties:
+        id: { type: string, format: uuid, description: 'O do documento, ou o do facto na Auditoria' }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO, NOTA_CREDITO, NOTA_DEBITO, RECEBIMENTO, ANULACAO, DEVOLUCAO, CANCELAMENTO, ACTIVACAO, DESACTIVACAO] }
+        data: { type: string, format: date-time }
+        numero: { type: string, description: 'Só nos documentos, como o débito e o crédito' }
+        debito: { $ref: '#/components/schemas/Dinheiro' }
+        credito: { $ref: '#/components/schemas/Dinheiro' }
+        venda: { type: string, description: Número da venda do POS de onde veio o documento }
+        motivo: { type: string, description: De uma desactivação, se se deu um }
+        autor: { type: string, format: uuid, description: De uma activação ou desactivação }
+    HistoricoDoCliente:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/FactoDoCliente' } }
+        total: { type: integer, description: De todas as páginas }
     ContaCorrente:
       type: object
       required: [emAberto, vencido, creditoUtilizado, itens, total]

@@ -152,6 +152,10 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 `contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, contas bancárias, terminais, armazéns e taxas, e as anulações e cancelamentos. Os documentos fiscais não se repetem lá: já dizem quem os emitiu. Nunca leva palavras-passe, PIN nem códigos.
 
+## Histórico do cliente
+
+É uma consulta: os documentos são da Faturação, que pede as mudanças de situação ao Núcleo (`nucleo.MudancasDeSituacao`) e o número da venda ao POS (`faturacao.VendasNosDocumentos`).
+
 ## O segundo hash
 
 `hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.

@@ -63,6 +63,19 @@ class OperacoesDeRecebimentos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ContaCorrente(String emAberto, String vencido, String creditoUtilizado, String limiteCredito, List<MovimentoDaConta> itens, int total) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record FactoDoCliente(UUID id, String tipo, Instant data, String numero, String debito, String credito, String venda, String motivo, UUID autor) {
+        static FactoDoCliente de(Saldos.Facto f) {
+            var m = f.movimento();
+            // Uma mudança de situação não tem número, nem por isso valores.
+            var documento = m.numero() != null;
+            return new FactoDoCliente(m.documento(), m.tipo(), m.data(), m.numero(), documento ? m.debito().toPlainString() : null, documento ? m.credito().toPlainString() : null,
+                f.venda(), f.motivo(), f.autor());
+        }
+    }
+
+    record HistoricoDoCliente(List<FactoDoCliente> itens, int total) {}
+
     private final Recebimentos recebimentos;
     private final Saldos saldos;
 
@@ -111,5 +124,13 @@ class OperacoesDeRecebimentos {
         var s = c.saldos();
         return new ContaCorrente(s.emAberto().toPlainString(), s.vencido().toPlainString(), s.creditoUtilizado().toPlainString(), s.limiteCredito().signum() == 0 ? null : s.limiteCredito().toPlainString(),
             c.itens().stream().map(m -> new MovimentoDaConta(m.documento(), m.tipo(), m.numero(), m.data(), m.debito().toPlainString(), m.credito().toPlainString())).toList(), c.total());
+    }
+
+    @GetMapping("/clientes/{id}/historico")
+    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura")
+    HistoricoDoCliente consultarHistoricoDoCliente(@PathVariable UUID id, @RequestParam(defaultValue = "0") int pagina) {
+        Campos.pagina(pagina);
+        var h = saldos.historico(id, pagina);
+        return new HistoricoDoCliente(h.itens().stream().map(FactoDoCliente::de).toList(), h.total());
     }
 }

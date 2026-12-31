@@ -1420,6 +1420,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clientes/{id}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura. */
+        get: operations["consultarHistoricoDoCliente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fornecedores": {
         parameters: {
             query?: never;
@@ -2825,6 +2844,35 @@ export interface components {
             data: string;
             debito: components["schemas"]["Dinheiro"];
             credito: components["schemas"]["Dinheiro"];
+        };
+        FactoDoCliente: {
+            /**
+             * Format: uuid
+             * @description O do documento, ou o do facto na Auditoria
+             */
+            id: string;
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO" | "RECEBIMENTO" | "ANULACAO" | "DEVOLUCAO" | "CANCELAMENTO" | "ACTIVACAO" | "DESACTIVACAO";
+            /** Format: date-time */
+            data: string;
+            /** @description Só nos documentos, como o débito e o crédito */
+            numero?: string;
+            debito?: components["schemas"]["Dinheiro"];
+            credito?: components["schemas"]["Dinheiro"];
+            /** @description Número da venda do POS de onde veio o documento */
+            venda?: string;
+            /** @description De uma desactivação */
+            motivo?: string;
+            /**
+             * Format: uuid
+             * @description De uma activação ou desactivação
+             */
+            autor?: string;
+        };
+        HistoricoDoCliente: {
+            itens: components["schemas"]["FactoDoCliente"][];
+            /** @description De todas as páginas */
+            total: number;
         };
         ContaCorrente: {
             emAberto: components["schemas"]["Dinheiro"];
@@ -5562,6 +5610,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContaCorrente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarHistoricoDoCliente: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoricoDoCliente"];
                 };
             };
             default: components["responses"]["Erro"];
