@@ -14,6 +14,7 @@ import { Armazens } from './Armazens';
 import { Auditoria } from './Auditoria';
 import { Avisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
+import { ProvedorDeVenda } from './carrinho';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
@@ -34,6 +35,7 @@ import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
 import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
 import { MeuPin } from './Pin';
+import { Pos } from './Pos';
 import { Postos } from './Postos';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
@@ -41,6 +43,7 @@ import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
 import { Terminais } from './Terminais';
 import { Utilizadores } from './Utilizadores';
+import { VendaDoPos, Vendas } from './Vendas';
 
 /** O que se vê com sessão aberta. */
 export function Area() {
@@ -56,7 +59,9 @@ export function Area() {
   return (
     <ContextoSessao value={{ ...inicial, utilizador }}>
       <ProvedorDeEmissao>
-        <RouterProvider router={router} />
+        <ProvedorDeVenda>
+          <RouterProvider router={router} />
+        </ProvedorDeVenda>
       </ProvedorDeEmissao>
     </ContextoSessao>
   );
@@ -77,6 +82,9 @@ function criarRouter() {
       rota('/terminais', Terminais),
       rota('/caixa', Caixa),
       rota('/caixa/$id', SessaoDeCaixa),
+      rota('/pos', Pos),
+      rota('/pos/vendas', Vendas),
+      rota('/pos/vendas/$id', VendaDoPos),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
       rota('/pin', MeuPin),
@@ -196,7 +204,7 @@ function MenuDeModulos() {
 
 /** As áreas de trabalho: com a permissão e, nas de um módulo vendido, com o módulo utilizável. */
 /** O que uma sessão por PIN vê. */
-const DO_POS = ['/caixa'];
+const DO_POS = ['/pos', '/pos/vendas', '/caixa'];
 
 function MenuDeAreas() {
   const { pode, porPin } = useSessao();
@@ -208,6 +216,8 @@ function MenuDeAreas() {
   const faturacao = usavel('FATURACAO');
   const inventario = usavel('INVENTARIO');
   const caixa = usavel('CAIXA');
+  const pos = usavel('VENDAS_POS');
+  const comPos = useOferece('VENDAS_POS');
   // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
   const comStock = useOferece('INVENTARIO');
   const areas = [
@@ -220,6 +230,8 @@ function MenuDeAreas() {
     { para: '/notas-credito', nome: 'Notas de crédito', visivel: faturacao && pode('faturacao:leitura') },
     { para: '/notas-debito', nome: 'Notas de débito', visivel: faturacao && pode('faturacao:leitura') },
     { para: '/documentos-do-mes', nome: 'Documentos do mês', visivel: faturacao && pode('faturacao:exportar') },
+    { para: '/pos', nome: 'POS', visivel: pos && comPos('pos:operar') },
+    { para: '/pos/vendas', nome: 'Vendas do POS', visivel: pos && pode('vendas:ver') },
     { para: '/terminais', nome: 'Terminais POS', visivel: caixa && pode('caixa:leitura') },
     { para: '/caixa', nome: 'Sessões de caixa', visivel: caixa && pode('caixa:leitura') },
     { para: '/armazens', nome: 'Armazéns', visivel: inventario && pode('inventario:ver') },
@@ -287,6 +299,10 @@ function PaginaDoModulo() {
       ) : modulo.codigo === 'CAIXA' ? (
         <p>
           Veja as <Link to="/caixa">Sessões de caixa</Link>.
+        </p>
+      ) : modulo.codigo === 'VENDAS_POS' ? (
+        <p>
+          Vá para o <Link to="/pos">POS</Link>.
         </p>
       ) : (
         <p>Os ecrãs deste módulo chegam numa fase posterior.</p>

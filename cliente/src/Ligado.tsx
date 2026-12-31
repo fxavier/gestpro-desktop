@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
 import { ContextoAbrirPdf, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
+import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoOperacoes } from './operacao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
@@ -64,6 +65,7 @@ export function Ligado({
   // Sobrevive ao fim da sessão; ver ProvedorDeEmissao.
   const [guardadas] = useState<React.ContextType<typeof ContextoGuardadas>>(() => new Map());
   const [operacoes] = useState<React.ContextType<typeof ContextoOperacoes>>(() => new Map());
+  const [carrinhos] = useState<React.ContextType<typeof ContextoPos>>(() => new Map());
   // O testemunho só existe aqui, em memória.
   const testemunho = useRef<string | undefined>(undefined);
   const [sessao, setSessao] = useState<(SessaoAberta & { desde: number; porPin: boolean }) | null>(null);
@@ -217,6 +219,7 @@ export function Ligado({
       {verificado && (
         <div hidden={bloqueio !== null}>
           <ContextoGuardadas value={guardadas}>
+           <ContextoPos value={carrinhos}>
             <ContextoOperacoes value={operacoes}>
               <QueryClientProvider client={consultas}>
                 <ContextoPedir value={pedir as Pedir}>
@@ -242,6 +245,7 @@ export function Ligado({
                 </ContextoPedir>
               </QueryClientProvider>
             </ContextoOperacoes>
+           </ContextoPos>
           </ContextoGuardadas>
         </div>
       )}

@@ -94,3 +94,22 @@ export function emPercentagem(taxa: string) {
   const casas = decimal.padEnd(2, '0');
   return `${emQuantidade(`${inteira}${casas.slice(0, 2)}.${casas.slice(2)}`)}%`;
 }
+
+/** Os cêntimos do que se escreveu num campo de dinheiro; undefined se não for um valor. */
+export const emCentimos = (texto: string) => escalado(decimalDigitado(texto), 12, 2);
+
+/** Cêntimos na forma do contrato. */
+export const deCentimos = (centimos: bigint) => `${centimos / 100n}.${String(centimos % 100n).padStart(2, '0')}`;
+
+/** A quantidade do contrato ou do ecrã mais uma unidade; o que não se percebe conta como zero. */
+export function maisUm(quantidade: string) {
+  const soma = (escalado(decimalDigitado(quantidade), 10, 4) ?? 0n) + 10_000n;
+  const casas = String(soma % 10_000n).padStart(4, '0').replace(/0+$/, '');
+  return `${soma / 10_000n}${casas && `,${casas}`}`;
+}
+
+/** Se a quantidade pedida passa do disponível, que pode ser negativo. */
+export function passaDe(quantidade: string, disponivel: string) {
+  const pedida = escalado(decimalDigitado(quantidade), 10, 4);
+  return pedida !== undefined && (disponivel.startsWith('-') || pedida > (escalado(disponivel, 14, 4) ?? 0n));
+}
