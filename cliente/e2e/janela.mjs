@@ -46,7 +46,7 @@ function arrancarServidor() {
 let posto;
 
 /** Um pedido directo à API, só ao servidor com a impressão digital esperada. Um `segredo` nulo não leva Posto. */
-function pedir(metodo, caminho, { testemunho, corpo, segredo = posto } = {}) {
+function pedir(metodo, caminho, { testemunho, corpo, segredo = posto, aprovacao } = {}) {
   return new Promise((resolver, rejeitar) => {
     const texto = corpo === undefined ? undefined : JSON.stringify(corpo);
     const pedido = https.request(
@@ -61,6 +61,7 @@ function pedir(metodo, caminho, { testemunho, corpo, segredo = posto } = {}) {
           'Content-Length': Buffer.byteLength(texto ?? ''),
           ...(segredo && { 'X-GestPro-Posto': segredo }),
           ...(testemunho && { Authorization: `Bearer ${testemunho}` }),
+          ...(aprovacao && { 'X-GestPro-Aprovador': aprovacao.utilizador, 'X-GestPro-Aprovacao': aprovacao.pin }),
         },
       },
       (resposta) => {
@@ -571,6 +572,62 @@ try {
     }
     assert.deepEqual(limites, ['5000.50', '5000.50', undefined], 'ausente não muda o limite, «0» tira-o');
     passo('Fornecedores e limite de crédito');
+
+    // Os pedidos dos ecrãs de Postos.
+    const postos = await aceite(directa, 'GET', '/postos');
+    const proprio = postos.itens.find((p) => p.esteProprio);
+    const outroPosto = postos.itens.find((p) => !p.esteProprio && p.activo);
+    assert.equal(proprio.id, emparelhado.corpo.id);
+    assert.equal(await codigoDe('DELETE', `/postos/${proprio.id}/activacao`), 'POSTO_EM_USO');
+    const convite = await aceite(directa, 'POST', '/postos/codigos');
+    assert.equal(convite.impressaoDigital, impressao);
+    assert.ok(convite.enderecos.length > 0);
+    await aceite(directa, 'DELETE', `/postos/${outroPosto.id}/activacao`);
+    assert.equal((await aceite(directa, 'GET', '/postos')).itens.find((p) => p.id === outroPosto.id).activo, false);
+    passo('Postos: listar, gerar o convite, desactivar outro e não o próprio');
+
+    // Os dos ecrãs de Terminais POS e de sessões de caixa.
+    assert.equal((await aceite(directa, 'GET', '/terminais-pos')).itens.find((t) => t.id === terminal.id).destePosto, true);
+    const reforco = { id: randomUUID(), valor: '50', motivo: 'Trocos' };
+    const antesDoReforco = (await aceite(directa, 'GET', `/caixa/sessoes/${caixa.id}`)).esperado;
+    await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/reforcos`, reforco);
+    const reforcado = await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/reforcos`, reforco);
+    const centimos = (v) => BigInt(v.replace('.', ''));
+    assert.equal(centimos(reforcado.esperado) - centimos(antesDoReforco), 5000n);
+    const sangria = { id: randomUUID(), valor: '999999', motivo: 'Depósito' };
+    assert.equal(await codigoDe('POST', `/caixa/sessoes/${caixa.id}/sangrias`, sangria), 'SALDO_DE_CAIXA_INSUFICIENTE');
+    await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/sangrias`, { ...sangria, valor: '20' });
+    assert.ok((await aceite(directa, 'GET', `/caixa/sessoes/${caixa.id}/movimentos`)).total >= 3);
+    assert.equal(await codigoDe('POST', `/caixa/sessoes/${caixa.id}/cancelamento`, { motivo: 'Aberto por engano' }), 'CAIXA_COM_MOVIMENTOS');
+    passo('Caixa: reforço repetido sem duplicar, sangria, movimentos e cancelamento recusado');
+
+    // Os do PIN: definir, entrar, o que a sessão não passa, bloqueio e aprovação do supervisor.
+    assert.equal(await codigoDe('PUT', '/sessao/pin', { palavraPasse: PALAVRA_PASSE, pin: '1234' }), 'PIN_FRACO');
+    await aceite(directa, 'PUT', '/sessao/pin', { palavraPasse: PALAVRA_PASSE, pin: '2580' });
+    const rui = await aceite(directa, 'POST', '/utilizadores', { nomeUtilizador: 'rui', nome: 'Rui', palavraPasse: PALAVRA_PASSE, papeis: ['OPERADOR'] });
+    const doRui = await aceite(null, 'POST', '/sessao', { nomeUtilizador: 'rui', palavraPasse: PALAVRA_PASSE });
+    await aceite(doRui.testemunho, 'PUT', '/sessao/pin', { palavraPasse: PALAVRA_PASSE, pin: '9753' });
+    const operadores = (await aceite(null, 'GET', '/sessao/operadores')).itens;
+    const ana = operadores.find((o) => o.nome === 'Ana').id;
+    assert.deepEqual(operadores.map((o) => o.nome), ['Ana', 'Rui']);
+    const porPin = await aceite(null, 'POST', '/sessao/pin', { utilizador: rui.id, pin: '9753' });
+    assert.equal((await pedir('GET', '/utilizadores', { testemunho: porPin.testemunho })).corpo.codigo, 'EXIGE_PALAVRA_PASSE');
+    const fecho = { testemunho: porPin.testemunho, corpo: { contado: '100' } };
+    const fechar = async (aprovacao) => pedir('POST', `/caixa/sessoes/${caixa.id}/fecho`, { ...fecho, aprovacao });
+    assert.equal((await fechar()).corpo.codigo, 'APROVACAO_NECESSARIA');
+    assert.equal((await fechar({ utilizador: ana, pin: '0852' })).corpo.codigo, 'PIN_ERRADO');
+    const fechado = (await fechar({ utilizador: ana, pin: '2580' })).corpo;
+    assert.equal(fechado.estado, 'FECHADA', JSON.stringify(fechado));
+    assert.equal(centimos(fechado.diferenca), 10000n - centimos(fechado.esperado));
+    for (let i = 0; i < 5; i++) await pedir('POST', '/sessao/pin', { corpo: { utilizador: rui.id, pin: '1111' } });
+    const bloqueado = await pedir('POST', '/sessao/pin', { corpo: { utilizador: rui.id, pin: '9753' } });
+    assert.equal(bloqueado.corpo.codigo, 'PIN_BLOQUEADO');
+    await aceite(null, 'POST', '/sessao', { nomeUtilizador: 'rui', palavraPasse: PALAVRA_PASSE });
+    await aceite(null, 'POST', '/sessao/pin', { utilizador: rui.id, pin: '9753' });
+    directa = await sessaoDirecta();
+    await aceite(directa, 'DELETE', `/utilizadores/${rui.id}/pin`);
+    assert.deepEqual((await aceite(null, 'GET', '/sessao/operadores')).itens.map((o) => o.nome), ['Ana']);
+    passo('PIN: definir, entrar, só o do POS, bloqueio, palavra-passe que desbloqueia e fecho aprovado por supervisor');
   }
 
   const recusas = {
