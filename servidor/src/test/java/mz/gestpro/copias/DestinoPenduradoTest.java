@@ -149,8 +149,10 @@ class DestinoPenduradoTest extends CenarioDeCopias {
         arrancar();
         admin = entrar("admin");
         semPoderContinuar(DESTINO_DAS_COPIAS_INDISPONIVEL);
+        assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("DESTINO_SEM_RESPOSTA");
         soltar();
         ate(() -> situacao().get("podeContinuar").asBoolean());
+        assertThat(situacao().has("soEncerrar")).isFalse();
         assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
     }

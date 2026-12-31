@@ -47,6 +47,23 @@ const SEM_PROVA_EM_FALTA =
 const SEM_PROVA =
   'Não se pode continuar: o registo que está na pasta de dados não prova os últimos números. Se tiver outro series/registo.json, o mais recente desta Instalação (por exemplo, do computador anterior), ponha-o na pasta de dados antes de decidir e volte a abrir este ecrã; nunca uma cópia antiga. Só se não o tiver é que resta encerrar.';
 
+const DESMENTIDO =
+  'O disco das cópias mostrou números mais recentes do que os do Registo externo deste Servidor: saíram documentos que ele não conhece.';
+const SO_ENCERRAR =
+  'Só se pode encerrar. Tirar o disco, ligar outro ou trocar o ficheiro do registo não muda isto: o que o disco mostrou já ficou escrito.';
+const SEM_RESPOSTA =
+  'Por agora não se pode continuar: o disco das cópias não responde, e é preciso ver primeiro o que lá está. Ligue-o ao computador do Servidor e volte a verificar. Só se já não o tiver é que resta encerrar.';
+
+/** Porque é que «Continuar» não aparece, e o que tentar antes de encerrar. */
+function porqueNaoContinua({ motivo, soEncerrar }: Registo) {
+  if (soEncerrar === 'DESMENTIDO') return SO_ENCERRAR;
+  if (soEncerrar === 'DESTINO_SEM_RESPOSTA') return SEM_RESPOSTA;
+  return motivo === 'REGISTO_EM_FALTA' ? SEM_PROVA_EM_FALTA : SEM_PROVA;
+}
+
+/** Também se decide sem nada por confirmar, quando se encerrou com o relógio adiantado. */
+const haQueDecidir = (r: Registo) => r.situacao === 'POR_CONFIRMAR' || r.soEncerrar !== undefined;
+
 const DECISOES: Record<Decisao, { nome: string; efeito: string }> = {
   CONTINUAR: {
     nome: 'Continuar',
@@ -118,7 +135,7 @@ export function Numeracao() {
     const { data: agora, isError: falhou } = await refetch();
     setAVer(false);
     if (falhou || !agora) return;
-    if (agora.situacao !== 'POR_CONFIRMAR') {
+    if (!haQueDecidir(agora)) {
       setErro(aviso('A situação mudou: já não há nada por decidir. Não se decidiu nada.'));
     } else if (decisao === 'CONTINUAR' && !agora.podeContinuar) {
       setErro(aviso('A situação mudou: já não se pode continuar. Não se decidiu nada.'));
@@ -172,10 +189,21 @@ export function Numeracao() {
                 Por confirmar: não se emite nem se numera nada até se decidir. Entretanto as cópias de segurança e as
                 consultas continuam a funcionar.
               </p>
-              {data.motivo && <p>{PORQUE[data.motivo][data.podeContinuar ? 1 : 0]}</p>}
+              {/* Uma cópia à frente do registo não é outra história: o texto do disco diz melhor o que se passou. */}
+              {data.motivo && !(data.soEncerrar === 'DESMENTIDO' && data.motivo === 'REGISTO_DIVERGENTE') && (
+                <p>{PORQUE[data.motivo][data.podeContinuar || data.soEncerrar === 'DESTINO_SEM_RESPOSTA' ? 1 : 0]}</p>
+              )}
+              {data.soEncerrar === 'DESMENTIDO' && <p>{DESMENTIDO}</p>}
               {data.detectadoEm && <p>Detectado em {diaEHora(data.detectadoEm)}.</p>}
               {data.copiaDe && <p>A cópia reposta é de {diaEHora(data.copiaDe)}.</p>}
             </>
+          )}
+          {data.soEncerrar === 'RELOGIO_ADIANTADO' && (
+            <p className="aviso urgente">
+              As séries foram encerradas com o relógio do Servidor adiantado, e há uma que só aceita datas depois de hoje:
+              até lá, recusa os documentos. Confirme primeiro que o relógio está certo; se estiver, encerre outra vez, e
+              as séries novas aceitam a data de hoje.
+            </p>
           )}
           {data.series.length === 0 ? (
             <p>Ainda não há séries.</p>
@@ -203,7 +231,7 @@ export function Numeracao() {
               </table>
             </div>
           )}
-          {data.situacao === 'POR_CONFIRMAR' &&
+          {haQueDecidir(data) &&
             (!pode('core_tenancy:configurar') ? (
               <p>Quem pode configurar a empresa é que decide as séries.</p>
             ) : (
@@ -211,7 +239,7 @@ export function Numeracao() {
                 <SubTitulo>Decidir</SubTitulo>
                 {(['CONTINUAR', 'ENCERRAR'] as const).map((decisao) =>
                   decisao === 'CONTINUAR' && !data.podeContinuar ? (
-                    <p key={decisao}>{data.motivo === 'REGISTO_EM_FALTA' ? SEM_PROVA_EM_FALTA : SEM_PROVA}</p>
+                    data.soEncerrar !== 'RELOGIO_ADIANTADO' && <p key={decisao}>{porqueNaoContinua(data)}</p>
                   ) : (
                     <div key={decisao}>
                       <p>{DECISOES[decisao].efeito}</p>

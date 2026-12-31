@@ -115,6 +115,7 @@ class DestinoQueDesmentiuTest extends CenarioDeCopias {
             assertThat(s.has("destinoIlegivel")).as("%s", qual).isEqualTo(qual == Pen.CORROMPIDO || qual == Pen.GRANDE_DEMAIS);
             boolean prova = motivo.equals("REPOSICAO") && !desmentido;
             assertThat(s.get("podeContinuar").asBoolean()).as("%s", qual).isEqualTo(prova);
+            assertThat(s.path("soEncerrar").asString("")).as("%s", qual).isEqualTo(prova ? "" : desmentido ? "DESMENTIDO" : "SEM_PROVA");
             var r = decidir("CONTINUAR");
             if (prova) {
                 assertThat(r.estado()).as("%s", qual).isEqualTo(204);

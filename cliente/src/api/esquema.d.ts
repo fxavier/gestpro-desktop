@@ -2553,6 +2553,12 @@ export interface components {
             destinoIlegivel?: boolean;
             /** @description Verdadeiro se há o que decidir, o registo prova os últimos números e o destino das cópias nunca o desmentiu e responde */
             podeContinuar: boolean;
+            /**
+             * @description Porque é que ENCERRAR é a única decisão que agora se aceita. Só vem nesse caso, e calcula-se em cada pedido.
+             *     RELOGIO_ADIANTADO: não há nada por decidir, mas encerrou-se com o relógio adiantado, e há uma série aberta, sem números, que só aceita datas depois de hoje. DESMENTIDO: o destino das cópias já mostrou que o registo está atrasado, e isso não se desfaz. DESTINO_SEM_RESPOSTA: o registo prova, mas é preciso ouvir o destino; quando ele responder, pode passar a continuar-se. SEM_PROVA: os outros casos.
+             * @enum {string}
+             */
+            soEncerrar?: "RELOGIO_ADIANTADO" | "DESMENTIDO" | "DESTINO_SEM_RESPOSTA" | "SEM_PROVA";
             series: {
                 /** @description Prefixo e ano, por exemplo FAT/2027 ou FAT-7F3K/2027 */
                 serie: string;

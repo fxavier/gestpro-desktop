@@ -578,11 +578,15 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         arrancar();
         admin = entrar("admin");
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(situacao().has("soEncerrar")).isFalse();
         assertThat(decidir("ENCERRAR").codigo()).as("com o relógio como estava, não há o que decidir").isEqualTo(NAO_ENCONTRADO);
         acertarRelogio(em("2027-01-16T10:00:00Z"));
         assertThat(emitir(fatura()).codigo()).isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+        assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("RELOGIO_ADIANTADO");
         assertThat(decidir("CONTINUAR").codigo()).isEqualTo(NAO_ENCONTRADO);
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(situacao().has("soEncerrar")).isFalse();
         sairam.addAll(emitir(2));
         assertThat(sairam).doesNotHaveDuplicates();
         assertThat(decidir("ENCERRAR").codigo()).isEqualTo(NAO_ENCONTRADO);

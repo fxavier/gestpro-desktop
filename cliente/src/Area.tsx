@@ -308,6 +308,12 @@ function Inicio() {
           <Link to="/numeracao">Ver a numeração</Link>
         </p>
       )}
+      {registo?.soEncerrar === 'RELOGIO_ADIANTADO' && (
+        <p className="aviso urgente">
+          Há séries que só aceitam datas futuras, porque se encerraram com o relógio adiantado.{' '}
+          <Link to="/numeracao">Ver a numeração</Link>
+        </p>
+      )}
       {copias && avisosDasCopias(copias).some(({ grave }) => grave) && (
         <p className="aviso urgente">
           As cópias de segurança precisam de atenção. <Link to="/copias">Ver as cópias de segurança</Link>

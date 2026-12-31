@@ -2400,6 +2400,12 @@ components:
         copiaDe: { type: string, format: date-time, description: 'De quando é a cópia reposta, se se sabe' }
         destinoIlegivel: { type: boolean, description: 'Só vem se for verdadeiro: a cópia do registo no destino está lá e não se percebe o que diz' }
         podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir, o registo prova os últimos números e o destino das cópias nunca o desmentiu e responde' }
+        soEncerrar:
+          type: string
+          description: |
+            Porque é que ENCERRAR é a única decisão que agora se aceita. Só vem nesse caso, e calcula-se em cada pedido.
+            RELOGIO_ADIANTADO: não há nada por decidir, mas encerrou-se com o relógio adiantado, e há uma série aberta, sem números, que só aceita datas depois de hoje. DESMENTIDO: o destino das cópias já mostrou que o registo está atrasado, e isso não se desfaz. DESTINO_SEM_RESPOSTA: o registo prova, mas é preciso ouvir o destino; quando ele responder, pode passar a continuar-se. SEM_PROVA: os outros casos.
+          enum: [RELOGIO_ADIANTADO, DESMENTIDO, DESTINO_SEM_RESPOSTA, SEM_PROVA]
         series:
           type: array
           items:
