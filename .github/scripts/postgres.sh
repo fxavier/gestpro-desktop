@@ -29,6 +29,8 @@ case "$RUNNER_OS" in
     "$dir/pgsql/bin/pg_ctl" -D "$dados" -l "$RUNNER_TEMP/pg.log" -w -o "-p $PORTO -c listen_addresses=127.0.0.1" start \
       || { cat "$RUNNER_TEMP/pg.log"; exit 1; }
     bin="$dir/pgsql/bin"
+    # O openssl do macOS é o LibreSSL, que não abre as cópias de segurança. O runner já traz este.
+    [ "$RUNNER_OS" != macOS ] || echo "$(brew --prefix openssl@3)/bin" >> "$GITHUB_PATH"
     PGPASSWORD=gestpro "$bin/createdb" -h 127.0.0.1 -p "$PORTO" -U gestpro gestpro
     ;;
 esac
