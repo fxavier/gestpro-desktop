@@ -67,7 +67,7 @@ class ImportacaoTest extends CenarioDaApi {
     }
 
     private String contagens() {
-        return List.of("cliente", "fornecedor", "importacao", "registo_auditoria").stream().map(t -> t + "=" + bd.fetchValue("SELECT count(*) FROM " + t)).collect(Collectors.joining(" "));
+        return List.of("cliente", "fornecedor", "produto", "categoria_produto", "importacao", "registo_auditoria").stream().map(t -> t + "=" + bd.fetchValue("SELECT count(*) FROM " + t)).collect(Collectors.joining(" "));
     }
 
     @Test
@@ -282,6 +282,107 @@ class ImportacaoTest extends CenarioDaApi {
         assertThat(pedir("POST", "/clientes", admin, com(ClientesTest.cliente(), "endereco", "x".repeat(70_000))).corpo().has("campos")).as("recusado antes de se ler").isFalse();
     }
 
+    private Map<String, String> produto(String sku) {
+        var p = pedir("GET", "/produtos?pesquisa=" + sku, admin, null).corpo().get("itens").get(0);
+        return p.propertyStream().collect(Collectors.toMap(Map.Entry::getKey, e -> e.getValue().asString()));
+    }
+
+    @Test
+    void osProdutosEntramComTodosOsCamposEACategoriaCriaSeSeFaltar() {
+        String a = unico(), b = unico(), barras = "56" + unico(), ha = "Bebidas " + unico(), nova = "Mercearia " + unico();
+        var existente = pedir("POST", "/categorias", admin, Map.of("nome", ha)).texto("id");
+        var csv = "Código;Nome;Unidade;Preço;IVA;Categoria;Código de barras;Stock mínimo;Controla stock\n"
+            + a + ";Sumo;un;1.450,5;normal;" + ha.toUpperCase() + ";" + barras + ";2,5;sim\n"
+            + b + ";Entrega;h;100;Isenta;" + nova + ";;;não\n"
+            + unico() + ";Sal;kg;30;REDUZIDA;" + nova.toLowerCase() + ";;;\n"
+            + unico() + ";Avulso;un;5;normal;;;;";
+        var antes = contagens();
+        aceite(importar("produtos", csv, true), 4, 0);
+        assertThat(contagens()).isEqualTo(antes);
+        aceite(importar("produtos", csv, false), 4, 4);
+
+        assertThat(produto(a)).containsAllEntriesOf(Map.of("nome", "Sumo", "unidadeMedida", "un", "precoVenda", "1450.50", "categoriaIva", "NORMAL", "categoria", existente,
+            "codigoBarras", barras, "stockMinimo", "2.5000", "controlaStock", "true", "activo", "true"));
+        assertThat(produto(b)).containsAllEntriesOf(Map.of("categoriaIva", "ISENTA", "stockMinimo", "0.0000", "controlaStock", "false"));
+        var categorias = pedir("GET", "/categorias", admin, null).corpo().get("itens").valueStream().filter(c -> c.get("nome").asString().equalsIgnoreCase(nova)).toList();
+        assertThat(categorias).as("uma só, tal como aparece primeiro").singleElement().satisfies(c -> {
+            assertThat(c.get("nome").asString()).isEqualTo(nova);
+            assertThat(produto(b)).containsEntry("categoria", c.get("id").asString());
+            assertThat(pedir("GET", "/auditoria?entidade=categoria_produto&entidadeId=" + c.get("id").asString(), admin, null).corpo().get("total").asInt()).isEqualTo(1);
+        });
+        assertThat(pedir("GET", "/auditoria?entidade=produto&entidadeId=" + produto(a).get("id"), admin, null).corpo().get("total").asInt()).isEqualTo(1);
+        assertThat(importar("produtos", csv, false).codigo()).isEqualTo(IMPORTACAO_REPETIDA);
+    }
+
+    /** Numa célula do Excel, 16% é o número 0,16. */
+    @Test
+    void oIvaTambemSeEscreveComAPercentagemDeHoje() {
+        var escritas = Map.of("16", "NORMAL", "16%", "NORMAL", "16,0 %", "NORMAL", "0,16", "NORMAL", "5", "REDUZIDA", "0.05", "REDUZIDA", "0", "ISENTA", "0%", "ISENTA");
+        for (var e : escritas.entrySet()) {
+            var sku = unico();
+            aceite(importar("produtos", "codigo;nome;unidade;preco;iva\n" + sku + ";Sal;kg;30;" + e.getKey(), false), 1, 1);
+            assertThat(produto(sku)).as(e.getKey()).containsEntry("categoriaIva", e.getValue());
+        }
+        assertThat(erros(importar("produtos", "codigo;nome;unidade;preco;iva\nA;Sal;kg;30;17\nB;Sal;kg;30;0,17\nC;Sal;kg;30;-16\nD;Sal;kg;30;alta\nE;Sal;kg;30;\nF;Sal;kg;30;0,16%", true))).containsExactly(
+            "2 iva: Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.", "3 iva: Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.",
+            "4 iva: Escolha uma destas: isenta, normal, reduzida.", "5 iva: Escolha uma destas: isenta, normal, reduzida.", "6 iva: É obrigatório.",
+            "7 iva: Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.");
+    }
+
+    /** A categoria decide a conta de vendas: com «Bebidas» e «BEBIDAS» na base, conta a que está escrita tal e qual. */
+    @Test
+    void oNomeExactoDaCategoriaGanhaAoQueSoDifereEmMaiusculas() {
+        var nome = "Bebidas " + unico();
+        for (var existente : List.of(nome.toLowerCase(), nome.toUpperCase(), nome)) {
+            var categoria = pedir("POST", "/categorias", admin, Map.of("nome", existente)).texto("id");
+            var sku = unico();
+            aceite(importar("produtos", "codigo;nome;unidade;preco;iva;categoria\n" + sku + ";Sumo;un;30;normal;" + existente, false), 1, 1);
+            assertThat(produto(sku)).as(existente).containsEntry("categoria", categoria);
+        }
+    }
+
+    /** O Excel, ao gravar em CSV, escreve assim um número grande e perde os algarismos do fim. */
+    @Test
+    void umCodigoEmNotacaoCientificaRecusaSe() {
+        var mensagem = ": O Excel encurtou este número. Ponha a coluna em formato Texto e escreva-o por inteiro.";
+        assertThat(erros(importar("produtos", "codigo;nome;unidade;preco;iva;codigo de barras\nA1;Sal;kg;30;normal;5,60123E+12\n7.8E+09;Sal;kg;30;normal;\n1E+15;Sal;kg;30;normal;", true)))
+            .containsExactly("2 codigo de barras" + mensagem, "3 codigo" + mensagem, "4 codigo" + mensagem);
+    }
+
+    /** Uma escolha enorme citada em todas as linhas ocupava o servidor mais de um minuto. */
+    @Test
+    void umaEscolhaEnormeEmTodasAsLinhasNaoOcupaOServidor() {
+        var linhas = "<row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>1</v></c><c t=\"s\"><v>2</v></c></row>"
+            + "<row><c t=\"s\"><v>3</v></c><c t=\"s\"><v>4</v></c><c><v>123456789</v></c></row>".repeat(20_000);
+        var ficheiro = FicheiroExcel.com(linhas, "<t>nome</t>", "<t>tipo</t>", "<t>nuit</t>", "<t>Ana Sitoe</t>", "<t>" + "é".repeat(32_766) + "</t>");
+        var inicio = System.nanoTime();
+        assertThat(erros(importar("clientes", "grande.xlsx", ficheiro, true))).hasSize(1000).first().isEqualTo("2 tipo: Escolha uma destas: empresa, revendedor, singular.");
+        assertThat((System.nanoTime() - inicio) / 1_000_000_000).as("segundos").isLessThan(20);
+    }
+
+    @Test
+    void osErrosDosProdutosVemTodosEASChavesNaoSeRepetem() {
+        String sku = unico(), barras = "56" + unico(), livre = "57" + unico();
+        assertThat(pedir("POST", "/produtos", admin, Map.of("sku", sku, "nome", "Sal", "unidadeMedida", "kg", "precoVenda", "30", "categoriaIva", "NORMAL", "codigoBarras", barras)).estado()).isEqualTo(201);
+        var antes = contagens();
+        assertThat(erros(importar("produtos", "codigo;nome;unidade;preco;iva;categoria;codigo de barras;stock minimo;controla stock\n" + String.join("\n",
+            "X1;Sal;kg;30;normal;;" + livre + ";;", "X1;Sal;kg;30;normal;;" + livre + ";;", sku + ";Sal;kg;30;normal;;;;", "X2;Sal;kg;30;normal;;" + barras + ";;",
+            "X3;;" + "u".repeat(21) + ";10,5055;normal;" + "c".repeat(101) + ";;-1;talvez"), false))).containsExactlyInAnyOrder(
+                "3 codigo: Repetido: já está na linha 2.", "3 codigo de barras: Repetido: já está na linha 2.",
+                "4 codigo: " + SKU_EM_USO.mensagem(), "5 codigo de barras: " + CODIGO_BARRAS_EM_USO.mensagem(),
+                "6 nome: É obrigatório.", "6 unidade: No máximo 20 caracteres, sem o carácter nulo.", "6 preco: Indique um valor com ponto decimal e até 2 casas.",
+                "6 categoria: No máximo 100 caracteres, sem o carácter nulo.", "6 stock minimo: Indique uma quantidade com ponto decimal e até 4 casas.", "6 controla stock: Escreva sim ou não.");
+        assertThat(contagens()).isEqualTo(antes);
+    }
+
+    @Test
+    void vinteMilProdutosEntramDeUmaVez() {
+        var csv = "codigo;nome;unidade;preco;iva;categoria\n" + IntStream.range(0, 20_000).mapToObj(i -> "V" + i + ";Produto " + i + ";un;10;16;Familia " + i % 50).collect(Collectors.joining("\n"));
+        var inicio = System.nanoTime();
+        aceite(importar("produtos", csv, false), 20_000, 20_000);
+        System.out.println("20 000 produtos: " + (System.nanoTime() - inicio) / 1_000_000 + " ms");
+    }
+
     @Test
     void oPedidoTambemSeValida() {
         for (var campo : List.of("nomeFicheiro", "conteudo", "simular"))
@@ -294,7 +395,7 @@ class ImportacaoTest extends CenarioDaApi {
     void importarExigeAPermissaoDeCriar() {
         var pedido = Map.of("nomeFicheiro", "a.csv", "conteudo", "bm9tZQ==", "simular", true);
         var leitura = entrarComo("LEITURA");
-        for (var cadastro : List.of("clientes", "fornecedores")) assertThat(pedir("POST", "/" + cadastro + "/importacao", leitura, pedido).codigo()).isEqualTo(SEM_PERMISSAO);
+        for (var cadastro : List.of("clientes", "fornecedores", "produtos")) assertThat(pedir("POST", "/" + cadastro + "/importacao", leitura, pedido).codigo()).isEqualTo(SEM_PERMISSAO);
         assertThat(pedir("POST", "/clientes/importacao", null, pedido).codigo()).isEqualTo(CodigoErro.SESSAO_INVALIDA);
     }
 }

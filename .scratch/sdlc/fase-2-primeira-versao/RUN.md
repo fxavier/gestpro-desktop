@@ -89,3 +89,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Integração 5f7db67 (com as Taxas), execução 52866244216: 10 de 11 trabalhos verdes; «Servidor · macOS Apple Silicon» não teve máquina. Repetido só esse; até acabar, esse sistema não conta como verde.
 - Integração 5f7db67: verde nos 11 trabalhos à tentativa 2: https://github.com/fxavier/gestpro-desktop/actions/runs/52866244216
 - D2: correcções em 253c813, com a integração (Taxas) junta. 721 testes, 0 falhas, 1 saltado; cliente 217. Muda o desenho C.3: depois de `ENCERRAR`, o prefixo simples não volta em ano nenhum. Em segunda revisão.
+- D8, interface 1: segunda revisão com um achado obrigatório (`PEDIDO_INVALIDO` em dúvida fazia esquecer o `id`), corrigido em cf29a67 com 7 vermelhos vistos; 298 testes. PR #40, a juntar depois do #39.
+- `importarProdutos`: revisão CHANGES NEEDED. Corrigido: nome exacto da categoria ganha; código em notação científica recusa-se; escolha enorme deixa de ocupar o servidor mais de um minuto; `0,16%` recusa-se. Testes na fila.
+- D2: segunda revisão CHANGES NEEDED. Provado: num computador novo que já arrancou uma vez, o registo vazio passava por prova e repetia números. Decisão: identificador ao acaso na base e no ficheiro. A corrigir.
