@@ -238,6 +238,58 @@ it('anula um recebimento em dinheiro, a sair da sessão indicada', async () => {
   expect(enviados(simulador, '/recebimentos/r1/anulacao')[0]).toEqual({ motivo: 'Engano no valor', sessaoCaixa: 's1' });
 });
 
+const NAO_COBRADO = 'O dinheiro nunca chegou a entrar';
+
+async function abrirAnulacao(meio: Esquemas['Recebimento']['meio']) {
+  const simulador = servidor();
+  simulador.rotas['GET /faturas/{id}'] = () => resposta(200, { ...F, emAberto: '58.00' });
+  simulador.rotas['GET /faturas/{id}/recebimentos'] = () => resposta(200, { itens: [{ ...RECEBIMENTO, meio, sessaoCaixa: undefined }] });
+  const utilizador = await abrirFactura(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: /^Anular recebimento/ }));
+  return { simulador, utilizador };
+}
+
+it.each(['CHEQUE', 'TRANSFERENCIA'] as const)('%s que não foi cobrado: explica o efeito no saldo e anula-se como tal', async (meio) => {
+  const { simulador, utilizador } = await abrirAnulacao(meio);
+  expect(screen.getByText(/ficam em aberto 158,00 MT/)).toBeVisible();
+  expect(screen.getByText(/já devolveu dinheiro.*esse valor também fica em dívida/)).toBeVisible();
+  await utilizador.click(screen.getByLabelText(new RegExp(NAO_COBRADO)));
+  await preencher(utilizador, { 'Motivo da anulação': 'Voltou para trás' });
+  await clicar(utilizador, 'Confirmar anulação');
+  expect(await screen.findByText('Recebimento anulado.')).toBeVisible();
+  expect(enviados(simulador, '/recebimentos/r1/anulacao')).toEqual([{ motivo: 'Voltou para trás', naoCobrado: true }]);
+});
+
+it('um cheque anulado por engano não segue como não cobrado', async () => {
+  const { simulador, utilizador } = await abrirAnulacao('CHEQUE');
+  await preencher(utilizador, { 'Motivo da anulação': 'Engano no valor' });
+  await clicar(utilizador, 'Confirmar anulação');
+  await screen.findByText('Recebimento anulado.');
+  expect(enviados(simulador, '/recebimentos/r1/anulacao')).toEqual([{ motivo: 'Engano no valor' }]);
+});
+
+it.each(['DINHEIRO', 'MPESA', 'EMOLA'] as const)('%s não tem a opção de não cobrado', async (meio) => {
+  await abrirAnulacao(meio);
+  expect(screen.getByLabelText('Motivo da anulação')).toBeVisible();
+  expect(screen.queryByLabelText(new RegExp(NAO_COBRADO))).not.toBeInTheDocument();
+});
+
+it('do Consumidor Final, a recusa diz como se corrige', async () => {
+  const { simulador, utilizador } = await abrirAnulacao('CHEQUE');
+  simulador.rotas['POST /recebimentos/{id}/anulacao'] = () => recusa('CLIENTE_TECNICO', 409);
+  await preencher(utilizador, { 'Motivo da anulação': 'Sem cobertura' });
+  await clicar(utilizador, 'Confirmar anulação');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/não pode ficar a dever.*nota de crédito.*fora do GestPro/);
+});
+
+it('a lista distingue o que não foi cobrado', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /faturas/{id}/recebimentos'] = () =>
+    resposta(200, { itens: [{ ...RECEBIMENTO, meio: 'CHEQUE', anulado: true, naoCobrado: true, motivoAnulacao: 'Sem cobertura' }] });
+  await abrirFactura(simulador);
+  expect(await screen.findByText('Anulado, não foi cobrado: Sem cobertura')).toBeVisible();
+});
+
 it('emite uma nota de crédito por linha, com confirmação, e repete com o mesmo pedido', async () => {
   const simulador = servidor();
   const utilizador = await abrirFactura(simulador);
