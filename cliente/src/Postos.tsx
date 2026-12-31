@@ -1,13 +1,12 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Confirmar, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
-import { useModulos, useOferece } from './consultas';
+import { useModulos, useOferece, useTerminais } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { diaEHora } from './maputo';
 import { SubTitulo } from './Registos';
 import type { Esquemas } from './servidor';
 import { useJaPassou } from './tempo';
-import { useTerminais } from './terminais';
 
 type Posto = Esquemas['Posto'];
 

@@ -13,6 +13,7 @@ import { useEffect, useState } from 'react';
 import { Armazens } from './Armazens';
 import { Auditoria } from './Auditoria';
 import { Avisos } from './Avisos';
+import { Caixa, SessaoDeCaixa } from './Caixa';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
@@ -37,6 +38,7 @@ import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
+import { Terminais } from './Terminais';
 import { Utilizadores } from './Utilizadores';
 
 /** O que se vê com sessão aberta. */
@@ -71,6 +73,9 @@ function criarRouter() {
       rota('/licenca', Licenca),
       rota('/taxas', Taxas),
       rota('/postos', Postos),
+      rota('/terminais', Terminais),
+      rota('/caixa', Caixa),
+      rota('/caixa/$id', SessaoDeCaixa),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
       rota('/empresa', Empresa),
@@ -190,6 +195,7 @@ function MenuDeAreas() {
   };
   const faturacao = usavel('FATURACAO');
   const inventario = usavel('INVENTARIO');
+  const caixa = usavel('CAIXA');
   // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
   const comStock = useOferece('INVENTARIO');
   const areas = [
@@ -202,6 +208,8 @@ function MenuDeAreas() {
     { para: '/notas-credito', nome: 'Notas de crédito', visivel: faturacao && pode('faturacao:leitura') },
     { para: '/notas-debito', nome: 'Notas de débito', visivel: faturacao && pode('faturacao:leitura') },
     { para: '/documentos-do-mes', nome: 'Documentos do mês', visivel: faturacao && pode('faturacao:exportar') },
+    { para: '/terminais', nome: 'Terminais POS', visivel: caixa && pode('caixa:leitura') },
+    { para: '/caixa', nome: 'Sessões de caixa', visivel: caixa && pode('caixa:leitura') },
     { para: '/armazens', nome: 'Armazéns', visivel: inventario && pode('inventario:ver') },
     { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
     { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
@@ -263,6 +271,10 @@ function PaginaDoModulo() {
       ) : modulo.codigo === 'INVENTARIO' ? (
         <p>
           Veja o <Link to="/stock">Stock</Link>.
+        </p>
+      ) : modulo.codigo === 'CAIXA' ? (
+        <p>
+          Veja as <Link to="/caixa">Sessões de caixa</Link>.
         </p>
       ) : (
         <p>Os ecrãs deste módulo chegam numa fase posterior.</p>
