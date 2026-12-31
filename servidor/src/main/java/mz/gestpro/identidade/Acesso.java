@@ -38,10 +38,11 @@ public class Acesso {
     private final Postos postos;
     private final Pins pins;
     private final RegistoAcesso registo;
+    private final AoMudarCodigoDeRecuperacao aoMudarCodigo;
     private final TransactionTemplate propria;
 
     Acesso(DSLContext bd, Clock relogio, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, CodigoDeArranque codigoDeArranque,
-            Falhas falhas, Postos postos, Pins pins, RegistoAcesso registo, PlatformTransactionManager transaccoes) {
+            Falhas falhas, Postos postos, Pins pins, RegistoAcesso registo, AoMudarCodigoDeRecuperacao aoMudarCodigo, PlatformTransactionManager transaccoes) {
         this.bd = bd;
         this.relogio = relogio;
         this.contas = contas;
@@ -52,6 +53,7 @@ public class Acesso {
         this.postos = postos;
         this.pins = pins;
         this.registo = registo;
+        this.aoMudarCodigo = aoMudarCodigo;
         this.propria = new TransactionTemplate(transaccoes);
         this.propria.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -81,6 +83,7 @@ public class Acesso {
                 .set(CODIGO_RECUPERACAO.CODIGO, resumoRecuperacao)
                 .set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant())
                 .execute();
+            aoMudarCodigo.mudou(Optional.empty(), Codigo.normalizar(recuperacao));
             registo.acrescentar(Accao.ADMINISTRADOR_CRIADO, id, null);
             postos.emparelharSemCodigo(segredo);
         });
@@ -221,6 +224,7 @@ public class Acesso {
                 .set(CODIGO_RECUPERACAO.CODIGO, resumoNovo)
                 .set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant())
                 .execute();
+            aoMudarCodigo.mudou(Optional.of(Codigo.normalizar(codigoRecuperacao)), Codigo.normalizar(novo));
             bd.update(UTILIZADOR).set(UTILIZADOR.PALAVRA_PASSE, resumo).where(UTILIZADOR.ID.eq(alvo.getId())).execute();
             falhas.apagar(alvo.getNomeUtilizador());
             // Primeiro o Posto e só depois as sessões, como quem entra: ao contrário, um esperava pelo outro.
@@ -233,22 +237,32 @@ public class Acesso {
         return new AcessoDado(novo, substituido.get());
     }
 
-    /** Para quem perdeu o Código de recuperação ou nunca o viu. Uma palavra-passe errada conta para o bloqueio. */
-    public String gerarCodigoDeRecuperacao(UtilizadorAutenticado quem, String palavraPasse) {
+    /**
+     * Para quem perdeu o Código de recuperação, nunca o viu ou o quer trocar. Uma palavra-passe errada conta para o bloqueio.
+     *
+     * @param actual nulo se não se souber: as cópias já feitas continuam a abrir só com ele
+     */
+    public String gerarCodigoDeRecuperacao(UtilizadorAutenticado quem, String palavraPasse, String actual) {
         var conta = tentar(quem.nomeUtilizador(), palavraPasse);
         var novo = Codigo.gerar(6);
         var resumo = conta.certa() ? palavrasPasse.cifrar(Codigo.normalizar(novo)) : null;
-        var gerado = propria.execute(t -> {
+        var guardado = resumoDoCodigoDeRecuperacao();
+        var anterior = Optional.ofNullable(actual).map(Codigo::normalizar);
+        var anteriorCerto = resumo == null || anterior.isEmpty() || palavrasPasse.confere(anterior.get(), guardado);
+        var recusa = propria.execute(t -> {
             contas.trancar(); // antes da conta, como a recuperação, que muda os dois
             if (resumo == null || !confirmar(conta)) {
                 registarFalha(Accao.MUDANCA_FALHADA, conta, quem.id());
-                return false;
+                return CodigoErro.CREDENCIAIS_INVALIDAS;
             }
+            // Relê-se com a tranca, como na recuperação.
+            if (!anteriorCerto || anterior.isPresent() && !guardado.equals(resumoDoCodigoDeRecuperacao())) return CodigoErro.CODIGO_RECUPERACAO_INVALIDO;
             bd.update(CODIGO_RECUPERACAO).set(CODIGO_RECUPERACAO.CODIGO, resumo).set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant()).execute();
+            aoMudarCodigo.mudou(anterior, Codigo.normalizar(novo));
             registo.acrescentar(Accao.CODIGO_RECUPERACAO_GERADO, quem.id(), quem.id());
-            return true;
+            return null;
         });
-        if (!gerado) throw new Recusa(CodigoErro.CREDENCIAIS_INVALIDAS);
+        if (recusa != null) throw new Recusa(recusa);
         return novo;
     }
 

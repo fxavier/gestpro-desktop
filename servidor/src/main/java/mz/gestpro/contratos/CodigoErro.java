@@ -119,7 +119,12 @@ public enum CodigoErro {
     TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte."),
     SERIES_POR_CONFIRMAR(409, "A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir."),
     REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue ler ou gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete."),
-    SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.");
+    SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas."),
+    COPIAS_SEM_DESTINO(409, "Falta indicar no servidor onde se guardam as cópias de segurança."),
+    COPIAS_SEM_CODIGO(409, "Gere um Código de recuperação novo: é com ele que se abrem as cópias de segurança."),
+    COPIAS_SEM_ESCOLHA(409, "Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código."),
+    COPIA_EM_CURSO(409, "Já está a ser feita uma cópia de segurança."),
+    DESTINO_DAS_COPIAS_INDISPONIVEL(409, "O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.");
 
     private final int estadoHttp;
     private final String mensagem;

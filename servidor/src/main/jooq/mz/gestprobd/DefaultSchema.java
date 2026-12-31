@@ -9,6 +9,7 @@ import java.util.List;
 
 import mz.gestprobd.tables.Armazem;
 import mz.gestprobd.tables.CategoriaProduto;
+import mz.gestprobd.tables.ChaveDasCopias;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoEmparelhamento;
 import mz.gestprobd.tables.CodigoRecuperacao;
@@ -16,6 +17,8 @@ import mz.gestprobd.tables.ContaBancaria;
 import mz.gestprobd.tables.ContaPgc;
 import mz.gestprobd.tables.ContagemStock;
 import mz.gestprobd.tables.ContagemStockItem;
+import mz.gestprobd.tables.Copia;
+import mz.gestprobd.tables.CopiaConfig;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -101,6 +104,11 @@ public class DefaultSchema extends SchemaImpl {
     public final CategoriaProduto CATEGORIA_PRODUTO = CategoriaProduto.CATEGORIA_PRODUTO;
 
     /**
+     * The table <code>chave_das_copias</code>.
+     */
+    public final ChaveDasCopias CHAVE_DAS_COPIAS = ChaveDasCopias.CHAVE_DAS_COPIAS;
+
+    /**
      * The table <code>cliente</code>.
      */
     public final Cliente CLIENTE = Cliente.CLIENTE;
@@ -134,6 +142,16 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>contagem_stock_item</code>.
      */
     public final ContagemStockItem CONTAGEM_STOCK_ITEM = ContagemStockItem.CONTAGEM_STOCK_ITEM;
+
+    /**
+     * The table <code>copia</code>.
+     */
+    public final Copia COPIA = Copia.COPIA;
+
+    /**
+     * The table <code>copia_config</code>.
+     */
+    public final CopiaConfig COPIA_CONFIG = CopiaConfig.COPIA_CONFIG;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -425,6 +443,7 @@ public class DefaultSchema extends SchemaImpl {
         return Arrays.asList(
             Armazem.ARMAZEM,
             CategoriaProduto.CATEGORIA_PRODUTO,
+            ChaveDasCopias.CHAVE_DAS_COPIAS,
             Cliente.CLIENTE,
             CodigoEmparelhamento.CODIGO_EMPARELHAMENTO,
             CodigoRecuperacao.CODIGO_RECUPERACAO,
@@ -432,6 +451,8 @@ public class DefaultSchema extends SchemaImpl {
             ContaPgc.CONTA_PGC,
             ContagemStock.CONTAGEM_STOCK,
             ContagemStockItem.CONTAGEM_STOCK_ITEM,
+            Copia.COPIA,
+            CopiaConfig.COPIA_CONFIG,
             DesbloqueioAplicado.DESBLOQUEIO_APLICADO,
             Diario.DIARIO,
             Empresa.EMPRESA,

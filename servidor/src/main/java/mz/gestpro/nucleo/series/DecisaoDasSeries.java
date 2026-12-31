@@ -54,7 +54,7 @@ class DecisaoDasSeries {
     enum Situacao { EM_DIA, ATRASADO, POR_CONFIRMAR }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Linha(String serie, boolean encerrada, Integer base, Integer registo) {}
+    record Linha(String serie, boolean encerrada, Integer base, Integer registo, Integer destino) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Estado(Situacao situacao, Motivo motivo, Instant detectadoEm, Instant copiaDe, boolean podeContinuar, List<Linha> series) {}
@@ -74,29 +74,39 @@ class DecisaoDasSeries {
     @Transactional(readOnly = true)
     Estado consultar() {
         // Primeiro o ficheiro e depois a base, como em toda a parte. Se não se conseguir ler, a resposta é a do registo indisponível.
+        var destino = registo.doDestino();
         var ficheiro = registo.ler();
         var base = registo.base();
         var porDecidir = registo.porDecidir();
-        var motivo = registo.motivo(ficheiro, base);
-        var entradas = ficheiro == null ? Map.<String, Entrada>of() : ficheiro.series();
+        var motivo = registo.motivo(ficheiro, base, destino);
+        var entradas = series(ficheiro);
+        var noDestino = series(destino);
         var nomes = new TreeSet<>(base.keySet());
         nomes.addAll(entradas.keySet());
+        nomes.addAll(noDestino.keySet());
         var linhas = nomes.stream().map(n -> {
             var s = base.get(n);
             var e = entradas.get(n);
-            return new Linha(n, s == null ? e.encerrada() : encerrada(s), s == null ? null : ultimo(s), e == null ? null : e.ultimo());
+            var d = noDestino.get(n);
+            return new Linha(n, s != null ? encerrada(s) : e != null ? e.encerrada() : d.encerrada(), s == null ? null : ultimo(s), e == null ? null : e.ultimo(),
+                d == null ? null : d.ultimo());
         }).toList();
 
         if (porDecidir.isEmpty() && motivo == null) {
-            var atrasado = linhas.stream().anyMatch(l -> l.registo() == null || l.registo() < l.base());
+            var atrasado = linhas.stream().anyMatch(l -> l.base() != null && (l.registo() == null || l.registo() < l.base()));
             return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false, linhas);
         }
         return new Estado(Situacao.POR_CONFIRMAR, porDecidir.map(r -> Motivo.valueOf(r.getMotivo())).orElse(motivo), porDecidir.map(RestauroRecord::getDetectadoEm).orElse(null),
             porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo), linhas);
     }
 
+    private static Map<String, Entrada> series(Ficheiro ficheiro) {
+        return ficheiro == null ? Map.of() : ficheiro.series();
+    }
+
     @Transactional(propagation = Propagation.MANDATORY)
     void decidir(Decisao decisao, UUID autor) {
+        var destino = registo.doDestino(); // antes das trancas: um disco lento não pára as vendas
         vez.lock();
         // Sem prova nasce outra história: se não chegar ao ficheiro, ele não combina com a base e só outra decisão o acerta.
         var repetir = new AtomicBoolean();
@@ -120,7 +130,7 @@ class DecisaoDasSeries {
         registo.exigirIniciado();
         var ficheiro = registo.ler();
         var base = registo.base();
-        var motivo = registo.motivo(ficheiro, base);
+        var motivo = registo.motivo(ficheiro, base, destino);
         var agora = clock.instant();
         if (registo.porDecidir().isEmpty()) {
             if (motivo != null) registo.detectado(motivo); // apareceu com o servidor a andar
@@ -130,9 +140,9 @@ class DecisaoDasSeries {
         registo.exigirEspaco();
 
         if (ficheiro != null) trazerDoRegisto(ficheiro, base, autor, agora);
-        if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, autor, agora);
+        if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, destino, autor, agora);
         if (!prova(motivo)) {
-            registo.novaHistoria();
+            registo.novaHistoria(destino);
             repetir.set(true);
         }
         bd.update(RESTAURO).set(RESTAURO.DECISAO, decisao.name()).set(RESTAURO.DECIDIDO_POR, autor).set(RESTAURO.DECIDIDO_EM, agora).where(RESTAURO.DECIDIDO_EM.isNull()).execute();
@@ -182,11 +192,12 @@ class DecisaoDasSeries {
      * houve um «FAT-2». Abre do último ano conhecido ao seguinte ao de hoje, porque a história que se perdeu podia já lá ter
      * chegado. Os outros anos, se o relógio estava errado, herdam o nome ao nascer ({@code SeriesNaBase.criarSeFaltar}).
      */
-    private void encerrar(Ficheiro ficheiro, UUID autor, Instant agora) {
+    private void encerrar(Ficheiro ficheiro, Ficheiro destino, UUID autor, Instant agora) {
         var hoje = Maputo.dia(agora);
         var conhecidas = registo.base();
         var usados = new TreeSet<>(conhecidas.keySet());
-        if (ficheiro != null) usados.addAll(ficheiro.series().keySet());
+        usados.addAll(series(ficheiro).keySet());
+        usados.addAll(series(destino).keySet());
         String sufixo;
         do sufixo = "-" + ACASO.ints(4, 0, ALFABETO.length()).mapToObj(i -> ALFABETO.substring(i, i + 1)).collect(Collectors.joining());
         while (jaUsado(usados, sufixo));

@@ -9,7 +9,11 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `PostosActivos` | identidade | caixa, ao ligar um Terminal |
 | `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
-| `Ficheiros` | arranque | licenciamento, identidade |
+| `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias |
+| `DocumentosGuardados` | faturação | cópias: os PDF que uma base refere, com o SHA-256 |
+| `identidade.AoMudarCodigoDeRecuperacao` | cópias | identidade, na transacção que muda o código |
+| `nucleo.CopiaDoRegisto` | cópias | núcleo, para ler o registo que está no destino e avisar que o local mudou |
+| `nucleo.RegistoParaCopiar` | núcleo | cópias, para saber o que levar para o destino |
 | `IdentidadeDaInstalacao` | arranque | licenciamento |
 | `UsoDoModulo` | cada módulo vendido, quando gravar dados | licenciamento |
 | `TitularDaInstalacao` | licenciamento | núcleo |
@@ -23,7 +27,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `copiarAgora` e `confirmarCodigo`, que mexem num disco que pode não responder, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -144,7 +148,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 `ENCERRAR` nunca é recusado por causa do estado das séries. Se a decisão ficar tomada mas o registo não se gravar, o 503 leva `decidido` nos detalhes; leva também `repetir` se for preciso decidir outra vez, porque nasceu uma história que o ficheiro não tem.
 
-**A ferramenta de restauro** nunca toca em `series/registo.json`. Depois de repor e migrar a base, e antes de arrancar o servidor, chama `nucleo.Reposicoes.registar`, que não precisa do Spring. Limite conhecido: quem repuser uma imagem do disco inteiro, base e registo ao mesmo tempo, não é detectado; nem quem reponha à mão, num computador novo já arrancado, uma cópia de antes da V17: sem história na base nem ficheiro, passa por uma primeira execução. Outro: depois de `ENCERRAR`, a base passa a valer no registo, e o PDF de um documento que tinha ficado retido sai, mesmo que outra história já tenha dado esse número.
+**A ferramenta de restauro** nunca toca em `series/registo.json`. Depois de repor e migrar a base, e antes de arrancar o servidor, chama `nucleo.Reposicoes.registar`, que não precisa do Spring. Limite conhecido: quem repuser uma imagem do disco inteiro, base e registo ao mesmo tempo, só é detectado se o destino das cópias tiver um registo mais recente; nem quem reponha à mão, num computador novo já arrancado, uma cópia de antes da V17: sem história na base nem ficheiro, passa por uma primeira execução. Outro: depois de `ENCERRAR`, a base passa a valer no registo, e o PDF de um documento que tinha ficado retido sai, mesmo que outra história já tenha dado esse número.
 
 ## Auditoria
 
@@ -153,3 +157,39 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 ## O segundo hash
 
 `hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.
+
+## Cópias de segurança
+
+Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a última tem quatro horas, mudou a chave ou a escolha do cliente, ou o destino não a tem; vê-se de 15 em 15 minutos, num fio só para isso. A pasta do destino e a do PostgreSQL vêm da configuração do serviço (`instalacao.md`), nunca da janela.
+
+**No destino:**
+
+| Onde | O quê |
+| --- | --- |
+| `gestpro-destino.txt` | o `id` da Instalação. Sem ele, ou com outro, não se escreve nada: uma pen retirada deixa uma pasta vazia no disco do sistema |
+| `registo-series.json` | a cópia do Registo externo de séries, dentro de `{copiadoEm, registo}` |
+| `AAAA-MM-DDTHHMMSSZ/` | uma cópia: `base.cms` (`pg_dump -Fc`), `chave.p8`, `licenca.cms`, `registo-series.json` (as séries nessa altura) e `manifesto.json` |
+| `documentos/<conjunto>/` | os PDF, um CMS cada um. Só se copiam uma vez |
+
+- **Cifra:** CMS AuthEnvelopedData, AES-256-GCM, com a chave de cada ficheiro cifrada para RSA-3072 (OAEP, SHA-256). Abre-se com `openssl cms -decrypt -inform DER -inkey chave.p8`, sem o GestPro. A palavra-passe é o Código de recuperação em maiúsculas, sem espaços nem hífenes.
+- **Quem abre:** o par do cliente, cuja chave privada vai na cópia protegida pelo código; a chave local (`copias/chave-local.pem`), que só serve para o teste e para repor nesta máquina, e nunca sai dela; e a do fornecedor, se o cliente a aceitou. Esta vem do recurso embebido `/copias/chaves-de-recuperacao.json`, com as regras das outras chaves públicas; está `{}`.
+- **`<conjunto>`** é tirado das chaves que abrem. Se mudarem, os PDF voltam a copiar-se noutra pasta: de outro modo, uma cópia nova trazia documentos que a sua chave não abre. A pasta apaga-se com a última cópia que a usa.
+- **Uma cópia só tem o nome final** depois de o `pg_dump` sair com 0 e de se reler tudo. Até lá é `….parte`, e a tentativa seguinte apaga-a. As contagens, as séries e o `pg_dump` são do mesmo retrato da base.
+- **Ficam** as 30 mais recentes e a primeira de cada um dos 12 meses mais recentes que as tenham; nunca se apaga a que se acabou de fazer nem a última que passou o teste. Conta-se pelas que há, para um relógio adiantado não as apagar.
+- **Código de recuperação:** quem o muda chama `AoMudarCodigoDeRecuperacao` na mesma transacção, com o anterior, se o souber. Com ele, só muda a protecção da chave; sem ele nasce outro par.
+- **`copia`** só aceita acréscimos e guarda um código de erro, nunca o que os programas escreveram.
+
+**Teste do restauro:** de sete em sete dias, ou um dia depois de falhar. Repõe a última cópia, lida do destino, na base `<base>_prova`, e compara o esquema, as contagens, as séries, o equilíbrio de cada lançamento e o SHA-256 dos PDF. No fim esvazia-a. O servidor não cria essa base: se faltar, `TESTE_SEM_BASE_DE_PROVA`.
+
+**O registo de séries no destino** actualiza-se depois de cada gravação do local, noutro fio: a venda nunca espera pelo destino. Não prova, por poder estar parado no tempo, mas desmente. Se está à frente do local, ou é de uma história que a base não conhece, o motivo é `REGISTO_DIVERGENTE` e só se pode encerrar. Vê-se ao arrancar, ao consultar e ao decidir, e quando o fio o vai actualizar. Enquanto houver o que decidir, não se escreve por cima dele.
+
+**A ferramenta** (`java -jar servidor.jar repor|destino`) corre sem o Spring e com o servidor parado; o uso está em `instalacao.md`. Monta a cópia numa base nova, com a conta do servidor e nunca com a de administrador, porque uma cópia adulterada pode trazer instruções. Migra-a, regista a reposição, termina as sessões e só então troca os nomes das duas bases, numa transacção. A anterior fica como `<base>_antes_<data>`, e também numa cópia cifrada em `salvaguardas/`.
+
+**Limites conhecidos:**
+
+- O manifesto não é assinado, e quem tenha a chave pública pode fazer uma cópia que abra. O GCM detecta alterações, não diz quem a fez.
+- O teste vê a cópia que está no destino nesse dia, não as anteriores.
+- `gerarCodigoDeRecuperacao` sem o código actual deixa as cópias antigas a depender do antigo.
+- A Licença vai na cópia, mas a ferramenta não a repõe: noutra máquina seria de outra Instalação.
+- Só discos e pens ligados ao servidor. Uma pasta de rede não está provada.
+- Uma reposição não traz de volta os pacotes de taxas importados depois da cópia.

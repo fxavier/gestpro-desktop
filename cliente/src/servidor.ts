@@ -141,6 +141,11 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   REGISTO_DE_SERIES_INDISPONIVEL:
     'O servidor não consegue gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete.',
   SEM_PROVA: 'O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.',
+  COPIAS_SEM_DESTINO: 'Falta indicar no servidor onde se guardam as cópias de segurança.',
+  COPIAS_SEM_CODIGO: 'Gere um Código de recuperação novo: é com ele que se abrem as cópias de segurança.',
+  COPIAS_SEM_ESCOLHA: 'Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código.',
+  COPIA_EM_CURSO: 'Já está a ser feita uma cópia de segurança.',
+  DESTINO_DAS_COPIAS_INDISPONIVEL: 'O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

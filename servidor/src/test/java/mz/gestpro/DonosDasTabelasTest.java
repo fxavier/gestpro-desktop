@@ -74,6 +74,9 @@ class DonosDasTabelasTest {
         entry("venda_linha", "vendaspos"),
         entry("venda_pagamento", "vendaspos"),
         entry("venda_devolucao", "vendaspos"),
+        entry("chave_das_copias", "copias"),
+        entry("copia_config", "copias"),
+        entry("copia", "copias"),
         entry("fatura", "faturacao"),
         entry("fatura_linha", "faturacao"),
         entry("fatura_pdf", "faturacao"));

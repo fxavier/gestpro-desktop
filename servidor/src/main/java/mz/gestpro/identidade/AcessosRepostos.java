@@ -1,0 +1,29 @@
+package mz.gestpro.identidade;
+
+import static mz.gestprobd.Tables.CODIGO_EMPARELHAMENTO;
+import static mz.gestprobd.Tables.POSTO;
+import static mz.gestprobd.Tables.SESSAO;
+import static mz.gestprobd.Tables.UTILIZADOR;
+
+import java.util.List;
+import org.jooq.DSLContext;
+
+/** O que a ferramenta de restauro faz aos acessos que uma cópia traz de volta. Não precisa do Spring. */
+public final class AcessosRepostos {
+    /** Um Posto desactivado ou uma conta de quem já saiu podem ter voltado com a cópia. */
+    public record PorRever(List<String> postos, List<String> utilizadores) {}
+
+    private AcessosRepostos() {}
+
+    /** Ninguém fica dentro, e um código de Emparelhamento já gasto não volta a servir. */
+    public static void terminar(DSLContext bd) {
+        bd.deleteFrom(SESSAO).execute();
+        bd.deleteFrom(CODIGO_EMPARELHAMENTO).execute();
+    }
+
+    public static PorRever porRever(DSLContext bd) {
+        return new PorRever(
+            bd.select(POSTO.NOME).from(POSTO).where(POSTO.DESACTIVADO_EM.isNull()).orderBy(POSTO.NOME).fetch(POSTO.NOME),
+            bd.select(UTILIZADOR.NOME_UTILIZADOR).from(UTILIZADOR).where(UTILIZADOR.ACTIVO.isTrue()).orderBy(UTILIZADOR.NOME_UTILIZADOR).fetch(UTILIZADOR.NOME_UTILIZADOR));
+    }
+}

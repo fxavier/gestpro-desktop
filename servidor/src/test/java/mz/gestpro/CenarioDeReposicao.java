@@ -2,8 +2,11 @@ package mz.gestpro;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.DriverManager;
@@ -93,14 +96,37 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
     }
 
     protected void arrancar() {
-        servidor = arrancar(base, dados, relogio, emissor.chaves(), disco);
+        servidor = arrancar(base, dados, relogio, emissor.chaves(), disco, propriedades(), this::pecas);
         porto = Integer.parseInt(servidor.getEnvironment().getRequiredProperty("local.server.port"));
         ficheiros = servidor.getBean(Ficheiros.class);
         instalacao = servidor.getBean(IdentidadeDaInstalacao.class);
     }
 
+    /** O que este servidor tem a mais na configuração. */
+    protected Map<String, Object> propriedades() {
+        return Map.of();
+    }
+
+    /** As peças que o teste troca, além do relógio, das chaves e do disco. */
+    protected void pecas(GenericApplicationContext servidor) {}
+
+    protected <T> T peca(Class<T> tipo) {
+        return servidor.getBean(tipo);
+    }
+
+    /** A ferramenta que se chama com o servidor parado, tal como os scripts a chamam. */
+    protected static int ferramenta(List<String> argumentos, Map<String, String> ambiente, String entrada, PrintStream saida, Clock relogio) {
+        return Ferramenta.correr(argumentos, ambiente, new ByteArrayInputStream(entrada.getBytes(StandardCharsets.UTF_8)), saida, relogio);
+    }
+
     static ConfigurableApplicationContext arrancar(String base, String dados, Clock relogio, ChavesDeLicenca chaves, Disco disco) {
+        return arrancar(base, dados, relogio, chaves, disco, Map.of(), g -> {});
+    }
+
+    private static ConfigurableApplicationContext arrancar(String base, String dados, Clock relogio, ChavesDeLicenca chaves, Disco disco, Map<String, Object> mais,
+            Consumer<GenericApplicationContext> pecas) {
         return new SpringApplicationBuilder(GestProServidor.class).initializers(c -> {
+            if (!mais.isEmpty()) c.getEnvironment().getPropertySources().addFirst(new MapPropertySource("a-mais", mais));
             c.getEnvironment().getPropertySources().addFirst(new MapPropertySource("reposicao", Map.of("spring.datasource.url", BaseDadosTeste.url(base),
                 "gestpro.dados", dados, "server.address", "127.0.0.1", "server.port", "0", "spring.main.banner-mode", "off")));
             var g = (GenericApplicationContext) c;
@@ -119,6 +145,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
                     return bean instanceof Ficheiros f ? comFalhas(f, disco) : bean;
                 }
             });
+            pecas.accept(g);
         }).run();
     }
 

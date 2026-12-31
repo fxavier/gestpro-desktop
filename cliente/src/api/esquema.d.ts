@@ -90,8 +90,70 @@ export interface paths {
         /**
          * @description Um Código de recuperação novo, que anula o anterior: para quem o perdeu, ou não chegou a vê-lo porque a resposta se perdeu.
          *     Pede a palavra-passe outra vez, e uma errada conta para o bloqueio: CREDENCIAIS_INVALIDAS.
+         *     Com `codigoActual`, a chave das cópias de segurança mantém-se, e o código novo abre também as antigas que estejam ao lado de uma posterior; se estiver errado, CODIGO_RECUPERACAO_INVALIDO, sem mudar nada. Sem ele nasce outra chave: as cópias já feitas só abrem com o código da altura.
          */
         post: operations["gerarCodigoDeRecuperacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recuperacao/codigo/confirmacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Experimenta um Código de recuperação contra a chave que vai na cópia mais recente do destino. Não muda nada.
+         *     COPIAS_SEM_DESTINO; ou DESTINO_DAS_COPIAS_INDISPONIVEL, com `erro` nos detalhes: um dos de EstadoDasCopias, ou SEM_COPIAS.
+         */
+        post: operations["confirmarCodigo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro. */
+        get: operations["consultarCopias"];
+        put?: never;
+        /**
+         * @description Começa uma cópia e responde logo: o fim vê-se em consultarCopias, quando `emCurso` passa a falso.
+         *     COPIAS_SEM_DESTINO, COPIAS_SEM_CODIGO e COPIAS_SEM_ESCOLHA dizem o que falta preparar; COPIA_EM_CURSO, também durante um teste; DESTINO_DAS_COPIAS_INDISPONIVEL, com `erro` nos detalhes.
+         */
+        post: operations["copiarAgora"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copias/chave-do-fornecedor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Se nós também podemos abrir as cópias, para quem perca o Código de recuperação. Não há resposta por omissão, e sem ela não se fazem cópias.
+         *     Vale das cópias seguintes em diante: as já feitas não mudam.
+         */
+        put: operations["escolherChaveDoFornecedor"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -263,6 +325,7 @@ export interface paths {
         /**
          * @description O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
          *     POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+         *     `destino` é o que diz a cópia do registo no destino das cópias de segurança. Não prova nada, mas desmente: se estiver à frente do registo, é REGISTO_DIVERGENTE e só se pode encerrar.
          */
         get: operations["consultarRegistoDeSeries"];
         put?: never;
@@ -1928,7 +1991,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL";
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -2252,7 +2315,49 @@ export interface components {
                 base?: number;
                 /** @description Último número no registo. Falta se ele não a conhece */
                 registo?: number;
+                /** @description Último número na cópia do registo no destino. Falta se lá não estiver, ou se não se consegue ler */
+                destino?: number;
             }[];
+        };
+        /**
+         * @description Os que começam por TESTE são do teste do restauro. Nunca vem a saída dos programas, que pode trazer dados.
+         *     DESTINO_EM_FALTA: a pasta não tem o ficheiro que a marca, porque a pen saiu ou nunca se preparou. FICHEIRO_GRANDE_DEMAIS: o disco está em FAT32. TESTE_SEM_BASE_DE_PROVA: falta a base que o instalador cria.
+         *     TESTE_NAO_ABRE, TESTE_NAO_REPOE, TESTE_NAO_BATE_CERTO e COPIA_NAO_CONFERE: a cópia não serve. TESTE_DOCUMENTO_ESTRAGADO: um PDF no destino estragou-se, e a cópia seguinte volta a escrevê-lo.
+         * @enum {string}
+         */
+        ErroDeCopia: "DESTINO_EM_FALTA" | "DESTINO_DE_OUTRA_INSTALACAO" | "DESTINO_CHEIO" | "FICHEIRO_GRANDE_DEMAIS" | "DESTINO_INACESSIVEL" | "POSTGRES_EM_FALTA" | "PG_DUMP_FALHOU" | "COPIA_NAO_CONFERE" | "ERRO_INTERNO" | "TESTE_SEM_BASE_DE_PROVA" | "TESTE_SEM_ESPACO" | "TESTE_NAO_ABRE" | "TESTE_NAO_REPOE" | "TESTE_NAO_BATE_CERTO" | "TESTE_DOCUMENTO_ESTRAGADO";
+        TentativaDeCopia: {
+            /** Format: date-time */
+            em: string;
+            /** @description O nome dela no destino, por exemplo 2027-01-15T090000Z */
+            pasta?: string;
+            /** @description PDF que a base refere e que o servidor já não tem. Só numa cópia que correu bem */
+            documentosEmFalta?: number;
+            erro?: components["schemas"]["ErroDeCopia"];
+        };
+        EstadoDasCopias: {
+            /**
+             * @description SEM_CODIGO: a Instalação é de antes das cópias, e é preciso gerarCodigoDeRecuperacao
+             * @enum {string}
+             */
+            situacao: "ACTIVAS" | "SEM_DESTINO" | "SEM_CODIGO" | "SEM_ESCOLHA";
+            /** @description Uma cópia ou um teste */
+            emCurso: boolean;
+            /** @description Estão activas, e a última que correu bem tem mais de 24 horas ou não existe */
+            atrasada: boolean;
+            destino?: {
+                pasta: string;
+                /** @description Se esse disco avariar, perdem-se os dados e as cópias */
+                noDiscoDosDados: boolean;
+                erro?: components["schemas"]["ErroDeCopia"];
+            };
+            /** @description Falso se esta versão do programa ainda não a traz. A escolha faz-se na mesma */
+            haChaveDoFornecedor: boolean;
+            /** @description A escolha do cliente. Falta enquanto não a fizer */
+            chaveDoFornecedor?: boolean;
+            ultimaCopia?: components["schemas"]["TentativaDeCopia"];
+            ultimaTentativa?: components["schemas"]["TentativaDeCopia"];
+            ultimoTeste?: components["schemas"]["TentativaDeCopia"];
         };
         DecisaoDasSeries: {
             /** @enum {string} */
@@ -3282,6 +3387,8 @@ export interface operations {
             content: {
                 "application/json": {
                     palavraPasse: components["schemas"]["PalavraPasse"];
+                    /** @description O Código de recuperação que ainda vale, se se souber */
+                    codigoActual?: string;
                 };
             };
         };
@@ -3294,6 +3401,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CodigoRecuperacao"];
                 };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    confirmarCodigo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    codigoRecuperacao: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        abre: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarCopias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoDasCopias"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    copiarAgora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Começou */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    escolherChaveDoFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    autorizar: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Erro"];
         };

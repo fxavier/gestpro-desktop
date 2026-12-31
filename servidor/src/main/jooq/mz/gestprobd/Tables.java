@@ -6,6 +6,7 @@ package mz.gestprobd;
 
 import mz.gestprobd.tables.Armazem;
 import mz.gestprobd.tables.CategoriaProduto;
+import mz.gestprobd.tables.ChaveDasCopias;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoEmparelhamento;
 import mz.gestprobd.tables.CodigoRecuperacao;
@@ -13,6 +14,8 @@ import mz.gestprobd.tables.ContaBancaria;
 import mz.gestprobd.tables.ContaPgc;
 import mz.gestprobd.tables.ContagemStock;
 import mz.gestprobd.tables.ContagemStockItem;
+import mz.gestprobd.tables.Copia;
+import mz.gestprobd.tables.CopiaConfig;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -85,6 +88,11 @@ public class Tables {
     public static final CategoriaProduto CATEGORIA_PRODUTO = CategoriaProduto.CATEGORIA_PRODUTO;
 
     /**
+     * The table <code>chave_das_copias</code>.
+     */
+    public static final ChaveDasCopias CHAVE_DAS_COPIAS = ChaveDasCopias.CHAVE_DAS_COPIAS;
+
+    /**
      * The table <code>cliente</code>.
      */
     public static final Cliente CLIENTE = Cliente.CLIENTE;
@@ -118,6 +126,16 @@ public class Tables {
      * The table <code>contagem_stock_item</code>.
      */
     public static final ContagemStockItem CONTAGEM_STOCK_ITEM = ContagemStockItem.CONTAGEM_STOCK_ITEM;
+
+    /**
+     * The table <code>copia</code>.
+     */
+    public static final Copia COPIA = Copia.COPIA;
+
+    /**
+     * The table <code>copia_config</code>.
+     */
+    public static final CopiaConfig COPIA_CONFIG = CopiaConfig.COPIA_CONFIG;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
