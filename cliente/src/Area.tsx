@@ -16,6 +16,7 @@ import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
 import { Clientes } from './Clientes';
+import { Contingencia } from './Contingencia';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
 import { Espera, Titulo } from './comum';
@@ -98,6 +99,7 @@ function criarRouter() {
       rota('/produtos', Produtos),
       rota('/facturas', Facturas),
       rota('/facturas/nova', NovaFactura),
+      rota('/facturas/contingencia', Contingencia),
       rota('/facturas/$id', Factura),
       rota('/notas-credito', NotasDeCredito),
       rota('/notas-credito/$id', NotaDeCredito),
