@@ -43,10 +43,8 @@ import tools.jackson.databind.json.JsonMapper;
 class PosParidadeTest extends CenarioDoPos {
     private static final String OUTRO_VENDE = "Vender no caixa de outra pessoa", VALIDACAO = "Campos das recusas `VALIDACAO`", DE_OUTRO = "Fechar ou cancelar o caixa de outra pessoa",
         TAXA = "Taxa reduzida de 5%", DESCONTO = "Preço, taxa e desconto no POS", DE_QUE_CAIXA = "Quem anula ou devolve com vários caixas abertos";
-    /** Linhas propostas para paridade.md, que esta pista não pode alterar. Quando lá estiverem, tiram-se daqui. */
     private static final String REABRIR = "Abrir outra vez a sessão POS", HISTORICO = "Histórico das partidas ao devolver o dinheiro",
         AVISO = "Aviso de limite de crédito ao vender";
-    private static final Set<String> PROPOSTAS = Set.of(REABRIR, HISTORICO, AVISO);
 
     /** O mesmo motivo de recusa, com o nome que tem aqui. */
     private static final Map<String, String> CODIGOS = Map.ofEntries(entry("TERMINAL_INATIVO", "TERMINAL_INACTIVO"), entry("TERMINAL_COM_SESSAO_ABERTA", "TERMINAL_COM_CAIXA_ABERTO"),
@@ -84,7 +82,6 @@ class PosParidadeTest extends CenarioDoPos {
     @Test
     void oMesmoDiaDeLojaDaOMesmoQueNoGespro() throws Exception {
         documentadas = Files.readString(Path.of("../docs/contratos/paridade.md"));
-        for (var linha : PROPOSTAS) assertThat(documentadas).as("já lá está: tira-se das propostas").doesNotContain("\n| " + linha + " |");
         preparar();
 
         int vendas = 0, anulacoes = 0, recusas = 0;
@@ -112,7 +109,7 @@ class PosParidadeTest extends CenarioDoPos {
     }
 
     private void preparar() {
-        cenario.get("produtos").properties().forEach(p -> registar(p.getKey(), pedir("POST", "/produtos", admin, com(dados(p.getValue(), "nome", "precoVenda", "taxaIva"), "sku", p.getKey(), "unidadeMedida", "UN"))));
+        cenario.get("produtos").properties().forEach(p -> registar(p.getKey(), pedir("POST", "/produtos", admin, com(dados(p.getValue(), "nome", "precoVenda"), "categoriaIva", categoriaIva(texto(p.getValue(), "taxaIva")), "sku", p.getKey(), "unidadeMedida", "UN"))));
         registar("L1", pedir("POST", "/armazens", admin, Map.of("codigo", "L1", "nome", "Loja")));
         cenario.get("clientes").properties().forEach(c -> {
             var dados = dados(c.getValue(), "nome", "tipo", "nuit", "email", "telefone");
@@ -205,7 +202,6 @@ class PosParidadeTest extends CenarioDoPos {
         var linhas = p.get("linhas").valueStream().map(l -> com(linha(ids.get(texto(l, "produto")), numero(l, "quantidade")), "descontoPercentagem", l.has("desconto") ? numero(l, "desconto") : null)).toList();
         var pedido = Map.<String, Object>of("id", id, "sessaoPos", ids.get(texto(p, "pos")), "linhas", linhas, "pagamentos", pagamentos);
         if (p.has("cliente")) pedido = com(pedido, "cliente", ids.get(texto(p, "cliente")));
-        if (gespro.has("avisos")) aceite(AVISO);
         // A API recusa descontos, mas os números, os hashes e o stock dos passos seguintes contam com estas vendas.
         var descontada = gespro.has("venda") && linhas.stream().anyMatch(l -> l.get("descontoPercentagem") != null);
         if (descontada) {
@@ -217,8 +213,19 @@ class PosParidadeTest extends CenarioDoPos {
         if (r.estado() < 300) {
             registar(chave, r);
             if (p.has("id")) ids.put(texto(p, "id"), r.texto("id"));
+            avisos(gespro, r);
         }
         return r;
+    }
+
+    /** Os mesmos valores, na mesma venda. A frase é do ecrã. */
+    private void avisos(JsonNode gespro, R r) {
+        assertThat(r.corpo().has("avisoDeCredito")).isEqualTo(gespro.has("avisos"));
+        if (!gespro.has("avisos")) return;
+        aceite(AVISO);
+        var aviso = r.corpo().get("avisoDeCredito");
+        assertThat(gespro.get("avisos")).singleElement().satisfies(a -> assertThat(a.asString())
+            .endsWith(" passa a ter " + texto(aviso, "utilizado") + " MT de crédito utilizado, acima do limite de crédito de " + texto(aviso, "limite") + " MT."));
     }
 
     private void peloServico(String quem, Map<String, Object> pedido, List<Map<String, Object>> linhas, List<Map<String, Object>> pagamentos) {
@@ -267,7 +274,7 @@ class PosParidadeTest extends CenarioDoPos {
 
     /** Uma diferença só passa com a sua linha em paridade.md, ou nas propostas. */
     private void aceite(String linha) {
-        if (!PROPOSTAS.contains(linha)) assertThat(documentadas).contains("\n| " + linha + " |");
+        assertThat(documentadas).contains("\n| " + linha + " |");
         aceites.add(linha);
     }
 

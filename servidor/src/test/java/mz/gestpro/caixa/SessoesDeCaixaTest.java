@@ -255,7 +255,7 @@ class SessoesDeCaixaTest extends CenarioDeCaixa {
         var c = aberto(admin, "10");
         var sessao = UUID.fromString(c);
         gancho.fazer = () -> {
-            caixas.exigirAberta(sessao);
+            caixas.exigirAberta(sessao, postoDoCaixa(sessao));
             caixas.registar(sessao, VENDA, BigDecimal.TWO, "Do gancho", "Venda", UUID.randomUUID(), UUID.randomUUID());
         };
         assertThat(contas(feito(200, fechar(admin, c, "12")))).containsExactly("2.00", "0.00", "12.00", "12.00", "0.00");
@@ -271,7 +271,7 @@ class SessoesDeCaixaTest extends CenarioDeCaixa {
         var sessao = UUID.fromString(c);
         for (var falha : List.of(new Recusa(SESSAO_POS_FECHADA), new IllegalStateException("avaria"))) {
             gancho.fazer = () -> {
-                caixas.exigirAberta(sessao);
+                caixas.exigirAberta(sessao, postoDoCaixa(sessao));
                 caixas.registar(sessao, VENDA, BigDecimal.TWO, "Do gancho", "Venda", UUID.randomUUID(), UUID.randomUUID());
                 throw falha;
             };
@@ -343,8 +343,8 @@ class SessoesDeCaixaTest extends CenarioDeCaixa {
     @Test
     void aGavetaExigeATransaccaoDeQuemChamaENaoArredonda() {
         var c = UUID.fromString(aberto(admin, "10"));
-        assertThatThrownBy(() -> caixas.exigirAberta(c)).isInstanceOf(IllegalTransactionStateException.class);
-        assertThatThrownBy(() -> caixas.exigirAbertaComSaldo(c, BigDecimal.ONE)).isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> caixas.exigirAberta(c, c)).isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> caixas.exigirAbertaComSaldo(c, c, BigDecimal.ONE)).isInstanceOf(IllegalTransactionStateException.class);
         assertThatThrownBy(() -> caixas.registar(c, VENDA, BigDecimal.ONE, "x", "Venda", c, c)).isInstanceOf(IllegalTransactionStateException.class);
         assertThatThrownBy(() -> naGaveta(c.toString(), VENDA, "0.005")).isInstanceOf(ArithmeticException.class);
         assertThatThrownBy(() -> naGaveta(UUID.randomUUID().toString(), VENDA, "1")).isInstanceOf(Recusa.class).hasMessage("NAO_ENCONTRADO");

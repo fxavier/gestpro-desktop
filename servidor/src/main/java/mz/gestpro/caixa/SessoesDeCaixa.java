@@ -139,8 +139,8 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         // Sem trancar o Terminal: se ele mudar de Posto agora mesmo, este movimento foi feito antes.
         terminais.exigirNoPosto(s.getTerminal(), autor.posto());
         if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
-        if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, valor);
-        else exigirAberta(sessao);
+        if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, autor.posto(), valor);
+        else exigirAberta(sessao, autor.posto());
         acrescentar(id, sessao, tipo.name(), valor, descricao, null, null, autor.id());
         return consultar(sessao);
     }
@@ -214,16 +214,23 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     /** Sem a transacção de quem chama a tranca soltava-se logo, e o caixa podia fechar antes do movimento. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Aberta exigirAberta(UUID sessao) {
+    public Aberta exigirAberta(UUID sessao, UUID posto) {
+        var s = prender(sessao);
+        terminais.exigirNoPosto(s.getTerminal(), posto);
+        return aberta(s);
+    }
+
+    private SessaoCaixaRecord prender(UUID sessao) {
         estado.exigirActivo(Modulo.CAIXA);
-        return aberta(exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(sessao)).forShare().fetchOne()));
+        return exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(sessao)).forShare().fetchOne());
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor) {
+    public Aberta exigirAbertaComSaldo(UUID sessao, UUID posto, BigDecimal valor) {
         estado.exigirActivo(Modulo.CAIXA);
         var s = trancar(sessao);
+        terminais.exigirNoPosto(s.dados().getTerminal(), posto);
         if (s.esperado().compareTo(valor) < 0) throw new Recusa(CodigoErro.SALDO_DE_CAIXA_INSUFICIENTE);
         return aberta(s.dados());
     }
@@ -232,7 +239,7 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     @Transactional(propagation = Propagation.MANDATORY)
     public void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor) {
         // Quem chamou já a tem trancada, e isto não espera. Se se esqueceu, nem assim o movimento cai num caixa fechado.
-        exigirAberta(sessao);
+        prender(sessao);
         acrescentar(UUID.randomUUID(), sessao, tipo.name(), valor, descricao, documentoTipo, documento, autor);
     }
 

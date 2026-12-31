@@ -1110,7 +1110,7 @@ export interface paths {
         put?: never;
         /**
          * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
-         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
          *     Recusado com PAGAMENTO_EXCEDE_SALDO, ou PAGAMENTO_ANTERIOR_A_EMISSAO (comparam-se dias de Maputo).
          */
         post: operations["receberFatura"];
@@ -1131,7 +1131,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO ou SALDO_DE_CAIXA_INSUFICIENTE. */
+        /**
+         * @description Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
+         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram.
+         */
         post: operations["anularRecebimento"];
         delete?: never;
         options?: never;
@@ -1210,7 +1213,7 @@ export interface paths {
         put?: never;
         /**
          * @description Abate primeiro o que está em aberto na factura e devolve o resto, que nunca passa do que se recebeu. Só pede meio se houver o que devolver: DEVOLUCAO_SEM_MEIO, com aDevolver nos detalhes.
-         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
          *     Recusado com NOTA_JA_TERMINADA se já estiver liquidada ou cancelada.
          */
         post: operations["liquidarNotaDeCredito"];
@@ -1706,7 +1709,8 @@ export interface paths {
          * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
          *     Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
          *     Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
-         *     Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA.
+         *     Cada meio pede ainda a sua permissão, a quem devolve ou a quem aprova: caixa:operar para o dinheiro, financas:banca:escrita para os outros. Senão, MEIO_PAGAMENTO_SEM_PERMISSAO.
+         *     Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA. Anular recusa-se com VENDA_COM_NOTA_CREDITO enquanto a factura tiver uma nota de crédito por liquidar.
          */
         post: operations["devolverVenda"];
         delete?: never;
@@ -1887,7 +1891,12 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS";
+        /** @description Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre. */
+        AvisoDeCredito: {
+            utilizado: components["schemas"]["Dinheiro"];
+            limite: components["schemas"]["Dinheiro"];
+        };
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -2185,6 +2194,7 @@ export interface components {
             /** Format: uuid */
             lancamento: string;
             linhas: components["schemas"]["LinhaDeFatura"][];
+            avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
         };
         Integridade: {
             verificadas: number;
@@ -2962,6 +2972,7 @@ export interface components {
             linhas: components["schemas"]["LinhaDeFatura"][];
             pagamentos: components["schemas"]["PagamentoFeito"][];
             devolucoes: components["schemas"]["DevolucaoDeVenda"][];
+            avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
         };
         PagamentoADevolver: {
             /** @enum {string} */

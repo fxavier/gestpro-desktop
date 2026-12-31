@@ -152,10 +152,15 @@ abstract class CenarioDeCaixa extends CenarioDaApi {
         var sessao = UUID.fromString(caixa);
         var quantia = new BigDecimal(valor);
         emTransaccao(() -> {
-            if (tipo == Gaveta.Movimento.DEVOLUCAO || tipo == Gaveta.Movimento.PAGAMENTO) caixas.exigirAbertaComSaldo(sessao, quantia);
-            else caixas.exigirAberta(sessao);
+            if (tipo == Gaveta.Movimento.DEVOLUCAO || tipo == Gaveta.Movimento.PAGAMENTO) caixas.exigirAbertaComSaldo(sessao, postoDoCaixa(sessao), quantia);
+            else caixas.exigirAberta(sessao, postoDoCaixa(sessao));
             caixas.registar(sessao, tipo, quantia, "Documento de teste", "Venda", UUID.randomUUID(), UUID.randomUUID());
         });
+    }
+
+    /** O do Terminal. Um que não existe, se não houver tal caixa. */
+    UUID postoDoCaixa(UUID sessao) {
+        return bd.fetchOptional("SELECT posto FROM terminal_pos JOIN sessao_caixa ON terminal = terminal_pos.id WHERE sessao_caixa.id = '" + sessao + "'").map(r -> r.get(0, UUID.class)).orElseGet(UUID::randomUUID);
     }
 
     void emTransaccao(Runnable accao) {

@@ -83,7 +83,7 @@ abstract class CenarioDoPos extends CenarioDaApi {
 
     /** A 100,00 mais 16%, salvo se se disser outra coisa. */
     String produto(Object... mudancas) {
-        return feito(201, pedir("POST", "/produtos", admin, com(Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "100", "taxaIva", "0.16"), mudancas))).texto("id");
+        return feito(201, pedir("POST", "/produtos", admin, com(Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "100", "categoriaIva", "NORMAL"), mudancas))).texto("id");
     }
 
     String comStock(String quantidade, Object... mudancas) {
@@ -96,8 +96,8 @@ abstract class CenarioDoPos extends CenarioDaApi {
         feito(201, pedir("POST", "/stock/entradas", admin, Map.of("id", UUID.randomUUID(), "produto", produto, "armazem", armazem, "quantidade", quantidade, "razao", "Manual")));
     }
 
-    String cliente() {
-        return feito(201, pedir("POST", "/clientes", admin, Map.of("nome", "Mercearia " + unico(), "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30))).texto("id");
+    String cliente(Object... mudancas) {
+        return feito(201, pedir("POST", "/clientes", admin, com(Map.of("nome", "Mercearia " + unico(), "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30), mudancas))).texto("id");
     }
 
     String terminal() {

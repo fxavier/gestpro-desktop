@@ -69,7 +69,9 @@ class OperacoesDeFaturacao {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record FaturaCompleta(@JsonUnwrapped Resumo resumo, UUID cliente, String clienteNuit, String clienteMorada, String subtotal, String ivaTotal, String observacoes,
-        String hash, UUID lancamento, List<Linha> linhas) {}
+        String hash, UUID lancamento, List<Linha> linhas, AvisoDeCredito avisoDeCredito) {}
+
+    record AvisoDeCredito(String utilizado, String limite) {}
 
     private final Faturas faturas;
     private final Integridade integridade;
@@ -95,7 +97,9 @@ class OperacoesDeFaturacao {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = EMISSAO, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:emitir")
     FaturaCompleta emitirFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody PedidoDeFatura p) {
-        return completa(faturas.emitir(p.id(), p.conteudo(), autor.id()));
+        var emitida = faturas.emitir(p.id(), p.conteudo(), autor.id());
+        var aviso = saldos.avisoDeCredito(p.cliente());
+        return completa(emitida, aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()));
     }
 
     @GetMapping("/integridade")
@@ -107,7 +111,7 @@ class OperacoesDeFaturacao {
     @GetMapping("/{id}")
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver")
     FaturaCompleta consultarFatura(@PathVariable UUID id) {
-        return completa(faturas.obter(id));
+        return completa(faturas.obter(id), null);
     }
 
     @GetMapping("/{id}/pdf")
@@ -121,9 +125,9 @@ class OperacoesDeFaturacao {
             f.getTotal().toPlainString(), f.getTipo(), emAberto.toPlainString());
     }
 
-    private FaturaCompleta completa(Documento<FaturaRecord> fatura) {
+    private FaturaCompleta completa(Documento<FaturaRecord> fatura, AvisoDeCredito aviso) {
         var f = fatura.cabecalho();
         return new FaturaCompleta(resumo(f, saldos.daFatura(f.getId()).emAberto()), f.getCliente(), f.getClienteNuit(), f.getClienteMorada(), f.getSubtotal().toPlainString(),
-            f.getIvaTotal().toPlainString(), f.getObservacoes(), f.getHash(), f.getLancamento(), fatura.linhas().stream().map(Linha::de).toList());
+            f.getIvaTotal().toPlainString(), f.getObservacoes(), f.getHash(), f.getLancamento(), fatura.linhas().stream().map(Linha::de).toList(), aviso);
     }
 }

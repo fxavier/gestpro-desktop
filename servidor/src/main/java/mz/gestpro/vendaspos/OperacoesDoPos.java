@@ -91,7 +91,7 @@ class OperacoesDoPos {
     record SessaoPos(UUID id, UUID sessaoCaixa, UUID terminal, UUID operador, Instant abertaEm, Instant fechadaEm) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record ProdutoPos(UUID id, String sku, String nome, String unidadeMedida, String precoVenda, String taxaIva, String disponivel) {}
+    record ProdutoPos(UUID id, String sku, String nome, String unidadeMedida, String precoVenda, String taxaIva, String codigoBarras, String disponivel) {}
 
     record ProdutosPos(List<ProdutoPos> itens) {}
 
@@ -110,7 +110,10 @@ class OperacoesDoPos {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Venda(UUID id, String numero, UUID fatura, String faturaNumero, String faturaTipo, UUID sessaoPos, UUID operador, Instant vendidaEm, UUID cliente, String clienteNome,
-        String subtotal, String ivaTotal, String total, boolean anulada, List<Linha> linhas, List<PagamentoFeito> pagamentos, List<DevolucaoDeVenda> devolucoes) {}
+        String subtotal, String ivaTotal, String total, boolean anulada, List<Linha> linhas, List<PagamentoFeito> pagamentos, List<DevolucaoDeVenda> devolucoes,
+        AvisoDeCredito avisoDeCredito) {}
+
+    record AvisoDeCredito(String utilizado, String limite) {}
 
     private final SessoesPos sessoes;
     private final VendasDoPos vendas;
@@ -157,7 +160,7 @@ class OperacoesDoPos {
         var encontrados = produtos.pesquisar(texto(pesquisa), MAXIMO_DE_PRODUTOS);
         var disponivel = stock.disponivel(armazem, encontrados.stream().map(Produtos.Produto::id).collect(Collectors.toSet()));
         return new ProdutosPos(encontrados.stream().map(p -> new ProdutoPos(p.id(), p.sku(), p.nome(), p.unidadeMedida(), p.precoVenda().setScale(2).toPlainString(), taxa(p.taxaIva()),
-            disponivel.containsKey(p.id()) ? disponivel.get(p.id()).setScale(4).toPlainString() : null)).toList());
+            p.codigoBarras(), disponivel.containsKey(p.id()) ? disponivel.get(p.id()).setScale(4).toPlainString() : null)).toList());
     }
 
     @GetMapping("/vendas")
@@ -245,10 +248,12 @@ class OperacoesDoPos {
     private static Venda venda(VendasDoPos.Venda venda) {
         var v = venda.dados();
         var f = venda.fatura();
+        var aviso = venda.avisoDeCredito();
         return new Venda(v.getId(), v.getNumero(), v.getFatura(), f.numero(), f.tipo(), v.getSessaoPos(), venda.operador(), v.getVendidaEm(), v.getCliente(), f.clienteNome(),
             f.subtotal().toPlainString(), f.ivaTotal().toPlainString(), v.getTotal().toPlainString(), venda.anulada(), f.linhas().stream().map(OperacoesDoPos::linha).toList(),
             venda.pagamentos().stream().map(p -> new PagamentoFeito(p.meio(), p.valor().toPlainString(), p.troco().toPlainString(), p.referencia())).toList(),
             venda.devolucoes().stream().map(d -> new DevolucaoDeVenda(d.dados().getId(), d.dados().getAnulacao(), d.nota().numero(), d.dados().getMotivo(), d.dados().getAutor(),
-                d.dados().getAprovadaPor(), instante(d.dados().getFeitaEm()), d.nota().total().toPlainString())).toList());
+                d.dados().getAprovadaPor(), instante(d.dados().getFeitaEm()), d.nota().total().toPlainString())).toList(),
+            aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()));
     }
 }

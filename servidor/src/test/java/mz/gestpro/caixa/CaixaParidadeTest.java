@@ -121,8 +121,8 @@ class CaixaParidadeTest extends CenarioDeCaixa {
         var tipo = Gaveta.Movimento.valueOf(m.get("tipo").asString());
         var valor = m.get("valor").asString();
         emTransaccao(() -> {
-            if (tipo == Gaveta.Movimento.DEVOLUCAO) caixas.exigirAbertaComSaldo(sessao, new BigDecimal(valor));
-            else caixas.exigirAberta(sessao);
+            if (tipo == Gaveta.Movimento.DEVOLUCAO) caixas.exigirAbertaComSaldo(sessao, postoDoCaixa(sessao), new BigDecimal(valor));
+            else caixas.exigirAberta(sessao, postoDoCaixa(sessao));
             caixas.registar(sessao, tipo, new BigDecimal(valor), m.get("descricao").asString(), "Documento", documento(m.get("documento").asString()),
                 UUID.fromString(ids.get(m.get("autor").asString())));
         });

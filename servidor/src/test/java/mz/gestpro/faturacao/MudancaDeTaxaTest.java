@@ -52,7 +52,7 @@ class MudancaDeTaxaTest extends CenarioComDinheiro {
     }
 
     private Emitida vender(UUID produto, String total) {
-        return emTransaccao(() -> vendas.emitir(vendas.preparar(UUID.randomUUID(), null, List.of(VendasTest.linha(produto, "1", null)), List.of(por(DINHEIRO, total)), autor), "VND/2027/000007", caixa));
+        return emTransaccao(() -> vendas.emitir(vendas.preparar(UUID.randomUUID(), null, List.of(VendasTest.linha(produto, "1", null)), List.of(por(DINHEIRO, total)), quem(autor)), "VND/2027/000007", caixa));
     }
 
     private void vendaRecusada(CodigoErro codigo, UUID produto, String total) {
@@ -172,7 +172,7 @@ class MudancaDeTaxaTest extends CenarioComDinheiro {
         var queijo = produto("NORMAL");
         try (var fio = Executors.newSingleThreadExecutor()) {
             var pacote = emTransaccao(() -> {
-                vendas.emitir(vendas.preparar(UUID.randomUUID(), null, List.of(VendasTest.linha(queijo, "1", null)), List.of(por(DINHEIRO, "116.00")), autor), "VND", caixa);
+                vendas.emitir(vendas.preparar(UUID.randomUUID(), null, List.of(VendasTest.linha(queijo, "1", null)), List.of(por(DINHEIRO, "116.00")), quem(autor)), "VND", caixa);
                 return aEspera(fio.submit(() -> importar(1, tabela("2027-01-14", EmissorDeTaxas.linha("NORMAL", "0.17", "2027-01-15", null)))), 1);
             });
             assertThat(pacote.get().codigo()).isEqualTo(TAXAS_CONTRA_DOCUMENTOS);

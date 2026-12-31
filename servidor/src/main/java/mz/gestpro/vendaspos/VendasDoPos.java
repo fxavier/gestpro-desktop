@@ -9,11 +9,10 @@ import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.selectOne;
 
 import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -65,7 +64,9 @@ class VendasDoPos {
 
     record DevolucaoFeita(VendaDevolucaoRecord dados, Vendas.Creditada nota) {}
 
-    record Venda(VendaRecord dados, UUID operador, Vendas.Faturada fatura, List<Pagamento> pagamentos, List<DevolucaoFeita> devolucoes) {
+    /** @param avisoDeCredito só ao vender; nulo se não houver, ou se só se consulta */
+    record Venda(VendaRecord dados, UUID operador, Vendas.Faturada fatura, List<Pagamento> pagamentos, List<DevolucaoFeita> devolucoes,
+            Vendas.AvisoDeCredito avisoDeCredito) {
         boolean anulada() {
             return devolucoes.stream().anyMatch(d -> d.dados().getAnulacao());
         }
@@ -78,7 +79,6 @@ class VendasDoPos {
     private static final Condition ANULADA = exists(selectOne().from(VENDA_DEVOLUCAO).where(VENDA_DEVOLUCAO.VENDA.eq(VENDA.ID), VENDA_DEVOLUCAO.ANULACAO.isTrue()));
 
     private final DSLContext bd;
-    private final Clock clock;
     private final SessoesPos sessoes;
     private final Caixas caixas;
     private final Stock stock;
@@ -86,9 +86,8 @@ class VendasDoPos {
     private final Vendas faturacao;
     private final Auditoria auditoria;
 
-    VendasDoPos(DSLContext bd, Clock clock, SessoesPos sessoes, Caixas caixas, Stock stock, Series series, Vendas faturacao, Auditoria auditoria) {
+    VendasDoPos(DSLContext bd, SessoesPos sessoes, Caixas caixas, Stock stock, Series series, Vendas faturacao, Auditoria auditoria) {
         this.bd = bd;
-        this.clock = clock;
         this.sessoes = sessoes;
         this.caixas = caixas;
         this.stock = stock;
@@ -109,15 +108,14 @@ class VendasDoPos {
         var terminal = caixas.situacao(caixa).terminal();
         caixas.exigirNoPosto(terminal, autor.posto());
 
-        var agora = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-        var preparada = faturacao.preparar(p.id(), p.cliente(), p.linhas(), p.pagamentos().stream().map(x -> new Vendas.Pagamento(x.meio(), x.valor())).toList(), autor.id());
+        var preparada = faturacao.preparar(p.id(), p.cliente(), p.linhas(), p.pagamentos().stream().map(x -> new Vendas.Pagamento(x.meio(), x.valor())).toList(), autor);
         // Só depois de preparar, que tranca o documento e as taxas. As duas sessões, mesmo sem dinheiro: a venda ou está na contagem do fecho ou não se faz.
         sessoes.trancarPropria(p.sessaoPos(), autor.id());
-        caixas.exigirAberta(caixa);
+        caixas.exigirAberta(caixa, autor.posto());
         var armazem = sessoes.exigirArmazem(terminal);
         stock.baixarDaVenda(p.id(), armazem, p.linhas().stream().map(l -> new Stock.Linha(l.produto(), l.quantidade())).toList(), autor.id());
-        var numero = series.numerar(Series.Tipo.VENDA, agora).texto();
-        faturacao.emitir(preparada, numero, caixa);
+        var numero = series.numerar(Series.Tipo.VENDA, preparada.data()).texto();
+        var emitida = faturacao.emitir(preparada, numero, caixa);
 
         var v = bd.newRecord(VENDA);
         v.setId(p.id());
@@ -126,7 +124,7 @@ class VendasDoPos {
         v.setArmazem(armazem);
         v.setCliente(p.cliente());
         v.setFatura(p.id());
-        v.setVendidaEm(agora);
+        v.setVendidaEm(preparada.data());
         v.setTotal(preparada.total());
         v.insert();
         bd.batchInsert(IntStream.range(0, p.linhas().size()).mapToObj(i -> {
@@ -148,7 +146,7 @@ class VendasDoPos {
             x.setReferencia(p.pagamentos().get(i).referencia());
             return x;
         }).toList()).execute();
-        return consultar(p.id());
+        return completa(v, emitida.avisoDeCredito());
     }
 
     /** Anula o que resta da venda, ou devolve parte. A tranca da venda serve para as duas: ninguém mexe nela sem passar por aqui. */
@@ -161,24 +159,25 @@ class VendasDoPos {
             return completa(v);
         }
         var anulacao = p.linhas().isEmpty();
-        var aprovador = autor.exigir(anulacao ? "vendas:cancelar" : "vendas:devolucoes:processar").orElse(null);
+        var daOperacao = autor.exigir(anulacao ? "vendas:cancelar" : "vendas:devolucoes:processar");
+        var dosMeios = exigirMeios(p.devolvido(), autor);
+        var aprovador = daOperacao.or(() -> dosMeios).orElse(null);
         if (bd.fetchExists(VENDA, VENDA.ID.eq(venda), ANULADA)) throw new Recusa(CodigoErro.VENDA_JA_ANULADA);
 
-        var agora = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-        var credito = faturacao.prepararCredito(p.id(), v.getFatura(), p.linhas(), p.motivo(), autor.id());
+        var credito = faturacao.prepararCredito(p.id(), v.getFatura(), p.linhas(), p.motivo(), autor);
         if (somar(p.devolvido()).compareTo(credito.aDevolver()) != 0)
             throw new Recusa(CodigoErro.PAGAMENTOS_NAO_BATEM_TOTAL, Map.of("aDevolver", credito.aDevolver().toPlainString()));
         var dinheiro = somar(p.devolvido().stream().filter(d -> d.meio() == Meio.DINHEIRO).toList());
         UUID caixa = null;
         if (dinheiro.signum() > 0) {
             caixa = sessoes.trancarADoPosto(autor);
-            caixas.exigirAbertaComSaldo(caixa, dinheiro);
+            caixas.exigirAbertaComSaldo(caixa, autor.posto(), dinheiro);
         }
         // Os saldos trancam-se antes da série, mas o movimento só se grava com a nota numerada, porque a cita.
         stock.trancarDaVenda(venda, credito.linhas().stream().map(Vendas.Linha::produto).collect(Collectors.toSet()));
         var nota = faturacao.creditar(credito, v.getNumero(), p.devolvido(), caixa);
         stock.reporDaVenda(venda, p.id(), credito.linhas().stream().map(l -> new Stock.Linha(l.produto(), l.quantidade())).toList(),
-            (nota.total().compareTo(v.getTotal()) == 0 ? "Anulação" : "Devolução") + " da venda " + v.getNumero() + " (NC " + nota.numero() + ")", autor.id());
+            (anulacao ? "Anulação" : "Devolução") + " da venda " + v.getNumero() + " (NC " + nota.numero() + ")", autor.id());
 
         var d = bd.newRecord(VENDA_DEVOLUCAO);
         d.setId(p.id());
@@ -189,7 +188,7 @@ class VendasDoPos {
         d.setMotivo(p.motivo());
         d.setAutor(autor.id());
         d.setAprovadaPor(aprovador);
-        d.setFeitaEm(agora);
+        d.setFeitaEm(credito.data());
         d.insert();
         if (anulacao) {
             var depois = new HashMap<String, String>(Map.of("anulada", "true", "motivo", p.motivo()));
@@ -224,13 +223,29 @@ class VendasDoPos {
         return bd.fetchOptional(VENDA, VENDA.ID.eq(id)).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
+    /**
+     * Cada meio tem a sua permissão, como na Faturação, e basta tê-la quem devolve ou quem aprovou.
+     *
+     * @return quem aprovou, se foi preciso
+     */
+    private static Optional<UUID> exigirMeios(List<Vendas.Pagamento> devolvido, UtilizadorAutenticado autor) {
+        var faltam = devolvido.stream().map(d -> d.meio().permissao()).filter(p -> !autor.permissoes().contains(p)).collect(Collectors.toSet());
+        if (faltam.isEmpty()) return Optional.empty();
+        return Optional.of(autor.aprovador().filter(a -> a.permissoes().containsAll(faltam)).map(UtilizadorAutenticado.Aprovador::id)
+            .orElseThrow(() -> new Recusa(CodigoErro.MEIO_PAGAMENTO_SEM_PERMISSAO)));
+    }
+
     private Venda completa(VendaRecord v) {
+        return completa(v, null);
+    }
+
+    private Venda completa(VendaRecord v, Vendas.AvisoDeCredito aviso) {
         var pagamentos = bd.selectFrom(VENDA_PAGAMENTO).where(VENDA_PAGAMENTO.VENDA.eq(v.getId())).orderBy(VENDA_PAGAMENTO.ORDEM)
             .fetch(x -> new Pagamento(Meio.valueOf(x.getMeio()), x.getValor(), x.getTroco(), x.getReferencia()));
         var devolucoes = bd.selectFrom(VENDA_DEVOLUCAO).where(VENDA_DEVOLUCAO.VENDA.eq(v.getId())).orderBy(VENDA_DEVOLUCAO.FEITA_EM, VENDA_DEVOLUCAO.ANULACAO, VENDA_DEVOLUCAO.ID).fetch();
         var notas = faturacao.creditadas(devolucoes.intoSet(VENDA_DEVOLUCAO.NOTA_CREDITO));
         return new Venda(v, sessoes.obter(v.getSessaoPos()).getOperador(), faturacao.faturadas(Set.of(v.getFatura())).get(v.getFatura()), pagamentos,
-            devolucoes.map(d -> new DevolucaoFeita(d, notas.get(d.getNotaCredito()))));
+            devolucoes.map(d -> new DevolucaoFeita(d, notas.get(d.getNotaCredito()))), aviso);
     }
 
     /** O pedido que deu esta venda, sem os trocos. */

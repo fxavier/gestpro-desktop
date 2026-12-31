@@ -97,7 +97,7 @@ class SessoesPos implements AoTerminarCaixa, UsoDoModulo {
             .set(SESSAO_POS.ABERTA_EM, clock.instant()).onConflict(SESSAO_POS.SESSAO_CAIXA, SESSAO_POS.OPERADOR).where(ABERTA).doNothing().execute();
         var sessao = bd.selectFrom(SESSAO_POS).where(ABERTA, SESSAO_POS.SESSAO_CAIXA.eq(caixa), SESSAO_POS.OPERADOR.eq(autor.id())).forShare().fetchOptional();
         // Só depois da sessão POS. Se o caixa fechou entretanto, isto desfaz a que se abriu.
-        caixas.exigirAberta(caixa);
+        caixas.exigirAberta(caixa, autor.posto());
         return new Sessao(sessao.orElseThrow(() -> new Recusa(CodigoErro.SESSAO_POS_FECHADA)), terminal);
     }
 

@@ -62,14 +62,14 @@ class Liquidacoes {
         if (aDevolver.signum() > 0) {
             if (por == null) throw new Recusa(CodigoErro.DEVOLUCAO_SEM_MEIO, Map.of("aDevolver", aDevolver.toPlainString()));
             saidas.add(new Saida(por, meios.resolver(por, autor).conta(), aDevolver));
-            if (por.meio() == Meio.DINHEIRO) meios.exigirAbertaComSaldo(por.sessaoCaixa(), aDevolver);
+            if (por.meio() == Meio.DINHEIRO) meios.exigirAbertaComSaldo(por.sessaoCaixa(), autor.posto(), aDevolver);
         }
         gravar(n, saidas, "Devolução da nota de crédito " + n.getNumero(), "Devolução da nota de crédito " + n.getNumero(), agora, autor.id());
     }
 
     /** Com a fatura trancada. O que uma nota deste valor deixa por devolver depois de abatida a dívida. */
     BigDecimal aDevolver(UUID fatura, BigDecimal total) {
-        return total.subtract(saldos.daFatura(fatura).emAberto().max(BigDecimal.ZERO)).max(BigDecimal.ZERO);
+        return total.subtract(saldos.daFatura(fatura).emAberto().max(BigDecimal.ZERO)).max(BigDecimal.ZERO).setScale(2);
     }
 
     /** Quem chama já trancou a nota e as sessões de caixa. Tudo o que se devolve vai num só lançamento, como no gespro. */

@@ -56,7 +56,33 @@ class DevolverTest extends CenarioDoPos {
         assertThat(lista(resto, "devolucoes", "anulacao", "total")).containsExactly(List.of("false", "116.00"), List.of("true", "348.00"));
         assertThat(saldo(p)).isEqualTo("10.0000");
         assertThat(esperado(b.caixa())).isEqualTo("0.00");
-        assertThat(movimentosDeCaixa(b.caixa())).hasSize(3).anyMatch(m -> m.startsWith("DEVOLUCAO 116.00 Devolução da venda ")).anyMatch(m -> m.startsWith("DEVOLUCAO 348.00 Devolução da venda "));
+        assertThat(movimentosDeCaixa(b.caixa())).hasSize(3).anyMatch(m -> m.startsWith("DEVOLUCAO 116.00 Devolução da venda ")).anyMatch(m -> m.startsWith("DEVOLUCAO 348.00 Anulação da venda "));
+        assertThat(motivosDeStock(v)).containsExactlyInAnyOrder("Devolução", "Anulação", "Anulação");
+        assertThat(historicos(v)).satisfiesExactlyInAnyOrder(h -> assertThat(h).doesNotContain("anulação"), h -> assertThat(h).endsWith(" (anulação de " + resto.texto("faturaNumero") + ")"));
+    }
+
+    /** Devolver tudo, linha a linha, continua a ser uma devolução: a venda não fica anulada nem se diz que ficou. */
+    @Test
+    void devolverTudoPorLinhasNaoEAnular() {
+        var b = balcao("GESTOR", "0");
+        var p = comStock("10");
+        var v = vendida(b, venda(b, List.of(linha(p, "2")), por("DINHEIRO", "232"))).texto("id");
+        var r = feito(201, devolver(b.quem(), v, parte(0, "2", por("DINHEIRO", "232"))));
+        assertThat(r.texto("anulada")).isEqualTo("false");
+        assertThat(movimentosDeCaixa(b.caixa())).anyMatch(m -> m.startsWith("DEVOLUCAO 232.00 Devolução da venda "));
+        assertThat(motivosDeStock(v)).containsExactly("Devolução");
+        assertThat(historicos(v)).singleElement().asString().doesNotContain("anulação");
+    }
+
+    /** A primeira palavra do motivo de cada entrada desta venda. */
+    private List<String> motivosDeStock(String venda) {
+        return bd.fetch("SELECT split_part(motivo, ' ', 1) FROM movimento_stock WHERE documento_tipo = 'DevolucaoVenda' AND motivo LIKE '% ' || (SELECT numero FROM venda WHERE id = '" + venda + "') || ' %'")
+            .getValues(0, String.class);
+    }
+
+    /** Dos lançamentos que devolveram dinheiro desta venda. */
+    private List<String> historicos(String venda) {
+        return bd.fetch("SELECT historico FROM lancamento WHERE historico LIKE 'Devolução da nota%' AND documento_id IN (SELECT id FROM nota_credito WHERE fatura = '" + venda + "')").getValues(0, String.class);
     }
 
     @Test
@@ -64,6 +90,8 @@ class DevolverTest extends CenarioDoPos {
         var b = balcao("GESTOR", "0");
         var p = comStock("10");
         var v = vendida(b, com(venda(b, List.of(linha(p, "2")), por("DINHEIRO", "32"), por("CREDITO", "200")), "cliente", cliente())).texto("id");
+        var nada = recusa(PAGAMENTOS_NAO_BATEM_TOTAL, () -> devolver(b.quem(), v, parte(0, "1", por("DINHEIRO", "1"))));
+        assertThat(nada.corpo().get("detalhes").get("aDevolver").asString()).isEqualTo("0.00");
         feito(201, devolver(b.quem(), v, parte(0, "1")));
         assertThat(feito(200, pedir("GET", "/faturas/" + v, admin, null)).texto("emAberto")).isEqualTo("84.00");
         recusa(PAGAMENTOS_NAO_BATEM_TOTAL, () -> devolver(b.quem(), v, devolucao(por("DINHEIRO", "116"))));

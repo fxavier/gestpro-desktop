@@ -40,8 +40,9 @@ public interface Produtos {
 
     /**
      * @param taxaIva a que a categoria dele tem no dia pedido, ou hoje. Nula se não tiver nenhuma: não se vende
+     * @param codigoBarras nulo se não tiver
      * @param contaVendas a da categoria que tem agora, ou 711
      */
-    record Produto(UUID id, String sku, String nome, String unidadeMedida, BigDecimal precoVenda, BigDecimal taxaIva, boolean controlaStock,
+    record Produto(UUID id, String sku, String codigoBarras, String nome, String unidadeMedida, BigDecimal precoVenda, BigDecimal taxaIva, boolean controlaStock,
         boolean activo, String contaVendas) {}
 }

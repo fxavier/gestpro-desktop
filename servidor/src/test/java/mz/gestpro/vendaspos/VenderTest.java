@@ -21,7 +21,7 @@ class VenderTest extends CenarioDoPos {
     void umaVendaBaixaOStockEmiteAFacturaReciboLancaEEntraNoCaixa() {
         var b = balcao();
         var arroz = comStock("10");
-        var livro = comStock("5", "nome", "Livro", "precoVenda", "250", "taxaIva", "0");
+        var livro = comStock("5", "nome", "Livro", "precoVenda", "250", "categoriaIva", "ISENTA");
         var pedido = venda(b, List.of(linha(arroz, "1.5"), linha(livro, "1")), com(por("CARTAO", "200"), "referencia", " 1234 "), com(por("DINHEIRO", "224.00"), "recebido", "250"));
         var v = vendida(b, pedido);
         assertThat(campos(v.corpo(), "id", "fatura", "faturaTipo", "sessaoPos", "operador", "cliente", "clienteNome", "subtotal", "ivaTotal", "total", "anulada", "vendidaEm"))
@@ -69,7 +69,7 @@ class VenderTest extends CenarioDoPos {
         vendida(b, venda(b, List.of(com(linha(p, "1"), "descontoPercentagem", "0.00")), por("DINHEIRO", "116")));
 
         var sku = feito(200, pedir("GET", "/produtos/" + p, admin, null)).texto("sku");
-        feito(200, pedir("PUT", "/produtos/" + p, admin, Map.of("sku", sku, "nome", "Arroz", "unidadeMedida", "un", "precoVenda", "200", "taxaIva", "0.05")));
+        feito(200, pedir("PUT", "/produtos/" + p, admin, Map.of("sku", sku, "nome", "Arroz", "unidadeMedida", "un", "precoVenda", "200", "categoriaIva", "REDUZIDA")));
         var r = recusa(PAGAMENTOS_NAO_BATEM_TOTAL, () -> vender(b, venda(b, p)));
         assertThat(r.corpo().get("detalhes").get("total").asString()).isEqualTo("210.00");
         assertThat(vendida(b, venda(b, List.of(linha(p, "1")), por("DINHEIRO", "210"))).texto("total")).isEqualTo("210.00");
@@ -209,8 +209,8 @@ class VenderTest extends CenarioDoPos {
         var inactivo = produto("nome", marca + " velho");
         feito(204, pedir("DELETE", "/produtos/" + inactivo + "/activacao", admin, null));
         var r = procurar(b, "&pesquisa=" + marca);
-        assertThat(lista(r, "itens", "id", "nome", "unidadeMedida", "precoVenda", "taxaIva", "disponivel")).containsExactly(
-            java.util.Arrays.asList(servico, marca + " entrega", "un", "100.00", "0.16", null), List.of(p, marca + " maduro", "un", "12.50", "0.16", "7.5000"));
+        assertThat(lista(r, "itens", "id", "nome", "unidadeMedida", "precoVenda", "taxaIva", "codigoBarras", "disponivel")).containsExactly(
+            java.util.Arrays.asList(servico, marca + " entrega", "un", "100.00", "0.16", null, null), List.of(p, marca + " maduro", "un", "12.50", "0.16", codigo, "7.5000"));
         assertThat(lista(procurar(b, "&pesquisa=" + codigo), "itens", "id")).containsExactly(List.of(p));
         assertThat(lista(procurar(b, "&pesquisa=" + codigo.substring(0, 11)), "itens", "id")).isEmpty();
 
@@ -279,17 +279,19 @@ class VenderTest extends CenarioDoPos {
      */
     @Test
     void aVendaPreparaODocumentoAntesDeTrancarAsSessoes() {
-        var b = balcao();
-        var pedido = venda(b, comStock("9"));
-        var venda = new CompletableFuture<R>();
-        transaccao.executeWithoutResult(t -> {
-            bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended('fatura:" + pedido.get("id") + "', 0))");
-            CompletableFuture.supplyAsync(() -> vender(b, pedido)).thenAccept(venda::complete);
-            esperarPorTranca(venda);
-            feito(200, CompletableFuture.supplyAsync(() -> fecharCaixa(b, "1000")).orTimeout(10, TimeUnit.SECONDS).join());
-            assertThat(venda).isNotDone();
-        });
-        assertThat(venda.orTimeout(20, TimeUnit.SECONDS).join().codigo()).isEqualTo(SESSAO_POS_FECHADA);
+        for (var tranca : List.of("hashtextextended('fatura:%s', 0)", "hashtext('nucleo:taxas')")) {
+            var b = balcao();
+            var pedido = venda(b, comStock("9"));
+            var venda = new CompletableFuture<R>();
+            transaccao.executeWithoutResult(t -> {
+                bd.fetch("SELECT pg_advisory_xact_lock(" + tranca.formatted(pedido.get("id")) + ")");
+                CompletableFuture.supplyAsync(() -> vender(b, pedido)).thenAccept(venda::complete);
+                assertThat(esperarPorTranca(venda)).as(tranca).isTrue();
+                feito(200, CompletableFuture.supplyAsync(() -> fecharCaixa(b, "1000")).orTimeout(10, TimeUnit.SECONDS).join());
+                assertThat(venda).as(tranca).isNotDone();
+            });
+            assertThat(venda.orTimeout(20, TimeUnit.SECONDS).join().codigo()).as(tranca).isEqualTo(SESSAO_POS_FECHADA);
+        }
     }
 
     /** Ao contrário: quem chega com o fecho a meio espera e é recusado, mesmo que pague tudo com cartão. */

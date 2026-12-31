@@ -84,7 +84,7 @@ class PosConcorrenciaTest extends CenarioDoPos {
 
     private void receber(Balcao b) {
         var f = proxima(aCredito);
-        if (f != null) contar("recebimento", pedir("POST", "/faturas/" + f + "/recebimentos", admin,
+        if (f != null) contar("recebimento", pedir("POST", "/faturas/" + f + "/recebimentos", b.quem(),
             Map.of("id", UUID.randomUUID(), "valor", "48", "meio", "DINHEIRO", "sessaoCaixa", b.caixa(), "recebidoEm", INICIO)));
     }
 

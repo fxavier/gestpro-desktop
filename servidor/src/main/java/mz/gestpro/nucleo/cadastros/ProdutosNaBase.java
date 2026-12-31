@@ -166,7 +166,7 @@ class ProdutosNaBase implements Produtos {
     }
 
     private List<Produto> publicados(Condition filtro, int limite, LocalDate dia, OrderField<?>... ordem) {
-        return bd.select(PRODUTO.ID, PRODUTO.SKU, PRODUTO.NOME, PRODUTO.UNIDADE_MEDIDA, PRODUTO.PRECO_VENDA, TaxasDeIvaNaBase.doProduto(dia), PRODUTO.CONTROLA_STOCK,
+        return bd.select(PRODUTO.ID, PRODUTO.SKU, PRODUTO.CODIGO_BARRAS, PRODUTO.NOME, PRODUTO.UNIDADE_MEDIDA, PRODUTO.PRECO_VENDA, TaxasDeIvaNaBase.doProduto(dia), PRODUTO.CONTROLA_STOCK,
                 PRODUTO.ACTIVO, DSL.coalesce(CATEGORIA_PRODUTO.CONTA_VENDAS, CONTA_POR_OMISSAO))
             .from(PRODUTO).leftJoin(CATEGORIA_PRODUTO).on(CATEGORIA_PRODUTO.ID.eq(PRODUTO.CATEGORIA)).where(filtro).orderBy(ordem).limit(limite)
             .fetch(Records.mapping(Produto::new));

@@ -129,11 +129,11 @@ class ProdutosTest extends CenarioDaApi {
 
     @Test
     void osOutrosModulosRecebemOsDadosDeQuePrecisam() {
-        var dados = com(produto(), "precoVenda", "12.5", "stockMinimo", "3");
+        var dados = com(produto(), "precoVenda", "12.5", "stockMinimo", "3", "codigoBarras", "563" + unico());
         var id = UUID.fromString(criar(dados).texto("id"));
         assertThat(produtos.obter(Set.of(id))).containsOnlyKeys(id);
         var p = produtos.obter(Set.of(id)).get(id);
-        assertThat(p).isEqualTo(new Produtos.Produto(id, (String) dados.get("sku"), "Arroz 5 kg", "un", new BigDecimal("12.50"), new BigDecimal("0.160000"), true, true, "711"));
+        assertThat(p).isEqualTo(new Produtos.Produto(id, (String) dados.get("sku"), (String) dados.get("codigoBarras"), "Arroz 5 kg", "un", new BigDecimal("12.50"), new BigDecimal("0.160000"), true, true, "711"));
         assertThat(produtos.obter(Set.of())).isEmpty();
         assertThatThrownBy(() -> produtos.obter(Set.of(id, UUID.randomUUID()))).hasMessage("NAO_ENCONTRADO");
     }
