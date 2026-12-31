@@ -12,10 +12,9 @@ import {
 import { useEffect, useState } from 'react';
 import { Armazens } from './Armazens';
 import { Auditoria } from './Auditoria';
-import { Avisos } from './Avisos';
+import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
-import { AvisosDeTalao, ProvedorDaGaveta } from './Impressao';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
@@ -133,6 +132,7 @@ function Moldura() {
     <div className="moldura">
       <header>
         <strong>GestPro</strong>
+        <ZonaDeAvisos />
         <span className="quem">{utilizador.nome}</span>
         <button type="button" className="secundario" onClick={sair}>
           {porPin ? 'Trocar de operador' : 'Sair'}
@@ -193,12 +193,7 @@ function Moldura() {
         )}
       </div>
       <main tabIndex={-1}>
-        <Avisos />
-        <AvisosDeTalao />
-        {/* Fica por cima dos ecrãs: mudar de ecrã não esconde a falha. */}
-        <ProvedorDaGaveta>
-          <Outlet />
-        </ProvedorDaGaveta>
+        <Outlet />
       </main>
     </div>
   );

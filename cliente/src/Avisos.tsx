@@ -1,6 +1,8 @@
+import { useContext, useSyncExternalStore } from 'react';
 import { useLicenca } from './consultas';
 import { mensagemDe, RELOGIO_CERTO, type Esquemas } from './servidor';
 import { useSessao } from './contexto';
+import { AvisosDaImpressora, ContextoTaloes } from './Impressao';
 
 export const data = (instante?: string) => (instante ? new Date(instante).toLocaleDateString('pt-PT') : '—');
 
@@ -9,56 +11,76 @@ export const PORQUE_LEITURA: Record<NonNullable<Esquemas['Licenca']['motivo']>, 
   FICHEIRO_RECUSADO: 'O ficheiro da Licença foi recusado.',
 };
 
-/** Avisos sobre a Licença, visíveis em todos os ecrãs. */
-export function Avisos() {
+/** Os avisos sobre a Licença, o que bloqueia mais primeiro. */
+function useAvisosDaLicenca() {
   const { data: licenca, error, refetch } = useLicenca();
   const { utilizador } = useSessao();
   const administrador = utilizador.papeis.includes('ADMIN');
   const dias = licenca?.diasRestantes;
 
+  return [
+    error && (
+      // Sem levar o foco: este aviso aparece em qualquer ecrã.
+      <div key="erro" role="alert" className="erro">
+        <p>Não foi possível ler a situação da Licença. {mensagemDe(error)}</p>
+        <button type="button" className="secundario" onClick={() => void refetch()}>
+          Tentar novamente
+        </button>
+      </div>
+    ),
+    licenca?.situacao === 'LEITURA' && (
+      <p key="leitura" className="aviso urgente">
+        <strong>Instalação em Leitura.</strong>{' '}
+        {licenca.motivo ? PORQUE_LEITURA[licenca.motivo] : 'A Licença terminou e a Tolerância passou.'} Pode consultar,
+        exportar e fechar o que ficou a meio; não se inicia nem se emite nada.
+      </p>
+    ),
+    licenca?.relogioRecuado && (
+      <p key="relogio" className="aviso urgente">
+        O relógio do servidor está atrasado: não se emitem documentos até o acertar.{' '}
+        {licenca.situacao !== 'LEITURA' && 'O resto continua a funcionar. '}
+        {RELOGIO_CERTO}
+      </p>
+    ),
+    administrador && licenca?.situacao === 'TOLERANCIA' && dias !== undefined && (
+      <p key="tolerancia" className="aviso urgente">
+        A Licença terminou a {data(licenca.validaAte)}. Tolerância: {dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`}{' '}
+        para a Instalação passar a Leitura.
+      </p>
+    ),
+    administrador && licenca?.situacao === 'VALIDA' && dias !== undefined && dias <= 30 && (
+      <p key="prazo" className={dias <= 7 ? 'aviso urgente' : dias <= 15 ? 'aviso forte' : 'aviso'}>
+        A Licença termina dentro de {dias === 1 ? '1 dia' : `${dias} dias`} ({data(licenca.validaAte)}). Peça a
+        renovação.
+      </p>
+    ),
+    administrador && licenca?.excedida && (
+      <p key="excedida" className="aviso forte">
+        Excedido: há mais utilizadores activos do que a Licença permite. Continua a usar o que tem, mas não pode
+        acrescentar mais.
+      </p>
+    ),
+  ].filter(Boolean);
+}
+
+/**
+ * Os avisos que chegam quando querem. De altura fixa e fora do conteúdo, não deslocam nem tapam botões; o que acabou
+ * de acontecer vem primeiro, e a faixa da Licença, que fica, não o empurra para fora da vista.
+ */
+export function ZonaDeAvisos() {
+  const taloes = useContext(ContextoTaloes);
+  const daImpressora = useSyncExternalStore(taloes.ouvir, taloes.avisos).length;
+  const daLicenca = useAvisosDaLicenca();
+  const total = daImpressora + daLicenca.length;
   return (
-    <section aria-label="Avisos" className="avisos">
-      {error && (
-        // Sem levar o foco: este aviso aparece em qualquer ecrã.
-        <div role="alert" className="erro">
-          <p>Não foi possível ler a situação da Licença. {mensagemDe(error)}</p>
-          <button type="button" className="secundario" onClick={() => void refetch()}>
-            Tentar novamente
-          </button>
-        </div>
-      )}
-      {licenca?.relogioRecuado && (
-        <p className="aviso urgente">
-          O relógio do servidor está atrasado: não se emitem documentos até o acertar.{' '}
-          {licenca.situacao !== 'LEITURA' && 'O resto continua a funcionar. '}
-          {RELOGIO_CERTO}
-        </p>
-      )}
-      {licenca?.situacao === 'LEITURA' && (
-        <p className="aviso urgente">
-          <strong>Instalação em Leitura.</strong>{' '}
-          {licenca.motivo ? PORQUE_LEITURA[licenca.motivo] : 'A Licença terminou e a Tolerância passou.'} Pode
-          consultar, exportar e fechar o que ficou a meio; não se inicia nem se emite nada.
-        </p>
-      )}
-      {administrador && licenca?.situacao === 'TOLERANCIA' && dias !== undefined && (
-        <p className="aviso urgente">
-          A Licença terminou a {data(licenca.validaAte)}. Tolerância: {dias === 1 ? 'falta 1 dia' : `faltam ${dias} dias`}{' '}
-          para a Instalação passar a Leitura.
-        </p>
-      )}
-      {administrador && licenca?.situacao === 'VALIDA' && dias !== undefined && dias <= 30 && (
-        <p className={dias <= 7 ? 'aviso urgente' : dias <= 15 ? 'aviso forte' : 'aviso'}>
-          A Licença termina dentro de {dias === 1 ? '1 dia' : `${dias} dias`} ({data(licenca.validaAte)}). Peça a
-          renovação.
-        </p>
-      )}
-      {administrador && licenca?.excedida && (
-        <p className="aviso forte">
-          Excedido: há mais utilizadores activos do que a Licença permite. Continua a usar o que tem, mas não pode
-          acrescentar mais.
-        </p>
-      )}
-    </section>
+    <div className="zona-de-avisos">
+      {total > 1 && <p className="contagem">{total} avisos</p>}
+      <div>
+        <AvisosDaImpressora />
+        <section aria-label="Avisos" className="avisos">
+          {daLicenca}
+        </section>
+      </div>
+    </div>
   );
 }

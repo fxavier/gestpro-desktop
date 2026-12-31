@@ -8,6 +8,7 @@ import {
   type ButtonHTMLAttributes,
   type FormEvent,
   type InputHTMLAttributes,
+  type MouseEvent,
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
@@ -244,11 +245,6 @@ export function Formulario(props: {
     <form noValidate onSubmit={submeter}>
       <Erro erro={erro} />
       <ContextoCampos value={camposDe(erro)}>{props.children}</ContextoCampos>
-      {props.indisponivel && (
-        <p id={razao} className="aviso">
-          {props.indisponivel}
-        </p>
-      )}
       <button
         type="submit"
         disabled={aDecorrer || !!props.indisponivel}
@@ -256,6 +252,11 @@ export function Formulario(props: {
       >
         {props.botao}
       </button>
+      {props.indisponivel && (
+        <p id={razao} className="aviso">
+          {props.indisponivel}
+        </p>
+      )}
       {props.desistir && (
         <div className="accoes">
           <button type="button" className="secundario" disabled={aDecorrer} onClick={props.desistir.aoDesistir}>
@@ -317,6 +318,13 @@ export function Escolha({ rotulo, ajuda, erro, ...select }: SelectHTMLAttributes
       {(atributos) => <select {...atributos} {...select} />}
     </Moldado>
   );
+}
+
+/** O segundo clique de um duplo clique não activa o que entretanto apareceu no mesmo sítio. */
+export function semSegundoClique(evento: MouseEvent) {
+  if (evento.detail < 2) return;
+  evento.preventDefault();
+  evento.stopPropagation();
 }
 
 /** Uma acção que grava. Quando não pode ser, fica à vista, indisponível e com a razão. */

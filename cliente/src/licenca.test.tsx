@@ -191,3 +191,11 @@ it('com o relógio recuado e em Leitura, não promete que o resto funciona', asy
   expect(regiao).toHaveTextContent('.desbloqueio');
   expect(regiao).not.toHaveTextContent('O resto continua a funcionar');
 });
+
+it('com o relógio atrasado e em Leitura, diz-se primeiro o que bloqueia tudo', async () => {
+  const regiao = await avisos({ relogioRecuado: true, situacao: 'LEITURA', diasRestantes: undefined });
+  const leitura = await within(regiao).findByText('Instalação em Leitura.');
+  const relogio = within(regiao).getByText(/O relógio do servidor está atrasado/);
+  expect(leitura.compareDocumentPosition(relogio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByText('2 avisos')).toBeVisible();
+});

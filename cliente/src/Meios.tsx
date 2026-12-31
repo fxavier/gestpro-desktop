@@ -97,7 +97,8 @@ export function CamposDoMeio({ semMeio }: { semMeio?: string }) {
           </option>
         ))}
       </Escolha>
-      {meio === 'DINHEIRO' ? <EscolhaDeSessao /> : meio && <EscolhaDeContaBancaria meio={meio} />}
+      {/* A lista chega depois: o lugar dela já está guardado, para o botão não descer. */}
+      {meio && <div className="lugar-do-campo">{meio === 'DINHEIRO' ? <EscolhaDeSessao /> : <EscolhaDeContaBancaria meio={meio} />}</div>}
     </>
   );
 }

@@ -288,7 +288,6 @@ export function NotaDeDebito() {
     <>
       <Titulo key={n.id}>Nota de débito {n.numero}</Titulo>
       {feito && <p role="status">{feito}</p>}
-      {razao && <p className="aviso">{razao}</p>}
       <Talao key={n.id} caminho={`/notas-debito/${n.id}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
       <BotaoPdf caminho={`/notas-debito/${n.id}`} />
       <Dados
@@ -334,6 +333,7 @@ export function NotaDeDebito() {
           )}
         </div>
       )}
+      {razao && <p className="aviso">{razao}</p>}
       {porTratar && acto === 'receber' && (
         <NovoRecebimento
           caminho={`/notas-debito/${n.id}/recebimentos`}
