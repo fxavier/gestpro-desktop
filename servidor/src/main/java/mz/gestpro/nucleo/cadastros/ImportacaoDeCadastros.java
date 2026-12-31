@@ -2,20 +2,27 @@ package mz.gestpro.nucleo.cadastros;
 
 import static mz.gestprobd.Tables.CLIENTE;
 import static mz.gestprobd.Tables.FORNECEDOR;
+import static mz.gestprobd.Tables.PRODUTO;
 
 import java.math.BigDecimal;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.nucleo.Importacoes;
 import mz.gestpro.nucleo.Importacoes.Coluna;
 import mz.gestpro.nucleo.Importacoes.Linha;
 import mz.gestpro.nucleo.Importacoes.Pedido;
 import mz.gestpro.nucleo.Importacoes.Resultado;
+import mz.gestpro.nucleo.cadastros.OperacoesDeCategorias.DadosDaCategoria;
 import mz.gestpro.nucleo.cadastros.OperacoesDeClientes.DadosDoCliente;
 import mz.gestpro.nucleo.cadastros.OperacoesDeFornecedores.DadosDoFornecedor;
+import mz.gestpro.nucleo.cadastros.OperacoesDeProdutos.DadosDoProduto;
 import org.jooq.DSLContext;
 import org.jooq.TableField;
 import org.jooq.impl.DSL;
@@ -35,16 +42,53 @@ class ImportacaoDeCadastros {
     private static final List<Coluna> DE_FORNECEDORES = List.of(new Coluna("codigo", true), new Coluna("nome", true), new Coluna("tipo", true), new Coluna("nuit", true),
         new Coluna("email", false), new Coluna("telefone", false), new Coluna("endereco", false), new Coluna("cidade", false), new Coluna(DIAS, false));
 
+    private static final String BARRAS = "codigo de barras";
+    private static final String MINIMO = "stock minimo";
+    private static final String CONTROLA = "controla stock";
+    private static final Map<String, String> COLUNA_DO_PRODUTO = Map.of("sku", "codigo", "unidadeMedida", "unidade", "precoVenda", "preco", "categoriaIva", "iva",
+        "codigoBarras", BARRAS, "stockMinimo", MINIMO);
+    private static final List<Coluna> DE_PRODUTOS = List.of(new Coluna("codigo", true), new Coluna("nome", true), new Coluna("unidade", true), new Coluna("preco", true),
+        new Coluna("iva", true), new Coluna("categoria", false), new Coluna(BARRAS, false), new Coluna(MINIMO, false), new Coluna(CONTROLA, false));
+    private static final Pattern TAXA = Pattern.compile("([0-9]{1,3}(?:[.,][0-9]{1,6})?) ?%?");
+
     private final DSLContext bd;
     private final Importacoes importacoes;
     private final ClientesNaBase clientes;
     private final FornecedoresNaBase fornecedores;
+    private final ProdutosNaBase produtos;
+    private final CategoriasNaBase categorias;
+    private final TaxasDeIvaNaBase taxas;
 
-    ImportacaoDeCadastros(DSLContext bd, Importacoes importacoes, ClientesNaBase clientes, FornecedoresNaBase fornecedores) {
+    ImportacaoDeCadastros(DSLContext bd, Importacoes importacoes, ClientesNaBase clientes, FornecedoresNaBase fornecedores, ProdutosNaBase produtos,
+        CategoriasNaBase categorias, TaxasDeIvaNaBase taxas) {
         this.bd = bd;
         this.importacoes = importacoes;
         this.clientes = clientes;
         this.fornecedores = fornecedores;
+        this.produtos = produtos;
+        this.categorias = categorias;
+        this.taxas = taxas;
+    }
+
+    Resultado produtos(Pedido pedido, UUID autor) {
+        return importacoes.importar(Importacoes.Tipo.PRODUTOS, pedido, autor, DE_PRODUTOS, linhas -> {
+            var deHoje = taxas.porCategoria();
+            var dados = linhas.stream().map(l -> produto(l, deHoje)).toList();
+            Importacoes.semRepetir(linhas, "codigo");
+            Importacoes.semRepetir(linhas, BARRAS);
+            recusarExistentes(linhas, "codigo", PRODUTO.SKU, CodigoErro.SKU_EM_USO);
+            recusarExistentes(linhas, BARRAS, PRODUTO.CODIGO_BARRAS, CodigoErro.CODIGO_BARRAS_EM_USO);
+            return importacao -> {
+                // Maiúsculas à parte: «Bebidas» e «bebidas» no mesmo ficheiro são uma só, e fica a que aparece primeiro.
+                var existentes = new HashMap<String, UUID>();
+                for (var c : categorias.listar().itens()) existentes.putIfAbsent(c.nome().toLowerCase(Locale.ROOT), c.id());
+                produtos.criar(IntStream.range(0, linhas.size()).mapToObj(i -> {
+                    var nome = linhas.get(i).texto("categoria");
+                    return nome == null ? dados.get(i)
+                        : dados.get(i).na(existentes.computeIfAbsent(nome.toLowerCase(Locale.ROOT), n -> categorias.criar(new DadosDaCategoria(nome, null), autor).id()));
+                }).toList(), autor);
+            };
+        });
     }
 
     Resultado clientes(Pedido pedido, UUID autor) {
@@ -79,6 +123,25 @@ class ImportacaoDeCadastros {
             l.texto("email"), l.texto("telefone"), l.texto("endereco"), l.texto("cidade"), dias(l));
         l.validar(d, COLUNA_DO_CAMPO);
         return d;
+    }
+
+    private static DadosDoProduto produto(Linha l, Map<String, BigDecimal> taxas) {
+        var d = new DadosDoProduto(l.texto("codigo"), l.texto("nome"), l.texto("unidade"), l.decimal("preco"), iva(l, taxas), null, l.texto(BARRAS), l.decimal(MINIMO), l.simOuNao(CONTROLA));
+        l.validar(d, COLUNA_DO_PRODUTO);
+        if (l.texto("categoria") != null) l.validar(new DadosDaCategoria(l.texto("categoria"), null), Map.of("nome", "categoria"));
+        return d;
+    }
+
+    /** Pelo nome ou pela taxa de hoje. No Excel, uma célula com 16% guarda 0,16: valem as duas escritas, porque nenhuma taxa é cem vezes outra. */
+    private static String iva(Linha l, Map<String, BigDecimal> taxas) {
+        var texto = l.texto("iva");
+        var m = texto == null ? null : TAXA.matcher(texto);
+        if (m == null || !m.matches()) return l.escolha("iva", Map.of("normal", "NORMAL", "reduzida", "REDUZIDA", "isenta", "ISENTA"));
+        var numero = new BigDecimal(m.group(1).replace(',', '.'));
+        var categorias = taxas.entrySet().stream().filter(t -> t.getValue().compareTo(numero) == 0 || t.getValue().movePointRight(2).compareTo(numero) == 0).map(Map.Entry::getKey).toList();
+        if (categorias.size() == 1) return categorias.getFirst();
+        l.recusar("iva", "Nenhuma categoria tem hoje essa taxa. Escreva normal, reduzida ou isenta.");
+        return null;
     }
 
     private static BigDecimal dias(Linha l) {

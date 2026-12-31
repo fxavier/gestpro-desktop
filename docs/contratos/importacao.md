@@ -17,7 +17,7 @@ As obrigatórias estão a negrito. Cada linha cumpre as regras de quem cria à m
 
 | Ficheiro | Colunas | Chave, que não se pode repetir no ficheiro nem na base |
 | --- | --- | --- |
-| Produtos | **codigo**, **nome**, **unidade**, **preco**, **iva** (`normal`, `reduzida` ou `isenta`; também aceita a percentagem que uma delas tem hoje, como `16`), categoria (cria-se se faltar), codigo de barras, stock minimo, controla stock | codigo; codigo de barras |
+| Produtos | **codigo**, **nome**, **unidade**, **preco**, **iva** (`normal`, `reduzida` ou `isenta`; também aceita a percentagem que uma delas tem hoje, como `16` ou `16%`; no Excel essa célula guarda `0,16`, que vale o mesmo), categoria (pelo nome, sem ligar a maiúsculas; cria-se se faltar), codigo de barras, stock minimo, controla stock | codigo; codigo de barras |
 | Clientes | **nome**, **tipo** (`singular`, `empresa`, `revendedor`), **nuit**, email, telefone, endereco, cidade, dias de pagamento, limite de credito | nuit |
 | Fornecedores | **codigo**, **nome**, **tipo** (`singular`, `empresa`), **nuit**, email, telefone, endereco, cidade, dias de pagamento | codigo; nuit |
 | Stock inicial | **codigo**, **armazem** (código), **quantidade**, custo unitario | codigo com armazem |

@@ -118,19 +118,30 @@ class ProdutosNaBase implements Produtos {
     }
 
     Ficha criar(OperacoesDeProdutos.DadosDoProduto d, UUID autor) {
-        var p = bd.newRecord(PRODUTO);
-        p.setId(UUID.randomUUID());
-        p.setCriadoEm(clock.instant());
-        preencher(p, d);
-        semRepetir(p::insert);
-        historico.criar(p, autor);
-        return consultar(p.getId());
+        if (d.categoria() != null) categorias.exigir(d.categoria());
+        return consultar(criar(List.of(d), autor).getFirst());
+    }
+
+    /** Ou todos ou nenhum. As categorias já existem. */
+    List<UUID> criar(List<OperacoesDeProdutos.DadosDoProduto> dados, UUID autor) {
+        var agora = clock.instant();
+        var novos = dados.stream().map(d -> {
+            var p = bd.newRecord(PRODUTO);
+            p.setId(UUID.randomUUID());
+            p.setCriadoEm(agora);
+            preencher(p, d);
+            return p;
+        }).toList();
+        semRepetir(() -> bd.batchInsert(novos).execute());
+        historico.criar(novos, autor);
+        return novos.stream().map(ProdutoRecord::getId).toList();
     }
 
     Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d, UUID autor) {
         // Espera por quem o tem em trancar(), e quem vier a seguir espera por aqui e já o lê mudado.
         var p = trancar(id);
         var controlava = p.getControlaStock();
+        if (d.categoria() != null) categorias.exigir(d.categoria());
         preencher(p, d);
         if (controlava && !p.getControlaStock() && stock.emUso(id)) throw new Recusa(CodigoErro.PRODUTO_COM_STOCK);
         historico.alterar(p, autor);
@@ -191,7 +202,6 @@ class ProdutosNaBase implements Produtos {
         p.setUnidadeMedida(d.unidadeMedida());
         p.setPrecoVenda(new BigDecimal(d.precoVenda()));
         p.setCategoriaIva(d.categoriaIva());
-        if (d.categoria() != null) categorias.exigir(d.categoria());
         p.setCategoria(d.categoria());
         p.setCodigoBarras(d.codigoBarras());
         p.setStockMinimo(d.stockMinimo() == null ? BigDecimal.ZERO : new BigDecimal(d.stockMinimo()));
