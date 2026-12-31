@@ -98,7 +98,7 @@ class DecisaoDasSeries {
     @Transactional(propagation = Propagation.MANDATORY)
     void decidir(Decisao decisao, UUID autor) {
         vez.lock();
-        // Sem ficheiro válido, a base não chega para o refazer: se não ficar gravado, só outra decisão o cria.
+        // Sem prova nasce outra história: se não chegar ao ficheiro, ele não combina com a base e só outra decisão o acerta.
         var repetir = new AtomicBoolean();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
@@ -106,7 +106,7 @@ class DecisaoDasSeries {
                 try {
                     registo.refazer();
                 } catch (Recusa e) {
-                    throw new Recusa(e.codigo(), repetir.get() ? Map.of("decidido", "sim", "repetir", "sim") : Map.of("decidido", "sim"));
+                    throw repetir.get() ? RegistoDeSeries.com(e, "decidido", "repetir") : RegistoDeSeries.com(e, "decidido");
                 }
             }
 
@@ -119,21 +119,29 @@ class DecisaoDasSeries {
         bd.execute("LOCK TABLE serie_documento IN EXCLUSIVE MODE");
         registo.exigirIniciado();
         var ficheiro = registo.ler();
-        repetir.set(ficheiro == null);
         var base = registo.base();
         var motivo = registo.motivo(ficheiro, base);
+        var agora = clock.instant();
         if (registo.porDecidir().isEmpty()) {
-            if (motivo == null) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
-            registo.detectado(motivo); // apareceu com o servidor a andar
+            if (motivo != null) registo.detectado(motivo); // apareceu com o servidor a andar
+            else if (decisao != Decisao.ENCERRAR || !presa(base, Maputo.dia(agora))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         }
         if (decisao == Decisao.CONTINUAR && !prova(motivo)) throw new Recusa(CodigoErro.SEM_PROVA);
         registo.exigirEspaco();
 
-        var agora = clock.instant();
         if (ficheiro != null) trazerDoRegisto(ficheiro, base, autor, agora);
         if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, autor, agora);
+        if (!prova(motivo)) {
+            registo.novaHistoria();
+            repetir.set(true);
+        }
         bd.update(RESTAURO).set(RESTAURO.DECISAO, decisao.name()).set(RESTAURO.DECIDIDO_POR, autor).set(RESTAURO.DECIDIDO_EM, agora).where(RESTAURO.DECIDIDO_EM.isNull()).execute();
         LOG.info("Séries decididas: {}", decisao);
+    }
+
+    /** Encerrou-se com o relógio adiantado: há uma série que ainda não deu números e que só os daria daqui a meses. */
+    private static boolean presa(Map<String, SerieDocumentoRecord> base, LocalDate hoje) {
+        return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && s.getUltimaData() != null && s.getUltimaData().isAfter(hoje));
     }
 
     private static boolean prova(Motivo motivo) {
@@ -191,10 +199,10 @@ class DecisaoDasSeries {
 
     /**
      * O dia da decisão, para nada nascer antes dos documentos perdidos. Num ano que já passou, isso fechava a série: vale o
-     * último dia que se conhece dela.
+     * último dia que se conhece dela. As que não deram números não contam: a data delas era só a de outra decisão.
      */
     private static LocalDate minima(Map<String, SerieDocumentoRecord> conhecidas, Tipo tipo, int ano, LocalDate hoje) {
-        return conhecidas.values().stream().filter(s -> s.getTipo().equals(tipo.name()) && s.getAno() == ano).map(SerieDocumentoRecord::getUltimaData)
+        return conhecidas.values().stream().filter(s -> s.getTipo().equals(tipo.name()) && s.getAno() == ano && ultimo(s) > 0).map(SerieDocumentoRecord::getUltimaData)
             .reduce(ano < hoje.getYear() ? null : hoje, DecisaoDasSeries::maior);
     }
 

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
-import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
+import { MENSAGENS_ERRO, mensagemDe, Recusa, REGISTO_ILEGIVEL, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar } from './testes/apoio';
 import { LICENCA_VALIDA, modulos, OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
 
@@ -85,6 +85,12 @@ it('cada código de erro do contrato tem a sua mensagem', () => {
   const mensagens = Object.values(MENSAGENS_ERRO);
   expect(mensagens).toHaveLength(117);
   expect(new Set(mensagens).size).toBe(mensagens.length);
+});
+
+it('distingue não ler de não gravar o Registo externo de séries', () => {
+  const falha = (qual: string) => mensagemDe(new Recusa(503, 'REGISTO_DE_SERIES_INDISPONIVEL', {}, { falha: qual }));
+  expect(falha('gravacao')).toBe(MENSAGENS_ERRO.REGISTO_DE_SERIES_INDISPONIVEL);
+  expect(falha('leitura')).toBe(REGISTO_ILEGIVEL);
 });
 
 it('não envia um ficheiro grande demais para ser uma Licença', async () => {

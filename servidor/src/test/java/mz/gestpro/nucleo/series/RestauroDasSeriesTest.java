@@ -19,6 +19,9 @@ import java.util.UUID;
 import mz.gestpro.CenarioDeReposicao;
 import mz.gestpro.PostosDeTeste;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Provas 1 a 4 das séries (desenho, C.3): repor uma cópia nunca faz sair o mesmo número duas vezes. */
 class RestauroDasSeriesTest extends CenarioDeReposicao {
@@ -391,7 +394,7 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         var bom = Files.readString(ficheiroDoRegisto());
         for (var mau : List.of("", "{", "null", "[]", "{\"versao\":1}", bom.replace("\"versao\":1", "\"versao\":2"), bom.replaceFirst("GP-....", "GP-XXXX"), bom.replace("\"FAT/2027\"", "\"XYZ/2027\""),
             bom.replace("\"ultimo\":1", "\"ultimo\":null"), bom.replace("\"ultimo\":1", "\"ultimo\":2147483647"), bom.replaceFirst("\"data\":\"[^\"]*\",", ""),
-            bom.replaceFirst("\"hash\":\"[^\"]*\",", ""), bom.replaceAll("\"hash(Completo)?\":\"[^\"]*\",", ""))) {
+            bom.replaceFirst("\"historia\":\"[^\"]*\",", ""), bom.replaceFirst("\"hash\":\"[^\"]*\",", ""), bom.replaceAll("\"hash(Completo)?\":\"[^\"]*\",", ""))) {
             assertThat(mau).isNotEqualTo(bom);
             Files.writeString(ficheiroDoRegisto(), mau);
             assertThat(emitir(fatura()).codigo()).as(mau).isEqualTo(SERIES_POR_CONFIRMAR);
@@ -430,6 +433,140 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
         licenciarAte(1);
         assertThat(numero(fatura())).startsWith("FAT-");
+    }
+
+    /** O registo que o computador novo criou ao arrancar é de outra história: não prova nada, por mais certo que pareça. */
+    @ParameterizedTest
+    @CsvSource({"3, true", "3, false", "0, true", "0, false", "1, true"})
+    void umComputadorNovoQueJaArrancouNaoProva(int antes, boolean comFerramenta) {
+        var sairam = new ArrayList<>(emitir(antes));
+        var copia = copiar();
+        sairam.addAll(emitir(3));
+        computadorNovo();
+        if (comFerramenta) repor(copia);
+        else reporAMao(copia);
+        acertarRelogio(relogio.agora);
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        assertThat(situacao().get("motivo").asString()).isEqualTo(comFerramenta ? "REPOSICAO" : "REGISTO_DIVERGENTE");
+        assertThat(situacao().get("podeContinuar").asBoolean()).isFalse();
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        sairam.addAll(emitir(2));
+        assertThat(sairam).doesNotHaveDuplicates();
+
+        // Encerrar deu-lhe uma história sua: a partir daqui já prova.
+        var nova = copiar();
+        sairam.addAll(emitir(1));
+        repor(nova);
+        assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
+        sairam.addAll(emitir(1));
+        assertThat(sairam).doesNotHaveDuplicates();
+        assertThat(integridade().get("falhas")).isEmpty();
+    }
+
+    /** Na mesma máquina: o registo refez-se ao encerrar, e já não sabe do que uma cópia mais nova perdeu. */
+    @Test
+    void oRegistoRefeitoAoEncerrarNaoProvaUmaCopiaDeAntes() throws Exception {
+        emitir(2);
+        var a = copiar();
+        acertarRelogio(em("2029-02-01T10:00:00Z"));
+        var sairam = new ArrayList<>(emitir(2));
+        var c = copiar();
+        sairam.addAll(emitir(2));
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        relogio.agora = INICIO.plus(Duration.ofDays(1));
+        repor(a);
+        admin = entrar("admin");
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        relogio.agora = em("2029-02-02T10:00:00Z");
+        repor(c);
+        acertarRelogio(relogio.agora);
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        sairam.addAll(emitir(2));
+        assertThat(sairam).doesNotHaveDuplicates();
+    }
+
+    /** Um corte entre gravar o ficheiro e o COMMIT da base, na primeira execução: não há o que decidir. */
+    @ParameterizedTest
+    @ValueSource(ints = {0, 2})
+    void umCorteAoCriarORegistoNaoPedeDecisao(int documentos) {
+        emitir(documentos);
+        parar();
+        aAdulterar("DELETE FROM registo_externo");
+        arrancar();
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/00000" + (documentos + 1));
+        var copia = copiar();
+        emitir(1);
+        repor(copia);
+        assertThat(decidir("CONTINUAR").estado()).as("a base ficou com a história do ficheiro").isEqualTo(204);
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/00000" + (documentos + 3));
+    }
+
+    /** A segunda defesa: ao registo de uma base sã falta no máximo o último número de cada série. */
+    @Test
+    void umRegistoAntigoPostoAMaoNaoProva() throws Exception {
+        emitir(1);
+        var um = Files.readAllBytes(ficheiroDoRegisto());
+        emitir(1);
+        var dois = Files.readAllBytes(ficheiroDoRegisto());
+        Files.write(ficheiroDoRegisto(), um);
+        assertThat(situacao().get("situacao").asString()).as("falta só o último: pode ter sido um corte").isEqualTo("ATRASADO");
+        emitir(1);
+        Files.write(ficheiroDoRegisto(), um);
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        assertThat(situacao().get("motivo").asString()).isEqualTo("REGISTO_DIVERGENTE");
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+
+        // Depois de uma reposição, nem o último pode faltar.
+        parar();
+        var copia = novaBase(base);
+        Files.write(ficheiroDoRegisto(), dois);
+        repor(copia);
+        assertThat(situacao().get("podeContinuar").asBoolean()).isFalse();
+    }
+
+    /** Uma série atrás e outra à frente são duas histórias, mesmo que só por um. */
+    @Test
+    void umaSerieAtrasEOutraAFrenteNaoProva() throws Exception {
+        emitir(1);
+        var copia = copiar();
+        var um = Files.readAllBytes(ficheiroDoRegisto());
+        assertThat(pedir("POST", "/notas-debito", admin, notaDeDebito()).estado()).isEqualTo(201);
+        var comNota = Files.readAllBytes(ficheiroDoRegisto());
+        parar();
+        base = novaBase(copia);
+        Files.write(ficheiroDoRegisto(), um);
+        arrancar();
+        emitir(1);
+        parar();
+        Files.write(ficheiroDoRegisto(), comNota);
+        arrancar();
+        assertThat(situacao().get("motivo").asString()).isEqualTo("REGISTO_DIVERGENTE");
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+    }
+
+    /** Sem saída, eram dez meses sem facturar. */
+    @Test
+    void encerrarComORelogioAdiantadoNoMesmoAnoTemSaida() throws Exception {
+        var sairam = new ArrayList<>(emitir(2));
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        relogio.agora = em("2027-11-20T10:00:00Z");
+        arrancar();
+        admin = entrar("admin");
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(decidir("ENCERRAR").codigo()).as("com o relógio como estava, não há o que decidir").isEqualTo(NAO_ENCONTRADO);
+        acertarRelogio(em("2027-01-16T10:00:00Z"));
+        assertThat(emitir(fatura()).codigo()).isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(NAO_ENCONTRADO);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        sairam.addAll(emitir(2));
+        assertThat(sairam).doesNotHaveDuplicates();
+        assertThat(decidir("ENCERRAR").codigo()).isEqualTo(NAO_ENCONTRADO);
+        assertThat(integridade().get("falhas")).isEmpty();
     }
 
     @Test

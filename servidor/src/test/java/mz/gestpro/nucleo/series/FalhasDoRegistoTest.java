@@ -47,6 +47,7 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         assertThat(r.estado()).isEqualTo(503);
         assertThat(r.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
         assertThat(r.corpo().get("detalhes").has("emitido")).as("diz que o documento foi emitido").isTrue();
+        assertThat(r.corpo().get("detalhes").get("falha").asString()).isEqualTo("gravacao");
         assertThat(contar("fatura")).isEqualTo(2);
         assertThat(noRegisto("FAT/2027")).isEqualTo(1);
         assertThat(situacao().get("situacao").asString()).isEqualTo("ATRASADO");
@@ -55,7 +56,7 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         assertThat(emitir(fatura).codigo()).as("nem repetindo").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
         var outra = emitir(fatura());
         assertThat(outra.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
-        assertThat(outra.corpo().has("detalhes")).as("esta não foi emitida").isFalse();
+        assertThat(outra.corpo().get("detalhes").toString()).as("esta não foi emitida").isEqualTo("{\"falha\":\"gravacao\"}");
         assertThat(pedir("POST", "/notas-debito", admin, notaDeDebito()).codigo()).as("nem noutra série").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
         assertThat(contar("fatura")).isEqualTo(2);
         var primeira = pedir("GET", "/faturas", admin, null).corpo().get("itens").valueStream().filter(f -> f.get("numero").asString().endsWith("1")).findFirst().orElseThrow();
@@ -74,22 +75,48 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         var antiga = fatura();
         numero(antiga);
         disco.leituraFalha = () -> true;
-        assertThat(emitir(fatura()).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(emitir(fatura()).corpo().toString()).contains("REGISTO_DE_SERIES_INDISPONIVEL", "\"detalhes\":{\"falha\":\"leitura\"}");
         assertThat(decidir("ENCERRAR").codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
         assertThat(pedir("GET", "/series/registo", admin, null).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
         disco.leituraFalha = () -> false;
-        assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
+        var ultima = fatura();
+        assertThat(numero(ultima)).isEqualTo("FAT/2027/000002");
 
         parar();
         disco.leituraFalha = () -> true;
         arrancar();
-        assertThat(emitir(fatura()).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(emitir(fatura()).corpo().toString()).contains("REGISTO_DE_SERIES_INDISPONIVEL", "\"detalhes\":{\"falha\":\"leitura\"}");
         assertThat(decidir("ENCERRAR").codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
-        assertThat(pedirBytes("/faturas/" + antiga.get("id") + "/pdf", admin).codigo()).as("com registo, sem o ler não se sabe se saiu").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(pedirBytes("/faturas/" + ultima.get("id") + "/pdf", admin).codigo()).as("sem o ler não se sabe se a última saiu").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(pedirBytes("/faturas/" + antiga.get("id") + "/pdf", admin).estado()).as("a outra já lá estava quando se numerou a última").isEqualTo(200);
         assertThat(contar("restauro")).isZero();
         disco.leituraFalha = () -> false;
         assertThat(numero(fatura())).as("volta sozinho, sem reiniciar nem decidir").isEqualTo("FAT/2027/000003");
         assertThat(contar("restauro")).isZero();
+    }
+
+    /**
+     * Um número que não chegou ao registo não se entrega, nem com a série já encerrada: aqui, a cópia volta a dá-lo.
+     */
+    @Test
+    void encerrarASerieNaoDeixaSairOQueNaoChegouAoRegisto() {
+        emitir(1);
+        var copia = copiar();
+        var perdida = fatura();
+        disco.falha = () -> true;
+        assertThat(emitir(perdida).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        repor(agora());
+        assertThat(decidir("ENCERRAR").codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(pedirBytes("/faturas/" + perdida.get("id") + "/pdf", admin).estado()).isGreaterThanOrEqualTo(400);
+        disco.falha = () -> false;
+        reporAMao(copia);
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
+    }
+
+    /** Uma cópia da base como está, com o servidor parado. */
+    private String agora() {
+        parar();
+        return novaBase(base);
     }
 
     @Test
@@ -116,7 +143,7 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         disco.falha = () -> true;
         var r = decidir("ENCERRAR");
         assertThat(r.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
-        assertThat(r.corpo().get("detalhes").toString()).as("o ficheiro que há ainda vale: acerta-se na emissão seguinte").isEqualTo("{\"decidido\":\"sim\"}");
+        assertThat(r.corpo().get("detalhes").toString()).as("o ficheiro que há ainda vale: acerta-se na emissão seguinte").isEqualTo("{\"decidido\":\"sim\",\"falha\":\"gravacao\"}");
         disco.falha = () -> false;
         assertThat(numero(fatura())).startsWith("FAT-");
 
@@ -141,7 +168,7 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         disco.livre = 100L << 20;
         var r = emitir(fatura());
         assertThat(r.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
-        assertThat(r.corpo().has("detalhes")).isFalse();
+        assertThat(r.corpo().get("detalhes").toString()).isEqualTo("{\"falha\":\"gravacao\"}");
         assertThat(contar("fatura")).isEqualTo(1);
         disco.livre = Long.MAX_VALUE;
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");

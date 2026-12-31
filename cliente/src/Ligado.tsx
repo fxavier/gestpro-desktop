@@ -92,7 +92,7 @@ export function Ligado({
       }
       if (resposta.estado < 300) return resposta.corpo as T;
       const problema = resposta.corpo as Partial<Esquemas['Erro']> | null;
-      const recusa = new Recusa(resposta.estado, problema?.codigo, problema?.campos);
+      const recusa = new Recusa(resposta.estado, problema?.codigo, problema?.campos, problema?.detalhes);
       // Uma resposta atrasada de uma sessão anterior não termina a actual.
       if (recusa.codigo === 'SESSAO_INVALIDA' && usado && usado === testemunho.current) {
         terminarSessao(MENSAGENS_ERRO.SESSAO_INVALIDA);

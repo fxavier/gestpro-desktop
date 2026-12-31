@@ -10,6 +10,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.EnumSet;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -59,7 +60,8 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
 
     enum Motivo { REPOSICAO, BASE_ATRASADA, REGISTO_EM_FALTA, REGISTO_DIVERGENTE }
 
-    record Ficheiro(Integer versao, String instalacao, SortedMap<String, Entrada> series) {}
+    /** @param historia ao acaso; a mesma da base, ou o ficheiro é de outra história */
+    record Ficheiro(Integer versao, String instalacao, UUID historia, SortedMap<String, Entrada> series) {}
 
     /** @param data dia de Maputo do último documento */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -90,6 +92,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     private final HashesDosDocumentos hashes;
     private final TransactionTemplate transaccao;
     private volatile boolean iniciado;
+    private volatile Recusa porqueNaoIniciou = indisponivel("gravacao");
 
     RegistoDeSeries(DSLContext bd, Clock clock, Ficheiros ficheiros, IdentidadeDaInstalacao instalacao, HashesDosDocumentos hashes, PlatformTransactionManager gestor) {
         this.bd = bd;
@@ -113,21 +116,23 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
             transaccao.executeWithoutResult(t -> aoArrancar());
             iniciado = true;
         } catch (Recusa e) {
+            porqueNaoIniciou = e;
             LOG.warn("O Registo externo de séries ainda não se pode usar. Tenta-se outra vez no próximo pedido.");
         }
     }
 
     /**
      * Só se cria a partir da base na primeira execução. Nunca numa base reposta: um registo tirado de uma cópia parecia
-     * uma prova. O ficheiro grava-se antes da linha que diz que ele existe: um corte entre os dois não bloqueia ninguém.
+     * uma prova. O ficheiro grava-se antes do COMMIT da história: um corte entre os dois deixa um ficheiro igual à base, e
+     * ela fica com a história dele. Qualquer outro ficheiro, com a base ainda sem história, é de outra.
      */
     synchronized void aoArrancar() {
-        var porDecidir = porDecidir().isPresent();
-        if (!bd.fetchExists(REGISTO_EXTERNO)) {
-            if (!porDecidir && !existe()) gravar(null, base(), Set.of());
-            bd.insertInto(REGISTO_EXTERNO).set(REGISTO_EXTERNO.INICIADO_EM, clock.instant()).onConflictDoNothing().execute();
+        if (porDecidir().isPresent()) return;
+        if (historia() == null) {
+            if (!existe()) gravar(UUID.randomUUID(), null, base(), Set.of());
+            var feito = ler();
+            if (feito != null && feito.series().equals(juntar(null, base(), Set.of()))) guardarHistoria(feito.historia());
         }
-        if (porDecidir) return;
         var ficheiro = ler();
         var base = base();
         var motivo = ficheiro == null ? Motivo.REGISTO_EM_FALTA : motivo(ficheiro, base);
@@ -137,10 +142,27 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
             return;
         }
         try {
-            gravar(ficheiro, base, Set.of());
+            gravar(ficheiro.historia(), ficheiro, base, Set.of());
         } catch (Recusa e) {
             // Fica atrasado: a emissão seguinte acerta-o, ou recusa.
         }
+    }
+
+    /** A que esta base conta agora. Nula antes de haver registo. */
+    private UUID historia() {
+        return bd.select(REGISTO_EXTERNO.HISTORIA).from(REGISTO_EXTERNO).orderBy(REGISTO_EXTERNO.ORDEM.desc()).limit(1).fetchOne(REGISTO_EXTERNO.HISTORIA);
+    }
+
+    private void guardarHistoria(UUID historia) {
+        bd.insertInto(REGISTO_EXTERNO).set(REGISTO_EXTERNO.HISTORIA, historia).set(REGISTO_EXTERNO.INICIADA_EM, clock.instant()).execute();
+    }
+
+    /**
+     * Ao encerrar sem prova. O ficheiro só a recebe depois do COMMIT ({@link #refazer}): até lá, ou se houver um corte, os
+     * dois não combinam, e isso nunca é prova.
+     */
+    void novaHistoria() {
+        guardarHistoria(UUID.randomUUID());
     }
 
     void detectado(Motivo motivo) {
@@ -166,9 +188,9 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         try {
             livre = ficheiros.espacoLivre();
         } catch (RuntimeException e) {
-            throw indisponivel(e);
+            throw indisponivel("gravacao", e);
         }
-        if (livre < ESPACO_MINIMO) throw new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
+        if (livre < ESPACO_MINIMO) throw indisponivel("gravacao");
     }
 
     @Override
@@ -194,7 +216,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
             } catch (RuntimeException e) {
                 if (minhas.isEmpty()) throw e; // um pedido repetido, que não numerou
                 if (!(e instanceof Recusa)) LOG.error("O registo não se confirmou depois de emitir", e);
-                throw new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL, Map.of("emitido", "sim"));
+                throw com(e, "emitido");
             }
         }
     }
@@ -205,26 +227,29 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         var ficheiro = ler();
         var base = base();
         if (motivo(ficheiro, base) != null || porDecidir().isPresent()) throw new Recusa(CodigoErro.SERIES_POR_CONFIRMAR);
-        gravar(ficheiro, base, porGravar);
+        gravar(ficheiro.historia(), ficheiro, base, porGravar);
     }
 
     void exigirIniciado() {
-        if (!iniciado) throw new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
+        if (!iniciado) throw new Recusa(porqueNaoIniciou.codigo(), porqueNaoIniciou.detalhes());
     }
 
     /** Depois do COMMIT de uma decisão: a base já tem tudo o que o registo sabia, e é a partir dela que ele se refaz. */
     synchronized void refazer() {
-        gravar(ler(), base(), Set.of());
+        gravar(historia(), ler(), base(), Set.of());
     }
 
     /**
-     * Para entregar ou imprimir um documento. Com o registo desaparecido deixa passar: dali só se sai encerrando as séries,
+     * Para entregar ou imprimir um documento. Só o último da série pode não ter saído: para numerar o seguinte, este já
+     * tinha de estar no registo. Com a série encerrada também se confere: se a decisão não chegou ao registo, uma cópia de
+     * antes dela ainda bate certo com ele e volta a dar o número. Com o registo desaparecido deixa passar: dali só se sai encerrando as séries,
      * e nenhum número delas volta a sair. Também enquanto não se conseguir criar o primeiro: nada se numera, e os
      * documentos que há são de antes dele.
      */
-    void exigir(String serie, int sequencia) {
+    void exigir(SerieDocumentoRecord serie, int sequencia) {
+        if (sequencia < ultimo(serie)) return;
         if (!iniciado && !bd.fetchExists(REGISTO_EXTERNO)) return;
-        if (tem(ler(), serie, sequencia)) return;
+        if (tem(ler(), chave(serie), sequencia)) return;
         try {
             acertar(Set.of());
         } catch (Recusa e) {
@@ -241,6 +266,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     Motivo motivo(Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base) {
         // Por criar não é o mesmo que em falta: não há o que decidir.
         if (ficheiro == null) return iniciado ? Motivo.REGISTO_EM_FALTA : null;
+        if (!ficheiro.historia().equals(historia())) return Motivo.REGISTO_DIVERGENTE;
         var atrasada = false;
         for (var par : ficheiro.series().entrySet()) {
             var e = par.getValue();
@@ -252,6 +278,10 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
             else if (e.ultimo() > ultimo(s) && s.getUltimaData() != null && e.data().isBefore(s.getUltimaData())) return Motivo.REGISTO_DIVERGENTE;
             else if (e.ultimo() > ultimo(s) || e.encerrada()) atrasada = true;
         }
+        // Para dar o número seguinte, o anterior já tinha de estar no registo: numa base sã falta-lhe no máximo o último.
+        int aMais = base.entrySet().stream().filter(s -> !encerrada(s.getValue()))
+            .mapToInt(s -> ultimo(s.getValue()) - Optional.ofNullable(ficheiro.series().get(s.getKey())).map(Entrada::ultimo).orElse(0)).max().orElse(0);
+        if (aMais > 1 || aMais == 1 && (atrasada || porDecidir().isPresent())) return Motivo.REGISTO_DIVERGENTE;
         return atrasada ? Motivo.BASE_ATRASADA : null;
     }
 
@@ -279,7 +309,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         try {
             return ficheiros.ler(FICHEIRO);
         } catch (RuntimeException e) {
-            throw indisponivel(e);
+            throw indisponivel("leitura", e);
         }
     }
 
@@ -288,7 +318,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         var octetos = octetos();
         try {
             var f = octetos.map(b -> JSON.readValue(b, Ficheiro.class)).orElse(null);
-            if (f == null || !Integer.valueOf(VERSAO).equals(f.versao()) || !instalacao.id().equals(f.instalacao()) || f.series() == null) return null;
+            if (f == null || !Integer.valueOf(VERSAO).equals(f.versao()) || !instalacao.id().equals(f.instalacao()) || f.historia() == null || f.series() == null) return null;
             return f.series().entrySet().stream().allMatch(s -> valida(Nome.de(s.getKey()), s.getValue())) ? f : null;
         } catch (RuntimeException e) {
             LOG.warn("O Registo externo de séries não se lê: {}", e.getClass().getName());
@@ -304,23 +334,41 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     }
 
     /** Chama-se depois de comparar: aqui um número nunca desce. */
-    private void gravar(Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base, Set<UUID> porGravar) {
+    private void gravar(UUID historia, Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base, Set<UUID> porGravar) {
+        var novo = new Ficheiro(VERSAO, instalacao.id(), historia, juntar(ficheiro, base, porGravar));
+        if (novo.equals(ficheiro)) return;
+        try {
+            ficheiros.gravar(FICHEIRO, JSON.writeValueAsBytes(novo));
+        } catch (RuntimeException e) {
+            throw indisponivel("gravacao", e);
+        }
+    }
+
+    private static SortedMap<String, Entrada> juntar(Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base, Set<UUID> porGravar) {
         var series = new TreeMap<String, Entrada>();
         if (ficheiro != null) series.putAll(ficheiro.series());
         base.forEach((chave, s) -> {
             if (!porGravar.contains(s.getId())) series.merge(chave, Entrada.de(s), (antes, agora) -> antes.ultimo() > agora.ultimo() ? antes.fechada() : agora);
         });
-        if (ficheiro != null && ficheiro.series().equals(series)) return;
-        try {
-            ficheiros.gravar(FICHEIRO, JSON.writeValueAsBytes(new Ficheiro(VERSAO, instalacao.id(), series)));
-        } catch (RuntimeException e) {
-            throw indisponivel(e);
-        }
+        return series;
     }
 
-    private static Recusa indisponivel(RuntimeException e) {
-        LOG.error("O Registo externo de séries não se consegue ler ou gravar: {}", e.getMessage());
-        return new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
+    /** @param falha {@code leitura} ou {@code gravacao}: o que se faz a seguir não é o mesmo */
+    private static Recusa indisponivel(String falha, RuntimeException e) {
+        LOG.error("O Registo externo de séries falhou ({}): {}", falha, e.getMessage());
+        return indisponivel(falha);
+    }
+
+    private static Recusa indisponivel(String falha) {
+        return new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL, Map.of("falha", falha));
+    }
+
+    /** A mesma falha, depois do COMMIT: junta-lhe o que ficou feito. */
+    static Recusa com(RuntimeException falha, String... feito) {
+        var detalhes = new HashMap<String, String>();
+        if (falha instanceof Recusa r) detalhes.putAll(r.detalhes());
+        for (var f : feito) detalhes.put(f, "sim");
+        return new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL, detalhes);
     }
 
     static String chave(SerieDocumentoRecord s) {

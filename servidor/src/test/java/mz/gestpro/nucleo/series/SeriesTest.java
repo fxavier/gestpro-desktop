@@ -111,7 +111,8 @@ class SeriesTest {
 
     @Test
     void cinquentaAoMesmoTempoSemFalhasNemRepetidosMesmoComUmaEmCadaCincoDesfeita() throws Exception {
-        try (var executor = Executors.newVirtualThreadPerTaskExecutor()) {
+        // Tantos quantas as ligações à base: os outros só esperavam por uma, e com o disco ocupado passava o prazo dela.
+        try (var executor = Executors.newFixedThreadPool(10)) {
             var tarefas = new ArrayList<Callable<String>>();
             for (int i = 0; i < 50; i++) {
                 boolean falha = i % 5 == 0;
@@ -125,6 +126,16 @@ class SeriesTest {
             for (var f : executor.invokeAll(tarefas, 60, java.util.concurrent.TimeUnit.SECONDS)) if (!f.get().isEmpty()) numeros.add(f.get());
             assertThat(numeros).containsExactlyInAnyOrderElementsOf(IntStream.rangeClosed(1, 40).mapToObj(n -> "VND/%d/%06d".formatted(ano, n)).toList());
         }
+    }
+
+    /** O registo só pode ficar um número atrás: dois da mesma série num só COMMIT pareciam, depois de um corte, um registo antigo. */
+    @Test
+    void umaTransaccaoNaoNumeraDuasVezesNaMesmaSerie() {
+        assertThatThrownBy(() -> new TransactionTemplate(gestor).execute(t -> {
+            series.numerar(Series.Tipo.VENDA, em("06-15"));
+            return series.numerar(Series.Tipo.VENDA, em("06-15"));
+        })).isInstanceOf(IllegalStateException.class);
+        assertThat(numerar(em("06-15"))).endsWith("/000001");
     }
 
     @Test

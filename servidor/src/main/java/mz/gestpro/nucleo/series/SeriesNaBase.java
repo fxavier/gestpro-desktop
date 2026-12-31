@@ -48,7 +48,8 @@ class SeriesNaBase implements Series {
         if (serie.getUltimaData() != null && dia.isBefore(serie.getUltimaData()))
             throw new Recusa(CodigoErro.DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
 
-        minhas.add(serie.getId());
+        // Dois números da mesma série num só COMMIT deixavam o registo dois atrás, como se fosse antigo.
+        if (!minhas.add(serie.getId()) && !serie.getId().equals(criada)) throw new IllegalStateException("Uma transacção só numera uma vez em cada série");
         int sequencia = serie.getProximoNumero();
         // O hash é o do documento que ainda não existe: fica vazio até selar.
         bd.update(SERIE_DOCUMENTO).set(SERIE_DOCUMENTO.PROXIMO_NUMERO, sequencia + 1).set(SERIE_DOCUMENTO.ULTIMA_DATA, dia)
@@ -80,7 +81,7 @@ class SeriesNaBase implements Series {
     @Override
     @Transactional
     public void exigirNoRegisto(UUID serie, int sequencia) {
-        registo.exigir(RegistoDeSeries.chave(bd.fetchSingle(SERIE_DOCUMENTO, SERIE_DOCUMENTO.ID.eq(serie))), sequencia);
+        registo.exigir(bd.fetchSingle(SERIE_DOCUMENTO, SERIE_DOCUMENTO.ID.eq(serie)), sequencia);
     }
 
     /**

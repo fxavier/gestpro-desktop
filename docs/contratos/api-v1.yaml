@@ -22,7 +22,7 @@ info:
     Todas exigem o cabeçalho `X-GestPro-Posto`, que a ligação nativa junta, salvo as de `x-sem-posto`: POSTO_NAO_EMPARELHADO.
     Uma sessão aberta por PIN só passa onde houver `x-por-pin`: EXIGE_PALAVRA_PASSE.
     Com `x-aprovavel`, uma permissão que falte a quem pede pode vir de um supervisor, no mesmo pedido, em `X-GestPro-Aprovador` (id) e `X-GestPro-Aprovacao` (PIN): sem ela, APROVACAO_NECESSARIA.
-    Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este é também o de um erro ao ler o registo e, com `emitido` nos detalhes, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
+    Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este traz sempre `falha` nos detalhes, `leitura` ou `gravacao`, porque a saída não é a mesma; com `emitido`, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
@@ -323,9 +323,9 @@ paths:
     post:
       operationId: decidirSeries
       description: |
-        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou contar outra história.
+        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
         ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
-        NAO_ENCONTRADO se não houver nada por decidir. REGISTO_DE_SERIES_INDISPONIVEL sem detalhes: nada se decidiu. Com `decidido`, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
+        NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDasSeries' } } } }

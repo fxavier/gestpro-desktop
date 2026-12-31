@@ -55,6 +55,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
     protected String cliente;
     private final List<String> bases = new ArrayList<>();
     private ConfigurableApplicationContext servidor;
+    private int revisao = 100;
 
     /** O disco do servidor, que o teste estraga. Só o registo é que falha. */
     protected static class Disco {
@@ -181,6 +182,30 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
             return null;
         });
         arrancar();
+    }
+
+    /**
+     * Um computador novo, onde o instalador já arrancou o serviço uma vez: tem um registo seu, vazio. Fica parado, à espera
+     * de uma cópia. A janela é a mesma: o Posto dela está na base que se vai repor.
+     */
+    protected void computadorNovo() {
+        parar();
+        var segredo = PostosDeTeste.principal(dados);
+        dados = pasta.resolve("computador-" + UUID.randomUUID()).toString();
+        base = novaBase("");
+        arrancar();
+        assertThat(ficheiroDoRegisto()).exists();
+        parar();
+        PostosDeTeste.principal(dados, segredo);
+    }
+
+    /** Põe o relógio certo, com desbloqueio e uma Licença que valha nesse dia. */
+    protected void acertarRelogio(Instant agora) {
+        relogio.agora = agora;
+        admin = entrar("admin");
+        pedir("PUT", "/licenca/desbloqueio", admin, Map.of("ficheiro", emissor.desbloqueio(instalacao, agora)));
+        var ficheiro = emissor.licenca(instalacao, ++revisao, agora, agora.plus(Duration.ofDays(200)), this::alterarLicenca);
+        assertThat(pedir("PUT", "/licenca", admin, Map.of("ficheiro", ficheiro)).estado()).isEqualTo(200);
     }
 
     /** Lê a base por fora do servidor. */

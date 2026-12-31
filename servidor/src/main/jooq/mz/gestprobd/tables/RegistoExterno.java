@@ -8,14 +8,15 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
+import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.records.RegistoExternoRecord;
 
-import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.Identity;
 import org.jooq.Name;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
@@ -56,14 +57,19 @@ public class RegistoExterno extends TableImpl<RegistoExternoRecord> {
     }
 
     /**
-     * The column <code>registo_externo.unica</code>.
+     * The column <code>registo_externo.ordem</code>.
      */
-    public final TableField<RegistoExternoRecord, Boolean> UNICA = createField(DSL.name("unica"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("true"), SQLDataType.BOOLEAN)), this, "");
+    public final TableField<RegistoExternoRecord, Long> ORDEM = createField(DSL.name("ordem"), SQLDataType.BIGINT.nullable(false).generatedAlwaysAsIdentity(), this, "");
 
     /**
-     * The column <code>registo_externo.iniciado_em</code>.
+     * The column <code>registo_externo.historia</code>.
      */
-    public final TableField<RegistoExternoRecord, Instant> INICIADO_EM = createField(DSL.name("iniciado_em"), SQLDataType.INSTANT.nullable(false), this, "");
+    public final TableField<RegistoExternoRecord, UUID> HISTORIA = createField(DSL.name("historia"), SQLDataType.UUID.nullable(false), this, "");
+
+    /**
+     * The column <code>registo_externo.iniciada_em</code>.
+     */
+    public final TableField<RegistoExternoRecord, Instant> INICIADA_EM = createField(DSL.name("iniciada_em"), SQLDataType.INSTANT.nullable(false), this, "");
 
     private RegistoExterno(Name alias, Table<RegistoExternoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -100,15 +106,18 @@ public class RegistoExterno extends TableImpl<RegistoExternoRecord> {
     }
 
     @Override
+    public Identity<RegistoExternoRecord, Long> getIdentity() {
+        return (Identity<RegistoExternoRecord, Long>) super.getIdentity();
+    }
+
+    @Override
     public UniqueKey<RegistoExternoRecord> getPrimaryKey() {
         return Keys.REGISTO_EXTERNO_PKEY;
     }
 
     @Override
-    public List<Check<RegistoExternoRecord>> getChecks() {
-        return Arrays.asList(
-            Internal.createCheck(this, DSL.name("registo_externo_unica_check"), "(unica)", true)
-        );
+    public List<UniqueKey<RegistoExternoRecord>> getUniqueKeys() {
+        return Arrays.asList(Keys.REGISTO_EXTERNO_HISTORIA_KEY);
     }
 
     @Override

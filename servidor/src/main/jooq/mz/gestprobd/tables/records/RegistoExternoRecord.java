@@ -5,6 +5,7 @@ package mz.gestprobd.tables.records;
 
 
 import java.time.Instant;
+import java.util.UUID;
 
 import mz.gestprobd.tables.RegistoExterno;
 
@@ -21,31 +22,45 @@ public class RegistoExternoRecord extends UpdatableRecordImpl<RegistoExternoReco
     private static final long serialVersionUID = 1L;
 
     /**
-     * Setter for <code>registo_externo.unica</code>.
+     * Setter for <code>registo_externo.ordem</code>.
      */
-    public void setUnica(Boolean value) {
+    public void setOrdem(Long value) {
         set(0, value);
     }
 
     /**
-     * Getter for <code>registo_externo.unica</code>.
+     * Getter for <code>registo_externo.ordem</code>.
      */
-    public Boolean getUnica() {
-        return (Boolean) get(0);
+    public Long getOrdem() {
+        return (Long) get(0);
     }
 
     /**
-     * Setter for <code>registo_externo.iniciado_em</code>.
+     * Setter for <code>registo_externo.historia</code>.
      */
-    public void setIniciadoEm(Instant value) {
+    public void setHistoria(UUID value) {
         set(1, value);
     }
 
     /**
-     * Getter for <code>registo_externo.iniciado_em</code>.
+     * Getter for <code>registo_externo.historia</code>.
      */
-    public Instant getIniciadoEm() {
-        return (Instant) get(1);
+    public UUID getHistoria() {
+        return (UUID) get(1);
+    }
+
+    /**
+     * Setter for <code>registo_externo.iniciada_em</code>.
+     */
+    public void setIniciadaEm(Instant value) {
+        set(2, value);
+    }
+
+    /**
+     * Getter for <code>registo_externo.iniciada_em</code>.
+     */
+    public Instant getIniciadaEm() {
+        return (Instant) get(2);
     }
 
     // -------------------------------------------------------------------------
@@ -53,7 +68,7 @@ public class RegistoExternoRecord extends UpdatableRecordImpl<RegistoExternoReco
     // -------------------------------------------------------------------------
 
     @Override
-    public Record1<Boolean> key() {
+    public Record1<Long> key() {
         return (Record1) super.key();
     }
 
@@ -71,11 +86,12 @@ public class RegistoExternoRecord extends UpdatableRecordImpl<RegistoExternoReco
     /**
      * Create a detached, initialised RegistoExternoRecord
      */
-    public RegistoExternoRecord(Boolean unica, Instant iniciadoEm) {
+    public RegistoExternoRecord(Long ordem, UUID historia, Instant iniciadaEm) {
         super(RegistoExterno.REGISTO_EXTERNO);
 
-        setUnica(unica);
-        setIniciadoEm(iniciadoEm);
+        setOrdem(ordem);
+        setHistoria(historia);
+        setIniciadaEm(iniciadaEm);
         resetTouchedOnNotNull();
     }
 }

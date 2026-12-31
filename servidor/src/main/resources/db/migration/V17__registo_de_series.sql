@@ -78,9 +78,11 @@ END $$;
 CREATE TRIGGER uma_decisao BEFORE INSERT OR UPDATE OR DELETE ON restauro FOR EACH ROW EXECUTE FUNCTION decidir_restauro_uma_vez();
 CREATE TRIGGER nao_se_esvazia BEFORE TRUNCATE ON restauro EXECUTE FUNCTION decidir_restauro_uma_vez();
 
--- Diz que o registo já existiu: se depois faltar, não se volta a criar a partir da base.
+-- As histórias desta base. Vale a última, e o ficheiro tem de dizer a mesma: o registo de outra história não prova nada.
+-- Haver uma diz também que o registo já existiu: se faltar, não se volta a criar a partir da base.
 CREATE TABLE registo_externo (
-    unica       boolean     PRIMARY KEY DEFAULT true CHECK (unica),
-    iniciado_em timestamptz NOT NULL
+    ordem       bigint      GENERATED ALWAYS AS IDENTITY PRIMARY KEY, -- e não a data: o relógio pode estar errado
+    historia    uuid        NOT NULL UNIQUE,
+    iniciada_em timestamptz NOT NULL
 );
 CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON registo_externo EXECUTE FUNCTION recusar_alteracao();
