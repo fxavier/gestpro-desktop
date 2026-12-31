@@ -53,18 +53,21 @@ export function useOperacao(chave: string) {
     async fazer<T>(pedido: () => Promise<T>) {
       const repeticao = guardadas.has(guardada);
       // Já antes da resposta: o ecrã pode fechar-se, ou a sessão acabar, com o pedido a caminho.
-      guardadas.set(guardada, actual.current);
+      const enviada = actual.current;
+      guardadas.set(guardada, enviada);
       try {
         const feito = await pedido();
         // Se ninguém viu a resposta, fica guardada: repetir devolve o mesmo.
         if (montado.current) recomecar();
         return feito;
       } catch (erro) {
-        const duvida = ficaEmDuvida(erro, repeticao);
+        // O servidor confere os campos antes de procurar o id: faltar um não diz se o pedido anterior ficou feito.
+        const duvida = ficaEmDuvida(erro, repeticao) || (repeticao && erro instanceof Recusa && erro.codigo === 'PEDIDO_INVALIDO');
         if (!duvida) {
-          guardadas.delete(guardada);
+          // Uma resposta tardia não apaga o registo novo que entretanto se pediu.
+          if (guardadas.get(guardada) === enviada) guardadas.delete(guardada);
           // Recusado, não ficou feito: a próxima tentativa é de agora.
-          actual.current.agora = '';
+          enviada.agora = '';
         }
         setEmDuvida(duvida);
         if (erro instanceof Recusa && (erro.codigo === 'MOVIMENTO_JA_REGISTADO' || erro.codigo === 'OPERACAO_JA_REGISTADA')) {

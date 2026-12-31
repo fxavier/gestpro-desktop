@@ -2,7 +2,7 @@ import { Campo, Escolha } from './comum';
 import { Registos } from './Registos';
 import type { Esquemas } from './servidor';
 
-export const TIPOS_DE_CONTA: Record<Esquemas['ContaBancaria']['tipo'], string> = {
+const TIPOS_DE_CONTA: Record<Esquemas['ContaBancaria']['tipo'], string> = {
   BANCO: 'Banco',
   CARTEIRA_MOVEL: 'Carteira móvel',
 };

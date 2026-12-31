@@ -115,7 +115,29 @@ const OPERACOES: Record<string, { caminho: string; rota: string; fazer: (u: User
   },
 };
 
+const ENVIAR = /^(Registar recebimento|Confirmar e emitir|Registar entrada|Registar saída|Transferir stock)$/;
+
 describe.each(Object.entries(OPERACOES))('%s com a resposta perdida', (_, op) => {
+  it('em dúvida, PEDIDO_INVALIDO (campo por preencher) não faz esquecer o id', async () => {
+    const s = servidor();
+    const rota = op.rota as 'POST /notas-credito';
+    s.rotas[rota] = perdida;
+    const u = abrir(s);
+    await entrar(u);
+    await op.fazer(u);
+    await screen.findByRole('alert');
+    s.rotas[rota] = () => recusa('PEDIDO_INVALIDO', 400);
+    await clicar(u, ENVIAR);
+    await waitFor(() => expect(corpos(s, op.caminho)).toHaveLength(2));
+    await waitFor(() => expect(screen.getByRole('alert')).not.toHaveTextContent(/resposta/i));
+    await area(u, 'Clientes');
+    s.rotas[rota] = perdida;
+    await op.fazer(u);
+    await waitFor(() => expect(corpos(s, op.caminho)).toHaveLength(3));
+    const c = corpos(s, op.caminho);
+    expect(c[2]?.id).toBe(c[0]?.id);
+  });
+
   it('mudar de ecrã e repetir manda o mesmo id', async () => {
     const s = servidor();
     s.rotas[op.rota as 'POST /notas-credito'] = perdida;
@@ -138,7 +160,7 @@ describe.each(Object.entries(OPERACOES))('%s com a resposta perdida', (_, op) =>
     await op.fazer(u);
     await screen.findByRole('alert');
     s.rotas[op.rota as 'POST /notas-credito'] = () => recusa('SESSAO_INVALIDA', 401);
-    await clicar(u, /^(Registar recebimento|Confirmar e emitir|Registar entrada|Registar saída|Transferir stock)$/);
+    await clicar(u, ENVIAR);
     await screen.findByRole('button', { name: 'Entrar' });
     s.rotas[op.rota as 'POST /notas-credito'] = perdida;
     await entrar(u);
@@ -157,6 +179,29 @@ describe.each(Object.entries(OPERACOES))('%s com a resposta perdida', (_, op) =>
     await screen.findByRole('alert');
     expect(screen.getByRole('main')).toHaveTextContent(/não se sabe/i);
   });
+});
+
+it('a recusa tardia de um pedido antigo não apaga o id novo em dúvida', async () => {
+  const s = servidor();
+  const { promessa, entregar } = adiada();
+  s.rotas['POST /stock/entradas'] = () => promessa;
+  const u = abrir(s);
+  await entrar(u);
+  await OPERACOES['entrada de stock']?.fazer(u);
+  await area(u, 'Clientes');
+  await area(u, 'Movimentos de stock');
+  await clicar(u, 'Nova entrada');
+  await clicar(u, 'Registar como novo');
+  s.rotas['POST /stock/entradas'] = perdida;
+  await OPERACOES['entrada de stock']?.fazer(u).catch(() => {});
+  await waitFor(() => expect(corpos(s, '/stock/entradas')).toHaveLength(2));
+  entregar(recusa('NAO_ENCONTRADO', 404));
+  await new Promise((r) => setTimeout(r, 20));
+  await area(u, 'Clientes');
+  await OPERACOES['entrada de stock']?.fazer(u);
+  await waitFor(() => expect(corpos(s, '/stock/entradas')).toHaveLength(3));
+  const c = corpos(s, '/stock/entradas');
+  expect(c[2]?.id).toBe(c[1]?.id);
 });
 
 it('duplo clique em Registar recebimento manda um só pedido', async () => {
