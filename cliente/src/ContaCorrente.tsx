@@ -7,7 +7,7 @@ import { dia } from './maputo';
 import { Paginas } from './Paginas';
 import type { Esquemas } from './servidor';
 
-const TIPOS: Record<Esquemas['MovimentoDaConta']['tipo'], string> = {
+export const TIPOS: Record<Esquemas['MovimentoDaConta']['tipo'], string> = {
   FATURA: 'Factura',
   FATURA_RECIBO: 'Factura-recibo',
   NOTA_CREDITO: 'Nota de crédito',
@@ -18,7 +18,7 @@ const TIPOS: Record<Esquemas['MovimentoDaConta']['tipo'], string> = {
   CANCELAMENTO: 'Cancelamento',
 };
 
-const DOCUMENTOS: Partial<Record<Esquemas['MovimentoDaConta']['tipo'], '/facturas/$id' | '/notas-credito/$id' | '/notas-debito/$id'>> = {
+export const DOCUMENTOS: Partial<Record<Esquemas['MovimentoDaConta']['tipo'], '/facturas/$id' | '/notas-credito/$id' | '/notas-debito/$id'>> = {
   FATURA: '/facturas/$id',
   FATURA_RECIBO: '/facturas/$id',
   NOTA_CREDITO: '/notas-credito/$id',
@@ -27,21 +27,10 @@ const DOCUMENTOS: Partial<Record<Esquemas['MovimentoDaConta']['tipo'], '/factura
 
 export function ContaCorrente() {
   const { id } = useParams({ strict: false }) as { id: string };
-  const pedir = usePedir();
-  const { pode } = useSessao();
-  const cliente = useQuery({
-    queryKey: ['cliente', id],
-    queryFn: () => pedir<Esquemas['Cliente']>('GET', `/clientes/${id}`),
-    enabled: pode('clientes:ver'),
-  });
   return (
     <>
       <Titulo>Conta-corrente</Titulo>
-      {cliente.data && (
-        <p>
-          {cliente.data.nome} — NUIT {cliente.data.nuit}
-        </p>
-      )}
+      <QuemE cliente={id} />
       <Paginas<Esquemas['MovimentoDaConta'], Esquemas['ContaCorrente']>
         caminho={`/clientes/${id}/conta-corrente`}
         pesquisavel={false}
@@ -83,6 +72,24 @@ export function ContaCorrente() {
         )}
       />
     </>
+  );
+}
+
+/** O nome e o NUIT do cliente, para quem os pode ver. */
+export function QuemE({ cliente }: { cliente: string }) {
+  const pedir = usePedir();
+  const { pode } = useSessao();
+  const { data } = useQuery({
+    queryKey: ['cliente', cliente],
+    queryFn: () => pedir<Esquemas['Cliente']>('GET', `/clientes/${cliente}`),
+    enabled: pode('clientes:ver'),
+  });
+  return (
+    data && (
+      <p>
+        {data.nome} — NUIT {data.nuit}
+      </p>
+    )
   );
 }
 

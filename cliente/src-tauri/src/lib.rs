@@ -8,7 +8,7 @@ pub mod ligacao;
 use documentos::Documentos;
 use impressora::{Ambiente, Impressoras, comandos};
 use ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Resposta, Servidor};
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 #[tauri::command]
 async fn pedir(servidor: State<'_, Servidor>, pedido: Pedido) -> Result<Resposta, Falha> {
@@ -22,8 +22,9 @@ async fn abrir_pdf(
     caminho: String,
     testemunho: String,
 ) -> Result<Resposta, Falha> {
-    let pdf = match servidor.pedir_pdf(caminho, testemunho).await? {
-        Documento::Pdf(pdf) => pdf,
+    let pedido = servidor.pedir_ficheiro(caminho, testemunho, "application/pdf");
+    let pdf = match pedido.await? {
+        Documento::Ficheiro(pdf) => pdf,
         Documento::Recusado(resposta) => return Ok(resposta),
     };
     let ficheiro = documentos
@@ -34,6 +35,16 @@ async fn abrir_pdf(
         estado: 200,
         corpo: serde_json::Value::Null,
     })
+}
+
+#[tauri::command]
+async fn guardar_diagnostico(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_diagnostico(&servidor, transferencias, testemunho).await
 }
 
 #[tauri::command]
@@ -52,6 +63,7 @@ pub fn executar() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             pedir,
             abrir_pdf,
+            guardar_diagnostico,
             obter_ligacao,
             definir_ligacao,
             comandos::listar_impressoras,

@@ -121,6 +121,8 @@ it('sem impressora guardada não há folha de teste; a falha da impressora diz-s
   simulador.falhaAoImprimir = 'SEM_PAPEL';
   await preencher(utilizador, { 'Endereço da impressora': '192.168.1.50' });
   await utilizador.click(guardar());
-  await utilizador.click(await screen.findByRole('button', { name: 'Imprimir folha de teste' }));
+  const prova = await screen.findByRole('button', { name: 'Imprimir folha de teste' });
+  await utilizador.click(prova);
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_LIGACAO.SEM_PAPEL);
+  expect(prova).toHaveFocus();
 });

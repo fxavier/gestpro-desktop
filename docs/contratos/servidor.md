@@ -203,7 +203,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Diagnóstico
 
-Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostico`, um ficheiro JSON do zip. **Nenhuma leva dados pessoais nem segredos**: contagens e versões, nunca o que as linhas têm. Os registos recolhem-se em memória (os últimos 500, desde o arranque), sem argumentos nem mensagens de excepções, e a mensagem só vai se for de uma classe nossa. Por isso a mensagem de `LOG` é sempre uma constante, e os dados vão nos argumentos (`DiagnosticoTest` falha se não for).
+Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostico`, um ficheiro JSON do zip. **Nenhuma leva dados pessoais nem segredos**: contagens, versões, as taxas, os limites da licença e o último número de cada série, nunca clientes, produtos nem documentos. Os registos recolhem-se em memória (os últimos 500, desde o arranque), sem argumentos nem mensagens de excepções, e a mensagem só vai se for de uma classe nossa. Por isso a mensagem de `LOG` é sempre uma constante, e os dados vão nos argumentos (`DiagnosticoTest` falha se não for).
 
 ## O segundo hash
 

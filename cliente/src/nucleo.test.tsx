@@ -155,6 +155,7 @@ it('cria, altera, desactiva e activa clientes', async () => {
   expect(enviados(simulador, 'PUT')[0]).toMatchObject({ caminho: `/clientes/${JOSE.id}`, corpo: { cidade: 'Nampula', nuit: JOSE.nuit } });
 
   await utilizador.click(screen.getByRole('button', { name: `Desactivar ${JOSE.nome}` }));
+  await utilizador.click(screen.getByRole('button', { name: 'Desactivar' }));
   await utilizador.click(await screen.findByRole('button', { name: `Activar ${JOSE.nome}` }));
   expect(await screen.findByRole('button', { name: `Desactivar ${JOSE.nome}` })).toBeVisible();
 });

@@ -3,7 +3,7 @@ import { useId, useState, type ChangeEvent } from 'react';
 import { data as formatar, PORQUE_LEITURA } from './Avisos';
 import { Erro, Espera, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
-import { usePedir, useSessao } from './contexto';
+import { useGuardarDiagnostico, usePedir, useSessao } from './contexto';
 import { Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
@@ -40,6 +40,7 @@ export function Licenca() {
       <Situacao />
       {pode('core_tenancy:configurar') && <Importacao ficheiros={FICHEIROS} />}
       {pode('core_tenancy:ver') && <PedidoDeLicenca />}
+      <Diagnostico />
     </>
   );
 }
@@ -88,6 +89,46 @@ function Situacao() {
             ))}
         </ul>
       )}
+    </>
+  );
+}
+
+/** O pacote para o suporte. Não depende da Licença: é quando ela falha que mais faz falta. */
+export function Diagnostico() {
+  const { pode, porPin } = useSessao();
+  if (porPin || !pode('core_tenancy:configurar')) return null;
+  return <GuardarDiagnostico />;
+}
+
+function GuardarDiagnostico() {
+  const guardar = useGuardarDiagnostico();
+  const { aDecorrer, erro, executar } = useAccao();
+  const [ficheiro, setFicheiro] = useState('');
+  return (
+    <>
+      <h2>Diagnóstico</h2>
+      <p>
+        Um ficheiro zip para enviar ao suporte, com um ficheiro por assunto: versões, base de dados, Licença e módulos,
+        séries, taxas, disco, configuração e os registos recentes do servidor, só desde o arranque. Não leva dados
+        pessoais nem segredos, nem clientes, produtos ou documentos: das séries vai só o último número de cada uma.
+      </p>
+      <Erro erro={erro} />
+      {/* Sem `disabled`, que tirava o foco. */}
+      <button
+        type="button"
+        aria-disabled={aDecorrer || undefined}
+        onClick={() =>
+          !aDecorrer &&
+          void executar(async () => {
+            setFicheiro('');
+            setFicheiro(await guardar());
+          })
+        }
+      >
+        Guardar o diagnóstico
+      </button>
+      {aDecorrer && <p role="status">A guardar o diagnóstico…</p>}
+      {ficheiro && <p role="status">Ficheiro guardado em {ficheiro}</p>}
     </>
   );
 }

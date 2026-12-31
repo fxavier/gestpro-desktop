@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
-import { ContextoAbrirPdf, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
+import { ContextoAbrirPdf, ContextoDiagnostico, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
 import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoImpulsos, ContextoTaloes, criarTaloes } from './Impressao';
@@ -127,6 +127,11 @@ export function Ligado({
     },
     [nativa, tratar],
   );
+  const guardarDiagnostico = useCallback(async () => {
+    const usado = testemunho.current;
+    const { ficheiro } = await tratar<{ ficheiro: string }>(usado, 'GET', () => nativa.guardarDiagnostico(usado ?? ''));
+    return ficheiro;
+  }, [nativa, tratar]);
   const pedir = useCallback(
     <T,>(...pedido: Parameters<Pedir>) => enviar<T>(testemunho.current, ...pedido),
     [enviar],
@@ -239,25 +244,27 @@ export function Ligado({
               <ContextoTaloes value={taloes}>
               <QueryClientProvider client={consultas}>
                 <ContextoPedir value={pedir as Pedir}>
-                  <ContextoAbrirPdf value={abrirPdf}>
-                    {sessao && contextoSessao ? (
-                      <ContextoSessao value={contextoSessao}>
-                        <Area />
-                      </ContextoSessao>
-                    ) : (
-                      <Acesso
-                        recado={recado}
-                        retomas={retomas}
-                        recordar={setRecado}
-                        mudarServidor={mudarServidor}
-                        entrou={(aberta, porPin = false) => {
-                          testemunho.current = aberta.testemunho;
-                          setRecado(null);
-                          setSessao({ ...aberta, porPin, desde: Date.now() });
-                        }}
-                      />
-                    )}
-                  </ContextoAbrirPdf>
+                  <ContextoDiagnostico value={guardarDiagnostico}>
+                    <ContextoAbrirPdf value={abrirPdf}>
+                      {sessao && contextoSessao ? (
+                        <ContextoSessao value={contextoSessao}>
+                          <Area />
+                        </ContextoSessao>
+                      ) : (
+                        <Acesso
+                          recado={recado}
+                          retomas={retomas}
+                          recordar={setRecado}
+                          mudarServidor={mudarServidor}
+                          entrou={(aberta, porPin = false) => {
+                            testemunho.current = aberta.testemunho;
+                            setRecado(null);
+                            setSessao({ ...aberta, porPin, desde: Date.now() });
+                          }}
+                        />
+                      )}
+                    </ContextoAbrirPdf>
+                  </ContextoDiagnostico>
                 </ContextoPedir>
               </QueryClientProvider>
               </ContextoTaloes>
