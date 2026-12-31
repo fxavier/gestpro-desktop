@@ -156,6 +156,10 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 É uma consulta: os documentos são da Faturação, que pede as mudanças de situação ao Núcleo (`nucleo.MudancasDeSituacao`) e o número da venda ao POS (`faturacao.VendasNosDocumentos`).
 
+## Diagnóstico
+
+Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostico`, um ficheiro JSON do zip. **Nenhuma leva dados pessoais nem segredos**: contagens e versões, nunca o que as linhas têm. Os registos recolhem-se em memória (os últimos 500, desde o arranque), sem argumentos nem mensagens de excepções, e a mensagem só vai se for de uma classe nossa. Por isso a mensagem de `LOG` é sempre uma constante, e os dados vão nos argumentos (`DiagnosticoTest` falha se não for).
+
 ## O segundo hash
 
 `hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.

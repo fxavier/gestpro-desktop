@@ -1270,6 +1270,17 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricoDoCliente' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /diagnostico:
+    get:
+      operationId: descarregarDiagnostico
+      description: |
+        O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      responses:
+        '200': { description: Resultado, content: { application/zip: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /fornecedores:
     get:
       operationId: listarFornecedores
