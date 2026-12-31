@@ -15,11 +15,14 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Todas as vias
-        shell: powershell
+        shell: bash
         run: |
+          printf '\xef\xbb\xbf' >"$RUNNER_TEMP/vias.ps1"
+          cat >>"$RUNNER_TEMP/vias.ps1" <<'FIMPS'
           $ErrorActionPreference = 'Continue'
           "PowerShell $($PSVersionTable.PSVersion); acento: ção $('ç'.Length)"
-          $T = 'C:\Prova Ação'; $P = "$T\programa"; $D = "$T\p & o'x %TEMP% ção"
+          [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
+          $T = 'C:\ProgramData\Prova'; $P = "$T\programa"; $D = "$T\p & o'x %TEMP% ção"
           New-Item -ItemType Directory $T, $P, $D | Out-Null
           $java = "$env:JAVA_HOME_21_X64\bin\java.exe"; $javaw = "$env:JAVA_HOME_21_X64\bin\javaw.exe"; $javac = "$env:JAVA_HOME_21_X64\bin\javac.exe"
           $fonte = @'
@@ -37,7 +40,8 @@ jobs:
               r.append(" | entrada=").append(new BufferedReader(new InputStreamReader(System.in)).readLine());
               out.println("Olá, reposição: ação «ç» " + r);
               Files.writeString(pasta.resolve("resultado.txt"), r + " | saida=" + a[1] + "\n");
-              if (a.length > 3) { new ProcessBuilder("ping", "-n", "300", "127.0.0.1").start(); Thread.sleep(300000); }
+              var g = new ProcessBuilder("whoami", "/all", "/fo", "list").redirectErrorStream(true).start(); Files.write(pasta.resolve("whoami.txt"), g.getInputStream().readAllBytes());
+                if (a.length > 3) { new ProcessBuilder("ping", "-n", "300", "127.0.0.1").start(); Thread.sleep(300000); }
               System.exit(Integer.parseInt(a[1]));
             }
           }
@@ -78,62 +82,21 @@ jobs:
 
           function Mostrar([string]$Via) {
             "RESULTADO [$Via] " + $(if (Test-Path "$D\resultado.txt") { [IO.File]::ReadAllText("$D\resultado.txt").Trim() } else { 'NAO CORREU' })
-            Remove-Item "$D\resultado.txt" -ErrorAction SilentlyContinue
+            if (Test-Path "$D\resultado.txt") { "   dono do ficheiro: $((Get-Acl "$D\resultado.txt").Owner)" }
+            if (Test-Path "$D\whoami.txt") { Copy-Item "$D\whoami.txt" "$T\whoami-$($Via.Substring(0, 1)).txt" -Force }
+            Remove-Item "$D\resultado.txt", "$D\whoami.txt" -ErrorAction SilentlyContinue
           }
 
-          "`n===== a) serviço temporário com a conta do outro, por WinSW e um .cmd"
-          foreach ($n in 10, 11, 0) {
-            $X = "$T\ferramenta-$n"; New-Item -ItemType Directory $X | Out-Null
-            ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, "$n", "$D\cfg.properties")
-            Lote $X "$X\args.txt"
-            Xml $X $F 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
-            Registar $F "$X\$F.exe"
-            $r = Get-Date
-            Start-Service $F -ErrorAction Continue
-            EsperarParado $F
-            "demorou $(((Get-Date) - $r).TotalSeconds) s; código no ficheiro: $(Get-Content "$X\codigo.txt" -ErrorAction SilentlyContinue)"
-            Get-CimInstance Win32_Service -Filter "Name='$F'" | Format-List StartName, State, ExitCode, ServiceSpecificExitCode | Out-String
-            Get-Content "$X\saida.txt" -Encoding utf8
-            Get-Content "$X\*.wrapper.log" -Encoding utf8
-            sc.exe delete $F
-            Mostrar "a: serviço temporário, saída $n"
-            Start-Sleep 1
-            Remove-Item $X -Recurse -Force; "pasta apagada: $(-not (Test-Path $X)); serviço: $((Get-Service $F -ErrorAction SilentlyContinue).Status)"
-          }
-
-          "`n===== a2) o mesmo, com a configuração num pipe em vez de num ficheiro"
-          $X = "$T\ferramenta-pipe"; New-Item -ItemType Directory $X | Out-Null
-          $np = "gestpro-$([guid]::NewGuid().ToString('N'))"
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "\\.\pipe\$np")
+          "`n===== a) segundo serviço com a conta do primeiro"
+          $X = "$T\ferramenta-a"; New-Item -ItemType Directory $X | Out-Null
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$D\cfg.properties")
           Lote $X "$X\args.txt"
           Xml $X $F 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
-          Registar $F "$X\$F.exe"
-          $seg = New-Object IO.Pipes.PipeSecurity
-          $seg.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ((New-Object Security.Principal.SecurityIdentifier $sid), 'Read, Synchronize', 'Allow')))
-          $seg.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ([Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'Allow')))
-          $pipe = New-Object IO.Pipes.NamedPipeServerStream ($np, 'Out', 1, 'Byte', 'Asynchronous', 0, 0, $seg)
-          $ar = $pipe.BeginWaitForConnection($null, $null)
-          Start-Service $F
-          foreach ($i in 1..60) { if ($ar.IsCompleted) { break }; Start-Sleep -Milliseconds 500 }
-          "ligou-se: $($ar.IsCompleted)"
-          if ($ar.IsCompleted) { $pipe.EndWaitForConnection($ar); $o = [Text.Encoding]::ASCII.GetBytes('SEGREDO=lido-do-pipe'); $pipe.Write($o, 0, $o.Length); $pipe.WaitForPipeDrain() }
-          $pipe.Dispose()
-          EsperarParado $F
-          "código: $(Get-Content "$X\codigo.txt")"; Get-Content "$X\saida.txt" -Encoding utf8
-          Mostrar 'a2: serviço temporário, segredo por pipe'
-
-          "`n===== a3) parar a meio: morrem todos os filhos?"
-          Remove-Item "$X\codigo.txt", "$X\saida.txt" -ErrorAction SilentlyContinue
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', '-', 'dorme')
-          Start-Service $F; Start-Sleep 6
-          "antes: " + (Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='PING.EXE' or Name='$F.exe'" | ForEach-Object { "$($_.Name)/$($_.ProcessId)" })
-          $r = Get-Date; Stop-Service $F; "parou em $(((Get-Date) - $r).TotalSeconds) s"; Start-Sleep 1
-          "depois: " + (Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='PING.EXE' or Name='$F.exe'" | ForEach-Object { "$($_.Name)/$($_.ProcessId)" })
-          "código depois de parar: «$(Get-Content "$X\codigo.txt" -ErrorAction SilentlyContinue)»"
-          Get-Content "$X\*.wrapper.log" -Encoding utf8
+          "a1, criado já com a conta:"; sc.exe create $F binPath= "$X\$F.exe" obj= $C type= own
+          "a2, criado e depois mudado:"; sc.exe create $F binPath= "$X\$F.exe"; sc.exe config $F obj= $C; sc.exe config $F obj= $C password= '""'
+          "conta: " + (Get-CimInstance Win32_Service -Filter "Name='$F'").StartName
           sc.exe delete $F
-          Get-Process PING, java -ErrorAction SilentlyContinue | Stop-Process -Force
-          Mostrar 'a3: interrompido'
+          Mostrar 'a: segundo serviço'
 
           "`n===== b) o próprio serviço, com outro XML"
           $X = "$T\modo"; New-Item -ItemType Directory $X | Out-Null
@@ -171,10 +134,12 @@ jobs:
           Tarefa 'RunEx, java' $viaJava '' $true
           Tarefa 'RunEx, javaw sem consola' $viaJavaw '' $true
           Tarefa 'principal ServiceAccount, cmd' $viaCmd 'ServiceAccount' $false
-          Tarefa 'principal ServiceAccount, java' $viaJava 'ServiceAccount' $false
+          Remove-Item "$X\saida.txt", "$X\codigo.txt" -ErrorAction SilentlyContinue
+          Tarefa 'principal ServiceAccount, cmd, outra vez' $viaCmd 'ServiceAccount' $false
+          "código no ficheiro: «$(Get-Content "$X\codigo.txt")»"; Get-Content "$X\saida.txt" -Encoding utf8
+          Tarefa 'principal ServiceAccount, java (entrada por fechar)' $viaJava 'ServiceAccount' $false
+          Get-Process java, javaw -ErrorAction SilentlyContinue | Stop-Process -Force
           Tarefa 'principal ServiceAccount, javaw' $viaJavaw 'ServiceAccount' $false
-          Tarefa 'principal S4U, java' $viaJava 'S4U' $false
-          Tarefa 'principal Password sem palavra-passe, java' $viaJava 'Password' $false
           # Direitos na window station e no desktop de quem chama.
           Add-Type -TypeDefinition @'
           using System; using System.Runtime.InteropServices; using System.Security.AccessControl; using System.Security.Principal;
@@ -199,6 +164,49 @@ jobs:
           Tarefa 'RunEx, cmd, com direitos na window station' $viaCmd '' $true
           Tarefa 'principal ServiceAccount, cmd, com direitos' $viaCmd 'ServiceAccount' $false
 
+          "`n===== c2) códigos exactos, repetidas vezes, com a tarefa e a entrada fechada"
+          foreach ($n in 0, 2, 9, 10, 11) {
+            Remove-Item "$X\saida.txt", "$X\codigo.txt" -ErrorAction SilentlyContinue
+            ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, "$n", "$D\cfg.properties")
+            Tarefa "principal ServiceAccount, saída $n" $viaCmd 'ServiceAccount' $false
+            "esperado $n, no ficheiro «$(Get-Content "$X\codigo.txt")»"
+          }
+
+          "`n===== c3) parar a tarefa a meio, e o prazo dela: morrem todos os filhos?"
+          function Processos { Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='PING.EXE' or Name='cmd.exe'" | Where-Object { $_.CommandLine -match 'Prova|300' } | ForEach-Object { "$($_.Name)/$($_.ProcessId) sessão $($_.SessionId)" } }
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', '-', 'dorme')
+          foreach ($caso in 'Stop-ScheduledTask', 'prazo de 1 minuto') {
+            Remove-Item "$X\saida.txt", "$X\codigo.txt" -ErrorAction SilentlyContinue
+            $op = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromMinutes(1)) -Priority 4
+            Register-ScheduledTask -TaskName 'gestpro-prova-t' -Action $viaCmd -Principal (New-ScheduledTaskPrincipal -UserId $C -LogonType ServiceAccount) -Settings $op -Force | Out-Null
+            Start-ScheduledTask 'gestpro-prova-t'; Start-Sleep 6
+            "$caso, antes: $(Processos)"
+            if ($caso -like 'Stop*') { Stop-ScheduledTask 'gestpro-prova-t' } else { Start-Sleep 75 }
+            Start-Sleep 2
+            "$caso, depois: $(Processos); estado $((Get-ScheduledTask 'gestpro-prova-t').State); código «$(Get-Content "$X\codigo.txt" -ErrorAction SilentlyContinue)»"
+            Get-Process java, PING -ErrorAction SilentlyContinue | Stop-Process -Force
+            Unregister-ScheduledTask 'gestpro-prova-t' -Confirm:$false
+            Mostrar "c: interrompida por $caso"
+          }
+
+          "`n===== d) um segredo que desaparece com quem o escreveu (DeleteOnClose)"
+          $criar = "`$f = New-Object IO.FileStream ('$D\morre.properties', 'CreateNew', 'Write', 'Read, Delete', 4096, 'DeleteOnClose, WriteThrough'); `$b = [Text.Encoding]::ASCII.GetBytes('SEGREDO=morre-comigo'); `$f.Write(`$b, 0, `$b.Length); `$f.Flush(); Start-Sleep 120"
+          $filho = Start-Process powershell.exe -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($criar))) -PassThru
+          Start-Sleep 5
+          "existe com o dono vivo: $(Test-Path "$D\morre.properties")"
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$D\morre.properties")
+          Tarefa 'principal ServiceAccount, a ler o segredo' $viaCmd 'ServiceAccount' $false
+          "existe depois de lido: $(Test-Path "$D\morre.properties")"
+          Stop-Process $filho -Force; Start-Sleep 1
+          "existe com o dono morto à força: $(Test-Path "$D\morre.properties")"
+
+          "`n===== a conta: serviço (b) e tarefa (c)"
+          Get-Content "$T\whoami-b.txt"
+          "----- diferenças da tarefa"
+          Compare-Object (Get-Content "$T\whoami-b.txt") (Get-Content "$T\whoami-c.txt") | Format-Table -AutoSize | Out-String -Width 200
+
           "`n===== registo de eventos"
           Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue | Where-Object Message -match 'GestProProva' | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message -replace '\s+', ' ')" }
           exit 0
+          FIMPS
+          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$RUNNER_TEMP/vias.ps1" </dev/null
