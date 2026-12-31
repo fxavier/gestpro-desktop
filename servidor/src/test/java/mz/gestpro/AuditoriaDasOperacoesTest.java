@@ -2,7 +2,11 @@ package mz.gestpro;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.LinkedHashSet;
@@ -13,7 +17,10 @@ import java.util.UUID;
 import mz.gestpro.nucleo.EmissorDeTaxas;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.TestPropertySource;
 
 /**
@@ -40,6 +47,14 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"),
         Map.entry("fecharSessaoPos", "Só o próprio operador a fecha (SESSAO_POS_DE_OUTRO), e a sessão diz quem é"));
 
+    @TempDir static Path DESTINO;
+
+    @DynamicPropertySource
+    static void comDestino(DynamicPropertyRegistry propriedades) {
+        propriedades.add("gestpro.copias.destino", DESTINO::toString);
+        propriedades.add("gestpro.copias.verificar-cada", () -> "1000h");
+    }
+
     @Autowired DSLContext bd;
     @Autowired EmissorDeTaxas emissorDeTaxas;
     private final Set<String> provadas = new LinkedHashSet<>();
@@ -54,6 +69,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
 
         identidade();
         configuracao();
+        copias();
         cadastros();
         armazensEContagens();
         terminais();
@@ -120,6 +136,24 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         audita("importarDesbloqueio", "relogio", "DESBLOQUEAR", () -> feito(204, pedir("PUT", "/licenca/desbloqueio", admin,
             Map.of("ficheiro", emissor.desbloqueio(instalacao, relogio.agora)))));
         audita("importarTaxas", "pacote_taxas", "IMPORTAR", () -> feito(200, pedir("PUT", "/taxas", admin, Map.of("ficheiro", emissorDeTaxas.pacote(1, EmissorDeTaxas.tabela(null))))));
+    }
+
+    /** Uma cópia a sério: sem ela não há contra o que experimentar o código. */
+    private void copias() {
+        try {
+            Files.writeString(DESTINO.resolve("gestpro-destino.txt"), instalacao.id());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+        segredos.add(DESTINO.getFileName().toString());
+        audita("escolherChaveDoFornecedor", "copia_config", "CRIAR", () -> feito(204, pedir("PUT", "/copias/chave-do-fornecedor", admin, Map.of("autorizar", false))));
+        audita("copiarAgora", "copia", "PEDIR", () -> feito(202, pedir("POST", "/copias", admin, null)));
+        var fim = System.nanoTime() + 60_000_000_000L;
+        while (pedir("GET", "/copias", admin, null).corpo().get("emCurso").asBoolean() && System.nanoTime() < fim) Thread.onSpinWait();
+        var estado = pedir("GET", "/copias", admin, null).corpo();
+        assertThat(estado.has("ultimaCopia")).as("%s", estado).isTrue();
+        audita("confirmarCodigo", "chave_das_copias", "EXPERIMENTAR_CODIGO", () -> assertThat(feito(200, pedir("POST", "/recuperacao/codigo/confirmacao", admin,
+            Map.of("codigoRecuperacao", codigoDeRecuperacao()))).corpo().get("abre").asBoolean()).isTrue());
     }
 
     private void cadastros() {

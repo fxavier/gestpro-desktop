@@ -20,3 +20,6 @@ server:
   # Cada pedido parado ocupa uns 200 KB: as 8192 ligações por omissão esgotavam a memória de um PC com 4 GB.
   tomcat.max-connections: 1000
 gestpro.dados: ${GESTPRO_DADOS}
+# Só quem administra o servidor os indica (docs/contratos/instalacao.md).
+gestpro.copias.destino: ${GESTPRO_COPIAS:}
+gestpro.postgres.bin: ${GESTPRO_POSTGRES_BIN:}

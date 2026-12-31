@@ -29,14 +29,14 @@ class OperacoesDeSeries {
     }
 
     @GetMapping("/registo")
-    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "core_tenancy:ver")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "core_tenancy:ver", transaccaoPropria = true)
     DecisaoDasSeries.Estado consultarRegistoDeSeries() {
         return series.consultar();
     }
 
     @PostMapping("/decisao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar")
+    @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar", transaccaoPropria = true)
     void decidirSeries(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Pedido pedido) {
         series.decidir(pedido.decisao(), autor.id());
     }

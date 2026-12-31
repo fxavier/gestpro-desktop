@@ -148,6 +148,11 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PAPEL_JA_REGISTADO: 'Já há uma factura registada com este número de papel.',
   TOTAL_DIFERENTE_DO_PAPEL: 'As linhas não somam o total do papel. Confira as quantidades, os preços e as taxas.',
   FATURA_SEM_PDF: 'Esta factura foi passada em papel: o documento é o papel, e não há outro para imprimir.',
+  COPIAS_SEM_DESTINO: 'Falta indicar no servidor onde se guardam as cópias de segurança.',
+  COPIAS_SEM_CODIGO: 'Gere um Código de recuperação novo: é com ele que se abrem as cópias de segurança.',
+  COPIAS_SEM_ESCOLHA: 'Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código.',
+  COPIA_EM_CURSO: 'Já está a ser feita uma cópia de segurança.',
+  DESTINO_DAS_COPIAS_INDISPONIVEL: 'O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

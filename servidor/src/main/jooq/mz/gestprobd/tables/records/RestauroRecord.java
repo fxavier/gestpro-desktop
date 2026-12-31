@@ -119,6 +119,20 @@ public class RestauroRecord extends UpdatableRecordImpl<RestauroRecord> {
         return (Instant) get(6);
     }
 
+    /**
+     * Setter for <code>restauro.desmentido_em</code>.
+     */
+    public void setDesmentidoEm(Instant value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>restauro.desmentido_em</code>.
+     */
+    public Instant getDesmentidoEm() {
+        return (Instant) get(7);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -142,7 +156,7 @@ public class RestauroRecord extends UpdatableRecordImpl<RestauroRecord> {
     /**
      * Create a detached, initialised RestauroRecord
      */
-    public RestauroRecord(UUID id, String motivo, Instant detectadoEm, Instant copiaDe, String decisao, UUID decididoPor, Instant decididoEm) {
+    public RestauroRecord(UUID id, String motivo, Instant detectadoEm, Instant copiaDe, String decisao, UUID decididoPor, Instant decididoEm, Instant desmentidoEm) {
         super(Restauro.RESTAURO);
 
         setId(id);
@@ -152,6 +166,7 @@ public class RestauroRecord extends UpdatableRecordImpl<RestauroRecord> {
         setDecisao(decisao);
         setDecididoPor(decididoPor);
         setDecididoEm(decididoEm);
+        setDesmentidoEm(desmentidoEm);
         resetTouchedOnNotNull();
     }
 }

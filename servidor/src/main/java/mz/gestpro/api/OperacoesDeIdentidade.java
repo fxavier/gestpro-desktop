@@ -67,7 +67,7 @@ class OperacoesDeIdentidade {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record CodigoRecuperacao(String codigoRecuperacao, String postoSubstituido) {}
 
-    record Confirmacao(@NotNull(message = FALTA) String palavraPasse) {}
+    record NovoCodigo(@NotNull(message = FALTA) String palavraPasse, String codigoActual) {}
 
     record Credenciais(@NotNull(message = FALTA) String nomeUtilizador, @NotNull(message = FALTA) String palavraPasse) {}
 
@@ -131,8 +131,8 @@ class OperacoesDeIdentidade {
     @PostMapping("/recuperacao/codigo")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar", transaccaoPropria = true)
-    CodigoRecuperacao gerarCodigoDeRecuperacao(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Confirmacao p) {
-        return new CodigoRecuperacao(acesso.gerarCodigoDeRecuperacao(autor, p.palavraPasse()), null);
+    CodigoRecuperacao gerarCodigoDeRecuperacao(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody NovoCodigo p) {
+        return new CodigoRecuperacao(acesso.gerarCodigoDeRecuperacao(autor, p.palavraPasse(), p.codigoActual()), null);
     }
 
     @PostMapping("/sessao")
