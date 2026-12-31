@@ -1,0 +1,204 @@
+# Temporário: só neste ramo, e sai no fim. Que vias correm um programa com a conta virtual de um serviço parado?
+name: Prova ferramenta Windows
+on:
+  push:
+    branches: [prova/windows-ferramenta]
+permissions:
+  contents: read
+concurrency:
+  group: prova-ferramenta-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  vias:
+    name: Vias
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - name: Todas as vias
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Continue'
+          "PowerShell $($PSVersionTable.PSVersion); acento: ção $('ç'.Length)"
+          $T = 'C:\Prova Ação'; $P = "$T\programa"; $D = "$T\p & o'x %TEMP% ção"
+          New-Item -ItemType Directory $T, $P, $D | Out-Null
+          $java = "$env:JAVA_HOME_21_X64\bin\java.exe"; $javaw = "$env:JAVA_HOME_21_X64\bin\javaw.exe"; $javac = "$env:JAVA_HOME_21_X64\bin\javac.exe"
+          $fonte = @'
+          import java.io.*; import java.nio.charset.StandardCharsets; import java.nio.file.*; import java.util.*;
+          public class Prog {
+            public static void main(String[] a) throws Exception {
+              var out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
+              var r = new StringBuilder();
+              var w = new ProcessBuilder("whoami", "/user", "/fo", "csv", "/nh").redirectErrorStream(true).start();
+              r.append("quem=").append(new String(w.getInputStream().readAllBytes()).trim());
+              var pasta = Path.of(a[0]);
+              r.append(" | pasta=").append(pasta);
+              r.append(" | leu=").append(Files.readString(pasta.resolve("so-da-conta.txt")).trim());
+              if (!a[2].equals("-")) { var p = new Properties(); try (var i = Files.newInputStream(Path.of(a[2]))) { p.load(i); } r.append(" | config=").append(p.getProperty("SEGREDO")); }
+              r.append(" | entrada=").append(new BufferedReader(new InputStreamReader(System.in)).readLine());
+              out.println("Olá, reposição: ação «ç» " + r);
+              Files.writeString(pasta.resolve("resultado.txt"), r + " | saida=" + a[1] + "\n");
+              if (a.length > 3) { new ProcessBuilder("ping", "-n", "300", "127.0.0.1").start(); Thread.sleep(300000); }
+              System.exit(Integer.parseInt(a[1]));
+            }
+          }
+          '@
+          [IO.File]::WriteAllText("$P\Prog.java", $fonte)
+          & $javac -encoding UTF-8 -d $P "$P\Prog.java"
+          "javac $LASTEXITCODE"
+          Invoke-WebRequest 'https://github.com/winsw/winsw/releases/download/v2.15.0/WinSW-x64.exe' -OutFile "$P\winsw.exe" -UseBasicParsing
+          "WinSW $((Get-FileHash "$P\winsw.exe").Hash)"
+
+          $S = 'GestProProva'; $C = "NT SERVICE\$S"; $F = 'GestProProvaFerr'
+          function ArgFicheiro([string]$Destino, [string[]]$Args2) {
+            [IO.File]::WriteAllText($Destino, (($Args2 | ForEach-Object { '"' + $_.Replace('\', '\\') + '"' }) -join "`r`n"), [Text.Encoding]::Default)
+          }
+          function Lote([string]$Pasta, [string]$ArgF) {
+            [IO.File]::WriteAllText("$Pasta\correr.cmd", "@echo off`r`n`"$java`" `"@$ArgF`" <nul >`"%~dp0saida.txt`" 2>&1`r`n>`"%~dp0codigo.txt`" echo %errorlevel%`r`n", [Text.Encoding]::ASCII)
+          }
+          function Xml([string]$Pasta, [string]$Id, [string]$Exe, [string]$Argumentos) {
+            Copy-Item "$P\winsw.exe" "$Pasta\$Id.exe" -Force
+            [IO.File]::WriteAllText("$Pasta\$Id.xml", "<service><id>$Id</id><name>$Id</name><description>x</description><executable>$Exe</executable><arguments>$([Security.SecurityElement]::Escape($Argumentos))</arguments><stoptimeout>5 sec</stoptimeout></service>", (New-Object Text.UTF8Encoding $false))
+          }
+          function Registar([string]$Id, [string]$Exe) {
+            New-Service -Name $Id -BinaryPathName "`"$Exe`"" -StartupType Manual | Out-Null
+            sc.exe config $Id obj= $C
+          }
+          function EsperarParado([string]$Id) { foreach ($i in 1..60) { if ((Get-Service $Id).Status -eq 'Stopped') { return }; Start-Sleep -Milliseconds 500 }; "NAO PAROU" }
+
+          # O serviço principal, parado, dono da pasta.
+          $M = "$T\principal"; New-Item -ItemType Directory $M | Out-Null
+          Xml $M $S $java "`"@$M\args.txt`""
+          Registar $S "$M\$S.exe"
+          $sid = [regex]::Match((sc.exe showsid $S | Out-String), 'S-1-5-80-[\d-]+').Value
+          "SID $sid"
+          icacls $T /grant "*${sid}:(OI)(CI)M" /q
+          icacls $D /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "*${sid}:(OI)(CI)M" /q
+          [IO.File]::WriteAllText("$D\so-da-conta.txt", 'só dela')
+          [IO.File]::WriteAllText("$D\cfg.properties", 'SEGREDO=lido-do-ficheiro')
+
+          function Mostrar([string]$Via) {
+            "RESULTADO [$Via] " + $(if (Test-Path "$D\resultado.txt") { [IO.File]::ReadAllText("$D\resultado.txt").Trim() } else { 'NAO CORREU' })
+            Remove-Item "$D\resultado.txt" -ErrorAction SilentlyContinue
+          }
+
+          "`n===== a) serviço temporário com a conta do outro, por WinSW e um .cmd"
+          foreach ($n in 10, 11, 0) {
+            $X = "$T\ferramenta-$n"; New-Item -ItemType Directory $X | Out-Null
+            ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, "$n", "$D\cfg.properties")
+            Lote $X "$X\args.txt"
+            Xml $X $F 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
+            Registar $F "$X\$F.exe"
+            $r = Get-Date
+            Start-Service $F -ErrorAction Continue
+            EsperarParado $F
+            "demorou $(((Get-Date) - $r).TotalSeconds) s; código no ficheiro: $(Get-Content "$X\codigo.txt" -ErrorAction SilentlyContinue)"
+            Get-CimInstance Win32_Service -Filter "Name='$F'" | Format-List StartName, State, ExitCode, ServiceSpecificExitCode | Out-String
+            Get-Content "$X\saida.txt" -Encoding utf8
+            Get-Content "$X\*.wrapper.log" -Encoding utf8
+            sc.exe delete $F
+            Mostrar "a: serviço temporário, saída $n"
+            Start-Sleep 1
+            Remove-Item $X -Recurse -Force; "pasta apagada: $(-not (Test-Path $X)); serviço: $((Get-Service $F -ErrorAction SilentlyContinue).Status)"
+          }
+
+          "`n===== a2) o mesmo, com a configuração num pipe em vez de num ficheiro"
+          $X = "$T\ferramenta-pipe"; New-Item -ItemType Directory $X | Out-Null
+          $np = "gestpro-$([guid]::NewGuid().ToString('N'))"
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "\\.\pipe\$np")
+          Lote $X "$X\args.txt"
+          Xml $X $F 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
+          Registar $F "$X\$F.exe"
+          $seg = New-Object IO.Pipes.PipeSecurity
+          $seg.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ((New-Object Security.Principal.SecurityIdentifier $sid), 'Read, Synchronize', 'Allow')))
+          $seg.AddAccessRule((New-Object IO.Pipes.PipeAccessRule ([Security.Principal.WindowsIdentity]::GetCurrent().User, 'FullControl', 'Allow')))
+          $pipe = New-Object IO.Pipes.NamedPipeServerStream ($np, 'Out', 1, 'Byte', 'Asynchronous', 0, 0, $seg)
+          $ar = $pipe.BeginWaitForConnection($null, $null)
+          Start-Service $F
+          foreach ($i in 1..60) { if ($ar.IsCompleted) { break }; Start-Sleep -Milliseconds 500 }
+          "ligou-se: $($ar.IsCompleted)"
+          if ($ar.IsCompleted) { $pipe.EndWaitForConnection($ar); $o = [Text.Encoding]::ASCII.GetBytes('SEGREDO=lido-do-pipe'); $pipe.Write($o, 0, $o.Length); $pipe.WaitForPipeDrain() }
+          $pipe.Dispose()
+          EsperarParado $F
+          "código: $(Get-Content "$X\codigo.txt")"; Get-Content "$X\saida.txt" -Encoding utf8
+          Mostrar 'a2: serviço temporário, segredo por pipe'
+
+          "`n===== a3) parar a meio: morrem todos os filhos?"
+          Remove-Item "$X\codigo.txt", "$X\saida.txt" -ErrorAction SilentlyContinue
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', '-', 'dorme')
+          Start-Service $F; Start-Sleep 6
+          "antes: " + (Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='PING.EXE' or Name='$F.exe'" | ForEach-Object { "$($_.Name)/$($_.ProcessId)" })
+          $r = Get-Date; Stop-Service $F; "parou em $(((Get-Date) - $r).TotalSeconds) s"; Start-Sleep 1
+          "depois: " + (Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='PING.EXE' or Name='$F.exe'" | ForEach-Object { "$($_.Name)/$($_.ProcessId)" })
+          "código depois de parar: «$(Get-Content "$X\codigo.txt" -ErrorAction SilentlyContinue)»"
+          Get-Content "$X\*.wrapper.log" -Encoding utf8
+          sc.exe delete $F
+          Get-Process PING, java -ErrorAction SilentlyContinue | Stop-Process -Force
+          Mostrar 'a3: interrompido'
+
+          "`n===== b) o próprio serviço, com outro XML"
+          $X = "$T\modo"; New-Item -ItemType Directory $X | Out-Null
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '11', "$D\cfg.properties")
+          Lote $X "$X\args.txt"
+          Copy-Item "$M\$S.xml" "$X\guardado.xml"
+          Xml $M $S 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
+          Start-Service $S; EsperarParado $S
+          "código: $(Get-Content "$X\codigo.txt")"
+          Copy-Item "$X\guardado.xml" "$M\$S.xml" -Force
+          Mostrar 'b: o próprio serviço em modo de ferramenta'
+
+          "`n===== c) tarefas agendadas"
+          $X = "$T\tarefa"; New-Item -ItemType Directory $X | Out-Null
+          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$D\cfg.properties")
+          Lote $X "$X\args.txt"
+          $agenda = New-Object -ComObject 'Schedule.Service'; $agenda.Connect()
+          $viaCmd = New-ScheduledTaskAction -Execute 'C:\Windows\System32\cmd.exe' -Argument "/d /c `"$X\correr.cmd`"" -WorkingDirectory 'C:\Windows\System32'
+          $viaJava = New-ScheduledTaskAction -Execute $java -Argument "`"@$X\args.txt`"" -WorkingDirectory 'C:\Windows\System32'
+          $viaJavaw = New-ScheduledTaskAction -Execute $javaw -Argument "`"@$X\args.txt`"" -WorkingDirectory 'C:\Windows\System32'
+          function Tarefa([string]$Via, $Accao, [string]$Logon, [bool]$RunEx) {
+            try {
+              $a = @{ TaskName = 'gestpro-prova-t'; Action = $Accao; Force = $true; ErrorAction = 'Stop' }
+              if ($Logon) { $a.Principal = New-ScheduledTaskPrincipal -UserId $C -LogonType $Logon }
+              Register-ScheduledTask @a | Out-Null
+              $t = $agenda.GetFolder('\').GetTask('gestpro-prova-t')
+              if ($RunEx) { $t.RunEx($null, 0, 0, $C) | Out-Null } else { $t.Run($null) | Out-Null }
+              foreach ($i in 1..15) { Start-Sleep 1; $t = $agenda.GetFolder('\').GetTask('gestpro-prova-t'); if ($t.State -ne 4 -and $t.State -ne 2) { break } }
+              "tarefa [$Via]: estado $($t.State), resultado 0x$('{0:x}' -f $t.LastTaskResult)"
+            } catch { "tarefa [$Via]: ERRO $($_.Exception.Message)" }
+            Unregister-ScheduledTask 'gestpro-prova-t' -Confirm:$false -ErrorAction SilentlyContinue
+            Mostrar "c: $Via"
+          }
+          Tarefa 'RunEx, cmd (o que há hoje)' $viaCmd '' $true
+          Tarefa 'RunEx, java' $viaJava '' $true
+          Tarefa 'RunEx, javaw sem consola' $viaJavaw '' $true
+          Tarefa 'principal ServiceAccount, cmd' $viaCmd 'ServiceAccount' $false
+          Tarefa 'principal ServiceAccount, java' $viaJava 'ServiceAccount' $false
+          Tarefa 'principal ServiceAccount, javaw' $viaJavaw 'ServiceAccount' $false
+          Tarefa 'principal S4U, java' $viaJava 'S4U' $false
+          Tarefa 'principal Password sem palavra-passe, java' $viaJava 'Password' $false
+          # Direitos na window station e no desktop de quem chama.
+          Add-Type -TypeDefinition @'
+          using System; using System.Runtime.InteropServices; using System.Security.AccessControl; using System.Security.Principal;
+          public class Janela : NativeObjectSecurity {
+            [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
+            [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint t);
+            [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+            class H : SafeHandle { public H(IntPtr h) : base(IntPtr.Zero, false) { SetHandle(h); } public override bool IsInvalid { get { return handle == IntPtr.Zero; } } protected override bool ReleaseHandle() { return true; } }
+            H h;
+            Janela(H h) : base(false, ResourceType.WindowObject, h, AccessControlSections.Access) { this.h = h; }
+            void Dar(SecurityIdentifier s) { AddAccessRule(new R(s)); Persist(h, AccessControlSections.Access); }
+            class R : AccessRule { public R(SecurityIdentifier s) : base(s, 0x000F037F, false, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow) { } }
+            public static void DarTudo(string sid) { var s = new SecurityIdentifier(sid); new Janela(new H(GetProcessWindowStation())).Dar(s); new Janela(new H(GetThreadDesktop(GetCurrentThreadId()))).Dar(s); }
+            public override Type AccessRightType { get { return typeof(int); } }
+            public override Type AccessRuleType { get { return typeof(AccessRule); } }
+            public override Type AuditRuleType { get { return typeof(AuditRule); } }
+            public override AccessRule AccessRuleFactory(IdentityReference i, int m, bool h, InheritanceFlags f, PropagationFlags p, AccessControlType t) { throw new NotImplementedException(); }
+            public override AuditRule AuditRuleFactory(IdentityReference i, int m, bool h, InheritanceFlags f, PropagationFlags p, AuditFlags t) { throw new NotImplementedException(); }
+          }
+          '@
+          try { [Janela]::DarTudo($sid); "direitos dados na sessão $((Get-Process -Id $PID).SessionId)" } catch { "direitos: ERRO $($_.Exception.Message)" }
+          Tarefa 'RunEx, cmd, com direitos na window station' $viaCmd '' $true
+          Tarefa 'principal ServiceAccount, cmd, com direitos' $viaCmd 'ServiceAccount' $false
+
+          "`n===== registo de eventos"
+          Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue | Where-Object Message -match 'GestProProva' | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message -replace '\s+', ' ')" }
+          exit 0
