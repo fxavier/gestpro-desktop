@@ -138,11 +138,13 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PACOTE_ANTERIOR: 'Este pacote de taxas é mais antigo do que o que está em uso.',
   PACOTE_EM_CONFLITO: 'Já se importou outro pacote de taxas com este número. Contacte o suporte.',
   TAXAS_INCOMPLETAS: 'Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte.',
-  TAXAS_CONTRA_DOCUMENTOS: 'Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.',
   SERIES_POR_CONFIRMAR: 'A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir.',
   REGISTO_DE_SERIES_INDISPONIVEL:
     'O servidor não consegue gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete.',
   SEM_PROVA: 'O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.',
+  PAPEL_JA_REGISTADO: 'Já há uma factura registada com este número de papel.',
+  TOTAL_DIFERENTE_DO_PAPEL: 'As linhas não somam o total do papel. Confira as quantidades, os preços e as taxas.',
+  FATURA_SEM_PDF: 'Esta factura foi passada em papel: o documento é o papel, e não há outro para imprimir.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

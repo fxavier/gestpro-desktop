@@ -39,7 +39,7 @@ class DocumentosDoMes {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record DocumentoDoMes(UUID id, String tipo, String numero, Instant dataEmissao, String clienteNome, String clienteNuit, String refere, String subtotal, String ivaTotal, String total, String hash,
-        boolean cancelado, Instant canceladoEm, List<BasePorTaxa> bases) {}
+        boolean cancelado, Instant canceladoEm, Boolean contingencia, List<BasePorTaxa> bases) {}
 
     record Pagina(List<DocumentoDoMes> itens, int total) {}
 
@@ -85,7 +85,7 @@ class DocumentosDoMes {
             Documento.somar(t.getValue(), LinhaDeFatura::subtotal).toPlainString(), Documento.somar(t.getValue(), LinhaDeFatura::iva).toPlainString())).toList();
         return new DocumentoDoMes(d.uuid("id"), d.tipo(), d.texto("numero"), d.instante("data_emissao"), d.texto("cliente_nome"), d.texto("cliente_nuit"),
             d.especie() == Especie.FATURA ? null : d.texto("fatura_numero"), texto(d.valor("subtotal")), texto(d.valor("iva_total")), texto(d.valor("total")), d.texto("hash"),
-            canceladas.containsKey(d.uuid("id")), canceladas.get(d.uuid("id")), bases);
+            canceladas.containsKey(d.uuid("id")), canceladas.get(d.uuid("id")), d.uuid("serie") == null ? true : null, bases);
     }
 
     private static String texto(BigDecimal valor) {

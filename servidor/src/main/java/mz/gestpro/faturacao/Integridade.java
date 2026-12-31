@@ -42,6 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
 class Integridade {
     static final int LOTE = 500, MAXIMO = 1000;
     private static final Pattern NUMERO = Pattern.compile("[A-Z]+(-[A-Z0-9]{4})?/[0-9]{4}/[0-9]{6,}");
+    private static final String ANTES_DO_NUMERO = "\\b([Ff]atura|factura|crédito|débito) ";
 
     enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE }
 
@@ -83,6 +84,7 @@ class Integridade {
                     for (var l : todas) if (!l.decidida()) falhas.add(new Falha(serie.numero(l.desde()), Motivo.LACUNA_NAO_BATE));
                     verificadas += verificar(especie, serie, lacunas, lote, porLancar, falhas);
                 }
+            if (especie == Especie.FATURA) verificadas += verificar(especie, Contingencia.cadeia(bd), List.of(), lote, porLancar, falhas);
             // Os que sobram: o documento foi apagado, ou já tem outro lançamento.
             var existem = documentos.existentes(especie.tabela, porLancar.values().stream().map(DeDocumento::documento).toList());
             for (var l : porLancar.values())
@@ -126,7 +128,7 @@ class Integridade {
         for (var l : lancados) porLancar.put(l.lancamento(), l);
         for (var g : bd.fetch(gravados)) {
             var l = porLancar.remove(g.value1());
-            if (l == null || !l.documento().equals(g.value2()) || l.total() == null || l.total().compareTo(g.value3()) != 0 || !numero(l.historico()).equals(g.value4()))
+            if (l == null || !l.documento().equals(g.value2()) || l.total() == null || l.total().compareTo(g.value3()) != 0 || !cita(l.historico(), g.value4()))
                 falhas.add(new Falha(g.value4(), Motivo.LANCAMENTO_NAO_BATE));
         }
         for (var l : porLancar.values()) falhas.add(new Falha(numero(l.historico()), Motivo.LANCAMENTO_NAO_BATE));
@@ -158,10 +160,17 @@ class Integridade {
         return verificados;
     }
 
-    /** O histórico cita sempre o número do documento. */
-    private static String numero(String historico) {
+    /** O número que o histórico cita: o que vem depois de «factura», e só sem isso o que tiver a forma dos nossos, que um papel também pode ter no fim. */
+    static String numero(String historico) {
+        var citado = historico.replaceFirst("^.*" + ANTES_DO_NUMERO, "");
+        if (!citado.equals(historico)) return citado.replaceFirst(" \\(.*", ""); // «(anulação de FR/2027/000001)»
         var n = NUMERO.matcher(historico);
         return n.find() ? n.group() : historico;
+    }
+
+    /** Se acaba neste número, inteiro: «A 12» não cita «12». */
+    private static boolean cita(String historico, String numero) {
+        return historico.matches(".*" + ANTES_DO_NUMERO + Pattern.quote(numero));
     }
 
     /** Um contador adulterado pode saltar milhões de números: param no máximo, para não esgotar a memória. */

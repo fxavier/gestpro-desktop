@@ -133,7 +133,7 @@ class PacoteDeTaxasTest {
             anteriores.forEach(a -> taxas.importar(a, UUID.randomUUID()));
             var antes = taxas.consultar();
             try {
-                var importadas = taxas.importar(ficheiro, UUID.randomUUID());
+                var importadas = taxas.importar(ficheiro, UUID.randomUUID()).taxas();
                 assertThat(taxas.consultar()).isEqualTo(importadas);
                 var ordem = List.of("ISENTA", "REDUZIDA", "NORMAL");
                 var iva = importadas.iva().stream().sorted(java.util.Comparator.comparing(l -> ordem.indexOf(l.categoria()))).map(l -> {
