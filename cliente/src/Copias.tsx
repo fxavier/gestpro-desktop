@@ -164,29 +164,63 @@ export function Copias() {
   );
 }
 
+/** O caminho do comando em cada sistema (`instalacao.md`), e uma pasta que lá serve de exemplo. */
+const SISTEMAS = [
+  {
+    nome: 'Windows',
+    comando:
+      'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\Program Files\\GestPro Servidor\\pacote\\instalacao\\gestpro-instalacao.ps1"',
+    destino: 'E:\\GestPro',
+    barra: '\\',
+  },
+  {
+    nome: 'Ubuntu',
+    comando: 'sudo /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh',
+    destino: '/mnt/copias/gestpro',
+    barra: '/',
+  },
+  {
+    nome: 'macOS',
+    comando: 'sudo "/Library/Application Support/GestPro Servidor/pacote/instalacao/gestpro-instalacao.sh"',
+    destino: '/Volumes/Copias/GestPro',
+    barra: '/',
+  },
+];
+
+function Comandos({ accao, copia }: { accao: 'destino' | 'repor'; copia?: string }) {
+  return (
+    <Dados
+      linhas={SISTEMAS.map(({ nome, comando, destino, barra }) => [
+        nome,
+        <code className="hash">{`${comando} ${accao} "${destino}${copia ? barra + copia : ''}"`}</code>,
+      ])}
+    />
+  );
+}
+
 /** O que a janela não faz: mexe em pastas e na base inteira, e pede as permissões de quem administra o computador. */
-function NoServidor({ ultima }: { ultima?: string }) {
+function NoServidor({ ultima = 'AAAA-MM-DDTHHMMSSZ' }: { ultima?: string }) {
   const titulo = useId();
   return (
     <section aria-labelledby={titulo}>
       <h2 id={titulo}>No computador do Servidor</h2>
       <p>
-        Escolher o destino e repor uma cópia não se fazem aqui: fazem-se nesse computador, na linha de comandos, como
-        administrador. O comando está na pasta «instalacao» do programa do Servidor (.ps1 em Windows, .sh em Ubuntu e
-        macOS).
+        Escolher o destino e repor uma cópia não se fazem aqui: fazem-se nesse computador, na linha de comandos. Em
+        Windows, num PowerShell aberto como administrador; em Ubuntu e macOS, no Terminal. Copie o comando do sistema
+        desse computador e troque só a pasta que está entre aspas no fim.
       </p>
       <h3>Escolher o destino, ou mudar de disco</h3>
-      <p className="hash">gestpro-instalacao destino &lt;pasta&gt;</p>
+      <Comandos accao="destino" />
       <p>
-        Prepara a pasta e reinicia o Servidor: os Postos ficam parados um momento. Use um disco ou uma pen ligados a esse
-        computador, e não uma pasta da rede.
+        Prepara a pasta e reinicia o Servidor: os Postos ficam parados um momento. Use uma pasta nova ou vazia, num disco
+        ou numa pen ligados a esse computador, e não uma pasta da rede.
       </p>
       <h3>Repor uma cópia</h3>
-      <p className="hash">gestpro-instalacao repor &lt;pasta da cópia&gt;</p>
+      <Comandos accao="repor" copia={ultima} />
       <p>
-        A pasta da cópia é a que tem a data no nome, dentro do destino{ultima && <> (a última é «{ultima}»)</>}. Troca a base
-        de dados inteira: o que se registou depois dessa cópia deixa de lá estar, e antes de voltar a emitir decide-se a
-        numeração. Noutro computador é preciso o Código de recuperação.
+        A pasta da cópia é a que tem a data no nome, dentro do destino. Troca a base de dados inteira: o que se registou
+        depois dessa cópia deixa de lá estar, e antes de voltar a emitir decide-se a numeração. Noutro computador é
+        preciso o Código de recuperação.
       </p>
     </section>
   );

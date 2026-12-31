@@ -280,12 +280,22 @@ it('sem permissão não se consulta nem há ecrã', async () => {
   expect(simulador.pedidos.filter((p) => p.caminho === '/copias')).toEqual([]);
 });
 
-it('os comandos do servidor explicam-se, e o ecrã não finge fazê-los', async () => {
+it('os comandos do servidor copiam-se tal como se usam em cada sistema, e o ecrã não finge fazê-los', async () => {
   await abrirEcra(servidor());
   const zona = screen.getByRole('region', { name: 'No computador do Servidor' });
-  expect(zona).toHaveTextContent('gestpro-instalacao destino <pasta>');
-  expect(zona).toHaveTextContent('gestpro-instalacao repor <pasta da cópia>');
-  expect(zona).toHaveTextContent('como administrador');
+  const comandos = [...zona.querySelectorAll('code')].map((c) => c.textContent);
+  const WINDOWS = 'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\\Program Files\\GestPro Servidor\\pacote\\instalacao\\gestpro-instalacao.ps1"';
+  const UBUNTU = 'sudo /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh';
+  const MACOS = 'sudo "/Library/Application Support/GestPro Servidor/pacote/instalacao/gestpro-instalacao.sh"';
+  expect(comandos).toEqual([
+    `${WINDOWS} destino "E:\\GestPro"`,
+    `${UBUNTU} destino "/mnt/copias/gestpro"`,
+    `${MACOS} destino "/Volumes/Copias/GestPro"`,
+    `${WINDOWS} repor "E:\\GestPro\\${BOA.pasta}"`,
+    `${UBUNTU} repor "/mnt/copias/gestpro/${BOA.pasta}"`,
+    `${MACOS} repor "/Volumes/Copias/GestPro/${BOA.pasta}"`,
+  ]);
+  expect(zona).toHaveTextContent('PowerShell aberto como administrador');
   expect(within(zona).queryByRole('button')).not.toBeInTheDocument();
 });
 
