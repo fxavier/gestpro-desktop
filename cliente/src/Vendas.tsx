@@ -7,10 +7,11 @@ import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { decimalDigitado, emDinheiro, emQuantidade } from './dinheiro';
 import { LinhasDoDocumento } from './Facturas';
+import { Talao, useGaveta } from './Impressao';
 import { diaEHora } from './maputo';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
-import { MEIOS_DE_VENDA } from './Pos';
+import { MEIOS_DE_VENDA, TalaoDaVenda } from './Pos';
 import { SubTitulo } from './Registos';
 import { Recusa, type Esquemas } from './servidor';
 
@@ -94,6 +95,7 @@ export function VendaDoPos() {
           ['Situação', venda.anulada ? 'Anulada' : undefined],
         ]}
       />
+      <TalaoDaVenda venda={venda} />
       <LinhasDoDocumento linhas={venda.linhas} />
       <SubTitulo>Pagamentos</SubTitulo>
       <ul>
@@ -114,6 +116,11 @@ export function VendaDoPos() {
                 {diaEHora(d.feitaEm)} — {d.anulacao ? 'Anulação' : 'Devolução'}, nota de crédito {d.notaCredito},{' '}
                 {emDinheiro(d.total)} MT: {d.motivo}
                 {d.aprovadaPor && ' (aprovada por um supervisor)'}
+                <Talao
+                  caminho={`/notas-credito/${d.id}`}
+                  rotulo={`Imprimir talão da nota ${d.notaCredito}`}
+                  garantia="A devolução está feita: não a repita. Só o talão é que não saiu."
+                />
               </li>
             ))}
           </ul>
@@ -182,6 +189,7 @@ function Devolver({
   const consultas = useQueryClient();
   const caminho = caminhoDasDevolucoes(venda.id);
   const repetir = useAccao();
+  const abrirGaveta = useGaveta();
   const [falha, setFalha] = useState<unknown>(null);
   const { aprovar, aPedir, dialogo } = useAprovacao();
   // Anular o que ainda não teve devoluções devolve pelos meios com que se pagou.
@@ -193,7 +201,11 @@ function Devolver({
     setFalha(null);
     recusada(null);
     try {
-      await operacao.fazer(() => aprovar((credencial) => pedir('POST', caminho, pedido, credencial)), pedido);
+      const { abrirGaveta: impulso } = await operacao.fazer(
+        () => aprovar((credencial) => pedir<Venda>('POST', caminho, pedido, credencial)),
+        pedido,
+      );
+      abrirGaveta(impulso, pedido.id);
     } catch (erro) {
       setFalha(erro);
       // O dinheiro sai da gaveta da sessão POS de quem devolve.

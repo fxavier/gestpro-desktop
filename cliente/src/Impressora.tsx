@@ -1,15 +1,13 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { aviso, Campo, Erro, Escolha, Espera, Formulario, mudarEFocar, Titulo, useAccao } from './comum';
+import { ContextoTaloes, Papel } from './Impressao';
 import type { EstadoImpressora, Impressora, ImpressoraNativa } from './ligacao/contrato';
 
-// `imprimir` entra com o talão.
-export type NativaDaImpressora = Omit<ImpressoraNativa, 'imprimir'>;
-
 /** A impressora é deste computador: fala-se com a ligação nativa, não com o servidor. */
-export const ContextoImpressora = createContext<NativaDaImpressora | null>(null);
+export const ContextoImpressora = createContext<ImpressoraNativa | null>(null);
 
-function useImpressoraNativa() {
+export function useImpressoraNativa() {
   const nativa = useContext(ContextoImpressora);
   if (!nativa) throw new Error('Falta o ContextoImpressora');
   return nativa;
@@ -51,7 +49,7 @@ export function ImpressoraDoPosto() {
   );
 }
 
-function Escolhida({ nativa, guardada }: { nativa: NativaDaImpressora; guardada: Impressora | null }) {
+function Escolhida({ nativa, guardada }: { nativa: ImpressoraNativa; guardada: Impressora | null }) {
   const consultas = useQueryClient();
   const [tipo, setTipo] = useState(guardada?.ligacao.tipo ?? 'REDE');
   const [pagina, setPagina] = useState(guardada?.paginaDeCodigo ?? { nome: 'windows-1252' as const, numero: 16 });
@@ -59,6 +57,10 @@ function Escolhida({ nativa, guardada }: { nativa: NativaDaImpressora; guardada:
   const [feito, setFeito] = useState(false);
   const { aDecorrer, erro, executar } = useAccao();
   const rede = guardada?.ligacao.tipo === 'REDE' ? guardada.ligacao : undefined;
+  const taloes = useContext(ContextoTaloes);
+  useEffect(() => {
+    if (guardada) taloes.comImpressora();
+  }, [taloes, guardada]);
 
   const reler = () => consultas.invalidateQueries({ queryKey: ['impressora'] });
 
@@ -66,6 +68,7 @@ function Escolhida({ nativa, guardada }: { nativa: NativaDaImpressora; guardada:
     <>
       {guardada ? <p>{descricaoDe(guardada)}</p> : <p>Nenhuma impressora escolhida.</p>}
       {guardada && <Estado nativa={nativa} />}
+      {guardada && <Papel key={JSON.stringify(guardada)} caminho="/impressoes/prova" rotulo="Imprimir folha de teste" />}
       {feito && <p role="status">Impressora guardada.</p>}
       <Erro erro={erro} />
       <Formulario
@@ -166,7 +169,7 @@ function Escolhida({ nativa, guardada }: { nativa: NativaDaImpressora; guardada:
   );
 }
 
-function Estado({ nativa }: { nativa: NativaDaImpressora }) {
+function Estado({ nativa }: { nativa: ImpressoraNativa }) {
   const { data, error, isFetching, refetch } = useQuery({
     queryKey: ['impressora', 'estado'],
     queryFn: () => nativa.estadoImpressora(),
@@ -185,7 +188,7 @@ function Estado({ nativa }: { nativa: NativaDaImpressora }) {
   );
 }
 
-function Filas({ nativa, escolhida }: { nativa: NativaDaImpressora; escolhida: string }) {
+function Filas({ nativa, escolhida }: { nativa: ImpressoraNativa; escolhida: string }) {
   const { data, error, refetch } = useQuery({
     queryKey: ['impressora', 'filas'],
     queryFn: () => nativa.listarImpressoras(),

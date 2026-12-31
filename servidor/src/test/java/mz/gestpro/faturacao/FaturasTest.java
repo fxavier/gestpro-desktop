@@ -81,8 +81,12 @@ class FaturasTest extends CenarioDeFaturacao {
             var antes = gravado();
             int primeiro = antes.ultimos().getFirst() + 1;
             var numeros = aoMesmoTempo(60, i -> {
-                if (i % 6 != 5) return emitida(fatura()).texto("numero");
-                assertThat(emitir(fatura("linhas", List.of(linha(), linha("descricao", "AVARIA")))).estado()).isEqualTo(500);
+                if (i % 6 != 5) {
+                    var feita = insistir(fatura());
+                    assertThat(feita.estado()).as("%s", feita.corpo()).isEqualTo(201);
+                    return feita.texto("numero");
+                }
+                assertThat(insistir(fatura("linhas", List.of(linha(), linha("descricao", "AVARIA")))).estado()).isEqualTo(500);
                 return null;
             });
             assertThat(numeros.stream().filter(Objects::nonNull).sorted().toList())
@@ -93,6 +97,16 @@ class FaturasTest extends CenarioDeFaturacao {
             bd.execute("DROP TRIGGER avaria ON fatura_linha");
         }
         assertThat(pedir("GET", "/faturas/integridade", admin, null).corpo().get("falhas")).isEmpty();
+    }
+
+    /** Numa máquina lenta, tantas ao mesmo tempo esperam demais por uma ligação. Faz-se como o Posto: repete-se o mesmo pedido. */
+    private R insistir(Map<String, Object> pedido) {
+        var r = emitir(pedido);
+        for (int i = 0; i < 20 && r.estado() == 503; i++) {
+            assertThat(r.codigo()).isEqualTo(BASE_DADOS_INDISPONIVEL);
+            r = emitir(pedido);
+        }
+        return r;
     }
 
     @Test

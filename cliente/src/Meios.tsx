@@ -6,6 +6,7 @@ import { usePedir, useSessao } from './contexto';
 import { emDinheiro } from './dinheiro';
 import { opcionais, recusaDoCampo } from './formularios';
 import { paraCampo } from './maputo';
+import { useGaveta } from './Impressao';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
 import { Recusa, type Esquemas } from './servidor';
 
@@ -132,6 +133,7 @@ export function NovoRecebimento({
   const pedir = usePedir();
   const consultas = useQueryClient();
   const operacao = useOperacao(caminho);
+  const abrirGaveta = useGaveta();
   const razao = useIndisponivel('gravar', 'FATURACAO');
   const [aoAbrir] = useState(() => paraCampo(operacao.guardado || new Date().toISOString()));
   return (
@@ -152,7 +154,8 @@ export function NovoRecebimento({
             ...opcionais(dados, 'observacoes'),
           };
           try {
-            await operacao.fazer(() => pedir('POST', caminho, pedido));
+            const recebido = await operacao.fazer(() => pedir<Esquemas['Recebimento']>('POST', caminho, pedido));
+            abrirGaveta(recebido.abrirGaveta, pedido.id);
           } catch (erro) {
             if (!fatura || !(erro instanceof Recusa) || erro.codigo !== 'PAGAMENTO_EXCEDE_SALDO') throw erro;
             const notas = await pedir<Esquemas['PaginaNotasDeCredito']>('GET', `/notas-credito?fatura=${fatura}`);

@@ -39,8 +39,8 @@ class GavetaDeTeste implements Gaveta {
     }
 
     @Override
-    public boolean recebeuNaVenda(UUID documento) {
-        return caixas.recebeuNaVenda(documento);
+    public boolean recebeuNaVenda(UUID documento, UUID posto) {
+        return caixas.recebeuNaVenda(documento, posto);
     }
 
     @Override

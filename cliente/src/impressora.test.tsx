@@ -3,7 +3,7 @@ import { expect, it } from 'vitest';
 import type { Impressora } from './ligacao/contrato';
 import { MENSAGENS_LIGACAO } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { Simulador } from './testes/simulador';
+import { Simulador, resposta } from './testes/simulador';
 
 const DE_REDE: Impressora = {
   ligacao: { tipo: 'REDE', endereco: '192.168.1.50', porta: 9100 },
@@ -100,4 +100,27 @@ it('filas: erro com nova tentativa, e a lista vazia explica-se', async () => {
   expect(await screen.findByText('Não há filas de impressão neste computador.')).toBeVisible();
   await utilizador.click(guardar());
   expect(await screen.findByText('Escolha a fila.')).toBeVisible();
+});
+
+it('imprime a folha de teste com a largura e a página guardadas', async () => {
+  const { simulador, utilizador } = await abrirEcra((s) => {
+    s.impressora = DE_REDE;
+    s.rotas['POST /impressoes/prova'] = () => resposta(200, { conteudo: 'Zm9saGE=' });
+  });
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir folha de teste' }));
+  expect(await screen.findByText('Impresso.')).toBeVisible();
+  expect(simulador.impressos).toEqual(['Zm9saGE=']);
+  const pedido = simulador.pedidos.find((p) => p.caminho === '/impressoes/prova');
+  expect(pedido?.corpo).toEqual({ colunas: 42, paginaDeCodigo: DE_REDE.paginaDeCodigo });
+});
+
+it('sem impressora guardada não há folha de teste; a falha da impressora diz-se', async () => {
+  const { utilizador, simulador } = await abrirEcra();
+  expect(screen.queryByRole('button', { name: 'Imprimir folha de teste' })).not.toBeInTheDocument();
+  simulador.rotas['POST /impressoes/prova'] = () => resposta(200, { conteudo: 'Zm9saGE=' });
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  await preencher(utilizador, { 'Endereço da impressora': '192.168.1.50' });
+  await utilizador.click(guardar());
+  await utilizador.click(await screen.findByRole('button', { name: 'Imprimir folha de teste' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_LIGACAO.SEM_PAPEL);
 });

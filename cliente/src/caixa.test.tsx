@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { comPermissoes, LICENCA_EM_LEITURA } from './testes/dados';
+import { comPermissoes, LICENCA_EM_LEITURA, IMPRESSORA } from './testes/dados';
 import { ADMIN, adiada, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const TUDO = [
@@ -291,4 +291,83 @@ it('uma abertura em dúvida que se vê feita não deixa o id para a abertura seg
   await screen.findByRole('alert');
   const [a, b] = corpos(simulador, '/caixa/sessoes');
   expect(b?.id).not.toBe(a?.id);
+});
+
+const IMPULSO = 'aW1w';
+
+async function sangrar(utilizador: ReturnType<typeof abrir>) {
+  await utilizador.click(screen.getByRole('button', { name: 'Fazer sangria' }));
+  await preencher(utilizador, { 'Valor (MT)': '50', Motivo: 'Depósito' });
+  await utilizador.click(screen.getByRole('button', { name: 'Registar sangria' }));
+}
+
+it.each([
+  ['Reforçar', 'Registar reforço', 'reforcos', 'Reforço registado.'],
+  ['Fazer sangria', 'Registar sangria', 'sangrias', 'Sangria registada.'],
+])('«%s» abre a gaveta com o impulso da resposta', async (abrirForm, registar, rota, feito) => {
+  const simulador = servidor();
+  simulador.rotas[`POST /caixa/sessoes/{id}/${rota}` as 'POST /caixa/sessoes/{id}/sangrias'] = () =>
+    resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
+  const utilizador = await abrirSessao(simulador);
+  await utilizador.click(screen.getByRole('button', { name: abrirForm }));
+  await preencher(utilizador, { 'Valor (MT)': '50', Motivo: 'Trocos' });
+  await utilizador.click(screen.getByRole('button', { name: registar }));
+  expect(await screen.findByText(feito)).toBeVisible();
+  expect(simulador.impressos).toEqual([IMPULSO]);
+});
+
+it('a gaveta que não abre não desfaz a sangria, e o aviso fica ao mudar de ecrã', async () => {
+  const simulador = servidor();
+  simulador.falhaAoImprimir = 'IMPRESSORA_INACESSIVEL';
+  simulador.rotas['POST /caixa/sessoes/{id}/sangrias'] = () => resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
+  const utilizador = await abrirSessao(simulador);
+  await sangrar(utilizador);
+  expect(await screen.findByText('Sangria registada.')).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent(/A gaveta não abriu\..*A operação ficou registada/);
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('A gaveta não abriu.');
+});
+
+it('num Posto sem impressora, a gaveta avisa uma vez por sessão', async () => {
+  const simulador = servidor();
+  simulador.falhaAoImprimir = 'SEM_IMPRESSORA';
+  simulador.rotas['POST /caixa/sessoes/{id}/sangrias'] = () => resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
+  const utilizador = await abrirSessao(simulador);
+  await sangrar(utilizador);
+  const aviso = await screen.findByRole('alert');
+  expect(aviso).toHaveTextContent('A gaveta não abriu.');
+  // A operação seguinte não tira o aviso por fechar, nem o repete depois de fechado.
+  await sangrar(utilizador);
+  expect(screen.getByRole('alert')).toHaveTextContent('A gaveta não abriu.');
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar o aviso' }));
+  await sangrar(utilizador);
+  await screen.findByText('Sangria registada.');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+const terminada: Esquemas['SessaoDeCaixa'] = { ...ABERTA, estado: 'FECHADA', contado: '600.00', diferenca: '0.00' };
+
+it('com o caixa aberto não há resumo para imprimir', async () => {
+  await abrirSessao(servidor());
+  expect(screen.queryByRole('button', { name: /resumo/i })).not.toBeInTheDocument();
+});
+
+it.each(['FECHADA', 'CANCELADA'] as const)('imprime o resumo de um caixa terminado (%s)', async (estado) => {
+  const simulador = servidor();
+  simulador.impressora = IMPRESSORA;
+  simulador.rotas['GET /caixa/sessoes/{id}'] = () => resposta(200, { ...terminada, estado });
+  simulador.rotas['POST /caixa/sessoes/{id}/resumo'] = () => resposta(200, { conteudo: 'cmVzdW1v' });
+  const utilizador = await abrirSessao(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir o resumo' }));
+  expect(await screen.findByText('Impresso.')).toBeVisible();
+  expect(simulador.impressos).toEqual(['cmVzdW1v']);
+  expect(corpos(simulador, '/caixa/sessoes/s1/resumo')).toEqual([{ colunas: 42, paginaDeCodigo: IMPRESSORA.paginaDeCodigo }]);
+});
+
+it('sem impressora, o resumo diz o que fazer', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /caixa/sessoes/{id}'] = () => resposta(200, terminada);
+  const utilizador = await abrirSessao(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir o resumo' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Escolha-a no ecrã «Impressora».');
 });

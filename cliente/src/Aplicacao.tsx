@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Campo, Erro, Formulario, Titulo } from './comum';
-import { ContextoImpressora, type NativaDaImpressora } from './Impressora';
+import { ContextoImpressora } from './Impressora';
 import { Ligado } from './Ligado';
-import type { Ligacao, LigacaoNativa } from './ligacao/contrato';
+import type { ImpressoraNativa, Ligacao, LigacaoNativa } from './ligacao/contrato';
 
-export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa & NativaDaImpressora }) {
+export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa & ImpressoraNativa }) {
   // undefined: ainda se está a ler; null: nunca se indicou o servidor.
   const [servidor, setServidor] = useState<(Ligacao & { numero: number }) | null | undefined>(undefined);
   const [falha, setFalha] = useState<unknown>(null);
