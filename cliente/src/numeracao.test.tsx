@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, REGISTO_ILEGIVEL, type CodigoErro, type Esquemas } from './servidor';
@@ -37,7 +37,7 @@ function servidor(registo = POR_CONFIRMAR, permissoes = TUDO) {
 async function abrirEcra(simulador: Simulador) {
   const utilizador = abrir(simulador);
   await entrar(utilizador);
-  await utilizador.click(screen.getByRole('link', { name: 'Numeração' }));
+  await utilizador.click(await screen.findByRole('link', { name: 'Numeração' }));
   await screen.findByRole('heading', { level: 1, name: 'Numeração' });
   return utilizador;
 }
@@ -123,7 +123,8 @@ it.each(['REPOSICAO', 'REGISTO_DIVERGENTE'] as const)('desmentido pelo disco das
 it('com o disco das cópias sem responder, manda ligá-lo antes de encerrar', async () => {
   const simulador = servidor({ ...POR_CONFIRMAR, podeContinuar: false, soEncerrar: 'DESTINO_SEM_RESPOSTA' });
   const utilizador = await abrirEcra(simulador);
-  expect(await screen.findByText(/o disco das cópias não responde/)).toHaveTextContent('volte a verificar');
+  expect(await screen.findByText(/o disco das cópias não responde/)).toHaveTextContent('Ligue-o ao computador do Servidor e volte a verificar');
+  expect(screen.getByText(/^Quando se detectou, a base de dados tinha voltado atrás/)).toBeVisible();
   expect(screen.queryByText(/não prova os últimos números/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
   simulador.rotas['GET /series/registo'] = () => resposta(200, POR_CONFIRMAR);
@@ -148,6 +149,12 @@ it('encerrado com o relógio adiantado: explica e deixa encerrar outra vez', asy
 it('o Início avisa das séries presas ao relógio adiantado', async () => {
   await entrar(abrir(servidor(RELOGIO)));
   expect(await screen.findByText(/Há séries que só aceitam datas futuras/)).toBeVisible();
+});
+
+it.each(['DESMENTIDO', 'DESTINO_SEM_RESPOSTA', 'SEM_PROVA'] as const)('o Início não culpa o relógio quando a razão é outra (%s)', async (soEncerrar) => {
+  await entrar(abrir(servidor({ ...POR_CONFIRMAR, podeContinuar: false, soEncerrar })));
+  expect(await screen.findByText(/A numeração está por confirmar/)).toBeVisible();
+  expect(screen.queryByText(/Há séries que só aceitam datas futuras/)).not.toBeInTheDocument();
 });
 
 it('cada botão tem por cima o efeito dele', async () => {
@@ -215,10 +222,10 @@ it('ao voltar ao ecrã não se decide sobre a situação guardada', async () => 
   const simulador = servidor();
   const utilizador = await abrirEcra(simulador);
   await screen.findByRole('button', { name: CONTINUAR });
-  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  await utilizador.click(await screen.findByRole('link', { name: 'Início' }));
   const lenta = adiada();
   simulador.rotas['GET /series/registo'] = () => lenta.promessa;
-  await utilizador.click(screen.getByRole('link', { name: 'Numeração' }));
+  await utilizador.click(await screen.findByRole('link', { name: 'Numeração' }));
   await screen.findByRole('table', { name: 'Séries' });
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
   lenta.entregar(resposta(200, EM_DIA));
@@ -334,7 +341,8 @@ it('sem resposta do servidor, ao voltar a ligação a situação é relida e a d
   const utilizador = await abrirEcra(simulador);
   await decidir(utilizador);
   await utilizador.click(await screen.findByRole('button', { name: 'Tentar novamente' }));
-  expect(await screen.findByText(/^Em dia/)).toBeVisible();
+  // A releitura pode chegar antes de a área deixar de estar escondida.
+  await waitFor(() => expect(screen.getByText(/^Em dia/)).toBeVisible());
   expect(screen.getByText(/Não se sabe se a decisão ficou tomada/)).toBeVisible();
   expect(decisoes(simulador)).toHaveLength(1);
 });
