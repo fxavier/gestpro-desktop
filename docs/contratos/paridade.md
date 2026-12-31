@@ -23,7 +23,7 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | `DELETE` de uma fatura | A base aceita | A base recusa |
 | Casas decimais da quantidade | Sem limite, arredondada a 4 no hash | No máximo 4 |
 | Linhas por fatura | Sem limite | 200 |
-| Histórico do cliente † | Existe | Fase 2 |
+| Histórico do cliente † | Tabela própria, com uma linha por facto | Consulta sobre os documentos e, para desactivar e activar, sobre a Auditoria (Q-10). Sem descrições nem ajustes à mão, e a desactivação sem motivo também aparece |
 | Total do documento | Sem limite | `VALOR_DEMASIADO_GRANDE` a partir de 10 000 000 000 000 |
 | Algarismos da quantidade e do preço | Sem limite | Os do contrato; a mais dá `PEDIDO_INVALIDO` |
 | Confirmação do e-mail para emitir † | Obrigatória | Não existe: pode não haver e-mail |

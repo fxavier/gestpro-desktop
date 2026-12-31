@@ -1,5 +1,7 @@
 package mz.gestpro.api;
 
+import java.util.Map;
+import mz.gestpro.contratos.Auditoria;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
 import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
@@ -57,9 +59,11 @@ class OperacoesDeLicenciamento {
     private final UtilizadoresActivos utilizadores;
     private final Postos postos;
     private final ArmazensActivos armazens;
+    private final Auditoria auditoria;
 
     OperacoesDeLicenciamento(LicencaDaInstalacao licenca, ModulosDaInstalacao modulos, RelogioDaInstalacao relogio,
-            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, Postos postos, ArmazensActivos armazens) {
+            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, Postos postos, ArmazensActivos armazens,
+            Auditoria auditoria) {
         this.licenca = licenca;
         this.modulos = modulos;
         this.relogio = relogio;
@@ -67,6 +71,7 @@ class OperacoesDeLicenciamento {
         this.utilizadores = utilizadores;
         this.postos = postos;
         this.armazens = armazens;
+        this.auditoria = auditoria;
     }
 
     @GetMapping("/modulos")
@@ -79,15 +84,15 @@ class OperacoesDeLicenciamento {
     @PutMapping("/modulos/{codigo}/ligacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = Modulo.NUCLEO, permissao = "core_tenancy:modulos:configurar")
-    void ligarModulo(@PathVariable Modulo codigo) {
-        modulos.ligar(codigo);
+    void ligarModulo(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable Modulo codigo) {
+        if (modulos.ligar(codigo)) auditoria.registar("modulo_desligado", codigo.name(), "LIGAR", Map.of("ligado", false), Map.of("ligado", true), autor.id());
     }
 
     @DeleteMapping("/modulos/{codigo}/ligacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = Modulo.NUCLEO, permissao = "core_tenancy:modulos:configurar")
     void desligarModulo(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable Modulo codigo) {
-        modulos.desligar(codigo, autor.id());
+        if (modulos.desligar(codigo, autor.id())) auditoria.registar("modulo_desligado", codigo.name(), "DESLIGAR", Map.of("ligado", true), Map.of("ligado", false), autor.id());
     }
 
     @GetMapping("/instalacao")
@@ -104,15 +109,20 @@ class OperacoesDeLicenciamento {
 
     @PutMapping("/licenca")
     @Operacao(classe = MANUTENCAO, modulo = Modulo.NUCLEO, permissao = "core_tenancy:configurar")
-    Licenca importarLicenca(@Valid @RequestBody FicheiroAssinado p) {
-        return paraFora(licenca.importar(p.ficheiro()));
+    Licenca importarLicenca(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody FicheiroAssinado p) {
+        var importada = licenca.importar(p.ficheiro());
+        var dados = importada.licenca().orElseThrow();
+        // Do ficheiro, só a Revisão e a validade: o resto é de quem a comprou.
+        auditoria.registar("licenca_revisao", String.valueOf(dados.revisao()), "IMPORTAR", Map.of(), Map.of("revisao", dados.revisao(), "validaAte", dados.validaAte().toString()), autor.id());
+        return paraFora(importada);
     }
 
     @PutMapping("/licenca/desbloqueio")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = MANUTENCAO, modulo = Modulo.NUCLEO, permissao = "core_tenancy:configurar")
-    void importarDesbloqueio(@Valid @RequestBody FicheiroAssinado p) {
-        relogio.desbloquear(p.ficheiro());
+    void importarDesbloqueio(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody FicheiroAssinado p) {
+        var instante = relogio.desbloquear(p.ficheiro());
+        auditoria.registar("relogio", "relogio", "DESBLOQUEAR", Map.of(), Map.of("instante", instante.toString()), autor.id());
     }
 
     private Licenca paraFora(InformacaoDaLicenca i) {

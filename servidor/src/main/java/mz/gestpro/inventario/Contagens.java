@@ -1,5 +1,7 @@
 package mz.gestpro.inventario;
 
+import java.util.Map;
+import mz.gestpro.contratos.Auditoria;
 import static mz.gestprobd.Tables.CONTAGEM_STOCK;
 import static mz.gestprobd.Tables.CONTAGEM_STOCK_ITEM;
 import static mz.gestprobd.Tables.SALDO_STOCK;
@@ -10,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -62,14 +65,16 @@ class Contagens {
     private final ArmazensNaBase armazens;
     private final Produtos produtos;
     private final Series series;
+    private final Auditoria auditoria;
 
-    Contagens(DSLContext bd, Clock clock, StockNaBase stock, ArmazensNaBase armazens, Produtos produtos, Series series) {
+    Contagens(DSLContext bd, Clock clock, StockNaBase stock, ArmazensNaBase armazens, Produtos produtos, Series series, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
         this.stock = stock;
         this.armazens = armazens;
         this.produtos = produtos;
         this.series = series;
+        this.auditoria = auditoria;
     }
 
     Pagina listar(long saltar) {
@@ -112,7 +117,7 @@ class Contagens {
      * O saldo do sistema é o deste momento: o que se vendeu antes já não conta, e o que se vender depois não estraga a diferença.
      * Um pedido repetido devolve o item como está, mesmo com a contagem já fechada.
      */
-    Item contar(UUID id, UUID pedido, UUID produto, BigDecimal quantidade) {
+    Item contar(UUID id, UUID pedido, UUID produto, BigDecimal quantidade, UUID autor) {
         var c = trancar(id);
         var feito = bd.selectFrom(CONTAGEM_STOCK_ITEM).where(CONTAGEM_STOCK_ITEM.CONTAGEM.eq(id), CONTAGEM_STOCK_ITEM.ULTIMO_PEDIDO.eq(pedido)).fetchOne();
         if (feito != null) {
@@ -131,10 +136,12 @@ class Contagens {
         i.setJustificacao(null);
         i.setUltimoPedido(pedido);
         bd.insertInto(CONTAGEM_STOCK_ITEM).set(i).onConflict(CONTAGEM_STOCK_ITEM.CONTAGEM, CONTAGEM_STOCK_ITEM.PRODUTO).doUpdate().set(i).execute();
+        // O item não diz quem o contou.
+        auditoria.registar("contagem_stock_item", id.toString(), "CONTAR", Map.of(), Map.of("produto", produto.toString(), "contada", Campos.texto(i.getContada())), autor);
         return item(c, i);
     }
 
-    Item justificar(UUID id, UUID produto, String justificacao) {
+    Item justificar(UUID id, UUID produto, String justificacao, UUID autor) {
         var c = trancarAberta(id);
         var i = bd.selectFrom(CONTAGEM_STOCK_ITEM).where(CONTAGEM_STOCK_ITEM.CONTAGEM.eq(id), CONTAGEM_STOCK_ITEM.PRODUTO.eq(produto)).fetchOptional()
             .orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
@@ -142,6 +149,7 @@ class Contagens {
         i.setEstado(EstadoDoItem.JUSTIFICADO.name());
         i.setJustificacao(justificacao);
         i.update();
+        auditoria.registar("contagem_stock_item", id.toString(), "JUSTIFICAR", Map.of(), Map.of("produto", produto.toString(), "justificacao", justificacao), autor);
         return item(c, i);
     }
 
@@ -169,23 +177,28 @@ class Contagens {
         return contagem(c);
     }
 
-    Contagem concluir(UUID id) {
+    Contagem concluir(UUID id, UUID autor) {
         var c = trancar(id);
         switch (Estado.valueOf(c.getEstado())) {
             case EM_CONTAGEM -> throw new Recusa(CodigoErro.CONTAGEM_POR_RECONCILIAR);
             case CONCLUIDA, CANCELADA -> throw new Recusa(CodigoErro.CONTAGEM_NAO_ABERTA);
             case RECONCILIADA -> {}
         }
-        return terminar(c, Estado.CONCLUIDA);
+        return terminar(c, Estado.CONCLUIDA, "CONCLUIR", autor);
     }
 
-    Contagem cancelar(UUID id, String motivo) {
+    Contagem cancelar(UUID id, String motivo, UUID autor) {
         var c = trancarAberta(id);
         c.setMotivoCancelamento(motivo);
-        return terminar(c, Estado.CANCELADA);
+        return terminar(c, Estado.CANCELADA, "CANCELAR", autor);
     }
 
-    private Contagem terminar(ContagemStockRecord c, Estado estado) {
+    private Contagem terminar(ContagemStockRecord c, Estado estado, String operacao, UUID autor) {
+        var depois = new LinkedHashMap<String, String>();
+        depois.put("estado", estado.name());
+        if (c.getMotivoCancelamento() != null) depois.put("motivo", c.getMotivoCancelamento());
+        // A contagem não guarda quem a terminou.
+        auditoria.registar("contagem_stock", c.getId().toString(), operacao, Map.of("estado", c.getEstado()), depois, autor);
         c.setEstado(estado.name());
         c.setTerminadaEm(clock.instant());
         c.update();

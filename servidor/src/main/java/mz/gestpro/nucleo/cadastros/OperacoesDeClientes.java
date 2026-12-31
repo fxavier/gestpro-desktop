@@ -88,13 +88,14 @@ class OperacoesDeClientes {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:desativar")
     void activarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
-        clientes.activar(id, true, autor.id());
+        clientes.activar(id, true, null, autor.id());
     }
 
     @DeleteMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "clientes:desativar")
-    void desactivarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
-        clientes.activar(id, false, autor.id());
+    void desactivarCliente(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id,
+            @Valid @RequestBody(required = false) Desactivacao pedido) {
+        clientes.activar(id, false, pedido == null ? null : pedido.motivo(), autor.id());
     }
 }

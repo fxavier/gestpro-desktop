@@ -45,9 +45,9 @@ public class RelogioDaInstalacao {
         if (recuado()) throw new Recusa(CodigoErro.RELOGIO_RECUADO);
     }
 
-    /** Aplica um ficheiro de desbloqueio. Não toca na Licença nem na Revisão. */
+    /** Aplica um ficheiro de desbloqueio, e devolve o instante que passa a valer. Não toca na Licença nem na Revisão. */
     @Transactional
-    public void desbloquear(String ficheiro) {
+    public Instant desbloquear(String ficheiro) {
         var desbloqueio = verificador.desbloqueio(ficheiro);
         int novos = bd.insertInto(DESBLOQUEIO_APLICADO)
             .set(DESBLOQUEIO_APLICADO.ID, desbloqueio.id())
@@ -56,6 +56,7 @@ public class RelogioDaInstalacao {
         if (novos == 0) throw new Recusa(CodigoErro.DESBLOQUEIO_JA_USADO);
         bd.insertInto(RELOGIO).set(RELOGIO.ULTIMO_INSTANTE, desbloqueio.instante())
             .onConflict(RELOGIO.UNICA).doUpdate().set(RELOGIO.ULTIMO_INSTANTE, excluded(RELOGIO.ULTIMO_INSTANTE)).execute();
+        return desbloqueio.instante();
     }
 
     /**

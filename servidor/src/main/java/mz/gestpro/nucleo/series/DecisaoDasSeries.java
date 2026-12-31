@@ -1,5 +1,6 @@
 package mz.gestpro.nucleo.series;
 
+import mz.gestpro.contratos.Auditoria;
 import static mz.gestpro.nucleo.series.RegistoDeSeries.encerrada;
 import static mz.gestpro.nucleo.series.RegistoDeSeries.ultimo;
 import static mz.gestprobd.Tables.RESTAURO;
@@ -65,10 +66,13 @@ class DecisaoDasSeries {
     /** Até o registo ficar gravado, e não só até ao COMMIT: senão, o segundo de dois pedidos ainda o via em falta. */
     private final ReentrantLock vez = new ReentrantLock();
 
-    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo) {
+    private final Auditoria auditoria;
+
+    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
         this.registo = registo;
+        this.auditoria = auditoria;
     }
 
     @Transactional(readOnly = true)
@@ -136,6 +140,7 @@ class DecisaoDasSeries {
             repetir.set(true);
         }
         bd.update(RESTAURO).set(RESTAURO.DECISAO, decisao.name()).set(RESTAURO.DECIDIDO_POR, autor).set(RESTAURO.DECIDIDO_EM, agora).where(RESTAURO.DECIDIDO_EM.isNull()).execute();
+        auditoria.registar("serie_documento", "series", decisao.name(), Map.of(), motivo == null ? Map.of() : Map.of("motivo", motivo.name()), autor);
         LOG.info("Séries decididas: {}", decisao);
     }
 

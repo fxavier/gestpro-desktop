@@ -64,10 +64,10 @@ class FornecedoresNaBase {
         return fornecedor(f);
     }
 
-    void activar(UUID id, boolean activo, UUID autor) {
+    void activar(UUID id, boolean activo, String motivo, UUID autor) {
         var f = trancar(id);
         f.setActivo(activo);
-        historico.activar(f, activo, autor);
+        historico.activar(f, activo, motivo, autor);
         f.update();
     }
 

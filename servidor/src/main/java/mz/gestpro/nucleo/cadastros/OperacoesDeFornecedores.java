@@ -89,13 +89,14 @@ class OperacoesDeFornecedores {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "fornecedores:arquivar")
     void activarFornecedor(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
-        fornecedores.activar(id, true, autor.id());
+        fornecedores.activar(id, true, null, autor.id());
     }
 
     @DeleteMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "fornecedores:arquivar")
-    void desactivarFornecedor(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
-        fornecedores.activar(id, false, autor.id());
+    void desactivarFornecedor(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id,
+            @Valid @RequestBody(required = false) Desactivacao pedido) {
+        fornecedores.activar(id, false, pedido == null ? null : pedido.motivo(), autor.id());
     }
 }

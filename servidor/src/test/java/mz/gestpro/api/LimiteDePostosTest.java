@@ -87,6 +87,8 @@ class LimiteDePostosTest extends CenarioDaApi {
         var sessao = entrar("admin", novo);
         assertThat(postosVistosDe(sessao)).filteredOn(p -> p.get("activo").asBoolean()).hasSize(antes).extracting(p -> p.get("id").asString()).doesNotContain(idParado).contains(proprio(sessao));
         assertThat(pedirDe(parado, "GET", "/sessao/operadores", null, null).codigo()).isEqualTo(POSTO_NAO_EMPARELHADO);
+        assertThat(bd.fetch("SELECT u.nome_utilizador FROM registo_auditoria r JOIN utilizador u ON u.id = r.autor WHERE r.entidade = 'posto' AND r.operacao = 'DESACTIVAR' AND r.entidade_id = ?", idParado)
+            .getValues(0, String.class)).as("a Auditoria diz que Posto saiu e quem recuperou").containsExactly("admin");
         assertThat(pedirDe(recente, "GET", "/sessao/operadores", null, null).estado()).isEqualTo(200);
         admin = entrar("admin");
     }

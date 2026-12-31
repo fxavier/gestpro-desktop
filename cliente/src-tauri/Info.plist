@@ -2,7 +2,8 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>NSLocalNetworkUsageDescription</key>
-  <string>O GestPro liga-se ao servidor e à impressora de talões na rede local.</string>
+    <!-- Desde o macOS 15, o sistema pergunta antes de deixar uma aplicação falar com outros computadores da rede. -->
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>O GestPro liga-se ao servidor e à impressora de talões na rede local.</string>
 </dict>
 </plist>
