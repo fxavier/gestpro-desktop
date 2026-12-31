@@ -94,3 +94,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D2: segunda revisão CHANGES NEEDED. Provado: num computador novo que já arrancou uma vez, o registo vazio passava por prova e repetia números. Decisão: identificador ao acaso na base e no ficheiro. A corrigir.
 - `importarProdutos`: fechado, PR #39. Suite 698/0/1.
 - D8, interface 1: fechada, PR #40. Cliente 298 com a importação de produtos junta. Por ver na janela real.
+- D8: `fase-2/interface-2` (Postos, Terminais e caixa, PIN e aprovação, POS, impressora), em curso desde 047b670. CI da integração a correr: 52878440276.
