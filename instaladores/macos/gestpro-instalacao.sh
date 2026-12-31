@@ -1,6 +1,8 @@
 #!/bin/bash
 # O que o pacote do Servidor faz antes e depois de copiar os ficheiros. Corre como root.
 #   gestpro-instalacao.sh verificar | instalar | parar | remover | acesso
+#   gestpro-instalacao.sh destino <pasta>
+#   gestpro-instalacao.sh repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
 set -euo pipefail
 # Só as ferramentas do sistema: o PATH de quem faz sudo pode ter pastas que outros alteram.
@@ -26,6 +28,9 @@ DADOS_BD=$PASTA_BD/dados
 CONFIG=$PASTA_BD/servidor.properties
 SENHA_ADMIN=$PASTA_BD/administrador-da-base.txt
 VERSAO_INSTALADA=$PASTA_BD/versao.txt
+CONTA=_gestpro
+SERVIDOR="/Library/Application Support/GestPro"
+DADOS=$SERVIDOR/dados
 PORTO=8443
 
 falhar() { echo "$*" >&2; exit 1; }
@@ -38,6 +43,18 @@ escrever() {
 }
 nova_senha() { od -An -N24 -tx1 /dev/urandom | tr -d ' \n'; }
 da_config() { sed -n "s/^$1=//p" "$CONFIG"; }
+# por_config <chave> <valor>. O servidor lê o ficheiro em ISO-8859-1, com a «\» especial: o que não é ASCII vai em \uXXXX.
+por_config() {
+  local valor
+  valor=$(printf %s "$2" | iconv -f UTF-8 -t UTF-16BE | od -An -v -tx1 | tr -d ' \n' | fold -w 4 | while read -r u || [ -n "$u" ]; do
+    case $u in
+      (005c) printf '%s' "\\\\" ;;
+      (00[2-6]? | 007[0-9a-e]) printf %b "\\x${u#00}" ;;
+      (*) printf '\\u%s' "$u" ;;
+    esac
+  done) || falhar "O nome «$2» não se entende: não está em UTF-8."
+  { sed "/^$1=/d" "$CONFIG"; printf '%s=%s\n' "$1" "$valor"; } | escrever "$CONFIG"
+}
 porto_da_base() { da_config GESTPRO_BD_URL | sed -E 's|.*:([0-9]+)/.*|\1|'; }
 porto_ocupado() { [ -n "$(lsof -nP -t -iTCP:"$1" -sTCP:LISTEN 2>/dev/null)" ]; }
 porto_livre() {
@@ -161,7 +178,10 @@ SELECT 'CREATE ROLE gestpro LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE 
 ALTER ROLE gestpro PASSWORD '$(da_config GESTPRO_BD_PALAVRA_PASSE)';
 SELECT 'CREATE DATABASE gestpro OWNER gestpro' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gestpro')\gexec
 REVOKE ALL ON DATABASE gestpro FROM PUBLIC;
+SELECT 'CREATE DATABASE gestpro_prova OWNER gestpro' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gestpro_prova')\gexec
+REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC;
 SQL
+  por_config GESTPRO_POSTGRES_BIN "$BIN"
   echo "$nova" | escrever "$VERSAO_INSTALADA"
 
   rm -rf "$APLICACOES"
@@ -171,6 +191,157 @@ SQL
   bash "$SERVICO" instalar "$PACOTE/servidor.jar" "$PACOTE/java/bin/java" "$CONFIG"
   bash "$SERVICO" arrancar
   echo 'O servidor GestPro está instalado e a responder.'
+}
+
+# «sudo» e não root: o que está nas pastas do servidor só se mexe com a conta dele.
+como_conta() { sudo -u $CONTA "$@"; }
+
+# A ferramenta das cópias, com a conta do serviço. As palavras-passe vão no ambiente, que só ela e root lêem.
+ferramenta() {
+  (
+    cd /
+    export GESTPRO_DADOS=$DADOS GESTPRO_BD_ADMIN_UTILIZADOR=postgres GESTPRO_BD_ADMIN_PALAVRA_PASSE
+    GESTPRO_BD_ADMIN_PALAVRA_PASSE=$(cat "$SENHA_ADMIN")
+    sudo -u $CONTA --preserve-env=GESTPRO_DADOS,GESTPRO_BD_ADMIN_UTILIZADOR,GESTPRO_BD_ADMIN_PALAVRA_PASSE,GESTPRO_CODIGO_DE_RECUPERACAO \
+      HOME=/var/empty "$PACOTE/java/bin/java" -jar "$SERVIDOR/programa/servidor.jar" "$@" "--configuracao=$SERVIDOR/servidor.properties"
+  )
+}
+
+exigir_instalado() {
+  if [ ! -e /Library/LaunchDaemons/$NOME.plist ] || [ ! -e "$VERSAO_INSTALADA" ]; then
+    falhar 'O servidor GestPro não está instalado neste Mac, ou a instalação não chegou ao fim.'
+  fi
+}
+
+voltar_a_arrancar() { carregado $NOME || launchctl bootstrap system /Library/LaunchDaemons/$NOME.plist; }
+
+# O caminho sem ligações, mesmo que o fim dele ainda não exista.
+absoluto() {
+  local acima
+  case $1 in /*) ;; *) falhar "Escreva o caminho completo, a começar por «/», e não «$1»." ;; esac
+  if [ -d "$1" ]; then (cd "$1" && pwd -P); return; fi
+  acima=$(absoluto "$(dirname "$1")")
+  printf '%s/%s\n' "${acima%/}" "$(basename "$1")"
+}
+
+# A primeira pasta do caminho onde a conta do serviço não entra. Vazio se entra em todas.
+barreira() {
+  local acima=''
+  [ "$1" = / ] || acima=$(barreira "$(dirname "$1")")
+  if [ -n "$acima" ]; then echo "$acima"; elif ! como_conta test -x "$1"; then echo "$1"; fi
+}
+
+destino() {
+  local pasta disco criada='' onde codigo=0
+  pasta=$(absoluto "$1")
+  case $pasta in
+    *[\"\\\$]* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «..» nem mudanças de linha. Nada foi alterado.' ;;
+    /Users/Shared/*) ;;
+    / | /Users | /Users/* | /private/tmp | /private/tmp/* | /private/var | /private/var/* | /System | /System/* | /Volumes | /dev | /dev/*)
+      falhar "O serviço do GestPro não chega a «$pasta», ou o macOS apaga o que lá está. Escolha um disco externo ou uma pasta como «/Users/Shared/Copias do GestPro». Nada foi alterado." ;;
+    "$DADOS" | "$DADOS"/* | "$SERVIDOR" | "$PASTA_BD" | "$PASTA_BD"/*) falhar 'O destino não pode ficar dentro da pasta de dados do GestPro. Nada foi alterado.' ;;
+    /Volumes/*)
+      # Sem o disco, criava-se a pasta no do sistema, e o macOS dava-lhe outro nome quando voltasse.
+      disco=${pasta#/Volumes/}
+      disco=/Volumes/${disco%%/*}
+      if [ ! -d "$disco" ] || [ "$(stat -f %d "$disco")" = "$(stat -f %d /Volumes)" ]; then falhar "O disco «$disco» não está ligado. Nada foi alterado."; fi
+      ;;
+  esac
+  if [ ! -e "$pasta" ]; then
+    (umask 022; mkdir -p "$pasta") || falhar "Não se consegue criar «$pasta». Nada foi alterado."
+    criada=1
+  fi
+  [ -d "$pasta" ] || falhar "«$pasta» não é uma pasta. Nada foi alterado."
+  # Só se muda o dono do que está vazio: uma pasta com outras coisas é de alguém. Num disco sem donos não faz nada.
+  if ! como_conta test -w "$pasta" && [ -z "$(ls -A "$pasta")" ]; then
+    { chown -h $CONTA:$CONTA "$pasta" && chmod 700 "$pasta"; } 2>/dev/null || true
+  fi
+  if ! como_conta test -w "$pasta" -a -x "$pasta"; then
+    onde=$(barreira "$pasta")
+    echo "A conta do serviço ($CONTA) não consegue escrever em «$pasta». O destino não mudou." >&2
+    if [ -n "$onde" ] && [ "$onde" != "$pasta" ]; then
+      echo "Não a deixam entrar em «$onde». Escolha outra pasta." >&2
+    elif [ -z "$criada" ] && [ -n "$(ls -A "$pasta")" ]; then
+      echo "A pasta já tem outras coisas. Escolha uma nova ou vazia. Se são cópias deste servidor, dê-lhas: sudo chown -R $CONTA '$pasta'" >&2
+    else
+      echo 'O disco pode estar só para leitura: o macOS não escreve em NTFS. Formate-o em APFS ou exFAT, ou use outro.' >&2
+    fi
+    if [ -n "$criada" ]; then rmdir "$pasta" || true; fi
+    exit 10
+  fi
+  ferramenta destino "$pasta" || codigo=$?
+  if [ "$codigo" != 0 ]; then
+    echo 'O destino não mudou.' >&2
+    exit "$codigo"
+  fi
+
+  por_config GESTPRO_COPIAS "$pasta"
+  bash "$SERVICO" configurar "$CONFIG"
+  trap voltar_a_arrancar EXIT # mesmo que alguém interrompa isto
+  bash "$SERVICO" parar
+  bash "$SERVICO" arrancar || falhar 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.'
+  # O macOS decide o acesso a discos amovíveis pelo programa que começou tudo: o Terminal pode ter um que o serviço não tem.
+  # Só o que o serviço lá escreve prova que chega à pasta.
+  for _ in $(seq 20); do if como_conta test -e "$pasta/registo-series.json"; then return; fi; sleep 1; done
+  echo "AVISO: o serviço ainda não escreveu em «$pasta». Veja o estado das cópias na janela do GestPro. Se o destino lá aparecer com" >&2
+  echo "erro, dê o acesso em Definições > Privacidade e segurança > Acesso total ao disco a «$PACOTE/java/bin/java» e repita, ou escolha outra pasta." >&2
+}
+
+# O que as reposições deixam e nunca se apaga sozinho.
+dizer_restos() {
+  local bases b salvaguardas
+  bases=$(na_base psql -X -At -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'gestpro\_antes\_%' ORDER BY 1") || return 0
+  salvaguardas=$(como_conta ls -A "$DADOS/salvaguardas" 2>/dev/null || true)
+  if [ -z "$bases" ] && [ -z "$salvaguardas" ]; then return; fi
+  echo
+  echo 'As bases de dados anteriores e as salvaguardas ocupam espaço e nunca se apagam sozinhas.'
+  echo 'Depois de confirmar que está tudo bem, apague-as assim:'
+  for b in $bases; do
+    echo "  sudo sh -c 'PGPASSWORD=\$(cat \"$SENHA_ADMIN\") \"$BIN/psql\" -h 127.0.0.1 -p $(porto_da_base) -U postgres -c \"DROP DATABASE $b\"'"
+  done
+  if [ -n "$salvaguardas" ]; then echo "  sudo rm -r '$DADOS/salvaguardas'"; fi
+}
+
+repor() {
+  local pasta codigo=0
+  pasta=$(absoluto "$1")
+  shift
+  [ -d "$pasta" ] || falhar "«$pasta» não existe. Se está numa pen, ligue-a. Nada foi alterado."
+  [ -e "$pasta/manifesto.json" ] || falhar "«$pasta» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+  como_conta test -r "$pasta/manifesto.json" -a -r "$pasta/base.cms" ||
+    falhar "A conta do serviço ($CONTA) não consegue ler «$pasta». Copie a pasta das cópias inteira para «/Users/Shared/copia-gestpro», dê-lha com «sudo chown -R $CONTA /Users/Shared/copia-gestpro», e repita com a que lá ficou. Nada foi alterado."
+  carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD" || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
+  # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
+  trap voltar_a_arrancar EXIT
+  trap : INT TERM HUP
+  bash "$SERVICO" parar
+  if [ -t 0 ]; then ferramenta repor "$pasta" "$@" || codigo=$?
+  else
+    # Sem terminal, o Código pode vir na entrada. Não se espera por ele: o servidor está parado, e podia nunca chegar.
+    if [ -z "${GESTPRO_CODIGO_DE_RECUPERACAO:-}" ]; then
+      read -r -t 5 GESTPRO_CODIGO_DE_RECUPERACAO || GESTPRO_CODIGO_DE_RECUPERACAO=
+      export GESTPRO_CODIGO_DE_RECUPERACAO
+    fi
+    ferramenta repor "$pasta" "$@" </dev/null || codigo=$?
+  fi
+  echo
+  case $codigo in
+    0) ;;
+    2) echo 'Falta configuração. Repita a instalação do Servidor e tente outra vez.' ;;
+    3) echo 'Escolha outra cópia.' ;;
+    4) echo 'Instale primeiro a versão mais recente do GestPro, e repita.' ;;
+    5) echo 'Repita com o Código de recuperação que valia quando se fez a cópia.' ;;
+    6) echo 'Feche outros programas que estejam a usar a base de dados, e repita.' ;;
+    7) echo 'Se a base de dados actual está estragada, repita com --sem-salvaguarda: mesmo assim ela fica guardada, com outro nome.' ;;
+    9) echo "A base de dados está reposta. Quando resolver o que impediu os PDF, repita só para eles: sudo '$0' repor '$pasta' --so-documentos" ;;
+    11) echo 'Liberte espaço no disco dos dados, e repita.' ;;
+    *) echo "A reposição não chegou ao fim (saída $codigo). Pode repeti-la. Se voltar a falhar, contacte o suporte do GestPro."
+      codigo=8 ;;
+  esac
+  case $codigo in 0 | 7 | 9 | 11) dizer_restos ;; esac
+  bash "$SERVICO" arrancar || falhar "O servidor não arrancou depois da reposição (saída $codigo). A razão está acima."
+  echo 'O servidor GestPro está outra vez a responder.'
+  exit "$codigo"
 }
 
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
@@ -206,6 +377,17 @@ case "${1:-}" in
     fi
     echo
     ;;
-  *) echo "Uso: $0 verificar | instalar | parar | remover | acesso" >&2; exit 2 ;;
+  destino)
+    [ $# = 2 ] && [ -n "$2" ] || { echo "Uso: $0 destino <pasta>" >&2; exit 2; }
+    exigir_instalado
+    destino "$2"
+    ;;
+  repor)
+    case "$#${3:-}" in 2 | 3--sem-salvaguarda | 3--so-documentos) ;; *) echo "Uso: $0 repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]" >&2; exit 2 ;; esac
+    exigir_instalado
+    shift
+    repor "$@"
+    ;;
+  *) echo "Uso: $0 verificar | instalar | parar | remover | acesso | destino <pasta> | repor <pasta da cópia>" >&2; exit 2 ;;
 esac
 exit 0

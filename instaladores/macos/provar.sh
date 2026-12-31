@@ -16,13 +16,26 @@ DAEMONS=/Library/LaunchDaemons
 estado=$temp/estado.json
 ocupa=
 
-passo() { echo "✓ $1 ($SECONDS s)"; }
+# Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
+exec </dev/null
+ultimo='o princípio'
+passo() { ultimo=$1; echo "✓ $1 ($SECONDS s)"; }
+# limite <segundos> <comando...>, com o perl porque o macOS não traz o timeout. Com sudo vai por dentro: root só ouve root.
+limite() {
+  local saida=0 segundos=$1 root=
+  shift
+  if [ "$1" = sudo ]; then root=sudo; shift; fi
+  $root perl -e 'alarm shift; exec @ARGV or die' "$segundos" "$@" || saida=$?
+  if [ $saida = 142 ]; then echo "PASSOU O LIMITE de $segundos s, no passo a seguir a «$ultimo»: $*" >&2; fi
+  return $saida
+}
 falhar() { echo "$*" >&2; exit 1; }
 
 fim() {
   codigo=$?
   if [ -n "$ocupa" ]; then kill "$ocupa" 2>/dev/null || true; fi
   if [ "$codigo" != 0 ]; then
+    echo "Falhou no passo a seguir a «$ultimo» ($SECONDS s)." >&2
     echo "Parou aqui: ${parou:-sem comando falhado}" >&2
     tail -n 60 /var/log/install.log || true
     if [ "$parte" = servidor ]; then
@@ -74,21 +87,21 @@ if "$temp/janela" $$; then falhar 'Vê uma janela que não existe: a prova não 
 posto() {
   local montado=$temp/posto
   mkdir -p "$montado"
-  hdiutil attach -quiet -nobrowse -readonly -mountpoint "$montado" "$pacote"
+  limite 120 hdiutil attach -quiet -nobrowse -readonly -mountpoint "$montado" "$pacote"
   [ -L "$montado/Applications" ]
   cp -R "$montado/GestPro.app" /Applications/
-  hdiutil detach -quiet "$montado"
+  limite 120 hdiutil detach -quiet "$montado"
   [ "$(lipo -archs /Applications/GestPro.app/Contents/MacOS/gestpro-cliente)" = "$(uname -m)" ]
   codesign --verify --strict /Applications/GestPro.app
   abre /Applications/GestPro.app
   passo 'Posto copiado do .dmg, e a janela abre'
 }
 
-instalacao() { sudo bash "$PROGRAMA/instalacao/gestpro-instalacao.sh" "$1"; }
-servico() { sudo bash "$PROGRAMA/instalacao/gestpro-servico.sh" "$@"; }
+instalacao() { limite 900 sudo bash "$PROGRAMA/instalacao/gestpro-instalacao.sh" "$@"; }
+servico() { limite 400 sudo bash "$PROGRAMA/instalacao/gestpro-servico.sh" "$@"; }
 # shellcheck disable=SC2024 # o ficheiro é de quem corre a prova
-instalar() { sudo installer -dumplog -pkg "${1:-$pacote}" -target / >"$temp/instalador.txt" 2>&1; }
-api() { node "$aqui/../provar.mjs" "$@"; }
+instalar() { limite 900 sudo installer -dumplog -pkg "${1:-$pacote}" -target / >"$temp/instalador.txt" 2>&1; }
+api() { limite 400 node "$aqui/../provar.mjs" "$@"; }
 acesso() { instalacao acesso | sed -n "s/^  $1: *//p"; }
 porto_da_base() { sudo sed -nE 's|^GESTPRO_BD_URL=.*:([0-9]+)/.*|\1|p' "$BASE/servidor.properties"; }
 corre() { sudo launchctl print "system/$1" 2>/dev/null | awk '$1 == "pid" {print $3}'; }
@@ -97,6 +110,16 @@ a_responder() { [ -n "$(sudo lsof -nP -t -iTCP:8443 -sTCP:LISTEN)" ] && "$PROGRA
 depois() {
   for _ in $(seq 90); do if a_responder; then api depois "$impressao" "$estado"; return; fi; sleep 1; done
   falhar 'O servidor não voltou.'
+}
+sobre_o_estado() { api "$1" "$impressao" "$estado" "${@:2}"; }
+# termina_com <saída> <texto esperado> <comando...>
+termina_com() {
+  local saida=0
+  "${@:3}" >"$temp/dito.txt" 2>&1 || saida=$?
+  if [ "$saida" != "$1" ] || ! grep -qF -- "$2" "$temp/dito.txt"; then
+    cat "$temp/dito.txt" >&2
+    falhar "Saiu com $saida, e esperava-se $1 e «$2»."
+  fi
 }
 tirar() { # tira o serviço do launchd e espera que desapareça
   sudo launchctl bootout "system/$1" || true
@@ -121,12 +144,93 @@ recusa() { # recusa <mensagem exacta> <comando...>
   grep -qF -- "$esperado" "$temp/recusa.txt" || { cat "$temp/recusa.txt" >&2; falhar "Recusou por outra razão, e não por: $esperado"; }
 }
 
+as_series() { sudo bash -c 'cd "/Library/Application Support/GestPro/dados/series" && shasum -a 256 * && stat -f "%N %Su %Lp" *'; }
+
+# Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
+copias() {
+  local pasta='/Users/Shared/Cópias da prova' dados="$SISTEMA/GestPro/dados" copia series pdf pen='/Volumes/Cópias GestPro'
+
+  termina_com 1 'não chega a «/Users/ana/copias»' instalacao destino /Users/ana/copias
+  termina_com 1 'não está ligado' instalacao destino '/Volumes/Não está cá/copias'
+  if [ -e /Users/ana ] || [ -e '/Volumes/Não está cá' ]; then falhar 'A recusa deixou uma pasta.'; fi
+  sudo bash -ec 'umask 022; cd /Users/Shared; mkdir -p alheia fechada/copias de-outra; echo x >alheia/carta.txt; chmod 700 fechada
+    echo outra >de-outra/gestpro-destino.txt; chown -R _gestpro de-outra'
+  termina_com 10 'já tem outras coisas' instalacao destino /Users/Shared/alheia
+  termina_com 10 'entrar em «/Users/Shared/fechada»' instalacao destino /Users/Shared/fechada/copias
+  termina_com 10 'outra Instalação' instalacao destino /Users/Shared/de-outra
+  [ "$(stat -f '%Su %Lp' /Users/Shared/alheia /Users/Shared/fechada | tr '\n' ' ')" = 'root 755 root 700 ' ]
+  if sudo grep -q GESTPRO_COPIAS "$BASE/servidor.properties"; then falhar 'Um destino recusado ficou na configuração.'; fi
+  depois
+  passo 'Destinos que não servem recusados, sem mudar permissões nem configuração'
+
+  termina_com 0 'no mesmo disco dos dados' instalacao destino "$pasta"
+  if grep -q 'ainda não escreveu' "$temp/dito.txt"; then falhar 'O serviço não chega à pasta.'; fi
+  sobre_o_estado destino "$pasta"
+  sudo grep -qxF 'GESTPRO_COPIAS=/Users/Shared/C\u00f3pias da prova' "$BASE/servidor.properties"
+  sudo cmp "$BASE/servidor.properties" "$SISTEMA/GestPro/servidor.properties"
+  [ "$(stat -f '%Su %Lp' "$pasta")" = '_gestpro 700' ]
+  passo 'Destino numa pasta com espaços e acentos'
+
+  sobre_o_estado copiar
+  copia=$pasta/$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
+  depois
+  sudo cp -Rp "$copia" "$pasta/estragada"
+  echo x | sudo tee -a "$pasta/estragada/base.cms" >/dev/null
+  termina_com 3 'Escolha outra cópia' instalacao repor "$pasta/estragada"
+  depois
+  passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
+
+  series=$(as_series)
+  termina_com 0 'gestpro_antes_' instalacao repor "$copia"
+  [ "$(as_series)" = "$series" ]
+  # O que se diz para apagar o que ficou é mesmo assim que se apaga.
+  sed -n 's/^  sudo /sudo /p' "$temp/dito.txt" >"$temp/restos.sh"
+  [ "$(wc -l <"$temp/restos.sh" | tr -d ' ')" = 2 ]
+  bash -e "$temp/restos.sh" >/dev/null
+  if sudo test -e "$dados/salvaguardas"; then falhar 'As salvaguardas não se apagaram.'; fi
+  pdf=$(sudo find "$dados/faturas" -name '*.pdf' | head -n 1)
+  [ -n "$pdf" ]
+  sudo rm "$pdf"
+  termina_com 0 'outra vez a responder' instalacao repor "$copia" --so-documentos
+  sobre_o_estado reposta
+  passo 'Cópia reposta: os dados voltaram, as séries não se tocaram e nada se emitiu até se decidir'
+
+  # Como noutro computador: sem a chave desta máquina, só o Código de recuperação a abre.
+  sudo mv "$dados/copias/chave-local.pem" "$temp/chave-local.pem"
+  # Sem terminal, e com uma entrada que ninguém fecha: tem de acabar, e não ficar à espera do Código.
+  termina_com 5 'Código de recuperação que valia' instalacao repor "$copia" < <(exec sleep 90 >/dev/null 2>&1)
+  termina_com 0 'O Código de recuperação que usou' instalacao repor "$copia" --sem-salvaguarda \
+    <<<"$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")"
+  sobre_o_estado reposta
+  passo 'Cópia reposta com o Código de recuperação, dado na entrada'
+
+  # Um disco externo, montado por quem usa o Mac e por isso sem donos. O macOS pode não deixar o serviço lá chegar.
+  limite 120 hdiutil create -quiet -size 200m -fs APFS -volname 'Cópias GestPro' "$temp/pen.dmg"
+  limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
+  termina_com 0 'As cópias de segurança vão para' instalacao destino "$pen/GestPro"
+  if grep -q 'Acesso total ao disco' "$temp/dito.txt"; then
+    sobre_o_estado sem-pen DESTINO_INACESSIVEL
+    echo 'A SABER: aqui o macOS não deixou o serviço chegar ao disco externo, e o destino disse-o.'
+  else
+    sobre_o_estado destino "$pen/GestPro"
+    limite 120 hdiutil detach -quiet "$pen"
+    sobre_o_estado sem-pen
+    limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
+    depois
+    echo 'O serviço chega ao disco externo, que saiu e voltou.'
+  fi
+  termina_com 0 'As cópias de segurança vão para' instalacao destino "$pasta"
+  sobre_o_estado destino "$pasta"
+  limite 120 hdiutil detach -quiet "$pen"
+  passo 'Destino num disco externo, e de volta à pasta'
+}
+
 servidor() {
   local versao ilegivel mais_recente
   versao=$(cat "$aqui/../pacote/versao.txt")
   ilegivel="O ficheiro «$BASE/versao.txt» está estragado e não se sabe de que versão são os dados. Nada foi alterado. Contacte o suporte do GestPro."
   mais_recente="Os dados são da versão %s e este pacote é da $versao. Nada foi alterado. Use a versão %s ou outra mais recente."
-  "$aqui/montar.sh" "$app" "$temp/novo.pkg" 99.1.0
+  limite 900 "$aqui/montar.sh" "$app" "$temp/novo.pkg" 99.1.0
 
   # O prazo escrito no pacote é o que o instalador cumpre: com 5 segundos, mata um script que demora 40.
   mkdir "$temp/prazo"
@@ -291,6 +395,8 @@ L
   depois
   passo 'Os registos rodam'
 
+  copias
+
   instalar
   [ "$(acesso 'Impressão digital')" = "$impressao" ]
   depois
@@ -313,7 +419,7 @@ C
   [ -s "$carregada" ] || falhar 'A biblioteca não se carrega nem sem defesa: a prova não vale.'
   rm "$carregada"
   # Com a pasta pessoal à vista: é o que o sudo do macOS faz.
-  sudo HOME="$HOME" bash "$PROGRAMA/instalacao/gestpro-instalacao.sh" instalar
+  limite 900 sudo env HOME="$HOME" bash "$PROGRAMA/instalacao/gestpro-instalacao.sh" instalar
   instalar
   rm "$perfil"
   if [ -e "$carregada" ]; then falhar "Uma biblioteca da pessoa foi carregada com a conta $(sort -u "$carregada" | tr '\n' ' ')."; fi
