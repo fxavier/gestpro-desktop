@@ -25,6 +25,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.AopTestUtils;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Pela API, com pacotes a sério: cada teste importa o número seguinte. Nenhum muda uma taxa antes de 2029. */
 @TestPropertySource(properties = "teste.contexto=importar-taxas")
@@ -65,6 +67,11 @@ class ImportarTaxasTest extends CenarioDaApi {
         return List.of(consultar().corpo(), contar("pacote_taxas"), contar("taxa_iva"), contar("registo_auditoria"));
     }
 
+    /** O que a importação responde: as taxas em uso e, nesta base sem documentos, nenhum afectado. */
+    private JsonNode importada() {
+        return ((ObjectNode) consultar().corpo()).put("documentosAfectados", 0);
+    }
+
     private int contar(String tabela) {
         return bd.fetchCount(org.jooq.impl.DSL.table(tabela));
     }
@@ -84,12 +91,12 @@ class ImportarTaxasTest extends CenarioDaApi {
         var ficheiro = taxas.pacote(numero, comMudanca());
         var r = importar(admin, "\n " + ficheiro + "\r\n");
         assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(200);
-        assertThat(r.corpo()).isEqualTo(consultar().corpo());
+        assertThat(r.corpo()).isEqualTo(importada());
         assertThat(r.texto("emitidoEm")).isEqualTo("2027-01-10T08:00:00Z");
         assertThat(r.corpo().get("iva").toString()).contains("\"ate\":\"", "{\"categoria\":\"NORMAL\",\"taxa\":\"0.17\",\"desde\":\"");
         var auditado = bd.fetch("SELECT operacao || ' ' || antes::text || ' ' || depois::text || ' ' || (SELECT nome_utilizador FROM utilizador WHERE id = autor) FROM registo_auditoria "
             + "WHERE entidade = 'pacote_taxas' AND entidade_id = '" + numero + "'").getValues(0, String.class);
-        assertThat(auditado).containsExactly("IMPORTAR {\"numero\": " + (numero - 1) + "} {\"numero\": " + numero + "} admin");
+        assertThat(auditado).containsExactly("IMPORTAR {\"numero\": " + (numero - 1) + "} {\"numero\": " + numero + ", \"documentosAfectados\": 0} admin");
 
         var antes = estado();
         assertThat(importar(admin, ficheiro).corpo()).isEqualTo(r.corpo());
@@ -146,7 +153,7 @@ class ImportarTaxasTest extends CenarioDaApi {
             var r = aoMesmoTempo(2, i -> importar(admin, seguidos.get(i)));
             assertThat(r.get(1).codigo()).isNull();
             assertThat(r.get(0).codigo()).isIn(null, PACOTE_ANTERIOR);
-            assertThat(consultar().corpo()).isEqualTo(r.get(1).corpo());
+            assertThat(r.get(1).corpo()).isEqualTo(importada());
         }
     }
 
