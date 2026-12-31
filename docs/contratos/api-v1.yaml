@@ -22,6 +22,7 @@ info:
     Todas exigem o cabeçalho `X-GestPro-Posto`, que a ligação nativa junta, salvo as de `x-sem-posto`: POSTO_NAO_EMPARELHADO.
     Uma sessão aberta por PIN só passa onde houver `x-por-pin`: EXIGE_PALAVRA_PASSE.
     Com `x-aprovavel`, uma permissão que falte a quem pede pode vir de um supervisor, no mesmo pedido, em `X-GestPro-Aprovador` (id) e `X-GestPro-Aprovacao` (PIN): sem ela, APROVACAO_NECESSARIA.
+    Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este traz sempre `falha` nos detalhes, `leitura` ou `gravacao`, porque a saída não é a mesma; com `emitido`, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
@@ -306,6 +307,30 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
       responses:
         '204': { description: Aplicado }
+        default: { $ref: '#/components/responses/Erro' }
+  /series/registo:
+    get:
+      operationId: consultarRegistoDeSeries
+      description: |
+        O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
+        POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:ver
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/RegistoDeSeries' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /series/decisao:
+    post:
+      operationId: decidirSeries
+      description: |
+        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
+        ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+        NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDasSeries' } } } }
+      responses:
+        '204': { description: Decidido }
         default: { $ref: '#/components/responses/Erro' }
   /empresa:
     get:
@@ -1790,6 +1815,9 @@ components:
         - PACOTE_EM_CONFLITO
         - TAXAS_INCOMPLETAS
         - TAXAS_CONTRA_DOCUMENTOS
+        - SERIES_POR_CONFIRMAR
+        - REGISTO_DE_SERIES_INDISPONIVEL
+        - SEM_PROVA
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -2078,12 +2106,40 @@ components:
         hash: { type: string }
         lancamento: { type: string, format: uuid }
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+    RegistoDeSeries:
+      type: object
+      required: [situacao, podeContinuar, series]
+      properties:
+        situacao: { type: string, enum: [EM_DIA, ATRASADO, POR_CONFIRMAR] }
+        motivo: { type: string, enum: [REPOSICAO, BASE_ATRASADA, REGISTO_EM_FALTA, REGISTO_DIVERGENTE], description: Só com POR_CONFIRMAR }
+        detectadoEm: { type: string, format: date-time }
+        copiaDe: { type: string, format: date-time, description: 'De quando é a cópia reposta, se se sabe' }
+        podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir e o registo prova os últimos números' }
+        series:
+          type: array
+          items:
+            type: object
+            required: [serie, encerrada]
+            properties:
+              serie: { type: string, description: 'Prefixo e ano, por exemplo FAT/2027 ou FAT-7F3K/2027' }
+              encerrada: { type: boolean }
+              base: { type: integer, minimum: 0, description: Último número na base. Falta se a base não conhece a série }
+              registo: { type: integer, minimum: 0, description: Último número no registo. Falta se ele não a conhece }
+    DecisaoDasSeries:
+      type: object
+      required: [decisao]
+      properties:
+        decisao: { type: string, enum: [CONTINUAR, ENCERRAR] }
     Integridade:
       type: object
       required: [verificadas, falhas]
       properties:
         verificadas: { type: integer }
-        falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA] } } } }
+        perdidos:
+          description: Números que saíram e que um restauro perdeu, por intervalos. Não são falhas. Falta se não houver.
+          type: array
+          items: { type: object, required: [desde, ate], properties: { desde: { type: string }, ate: { type: string } } }
+        falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE] } } } }
     QuantidadeOuZero: { type: string, pattern: '^[0-9]{1,14}(\.[0-9]{1,4})?$', description: 'Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4' }
     DiferencaDeStock: { type: string, pattern: '^-?[0-9]{1,14}\.[0-9]{4}$' }
     DadosDaCategoria:

@@ -137,6 +137,10 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PACOTE_EM_CONFLITO: 'Já se importou outro pacote de taxas com este número. Contacte o suporte.',
   TAXAS_INCOMPLETAS: 'Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte.',
   TAXAS_CONTRA_DOCUMENTOS: 'Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.',
+  SERIES_POR_CONFIRMAR: 'A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir.',
+  REGISTO_DE_SERIES_INDISPONIVEL:
+    'O servidor não consegue gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete.',
+  SEM_PROVA: 'O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
@@ -172,8 +176,12 @@ export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {
     : undefined;
 }
 
+export const REGISTO_ILEGIVEL =
+  'O servidor não consegue ler o ficheiro do Registo externo de séries, e sem ele não emite. Não apague o ficheiro: é a prova dos últimos números. Veja se a conta do serviço o pode ler e repita o pedido; se continuar, contacte o suporte.';
+
 export function mensagemDe(erro: unknown): string {
   if (erro instanceof Recusa) {
+    if (erro.codigo === 'REGISTO_DE_SERIES_INDISPONIVEL' && erro.detalhes.falha === 'leitura') return REGISTO_ILEGIVEL;
     return erro.codigo && erro.codigo in MENSAGENS_ERRO
       ? MENSAGENS_ERRO[erro.codigo]
       : `O servidor recusou o pedido (estado ${erro.estado}).`;

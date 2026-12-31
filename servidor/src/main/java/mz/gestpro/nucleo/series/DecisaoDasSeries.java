@@ -1,0 +1,231 @@
+package mz.gestpro.nucleo.series;
+
+import static mz.gestpro.nucleo.series.RegistoDeSeries.encerrada;
+import static mz.gestpro.nucleo.series.RegistoDeSeries.ultimo;
+import static mz.gestprobd.Tables.RESTAURO;
+import static mz.gestprobd.Tables.SERIE_DOCUMENTO;
+import static mz.gestprobd.Tables.SERIE_LACUNA;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import java.security.SecureRandom;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.locks.ReentrantLock;
+import java.util.stream.Collectors;
+import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.Series.Tipo;
+import mz.gestpro.nucleo.series.RegistoDeSeries.Entrada;
+import mz.gestpro.nucleo.series.RegistoDeSeries.Ficheiro;
+import mz.gestpro.nucleo.series.RegistoDeSeries.Motivo;
+import mz.gestpro.nucleo.series.RegistoDeSeries.Nome;
+import mz.gestprobd.tables.records.RestauroRecord;
+import mz.gestprobd.tables.records.SerieDocumentoRecord;
+import org.jooq.Condition;
+import org.jooq.DSLContext;
+import org.jooq.impl.DSL;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+
+/** O que o administrador faz às séries quando a base e o registo não batem certo. É o único a encerrar séries. */
+@Service
+class DecisaoDasSeries {
+    // Sem 0, 1, I nem O: este nome copia-se à mão.
+    private static final String ALFABETO = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+    private static final SecureRandom ACASO = new SecureRandom();
+    private static final Logger LOG = LoggerFactory.getLogger(DecisaoDasSeries.class);
+
+    enum Decisao { CONTINUAR, ENCERRAR }
+
+    enum Situacao { EM_DIA, ATRASADO, POR_CONFIRMAR }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Linha(String serie, boolean encerrada, Integer base, Integer registo) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Estado(Situacao situacao, Motivo motivo, Instant detectadoEm, Instant copiaDe, boolean podeContinuar, List<Linha> series) {}
+
+    private final DSLContext bd;
+    private final Clock clock;
+    private final RegistoDeSeries registo;
+    /** Até o registo ficar gravado, e não só até ao COMMIT: senão, o segundo de dois pedidos ainda o via em falta. */
+    private final ReentrantLock vez = new ReentrantLock();
+
+    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo) {
+        this.bd = bd;
+        this.clock = clock;
+        this.registo = registo;
+    }
+
+    @Transactional(readOnly = true)
+    Estado consultar() {
+        // Primeiro o ficheiro e depois a base, como em toda a parte. Se não se conseguir ler, a resposta é a do registo indisponível.
+        var ficheiro = registo.ler();
+        var base = registo.base();
+        var porDecidir = registo.porDecidir();
+        var motivo = registo.motivo(ficheiro, base);
+        var entradas = ficheiro == null ? Map.<String, Entrada>of() : ficheiro.series();
+        var nomes = new TreeSet<>(base.keySet());
+        nomes.addAll(entradas.keySet());
+        var linhas = nomes.stream().map(n -> {
+            var s = base.get(n);
+            var e = entradas.get(n);
+            return new Linha(n, s == null ? e.encerrada() : encerrada(s), s == null ? null : ultimo(s), e == null ? null : e.ultimo());
+        }).toList();
+
+        if (porDecidir.isEmpty() && motivo == null) {
+            var atrasado = linhas.stream().anyMatch(l -> l.registo() == null || l.registo() < l.base());
+            return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false, linhas);
+        }
+        return new Estado(Situacao.POR_CONFIRMAR, porDecidir.map(r -> Motivo.valueOf(r.getMotivo())).orElse(motivo), porDecidir.map(RestauroRecord::getDetectadoEm).orElse(null),
+            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo), linhas);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    void decidir(Decisao decisao, UUID autor) {
+        vez.lock();
+        // Sem prova nasce outra história: se não chegar ao ficheiro, ele não combina com a base e só outra decisão o acerta.
+        var repetir = new AtomicBoolean();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                try {
+                    registo.refazer();
+                } catch (Recusa e) {
+                    throw repetir.get() ? RegistoDeSeries.com(e, "decidido", "repetir") : RegistoDeSeries.com(e, "decidido");
+                }
+            }
+
+            @Override
+            public void afterCompletion(int estado) {
+                vez.unlock();
+            }
+        });
+        // Quem estiver a numerar acaba primeiro; quem vier a seguir espera. Ler continua a poder-se.
+        bd.execute("LOCK TABLE serie_documento IN EXCLUSIVE MODE");
+        registo.exigirIniciado();
+        var ficheiro = registo.ler();
+        var base = registo.base();
+        var motivo = registo.motivo(ficheiro, base);
+        var agora = clock.instant();
+        if (registo.porDecidir().isEmpty()) {
+            if (motivo != null) registo.detectado(motivo); // apareceu com o servidor a andar
+            else if (decisao != Decisao.ENCERRAR || !presa(base, Maputo.dia(agora))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        }
+        if (decisao == Decisao.CONTINUAR && !prova(motivo)) throw new Recusa(CodigoErro.SEM_PROVA);
+        registo.exigirEspaco();
+
+        if (ficheiro != null) trazerDoRegisto(ficheiro, base, autor, agora);
+        if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, autor, agora);
+        if (!prova(motivo)) {
+            registo.novaHistoria();
+            repetir.set(true);
+        }
+        bd.update(RESTAURO).set(RESTAURO.DECISAO, decisao.name()).set(RESTAURO.DECIDIDO_POR, autor).set(RESTAURO.DECIDIDO_EM, agora).where(RESTAURO.DECIDIDO_EM.isNull()).execute();
+        LOG.info("Séries decididas: {}", decisao);
+    }
+
+    /** Encerrou-se com o relógio adiantado: há uma série que ainda não deu números e que só os daria daqui a meses. */
+    private static boolean presa(Map<String, SerieDocumentoRecord> base, LocalDate hoje) {
+        return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && s.getUltimaData() != null && s.getUltimaData().isAfter(hoje));
+    }
+
+    private static boolean prova(Motivo motivo) {
+        return motivo == null || motivo == Motivo.BASE_ATRASADA;
+    }
+
+    /** Tudo o que o registo sabe a mais passa para a base: o que se perdeu fica em {@code serie_lacuna}. */
+    private void trazerDoRegisto(Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base, UUID autor, Instant agora) {
+        // Primeiro as que a base conhece: uma série aberta que só o registo conhece encerra a que ela substituiu.
+        ficheiro.series().entrySet().stream().sorted(Comparator.comparing(e -> !base.containsKey(e.getKey()))).forEach(par -> {
+            var e = par.getValue();
+            var s = base.get(par.getKey());
+            if (s != null && encerrada(s)) return;
+            int desde = s == null ? 1 : ultimo(s) + 1;
+            if (s == null) {
+                var nome = Nome.de(par.getKey()).orElseThrow();
+                if (!e.encerrada()) encerrarAbertas(SERIE_DOCUMENTO.TIPO.eq(nome.tipo().name()).and(SERIE_DOCUMENTO.ANO.eq(nome.ano())), autor, agora);
+                s = nova(nome.tipo(), nome.prefixo(), nome.ano(), null);
+            }
+            if (e.ultimo() >= desde) {
+                s.setProximoNumero(e.ultimo() + 1);
+                s.setUltimaData(maior(s.getUltimaData(), e.data()));
+                s.setUltimoHash(e.hash());
+                s.setUltimoHashCompleto(e.hashCompleto());
+            } else if (s.getUltimaData() == null) s.setUltimaData(e.data());
+            if (e.encerrada()) {
+                s.setEncerradaEm(agora);
+                s.setEncerradaPor(autor);
+            }
+            s.store();
+            if (e.ultimo() >= desde) bd.insertInto(SERIE_LACUNA).set(SERIE_LACUNA.SERIE, s.getId()).set(SERIE_LACUNA.DESDE, desde).set(SERIE_LACUNA.ATE, e.ultimo())
+                .set(SERIE_LACUNA.HASH, e.hash()).set(SERIE_LACUNA.HASH_COMPLETO, e.hashCompleto()).set(SERIE_LACUNA.DECIDIDA_POR, autor).set(SERIE_LACUNA.DECIDIDA_EM, agora).execute();
+        });
+    }
+
+    /**
+     * O nome leva quatro caracteres ao acaso e não um contador: quem repuser duas vezes a mesma cópia não sabe que já
+     * houve um «FAT-2». Abre do último ano conhecido ao seguinte ao de hoje, porque a história que se perdeu podia já lá ter
+     * chegado. Os outros anos, se o relógio estava errado, herdam o nome ao nascer ({@code SeriesNaBase.criarSeFaltar}).
+     */
+    private void encerrar(Ficheiro ficheiro, UUID autor, Instant agora) {
+        var hoje = Maputo.dia(agora);
+        var conhecidas = registo.base();
+        var usados = new TreeSet<>(conhecidas.keySet());
+        if (ficheiro != null) usados.addAll(ficheiro.series().keySet());
+        String sufixo;
+        do sufixo = "-" + ACASO.ints(4, 0, ALFABETO.length()).mapToObj(i -> ALFABETO.substring(i, i + 1)).collect(Collectors.joining());
+        while (jaUsado(usados, sufixo));
+
+        int desde = Math.min(hoje.getYear(), conhecidas.values().stream().mapToInt(SerieDocumentoRecord::getAno).max().orElse(hoje.getYear()));
+        encerrarAbertas(DSL.noCondition(), autor, agora);
+        for (int ano = desde; ano <= hoje.getYear() + 1; ano++)
+            for (var tipo : Tipo.values()) nova(tipo, tipo.prefixo() + sufixo, ano, minima(conhecidas, tipo, ano, hoje)).store();
+    }
+
+    /**
+     * O dia da decisão, para nada nascer antes dos documentos perdidos. Num ano que já passou, isso fechava a série: vale o
+     * último dia que se conhece dela. As que não deram números não contam: a data delas era só a de outra decisão.
+     */
+    private static LocalDate minima(Map<String, SerieDocumentoRecord> conhecidas, Tipo tipo, int ano, LocalDate hoje) {
+        return conhecidas.values().stream().filter(s -> s.getTipo().equals(tipo.name()) && s.getAno() == ano && ultimo(s) > 0).map(SerieDocumentoRecord::getUltimaData)
+            .reduce(ano < hoje.getYear() ? null : hoje, DecisaoDasSeries::maior);
+    }
+
+    private static LocalDate maior(LocalDate a, LocalDate b) {
+        return a == null || b != null && b.isAfter(a) ? b : a;
+    }
+
+    private static boolean jaUsado(Set<String> nomes, String sufixo) {
+        return nomes.stream().anyMatch(n -> n.contains(sufixo + "/"));
+    }
+
+    private void encerrarAbertas(Condition quais, UUID autor, Instant agora) {
+        bd.update(SERIE_DOCUMENTO).set(SERIE_DOCUMENTO.ENCERRADA_EM, agora).set(SERIE_DOCUMENTO.ENCERRADA_POR, autor)
+            .where(SERIE_DOCUMENTO.ENCERRADA_EM.isNull(), quais).execute();
+    }
+
+    private SerieDocumentoRecord nova(Tipo tipo, String prefixo, int ano, LocalDate minima) {
+        var s = bd.newRecord(SERIE_DOCUMENTO);
+        s.setId(UUID.randomUUID());
+        s.setTipo(tipo.name());
+        s.setPrefixo(prefixo);
+        s.setAno(ano);
+        s.setUltimaData(minima);
+        return s;
+    }
+}

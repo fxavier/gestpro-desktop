@@ -44,6 +44,7 @@ class PdfsDasFaturas {
     }
 
     byte[] obter(Especie especie, UUID id) {
+        documentos.exigirNoRegisto(especie.tabela, id);
         var sha256 = transaccao.execute(t -> guardado(especie, id));
         if (sha256 == null) {
             var pdf = desenhar(especie, id);
