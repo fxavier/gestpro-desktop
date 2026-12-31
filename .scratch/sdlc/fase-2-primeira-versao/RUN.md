@@ -95,3 +95,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - `importarProdutos`: fechado, PR #39. Suite 698/0/1.
 - D8, interface 1: fechada, PR #40. Cliente 298 com a importação de produtos junta. Por ver na janela real.
 - D8: `fase-2/interface-2` (Postos, Terminais e caixa, PIN e aprovação, POS, impressora), em curso desde 047b670. CI da integração a correr: 52878440276.
+- D2: f95006d, 738 testes, 0 falhas, 1 saltado; cliente 218. Identificador de história na base e no ficheiro. Em terceira revisão, com uma suspeita minha por confirmar: o teste de 50 numerações em simultâneo foi baixado para 10, e pode ser falta de ligações (cada pedido segura uma e pede outra), e não o disco.
+- Integração 047b670, execução 52878440276: 10 de 11 verdes; «Cliente · macOS Apple Silicon» sem máquina, repetido.
