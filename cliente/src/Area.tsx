@@ -15,6 +15,7 @@ import { Auditoria } from './Auditoria';
 import { Avisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
+import { AvisosDeTalao, ProvedorDaGaveta } from './Impressao';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
@@ -123,6 +124,8 @@ function Moldura() {
   const { utilizador, sair, pode, porPin } = useSessao();
   const consultas = useQueryClient();
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
+  // Sem a lista, o que chega depois empurrava as ligações e um clique rápido caía na vizinha. Uma falha também conta.
+  const { isFetched: menuConhecido } = useModulos();
   // Cada mudança de ecrã relê o estado: é calculado pelo servidor no momento.
   useEffect(() => void consultas.invalidateQueries(), [consultas, caminho]);
 
@@ -136,56 +139,66 @@ function Moldura() {
         </button>
       </header>
       <div className="lateral">
-        {!porPin && <MenuDeModulos />}
-        <MenuDeAreas />
-        <nav aria-label="Administração">
-          <ul>
-            <li>
-              <Link to="/">Início</Link>
-            </li>
-            <li>
-              <Link to="/impressora">Impressora</Link>
-            </li>
-            {!porPin && (
-              <>
+        {!menuConhecido ? (
+          <p role="status">A carregar…</p>
+        ) : (
+          <>
+            {!porPin && <MenuDeModulos />}
+            <MenuDeAreas />
+            <nav aria-label="Administração">
+              <ul>
                 <li>
-                  <Link to="/modulos">Lista de módulos</Link>
+                  <Link to="/">Início</Link>
                 </li>
                 <li>
-                  <Link to="/licenca">Licença</Link>
+                  <Link to="/impressora">Impressora</Link>
                 </li>
-                <li>
-                  <Link to="/taxas">Taxas</Link>
-                </li>
-                {pode('core_tenancy:ver') && (
-                  <li>
-                    <Link to="/postos">Postos</Link>
-                  </li>
+                {!porPin && (
+                  <>
+                    <li>
+                      <Link to="/modulos">Lista de módulos</Link>
+                    </li>
+                    <li>
+                      <Link to="/licenca">Licença</Link>
+                    </li>
+                    <li>
+                      <Link to="/taxas">Taxas</Link>
+                    </li>
+                    {pode('core_tenancy:ver') && (
+                      <li>
+                        <Link to="/postos">Postos</Link>
+                      </li>
+                    )}
+                    {pode('core_tenancy:ver') && (
+                      <li>
+                        <Link to="/numeracao">Numeração</Link>
+                      </li>
+                    )}
+                    {pode('admin:ver_utilizadores') && (
+                      <li>
+                        <Link to="/utilizadores">Utilizadores</Link>
+                      </li>
+                    )}
+                    <li>
+                      <Link to="/conta">A minha palavra-passe</Link>
+                    </li>
+                    <li>
+                      <Link to="/pin">O meu PIN</Link>
+                    </li>
+                  </>
                 )}
-                {pode('core_tenancy:ver') && (
-                  <li>
-                    <Link to="/numeracao">Numeração</Link>
-                  </li>
-                )}
-                {pode('admin:ver_utilizadores') && (
-                  <li>
-                    <Link to="/utilizadores">Utilizadores</Link>
-                  </li>
-                )}
-                <li>
-                  <Link to="/conta">A minha palavra-passe</Link>
-                </li>
-                <li>
-                  <Link to="/pin">O meu PIN</Link>
-                </li>
-              </>
-            )}
-          </ul>
-        </nav>
+              </ul>
+            </nav>
+          </>
+        )}
       </div>
-      <main>
+      <main tabIndex={-1}>
         <Avisos />
-        <Outlet />
+        <AvisosDeTalao />
+        {/* Fica por cima dos ecrãs: mudar de ecrã não esconde a falha. */}
+        <ProvedorDaGaveta>
+          <Outlet />
+        </ProvedorDaGaveta>
       </main>
     </div>
   );
@@ -193,10 +206,13 @@ function Moldura() {
 
 function MenuDeModulos() {
   const { data, error, refetch } = useModulos();
+  // Voltar a pedir a lista limpa o erro: guarda-se o primeiro, para o menu não encolher a cada ecrã.
+  const [falha, setFalha] = useState<unknown>(null);
+  if (error && !falha) setFalha(error);
   return (
     <nav aria-label="Módulos">
       {!data ? (
-        <Espera erro={error} repetir={refetch} />
+        <Espera erro={falha} repetir={refetch} />
       ) : (
         <ul>
           {data

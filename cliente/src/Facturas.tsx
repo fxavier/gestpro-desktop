@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { AvisoDeCredito, BotaoDeGravar, Erro, Espera, Titulo, useAccao } from './comum';
+import { AvisoDeCredito, BotaoDeGravar, Espera, Titulo } from './comum';
 import { useIndisponivel, useModulos, useOferece } from './consultas';
-import { useAbrirPdf, usePedir, useSessao } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
 import { useEmissao } from './emissao';
+import { BotaoPdf, Talao } from './Impressao';
 import { dia, diaEHora } from './maputo';
 import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
 import { NovaNotaDeDebito } from './NotasDeDebito';
@@ -73,9 +74,7 @@ export function Facturas() {
 export function Factura() {
   const { id } = useParams({ strict: false }) as { id: string };
   const pedir = usePedir();
-  const abrirPdf = useAbrirPdf();
   const { emitida } = useEmissao();
-  const { aDecorrer, erro, executar } = useAccao();
   const { data: f, error, refetch } = useQuery({
     queryKey: ['fatura', id],
     queryFn: () => pedir<Esquemas['Fatura']>('GET', `/faturas/${id}`),
@@ -104,10 +103,8 @@ export function Factura() {
       {emitida?.id === f.id && <p role="status">Factura {f.numero} emitida.</p>}
       {/* Só a resposta à emissão traz o aviso: uma consulta já não. */}
       {emitida?.id === f.id && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
-      <Erro erro={erro} />
-      <button type="button" disabled={aDecorrer} onClick={() => void executar(() => abrirPdf(`/faturas/${f.id}/pdf`))}>
-        Abrir PDF
-      </button>
+      <Talao key={f.id} caminho={`/faturas/${f.id}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
+      <BotaoPdf caminho={`/faturas/${f.id}`} />
       <dl>
         {dados.map(
           ([termo, valor]) =>
