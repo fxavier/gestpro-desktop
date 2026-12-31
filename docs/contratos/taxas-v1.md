@@ -51,9 +51,23 @@ Por esta ordem; a primeira falha decide o código. Ou entra tudo, ou nada.
 | 6 | `numero` ≥ o do último pacote aplicado | `PACOTE_ANTERIOR` |
 | 7 | Se `numero` é o do último aplicado, o JWS é idêntico | `PACOTE_EM_CONFLITO` |
 | 8 | Contém todas as linhas que a Instalação já tem: mesma `categoria`, `taxa` e `desde`. Só `ate` pode mudar | `TAXAS_INCOMPLETAS` |
-| 9 | Nenhum documento emitido fica com uma taxa fora da sua vigência. As notas de crédito não contam: levam a taxa da fatura que corrigem, mesmo depois de ela acabar | `TAXAS_CONTRA_DOCUMENTOS` |
+| 9 | Aviso, não recusa: conta os documentos afectados | nenhum |
 
 Voltar a importar o mesmo ficheiro tem sucesso e não altera nada. Importa-se também com a Instalação em Leitura.
+
+## Documentos afectados
+
+Um pacote pode chegar depois da data da lei, quando já se facturou com a taxa antiga. Entra na mesma, e nenhum documento se altera: os fiscais são imutáveis. A resposta diz quantos ficaram afectados, a Auditoria da importação guarda esse número, e `GET /taxas/documentos-afectados` lista-os.
+
+Um documento está afectado se tiver uma linha com uma taxa que a tabela não tem em vigor, em nenhuma categoria, no dia de Maputo da data dele. As notas de crédito não contam: levam a taxa da fatura que corrigem, mesmo depois de ela acabar.
+
+Não se grava sinal nenhum: calcula-se com a tabela em uso. Se um pacote posterior voltar a prolongar a taxa, o sinal desaparece sozinho.
+
+A lista diz a taxa usada e a que vigorava na mesma categoria. A linha do documento guarda a taxa e não a categoria: se a taxa for de mais de uma categoria na tabela, ou se a categoria não tiver nenhuma nesse dia, a que vigorava não se indica.
+
+Como corrigir estes documentos decide-se com o contabilista. O programa não propõe nem faz correcções.
+
+## Como chega
 
 Nesta fase chega só por ficheiro. A internet vem com a renovação online.
 
