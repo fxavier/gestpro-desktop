@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { BotaoDeGravar, Erro, Espera, Titulo, useAccao } from './comum';
+import { AvisoDeCredito, BotaoDeGravar, Erro, Espera, Titulo, useAccao } from './comum';
 import { useIndisponivel, useModulos, useOferece } from './consultas';
 import { useAbrirPdf, usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
@@ -102,6 +102,8 @@ export function Factura() {
         {f.tipo === 'FATURA_RECIBO' ? 'Factura-recibo' : 'Factura'} {f.numero}
       </Titulo>
       {emitida?.id === f.id && <p role="status">Factura {f.numero} emitida.</p>}
+      {/* Só a resposta à emissão traz o aviso: uma consulta já não. */}
+      {emitida?.id === f.id && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
       <Erro erro={erro} />
       <button type="button" disabled={aDecorrer} onClick={() => void executar(() => abrirPdf(`/faturas/${f.id}/pdf`))}>
         Abrir PDF

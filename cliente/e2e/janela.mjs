@@ -681,6 +681,14 @@ try {
     await aceite(directa, 'DELETE', `/utilizadores/${rui.id}/pin`);
     assert.deepEqual((await aceite(null, 'GET', '/sessao/operadores')).itens.map((o) => o.nome), ['Ana']);
     passo('PIN: definir, entrar, só o do POS, bloqueio, palavra-passe que desbloqueia e fecho aprovado por supervisor');
+
+    // O pedido do ecrã «Numeração».
+    {
+      const registo = await aceite(directa, 'GET', '/series/registo');
+      assert.equal(registo.situacao, 'EM_DIA', JSON.stringify(registo));
+      assert.ok(registo.series.length > 0 && registo.series.every((s) => s.encerrada || s.base === s.registo));
+      passo('Numeração: a base de dados e o Registo externo de séries em dia');
+    }
   }
 
   const recusas = {

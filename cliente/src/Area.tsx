@@ -35,6 +35,7 @@ import { Modulos } from './Modulos';
 import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
 import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
+import { Numeracao, useRegisto } from './Numeracao';
 import { MeuPin } from './Pin';
 import { Pos } from './Pos';
 import { Postos } from './Postos';
@@ -80,6 +81,7 @@ function criarRouter() {
       rota('/licenca', Licenca),
       rota('/taxas', Taxas),
       rota('/postos', Postos),
+      rota('/numeracao', Numeracao),
       rota('/impressora', ImpressoraDoPosto),
       rota('/terminais', Terminais),
       rota('/caixa', Caixa),
@@ -158,6 +160,11 @@ function Moldura() {
                 {pode('core_tenancy:ver') && (
                   <li>
                     <Link to="/postos">Postos</Link>
+                  </li>
+                )}
+                {pode('core_tenancy:ver') && (
+                  <li>
+                    <Link to="/numeracao">Numeração</Link>
                   </li>
                 )}
                 {pode('admin:ver_utilizadores') && (
@@ -266,9 +273,17 @@ function MenuDeAreas() {
 }
 
 function Inicio() {
+  const { pode, porPin } = useSessao();
+  const registo = useRegisto(!porPin && pode('core_tenancy:ver')).data;
   return (
     <>
       <Titulo>Início</Titulo>
+      {registo?.situacao === 'POR_CONFIRMAR' && (
+        <p className="aviso urgente">
+          A numeração está por confirmar: não se emite nem se numera nada até se decidir.{' '}
+          <Link to="/numeracao">Ver a numeração</Link>
+        </p>
+      )}
       <p>Escolha um módulo no menu.</p>
     </>
   );
