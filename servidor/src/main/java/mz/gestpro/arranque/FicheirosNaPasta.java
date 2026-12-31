@@ -78,7 +78,31 @@ class FicheirosNaPasta implements Ficheiros {
 
     /** Quem lê vê o conteúdo anterior ou o novo, nunca parte; e o novo sobrevive a um corte de energia. */
     static void substituir(Path destino, byte[] conteudo) throws IOException {
-        publicar(destino, conteudo, temporario -> Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING));
+        substituir(destino, conteudo, temporario -> Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING));
+    }
+
+    /** Insiste: em Windows, um antivírus pode ter o destino aberto por instantes. */
+    static void substituir(Path destino, byte[] conteudo, Publicacao mover) throws IOException {
+        publicar(destino, conteudo, temporario -> {
+            for (int vez = 1; ; vez++) {
+                try {
+                    mover.de(temporario);
+                    return;
+                } catch (FileSystemException e) {
+                    if (vez == 3) throw e;
+                    esperar(vez * 50L, e);
+                }
+            }
+        });
+    }
+
+    private static void esperar(long milissegundos, IOException falha) throws IOException {
+        try {
+            Thread.sleep(milissegundos);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw falha;
+        }
     }
 
     /** Como {@link #substituir}, mas nunca por cima: se o destino já existir, fica o que lá está. */
@@ -92,7 +116,7 @@ class FicheirosNaPasta implements Ficheiros {
         });
     }
 
-    private interface Publicacao {
+    interface Publicacao {
         void de(Path temporario) throws IOException;
     }
 
