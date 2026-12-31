@@ -76,7 +76,7 @@ esvaziar_nos_dados() {
 sem_restos() {
   ps "if (Get-ChildItem 'C:\ProgramData\GestPro' -Filter 'ferramenta-*') { throw 'Ficou a pasta da ferramenta.' }
       if (Get-ScheduledTask 'GestPro*' -ErrorAction SilentlyContinue) { throw 'Ficou a tarefa.' }
-      if (Test-Path '$base\em-curso') { throw 'Ficou o trinco.' }
+      if (Test-Path '$base\em-curso', '$base\reposicao-a-meio' | Where-Object { \$_ }) { throw 'Ficou o trinco ou a marca.' }
       if (Get-CimInstance Win32_Process -Filter \"Name='java.exe' or Name='cmd.exe'\" | Where-Object CommandLine -like '*GestPro\ferramenta-*') { throw 'A ferramenta ainda corre.' }"
 }
 # interromper <ctrl-c|matar> <cópia, para «ps»>: uma reposição, parada quando a ferramenta já corre.
@@ -118,14 +118,34 @@ copias() {
   termina_com 1 'caminho completo' destino copias
   termina_com 1 'pasta dentro do disco' destino 'C:\'
   ps "New-Item -ItemType Directory 'C:\alheia', 'C:\de-outra' | Out-Null; Set-Content 'C:\alheia\carta.txt' x; Set-Content 'C:\de-outra\gestpro-destino.txt' outra"
+  termina_com 1 'letras de outra' destino 'C:\conta #{1}'
+  # Uma pasta que outra conta tenha criado antes, e ligações para fora dela: nada do que está do outro lado se apaga.
+  ps "New-Item -ItemType Directory 'C:\ProgramData\GestPro\ferramenta-b' | Out-Null
+      New-Item -ItemType Junction 'C:\ProgramData\GestPro\ferramenta-a' -Value 'C:\alheia' | Out-Null
+      New-Item -ItemType Junction 'C:\ProgramData\GestPro\ferramenta-b\dentro' -Value 'C:\alheia' | Out-Null
+      icacls 'C:\ProgramData\GestPro' /setowner '*S-1-5-32-546' /q | Out-Null"
+  termina_com 1 'foi criado por outra conta' destino 'C:\alheia'
+  ps "if (@(Get-ChildItem 'C:\ProgramData\GestPro' -Filter 'ferramenta-*').Count -ne 2) { throw 'Mexeu numa pasta que não é de confiança.' }
+      icacls 'C:\ProgramData\GestPro' /setowner '*S-1-5-32-544' /q | Out-Null"
   termina_com 10 'outras coisas' destino 'C:\alheia'
+  sem_restos
+  ps "if (-not (Test-Path 'C:\alheia\carta.txt')) { throw 'Apagou o que estava do outro lado de uma ligação.' }"
   termina_com 10 'pias de outra Instala' destino 'C:\de-outra'
   ps "if ((icacls 'C:\alheia') -match 'GestProServidor') { throw 'Mudou as permissões de uma pasta alheia.' }
+      if ((icacls 'C:\de-outra') -match 'GestProServidor') { throw 'Ficou com acesso ao destino de outra Instalação.' }
       if (Select-String -Quiet GESTPRO_COPIAS '$base\servidor.properties') { throw 'Um destino recusado ficou na configuração.' }"
   sobre_o_estado depois
   passo 'Destinos que não servem recusados, sem mudar permissões nem configuração'
 
+  # Uma pasta vazia que já lá estava, onde o Windows deixa toda a gente apagar.
+  ps "New-Item -ItemType Directory 'C:\vazia' | Out-Null
+      if (@((Get-Acl 'C:\vazia').Access.IdentityReference.Value | Sort-Object -Unique).Count -le 3) { throw 'Já estava fechada: a prova não vale.' }"
+  termina_com 0 'no mesmo disco dos dados' destino 'C:\vazia'
+  ps "\$quem = @((Get-Acl 'C:\vazia').Access.IdentityReference.Value | Sort-Object -Unique); if (\$quem.Count -ne 3) { throw \"Outras contas entram no destino: \$quem\" }"
+  passo 'Destino numa pasta vazia que já existia, que fica fechada às outras contas'
+
   termina_com 0 'no mesmo disco dos dados' destino "$pasta"
+  if grep -aq 'AVISO: o servi' "$RUNNER_TEMP/dito.txt"; then echo 'Avisou que o serviço não escreve no destino, e ele escreve.' >&2; return 1; fi
   sobre_o_estado destino "$pasta"
   ps "\$l = 'GESTPRO_COPIAS=C:\\\\C\u00f3pias de seguran\u00e7a\\\\Loja & Filhos d''Ouro 100% %TEMP%'
       foreach (\$f in '$base\servidor.properties', 'C:\ProgramData\GestPro\servidor.properties') { if ((Get-Content \$f) -cnotcontains \$l) { throw \"\$f não tem o destino.\" } }
@@ -145,7 +165,11 @@ copias() {
   # Numa consola em UTF-8, o que a ferramenta diz chega com os acentos certos.
   ps "[Console]::OutputEncoding = New-Object Text.UTF8Encoding \$false; & '$script' repor '$pasta_ps\estragada'; if (\$LASTEXITCODE -ne 3) { throw \"Saiu com \$LASTEXITCODE\" }; exit 0" >"$RUNNER_TEMP/acentos.txt"
   grep -qF 'Esta pasta não é uma cópia completa, ou está estragada.' "$RUNNER_TEMP/acentos.txt" || { cat "$RUNNER_TEMP/acentos.txt" >&2; return 1; }
-  passo 'Os textos da ferramenta chegam com os acentos certos'
+  ps "Copy-Item -Recurse -LiteralPath '$copia_ps' '$pasta_ps\sem-base'; Remove-Item -LiteralPath '$pasta_ps\sem-base\base.cms'"
+  termina_com 3 'base.cms' repor "$pasta\\sem-base"
+  if grep -aq 'conta do servi' "$RUNNER_TEMP/dito.txt"; then echo 'Culpa as permissões de uma cópia incompleta.' >&2; return 1; fi
+  ps "Remove-Item -Recurse -LiteralPath '$pasta_ps\sem-base'"
+  passo 'Os textos da ferramenta chegam com os acentos certos, e uma cópia sem a base recusa-se logo'
 
   ps "\$f = [IO.File]::Open('$base\em-curso', 'OpenOrCreate', 'Write', 'None')
       \$ErrorActionPreference = 'Continue' # com «Stop», o que o outro escreve nos erros parava isto
@@ -156,8 +180,11 @@ copias() {
   esperar_estado GestProServidor Running
   sobre_o_estado depois
   passo 'Ctrl-C a meio de uma reposição: nada fica, e o servidor volta com os mesmos dados'
+  # Uma recusa antes de tocar no servidor também o tem de deixar a correr.
   interromper matar "$copia_ps"
-  termina_com 3 'Escolha outra' repor "$pasta\\estragada"
+  termina_com 1 'a pasta de uma c' repor 'C:\alheia'
+  grep -aq 'foi interrompida' "$RUNNER_TEMP/dito.txt"
+  ps "if ((Get-Service GestProServidor).Status -ne 'Running') { throw 'O servidor ficou parado.' }"
   sem_restos
   sobre_o_estado depois
   passo 'Script morto a meio: o ficheiro com as palavras-passe vai com ele, e a vez seguinte limpa o resto'
@@ -170,9 +197,13 @@ copias() {
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
   tr -d '\r' <"$RUNNER_TEMP/dito.txt" | grep -aE '^  (\$env:PGPASSWORD|robocopy) ' >"$RUNNER_TEMP/restos.ps1"
   [ "$(wc -l <"$RUNNER_TEMP/restos.ps1")" -eq 2 ]
-  ps "$(cat "$RUNNER_TEMP/restos.ps1")
-      if (\$LASTEXITCODE -ge 8) { throw \"robocopy \$LASTEXITCODE\" }; exit 0" >"$RUNNER_TEMP/apagou.txt"
-  grep -q 'DROP DATABASE' "$RUNNER_TEMP/apagou.txt"
+  ps "$(grep -a 'DROP DATABASE' "$RUNNER_TEMP/restos.ps1")
+      exit \$LASTEXITCODE" | grep -q 'DROP DATABASE'
+  # Sem bases guardadas, as salvaguardas dizem-se na mesma, também quando a reposição falha.
+  termina_com 3 'gestpro-vazia' repor "$pasta\\estragada"
+  if grep -aq 'DROP DATABASE' "$RUNNER_TEMP/dito.txt"; then echo 'Manda apagar uma base que já não existe.' >&2; return 1; fi
+  ps "$(grep -a robocopy "$RUNNER_TEMP/restos.ps1") | Out-Null
+      if (\$LASTEXITCODE -ge 8) { throw \"robocopy \$LASTEXITCODE\" }; exit 0"
   [ -z "$(nos_dados salvaguardas)" ]
   [ -n "$(nos_dados faturas)" ]
   esvaziar_nos_dados faturas

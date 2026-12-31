@@ -25,6 +25,8 @@ $Servico = Join-Path $PSScriptRoot 'gestpro-servico.ps1'
 $PastaServidor = Join-Path $env:ProgramData 'GestPro'
 $Porto = 8443
 $Tarefa = 'GestPro - copias'
+# Existe enquanto uma reposição tem o servidor parado: se fecharem a janela, a vez seguinte volta a arrancá-lo.
+$AMeio = Join-Path $PastaBD 'reposicao-a-meio'
 
 function Nova-Senha {
     $octetos = New-Object byte[] 24
@@ -139,12 +141,16 @@ function Registar-Base {
 # Uma acção de cada vez neste computador. O ficheiro fecha-se com este processo, acabe ele como acabar.
 function Trancar {
     if (-not (Test-Path -LiteralPath $PastaBD)) { return }
+    Exigir-Confianca (Get-Item -LiteralPath $PastaBD -Force)
     try { $script:tranca = [IO.FileStream]::new("$PastaBD\em-curso", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
     catch [IO.IOException] { throw 'Já está outra operação do GestPro a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' }
 }
 
 # A ferramenta que esteja a correr e o que ela deixa. Também o de outra vez, se fecharam a janela a meio.
 function Limpar-Ferramenta {
+    if (-not (Test-Path -LiteralPath $PastaServidor)) { return }
+    # Antes da instalação, qualquer utilizador a podia ter criado.
+    Exigir-Confianca (Get-Item -LiteralPath $PastaServidor -Force)
     $todos = @(Get-CimInstance Win32_Process)
     $fila = @($todos | Where-Object { 'cmd.exe', 'java.exe' -contains $_.Name -and $_.CommandLine -like "*$PastaServidor\ferramenta-*" })
     # Os programas do PostgreSQL que ela lançou não acabam com a tarefa.
@@ -157,8 +163,8 @@ function Limpar-Ferramenta {
     foreach ($vez in 1..10) {
         $restos = @(Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force -ErrorAction SilentlyContinue)
         if (-not $restos) { return }
-        $restos | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-        Start-Sleep 1
+        # Ao contrário do Remove-Item do PowerShell 5.1, isto apaga uma ligação sem entrar nela.
+        foreach ($resto in $restos) { try { [IO.Directory]::Delete($resto.FullName, $true) } catch { Start-Sleep 1 } }
     }
 }
 
@@ -222,6 +228,21 @@ function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo
     }
 }
 
+# Depois de alguém fechar a janela a meio, ou de o computador se desligar.
+function Recuperar {
+    if (Test-Path -LiteralPath $AMeio) {
+        Write-Host 'A última reposição foi interrompida. O que ela chegou a dizer:'
+        Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+            ForEach-Object { Get-Content -LiteralPath "$($_.FullName)\saida.txt" -Encoding utf8 -ErrorAction SilentlyContinue } | Write-Host
+        Limpar-Ferramenta
+        Write-Host 'Se não disse que a cópia está reposta, os dados são os que havia. A arrancar o servidor.'
+        & $Servico arrancar
+        if ($LASTEXITCODE -ne 0) { Write-Host 'O servidor não arrancou. A razão está acima.' }
+        Remove-Item -LiteralPath $AMeio -Force
+    }
+    else { Limpar-Ferramenta }
+}
+
 function Exigir-Instalado {
     if (-not (Get-Service $Nome -ErrorAction SilentlyContinue) -or -not (Test-Path -LiteralPath $VersaoInstalada)) {
         throw 'O servidor GestPro não está instalado neste computador, ou a instalação não chegou ao fim.'
@@ -231,10 +252,10 @@ function Exigir-Instalado {
 function Caminho-Completo {
     if ($Pasta -notmatch '^[A-Za-z]:\\') { throw 'Escreva o caminho completo da pasta, com a letra do disco. As pastas de rede não servem. Nada foi alterado.' }
     $completo = [IO.Path]::GetFullPath($Pasta).TrimEnd('\')
-    # O programa recebe o nome na página de códigos do Windows; a configuração dá outro sentido ao «$».
+    # O programa recebe o nome na página de códigos do Windows; a configuração dá outro sentido a «$» e a «#{».
     $ansi = [Text.Encoding]::Default
-    if ($completo -match '[$"]' -or $ansi.GetString($ansi.GetBytes($completo)) -cne $completo) {
-        throw 'O nome da pasta tem sinais que não se podem usar aqui («$» ou letras de outra língua). Nada foi alterado.'
+    if ($completo -match '[$"]|#\{' -or $ansi.GetString($ansi.GetBytes($completo)) -cne $completo) {
+        throw 'O nome da pasta tem sinais que não se podem usar aqui («$», «#{» ou letras de outra língua). Nada foi alterado.'
     }
     $disco = New-Object IO.DriveInfo ($completo.Substring(0, 1))
     if ($disco.DriveType -eq 'Network') { throw 'As pastas de rede não servem: a conta do serviço não as vê. Nada foi alterado.' }
@@ -251,16 +272,19 @@ function Escolher-Destino {
     $nova = -not (Test-Path -LiteralPath $destino)
     if (-not $nova -and -not (Test-Path -LiteralPath $destino -PathType Container)) { throw "«$destino» não é uma pasta. Nada foi alterado." }
     $sid = '*' + [regex]::Match((sc.exe showsid $Nome | Out-String), 'S-1-5-80-[\d-]+').Value
+    $antes = $null
     try {
         if ($nova) { New-Item -ItemType Directory $destino | Out-Null }
         # Em FAT32 e exFAT não há permissões: qualquer conta lá escreve.
         if ('NTFS', 'ReFS' -contains (New-Object IO.DriveInfo ($destino.Substring(0, 1))).DriveFormat) {
-            if ($nova) {
+            $marcada = Test-Path -LiteralPath "$destino\gestpro-destino.txt"
+            $vazia = -not (Get-ChildItem -LiteralPath $destino -Force | Select-Object -First 1)
+            if (-not $nova -and ($marcada -or $vazia)) { $antes = (Get-Acl -LiteralPath $destino).GetSecurityDescriptorSddlForm('Access') }
+            if ($vazia) {
+                # Em C:\, o Windows deixa qualquer utilizador apagar o que está nas pastas dos outros.
                 Executar icacls $destino /inheritance:r /grant:r "${Sistema}:(OI)(CI)F" "${Administradores}:(OI)(CI)F" "${sid}:(OI)(CI)M" /q | Out-Null
             }
-            elseif ((Test-Path -LiteralPath "$destino\gestpro-destino.txt") -or -not (Get-ChildItem -LiteralPath $destino -Force | Select-Object -First 1)) {
-                Executar icacls $destino /grant "${sid}:(OI)(CI)M" /q | Out-Null
-            }
+            elseif ($marcada) { Executar icacls $destino /grant "${sid}:(OI)(CI)M" /q | Out-Null }
             else {
                 # As permissões passavam para tudo o que lá está, que é de alguém.
                 Write-Host "«$destino» já tem outras coisas. Escolha uma pasta nova ou vazia. O destino não mudou."
@@ -273,43 +297,62 @@ function Escolher-Destino {
         exit 10
     }
 
-    $codigo = Correr-Ferramenta 'destino', $destino -Prazo '00:10:00'
+    $codigo = 8
+    try { $codigo = Correr-Ferramenta 'destino', $destino -Prazo '00:10:00' }
+    finally {
+        # Uma pasta recusada, por ser de outra Instalação por exemplo, fica com as permissões que tinha.
+        if ($codigo -ne 0 -and $antes) {
+            $permissoes = New-Object Security.AccessControl.DirectorySecurity
+            $permissoes.SetSecurityDescriptorSddlForm($antes, 'Access')
+            (Get-Item -LiteralPath $destino -Force).SetAccessControl($permissoes)
+        }
+    }
     if ($codigo -ne 0) {
         if ($nova -and -not (Get-ChildItem -LiteralPath $destino -Force)) { Remove-Item -LiteralPath $destino }
         Write-Host 'O destino não mudou.'
         exit $codigo
     }
+    # O dono de antes podia voltar a dar-se acesso.
+    if ($antes -and $vazia) { Executar icacls $destino /setowner $Administradores /q | Out-Null }
 
     Por-Config 'GESTPRO_COPIAS' $destino
     & $Servico configurar -Config $Config
     $voltou = $false
     try {
         & $Servico parar
+        # Uma pasta já usada tem o ficheiro de antes: só conta o que se escrever a partir daqui. Em FAT, as datas saltam de 2 em 2 s.
+        $desde = [DateTime]::UtcNow.AddSeconds(-2)
         & $Servico arrancar
         $voltou = $LASTEXITCODE -eq 0
     }
     finally { if (-not $voltou) { Start-Service $Nome -ErrorAction SilentlyContinue } } # mesmo que alguém interrompa isto
     if (-not $voltou) { throw 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.' }
     foreach ($segundo in 1..20) {
-        if (Test-Path -LiteralPath "$destino\registo-series.json") { exit 0 }
+        $registo = Get-Item -LiteralPath "$destino\registo-series.json" -ErrorAction SilentlyContinue
+        if ($registo -and $registo.LastWriteTimeUtc -ge $desde) { exit 0 }
         Start-Sleep 1
     }
     Write-Host "AVISO: o serviço ainda não escreveu em «$destino». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta."
     exit 0
 }
 
-# O que as reposições deixam e nunca se apaga sozinho.
+# O que as reposições deixam, mesmo as que falharam, e nunca se apaga sozinho.
 function Dizer-Restos {
-    $bases = @(Na-Base 'psql' @('-X', '-At', '-d', 'postgres', '-c', "SELECT datname FROM pg_database WHERE datname LIKE 'gestpro\_antes\_%' ORDER BY 1") | Where-Object { $_ })
-    if (-not $bases) { return }
+    $bases = @()
+    try { $bases = @(Na-Base 'psql' @('-X', '-At', '-d', 'postgres', '-c', "SELECT datname FROM pg_database WHERE datname LIKE 'gestpro\_antes\_%' ORDER BY 1") | Where-Object { $_ }) }
+    catch { Write-Host 'Não se conseguiu ver que bases de dados ficaram de reposições anteriores.' }
+    # A pasta de dados é só do serviço: o /B passa por cima das permissões, e com /L só se lista.
+    $salvaguardas = @(robocopy "$PastaServidor\dados\salvaguardas" "$env:TEMP\gestpro-lista" /L /S /B /XJ /R:0 /W:0 /NJH /NJS /NP /NDL | Where-Object { $_.Trim() })
+    if ($LASTEXITCODE -ge 8) { $salvaguardas = @() } # não há essa pasta
+    if (-not $bases -and -not $salvaguardas) { return }
     Write-Host ''
     Write-Host 'As bases de dados anteriores e as salvaguardas ocupam espaço e nunca se apagam sozinhas.'
     Write-Host 'Depois de confirmar que está tudo bem, apague-as assim, no PowerShell como administrador:'
     foreach ($b in $bases) {
         Write-Host "  `$env:PGPASSWORD = Get-Content '$SenhaAdmin'; & '$Bin\psql.exe' -h 127.0.0.1 -p $(Porto-DaBase) -U postgres -c 'DROP DATABASE $b'; `$env:PGPASSWORD = `$null"
     }
-    # A pasta de dados é só do serviço: o /B passa por cima das permissões, e copiar uma pasta vazia apaga o que lá está.
-    Write-Host "  robocopy (New-Item -ItemType Directory -Force `"`$env:TEMP\gestpro-vazia`").FullName '$PastaServidor\dados\salvaguardas' /MIR /B /R:0 /W:0"
+    # Copiar uma pasta vazia apaga o que lá está.
+    if ($salvaguardas) { Write-Host "  robocopy (New-Item -ItemType Directory -Force `"`$env:TEMP\gestpro-vazia`").FullName '$PastaServidor\dados\salvaguardas' /MIR /B /R:0 /W:0" }
 }
 
 function Repor-Copia {
@@ -318,6 +361,10 @@ function Repor-Copia {
     # Uma de «salvaguardas» só o serviço a vê: quem a confere é a ferramenta.
     if ("$copia\" -notlike "$PastaServidor\dados\*" -and -not (Test-Path -LiteralPath "$copia\manifesto.json")) {
         throw "«$copia» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+    }
+    if ((Test-Path -LiteralPath "$copia\manifesto.json") -and -not (Test-Path -LiteralPath "$copia\base.cms")) {
+        Write-Host 'Esta cópia está incompleta: falta-lhe o ficheiro «base.cms». Escolha outra cópia. Nada foi alterado.'
+        exit 3
     }
     try {
         Start-Service $ServicoBD
@@ -333,8 +380,10 @@ function Repor-Copia {
     $codigo = 8
     # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
     try {
+        New-Item -ItemType File -Force $AMeio | Out-Null
         & $Servico parar
-        Write-Host 'A repor. Pode demorar vários minutos.'
+        Write-Host 'A repor. Pode demorar vários minutos, com o servidor parado. Não feche esta janela.'
+        Write-Host 'Se ela se fechar, repita este comando: ele acaba com o que ficou a meio e volta a arrancar o servidor.'
         $codigo = Correr-Ferramenta $comando $env:GESTPRO_CODIGO_DE_RECUPERACAO $prazo
         # A tarefa não tem terminal: é aqui que se pergunta.
         $semNinguem = [Console]::IsInputRedirected -or [Environment]::GetCommandLineArgs() -contains '-NonInteractive'
@@ -356,11 +405,12 @@ function Repor-Copia {
             9 { Write-Host 'A base de dados está reposta. Quando resolver o que impediu os PDF, repita só para eles, com -SoDocumentos.' }
             11 { Write-Host 'Liberte espaço no disco dos dados, e repita.' }
         }
-        if (0, 7, 9, 11 -contains $codigo) { try { Dizer-Restos } catch { Write-Host 'Não se conseguiu ver o que ficou de reposições anteriores.' } }
+        try { Dizer-Restos } catch { Write-Host 'Não se conseguiu ver o que ficou de reposições anteriores.' }
     }
     finally {
         & $Servico arrancar
         $voltou = $LASTEXITCODE -eq 0
+        Remove-Item -LiteralPath $AMeio -Force -ErrorAction SilentlyContinue
     }
     if (-not $voltou) { throw "O servidor não arrancou depois da reposição (saída $codigo). A razão está acima." }
     Write-Host 'O servidor GestPro está outra vez a responder.'
@@ -432,6 +482,7 @@ REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC;
         New-NetFirewallRule -Name $Nome -DisplayName 'Servidor GestPro' -Direction Inbound -Protocol TCP -LocalPort $Porto -Profile Domain, Private | Out-Null
         & $Servico arrancar
         if ($LASTEXITCODE -ne 0) { throw 'O servidor não arrancou.' }
+        Remove-Item -LiteralPath $AMeio -Force -ErrorAction SilentlyContinue
         'O servidor GestPro está instalado e a responder.'
     }
     'parar' {
@@ -441,13 +492,13 @@ REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC;
     'destino' {
         Exigir-Instalado
         Trancar
-        Limpar-Ferramenta # a de uma janela que se fechou a meio
+        Recuperar
         Escolher-Destino
     }
     'repor' {
         Exigir-Instalado
         Trancar
-        Limpar-Ferramenta # a de uma janela que se fechou a meio
+        Recuperar
         Repor-Copia
     }
     'remover' {
