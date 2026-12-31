@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
@@ -85,28 +86,44 @@ class Documentos {
         if (Maputo.dia(data).isAfter(Maputo.dia(clock.instant()))) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
     }
 
+    /** O número do documento e os hashes em que ele se encadeia. */
+    record Numerado(Series.Numero numero, Anterior anterior) {}
+
     /**
      * Tranca a série e o diário, por isso chama-se depois de todas as outras verificações.
      *
-     * @param c          o que é só desta espécie, com o {@code id}; o resto preenche-se aqui
+     * @param c          o que é só desta espécie, com o {@code id}; o resto preenche-se em {@link #gravar}
      * @param lancamento recebe o documento já com número e totais
      */
     <R extends TableRecord<?>> Documento<R> emitir(Series.Tipo tipo, R c, List<? extends TableRecord<?>> linhas, Instant data, Adquirente cliente, UUID autor,
             Function<Documento<R>, Lancamento> lancamento) {
+        var d = gravar(c, linhas, data, cliente, autor, lancamento, () -> numerar(tipo, c.getTable(), data));
+        series.selar(c.get(SERIE), c.get(HASH), c.get(HASH_COMPLETO));
+        return d;
+    }
+
+    private Numerado numerar(Series.Tipo tipo, Table<?> tabela, Instant data) {
+        var numero = series.numerar(tipo, data);
+        // A série recuou: o número já saiu.
+        if (bd.fetchExists(tabela, SERIE.eq(numero.serie()), SEQUENCIA.ge(numero.sequencia()))) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
+        // Encadeia no que a série guardou, mas o documento tem de lá estar, a não ser que se tenha perdido num restauro.
+        anterior(tabela, numero.serie(), numero.sequencia());
+        if (numero.sequencia() > 1 && numero.hashAnterior() == null) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
+        return new Numerado(numero, numero.sequencia() == 1 ? Anterior.NENHUM : new Anterior(numero.hashAnterior(), numero.hashCompletoAnterior()));
+    }
+
+    /** @param numerar chama-se depois das verificações e antes de trancar o diário: é aqui que se tranca de onde vem o número */
+    private <R extends TableRecord<?>> Documento<R> gravar(R c, List<? extends TableRecord<?>> linhas, Instant data, Adquirente cliente, UUID autor,
+            Function<Documento<R>, Lancamento> lancamento, Supplier<Numerado> numerar) {
         exigirQueNaoSejaFutura(data);
         var emitente = empresas.emitente();
         var d = new Documento<>(c, linhas);
         var subtotal = d.somar("subtotal");
         var iva = d.somar("iva");
         exigirValor(subtotal.add(iva));
-
-        var numero = series.numerar(tipo, data);
-        // A série recuou: o número já saiu.
-        if (bd.fetchExists(c.getTable(), SERIE.eq(numero.serie()), SEQUENCIA.ge(numero.sequencia()))) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
-        // Encadeia no que a série guardou, mas o documento tem de lá estar, a não ser que se tenha perdido num restauro.
-        anterior(c.getTable(), numero.serie(), numero.sequencia());
-        if (numero.sequencia() > 1 && numero.hashAnterior() == null) throw new Recusa(CodigoErro.SERIE_INCOMPLETA);
-        var anterior = numero.sequencia() == 1 ? Anterior.NENHUM : new Anterior(numero.hashAnterior(), numero.hashCompletoAnterior());
+        var numerado = numerar.get();
+        var numero = numerado.numero();
+        var anterior = numerado.anterior();
 
         var campos = new HashMap<String, Object>();
         campos.put("serie", numero.serie());
@@ -136,7 +153,6 @@ class Documentos {
         c.attach(bd.configuration());
         c.insert();
         bd.batchInsert(linhas).execute();
-        series.selar(numero.serie(), c.get(HASH), c.get(HASH_COMPLETO));
         return d;
     }
 
