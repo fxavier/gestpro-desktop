@@ -139,6 +139,7 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
      * ela fica com a história dele. Qualquer outro ficheiro, com a base ainda sem história, é de outra.
      */
     synchronized void aoArrancar(Ficheiro destino) {
+        anotarDesmentido(destino);
         if (porDecidir().isPresent()) return;
         if (historia() == null) {
             if (!existe() && destino != null) {
@@ -185,7 +186,21 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
     }
 
     void detectado(Motivo motivo) {
-        bd.insertInto(RESTAURO).set(RESTAURO.ID, UUID.randomUUID()).set(RESTAURO.MOTIVO, motivo.name()).set(RESTAURO.DETECTADO_EM, clock.instant()).execute();
+        // Outro pedido pode ter dado por isso ao mesmo tempo.
+        bd.insertInto(RESTAURO).set(RESTAURO.ID, UUID.randomUUID()).set(RESTAURO.MOTIVO, motivo.name()).set(RESTAURO.DETECTADO_EM, clock.instant()).onConflictDoNothing().execute();
+    }
+
+    /**
+     * Fica escrito que o destino está à frente do registo local, para isso valer mesmo que a pen se tire, se troque ou se
+     * estrague a seguir. Com uma transacção que só faça isto: a recusa que se segue desfazia-o.
+     */
+    private synchronized void anotarDesmentido(Ficheiro destino) {
+        if (destino == null || historia() == null || !aFrente(destino, ler())) return;
+        if (porDecidir().isEmpty()) {
+            LOG.warn("O Registo externo de séries está atrás da sua cópia no destino. Nada se numera até o administrador decidir.");
+            detectado(Motivo.REGISTO_DIVERGENTE);
+        }
+        bd.update(RESTAURO).set(RESTAURO.DESMENTIDO_EM, clock.instant()).where(RESTAURO.DECIDIDO_EM.isNull(), RESTAURO.DESMENTIDO_EM.isNull()).execute();
     }
 
     /**
@@ -310,9 +325,17 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
     record Destino(CopiaDoRegisto.Estado estado, Ficheiro ficheiro) {}
 
     /** Lê-se sempre antes do registo local e fora de qualquer transacção: o disco pode não responder. */
-    Destino doDestino() {
+    private Destino doDestino() {
         var lido = copia.ler();
-        return new Destino(lido.estado(), noDestino(lido.octetos()));
+        var ficheiro = noDestino(lido.octetos());
+        return new Destino(lido.octetos().isPresent() && ficheiro == null ? CopiaDoRegisto.Estado.ILEGIVEL : lido.estado(), ficheiro);
+    }
+
+    /** O mesmo, e se ele desmentir o registo local fica escrito. */
+    Destino ouvirODestino() {
+        var destino = doDestino();
+        if (iniciado && destino.ficheiro() != null) transaccao.executeWithoutResult(t -> anotarDesmentido(destino.ficheiro()));
+        return destino;
     }
 
     private Ficheiro noDestino(Optional<byte[]> octetos) {
@@ -332,13 +355,9 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
 
     /** Enquanto houver o que decidir, o destino fica como está: pode ser o único a saber até onde se emitiu. */
     private synchronized Optional<byte[]> copiar(Ficheiro destino) {
+        anotarDesmentido(destino);
         var local = ler();
         if (local == null || porDecidir().isPresent()) return Optional.empty();
-        if (aFrente(destino, local)) {
-            LOG.warn("O Registo externo de séries está atrás da sua cópia no destino. Nada se numera até o administrador decidir.");
-            detectado(Motivo.REGISTO_DIVERGENTE);
-            return Optional.empty();
-        }
         return local.equals(destino) ? Optional.empty() : Optional.of(JSON.writeValueAsBytes(new NoDestino(clock.instant(), local)));
     }
 

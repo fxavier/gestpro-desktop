@@ -29,3 +29,22 @@ CREATE TABLE copia (
     CHECK (pasta IS NOT NULL OR erro IS NOT NULL)
 );
 CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON copia EXECUTE FUNCTION recusar_alteracao();
+
+-- O destino das cópias mostrou que o registo local está atrasado. Guarda-se: a pen pode desaparecer antes de se decidir, e o
+-- registo local não volta a servir de prova por isso.
+ALTER TABLE restauro ADD desmentido_em timestamptz;
+
+CREATE OR REPLACE FUNCTION decidir_restauro_uma_vez() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF TG_OP = 'INSERT' THEN
+        IF NEW.decidido_em IS NOT NULL THEN RAISE EXCEPTION 'Um restauro nasce por decidir';
+        END IF;
+    ELSIF TG_OP <> 'UPDATE' THEN RAISE EXCEPTION 'Um restauro não se apaga';
+    ELSIF OLD.decidido_em IS NOT NULL
+        OR (NEW.id, NEW.motivo, NEW.detectado_em, NEW.copia_de) IS DISTINCT FROM (OLD.id, OLD.motivo, OLD.detectado_em, OLD.copia_de)
+        OR (OLD.desmentido_em IS NOT NULL AND NEW.desmentido_em IS DISTINCT FROM OLD.desmentido_em)
+        OR (NEW.decidido_em IS NULL AND (OLD.desmentido_em IS NOT NULL OR NEW.desmentido_em IS NULL))
+    THEN RAISE EXCEPTION 'Um restauro decide-se uma só vez';
+    END IF;
+    RETURN NEW;
+END $$;

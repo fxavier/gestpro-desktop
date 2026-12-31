@@ -52,7 +52,7 @@ final class TesteDeRestauro {
             esvaziar(prova);
             try {
                 if (!programas.repor(prova, claro -> copia.decifrarBase(chave, claro))) throw new Falha(ErroDeCopia.TESTE_NAO_REPOE);
-                try (var ligacao = prova.abrir()) {
+                try (var ligacao = programas.abrir(prova)) {
                     conferir(copia, Ligacao.sobre(ligacao), chave);
                 }
             } finally {
@@ -104,13 +104,13 @@ final class TesteDeRestauro {
 
     /** O instalador põe a base e os dados no mesmo disco. */
     private void exigirEspaco() throws SQLException, Falha {
-        try (var ligacao = base.abrir()) {
+        try (var ligacao = programas.abrir(base)) {
             if (ficheiros.espacoLivre() < Espaco.paraRepor(Espaco.daBase(Ligacao.sobre(ligacao)))) throw new Falha(ErroDeCopia.TESTE_SEM_ESPACO);
         }
     }
 
-    private static void esvaziar(Ligacao prova) throws Falha {
-        try (var ligacao = prova.abrir()) {
+    private void esvaziar(Ligacao prova) throws Falha {
+        try (var ligacao = programas.abrir(prova)) {
             var bd = Ligacao.sobre(ligacao);
             // A que vai ficar vazia é a de prova, diga a configuração o que disser.
             if (!bd.fetchValue("SELECT current_database()::text").toString().endsWith(SUFIXO)) throw new IllegalStateException("Não é a base de prova.");

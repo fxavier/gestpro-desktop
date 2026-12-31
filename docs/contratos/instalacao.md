@@ -64,7 +64,7 @@ O que está nesta secção é o que o servidor já faz e o que `gestpro-instalac
 **Ao instalar e ao actualizar:**
 
 1. Criar a base de prova, se não existir, com o administrador: `CREATE DATABASE gestpro_prova OWNER gestpro` e `REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC`. O nome é o da base do servidor com `_prova`. A conta `gestpro` continua sem `CREATEDB`.
-2. Escrever no `servidor.properties` da pasta da base de dados (`/var/lib/gestpro-bd/` ou `ProgramData\GestPro Base de Dados\`). Esse é o original: `instalar` copia-o por cima do que o servidor lê (`/etc/gestpro/` ou `ProgramData\GestPro\`), e o que só estivesse neste perdia-se na actualização seguinte. Depois copia-se, como `instalar` faz.
+2. Escrever no `servidor.properties` da pasta da base de dados (`/var/lib/gestpro-bd/`, `ProgramData\GestPro Base de Dados\` ou `/Library/Application Support/GestPro Base de Dados/`). Esse é o original: `instalar` copia-o por cima do que o servidor lê (`/etc/gestpro/`, `ProgramData\GestPro\` ou `/Library/Application Support/GestPro/`), e o que só estivesse neste perdia-se na actualização seguinte. Depois copia-se, como `instalar` faz.
 
 | Chave | Valor |
 | --- | --- |

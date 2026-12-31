@@ -210,6 +210,7 @@ public final class Restauro {
         var agora = clock.instant();
         var haBase = existe(bd, nome);
 
+        var desmentido = haBase ? desmentido() : null;
         exigirEspaco(copia, haBase && salvaguardar ? ((Number) bd.fetchValue("SELECT pg_database_size(?)", nome)).longValue() : 0);
 
         aoComecar.accept(Passo.SALVAGUARDA);
@@ -249,7 +250,7 @@ public final class Restauro {
             try (var ligacao = nova.abrir()) {
                 var reposta = Ligacao.sobre(ligacao);
                 ligacao.setAutoCommit(false);
-                new Reposicoes(reposta, clock).registar(copia.manifesto().feitaEm());
+                new Reposicoes(reposta, clock).registar(copia.manifesto().feitaEm(), desmentido);
                 AcessosRepostos.terminar(reposta);
                 if (chave.codigo() != null) {
                     AcessosRepostos.guardarCodigo(reposta, chave.codigo(), agora);
@@ -333,6 +334,16 @@ public final class Restauro {
             }
         }
         return emFalta;
+    }
+
+    /** Numa base de antes disto, ou tão estragada que não responda, não há o que levar. */
+    private Instant desmentido() {
+        try (var ligacao = base.abrir()) {
+            return Reposicoes.desmentido(Ligacao.sobre(ligacao)).orElse(null);
+        } catch (SQLException | RuntimeException e) {
+            LOG.warn("Não se conseguiu ver se o destino das cópias tinha desmentido o registo de séries: {}", e.getClass().getName());
+            return null;
+        }
     }
 
     private void exigirEspaco(CopiaGuardada copia, long salvaguarda) throws IOException, Parado {

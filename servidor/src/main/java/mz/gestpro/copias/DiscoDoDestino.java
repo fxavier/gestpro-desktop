@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /** Escreve no destino: um disco ou uma pen, que se enche e que sai a meio. Os testes fazem-no falhar. */
@@ -37,7 +38,8 @@ class DiscoDoDestino {
 
     /** Só tem o nome final quando está completo e no disco. */
     <E extends Exception> void gravar(Path ficheiro, Conteudo<E> conteudo) throws IOException, ErroDeCopia.Falha, E {
-        var parte = ficheiro.resolveSibling(ficheiro.getFileName() + Destino.PARTE);
+        // Um nome por tentativa: a que ficou presa num disco, se acordar, não mexe na seguinte.
+        var parte = ficheiro.resolveSibling(ficheiro.getFileName() + "." + UUID.randomUUID() + Destino.PARTE);
         try {
             try (var saida = abrir(parte)) {
                 conteudo.para(saida);

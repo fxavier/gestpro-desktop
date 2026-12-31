@@ -18,6 +18,8 @@ class DestinoDasCopias implements CopiaDoRegisto {
     /** Um registo de séries tem poucas linhas; o que lá esteja maior do que isto não é um. */
     private static final int MAIOR_REGISTO = 1 << 20;
     private static final Duration PRAZO = Duration.ofSeconds(3);
+    /** No fio das cópias ninguém espera: um disco externo que adormeceu leva vários segundos a acordar. */
+    private static final Duration PRAZO_LONGO = Duration.ofMinutes(2);
     private static final Duration ABANDONO = Duration.ofMinutes(15);
 
     /**
@@ -53,6 +55,11 @@ class DestinoDasCopias implements CopiaDoRegisto {
         return leitura.ler();
     }
 
+    /** O mesmo, com tempo. Só nos fios das cópias. */
+    Visto verComTempo() {
+        return leitura.esperar(PRAZO_LONGO);
+    }
+
     private Visto olhar() {
         disco.antesDeLer();
         // No mesmo volume dos dados, a avaria do disco leva as duas coisas.
@@ -86,12 +93,13 @@ class DestinoDasCopias implements CopiaDoRegisto {
     public Leitura ler() {
         if (destino == null) return new Leitura(Estado.VISTO, Optional.empty());
         var visto = ver();
-        return new Leitura(!visto.respondeu() ? Estado.SEM_RESPOSTA : visto.registoIlegivel() ? Estado.AUSENTE : Estado.VISTO, visto.registo());
+        return new Leitura(!visto.respondeu() ? Estado.SEM_RESPOSTA : visto.erro() != null ? Estado.AUSENTE : visto.registoIlegivel() ? Estado.ILEGIVEL : Estado.VISTO, visto.registo());
     }
 
     private Optional<byte[]> lerRegisto() throws IOException {
         var ficheiro = destino.pasta(Destino.REGISTO);
-        if (Files.notExists(ficheiro) || Files.size(ficheiro) > MAIOR_REGISTO) return Optional.empty();
+        if (Files.notExists(ficheiro)) return Optional.empty();
+        if (Files.size(ficheiro) > MAIOR_REGISTO) return Optional.of(new byte[0]); // está lá, e não é um registo
         return Optional.of(Files.readAllBytes(ficheiro));
     }
 }

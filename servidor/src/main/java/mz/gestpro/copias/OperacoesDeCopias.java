@@ -13,7 +13,6 @@ import java.nio.file.Files;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import mz.gestpro.contratos.Auditoria;
@@ -146,9 +145,8 @@ class OperacoesDeCopias {
         vigia.exigirDestino();
         byte[] protegida;
         try {
-            List<String> copias = d.copias();
-            if (copias.isEmpty()) throw Vigia.indisponivel("SEM_COPIAS");
-            protegida = Files.readAllBytes(d.pasta(copias.getFirst()).resolve(CopiaGuardada.CHAVE));
+            var ultima = d.ultima(clock.instant()).orElseThrow(() -> Vigia.indisponivel("SEM_COPIAS"));
+            protegida = Files.readAllBytes(d.pasta(ultima).resolve(CopiaGuardada.CHAVE));
         } catch (IOException e) {
             throw Vigia.indisponivel(ErroDeCopia.DESTINO_INACESSIVEL.name());
         }

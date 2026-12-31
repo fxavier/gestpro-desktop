@@ -65,7 +65,7 @@ final class Copiador {
             int esquema;
             long tamanho;
             // Tudo do mesmo retrato: o que se conta aqui é o que vai no ficheiro, mesmo a vender.
-            try (var ligacao = base.abrir()) {
+            try (var ligacao = programas.abrir(base)) {
                 ligacao.setAutoCommit(false);
                 ligacao.setTransactionIsolation(Connection.TRANSACTION_REPEATABLE_READ);
                 ligacao.setReadOnly(true);
@@ -83,7 +83,7 @@ final class Copiador {
 
             // Depois do pg_dump: a linha de um PDF só se grava com o ficheiro já em disco, por isso os que o retrato refere já existem.
             List<Documento> referidos;
-            try (var ligacao = base.abrir()) {
+            try (var ligacao = programas.abrir(base)) {
                 referidos = documentos.em(Ligacao.sobre(ligacao));
             }
             var conjunto = conjunto(destinatarios);
@@ -114,7 +114,7 @@ final class Copiador {
             int esquema;
             long tamanho;
             ChavesDasCopias.Par doCliente;
-            try (var ligacao = base.abrir()) {
+            try (var ligacao = programas.abrir(base)) {
                 var bd = Ligacao.sobre(ligacao);
                 esquema = esquema(bd);
                 tamanho = Espaco.daBase(bd);

@@ -4,9 +4,14 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.WeakHashMap;
 import mz.gestpro.copias.ErroDeCopia.Falha;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,7 +25,43 @@ class ProgramasDoPostgres {
     }
 
     private final String pasta;
-    private volatile Process emCurso;
+    private final Map<Thread, Uso> usos = Collections.synchronizedMap(new WeakHashMap<>());
+
+    /** O que um fio tem aberto na base. Depois de abandonado, não volta a mexer nela: pode acordar a meio do trabalho do seguinte. */
+    private static final class Uso {
+        private boolean parado;
+        private Process processo;
+        private Connection ligacao;
+
+        synchronized Connection abrir(Ligacao base) throws SQLException {
+            if (parado) throw new SQLException("Abandonado.");
+            return ligacao = base.abrir();
+        }
+
+        synchronized Process arrancar(ProcessBuilder construtor) throws IOException {
+            if (parado) throw new IOException("Abandonado.");
+            return processo = construtor.start();
+        }
+
+        synchronized void parar() {
+            parado = true;
+            if (processo != null) processo.destroyForcibly();
+            try {
+                if (ligacao != null) ligacao.abort(Runnable::run); // não espera por quem a esteja a usar
+            } catch (SQLException e) {
+                LOG.warn("Ficou por fechar uma ligação à base: {}", e.getClass().getName());
+            }
+        }
+    }
+
+    private Uso meu() {
+        return usos.computeIfAbsent(Thread.currentThread(), f -> new Uso());
+    }
+
+    /** Como {@link Ligacao#abrir}, mas fecha-se com {@link #interromper}. */
+    Connection abrir(Ligacao base) throws SQLException {
+        return meu().abrir(base);
+    }
 
     /** @param pasta a {@code bin} do PostgreSQL. Vazia: os do caminho do sistema */
     ProgramasDoPostgres(String pasta) {
@@ -96,10 +137,9 @@ class ProgramasDoPostgres {
         }
     }
 
-    /** O servidor está a parar. */
-    void interromper() {
-        var processo = emCurso;
-        if (processo != null) processo.destroyForcibly();
+    /** O servidor está a parar, ou esse trabalho não acaba. */
+    void interromper(Thread quem) {
+        usos.computeIfAbsent(quem, f -> new Uso()).parar();
     }
 
     private Process arrancar(String programa, Ligacao base, List<String> argumentos, ProcessBuilder.Redirect saida) throws Falha {
@@ -111,9 +151,7 @@ class ProgramasDoPostgres {
         ambiente.keySet().removeIf(v -> v.startsWith("PG") || v.startsWith("GESTPRO_"));
         ambiente.putAll(base.ambiente());
         try {
-            var processo = construtor.start();
-            emCurso = processo;
-            return processo;
+            return meu().arrancar(construtor);
         } catch (IOException e) {
             LOG.warn("Não foi possível executar o {} do PostgreSQL. Veja GESTPRO_POSTGRES_BIN.", programa);
             throw new Falha(ErroDeCopia.POSTGRES_EM_FALTA);
@@ -129,8 +167,7 @@ class ProgramasDoPostgres {
         }
     }
 
-    private void terminar(Process processo) {
+    private static void terminar(Process processo) {
         processo.destroyForcibly();
-        if (emCurso == processo) emCurso = null; // o de um trabalho abandonado não apaga o do seguinte
     }
 }

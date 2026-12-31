@@ -452,6 +452,7 @@ class CopiasTest extends CenarioDeCopias {
         naBase(b -> {
             b.execute("DROP TABLE copia, copia_config, chave_das_copias, impressao_resultado, impressao");
             b.execute("DROP INDEX movimento_caixa_documento");
+            b.execute("ALTER TABLE restauro DROP desmentido_em");
             return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 18");
         });
         arrancar();
@@ -468,6 +469,21 @@ class CopiasTest extends CenarioDeCopias {
         copia();
         assertThat(confirmar(codigoDeRecuperacao().toLowerCase().replace('-', ' ')).corpo().get("abre").asBoolean()).isTrue();
         assertThat(confirmar("AAAA-BBBB-CCCC-DDDD-EEEE-FFFF").corpo().get("abre").asBoolean()).isFalse();
+    }
+
+    /** De quando o relógio esteve adiantado: pelo nome é a última, mas o código que ela pede já foi trocado. */
+    @Test
+    void confirmarOCodigoNaoUsaUmaCopiaDeDataFutura() {
+        activarCopias();
+        var certo = relogio.agora;
+        relogio.agora = certo.plus(Duration.ofDays(20));
+        admin = entrar("admin");
+        copia();
+        var novo = gerar(Map.of("palavraPasse", PALAVRA_PASSE, "codigoActual", codigoDeRecuperacao())).texto("codigoRecuperacao");
+        relogio.agora = certo;
+        admin = entrar("admin");
+        copia();
+        assertThat(confirmar(novo).corpo().get("abre").asBoolean()).isTrue();
     }
 
     private R confirmar(String codigo) {

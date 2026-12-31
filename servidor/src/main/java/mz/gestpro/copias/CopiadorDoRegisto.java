@@ -2,6 +2,8 @@ package mz.gestpro.copias;
 
 import java.io.IOException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import mz.gestpro.copias.ErroDeCopia.Falha;
 import mz.gestpro.nucleo.RegistoParaCopiar;
 import org.slf4j.Logger;
@@ -26,6 +28,8 @@ class CopiadorDoRegisto implements SmartLifecycle {
     private Thread fio;
     /** Quando começou a escrita em curso; zero se não há nenhuma. */
     private volatile long aEscrever;
+    private final List<Thread> presos = new ArrayList<>();
+    private String ultimoAviso;
 
     @Autowired
     CopiadorDoRegisto(DestinoDasCopias destino, RegistoParaCopiar registo, DiscoDoDestino disco) {
@@ -63,26 +67,35 @@ class CopiadorDoRegisto implements SmartLifecycle {
 
     /** Uma escrita que nunca volta não pode deixar de fora os registos seguintes, nem a comparação com o destino. */
     synchronized void acordar() {
-        if (fio != null && aEscrever != 0 && System.nanoTime() - aEscrever >= abandono.toNanos()) {
+        if (fio != null && aEscrever != 0 && System.nanoTime() - aEscrever >= abandono.multipliedBy(vivos() + 1L).toNanos() && presos.size() < Vigia.MAIS_PRESOS) {
             LOG.warn("A cópia do Registo externo de séries para o destino não acaba. Começa-se outra.");
             fio.interrupt();
+            presos.add(fio);
             aEscrever = 0;
             start();
         }
         destino.mudou();
     }
 
+    private int vivos() {
+        presos.removeIf(f -> !f.isAlive());
+        return presos.size();
+    }
+
     private void copiar(Destino onde) {
         try {
-            var visto = destino.ver();
+            var visto = destino.verComTempo();
             if (visto.erro() != null) throw new Falha(visto.erro());
             if (visto.registoIlegivel()) throw new IOException("ilegível");
             var novo = registo.paraODestino(visto.registo());
             if (novo.isEmpty()) return;
             aEscrever = System.nanoTime() | 1;
             disco.<RuntimeException>gravar(onde.pasta(Destino.REGISTO), saida -> saida.write(novo.get()));
+            ultimoAviso = null;
         } catch (Falha | IOException | RuntimeException e) {
-            LOG.warn("O Registo externo de séries não se copiou para o destino: {}", e instanceof Falha f ? f.erro : e.getClass().getName());
+            var porque = e instanceof Falha f ? f.erro.name() : e.getClass().getName();
+            if (!porque.equals(ultimoAviso)) LOG.warn("O Registo externo de séries não se copiou para o destino: {}", porque);
+            ultimoAviso = porque; // uma pen fora de casa dizia o mesmo de 15 em 15 minutos
         } finally {
             if (eOActual()) aEscrever = 0;
         }

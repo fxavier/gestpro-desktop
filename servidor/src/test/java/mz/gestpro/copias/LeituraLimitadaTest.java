@@ -43,6 +43,16 @@ class LeituraLimitadaTest {
         assertThat(l.ler()).isEqualTo("lido");
     }
 
+    /** Quem pode esperar volta a perguntar: avisá-lo punha um disco lento a ser lido sem parar. */
+    @Test
+    void quemEsperaNaoPedeAviso() throws Exception {
+        var l = leitura(Duration.ofHours(1));
+        assertThat(l.esperar(PRAZO.multipliedBy(2))).isEqualTo("sem resposta");
+        solta.countDown();
+        assertThat(l.esperar(Duration.ofMinutes(1))).isEqualTo("lido");
+        assertThat(voltou.await(300, java.util.concurrent.TimeUnit.MILLISECONDS)).isFalse();
+    }
+
     @Test
     void umaQueNuncaVoltaAbandonaSeCadaVezMaisDevagar() throws Exception {
         var l = leitura(Duration.ofMillis(300));

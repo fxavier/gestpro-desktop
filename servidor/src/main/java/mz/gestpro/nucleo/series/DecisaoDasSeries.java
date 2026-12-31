@@ -61,7 +61,7 @@ class DecisaoDasSeries {
     record Linha(String serie, boolean encerrada, Integer base, Integer registo, Integer destino) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Estado(Situacao situacao, Motivo motivo, Instant detectadoEm, Instant copiaDe, boolean podeContinuar, List<Linha> series) {}
+    record Estado(Situacao situacao, Motivo motivo, Instant detectadoEm, Instant copiaDe, boolean podeContinuar, Boolean destinoIlegivel, List<Linha> series) {}
 
     private final DSLContext bd;
     private final Clock clock;
@@ -85,7 +85,7 @@ class DecisaoDasSeries {
 
     Estado consultar() {
         registo.iniciar();
-        var destino = registo.doDestino();
+        var destino = registo.ouvirODestino();
         return leitura.execute(t -> consultar(destino));
     }
 
@@ -109,12 +109,13 @@ class DecisaoDasSeries {
                 d == null ? null : d.ultimo());
         }).toList();
 
+        var ilegivel = visto.estado() == CopiaDoRegisto.Estado.ILEGIVEL ? true : null;
         if (porDecidir.isEmpty() && motivo == null) {
             var atrasado = linhas.stream().anyMatch(l -> l.base() != null && (l.registo() == null || l.registo() < l.base()));
-            return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false, linhas);
+            return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false, ilegivel, linhas);
         }
         return new Estado(Situacao.POR_CONFIRMAR, porDecidir.map(r -> Motivo.valueOf(r.getMotivo())).orElse(motivo), porDecidir.map(RestauroRecord::getDetectadoEm).orElse(null),
-            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo) && !faltaVer(visto, porDecidir), linhas);
+            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo) && !desmentido(porDecidir) && !semResposta(visto), ilegivel, linhas);
     }
 
     private static Map<String, Entrada> series(Ficheiro ficheiro) {
@@ -123,7 +124,7 @@ class DecisaoDasSeries {
 
     void decidir(Decisao decisao, UUID autor) {
         registo.iniciar();
-        var destino = registo.doDestino(); // antes das trancas: um disco lento não pára as vendas
+        var destino = registo.ouvirODestino(); // antes das trancas: um disco lento não pára as vendas
         escrita.executeWithoutResult(t -> decidir(decisao, autor, destino));
     }
 
@@ -159,14 +160,14 @@ class DecisaoDasSeries {
             if (motivo != null) registo.detectado(motivo); // apareceu com o servidor a andar
             else if (decisao != Decisao.ENCERRAR || !presa(base, Maputo.dia(agora))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         }
-        if (decisao == Decisao.CONTINUAR && !prova(motivo)) throw new Recusa(CodigoErro.SEM_PROVA);
-        var faltaVer = faltaVer(visto, porDecidir);
-        if (decisao == Decisao.CONTINUAR && faltaVer) throw new Recusa(CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL);
+        var provado = prova(motivo) && !desmentido(porDecidir);
+        if (decisao == Decisao.CONTINUAR && !provado) throw new Recusa(CodigoErro.SEM_PROVA);
+        if (decisao == Decisao.CONTINUAR && semResposta(visto)) throw new Recusa(CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL);
         registo.exigirEspaco();
 
         if (ficheiro != null) trazerDoRegisto(ficheiro, base, autor, agora);
         if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, destino, autor, agora);
-        if (!prova(motivo) || faltaVer) {
+        if (!provado || semResposta(visto)) {
             registo.novaHistoria(destino);
             repetir.set(true);
         }
@@ -185,12 +186,15 @@ class DecisaoDasSeries {
     }
 
     /**
-     * O destino desmente o registo local, por isso tirá-lo da frente não o pode fazer valer: nem um disco pendurado, que não
-     * se sabe o que diz, nem uma pen retirada depois de se ter visto que as histórias são duas.
+     * O que o destino já mostrou não se desdiz: nem com a pen fora, nem com outra no lugar dela. Um destino que concorde
+     * agora com o registo também não chega, porque pode ser uma pen mais antiga do que a que o desmentiu.
      */
-    private static boolean faltaVer(Destino visto, Optional<RestauroRecord> porDecidir) {
-        return visto.estado() == CopiaDoRegisto.Estado.SEM_RESPOSTA
-            || visto.estado() == CopiaDoRegisto.Estado.AUSENTE && porDecidir.filter(r -> r.getMotivo().equals(Motivo.REGISTO_DIVERGENTE.name())).isPresent();
+    private static boolean desmentido(Optional<RestauroRecord> porDecidir) {
+        return porDecidir.map(RestauroRecord::getDesmentidoEm).isPresent();
+    }
+
+    private static boolean semResposta(Destino visto) {
+        return visto.estado() == CopiaDoRegisto.Estado.SEM_RESPOSTA;
     }
 
     /** Tudo o que o registo sabe a mais passa para a base: o que se perdeu fica em {@code serie_lacuna}. */

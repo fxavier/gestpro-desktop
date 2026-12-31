@@ -7,8 +7,8 @@ import java.util.Optional;
  * atrasada; mas se estiver <b>à frente</b> do registo local, foi este que recuou. As Cópias implementam-na.
  */
 public interface CopiaDoRegisto {
-    /** {@code AUSENTE}: há um destino, mas não está ligado ou não é o desta Instalação. {@code SEM_RESPOSTA}: o disco pendurou. */
-    enum Estado { VISTO, AUSENTE, SEM_RESPOSTA }
+    /** {@code AUSENTE}: há um destino, mas não está ligado ou não é o desta Instalação. {@code SEM_RESPOSTA}: o disco pendurou. {@code ILEGIVEL}: está lá e não se percebe o que diz. */
+    enum Estado { VISTO, AUSENTE, SEM_RESPOSTA, ILEGIVEL }
 
     /** @param octetos vazio se não houver cópia do registo, ou não houver destino nenhum configurado */
     record Leitura(Estado estado, Optional<byte[]> octetos) {}

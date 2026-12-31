@@ -2,9 +2,11 @@ package mz.gestpro.copias;
 
 import java.time.Duration;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 /**
@@ -12,7 +14,7 @@ import java.util.function.Supplier;
  * chegar a meio partilha-a. Uma que nunca volte acaba por se abandonar, para uma pen trocada voltar a ver-se.
  */
 final class LeituraLimitada<T> {
-    private record Leitura<T>(FutureTask<T> tarefa, Thread fio, long desde) {
+    private record Leitura<T>(FutureTask<T> tarefa, Thread fio, long desde, AtomicBoolean decidiuSeSemEla) {
         Duration idade() {
             return Duration.ofNanos(System.nanoTime() - desde);
         }
@@ -29,7 +31,7 @@ final class LeituraLimitada<T> {
     /**
      * @param semResposta o que se devolve passado o {@code prazo}
      * @param abandono    ao fim de quanto se tenta outra; o dobro à segunda, o triplo à terceira: cada uma prende um fio
-     * @param aoVoltar    corre quando uma leitura acaba depois do prazo: há quem tenha decidido sem ela
+     * @param aoVoltar    corre quando acaba uma leitura sem a qual alguém já decidiu
      */
     LeituraLimitada(Supplier<T> ler, T semResposta, Duration prazo, Duration abandono, Runnable aoVoltar) {
         this.ler = ler;
@@ -39,16 +41,35 @@ final class LeituraLimitada<T> {
         this.aoVoltar = aoVoltar;
     }
 
+    /** Se não houver resposta a tempo, decide-se sem ela, e {@code aoVoltar} corre quando ela chegar. */
     T ler() {
+        return ler(prazo, true);
+    }
+
+    /** Para quem pode esperar. Não pede aviso: há-de voltar a perguntar, e um disco lento punha-o a ler sem parar. */
+    T esperar(Duration prazo) {
+        return ler(prazo, false);
+    }
+
+    private T ler(Duration prazo, boolean avisar) {
         var leitura = actual();
         try {
             return leitura.tarefa.get(Math.max(0, prazo.minus(leitura.idade()).toNanos()), TimeUnit.NANOSECONDS);
-        } catch (TimeoutException | ExecutionException e) {
+        } catch (TimeoutException e) {
+            return avisar ? semEla(leitura) : semResposta;
+        } catch (ExecutionException e) {
             return semResposta;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return semResposta;
         }
+    }
+
+    /** Pode ter acabado agora mesmo: ou se aproveita, ou fica marcado antes de o fio dela ver se há quem avisar. */
+    private synchronized T semEla(Leitura<T> leitura) {
+        if (leitura.tarefa.state() == Future.State.SUCCESS) return leitura.tarefa.resultNow();
+        leitura.decidiuSeSemEla.set(true);
+        return semResposta;
     }
 
     private synchronized Leitura<T> actual() {
@@ -57,19 +78,19 @@ final class LeituraLimitada<T> {
             actual.fio.interrupt();
             abandonadas++;
         }
-        var desde = System.nanoTime();
         var tarefa = new FutureTask<>(ler::get);
+        var semEla = new AtomicBoolean();
         var fio = Thread.ofPlatform().name("leitura-do-destino").daemon().unstarted(() -> {
             tarefa.run();
-            if (Duration.ofNanos(System.nanoTime() - desde).compareTo(prazo) >= 0) aoVoltar.run();
-            else respondeu();
+            if (respondeu(tarefa, semEla)) aoVoltar.run();
         });
-        actual = new Leitura<>(tarefa, fio, desde);
+        actual = new Leitura<>(tarefa, fio, System.nanoTime(), semEla);
         fio.start();
         return actual;
     }
 
-    private synchronized void respondeu() {
-        abandonadas = 0;
+    private synchronized boolean respondeu(FutureTask<T> tarefa, AtomicBoolean semEla) {
+        if (actual.tarefa == tarefa) abandonadas = 0;
+        return semEla.get();
     }
 }

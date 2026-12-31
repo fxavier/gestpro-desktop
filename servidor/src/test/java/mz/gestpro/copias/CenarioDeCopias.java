@@ -41,6 +41,8 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
     protected static final KeyPair FORNECEDOR = Cifra.novoPar();
 
     protected Path destino;
+    /** Tirado da configuração. */
+    protected boolean semDestino;
     protected boolean haChaveDoFornecedor = true;
     protected final PenDeTeste pen = new PenDeTeste();
     protected volatile Consumer<Process> aoDespejar = p -> {};
@@ -74,7 +76,7 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
                         throw new IOException("No space left on device");
                     }
                     if (cabem != Long.MAX_VALUE) cabem -= quantos;
-                    if (ficheiro.getFileName().toString().equals(estraga + Destino.PARTE)) {
+                    if (ficheiro.getFileName().toString().startsWith(estraga + ".")) {
                         octetos = octetos.clone();
                         octetos[de] ^= 1;
                     }
@@ -152,7 +154,7 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
     protected Map<String, Object> propriedades() {
         if (destino == null) destino = pasta.resolve("destino");
         return Map.of("spring.datasource.username", CONTA, "spring.datasource.password", SENHA_DA_CONTA, "gestpro.postgres.bin", postgres(),
-            "gestpro.copias.destino", destino.toString(), "gestpro.copias.verificar-cada", "1000h");
+            "gestpro.copias.destino", semDestino ? "" : destino.toString(), "gestpro.copias.verificar-cada", "1000h");
     }
 
     @Override

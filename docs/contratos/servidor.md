@@ -182,7 +182,7 @@ Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostic
 
 ## Cópias de segurança
 
-Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a última tem quatro horas, não leva a chave ou a escolha actuais do cliente, ou o destino não a tem; vê-se de 15 em 15 minutos. Comparam-se as chaves e não as datas, que vêm de um relógio que pode ter estado errado. Cada cópia ou teste corre num fio seu, um de cada vez. O que não acabar em quatro horas abandona-se, conta como `DESTINO_INACESSIVEL`, e faz-se a seguinte. A pasta do destino e a do PostgreSQL vêm da configuração do serviço (`instalacao.md`), nunca da janela.
+Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a última tem quatro horas, não leva a chave ou a escolha actuais do cliente, ou o destino não a tem; vê-se de 15 em 15 minutos. Comparam-se as chaves e não as datas, que vêm de um relógio que pode ter estado errado. Cada cópia ou teste corre num fio seu, um de cada vez. O que não acabar em quatro horas, contadas em tempo decorrido e não pelo relógio, abandona-se: conta como `DESTINO_INACESSIVEL`, perde a ligação à base e não volta a entrar nela, e faz-se a seguinte. A pasta do destino e a do PostgreSQL vêm da configuração do serviço (`instalacao.md`), nunca da janela.
 
 **No destino:**
 
@@ -193,7 +193,7 @@ Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a �
 | `AAAA-MM-DDTHHMMSSZ/` | uma cópia: `base.cms` (`pg_dump -Fc`), `chave.p8`, `licenca.cms`, `registo-series.json` (as séries nessa altura) e `manifesto.json` |
 | `documentos/<conjunto>/` | os PDF, um CMS cada um. Só se copiam uma vez |
 
-**Um disco pode não responder**, sem dar erro. Fora do fio das cópias, o destino só se lê por `DestinoDasCopias.ver`: uma leitura de cada vez, num fio seu, e quem pede espera no máximo três segundos, sem uma ligação à base nem uma tranca. Passado o prazo, vale como ausente. Quando a resposta chegar, compara-se logo o registo que lá está com o local.
+**Um disco pode não responder**, sem dar erro. O destino só se olha por `DestinoDasCopias`: uma leitura de cada vez, num fio seu. Ao arrancar e nos pedidos espera-se três segundos, sem uma ligação à base nem uma tranca, e passado o prazo vale como ausente; quando a resposta chegar, compara-se o registo que lá está com o local. Nos fios das cópias espera-se dois minutos, porque um disco externo que adormeceu leva vários segundos a acordar.
 
 - **Cifra:** CMS AuthEnvelopedData, AES-256-GCM, com a chave de cada ficheiro cifrada para RSA-3072 (OAEP, SHA-256). Abre-se com o OpenSSL 3, `openssl cms -decrypt -inform DER -inkey chave.p8`, sem o GestPro. A palavra-passe é o Código de recuperação em maiúsculas, sem espaços nem hífenes.
 - **Quem abre:** o par do cliente, cuja chave privada vai na cópia protegida pelo código; a chave local (`copias/chave-local.pem`), que só serve para o teste e para repor nesta máquina, e nunca sai dela; e a do fornecedor, se o cliente a aceitou. Esta vem do recurso embebido `/copias/chaves-de-recuperacao.json`, com as regras das outras chaves públicas; está `{}`.
@@ -208,7 +208,7 @@ Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a �
 
 **O registo de séries no destino** actualiza-se depois de cada gravação do local, noutro fio: a venda nunca espera pelo destino. Não prova, por poder estar parado no tempo, mas desmente. Se está à frente do local, ou é de uma história que a base não conhece, o motivo é `REGISTO_DIVERGENTE` e só se pode encerrar. Vê-se ao arrancar, ao consultar e ao decidir, e quando o fio o vai actualizar. Enquanto houver o que decidir, não se escreve por cima dele.
 
-Esconder o destino não devolve a prova que ele tirava. Com um `REGISTO_DIVERGENTE` por decidir, ou com um destino que não responde, `CONTINUAR` dá `DESTINO_DAS_COPIAS_INDISPONIVEL`. `ENCERRAR` passa sempre, e com história nova. Limite: com a pen fora desde antes de repor, e sem nada detectado, `CONTINUAR` vale o que valer o registo local; se ela voltar à frente, bloqueia-se nessa altura.
+**O que o destino mostrou não se desdiz.** Quando ele está à frente do registo local, isso fica em `restauro.desmentido_em`, numa transacção só para isso, e a partir daí `CONTINUAR` dá `SEM_PROVA` até se decidir: com a pen fora, com outra no lugar dela, com o destino tirado da configuração ou com o registo que lá está estragado. Uma pen que concorde com o registo local também não chega, porque pode ser mais antiga do que a que o desmentiu. Repor outra cópia pela ferramenta leva essa marca para a base nova. `ENCERRAR` passa sempre, e com história nova. Se o destino não responder, `CONTINUAR` dá `DESTINO_DAS_COPIAS_INDISPONIVEL`. Um registo do destino que está lá e não se percebe, ou com mais de 1 MiB, vem como `destinoIlegivel`; sem nada por decidir, a gravação seguinte escreve por cima dele. Limite: com a pen fora desde antes de repor, e sem nada detectado, `CONTINUAR` vale o que valer o registo local; se ela voltar à frente, bloqueia-se nessa altura.
 
 **A ferramenta** (`java -jar servidor.jar repor|destino`) corre sem o Spring e com o servidor parado; o uso está em `instalacao.md`. Monta a cópia numa base nova, com a conta do servidor e nunca com a de administrador, porque uma cópia adulterada pode trazer instruções. Migra-a, regista a reposição, termina as sessões e só então troca os nomes das duas bases, numa transacção. Se a cópia se abriu com um Código de recuperação, é esse que fica a valer; se foi com a chave desta máquina, volta a valer o da data da cópia, e a ferramenta manda gerar outro. A anterior fica como `<base>_antes_<data>`, e também numa cópia cifrada em `salvaguardas/`.
 
@@ -219,7 +219,7 @@ Esconder o destino não devolve a prova que ele tirava. Com um `REGISTO_DIVERGEN
 - `gerarCodigoDeRecuperacao` sem o código actual deixa as cópias antigas a depender do antigo.
 - A Licença vai na cópia, mas a ferramenta não a repõe: noutra máquina seria de outra Instalação.
 - Ainda não se abre uma cópia com a chave do fornecedor: a ferramenta só usa a desta máquina ou o código. Falta fazê-lo quando essa chave existir.
-- Um fio preso num disco que nunca responde fica preso até o servidor reiniciar. Abandonam-se cada vez mais devagar.
+- Um fio preso num disco que nunca responde fica preso até o disco dar erro ou o servidor reiniciar. Por isso cada abandono espera mais do que o anterior, e com três cópias presas não se começa outra: `COPIA_EM_CURSO`, e `atrasada` em `consultarCopias`.
 - `repor` e `destino` correm sem sessão, na mão de quem administra o computador, e por isso sem autor na auditoria. A reposição fica em `restauro`, com a data e a da cópia; quem decidir as séries a seguir fica com o nome.
 - As impressões voltam ao que eram na cópia: o que se imprimiu depois dela pode voltar a sair sem «2.ª via».
 - Só discos e pens ligados ao servidor. Uma pasta de rede não está provada.

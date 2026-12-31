@@ -122,20 +122,20 @@ class DestinoPenduradoTest extends CenarioDeCopias {
         assertThat(situacao().get("motivo").asString()).isEqualTo("REGISTO_DIVERGENTE");
 
         pendurar();
-        semPoderContinuar();
+        semPoderContinuar(SEM_PROVA);
         soltar();
         ate(() -> !estado().get("destino").has("erro"));
         var fora = pasta.resolve("fora");
         Files.move(destino, fora);
-        semPoderContinuar();
+        semPoderContinuar(SEM_PROVA);
         Files.move(fora, destino);
         assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
     }
 
-    private void semPoderContinuar() {
+    private void semPoderContinuar(mz.gestpro.contratos.CodigoErro porque) {
         assertThat(situacao().get("podeContinuar").asBoolean()).isFalse();
-        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(DESTINO_DAS_COPIAS_INDISPONIVEL);
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(porque);
         assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
     }
 
@@ -148,7 +148,7 @@ class DestinoPenduradoTest extends CenarioDeCopias {
         pendurar();
         arrancar();
         admin = entrar("admin");
-        semPoderContinuar();
+        semPoderContinuar(DESTINO_DAS_COPIAS_INDISPONIVEL);
         soltar();
         ate(() -> situacao().get("podeContinuar").asBoolean());
         assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
@@ -169,19 +169,88 @@ class DestinoPenduradoTest extends CenarioDeCopias {
         relogio.agora = relogio.agora.plus(Duration.ofMinutes(1));
         assertThat(pedir("POST", "/copias", admin, null).estado()).isEqualTo(202);
         assertThat(preso.await(30, TimeUnit.SECONDS)).isTrue();
-        relogio.agora = relogio.agora.plus(Duration.ofHours(3));
+        relogio.agora = relogio.agora.plus(Duration.ofHours(5));
         admin = entrar("admin");
-        assertThat(pedir("POST", "/copias", admin, null).codigo()).isEqualTo(COPIA_EM_CURSO);
+        assertThat(pedir("POST", "/copias", admin, null).codigo()).as("o relógio saltou; quatro horas não passaram").isEqualTo(COPIA_EM_CURSO);
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
 
-        relogio.agora = relogio.agora.plus(Duration.ofHours(1));
-        admin = entrar("admin");
+        peca(Vigia.class).abandono = Duration.ZERO;
         var boa = copia();
         assertThat(tentativas()).containsExactly("DESTINO_INACESSIVEL", "boa");
         solta.countDown();
-        ate(() -> Thread.getAllStackTraces().keySet().stream().noneMatch(f -> f.getName().equals("copias")));
+        ate(() -> copiasVivas() == 0);
         assertThat(tentativas()).as("a abandonada já não conta").hasSize(2);
         assertThat(boa).exists();
+    }
+
+    private static long copiasVivas() {
+        return Thread.getAllStackTraces().keySet().stream().filter(f -> f.getName().equals("copias")).count();
+    }
+
+    @Test
+    void osAbandonadosTemLimiteENaoFicamComLigacoesABase() throws Exception {
+        var presas = new java.util.concurrent.Semaphore(0);
+        solta = new CountDownLatch(1);
+        pen.aoAbrir = () -> {
+            if (!Thread.currentThread().getName().equals("copias")) return;
+            presas.release();
+            prender();
+        };
+        peca(Vigia.class).abandono = Duration.ZERO;
+        for (int i = 0; i <= Vigia.MAIS_PRESOS; i++) {
+            relogio.agora = relogio.agora.plus(Duration.ofMinutes(1));
+            assertThat(pedir("POST", "/copias", admin, null).estado()).isEqualTo(202);
+            assertThat(presas.tryAcquire(30, TimeUnit.SECONDS)).isTrue();
+        }
+        assertThat(pedir("POST", "/copias", admin, null).codigo()).isEqualTo(COPIA_EM_CURSO);
+        assertThat(copiasVivas()).isEqualTo(Vigia.MAIS_PRESOS + 1);
+        ate(() -> naBase(b -> ((Number) b.fetchValue("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state = 'idle in transaction'")).intValue()) <= 1);
+    }
+
+    /** Se acordar, esvaziava a base de prova a meio do teste seguinte. */
+    @Test
+    void umAbandonadoNaoVoltaAEntrarNaBase() throws Exception {
+        var programas = peca(ProgramasDoPostgres.class);
+        var anda = new CountDownLatch(1);
+        var erro = new java.util.concurrent.atomic.AtomicReference<Exception>();
+        var fio = new Thread(() -> {
+            try {
+                anda.await();
+                programas.abrir(peca(Ligacao.class)).close();
+            } catch (Exception e) {
+                erro.set(e);
+            }
+        });
+        fio.start();
+        programas.interromper(fio);
+        anda.countDown();
+        fio.join();
+        assertThat(erro.get()).isInstanceOf(java.sql.SQLException.class).hasMessage("Abandonado.");
+        programas.abrir(peca(Ligacao.class)).close();
+    }
+
+    /** Um disco externo que adormece e leva quatro segundos a acordar: copia-se na mesma, e não se fica a ler sem parar. */
+    @Test
+    void umDiscoLentoRecebeCopiasENaoSeLeSemFim() throws Exception {
+        var leituras = new java.util.concurrent.atomic.AtomicInteger();
+        pen.aoLer = () -> {
+            leituras.incrementAndGet();
+            try {
+                Thread.sleep(4000);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        emitir(1);
+        ate(() -> ultimo() == 2);
+        relogio.agora = relogio.agora.plus(Duration.ofMinutes(15));
+        peca(Vigia.class).verificar();
+        assertThat(noDestino()).hasSize(1);
+        assertThat(estado().get("destino").get("erro").asString()).as("um pedido não espera por ele").isEqualTo("DESTINO_INACESSIVEL");
+        Thread.sleep(9000); // a resposta tardia, e a leitura que ela pede
+        int agora = leituras.get();
+        Thread.sleep(9000);
+        assertThat(leituras).hasValue(agora);
     }
 
     private java.util.List<String> tentativas() {

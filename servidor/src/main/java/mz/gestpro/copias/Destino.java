@@ -12,6 +12,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -74,6 +75,17 @@ record Destino(Path raiz, String instalacao) {
             partes = tudo.filter(p -> p.getFileName().toString().endsWith(PARTE) && NOME.matcher(p.getFileName().toString().replace(PARTE, "")).matches()).toList();
         }
         for (var parte : partes) DiscoDoDestino.apagarPasta(parte);
+        var documentos = raiz.resolve(DOCUMENTOS);
+        if (Files.notExists(documentos)) return;
+        try (var tudo = Files.walk(documentos)) {
+            for (var parte : tudo.filter(p -> p.getFileName().toString().endsWith(PARTE)).toList()) Files.deleteIfExists(parte);
+        }
+    }
+
+    /** A mais recente. Uma de data futura, de quando o relógio esteve adiantado, só se não houver outra. */
+    Optional<String> ultima(Instant agora) throws IOException {
+        var copias = copias();
+        return copias.stream().filter(n -> n.compareTo(nome(agora)) <= 0).findFirst().or(() -> copias.stream().findFirst());
     }
 
     /**

@@ -10,8 +10,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -61,6 +63,11 @@ class Vigia implements SmartLifecycle {
     private final CopiadorDoRegisto registo;
     private volatile ScheduledExecutorService relogio;
     private volatile Trabalho trabalho;
+    /** Os abandonados que ainda não acabaram. Cada um prende um fio, por isso espera-se cada vez mais, e há um limite. */
+    private final List<Trabalho> presos = new ArrayList<>();
+    static final int MAIS_PRESOS = 3;
+    /** Em tempo decorrido, e não pelo relógio, que pode saltar. Os testes encurtam-no. */
+    volatile Duration abandono = ENTRE_COPIAS;
 
     Vigia(DSLContext bd, Clock clock, ChavesDasCopias chaves, DestinoDasCopias destino, DocumentosGuardados documentos, ProgramasDoPostgres programas, DiscoDoDestino disco,
             Ficheiros ficheiros, IdentidadeDaInstalacao instalacao, Ligacao ligacao, CopiadorDoRegisto registo, @Value("${gestpro.copias.verificar-cada:15m}") Duration cada) {
@@ -103,6 +110,7 @@ class Vigia implements SmartLifecycle {
     /** Uma cópia ou um teste, num fio só seu: o disco pode não responder, e o que fica preso é ele. */
     private class Trabalho extends Thread {
         private final Instant desde = agora();
+        private final long comecou = System.nanoTime();
         private volatile Tipo tipo = Tipo.COPIA;
 
         Trabalho(Runnable tarefa) {
@@ -112,7 +120,7 @@ class Vigia implements SmartLifecycle {
 
         void interromper() {
             interrupt();
-            programas.interromper();
+            programas.interromper(this);
         }
     }
 
@@ -122,9 +130,11 @@ class Vigia implements SmartLifecycle {
      */
     private synchronized Optional<Thread> ocupar(Runnable tarefa) {
         if (emCurso()) {
-            if (!passaram(trabalho.desde, ENTRE_COPIAS)) return Optional.empty();
+            presos.removeIf(p -> !p.isAlive());
+            if (presos.size() >= MAIS_PRESOS || System.nanoTime() - trabalho.comecou < abandono.multipliedBy(presos.size() + 1L).toNanos()) return Optional.empty();
             var preso = trabalho;
-            LOG.warn("Há quatro horas que uma cópia ou um teste não acaba. Abandona-se.");
+            presos.add(preso);
+            LOG.warn("Uma cópia ou um teste não acaba. Abandona-se.");
             trabalho = null; // o que ele ainda faça já não conta
             preso.interromper();
             gravar(preso.tipo, preso.desde, null, 0, ErroDeCopia.DESTINO_INACESSIVEL);
@@ -201,7 +211,7 @@ class Vigia implements SmartLifecycle {
         var feita = ultima.get().getIniciadaEm();
         // Se está no futuro, o relógio andou para trás: não se espera que lá chegue.
         if (passaram(feita, ENTRE_COPIAS)) return true;
-        if (destino.ver().erro() != null) return false;
+        if (destino.verComTempo().erro() != null) return false;
         // Compara-se com o que ela leva, e não as datas da mudança: essas vêm do mesmo relógio, que pode ter estado errado.
         // Uma pen nova, vazia, também não pode esperar quatro horas pela primeira.
         var par = ChavesDasCopias.doCliente(bd).orElseThrow();
@@ -245,7 +255,7 @@ class Vigia implements SmartLifecycle {
 
     /** Um disco que não responde a uma leitura também prendia este fio. */
     private void exigirResposta() throws Falha {
-        var erro = destino.ver().erro();
+        var erro = destino.verComTempo().erro();
         if (erro != null) throw new Falha(erro);
     }
 
