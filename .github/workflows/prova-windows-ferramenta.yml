@@ -9,208 +9,6 @@ concurrency:
   group: prova-ferramenta-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  vias:
-    name: Vias
-    runs-on: windows-2025
-    timeout-minutes: 15
-    steps:
-      - name: Todas as vias
-        shell: bash
-        run: |
-          printf '\xef\xbb\xbf' >"$RUNNER_TEMP/vias.ps1"
-          cat >>"$RUNNER_TEMP/vias.ps1" <<'FIMPS'
-          $ErrorActionPreference = 'Continue'
-          "PowerShell $($PSVersionTable.PSVersion); acento: ção $('ç'.Length)"
-          [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
-          $T = 'C:\ProgramData\Prova'; $P = "$T\programa"; $D = "$T\p & o'x %TEMP% ção"
-          New-Item -ItemType Directory $T, $P, $D | Out-Null
-          $java = "$env:JAVA_HOME_21_X64\bin\java.exe"; $javaw = "$env:JAVA_HOME_21_X64\bin\javaw.exe"; $javac = "$env:JAVA_HOME_21_X64\bin\javac.exe"
-          $fonte = @'
-          import java.io.*; import java.nio.charset.StandardCharsets; import java.nio.file.*; import java.util.*;
-          public class Prog {
-            public static void main(String[] a) throws Exception {
-              var out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
-              var r = new StringBuilder();
-              var w = new ProcessBuilder("whoami", "/user", "/fo", "csv", "/nh").redirectErrorStream(true).start();
-              r.append("quem=").append(new String(w.getInputStream().readAllBytes()).trim());
-              var pasta = Path.of(a[0]);
-              r.append(" | pasta=").append(pasta);
-              r.append(" | leu=").append(Files.readString(pasta.resolve("so-da-conta.txt")).trim());
-              if (!a[2].equals("-")) { var p = new Properties(); try (var i = Files.newInputStream(Path.of(a[2]))) { p.load(i); } r.append(" | config=").append(p.getProperty("SEGREDO")); }
-              r.append(" | entrada=").append(new BufferedReader(new InputStreamReader(System.in)).readLine());
-              out.println("Olá, reposição: ação «ç» " + r);
-              Files.writeString(pasta.resolve("resultado.txt"), r + " | saida=" + a[1] + "\n");
-              var g = new ProcessBuilder("whoami", "/all", "/fo", "list").redirectErrorStream(true).start(); Files.write(pasta.resolve("whoami.txt"), g.getInputStream().readAllBytes());
-                if (a.length > 3) { new ProcessBuilder("ping", "-n", "300", "127.0.0.1").start(); Thread.sleep(300000); }
-              System.exit(Integer.parseInt(a[1]));
-            }
-          }
-          '@
-          [IO.File]::WriteAllText("$P\Prog.java", $fonte)
-          & $javac -encoding UTF-8 -d $P "$P\Prog.java"
-          "javac $LASTEXITCODE"
-          Invoke-WebRequest 'https://github.com/winsw/winsw/releases/download/v2.15.0/WinSW-x64.exe' -OutFile "$P\winsw.exe" -UseBasicParsing
-          "WinSW $((Get-FileHash "$P\winsw.exe").Hash)"
-
-          $S = 'GestProProva'; $C = "NT SERVICE\$S"; $F = 'GestProProvaFerr'
-          function ArgFicheiro([string]$Destino, [string[]]$Args2) {
-            [IO.File]::WriteAllText($Destino, (($Args2 | ForEach-Object { '"' + $_.Replace('\', '\\') + '"' }) -join "`r`n"), [Text.Encoding]::Default)
-          }
-          function Lote([string]$Pasta, [string]$ArgF) {
-            [IO.File]::WriteAllText("$Pasta\correr.cmd", "@echo off`r`n`"$java`" `"@$ArgF`" <nul >`"%~dp0saida.txt`" 2>&1`r`n>`"%~dp0codigo.txt`" echo %errorlevel%`r`n", [Text.Encoding]::ASCII)
-          }
-          function Xml([string]$Pasta, [string]$Id, [string]$Exe, [string]$Argumentos) {
-            Copy-Item "$P\winsw.exe" "$Pasta\$Id.exe" -Force
-            [IO.File]::WriteAllText("$Pasta\$Id.xml", "<service><id>$Id</id><name>$Id</name><description>x</description><executable>$Exe</executable><arguments>$([Security.SecurityElement]::Escape($Argumentos))</arguments><stoptimeout>5 sec</stoptimeout></service>", (New-Object Text.UTF8Encoding $false))
-          }
-          function Registar([string]$Id, [string]$Exe) {
-            New-Service -Name $Id -BinaryPathName "`"$Exe`"" -StartupType Manual | Out-Null
-            sc.exe config $Id obj= $C
-          }
-          function EsperarParado([string]$Id) { foreach ($i in 1..60) { if ((Get-Service $Id).Status -eq 'Stopped') { return }; Start-Sleep -Milliseconds 500 }; "NAO PAROU" }
-
-          # O serviço principal, parado, dono da pasta.
-          $M = "$T\principal"; New-Item -ItemType Directory $M | Out-Null
-          Xml $M $S $java "`"@$M\args.txt`""
-          Registar $S "$M\$S.exe"
-          $sid = [regex]::Match((sc.exe showsid $S | Out-String), 'S-1-5-80-[\d-]+').Value
-          "SID $sid"
-          icacls $T /grant "*${sid}:(OI)(CI)M" /q
-          icacls $D /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' "*${sid}:(OI)(CI)M" /q
-          [IO.File]::WriteAllText("$D\so-da-conta.txt", 'só dela')
-          [IO.File]::WriteAllText("$D\cfg.properties", 'SEGREDO=lido-do-ficheiro')
-
-          function Mostrar([string]$Via) {
-            "RESULTADO [$Via] " + $(if (Test-Path "$D\resultado.txt") { [IO.File]::ReadAllText("$D\resultado.txt").Trim() } else { 'NAO CORREU' })
-            if (Test-Path "$D\resultado.txt") { "   dono do ficheiro: $((Get-Acl "$D\resultado.txt").Owner)" }
-            if (Test-Path "$D\whoami.txt") { Copy-Item "$D\whoami.txt" "$T\whoami-$($Via.Substring(0, 1)).txt" -Force }
-            Remove-Item "$D\resultado.txt", "$D\whoami.txt" -ErrorAction SilentlyContinue
-          }
-
-          "`n===== a) segundo serviço com a conta do primeiro"
-          $X = "$T\ferramenta-a"; New-Item -ItemType Directory $X | Out-Null
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$D\cfg.properties")
-          Lote $X "$X\args.txt"
-          Xml $X $F 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
-          "a1, criado já com a conta:"; sc.exe create $F binPath= "$X\$F.exe" obj= $C type= own
-          "a2, criado e depois mudado:"; sc.exe create $F binPath= "$X\$F.exe"; sc.exe config $F obj= $C; sc.exe config $F obj= $C password= '""'
-          "conta: " + (Get-CimInstance Win32_Service -Filter "Name='$F'").StartName
-          sc.exe delete $F
-          Mostrar 'a: segundo serviço'
-
-          "`n===== b) o próprio serviço, com outro XML"
-          $X = "$T\modo"; New-Item -ItemType Directory $X | Out-Null
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '11', "$D\cfg.properties")
-          Lote $X "$X\args.txt"
-          Copy-Item "$M\$S.xml" "$X\guardado.xml"
-          Xml $M $S 'C:\Windows\System32\cmd.exe' "/d /c `"$X\correr.cmd`""
-          Start-Service $S; EsperarParado $S
-          "código: $(Get-Content "$X\codigo.txt")"
-          Copy-Item "$X\guardado.xml" "$M\$S.xml" -Force
-          Mostrar 'b: o próprio serviço em modo de ferramenta'
-
-          "`n===== c) tarefas agendadas"
-          $X = "$T\tarefa"; New-Item -ItemType Directory $X | Out-Null
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$D\cfg.properties")
-          Lote $X "$X\args.txt"
-          $agenda = New-Object -ComObject 'Schedule.Service'; $agenda.Connect()
-          $viaCmd = New-ScheduledTaskAction -Execute 'C:\Windows\System32\cmd.exe' -Argument "/d /c `"$X\correr.cmd`"" -WorkingDirectory 'C:\Windows\System32'
-          $viaJava = New-ScheduledTaskAction -Execute $java -Argument "`"@$X\args.txt`"" -WorkingDirectory 'C:\Windows\System32'
-          $viaJavaw = New-ScheduledTaskAction -Execute $javaw -Argument "`"@$X\args.txt`"" -WorkingDirectory 'C:\Windows\System32'
-          function Tarefa([string]$ViaT, $Accao, [string]$Logon, [bool]$RunEx) {
-            try {
-              $a = @{ TaskName = 'gestpro-prova-t'; Action = $Accao; Force = $true; ErrorAction = 'Stop' }
-              if ($Logon) { $a.Principal = New-ScheduledTaskPrincipal -UserId $C -LogonType $Logon }
-              Register-ScheduledTask @a | Out-Null
-              $ta = $agenda.GetFolder('\').GetTask('gestpro-prova-t')
-              if ($RunEx) { $ta.RunEx($null, 0, 0, $C) | Out-Null } else { $ta.Run($null) | Out-Null }
-              foreach ($i in 1..15) { Start-Sleep 1; $ta = $agenda.GetFolder('\').GetTask('gestpro-prova-t'); if ($ta.State -ne 4 -and $ta.State -ne 2) { break } }
-              "tarefa [$ViaT]: estado $($ta.State), resultado 0x$('{0:x}' -f $ta.LastTaskResult)"
-            } catch { "tarefa [$ViaT]: ERRO $($_.Exception.Message)" }
-            Unregister-ScheduledTask 'gestpro-prova-t' -Confirm:$false -ErrorAction SilentlyContinue
-            Mostrar "c: $ViaT"
-          }
-          Tarefa 'RunEx, cmd (o que há hoje)' $viaCmd '' $true
-          Tarefa 'RunEx, java' $viaJava '' $true
-          Tarefa 'RunEx, javaw sem consola' $viaJavaw '' $true
-          Tarefa 'principal ServiceAccount, cmd' $viaCmd 'ServiceAccount' $false
-          Remove-Item "$X\saida.txt", "$X\codigo.txt" -ErrorAction SilentlyContinue
-          Tarefa 'principal ServiceAccount, cmd, outra vez' $viaCmd 'ServiceAccount' $false
-          "código no ficheiro: «$(Get-Content "$X\codigo.txt")»"; Get-Content "$X\saida.txt" -Encoding utf8
-          Tarefa 'principal ServiceAccount, java (entrada por fechar)' $viaJava 'ServiceAccount' $false
-          Get-Process java, javaw -ErrorAction SilentlyContinue | Stop-Process -Force
-          Tarefa 'principal ServiceAccount, javaw' $viaJavaw 'ServiceAccount' $false
-          # Direitos na window station e no desktop de quem chama.
-          Add-Type -TypeDefinition @'
-          using System; using System.Runtime.InteropServices; using System.Security.AccessControl; using System.Security.Principal;
-          public class Janela : NativeObjectSecurity {
-            [DllImport("user32.dll")] static extern IntPtr GetProcessWindowStation();
-            [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint t);
-            [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-            class H : SafeHandle { public H(IntPtr h) : base(IntPtr.Zero, false) { SetHandle(h); } public override bool IsInvalid { get { return handle == IntPtr.Zero; } } protected override bool ReleaseHandle() { return true; } }
-            H h;
-            Janela(H h) : base(false, ResourceType.WindowObject, h, AccessControlSections.Access) { this.h = h; }
-            void Dar(SecurityIdentifier s) { AddAccessRule(new R(s)); Persist(h, AccessControlSections.Access); }
-            class R : AccessRule { public R(SecurityIdentifier s) : base(s, 0x000F037F, false, InheritanceFlags.None, PropagationFlags.None, AccessControlType.Allow) { } }
-            public static void DarTudo(string sid) { var s = new SecurityIdentifier(sid); new Janela(new H(GetProcessWindowStation())).Dar(s); new Janela(new H(GetThreadDesktop(GetCurrentThreadId()))).Dar(s); }
-            public override Type AccessRightType { get { return typeof(int); } }
-            public override Type AccessRuleType { get { return typeof(AccessRule); } }
-            public override Type AuditRuleType { get { return typeof(AuditRule); } }
-            public override AccessRule AccessRuleFactory(IdentityReference i, int m, bool h, InheritanceFlags f, PropagationFlags p, AccessControlType t) { throw new NotImplementedException(); }
-            public override AuditRule AuditRuleFactory(IdentityReference i, int m, bool h, InheritanceFlags f, PropagationFlags p, AuditFlags t) { throw new NotImplementedException(); }
-          }
-          '@
-          try { [Janela]::DarTudo($sid); "direitos dados na sessão $((Get-Process -Id $PID).SessionId)" } catch { "direitos: ERRO $($_.Exception.Message)" }
-          Tarefa 'RunEx, cmd, com direitos na window station' $viaCmd '' $true
-          Tarefa 'principal ServiceAccount, cmd, com direitos' $viaCmd 'ServiceAccount' $false
-
-          "`n===== c2) códigos exactos, repetidas vezes, com a tarefa e a entrada fechada"
-          foreach ($n in 0, 2, 9, 10, 11) {
-            Remove-Item "$X\saida.txt", "$X\codigo.txt" -ErrorAction SilentlyContinue
-            ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, "$n", "$D\cfg.properties")
-            Tarefa "principal ServiceAccount, saída $n" $viaCmd 'ServiceAccount' $false
-            "esperado $n, no ficheiro «$(Get-Content "$X\codigo.txt")»"
-          }
-
-          "`n===== c3) parar a tarefa a meio, e o prazo dela: morrem todos os filhos?"
-          function Processos { Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='PING.EXE' or Name='cmd.exe'" | Where-Object { $_.CommandLine -match 'Prova|300' } | ForEach-Object { "$($_.Name)/$($_.ProcessId) sessão $($_.SessionId)" } }
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', '-', 'dorme')
-          foreach ($caso in 'Stop-ScheduledTask', 'prazo de 1 minuto') {
-            Remove-Item "$X\saida.txt", "$X\codigo.txt" -ErrorAction SilentlyContinue
-            $op = New-ScheduledTaskSettingsSet -ExecutionTimeLimit ([TimeSpan]::FromMinutes(1)) -Priority 4
-            Register-ScheduledTask -TaskName 'gestpro-prova-t' -Action $viaCmd -Principal (New-ScheduledTaskPrincipal -UserId $C -LogonType ServiceAccount) -Settings $op -Force | Out-Null
-            Start-ScheduledTask 'gestpro-prova-t'; Start-Sleep 6
-            "$caso, antes: $(Processos)"
-            if ($caso -like 'Stop*') { Stop-ScheduledTask 'gestpro-prova-t' } else { Start-Sleep 75 }
-            Start-Sleep 2
-            "$caso, depois: $(Processos); estado $((Get-ScheduledTask 'gestpro-prova-t').State); código «$(Get-Content "$X\codigo.txt" -ErrorAction SilentlyContinue)»"
-            Get-Process java, PING -ErrorAction SilentlyContinue | Stop-Process -Force
-            Unregister-ScheduledTask 'gestpro-prova-t' -Confirm:$false
-            Mostrar "c: interrompida por $caso"
-          }
-
-          "`n===== d) um segredo que desaparece com quem o escreveu (DeleteOnClose)"
-          $criar = "`$f = New-Object IO.FileStream ('$X\morre.properties', [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]'Read, Delete', 4096, [IO.FileOptions]::DeleteOnClose); `$b = [Text.Encoding]::ASCII.GetBytes('SEGREDO=morre-comigo'); `$f.Write(`$b, 0, `$b.Length); `$f.Flush(); Start-Sleep 120"
-          $filho = Start-Process powershell.exe -ArgumentList '-NoProfile', '-EncodedCommand', ([Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($criar))) -PassThru
-          Start-Sleep 5
-          "existe com o dono vivo: $(Test-Path "$X\morre.properties")"
-          ArgFicheiro "$X\args.txt" @('-cp', $P, 'Prog', $D, '10', "$X\morre.properties")
-          Tarefa 'principal ServiceAccount, a ler o segredo' $viaCmd 'ServiceAccount' $false
-          "existe depois de lido: $(Test-Path "$X\morre.properties")"
-          Stop-Process $filho -Force; Start-Sleep 1
-          "existe com o dono morto à força: $(Test-Path "$X\morre.properties")"
-
-          "`n===== a conta: serviço (b) e tarefa (c)"
-          Get-Content "$T\whoami-b.txt"
-          "----- diferenças da tarefa"
-          Compare-Object (Get-Content "$T\whoami-b.txt") (Get-Content "$T\whoami-c.txt") | Format-Table -AutoSize | Out-String -Width 200
-
-          "`n===== registo de eventos"
-          Get-WinEvent -FilterHashtable @{LogName='System','Application'; StartTime=(Get-Date).AddMinutes(-10)} -ErrorAction SilentlyContinue | Where-Object Message -match 'GestProProva' | ForEach-Object { "$($_.ProviderName) $($_.Id): $($_.Message -replace '\s+', ' ')" }
-          exit 0
-          FIMPS
-          powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$RUNNER_TEMP/vias.ps1" </dev/null
-
   # Cópia do ci.yml.
   instalador-windows:
     name: Instalador · Windows
@@ -247,4 +45,16 @@ jobs:
           pnpm tauri bundle --bundles nsis
           pnpm tauri bundle --bundles nsis --config src-tauri/tauri.servidor.conf.json
       - name: Instalar sem rede, usar, reinstalar, actualizar e remover
-        run: instaladores/windows/provar.sh
+        timeout-minutes: 42
+        run: |
+          # De 3 em 3 minutos, o que está a correr: se alguma coisa ficar presa, vê-se qual.
+          (while sleep 180; do date; powershell.exe -NoProfile -Command "Get-CimInstance Win32_Process | Where-Object { 'powershell.exe','cmd.exe','java.exe','node.exe','timeout.exe','tr.exe','robocopy.exe','psql.exe','pg_restore.exe','pg_dump.exe' -contains \$_.Name } | ForEach-Object { '{0} <- {1} {2} {3:HH:mm:ss} {4}' -f \$_.ProcessId, \$_.ParentProcessId, \$_.Name, \$_.CreationDate, (\$_.CommandLine -replace '\s+', ' ').Substring(0, [Math]::Min(230, (\$_.CommandLine -replace '\s+', ' ').Length)) }; Get-ScheduledTask GestPro* | Format-Table TaskName, State" </dev/null; done >"$RUNNER_TEMP/processos.txt" 2>&1) & vigia=$!
+          trap 'kill $vigia' EXIT
+          instaladores/windows/provar.sh >"$RUNNER_TEMP/prova.txt" 2>&1 </dev/null
+      - name: O que a prova disse
+        if: always()
+        run: |
+          powershell.exe -NoProfile -Command "Set-NetFirewallProfile -All -DefaultOutboundAction Allow" || true
+          cat "$RUNNER_TEMP/prova.txt"
+          echo "=== último dito"; cat "$RUNNER_TEMP/dito.txt" || true
+          echo "=== processos"; tail -80 "$RUNNER_TEMP/processos.txt" || true
