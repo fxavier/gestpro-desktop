@@ -181,9 +181,17 @@ class DecisaoDasSeries {
         LOG.info("Séries decididas: {}", decisao);
     }
 
-    /** Encerrou-se com o relógio adiantado: há uma série que ainda não deu números e que só os daria daqui a meses. */
+    /**
+     * Encerrou-se com o relógio adiantado: há uma série que ainda não deu números e que só os daria daqui a meses. Se há
+     * documentos desse tipo e ano com data futura, encerrar não a solta: a que nascesse ficava com a mesma data mínima.
+     */
     private static boolean presa(Map<String, SerieDocumentoRecord> base, LocalDate hoje) {
-        return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && s.getUltimaData() != null && s.getUltimaData().isAfter(hoje));
+        return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && depois(s.getUltimaData(), hoje)
+            && !depois(minima(base, Tipo.valueOf(s.getTipo()), s.getAno(), hoje), hoje));
+    }
+
+    private static boolean depois(LocalDate data, LocalDate hoje) {
+        return data != null && data.isAfter(hoje);
     }
 
     private static boolean prova(Motivo motivo) {

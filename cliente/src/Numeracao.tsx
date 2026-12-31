@@ -202,7 +202,8 @@ export function Numeracao() {
             <p className="aviso urgente">
               As séries foram encerradas com o relógio do Servidor adiantado, e há uma que só aceita datas depois de hoje:
               até lá, recusa os documentos. Confirme primeiro que o relógio está certo; se estiver, encerre outra vez, e
-              as séries novas aceitam a data de hoje.
+              as séries novas aceitam a data de hoje. Um tipo de documento que já tenha saído com data futura é a excepção:
+              só volta a emitir a partir dessa data.
             </p>
           )}
           {data.series.length === 0 ? (

@@ -137,7 +137,7 @@ const RELOGIO: Registo = { ...EM_DIA, soEncerrar: 'RELOGIO_ADIANTADO' };
 it('encerrado com o relógio adiantado: explica e deixa encerrar outra vez', async () => {
   const simulador = servidor(RELOGIO);
   const utilizador = await abrirEcra(simulador);
-  expect(await screen.findByText(/relógio do Servidor adiantado/)).toHaveTextContent('Confirme primeiro que o relógio está certo');
+  expect(await screen.findByText(/relógio do Servidor adiantado/)).toHaveTextContent(/Confirme primeiro que o relógio está certo.*já tenha saído com data futura.*só volta a emitir a partir dessa data/);
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
   aoDecidir(simulador, () => resposta(200, EM_DIA));
   await decidir(utilizador, ENCERRAR);
