@@ -34,6 +34,7 @@ class DonosDasTabelasTest {
         entry("empresa", "nucleo"),
         entry("cliente", "nucleo"),
         entry("taxa_iva", "nucleo"),
+        entry("pacote_taxas", "nucleo"),
         entry("produto", "nucleo"),
         entry("serie_documento", "nucleo"),
         entry("serie_lacuna", "nucleo"),

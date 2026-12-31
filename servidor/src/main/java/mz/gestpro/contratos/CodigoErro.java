@@ -59,6 +59,7 @@ public enum CodigoErro {
     LIMITE_DE_ARMAZENS(409, "A Licença não permite mais armazéns activos."),
     PRODUTO_SEM_STOCK(422, "Este produto não controla stock."),
     STOCK_INSUFICIENTE(409, "Não há stock suficiente."),
+    STOCK_INICIAL_REPETIDO(409, "Este produto já tem stock inicial neste armazém. Para o corrigir, faça uma contagem."),
     MOVIMENTO_JA_REGISTADO(409, "Este movimento já foi registado com outros dados."),
     CONTAGEM_EM_ABERTO(409, "Já há uma contagem aberta neste armazém."),
     CONTAGEM_NAO_ABERTA(409, "A contagem já não está aberta."),
@@ -111,8 +112,13 @@ public enum CodigoErro {
     PIN_FRACO(422, "Escolha um PIN sem algarismos todos iguais nem em sequência."),
     APROVACAO_NECESSARIA(403, "É preciso a aprovação de um supervisor."),
     PRODUTO_COM_STOCK(409, "Este produto ainda tem stock ou está a ser contado."),
+    TAXAS_ILEGIVEIS(422, "O ficheiro não é um pacote de taxas que se consiga ler. Peça-o outra vez."),
+    PACOTE_ANTERIOR(409, "Este pacote de taxas é mais antigo do que o que está em uso."),
+    PACOTE_EM_CONFLITO(409, "Já se importou outro pacote de taxas com este número. Contacte o suporte."),
+    TAXAS_INCOMPLETAS(422, "Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte."),
+    TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte."),
     SERIES_POR_CONFIRMAR(409, "A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir."),
-    REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue gravar o Registo externo de séries. Liberte espaço no disco do servidor e repita: um documento já emitido não se emite duas vezes."),
+    REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue ler ou gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete."),
     SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.");
 
     private final int estadoHttp;

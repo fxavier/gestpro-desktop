@@ -1,6 +1,7 @@
 package mz.gestpro.nucleo;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -12,6 +13,12 @@ public interface Produtos {
 
     /** Os pedidos, com os inactivos. Recusa com {@code NAO_ENCONTRADO} se algum não existir. */
     Map<UUID, Produto> obter(Set<UUID> produtos);
+
+    /** Como {@code obter}, para vender: com a taxa do dia de {@code data}, que até ao fim da transacção de quem chama nenhum pacote muda. */
+    Map<UUID, Produto> obter(Set<UUID> produtos, Instant data);
+
+    /** Por SKU, tal como está escrito, os que existirem, com os inactivos. */
+    Map<String, Produto> porSku(Set<String> skus);
 
     /**
      * Como {@code obter}, mas até ao fim da transacção de quem chama ninguém os altera. Chama-se antes de trancar saldos e de decidir por
@@ -31,7 +38,10 @@ public interface Produtos {
     /** O mínimo de cada produto activo que controla stock e tem um, por nome. */
     Map<UUID, BigDecimal> stockMinimos();
 
-    /** @param contaVendas a da categoria que tem agora, ou 711 */
+    /**
+     * @param taxaIva a que a categoria dele tem no dia pedido, ou hoje. Nula se não tiver nenhuma: não se vende
+     * @param contaVendas a da categoria que tem agora, ou 711
+     */
     record Produto(UUID id, String sku, String nome, String unidadeMedida, BigDecimal precoVenda, BigDecimal taxaIva, boolean controlaStock,
         boolean activo, String contaVendas) {}
 }

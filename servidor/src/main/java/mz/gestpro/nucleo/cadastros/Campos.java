@@ -23,6 +23,10 @@ final class Campos {
     private static final String PARTE_DO_EMAIL = "[^\\s@\\x00\\p{Cs}]+";
     static final String EMAIL = "(?=.{0,200}$)" + PARTE_DO_EMAIL + "@" + PARTE_DO_EMAIL + "\\." + PARTE_DO_EMAIL;
     static final String EMAIL_INVALIDO = "Indique um e-mail válido, até 200 caracteres.";
+    /** 999999999 é do Consumidor Final. */
+    static final String NUIT = "(?!([0-9])\\1{8})[0-9]{9}";
+    static final String NUIT_INVALIDO = "NUIT inválido: são 9 algarismos, não todos iguais.";
+    static final String DIAS = "Indique um número inteiro de dias, de 0 a 365.";
 
     private Campos() {}
 

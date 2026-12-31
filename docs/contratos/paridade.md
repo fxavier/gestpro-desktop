@@ -12,6 +12,7 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda, é sempre MZN: mandá-la dá `PEDIDO_INVALIDO` |
 | Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
 | Taxa reduzida de 5% | Recusada: só conhece 0% e 16% | Aceite desde 2023-01-01 |
+| Taxa de IVA de um produto | Guarda a taxa | Guarda a categoria de IVA; a taxa é a que vigora no dia |
 | Taxa que não existe | `VALIDACAO` | `TAXA_IVA_SEM_VIGENCIA` |
 | Vencimento antes da emissão | `VALIDACAO` | `VENCIMENTO_ANTERIOR_A_EMISSAO` |
 | Campos das recusas `VALIDACAO` | Nomes do formulário do gespro | Outro código, sem campo |
@@ -22,7 +23,7 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | `DELETE` de uma fatura | A base aceita | A base recusa |
 | Casas decimais da quantidade | Sem limite, arredondada a 4 no hash | No máximo 4 |
 | Linhas por fatura | Sem limite | 200 |
-| Limite de crédito, auditoria e histórico do cliente † | Existem | Fase 2 |
+| Histórico do cliente † | Existe | Fase 2 |
 | Total do documento | Sem limite | `VALOR_DEMASIADO_GRANDE` a partir de 10 000 000 000 000 |
 | Algarismos da quantidade e do preço | Sem limite | Os do contrato; a mais dá `PEDIDO_INVALIDO` |
 | Confirmação do e-mail para emitir † | Obrigatória | Não existe: pode não haver e-mail |
@@ -75,7 +76,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Notas de débito no crédito utilizado | Não contam | Contam |
 | PDF das notas | Não há | Há |
 | Fatura vencida com pagamento parcial | Deixa de contar como vencida | Continua vencida |
-| Fornecedor | E-mail obrigatório | Opcional |
+| Fornecedor | E-mail obrigatório; prazo de pagamento a partir de 1 dia | E-mail opcional; prazo a partir de 0 dias |
 | Cliente, produto e fornecedor | Sem auditoria | Com auditoria |
 | Importação de cadastros e stock | Não há | Há |
 | Anular 0,335 a 10,00 | Nota de 0,34 com um desconto de 0,05 inventado | Nota de 0,335, sem desconto |

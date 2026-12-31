@@ -6,6 +6,8 @@ import static mz.gestprobd.Tables.PRODUTO;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,9 +16,9 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Produtos;
 import mz.gestpro.nucleo.StockDeProdutos;
-import mz.gestpro.nucleo.TaxasDeIva;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.records.ProdutoRecord;
 import org.jooq.Condition;
@@ -36,23 +38,25 @@ class ProdutosNaBase implements Produtos {
 
     /** O produto da API. Dinheiro, taxa e quantidade em texto, como o contrato os pede. */
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Ficha(UUID id, boolean activo, String sku, String nome, String unidadeMedida, String precoVenda, String taxaIva, UUID categoria,
+    record Ficha(UUID id, boolean activo, String sku, String nome, String unidadeMedida, String precoVenda, String categoriaIva, String taxaIva, UUID categoria,
         String codigoBarras, String stockMinimo, boolean controlaStock) {}
 
     record Pagina(List<Ficha> itens, int total) {}
 
     private final DSLContext bd;
     private final Clock clock;
-    private final TaxasDeIva taxas;
+    private final TaxasDeIvaNaBase taxas;
     private final CategoriasNaBase categorias;
     private final StockDeProdutos stock;
+    private final Historico historico;
 
-    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIva taxas, CategoriasNaBase categorias, StockDeProdutos stock) {
+    ProdutosNaBase(DSLContext bd, Clock clock, TaxasDeIvaNaBase taxas, CategoriasNaBase categorias, StockDeProdutos stock, Historico historico) {
         this.bd = bd;
         this.clock = clock;
         this.taxas = taxas;
         this.categorias = categorias;
         this.stock = stock;
+        this.historico = historico;
     }
 
     @Override
@@ -62,10 +66,25 @@ class ProdutosNaBase implements Produtos {
 
     @Override
     public Map<UUID, Produto> obter(Set<UUID> produtos) {
-        var obtidos = publicados(PRODUTO.ID.eq(DSL.any(produtos.toArray(UUID[]::new))), produtos.size(), PRODUTO.ID)
+        return obter(produtos, hoje());
+    }
+
+    @Override
+    public Map<UUID, Produto> obter(Set<UUID> produtos, Instant data) {
+        taxas.prender();
+        return obter(produtos, Maputo.dia(data));
+    }
+
+    private Map<UUID, Produto> obter(Set<UUID> produtos, LocalDate dia) {
+        var obtidos = publicados(PRODUTO.ID.eq(DSL.any(produtos.toArray(UUID[]::new))), produtos.size(), dia, PRODUTO.ID)
             .stream().collect(Collectors.toMap(Produto::id, Function.identity()));
         if (obtidos.size() != produtos.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
         return obtidos;
+    }
+
+    @Override
+    public Map<String, Produto> porSku(Set<String> skus) {
+        return publicados(PRODUTO.SKU.eq(DSL.any(skus.toArray(String[]::new))), skus.size(), hoje(), PRODUTO.ID).stream().collect(Collectors.toMap(Produto::sku, Function.identity()));
     }
 
     @Override
@@ -78,7 +97,7 @@ class ProdutosNaBase implements Produtos {
     @Override
     public List<Produto> pesquisar(String texto, int limite) {
         var certo = DSL.field(PRODUTO.CODIGO_BARRAS.eq(texto).or(PRODUTO.SKU.equalIgnoreCase(texto)));
-        return publicados(PRODUTO.ACTIVO.isTrue().and(filtro(texto)), limite, DSL.coalesce(certo, DSL.inline(false)).desc(), PRODUTO.NOME, PRODUTO.ID);
+        return publicados(PRODUTO.ACTIVO.isTrue().and(filtro(texto)), limite, hoje(), DSL.coalesce(certo, DSL.inline(false)).desc(), PRODUTO.NOME, PRODUTO.ID);
     }
 
     @Override
@@ -95,36 +114,49 @@ class ProdutosNaBase implements Produtos {
     }
 
     Ficha consultar(UUID id) {
-        return ficha(registo(id));
+        return fichas(PRODUTO.ID.eq(id), 0).stream().findFirst().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
-    Ficha criar(OperacoesDeProdutos.DadosDoProduto d) {
+    Ficha criar(OperacoesDeProdutos.DadosDoProduto d, UUID autor) {
         var p = bd.newRecord(PRODUTO);
         p.setId(UUID.randomUUID());
         p.setCriadoEm(clock.instant());
         preencher(p, d);
         semRepetir(p::insert);
+        historico.criar(p, autor);
         return consultar(p.getId());
     }
 
-    Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d) {
+    Ficha alterar(UUID id, OperacoesDeProdutos.DadosDoProduto d, UUID autor) {
         // Espera por quem o tem em trancar(), e quem vier a seguir espera por aqui e já o lê mudado.
-        var p = bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        var p = trancar(id);
         var controlava = p.getControlaStock();
         preencher(p, d);
         if (controlava && !p.getControlaStock() && stock.emUso(id)) throw new Recusa(CodigoErro.PRODUTO_COM_STOCK);
+        historico.alterar(p, autor);
         semRepetir(p::update);
         return consultar(id);
     }
 
-    void activar(UUID id, boolean activo) {
-        if (bd.update(PRODUTO).set(PRODUTO.ACTIVO, activo).where(PRODUTO.ID.eq(id)).execute() == 0) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+    void activar(UUID id, boolean activo, UUID autor) {
+        var p = trancar(id);
+        p.setActivo(activo);
+        historico.activar(p, activo, autor);
+        p.update();
     }
 
     Pagina listar(String pesquisa, int pagina) {
         var filtro = filtro(pesquisa);
-        var itens = bd.selectFrom(PRODUTO).where(filtro).orderBy(PRODUTO.NOME, PRODUTO.ID).limit(50).offset(pagina * 50L).fetch(ProdutosNaBase::ficha);
-        return new Pagina(itens, bd.fetchCount(PRODUTO, filtro));
+        return new Pagina(fichas(filtro, pagina), bd.fetchCount(PRODUTO, filtro));
+    }
+
+    private List<Ficha> fichas(Condition filtro, int pagina) {
+        return bd.select(PRODUTO, TaxasDeIvaNaBase.doProduto(hoje())).from(PRODUTO).where(filtro).orderBy(PRODUTO.NOME, PRODUTO.ID).limit(50).offset(pagina * 50L)
+            .fetch(Records.mapping(ProdutosNaBase::ficha));
+    }
+
+    private LocalDate hoje() {
+        return Maputo.dia(clock.instant());
     }
 
     /** O código de barras só serve inteiro: é o que o leitor manda. */
@@ -133,8 +165,8 @@ class ProdutosNaBase implements Produtos {
             : DSL.or(PRODUTO.NOME.containsIgnoreCase(pesquisa), PRODUTO.SKU.containsIgnoreCase(pesquisa), PRODUTO.CODIGO_BARRAS.eq(pesquisa));
     }
 
-    private List<Produto> publicados(Condition filtro, int limite, OrderField<?>... ordem) {
-        return bd.select(PRODUTO.ID, PRODUTO.SKU, PRODUTO.NOME, PRODUTO.UNIDADE_MEDIDA, PRODUTO.PRECO_VENDA, PRODUTO.TAXA_IVA, PRODUTO.CONTROLA_STOCK,
+    private List<Produto> publicados(Condition filtro, int limite, LocalDate dia, OrderField<?>... ordem) {
+        return bd.select(PRODUTO.ID, PRODUTO.SKU, PRODUTO.NOME, PRODUTO.UNIDADE_MEDIDA, PRODUTO.PRECO_VENDA, TaxasDeIvaNaBase.doProduto(dia), PRODUTO.CONTROLA_STOCK,
                 PRODUTO.ACTIVO, DSL.coalesce(CATEGORIA_PRODUTO.CONTA_VENDAS, CONTA_POR_OMISSAO))
             .from(PRODUTO).leftJoin(CATEGORIA_PRODUTO).on(CATEGORIA_PRODUTO.ID.eq(PRODUTO.CATEGORIA)).where(filtro).orderBy(ordem).limit(limite)
             .fetch(Records.mapping(Produto::new));
@@ -149,8 +181,8 @@ class ProdutosNaBase implements Produtos {
         }
     }
 
-    private ProdutoRecord registo(UUID id) {
-        return bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    private ProdutoRecord trancar(UUID id) {
+        return bd.selectFrom(PRODUTO).where(PRODUTO.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
     }
 
     private void preencher(ProdutoRecord p, OperacoesDeProdutos.DadosDoProduto d) {
@@ -158,9 +190,7 @@ class ProdutosNaBase implements Produtos {
         p.setNome(d.nome());
         p.setUnidadeMedida(d.unidadeMedida());
         p.setPrecoVenda(new BigDecimal(d.precoVenda()));
-        var taxa = new BigDecimal(d.taxaIva());
-        taxas.exigirVigentes(Set.of(taxa), clock.instant());
-        p.setTaxaIva(taxa);
+        p.setCategoriaIva(d.categoriaIva());
         if (d.categoria() != null) categorias.exigir(d.categoria());
         p.setCategoria(d.categoria());
         p.setCodigoBarras(d.codigoBarras());
@@ -168,8 +198,8 @@ class ProdutosNaBase implements Produtos {
         p.setControlaStock(!Boolean.FALSE.equals(d.controlaStock()));
     }
 
-    private static Ficha ficha(ProdutoRecord p) {
+    private static Ficha ficha(ProdutoRecord p, BigDecimal taxa) {
         return new Ficha(p.getId(), p.getActivo(), p.getSku(), p.getNome(), p.getUnidadeMedida(), p.getPrecoVenda().setScale(2).toPlainString(),
-            TaxasDeIvaNaBase.texto(p.getTaxaIva()), p.getCategoria(), p.getCodigoBarras(), p.getStockMinimo().setScale(4).toPlainString(), p.getControlaStock());
+            p.getCategoriaIva(), taxa == null ? null : TaxasDeIvaNaBase.texto(taxa), p.getCategoria(), p.getCodigoBarras(), p.getStockMinimo().setScale(4).toPlainString(), p.getControlaStock());
     }
 }

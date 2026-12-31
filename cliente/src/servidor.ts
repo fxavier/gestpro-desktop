@@ -77,6 +77,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   ARMAZEM_INACTIVO: 'O armazém está desactivado.',
   LIMITE_DE_ARMAZENS: 'A Licença não permite mais armazéns activos.',
   PRODUTO_SEM_STOCK: 'Este produto não controla stock.',
+  STOCK_INICIAL_REPETIDO: 'Este produto já tem stock inicial neste armazém. Para o corrigir, faça uma contagem.',
   STOCK_INSUFICIENTE: 'Não há stock suficiente.',
   MOVIMENTO_JA_REGISTADO: 'Este movimento já foi registado com outros dados.',
   CONTAGEM_EM_ABERTO: 'Já há uma contagem aberta neste armazém.',
@@ -130,9 +131,14 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PIN_FRACO: 'Escolha um PIN sem algarismos todos iguais nem em sequência.',
   APROVACAO_NECESSARIA: 'É preciso a aprovação de um supervisor.',
   PRODUTO_COM_STOCK: 'Este produto ainda tem stock ou está a ser contado.',
+  TAXAS_ILEGIVEIS: 'O ficheiro não é um pacote de taxas que se consiga ler. Peça-o outra vez.',
+  PACOTE_ANTERIOR: 'Este pacote de taxas é mais antigo do que o que está em uso.',
+  PACOTE_EM_CONFLITO: 'Já se importou outro pacote de taxas com este número. Contacte o suporte.',
+  TAXAS_INCOMPLETAS: 'Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte.',
+  TAXAS_CONTRA_DOCUMENTOS: 'Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.',
   SERIES_POR_CONFIRMAR: 'A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir.',
   REGISTO_DE_SERIES_INDISPONIVEL:
-    'O servidor não consegue gravar o Registo externo de séries. Liberte espaço no disco do servidor e repita: um documento já emitido não se emite duas vezes.',
+    'O servidor não consegue ler ou gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete.',
   SEM_PROVA: 'O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.',
 };
 
@@ -149,6 +155,15 @@ export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   PEDIDO_RECUSADO: 'A aplicação recusou fazer este pedido. Contacte o suporte.',
   LIGACAO_NAO_GUARDADA:
     'O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua.',
+  SEM_IMPRESSORA: 'Ainda não se escolheu a impressora de talões deste Posto.',
+  IMPRESSORA_INVALIDA:
+    'Confirme a impressora: o endereço é só um nome ou um IP, a porta vai de 1 a 65535 e a fila tem de ter nome.',
+  IMPRESSORA_INACESSIVEL:
+    'A impressora não responde ou a fila já não existe. Nada foi enviado. Confirme que está ligada.',
+  IMPRESSORA_NAO_GUARDADA: 'Não se conseguiu gravar a escolha no disco. A impressora anterior, se havia, continua.',
+  SEM_PAPEL: 'A impressora não tem papel. Nada foi enviado.',
+  TAMPA_ABERTA: 'A tampa da impressora está aberta. Nada foi enviado.',
+  CONTEUDO_INVALIDO: 'O que se ia imprimir não se consegue ler ou é grande demais. Nada foi enviado. Contacte o suporte.',
   POSTO_NAO_GUARDADO:
     'Não se conseguiu gravar neste computador o segredo que o identifica. Nada foi enviado e nenhum código se gastou. Liberte espaço no disco ou corrija as permissões da pasta da aplicação e repita.',
 };

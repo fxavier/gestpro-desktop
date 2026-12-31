@@ -22,7 +22,7 @@ info:
     Todas exigem o cabeçalho `X-GestPro-Posto`, que a ligação nativa junta, salvo as de `x-sem-posto`: POSTO_NAO_EMPARELHADO.
     Uma sessão aberta por PIN só passa onde houver `x-por-pin`: EXIGE_PALAVRA_PASSE.
     Com `x-aprovavel`, uma permissão que falte a quem pede pode vir de um supervisor, no mesmo pedido, em `X-GestPro-Aprovador` (id) e `X-GestPro-Aprovacao` (PIN): sem ela, APROVACAO_NECESSARIA.
-    Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este, com `emitido` nos detalhes, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
+    Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este é também o de um erro ao ler o registo e, com `emitido` nos detalhes, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
@@ -313,7 +313,7 @@ paths:
       operationId: consultarRegistoDeSeries
       description: |
         O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
-        POR_CONFIRMAR: nada se numera até decidirSeries. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+        POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
       x-classe: CONSULTA
       x-permissao: core_tenancy:ver
       responses:
@@ -324,8 +324,8 @@ paths:
       operationId: decidirSeries
       description: |
         CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou contar outra história.
-        ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, para o ano corrente e o seguinte.
-        NAO_ENCONTRADO se não houver nada por decidir. REGISTO_DE_SERIES_INDISPONIVEL com `decidido` nos detalhes: a decisão ficou tomada, mas o registo não se gravou.
+        ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+        NAO_ENCONTRADO se não houver nada por decidir. REGISTO_DE_SERIES_INDISPONIVEL sem detalhes: nada se decidiu. Com `decidido`, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDasSeries' } } } }
@@ -727,7 +727,7 @@ paths:
       operationId: registarEntradaDeStock
       description: |
         Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
-        Recusado com ARMAZEM_INACTIVO ou PRODUTO_SEM_STOCK.
+        Recusado com ARMAZEM_INACTIVO, PRODUTO_SEM_STOCK ou, com a razão StockInicial, STOCK_INICIAL_REPETIDO.
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
@@ -1258,7 +1258,6 @@ paths:
       operationId: listarFornecedores
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: nucleo
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
@@ -1271,7 +1270,6 @@ paths:
         Recusado com FORNECEDOR_EM_USO se o código ou o NUIT já existir.
       x-classe: ESCRITA
       x-permissao: fornecedores:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoFornecedor' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
@@ -1282,7 +1280,6 @@ paths:
       operationId: consultarFornecedor
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: nucleo
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1290,7 +1287,6 @@ paths:
       operationId: alterarFornecedor
       x-classe: ESCRITA
       x-permissao: fornecedores:editar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoFornecedor' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Fornecedor' } } } }
@@ -1301,7 +1297,6 @@ paths:
       operationId: activarFornecedor
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1309,7 +1304,6 @@ paths:
       operationId: desactivarFornecedor
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1318,7 +1312,6 @@ paths:
       operationId: listarContasBancarias
       x-classe: CONSULTA
       x-permissao: financas:banca:contas:leitura
-      x-por-construir: nucleo
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContasBancarias' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1328,7 +1321,6 @@ paths:
         A conta do plano tem de ser de depósitos (12) e aceitar lançamentos: CONTA_BANCARIA_INVALIDA.
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
@@ -1339,7 +1331,6 @@ paths:
       operationId: alterarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaContaBancaria' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaBancaria' } } } }
@@ -1350,7 +1341,6 @@ paths:
       operationId: activarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1358,7 +1348,6 @@ paths:
       operationId: desactivarContaBancaria
       x-classe: ESCRITA
       x-permissao: financas:banca:contas:escrita
-      x-por-construir: nucleo
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1369,7 +1358,6 @@ paths:
         Do mais recente para o mais antigo.
       x-classe: CONSULTA
       x-permissao: admin:ver_auditoria
-      x-por-construir: nucleo
       parameters:
         - { name: entidade, in: query, schema: { type: string, maxLength: 50 } }
         - { name: entidadeId, in: query, schema: { type: string, maxLength: 50 } }
@@ -1398,7 +1386,6 @@ paths:
         O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
       x-classe: ESCRITA
       x-permissao: clientes:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
@@ -1411,7 +1398,6 @@ paths:
         O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
       x-classe: ESCRITA
       x-permissao: fornecedores:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
@@ -1425,7 +1411,6 @@ paths:
       x-modulo: INVENTARIO
       x-classe: ESCRITA
       x-permissao: inventario:movimentar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }
@@ -1658,6 +1643,26 @@ paths:
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
+  /taxas:
+    get:
+      operationId: consultarTaxas
+      description: |
+        O pacote de taxas em uso e a tabela do IVA, com as que já acabaram e as que ainda não começaram. Basta a sessão.
+      x-classe: CONSULTA
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: importarTaxas
+      description: |
+        Um ficheiro `.taxas`: ver `taxas-v1.md`. Passa em Leitura. Repetir o mesmo não altera nada.
+        TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS, TAXAS_CONTRA_DOCUMENTOS.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
     sessao: { type: http, scheme: bearer }
@@ -1753,6 +1758,7 @@ components:
         - LIMITE_DE_ARMAZENS
         - PRODUTO_SEM_STOCK
         - STOCK_INSUFICIENTE
+        - STOCK_INICIAL_REPETIDO
         - MOVIMENTO_JA_REGISTADO
         - CONTAGEM_EM_ABERTO
         - CONTAGEM_NAO_ABERTA
@@ -1805,6 +1811,11 @@ components:
         - PIN_FRACO
         - APROVACAO_NECESSARIA
         - PRODUTO_COM_STOCK
+        - TAXAS_ILEGIVEIS
+        - PACOTE_ANTERIOR
+        - PACOTE_EM_CONFLITO
+        - TAXAS_INCOMPLETAS
+        - TAXAS_CONTRA_DOCUMENTOS
         - SERIES_POR_CONFIRMAR
         - REGISTO_DE_SERIES_INDISPONIVEL
         - SEM_PROVA
@@ -1924,7 +1935,7 @@ components:
         endereco: { type: string, maxLength: 200 }
         cidade: { type: string, maxLength: 100 }
         diasPagamento: { type: integer, minimum: 0, maximum: 365 }
-        limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. Ausente: sem limite' }
+        limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. `0` retira-o. Ausente: fica como está, ou sem limite num cliente novo' }
     Cliente:
       type: object
       required: [id, codigo, activo, nome, tipo, nuit, diasPagamento]
@@ -1943,20 +1954,20 @@ components:
         limiteCredito: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: 'Só avisa. Ausente: sem limite' }
     DadosDoProduto:
       type: object
-      required: [sku, nome, unidadeMedida, precoVenda, taxaIva]
+      required: [sku, nome, unidadeMedida, precoVenda, categoriaIva]
       properties:
         sku: { type: string, minLength: 1, maxLength: 50 }
         nome: { type: string, minLength: 1, maxLength: 200 }
         unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
         precoVenda: { $ref: '#/components/schemas/Preco' }
-        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        categoriaIva: { $ref: '#/components/schemas/CategoriaIva' }
         categoria: { type: string, format: uuid }
         codigoBarras: { type: string, minLength: 1, maxLength: 50 }
         stockMinimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
         controlaStock: { type: boolean, description: 'Por omissão, verdadeiro. Falso num serviço: vende-se sem baixar stock' }
     Produto:
       type: object
-      required: [id, activo, sku, nome, unidadeMedida, precoVenda, taxaIva, stockMinimo, controlaStock]
+      required: [id, activo, sku, nome, unidadeMedida, precoVenda, categoriaIva, stockMinimo, controlaStock]
       properties:
         id: { type: string, format: uuid }
         activo: { type: boolean }
@@ -1964,7 +1975,8 @@ components:
         nome: { type: string, minLength: 1, maxLength: 200 }
         unidadeMedida: { type: string, minLength: 1, maxLength: 20 }
         precoVenda: { $ref: '#/components/schemas/Dinheiro' }
-        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        categoriaIva: { $ref: '#/components/schemas/CategoriaIva' }
+        taxaIva: { type: string, pattern: '^(0|0\.[0-9]{1,6})$', description: 'A que vigora hoje. Ausente se a categoria não tem taxa neste dia: não se vende' }
         categoria: { type: string, format: uuid }
         codigoBarras: { type: string, minLength: 1, maxLength: 50 }
         stockMinimo: { $ref: '#/components/schemas/QuantidadeOuZero' }
@@ -2128,7 +2140,7 @@ components:
           description: Números que saíram e que um restauro perdeu, por intervalos. Não são falhas. Falta se não houver.
           type: array
           items: { type: object, required: [desde, ate], properties: { desde: { type: string }, ate: { type: string } } }
-        falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA] } } } }
+        falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE] } } } }
     QuantidadeOuZero: { type: string, pattern: '^[0-9]{1,14}(\.[0-9]{1,4})?$', description: 'Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4' }
     DiferencaDeStock: { type: string, pattern: '^-?[0-9]{1,14}\.[0-9]{4}$' }
     DadosDaCategoria:
@@ -2754,14 +2766,14 @@ components:
         fechadaEm: { type: string, format: date-time }
     ProdutoPos:
       type: object
-      required: [id, sku, nome, unidadeMedida, precoVenda, taxaIva]
+      required: [id, sku, nome, unidadeMedida, precoVenda]
       properties:
         id: { type: string, format: uuid }
         sku: { type: string }
         nome: { type: string }
         unidadeMedida: { type: string }
         precoVenda: { $ref: '#/components/schemas/Dinheiro' }
-        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        taxaIva: { $ref: '#/components/schemas/Taxa', description: 'A de hoje. Ausente se a categoria não tem taxa em vigor: não se vende' }
         codigoBarras: { type: string }
         disponivel: { type: string, description: Ausente se não controla stock }
     ProdutosPos:
@@ -2929,3 +2941,22 @@ components:
         testemunho: { type: string }
         expiraEm: { type: string, format: date-time }
         utilizador: { $ref: '#/components/schemas/UtilizadorAutenticado' }
+    CategoriaIva:
+      type: string
+      enum: [NORMAL, REDUZIDA, ISENTA]
+      description: A taxa de cada uma vem da tabela, conforme o dia. O produto guarda a categoria, para não se editar quando a lei muda
+    TaxaDaTabela:
+      type: object
+      required: [categoria, taxa, desde]
+      properties:
+        categoria: { $ref: '#/components/schemas/CategoriaIva' }
+        taxa: { $ref: '#/components/schemas/Taxa' }
+        desde: { type: string, format: date }
+        ate: { type: string, format: date, description: Último dia em que vale. Ausente sem fim marcado }
+    Taxas:
+      type: object
+      required: [numero, emitidoEm, iva]
+      properties:
+        numero: { type: integer, description: 0 nas que vêm com o programa }
+        emitidoEm: { type: string, format: date-time }
+        iva: { type: array, items: { $ref: '#/components/schemas/TaxaDaTabela' } }

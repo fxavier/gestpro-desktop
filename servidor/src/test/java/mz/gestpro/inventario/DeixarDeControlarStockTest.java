@@ -20,7 +20,7 @@ class DeixarDeControlarStockTest extends CenarioDeInventario {
     @Autowired Contagens contagens;
 
     private R controlar(String produto, boolean controla) {
-        return pedir("PUT", "/produtos/" + produto, admin, Map.of("sku", "N" + unico(), "nome", "Outro", "unidadeMedida", "un", "precoVenda", "1", "taxaIva", "0.16", "controlaStock", controla));
+        return pedir("PUT", "/produtos/" + produto, admin, Map.of("sku", "N" + unico(), "nome", "Outro", "unidadeMedida", "un", "precoVenda", "1", "categoriaIva", "NORMAL", "controlaStock", controla));
     }
 
     /** Já teve stock e está a zero. */

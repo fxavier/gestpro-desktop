@@ -4,7 +4,7 @@ import { data as formatar, PORQUE_LEITURA } from './Avisos';
 import { Erro, Espera, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
 import { usePedir, useSessao } from './contexto';
-import { Recusa, type Esquemas } from './servidor';
+import { Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
   VALIDA: 'Válida',
@@ -15,13 +15,30 @@ const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
 /** O maior ficheiro que o contrato aceita no pedido. */
 const MAXIMO = 20_000;
 
+const FICHEIROS: Ficheiro[] = [
+  {
+    rotulo: 'Importar Licença (ficheiro .lic)',
+    extensao: '.lic',
+    caminho: '/licenca',
+    sucesso: 'Licença aplicada.',
+    ilegivel: 'LICENCA_ILEGIVEL',
+  },
+  {
+    rotulo: 'Importar desbloqueio do relógio (ficheiro .desbloqueio)',
+    extensao: '.desbloqueio',
+    caminho: '/licenca/desbloqueio',
+    sucesso: 'Desbloqueio aplicado.',
+    ilegivel: 'LICENCA_ILEGIVEL',
+  },
+];
+
 export function Licenca() {
   const { pode } = useSessao();
   return (
     <>
       <Titulo>Licença</Titulo>
       <Situacao />
-      {pode('core_tenancy:configurar') && <Importacao />}
+      {pode('core_tenancy:configurar') && <Importacao ficheiros={FICHEIROS} />}
       {pode('core_tenancy:ver') && <PedidoDeLicenca />}
     </>
   );
@@ -75,20 +92,30 @@ function Situacao() {
   );
 }
 
-function Importacao() {
+interface Ficheiro {
+  rotulo: string;
+  extensao: string;
+  caminho: string;
+  sucesso: string;
+  /** A recusa de um ficheiro maior do que o contrato aceita. */
+  ilegivel: CodigoErro;
+}
+
+/** Ficheiros assinados por nós: seguem tal como vieram, e o servidor é que os verifica. */
+export function Importacao({ ficheiros }: { ficheiros: Ficheiro[] }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
   const { aDecorrer, erro, executar } = useAccao();
   const [feito, setFeito] = useState<string | null>(null);
 
-  const importar = (caminho: string, sucesso: string) => (evento: ChangeEvent<HTMLInputElement>) => {
+  const importar = ({ caminho, sucesso, ilegivel }: Ficheiro) => (evento: ChangeEvent<HTMLInputElement>) => {
     const campo = evento.currentTarget;
     const ficheiro = campo.files?.[0];
     if (!ficheiro) return;
     setFeito(null);
     void executar(async () => {
       try {
-        if (ficheiro.size > MAXIMO) throw new Recusa(422, 'LICENCA_ILEGIVEL');
+        if (ficheiro.size > MAXIMO) throw new Recusa(422, ilegivel);
         await pedir('PUT', caminho, { ficheiro: await ficheiro.text() });
         await consultas.invalidateQueries();
         setFeito(sucesso);
@@ -104,19 +131,12 @@ function Importacao() {
       <h2>Importar</h2>
       <Erro erro={erro} />
       {feito && <p role="status">{feito}</p>}
-      <label className="ficheiro">
-        <span>Importar Licença (ficheiro .lic)</span>
-        <input type="file" accept=".lic" disabled={aDecorrer} onChange={importar('/licenca', 'Licença aplicada.')} />
-      </label>
-      <label className="ficheiro">
-        <span>Importar desbloqueio do relógio (ficheiro .desbloqueio)</span>
-        <input
-          type="file"
-          accept=".desbloqueio"
-          disabled={aDecorrer}
-          onChange={importar('/licenca/desbloqueio', 'Desbloqueio aplicado.')}
-        />
-      </label>
+      {ficheiros.map((f) => (
+        <label key={f.caminho} className="ficheiro">
+          <span>{f.rotulo}</span>
+          <input type="file" accept={f.extensao} disabled={aDecorrer} onChange={importar(f)} />
+        </label>
+      ))}
     </>
   );
 }
