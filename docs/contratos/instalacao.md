@@ -46,7 +46,7 @@ O **Servidor** é um `.pkg` só para Apple Silicon; o **Posto** é um `.dmg` par
 - As recusas acontecem antes de trocar ficheiros. A razão fica no Registo do instalador.
 - O instalador não mexe na firewall; se estiver ligada, os dados de acesso dizem o que fazer.
 - Os registos ficam em `/Library/Logs/GestPro` e rodam sozinhos.
-- **Cópias de segurança:** o serviço e a ferramenta correm com `_gestpro` (`sudo -u _gestpro`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco». **Está por provar.**
+- **Cópias de segurança:** o serviço e a ferramenta correm com `_gestpro` (`sudo -u _gestpro`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco»; nesse caso `destino` avisa. No CI o serviço chegou a um disco externo sem isso ([execução 53049110913](https://github.com/fxavier/gestpro-desktop/actions/runs/53049110913)), mas é uma imagem de disco numa máquina do GitHub, e não uma pen num Mac de cliente.
 
 ## Regras de quem instala
 

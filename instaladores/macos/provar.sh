@@ -216,6 +216,8 @@ copias() {
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
 
   series=$(as_series)
+  tirar $SERVIDOR
+  tirar $BD # repor arranca-a, e espera por ela
   termina_com 0 'gestpro_antes_' instalacao repor "$copia"
   [ "$(as_series)" = "$series" ]
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
@@ -274,25 +276,20 @@ copias() {
   depois
   passo 'Duas reposições ao mesmo tempo: a segunda recusa sem mexer em nada, e se a primeira morrer pode repetir-se'
 
-  # Um disco externo, montado por quem usa o Mac e por isso sem donos. O macOS pode não deixar o serviço lá chegar.
+  # Um disco externo, montado por quem usa o Mac e por isso sem donos.
   limite 120 hdiutil create -quiet -size 200m -fs APFS -volname 'Cópias GestPro' "$temp/pen.dmg"
   limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
   termina_com 0 'As cópias de segurança vão para' instalacao destino "$pen/GestPro"
-  if grep -q 'Acesso total ao disco' "$temp/dito.txt"; then
-    sobre_o_estado sem-pen DESTINO_INACESSIVEL
-    echo 'A SABER: aqui o macOS não deixou o serviço chegar ao disco externo, e o destino disse-o.'
-  else
-    sobre_o_estado destino "$pen/GestPro"
-    limite 120 hdiutil detach -quiet "$pen"
-    sobre_o_estado sem-pen
-    limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
-    depois
-    echo 'O serviço chega ao disco externo, que saiu e voltou.'
-  fi
+  if grep -q 'ainda não escreveu' "$temp/dito.txt"; then falhar 'O macOS não deixou o serviço chegar ao disco externo.'; fi
+  sobre_o_estado destino "$pen/GestPro"
+  limite 120 hdiutil detach -quiet "$pen"
+  sobre_o_estado sem-pen
+  limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
+  depois
   termina_com 0 'As cópias de segurança vão para' instalacao destino "$pasta"
   sobre_o_estado destino "$pasta"
   limite 120 hdiutil detach -quiet "$pen"
-  passo 'Destino num disco externo, e de volta à pasta'
+  passo 'Destino num disco externo, que saiu e voltou, e de volta à pasta'
 }
 
 servidor() {

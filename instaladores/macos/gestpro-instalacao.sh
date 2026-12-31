@@ -141,6 +141,15 @@ CONF
   mv "$novo/dados" "$DADOS_BD"
 }
 
+# Depois de um corte de energia, a base pode ter de recuperar antes de responder.
+esperar_pela_base() {
+  for _ in $(seq 300); do
+    if "$BIN/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)"; then return; fi
+    sleep 1
+  done
+  return 1
+}
+
 registar_base() {
   local porto
   if porto_ocupado "$(porto_da_base)"; then
@@ -153,11 +162,7 @@ registar_base() {
   chmod 644 "$PLIST_BD"
   launchctl enable system/$SERVICO_BD
   launchctl bootstrap system "$PLIST_BD"
-  # Depois de um corte de energia, a base pode ter de recuperar antes de responder.
-  for _ in $(seq 300); do
-    if "$BIN/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)"; then return; fi
-    sleep 1
-  done
+  if esperar_pela_base; then return; fi
   # shellcheck disable=SC2016 # quem o expande é a outra conta
   como_base /bin/sh -c 'tail -n 20 "$1"/log/*.log' - "$DADOS_BD" >&2 || true
   falhar 'A base de dados não arrancou. Os dados não se perderam: pode repetir a instalação.'
@@ -340,7 +345,7 @@ repor() {
   fi
   como_conta test -r "$pasta/manifesto.json" -a -r "$pasta/base.cms" ||
     falhar "A conta do serviço ($CONTA) não consegue ler «${pasta}». Copie a pasta das cópias inteira para «/Users/Shared/copia-gestpro», dê-lha com «sudo chown -R $CONTA /Users/Shared/copia-gestpro», e repita com a que lá ficou. Nada foi alterado."
-  carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD" || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
+  { carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD"; } && esperar_pela_base || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
   # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
   trap voltar_a_arrancar EXIT
   trap : INT TERM HUP
