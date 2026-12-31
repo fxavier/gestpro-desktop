@@ -7,10 +7,11 @@ import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { decimalDigitado, emDinheiro, emQuantidade } from './dinheiro';
 import { LinhasDoDocumento } from './Facturas';
+import { Talao, useGaveta } from './Impressao';
 import { diaEHora } from './maputo';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
-import { MEIOS_DE_VENDA } from './Pos';
+import { MEIOS_DE_VENDA, TalaoDaVenda } from './Pos';
 import { SubTitulo } from './Registos';
 import { Recusa, type Esquemas } from './servidor';
 
@@ -82,7 +83,6 @@ export function VendaDoPos() {
   return (
     <>
       <Titulo key={venda.id}>Venda {venda.numero}</Titulo>
-      {feito && <p role="status">{feito}</p>}
       <Dados
         linhas={[
           [venda.faturaTipo === 'FATURA_RECIBO' ? 'Factura-recibo' : 'Factura', venda.faturaNumero],
@@ -94,6 +94,40 @@ export function VendaDoPos() {
           ['Situação', venda.anulada ? 'Anulada' : undefined],
         ]}
       />
+      {/* Antes do talão e das linhas: o que cresce ali não desloca estes botões. */}
+      {/* Sem a permissão, o servidor pede a aprovação de um supervisor: a acção mostra-se a quem opera o POS. */}
+      {!porRepetir && !venda.anulada && oferece('pos:operar') && (
+        <>
+          <div className="accoes">
+            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('anular')}>
+              Anular a venda
+            </BotaoDeGravar>
+            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('devolver')}>
+              Devolver artigos
+            </BotaoDeGravar>
+          </div>
+          {razao && <p className="aviso">{razao}</p>}
+        </>
+      )}
+      {(porRepetir || (accao && !venda.anulada)) && (
+        <Devolver
+          key={accao}
+          venda={venda}
+          operacao={operacao}
+          porRepetir={porRepetir}
+          anular={porRepetir ? !porRepetir.linhas : accao === 'anular'}
+          razao={razao}
+          recusada={setRecusada}
+          fechar={() => setAccao(undefined)}
+          feito={(texto) => {
+            setAccao(undefined);
+            setFeito(texto);
+          }}
+        />
+      )}
+      {feito && <p role="status">{feito}</p>}
+      {!porRepetir && <Erro erro={recusada} />}
+      <TalaoDaVenda venda={venda} />
       <LinhasDoDocumento linhas={venda.linhas} />
       <SubTitulo>Pagamentos</SubTitulo>
       <ul>
@@ -114,41 +148,15 @@ export function VendaDoPos() {
                 {diaEHora(d.feitaEm)} — {d.anulacao ? 'Anulação' : 'Devolução'}, nota de crédito {d.notaCredito},{' '}
                 {emDinheiro(d.total)} MT: {d.motivo}
                 {d.aprovadaPor && ' (aprovada por um supervisor)'}
+                <Talao
+                  caminho={`/notas-credito/${d.id}`}
+                  rotulo={`Imprimir talão da nota ${d.notaCredito}`}
+                  garantia="A devolução está feita: não a repita. Só o talão é que não saiu."
+                />
               </li>
             ))}
           </ul>
         </>
-      )}
-      {!porRepetir && <Erro erro={recusada} />}
-      {/* Sem a permissão, o servidor pede a aprovação de um supervisor: a acção mostra-se a quem opera o POS. */}
-      {!porRepetir && !venda.anulada && oferece('pos:operar') && (
-        <>
-          {razao && <p className="aviso">{razao}</p>}
-          <div className="accoes">
-            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('anular')}>
-              Anular a venda
-            </BotaoDeGravar>
-            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('devolver')}>
-              Devolver artigos
-            </BotaoDeGravar>
-          </div>
-        </>
-      )}
-      {(porRepetir || (accao && !venda.anulada)) && (
-        <Devolver
-          key={accao}
-          venda={venda}
-          operacao={operacao}
-          porRepetir={porRepetir}
-          anular={porRepetir ? !porRepetir.linhas : accao === 'anular'}
-          razao={razao}
-          recusada={setRecusada}
-          fechar={() => setAccao(undefined)}
-          feito={(texto) => {
-            setAccao(undefined);
-            setFeito(texto);
-          }}
-        />
       )}
     </>
   );
@@ -182,6 +190,7 @@ function Devolver({
   const consultas = useQueryClient();
   const caminho = caminhoDasDevolucoes(venda.id);
   const repetir = useAccao();
+  const abrirGaveta = useGaveta();
   const [falha, setFalha] = useState<unknown>(null);
   const { aprovar, aPedir, dialogo } = useAprovacao();
   // Anular o que ainda não teve devoluções devolve pelos meios com que se pagou.
@@ -193,7 +202,11 @@ function Devolver({
     setFalha(null);
     recusada(null);
     try {
-      await operacao.fazer(() => aprovar((credencial) => pedir('POST', caminho, pedido, credencial)), pedido);
+      const { abrirGaveta: impulso } = await operacao.fazer(
+        () => aprovar((credencial) => pedir<Venda>('POST', caminho, pedido, credencial)),
+        pedido,
+      );
+      abrirGaveta(impulso, pedido.id);
     } catch (erro) {
       setFalha(erro);
       // O dinheiro sai da gaveta da sessão POS de quem devolve.

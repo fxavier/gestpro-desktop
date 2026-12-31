@@ -82,7 +82,8 @@ class ResumoDeCaixaTest extends CenarioDeCaixa {
                 caixas.exigirAbertaComSaldo(c, postoDoCaixa(c), java.math.BigDecimal.ONE);
                 caixas.registar(c, tipo, java.math.BigDecimal.ONE, "Documento de teste", "Fatura", documento, UUID.randomUUID());
             });
-            assertThat(caixas.recebeuNaVenda(documento)).as("%s", tipo).isEqualTo(tipo == Gaveta.Movimento.VENDA);
+            assertThat(caixas.recebeuNaVenda(documento, postoDoCaixa(c))).as("%s", tipo).isEqualTo(tipo == Gaveta.Movimento.VENDA);
+            assertThat(caixas.recebeuNaVenda(documento, UUID.randomUUID())).as("%s noutro Posto", tipo).isFalse();
         }
     }
 

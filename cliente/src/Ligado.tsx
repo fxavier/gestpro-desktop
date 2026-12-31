@@ -5,6 +5,7 @@ import { Area } from './Area';
 import { ContextoAbrirPdf, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
 import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
+import { ContextoImpulsos, ContextoTaloes, criarTaloes } from './Impressao';
 import { ContextoOperacoes } from './operacao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
@@ -65,6 +66,8 @@ export function Ligado({
   // Sobrevive ao fim da sessão; ver ProvedorDeEmissao.
   const [guardadas] = useState<React.ContextType<typeof ContextoGuardadas>>(() => new Map());
   const [operacoes] = useState<React.ContextType<typeof ContextoOperacoes>>(() => new Map());
+  const [taloes] = useState(criarTaloes);
+  const [impulsos] = useState(() => new Set<string>());
   const [carrinhos] = useState<React.ContextType<typeof ContextoPos>>(() => new Map());
   // O testemunho só existe aqui, em memória.
   const testemunho = useRef<string | undefined>(undefined);
@@ -74,11 +77,12 @@ export function Ligado({
   const terminarSessao = useCallback(
     (motivo: string | null) => {
       testemunho.current = undefined;
+      taloes.novaSessao();
       consultas.clear();
       setSessao(null);
       setRecado(motivo);
     },
-    [consultas],
+    [consultas, taloes],
   );
 
   /** O que vale para qualquer pedido ao servidor, incluindo o PDF: falhas da ligação e recusas. */
@@ -231,6 +235,8 @@ export function Ligado({
           <ContextoGuardadas value={guardadas}>
            <ContextoPos value={carrinhos}>
             <ContextoOperacoes value={operacoes}>
+             <ContextoImpulsos value={impulsos}>
+              <ContextoTaloes value={taloes}>
               <QueryClientProvider client={consultas}>
                 <ContextoPedir value={pedir as Pedir}>
                   <ContextoAbrirPdf value={abrirPdf}>
@@ -254,6 +260,8 @@ export function Ligado({
                   </ContextoAbrirPdf>
                 </ContextoPedir>
               </QueryClientProvider>
+              </ContextoTaloes>
+             </ContextoImpulsos>
             </ContextoOperacoes>
            </ContextoPos>
           </ContextoGuardadas>

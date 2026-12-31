@@ -7,6 +7,7 @@ import { useIndisponivel, useModulos, useOferece, useTerminais } from './consult
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro } from './dinheiro';
 import { diaEHora } from './maputo';
+import { Papel, useGaveta } from './Impressao';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
 import { SubTitulo } from './Registos';
@@ -220,6 +221,8 @@ export function SessaoDeCaixa() {
       <Titulo>Caixa {s.numero}</Titulo>
       {emLeitura && s.estado === 'ABERTA' && <p className="aviso">{EM_LEITURA}</p>}
       {feito && <p role="status">{feito}</p>}
+      {/* Só com o caixa terminado: com ele aberto o papel mostrava o esperado. */}
+      {s.estado !== 'ABERTA' && <Papel key={s.id} caminho={`/caixa/sessoes/${s.id}/resumo`} rotulo="Imprimir o resumo" />}
       <Dados
         linhas={[
           ['Estado', ESTADOS_DO_CAIXA[s.estado]],
@@ -305,6 +308,7 @@ function Movimentar({
   const consultas = useQueryClient();
   const caminho = `/caixa/sessoes/${sessao}/${tipo}s`;
   const operacao = useOperacao(caminho);
+  const abrirGaveta = useGaveta();
   const nome = tipo === 'reforco' ? 'reforço' : 'sangria';
   return (
     <>
@@ -318,7 +322,8 @@ function Movimentar({
             valor: decimalDe(dados, 'valor'),
             motivo: dados('motivo').trim(),
           } satisfies Esquemas['MovimentoManualDeCaixa'];
-          await operacao.fazer(() => pedir('POST', caminho, pedido));
+          const resposta = await operacao.fazer(() => pedir<Sessao>('POST', caminho, pedido));
+          abrirGaveta(resposta.abrirGaveta, pedido.id);
           await consultas.invalidateQueries();
           feito(tipo === 'reforco' ? 'Reforço registado.' : 'Sangria registada.');
         }}

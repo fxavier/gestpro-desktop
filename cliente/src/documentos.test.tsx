@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, act } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
-import { modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS, IMPRESSORA } from './testes/dados';
+import { modulos, recusa, resposta, Simulador, adiada } from './testes/simulador';
 
 const VER = ['faturacao:ver', 'faturacao:leitura', 'clientes:ver'];
 const TUDO = [
@@ -355,4 +355,71 @@ it('os documentos do mês pedem o mês e mostram as bases por taxa', async () =>
   const tabela = await screen.findByRole('table', { name: 'Documentos do mês' });
   expect(tabela).toHaveTextContent(/Nota de crédito.*NC\/2026\/000001.*563,18.*16%.*485,50.*Cancelado/);
   expect(simulador.pedidos.at(-1)?.caminho).toBe('/faturacao/documentos-do-mes?mes=2026-03');
+});
+
+const IMPULSO = 'aW1w';
+
+it('receber em numerário e anular o recebimento abrem a gaveta', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /faturas/{id}/recebimentos'] = () => resposta(201, { ...RECEBIMENTO, abrirGaveta: IMPULSO });
+  simulador.rotas['POST /recebimentos/{id}/anulacao'] = () => resposta(200, { ...RECEBIMENTO, anulado: true, abrirGaveta: 'b3V0cm8=' });
+  const utilizador = await abrirFactura(simulador);
+  await clicar(utilizador, 'Receber');
+  await escolher(utilizador, 'Meio de pagamento', 'DINHEIRO');
+  await screen.findByRole('option', { name: 'Balcão' });
+  await clicar(utilizador, 'Registar recebimento');
+  await screen.findByText('Recebimento registado.');
+  expect(simulador.impressos).toEqual([IMPULSO]);
+  await utilizador.click(await screen.findByRole('button', { name: /^Anular recebimento/ }));
+  await preencher(utilizador, { 'Motivo da anulação': 'Engano no valor' });
+  await screen.findByRole('option', { name: 'Balcão' });
+  await clicar(utilizador, 'Confirmar anulação');
+  await screen.findByText('Recebimento anulado.');
+  expect(simulador.impressos).toEqual([IMPULSO, 'b3V0cm8=']);
+});
+
+it('liquidar uma nota de crédito que devolve numerário abre a gaveta', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /notas-credito/{id}/liquidacao'] = () => resposta(200, { ...NC, estado: 'LIQUIDADA', abrirGaveta: IMPULSO });
+  const utilizador = await abrirEm(simulador, 'Notas de crédito');
+  await utilizador.click(await screen.findByRole('link', { name: NC.numero }));
+  await clicar(utilizador, 'Liquidar');
+  await clicar(utilizador, 'Confirmar liquidação');
+  await screen.findByText('Nota de crédito liquidada.');
+  expect(simulador.impressos).toEqual([IMPULSO]);
+});
+
+it.each([
+  ['Notas de crédito', NC.numero, 'POST /notas-credito/{id}/impressoes', `/notas-credito/${NC.id}/impressoes`],
+  ['Notas de débito', ND.numero, 'POST /notas-debito/{id}/impressoes', `/notas-debito/${ND.id}/impressoes`],
+] as const)('em «%s» imprime-se o talão da nota', async (area, numero, rota, caminho) => {
+  const simulador = servidor();
+  simulador.impressora = IMPRESSORA;
+  simulador.rotas[rota] = () => resposta(201, { id: 'i1', segundaVia: false, conteudo: 'bm90YQ==' });
+  simulador.rotas['PUT /impressoes/{id}/resultado'] = () => resposta(204);
+  const utilizador = await abrirEm(simulador, area);
+  await utilizador.click(await screen.findByRole('link', { name: numero }));
+  await clicar(utilizador, 'Imprimir talão');
+  expect(await screen.findByText('Talão impresso.')).toBeVisible();
+  expect(simulador.impressos).toEqual(['bm90YQ==']);
+  expect(simulador.pedidos.some((p) => p.metodo === 'POST' && p.caminho === caminho)).toBe(true);
+  expect(screen.getByRole('button', { name: 'Abrir PDF' })).toHaveAccessibleDescription(/2\.ª via/);
+});
+
+/** O jsdom não mede posições: o que não pode descer vem antes no documento. */
+const antes = (primeiro: Element, segundo: Element) =>
+  expect(primeiro.compareDocumentPosition(segundo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+it('na factura, o que se faz vem antes das listas que chegam depois', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['GET /faturas/{id}/recebimentos'] = () => lenta.promessa;
+  await abrirFactura(simulador);
+  const receber = await screen.findByRole('button', { name: 'Receber' });
+  // Os botões das notas ficam por baixo dos recebimentos: só aparecem quando essa lista já não os empurra.
+  expect(screen.queryByRole('button', { name: /^Emitir nota/ })).not.toBeInTheDocument();
+  await act(async () => lenta.entregar(resposta(200, { itens: [RECEBIMENTO] })));
+  antes(receber, await screen.findByRole('table', { name: 'Recebimentos' }));
+  const emitir = await screen.findByRole('button', { name: 'Emitir nota de crédito' });
+  antes(emitir, await screen.findByRole('link', { name: NC.numero }));
 });
