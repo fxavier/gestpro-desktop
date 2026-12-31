@@ -178,6 +178,17 @@ copias() {
   [ "$(stat -f '%Su %Lp' "$pasta")" = '_gestpro 700' ]
   passo 'Destino numa pasta com espaços e acentos'
 
+  # Uma pasta já usada, onde a ferramenta escreve e o serviço não muda o registo: o ficheiro que lá está não prova nada.
+  series=$(sudo shasum -a 256 "$pasta/registo-series.json")
+  sudo chflags uchg "$pasta/registo-series.json"
+  termina_com 0 'o serviço ainda não escreveu' instalacao destino "$pasta"
+  sudo chflags nouchg "$pasta/registo-series.json"
+  termina_com 0 'As cópias de segurança vão para' instalacao destino "$pasta"
+  if grep -q 'ainda não escreveu' "$temp/dito.txt"; then falhar 'Avisou, e o serviço chega à pasta.'; fi
+  [ "$(sudo shasum -a 256 "$pasta/registo-series.json")" = "$series" ]
+  depois
+  passo 'Numa pasta já usada, avisa se o serviço não escreve lá e cala-se se escreve, sem mudar o registo das séries'
+
   sobre_o_estado copiar
   copia=$pasta/$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
   depois

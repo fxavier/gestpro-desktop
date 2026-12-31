@@ -184,8 +184,11 @@ barreira() {
   if [ -n "$acima" ]; then echo "$acima"; elif ! como_conta test -x "$1"; then echo "$1"; fi
 }
 
+# A data do que o serviço escreve no destino. Vazia se não está lá ou não se vê.
+data_do_registo() { como_conta stat -c %Y -- "$1/registo-series.json" 2>/dev/null || true; }
+
 destino() {
-  local pasta ponto criada='' onde codigo=0
+  local pasta ponto criada='' onde codigo=0 antes depois
   pasta=$(realpath -m -- "$1")
   case $pasta in
     *[\"\\\$]* | *[[:cntrl:]]*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$» nem mudanças de linha. Nada foi alterado.' ;;
@@ -233,9 +236,16 @@ destino() {
   systemctl daemon-reload
   trap 'systemctl start --no-block $NOME' EXIT # mesmo que alguém interrompa isto
   systemctl stop $NOME
+  antes=$(data_do_registo "$pasta")
   bash "$SERVICO" arrancar || falhar 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.'
-  # A ferramenta corre fora das limitações do serviço: só o que ele próprio lá escreve prova que chega à pasta.
-  for _ in $(seq 20); do if [ -e "$pasta/registo-series.json" ]; then return; fi; sleep 1; done
+  # A ferramenta corre fora das limitações do serviço: só o que ele próprio lá escreve prova que chega à pasta. Numa pasta
+  # já usada o ficheiro está lá, e ao arrancar o serviço muda-lhe a data. Comparada com a de antes e não com o relógio, que
+  # num disco de rede é outro, e em FAT anda de 2 em 2 segundos: o servidor demora mais do que isso a arrancar.
+  for _ in $(seq 20); do
+    depois=$(data_do_registo "$pasta")
+    if [ -n "$depois" ] && [ "$depois" != "$antes" ]; then return; fi
+    sleep 1
+  done
   echo "AVISO: o serviço ainda não escreveu em «$pasta». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta." >&2
 }
 

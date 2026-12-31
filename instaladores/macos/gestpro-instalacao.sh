@@ -231,8 +231,11 @@ barreira() {
   if [ -n "$acima" ]; then echo "$acima"; elif ! como_conta test -x "$1"; then echo "$1"; fi
 }
 
+# A data do que o serviço escreve no destino. Vazia se não está lá ou não se vê.
+data_do_registo() { como_conta stat -f %m "$1/registo-series.json" 2>/dev/null || true; }
+
 destino() {
-  local pasta disco criada='' onde codigo=0
+  local pasta disco criada='' onde codigo=0 antes depois
   pasta=$(absoluto "$1")
   case $pasta in
     *[\"\\\$]* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «..» nem mudanças de linha. Nada foi alterado.' ;;
@@ -279,10 +282,17 @@ destino() {
   bash "$SERVICO" configurar "$CONFIG"
   trap voltar_a_arrancar EXIT # mesmo que alguém interrompa isto
   bash "$SERVICO" parar
+  antes=$(data_do_registo "$pasta")
   bash "$SERVICO" arrancar || falhar 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.'
   # O macOS decide o acesso a discos amovíveis pelo programa que começou tudo: o Terminal pode ter um que o serviço não tem.
-  # Só o que o serviço lá escreve prova que chega à pasta.
-  for _ in $(seq 20); do if como_conta test -e "$pasta/registo-series.json"; then return; fi; sleep 1; done
+  # Só o que o serviço lá escreve prova que chega à pasta. Numa pasta já usada o ficheiro está lá, e ao arrancar o serviço
+  # muda-lhe a data. Comparada com a de antes e não com o relógio, que num disco de rede é outro, e em FAT anda de 2 em 2
+  # segundos: o servidor demora mais do que isso a arrancar.
+  for _ in $(seq 20); do
+    depois=$(data_do_registo "$pasta")
+    if [ -n "$depois" ] && [ "$depois" != "$antes" ]; then return; fi
+    sleep 1
+  done
   echo "AVISO: o serviço ainda não escreveu em «${pasta}». Veja o estado das cópias na janela do GestPro. Se o destino lá aparecer com" >&2
   echo "erro, dê o acesso em Definições > Privacidade e segurança > Acesso total ao disco a «$PACOTE/java/bin/java» e repita, ou escolha outra pasta." >&2
 }

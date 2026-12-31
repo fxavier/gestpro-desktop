@@ -131,6 +131,18 @@ copias() {
   depois
   passo 'Destino numa pasta e numa pen, com espaços e acentos, e a pen sai e volta'
 
+  # Uma pasta já usada, onde a ferramenta escreve e o serviço só lê: o ficheiro que lá está não prova nada.
+  series=$(em sha256sum "$pen/registo-series.json")
+  sh_em "mkdir -p /etc/systemd/system/gestpro-servidor.service.d; printf '[Service]\nReadOnlyPaths=/mnt/pen\n' >/etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf"
+  termina_com 0 'o serviço ainda não escreveu' em $SCRIPT destino "$pen"
+  sh_em 'journalctl -u gestpro-servidor --no-pager | grep "não se copiou para o destino: DESTINO_INACESSIVEL" >/dev/null
+    rm /etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf'
+  termina_com 0 'As cópias de segurança vão para' em $SCRIPT destino "$pen"
+  if grep -q AVISO "$RUNNER_TEMP/dito-$versao.txt"; then cat "$RUNNER_TEMP/dito-$versao.txt" >&2; exit 1; fi
+  [ "$(em sha256sum "$pen/registo-series.json")" = "$series" ]
+  depois
+  passo 'Numa pasta já usada, avisa se o serviço não escreve lá e cala-se se escreve, sem mudar o registo das séries'
+
   sobre_o_estado copiar
   copia=$pen/$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
   depois

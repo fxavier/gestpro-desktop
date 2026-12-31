@@ -57,6 +57,7 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
         volatile long cabem = Long.MAX_VALUE;
         volatile Runnable aoAbrir = () -> {};
         volatile Runnable aoLer = () -> {};
+        volatile boolean soDeLeitura;
         /** O nome do ficheiro em que troca um octeto, sem dar erro. */
         volatile String estraga;
 
@@ -88,6 +89,12 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
                     write(new byte[] {(byte) octeto}, 0, 1);
                 }
             };
+        }
+
+        @Override
+        void renovarData(Path ficheiro) throws IOException {
+            if (soDeLeitura) throw new IOException("Read-only file system");
+            super.renovarData(ficheiro);
         }
 
         @Override

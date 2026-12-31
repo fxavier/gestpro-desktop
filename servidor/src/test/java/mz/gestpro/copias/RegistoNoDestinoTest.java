@@ -4,13 +4,20 @@ import static mz.gestpro.contratos.CodigoErro.SEM_PROVA;
 import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import tools.jackson.databind.json.JsonMapper;
 
 /** O Registo externo de séries também vai para o destino. Não prova, mas desmente (desenho, C.3; prova 3). */
@@ -55,6 +62,45 @@ class RegistoNoDestinoTest extends CenarioDeCopias {
         assertThat(ultimo()).isEqualTo(1);
         peca(Vigia.class).verificar();
         ate(() -> ultimo() == 3);
+    }
+
+    /** Quem instala só tem esta data para saber que o serviço, e não a ferramenta, escreve numa pasta já usada. */
+    @Test
+    void aoArrancarComODestinoIgualSoMudaADataDoRegisto() throws Exception {
+        emitir(1);
+        ate(() -> ultimo() == 1);
+        parar();
+        var conteudo = ler(noDestinoORegisto());
+        var antiga = FileTime.from(Instant.parse("2020-01-01T00:00:00Z"));
+        Files.setLastModifiedTime(noDestinoORegisto(), antiga);
+        arrancar();
+        ate(() -> !data().equals(antiga));
+        assertThat(ler(noDestinoORegisto())).isEqualTo(conteudo);
+    }
+
+    @Test
+    @ExtendWith(OutputCaptureExtension.class)
+    void seNaoConseguirMudarADataODestinoContaComoInacessivel(CapturedOutput registos) throws Exception {
+        emitir(1);
+        ate(() -> ultimo() == 1);
+        parar();
+        var antiga = FileTime.from(Instant.parse("2020-01-01T00:00:00Z"));
+        Files.setLastModifiedTime(noDestinoORegisto(), antiga);
+        pen.soDeLeitura = true;
+        arrancar();
+        ate(() -> registos.getAll().contains("não se copiou para o destino: DESTINO_INACESSIVEL"));
+        assertThat(data()).isEqualTo(antiga);
+        pen.soDeLeitura = false;
+        peca(CopiadorDoRegisto.class).acordar();
+        ate(() -> !data().equals(antiga));
+    }
+
+    private FileTime data() {
+        try {
+            return Files.getLastModifiedTime(noDestinoORegisto());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     /** Um disco pendurado: a escrita no destino não volta, e vende-se na mesma. */
