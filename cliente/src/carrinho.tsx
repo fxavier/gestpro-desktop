@@ -110,7 +110,7 @@ function useEstado() {
       recomecar();
       setVendida(venda);
       // Só aqui, quando a venda passa a confirmada: nunca ao montar um ecrã. A gaveta vai no talão.
-      if (pode('faturacao:ver')) void imprimirTalao(`/faturas/${venda.fatura}`, venda);
+      if (pode('faturacao:ver')) void imprimirTalao(`/faturas/${venda.fatura}`, venda, true);
       await consultas.invalidateQueries();
     } catch (falha) {
       if (!montado.current) return;

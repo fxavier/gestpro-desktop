@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { aviso, Campo, Erro, Escolha, Espera, Formulario, mudarEFocar, Titulo, useAccao } from './comum';
-import { Papel } from './Impressao';
+import { ContextoTaloes, Papel } from './Impressao';
 import type { EstadoImpressora, Impressora, ImpressoraNativa } from './ligacao/contrato';
 
 /** A impressora é deste computador: fala-se com a ligação nativa, não com o servidor. */
@@ -57,6 +57,10 @@ function Escolhida({ nativa, guardada }: { nativa: ImpressoraNativa; guardada: I
   const [feito, setFeito] = useState(false);
   const { aDecorrer, erro, executar } = useAccao();
   const rede = guardada?.ligacao.tipo === 'REDE' ? guardada.ligacao : undefined;
+  const taloes = useContext(ContextoTaloes);
+  useEffect(() => {
+    if (guardada) taloes.comImpressora();
+  }, [taloes, guardada]);
 
   const reler = () => consultas.invalidateQueries({ queryKey: ['impressora'] });
 

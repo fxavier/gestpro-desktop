@@ -77,7 +77,7 @@ export function Ligado({
   const terminarSessao = useCallback(
     (motivo: string | null) => {
       testemunho.current = undefined;
-      taloes.avisadoSemImpressora = false;
+      taloes.novaSessao();
       consultas.clear();
       setSessao(null);
       setRecado(motivo);

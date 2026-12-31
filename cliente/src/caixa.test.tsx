@@ -328,13 +328,20 @@ it('a gaveta que não abre não desfaz a sangria, e o aviso fica ao mudar de ecr
   expect(screen.getByRole('alert')).toHaveTextContent('A gaveta não abriu.');
 });
 
-it('num Posto sem impressora não há gaveta, e não se avisa em cada operação', async () => {
+it('num Posto sem impressora, a gaveta avisa uma vez por sessão', async () => {
   const simulador = servidor();
   simulador.falhaAoImprimir = 'SEM_IMPRESSORA';
   simulador.rotas['POST /caixa/sessoes/{id}/sangrias'] = () => resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
   const utilizador = await abrirSessao(simulador);
   await sangrar(utilizador);
-  expect(await screen.findByText('Sangria registada.')).toBeVisible();
+  const aviso = await screen.findByRole('alert');
+  expect(aviso).toHaveTextContent('A gaveta não abriu.');
+  // A operação seguinte não tira o aviso por fechar, nem o repete depois de fechado.
+  await sangrar(utilizador);
+  expect(screen.getByRole('alert')).toHaveTextContent('A gaveta não abriu.');
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar o aviso' }));
+  await sangrar(utilizador);
+  await screen.findByText('Sangria registada.');
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 

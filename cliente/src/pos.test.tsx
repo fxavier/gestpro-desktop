@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { Aplicacao } from './Aplicacao';
-import { MENSAGENS_ERRO, type Esquemas } from './servidor';
+import { MENSAGENS_ERRO, type Esquemas, MENSAGENS_LIGACAO } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes, JOSE, LICENCA_EM_LEITURA, IMPRESSORA } from './testes/dados';
 import { ADMIN, adiada, modulos, recusa, resposta, Simulador } from './testes/simulador';
@@ -1228,4 +1228,44 @@ it('escolher a impressora e voltar não continua a dizer que não há', async ()
   await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
   await screen.findByRole('button', { name: 'Imprimir talão' });
   expect(screen.queryByText(/não tem impressora/)).not.toBeInTheDocument();
+});
+
+it('escolhida a impressora, o aviso de que não há desaparece', async () => {
+  const simulador = lojaComImpressora();
+  simulador.impressora = null;
+  const utilizador = await vender(simulador);
+  await utilizador.click(await screen.findByRole('link', { name: 'Escolher a impressora' }));
+  await preencher(utilizador, { 'Endereço da impressora': '192.168.1.50' });
+  await utilizador.click(screen.getByRole('button', { name: 'Guardar a impressora' }));
+  await screen.findByText('Impressora guardada.');
+  expect(screen.queryByText(/não tem impressora/)).not.toBeInTheDocument();
+});
+
+it('quando não se sabe se o papel saiu, o aviso não afirma que não saiu', async () => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = 'ALGO_NOVO';
+  await vender(simulador);
+  const aviso = await screen.findByRole('alert');
+  expect(aviso).toHaveTextContent(
+    `O talão da venda ${VENDA.numero} pode não ter saído: veja o papel. A venda está feita: não a repita.`,
+  );
+  expect(aviso).not.toHaveTextContent('não saiu');
+});
+
+it.each([
+  ['fica no ecrã', false],
+  ['lê o artigo seguinte', true],
+])('uma reimpressão à mão que falha avisa uma só vez: quem %s', async (_, sai) => {
+  const simulador = lojaComImpressora();
+  const utilizador = await vender(simulador);
+  await screen.findByText('Talão impresso.');
+  let falhar: (erro: unknown) => void = () => {};
+  simulador.imprimir = () => new Promise((_, nao) => (falhar = nao));
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão outra vez' }));
+  await waitFor(() => expect(caminhos(simulador, '/impressoes')).toHaveLength(2));
+  if (sai) await lerOSeguinte();
+  await act(async () => falhar({ codigo: 'IMPRESSORA_INACESSIVEL' }));
+  const aviso = await screen.findByRole('alert');
+  expect(aviso).toHaveTextContent(sai ? naoSaiu : MENSAGENS_LIGACAO.IMPRESSORA_INACESSIVEL);
+  if (!sai) expect(aviso).not.toHaveTextContent(naoSaiu);
 });

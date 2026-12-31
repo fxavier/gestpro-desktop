@@ -799,10 +799,7 @@ it('um pedido que o servidor diz já registado não prende o id', async () => {
   expect(segundo?.id).not.toBe(primeiro?.id);
 });
 
-it.each([
-  ['Saiu, seguir', 'SEM_CONFIRMACAO', undefined],
-  ['Não saiu', 'FALHOU', 'O operador disse que não saiu.'],
-])('sem confirmação da impressora, «%s» é que diz o resultado', async (botao, resultado, motivo) => {
+it.each([['Saiu, seguir', 'SEM_CONFIRMACAO', undefined]])('sem confirmação da impressora, «%s» é que diz o resultado', async (botao, resultado, motivo) => {
   const simulador = comImpressora();
   simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
   const utilizador = await abrirDetalhe(simulador);
@@ -816,17 +813,23 @@ it.each([
   expect(resultados(simulador)).toEqual([doResultado(impressoes(simulador)[0]?.id, resultado, motivo)]);
 });
 
+const FILA = { ...IMPRESSORA, ligacao: { tipo: 'FILA' as const, nome: 'talões' } };
+const DA_FILA = 'O talão pode estar na fila e sair mais tarde.';
+const DA_REDE = 'O talão pode sair mais tarde, por exemplo quando se puser papel ou se fechar a tampa.';
+
 it.each([
-  ['Apaguei-o da fila', 'FALHOU', 'O operador apagou-o da fila.', 'Ficou registado que o talão não saiu.'],
-  ['Não tenho a certeza', 'SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».'],
-])('na fila do sistema, «Não saiu» pergunta se o trabalho foi apagado: «%s»', async (botao, resultado, motivo, fica) => {
+  [FILA, DA_FILA, 'Apaguei-o da fila', 'FALHOU', 'O operador apagou-o da fila.', 'Ficou registado que o talão não saiu.'],
+  [FILA, DA_FILA, 'Não tenho a certeza', 'SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».'],
+  [IMPRESSORA, DA_REDE, 'Não vai sair', 'FALHOU', 'O operador disse que não vai sair.', 'Ficou registado que o talão não saiu.'],
+  [IMPRESSORA, DA_REDE, 'Não tenho a certeza', 'SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».'],
+])('«Não saiu» pede a certeza antes de dar o talão por falhado (%#)', async (impressora, nome, botao, resultado, motivo, fica) => {
   const simulador = comImpressora();
-  simulador.impressora = { ...IMPRESSORA, ligacao: { tipo: 'FILA', nome: 'talões' } };
+  simulador.impressora = impressora;
   simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
   const utilizador = await abrirDetalhe(simulador);
   await utilizador.click(await talao());
   await utilizador.click(await screen.findByRole('button', { name: 'Não saiu' }));
-  const confirmacao = screen.getByRole('group', { name: 'O talão pode estar na fila e sair mais tarde.' });
+  const confirmacao = screen.getByRole('group', { name: nome });
   expect(within(confirmacao).getByRole('button', { name: 'Não tenho a certeza' })).toHaveFocus();
   expect(resultados(simulador)).toEqual([]);
   await utilizador.click(within(confirmacao).getByRole('button', { name: botao }));
@@ -854,9 +857,10 @@ it('se o resultado não se conseguir dizer, a pergunta fica e pode-se repetir', 
   const utilizador = await abrirDetalhe(simulador);
   await utilizador.click(await talao());
   await utilizador.click(await screen.findByRole('button', { name: 'Não saiu' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Não vai sair' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
   simulador.rotas['PUT /impressoes/{id}/resultado'] = () => resposta(204);
-  await utilizador.click(screen.getByRole('button', { name: 'Não saiu' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Não vai sair' }));
   expect(await talao()).toBeVisible();
   expect(resultados(simulador)).toHaveLength(2);
 });
