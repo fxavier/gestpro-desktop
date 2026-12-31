@@ -298,7 +298,7 @@ function MenuDeAreas() {
 
 function Inicio() {
   const { pode, porPin } = useSessao();
-  const { duvida } = useCodigo();
+  const { duvida, confirmar } = useCodigo();
   const consulta = !porPin && pode('core_tenancy:ver');
   const registo = useRegisto(consulta).data;
   const copias = useCopias({ activa: consulta }).data;
@@ -309,7 +309,10 @@ function Inicio() {
         <>
           <Erro erro={duvida} semFoco />
           <p>
-            <Link to="/copias/codigo">Gerar outro código</Link>
+            <Link to="/copias/codigo">Gerar outro código</Link>{' '}
+            <button type="button" onClick={confirmar}>
+              Já tenho guardado o código que está a valer
+            </button>
           </p>
         </>
       )}

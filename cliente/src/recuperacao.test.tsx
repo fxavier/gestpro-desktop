@@ -113,6 +113,11 @@ it.each([
 });
 
 const INTERROMPIDO = /fechou antes de se confirmar que o último Código/;
+async function semAviso(simulador: Simulador) {
+  await entrar(abrir(simulador));
+  await screen.findByRole('heading', { level: 1, name: 'Início' });
+  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+}
 const fecharNoX = cleanup; // nada avisa o programa: nem um clique no X nem uma falha de energia
 
 it.each([
@@ -127,17 +132,15 @@ it.each([
   fecharNoX();
   simulador.rotas['POST /recuperacao/codigo'] = () => resposta(201, { codigoRecuperacao: NOVO });
   utilizador = abrir(simulador);
-  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
   await entrar(utilizador);
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
   await utilizador.click(await screen.findByRole('link', { name: 'Gerar outro código' }));
   await screen.findByRole('button', { name: 'Gerar um código novo' });
   await trocar(utilizador);
   await screen.findByText(NOVO);
   await guardarNoPapel(utilizador);
   fecharNoX();
-  abrir(simulador);
-  await screen.findByRole('heading', { name: 'Entrar' });
-  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  await semAviso(simulador);
 });
 
 it('uma recusa certa não deixa a marca para a vez seguinte', async () => {
@@ -146,8 +149,83 @@ it('uma recusa certa não deixa a marca para a vez seguinte', async () => {
   await trocar(await abrirEcra(simulador));
   await screen.findByRole('alert');
   fecharNoX();
-  abrir(simulador);
-  await screen.findByRole('heading', { name: 'Entrar' });
+  await semAviso(simulador);
+});
+
+/** Como se o programa tivesse fechado com um código por guardar. */
+async function interromper(simulador: Simulador) {
+  await trocar(await abrirEcra(simulador));
+  await screen.findByText(NOVO);
+  fecharNoX();
+}
+
+it('uma recusa certa não apaga a dúvida que já havia', async () => {
+  const simulador = servidor();
+  await interromper(simulador);
+  simulador.rotas['POST /recuperacao/codigo'] = recusar('CREDENCIAIS_INVALIDAS', 401);
+  await trocar(await abrirEcra(simulador));
+  await waitFor(() => expect(screen.getByLabelText('A sua palavra-passe')).toBeInvalid());
+  fecharNoX();
+  await entrar(abrir(simulador));
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+});
+
+it('quem já o tem guardado di-lo, sem gerar outro', async () => {
+  const simulador = servidor();
+  await interromper(simulador);
+  const utilizador = abrir(simulador);
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('button', { name: 'Já tenho guardado o código que está a valer' }));
+  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  fecharNoX();
+  await semAviso(simulador);
+  expect(gerados(simulador)).toHaveLength(1);
+});
+
+it('noutro servidor não se avisa de nada, e ao voltar a este sim', async () => {
+  const simulador = servidor();
+  await interromper(simulador);
+  const este = simulador.ligacao;
+  simulador.ligacao = { endereco: 'https://outro:8443', impressaoDigital: 'b'.repeat(64) };
+  await semAviso(simulador);
+  fecharNoX();
+  simulador.ligacao = este;
+  await entrar(abrir(simulador));
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+});
+
+it('quem não gere o código não é avisado', async () => {
+  const simulador = servidor();
+  await interromper(simulador);
+  comSessao(simulador, comPermissoes(['core_tenancy:ver']));
+  await semAviso(simulador);
+});
+
+it('repor o acesso com o código também o deixa marcado até se guardar', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao'] = () => resposta(200, { codigoRecuperacao: NOVO });
+  async function repor() {
+    const utilizador = abrir(simulador);
+    await utilizador.click(await screen.findByRole('button', { name: 'Repor o acesso do administrador' }));
+    await preencher(utilizador, {
+      'Código de recuperação': ANTIGO,
+      'Nome de utilizador': 'ana',
+      'Nova palavra-passe': 'palavra-secreta-2',
+      'Repetir a palavra-passe': 'palavra-secreta-2',
+    });
+    await utilizador.click(screen.getByRole('button', { name: 'Repor o acesso' }));
+    await screen.findByText(NOVO);
+    return utilizador;
+  }
+  await repor();
+  fecharNoX();
+  await entrar(abrir(simulador));
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+  fecharNoX();
+  const utilizador = await repor();
+  await guardarNoPapel(utilizador);
+  await entrar(utilizador);
+  await screen.findByRole('heading', { level: 1, name: 'Início' });
   expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
 });
 
@@ -219,8 +297,9 @@ it('a dúvida sobre o código não se perde ao mudar de ecrã nem ao sair, e aca
   expect(await screen.findByText(DUVIDA)).toBeVisible();
   await sair(utilizador);
   await screen.findByRole('heading', { name: 'Entrar' });
-  expect(screen.getByText(DUVIDA)).toBeVisible();
+  expect(screen.queryByText(DUVIDA)).not.toBeInTheDocument(); // quem está à entrada pode não ser quem o resolve
   await entrar(utilizador);
+  expect(await screen.findByText(DUVIDA)).toBeVisible();
   simulador.rotas['POST /recuperacao/codigo'] = () => resposta(201, { codigoRecuperacao: NOVO });
   await utilizador.click(await screen.findByRole('link', { name: 'Gerar outro código' }));
   await screen.findByRole('button', { name: 'Gerar um código novo' });

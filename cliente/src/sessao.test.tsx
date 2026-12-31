@@ -235,9 +235,7 @@ describe('ecrã parado', () => {
   afterEach(() => void vi.useRealTimers());
 
   const passar = (horas: number) => act(() => vi.advanceTimersByTimeAsync(horas * 3_600_000));
-  // O estado das cópias é a excepção: relê-se de quarto em quarto de hora (copias.test.tsx).
-  const comSessaoNoServidor = (simulador: Simulador) =>
-    simulador.pedidos.filter((p) => p.testemunho && !['/saude', '/copias'].includes(p.caminho));
+  const comSessaoNoServidor = (simulador: Simulador) => simulador.pedidos.filter((p) => p.testemunho && p.caminho !== '/saude');
 
   it('passa a Tolerância e depois a Leitura sem pedir nada ao servidor', async () => {
     const simulador = instalacao();

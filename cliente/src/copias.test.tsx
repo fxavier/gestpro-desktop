@@ -1,4 +1,4 @@
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { ERROS_DE_COPIA } from './Copias';
 import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
@@ -228,17 +228,22 @@ it('o Início não avisa do que não é grave', async () => {
 
 const QUARTO_DE_HORA = 15 * 60_000;
 
-it('o Início parado acaba por saber que as cópias deixaram de correr bem', async () => {
+const mexer = () => act(async () => void fireEvent.pointerMove(window));
+
+it('o Início relê as cópias quando alguém volta a mexer, e sozinho não pede nada', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const simulador = servidor();
   await entrar(abrir(simulador));
   await screen.findByText('Escolha um módulo no menu.');
   passa(simulador, { atrasada: true });
-  await act(() => vi.advanceTimersByTimeAsync(QUARTO_DE_HORA));
+  const antes = simulador.pedidos.filter((p) => p.testemunho && p.caminho !== '/saude').length;
+  await act(() => vi.advanceTimersByTimeAsync(9 * 3_600_000)); // o servidor acaba a sessão às 8 horas sem uso
+  expect(simulador.pedidos.filter((p) => p.testemunho && p.caminho !== '/saude')).toHaveLength(antes);
+  await mexer();
   expect(await screen.findByText(AVISO_NO_INICIO)).toBeVisible();
 });
 
-it('o ecrã parado também, e sem perguntar mais do que de quarto em quarto de hora', async () => {
+it('o ecrã também, e sem perguntar mais do que de quarto em quarto de hora', async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   const simulador = servidor();
   await abrirEcra(simulador);
@@ -246,9 +251,12 @@ it('o ecrã parado também, e sem perguntar mais do que de quarto em quarto de h
   const antes = lidas();
   passa(simulador, { atrasada: true });
   await act(() => vi.advanceTimersByTimeAsync(QUARTO_DE_HORA - 60_000));
+  await mexer();
   expect(lidas()).toBe(antes);
   await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
-  expect(avisos()).toHaveTextContent(/não é das últimas 24 horas/);
+  await mexer();
+  await mexer();
+  await waitFor(() => expect(avisos()).toHaveTextContent(/não é das últimas 24 horas/));
   expect(lidas()).toBe(antes + 1);
 });
 

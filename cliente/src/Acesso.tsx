@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Campo, CamposDePalavraPasse, Erro, Formulario, mudarEFocar, palavraPasseRepetida, Titulo } from './comum';
 import { usePedir } from './contexto';
-import { CodigoNovo, useCodigo } from './Recuperacao';
+import { CodigoNovo } from './Recuperacao';
 import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 import type { operations } from './api/esquema';
 
@@ -23,7 +23,6 @@ const porEmparelhar = (falha: unknown) => falha instanceof Recusa && falha.codig
 /** Tudo o que se faz antes de haver sessão. */
 export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Props) {
   const pedir = usePedir();
-  const { duvida } = useCodigo();
   const [passo, setPasso] = useState<Passo | null>(null);
   const [erro, setErro] = useState<unknown>(null);
   // Mostrado uma só vez: vive apenas neste estado.
@@ -127,7 +126,6 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
         <>
           <Titulo key={passo}>Entrar</Titulo>
           {recado && <p role="status">{recado}</p>}
-          <Erro erro={duvida} semFoco />
           {operadores.length > 0 && (
             <>
               <PorPin operadores={operadores} entrou={entrou} porEmparelhar={() => setPasso('emparelhar')} />

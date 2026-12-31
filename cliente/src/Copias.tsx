@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { aviso, Dados, Erro, Espera, Titulo, useAccao } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { ficaEmDuvida } from './emissao';
@@ -11,19 +11,35 @@ type Estado = Esquemas['EstadoDasCopias'];
 type Tentativa = Esquemas['TentativaDeCopia'];
 
 const CADA_MS = 5_000;
-/** Um ecrã aberto o dia todo não pode ficar parado em «tudo bem». O servidor também só vê as cópias a este ritmo. */
+/**
+ * Um ecrã aberto o dia todo não pode ficar em «tudo bem». Relê-se quando alguém lá mexe, e nunca sozinho: cada pedido
+ * conta como uso, e uma sessão abandonada não acabava. O servidor também só vê as cópias a este ritmo.
+ */
 const PARADO_MS = 15 * 60_000;
 
 /** @param seguir a partir de quando se quer uma leitura nova; enquanto não chega, ou houver uma cópia em curso, repete-se */
 export function useCopias({ activa = true, seguir }: { activa?: boolean; seguir?: number } = {}) {
   const pedir = usePedir();
-  return useQuery({
+  const cache = useQueryClient();
+  const consulta = useQuery({
     queryKey: ['copias'],
     queryFn: () => pedir<Estado>('GET', '/copias'),
     enabled: activa,
     refetchInterval: ({ state }) =>
-      seguir !== undefined && (state.data?.emCurso || state.dataUpdatedAt < seguir) ? CADA_MS : PARADO_MS,
+      seguir !== undefined && (state.data?.emCurso || state.dataUpdatedAt < seguir) ? CADA_MS : false,
   });
+  const { refetch } = consulta;
+  useEffect(() => {
+    if (!activa) return;
+    const mexeu = () => {
+      const lida = cache.getQueryState(['copias']);
+      if (lida && Date.now() - Math.max(lida.dataUpdatedAt, lida.errorUpdatedAt) >= PARADO_MS) void refetch({ cancelRefetch: false });
+    };
+    const usos = ['keydown', 'pointerdown', 'pointermove'];
+    usos.forEach((uso) => window.addEventListener(uso, mexeu, true));
+    return () => usos.forEach((uso) => window.removeEventListener(uso, mexeu, true));
+  }, [activa, cache, refetch]);
+  return consulta;
 }
 
 /** O que fazer em cada falha. */

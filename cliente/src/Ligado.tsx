@@ -181,7 +181,7 @@ export function Ligado({
     },
     [enviar, terminarSessao],
   );
-  const porGuardar = useCodigoPorGuardar();
+  const porGuardar = useCodigoPorGuardar(servidor.impressaoDigital);
   const { preso, avisarDaSaida } = porGuardar;
   const contextoSessao = useMemo(
     () => sessao && { utilizador: sessao.utilizador, porPin: sessao.porPin, sair: () => (preso ? avisarDaSaida() : sair(null)) },

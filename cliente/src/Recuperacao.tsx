@@ -20,33 +20,37 @@ function useAvisoAoFechar(activo: boolean) {
 }
 
 /** Só diz que há um código por confirmar, nunca qual: fica em disco porque nada trava o X da janela nem uma falha de energia. */
-const MARCA = 'codigo-por-guardar';
+const MARCA = 'codigo-por-guardar:';
 const INTERROMPIDO =
   'O programa fechou antes de se confirmar que o último Código de recuperação ficou guardado. Gere outro. Não deite fora os que tiver escritos: abrem as cópias já feitas.';
 
 /**
  * O código que se está a gerar ou que ainda ninguém guardou. Vive fora da sessão, e só em memória: o servidor já o mudou,
  * e uma sessão que acabe entretanto levava o único sítio onde ele se vê.
+ *
+ * @param servidor a impressão digital: a marca é de uma Instalação, e noutra mandava anular um código bom
  */
-export function useCodigoPorGuardar() {
+export function useCodigoPorGuardar(servidor: string) {
+  const marca = MARCA + servidor;
   const [codigo, setCodigo] = useState<string>();
   const [aGerar, setAGerar] = useState(false);
   const [quisSair, setQuisSair] = useState(false);
-  /** Um pedido que não se sabe se mudou o código. Só outro código a resolve. */
-  const [duvida, setDuvida] = useState<unknown>(() => localStorage.getItem(MARCA) && aviso(INTERROMPIDO));
+  /** Um código que pode ter mudado sem ninguém o ver. Acaba com outro, ou com quem diga que o tem guardado. */
+  const [duvida, setDuvida] = useState<unknown>(() => localStorage.getItem(marca) && aviso(INTERROMPIDO));
   const avisarDaSaida = useCallback(() => setQuisSair(true), []);
+  const marcar = useCallback(() => localStorage.setItem(marca, 'sim'), [marca]);
   useAvisoAoFechar(aGerar);
 
   async function gerar(pedido: () => Promise<Codigo>) {
     setQuisSair(false);
     setAGerar(true);
-    localStorage.setItem(MARCA, 'sim');
+    marcar();
     try {
       setCodigo((await pedido()).codigoRecuperacao);
       setDuvida(null);
     } catch (falha) {
       if (!ficaEmDuvida(falha, false)) {
-        if (!duvida) localStorage.removeItem(MARCA);
+        if (!duvida) localStorage.removeItem(marca);
         throw explicar(falha);
       }
       setDuvida(
@@ -67,6 +71,12 @@ export function useCodigoPorGuardar() {
     duvida,
     gerar,
     avisarDaSaida,
+    marcar,
+    /** Quem vê o código, ou já o tinha, diz que está guardado. */
+    confirmar: () => {
+      localStorage.removeItem(marca);
+      setDuvida(null);
+    },
     guardado: () => setCodigo(undefined),
   };
 }
@@ -96,7 +106,8 @@ export function CodigoSemSessao({ recado }: { recado: string | null }) {
 export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: () => void }) {
   const [guardado, setGuardado] = useState(false);
   useAvisoAoFechar(true);
-  useEffect(() => localStorage.setItem(MARCA, 'sim'), []);
+  const { marcar, confirmar } = useCodigo();
+  useEffect(marcar, [marcar]);
   return (
     <>
       <Titulo>Guarde o Código de recuperação</Titulo>
@@ -114,7 +125,7 @@ export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: (
         type="button"
         disabled={!guardado}
         onClick={() => {
-          localStorage.removeItem(MARCA);
+          confirmar();
           continuar();
         }}
       >
