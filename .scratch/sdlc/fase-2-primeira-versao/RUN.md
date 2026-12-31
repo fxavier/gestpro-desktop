@@ -105,3 +105,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - POS: prova ponta a ponta verde nos 20 passos, com venda e anulação no servidor verdadeiro. Integração com o registo de séries junta ao ramo; suite a correr.
 - D8, interface 2: revisão CHANGES NEEDED (949cb30). Anular e devolver sem valores falhava contra o servidor; uma leitura partida podia concluir uma venda; faltava a contagem cega (Q-6). Em correcção.
 - D3 (cópias e restauro, servidor): `fase-2/copias`, em curso desde 3a122bf, com autorização para a V18. Scripts dos instaladores e período provisório (D7) ficam para depois.
+- POS: fechado, PR #42 (merge b01ef9b). Suite com a integração e o registo de séries: 800/0/1. CI: execução 52888308594 (as anteriores, substituídas, foram canceladas e não contam).
+- D8, interface 2: correcções em 786e2e0, 378 testes, 10 mutações mortas. A juntar o POS e a prová-lo contra o servidor verdadeiro.
+- D4 (talões e «2.ª via») pode arrancar.
