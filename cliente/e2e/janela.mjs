@@ -159,17 +159,7 @@ const elemento = (xpath) =>
       if (await janela('GET', `/element/${id}/displayed`)) return id;
     }
   });
-/** Se o ecrã mudou de altura entre encontrar e clicar, o driver diz que não clicou: procura-se outra vez. Outro erro é falha. */
-async function clicar(xpath) {
-  for (let i = 0; ; i++) {
-    try {
-      return await janela('POST', `/element/${await elemento(xpath)}/click`, {});
-    } catch (erro) {
-      if (i === 5 || !erro.message.includes('/click: element not interactable')) throw erro;
-      await esperar(150);
-    }
-  }
-}
+const clicar = async (xpath) => janela('POST', `/element/${await elemento(xpath)}/click`, {});
 const botao = (nome) => clicar(`//button[normalize-space()="${nome}" and not(@disabled)]`);
 const ligacao = (nome) => clicar(`//nav//a[normalize-space()="${nome}"]`);
 
