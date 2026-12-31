@@ -371,3 +371,13 @@ it('sem impressora, o resumo diz o que fazer', async () => {
   await utilizador.click(screen.getByRole('button', { name: 'Imprimir o resumo' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Escolha-a no ecrã «Impressora».');
 });
+
+it('o aviso da gaveta fica no cabeçalho, fora do conteúdo', async () => {
+  const simulador = servidor();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  simulador.rotas['POST /caixa/sessoes/{id}/sangrias'] = () => resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
+  const utilizador = await abrirSessao(simulador);
+  await sangrar(utilizador);
+  const aviso = await screen.findByRole('alert');
+  expect(screen.getByRole('banner')).toContainElement(aviso);
+});

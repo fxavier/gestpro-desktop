@@ -1269,3 +1269,57 @@ it.each([
   expect(aviso).toHaveTextContent(sai ? naoSaiu : MENSAGENS_LIGACAO.IMPRESSORA_INACESSIVEL);
   if (!sai) expect(aviso).not.toHaveTextContent(naoSaiu);
 });
+
+/** O jsdom não mede posições: o que não pode descer vem antes no documento. */
+const antes = (primeiro: Element, segundo: Element) =>
+  expect(primeiro.compareDocumentPosition(segundo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+it('«Nova venda» vem antes do estado do talão', async () => {
+  const simulador = lojaComImpressora();
+  await vender(simulador);
+  const estado = await screen.findByText('Talão impresso.');
+  antes(screen.getByRole('button', { name: 'Nova venda' }), estado);
+  antes(screen.getByRole('button', { name: 'Imprimir talão outra vez' }), estado);
+});
+
+it('«Concluir a venda» está numa barra fixa, no fim do ecrã', async () => {
+  await abrirPos(loja());
+  const concluir = screen.getByRole('button', { name: 'Concluir a venda (F9)' });
+  expect(concluir.closest('.barra-fixa')).not.toBeNull();
+  const fechar = screen.getByRole('button', { name: 'Fechar a sessão POS' });
+  expect(fechar.closest('.barra-fixa')).not.toBeNull();
+  antes(concluir, fechar);
+});
+
+it('na venda consultada, anular e devolver vêm antes do talão, das linhas e do aviso', async () => {
+  const simulador = lojaComImpressora([...TUDO, 'faturacao:ver']);
+  simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_EM_LEITURA);
+  await abrirVenda(simulador);
+  const anular = screen.getByRole('button', { name: 'Anular a venda' });
+  antes(anular, screen.getByRole('button', { name: 'Imprimir talão' }));
+  antes(anular, screen.getByRole('table', { name: 'Linhas' }));
+  antes(screen.getByRole('button', { name: 'Devolver artigos' }), await screen.findByText(MENSAGENS_ERRO.INSTALACAO_EM_LEITURA, { selector: 'p' }));
+});
+
+it('os avisos que chegam depois ficam no cabeçalho, fora do conteúdo', async () => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  await vender(simulador);
+  const aviso = await screen.findByRole('alert');
+  expect(screen.getByRole('banner')).toContainElement(aviso);
+  expect(screen.getByRole('banner')).toContainElement(screen.getByRole('region', { name: 'Avisos' }));
+});
+
+// O jsdom não tem `scrollIntoView`; o Chrome recente devolve uma promessa, que um efeito não pode devolver.
+it('a venda concluída sobe ao aparecer, e «Nova venda» não rebenta com o que o ecrã devolve', async () => {
+  const subir = vi.fn(() => Promise.resolve());
+  Element.prototype.scrollIntoView = subir;
+  try {
+    const utilizador = await vender(lojaComImpressora());
+    expect(subir).toHaveBeenCalledWith({ block: 'start' });
+    await utilizador.click(screen.getByRole('button', { name: 'Nova venda' }));
+    expect(await screen.findByLabelText('Código ou nome do produto (F2)')).toBeVisible();
+  } finally {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  }
+});

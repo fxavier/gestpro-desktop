@@ -244,11 +244,6 @@ export function Formulario(props: {
     <form noValidate onSubmit={submeter}>
       <Erro erro={erro} />
       <ContextoCampos value={camposDe(erro)}>{props.children}</ContextoCampos>
-      {props.indisponivel && (
-        <p id={razao} className="aviso">
-          {props.indisponivel}
-        </p>
-      )}
       <button
         type="submit"
         disabled={aDecorrer || !!props.indisponivel}
@@ -256,6 +251,11 @@ export function Formulario(props: {
       >
         {props.botao}
       </button>
+      {props.indisponivel && (
+        <p id={razao} className="aviso">
+          {props.indisponivel}
+        </p>
+      )}
       {props.desistir && (
         <div className="accoes">
           <button type="button" className="secundario" disabled={aDecorrer} onClick={props.desistir.aoDesistir}>

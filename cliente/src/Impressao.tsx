@@ -176,10 +176,13 @@ export function useImprimirTalao() {
   return { imprimir, responder };
 }
 
-const focar = (elemento: HTMLElement | null) => elemento?.focus();
+const focar = (elemento: HTMLElement | null) => elemento?.focus({ preventScroll: true });
+/** O botão de um aviso desaparece com ele: o foco fica no conteúdo. */
+const focarConteudo = () => document.querySelector('main')?.focus();
 /** A pergunta chega quando a impressora acaba: não se tira o foco a quem já está a escrever. */
 const focarSemInterromper = (elemento: HTMLElement | null) => {
-  if (!document.activeElement?.matches('input, textarea, select')) elemento?.focus();
+  // Sem deslocar o ecrã: levava os botões debaixo do cursor.
+  if (!document.activeElement?.matches('input, textarea, select')) elemento?.focus({ preventScroll: true });
 };
 
 /** O talão de uma factura ou de uma nota. Sem o resultado dito, o servidor conta-o como impresso. */
@@ -233,61 +236,9 @@ export function Talao({
   }
 
   return (
+    // De altura fixa: o que aqui aparece não empurra o que está por baixo.
     <div className="talao">
-      <Erro erro={falha} />
-      {semImpressora && (
-        <p role="alert" className="aviso urgente">
-          Este Posto não tem impressora de talões. {garantia} <Link to="/impressora">Escolher a impressora</Link>
-          {comPdf && !porPin && '. Entretanto há o PDF (A4).'}
-        </p>
-      )}
-      {ocupado && !porDizer && <p role="status">A imprimir o talão…</p>}
-      {feito && <p role="status">{feito}</p>}
-      {porDizer && naoSaiu === porDizer ? (
-        <div key="fila" role="group" aria-labelledby={pergunta} className="aviso">
-          <p id={pergunta}>
-            {naFila
-              ? 'O talão pode estar na fila e sair mais tarde.'
-              : 'O talão pode sair mais tarde, por exemplo quando se puser papel ou se fechar a tampa.'}
-          </p>
-          <p>
-            {naFila
-              ? 'Veja a fila de impressão deste computador e apague o talão antes de imprimir outro.'
-              : 'Só diga que não vai sair se tiver a certeza.'}
-          </p>
-          <div className="accoes">
-            <button
-              type="button"
-              className="secundario"
-              onClick={() =>
-                void dizerE('FALHOU', naFila ? 'O operador apagou-o da fila.' : 'O operador disse que não vai sair.')
-              }
-            >
-              {naFila ? 'Apaguei-o da fila' : 'Não vai sair'}
-            </button>
-            <button
-              ref={focar}
-              type="button"
-              onClick={() => void dizerE('SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».')}
-            >
-              Não tenho a certeza
-            </button>
-          </div>
-        </div>
-      ) : porDizer ? (
-        <div key="saiu" ref={focarSemInterromper} role="group" aria-labelledby={pergunta} tabIndex={-1} className="aviso">
-          <p id={pergunta}>O talão saiu?</p>
-          <p role="status">A impressora não confirma: veja o papel.</p>
-          <div className="accoes">
-            <button type="button" onClick={() => void dizerE('SEM_CONFIRMACAO')}>
-              Saiu, seguir
-            </button>
-            <button type="button" className="secundario" onClick={() => setNaoSaiu(porDizer)}>
-              Não saiu
-            </button>
-          </div>
-        </div>
-      ) : (
+      {!porDizer && (
         // Sem `disabled`, que tirava o foco.
         <button
           ref={botao}
@@ -299,6 +250,62 @@ export function Talao({
           {jaSaiu ? `${rotulo} outra vez` : rotulo}
         </button>
       )}
+      <div>
+        <Erro erro={falha} />
+        {semImpressora && (
+          <p role="alert" className="aviso urgente">
+            Este Posto não tem impressora de talões. {garantia} <Link to="/impressora">Escolher a impressora</Link>
+            {comPdf && !porPin && '. Entretanto há o PDF (A4).'}
+          </p>
+        )}
+        {ocupado && !porDizer && <p role="status">A imprimir o talão…</p>}
+        {feito && <p role="status">{feito}</p>}
+        {porDizer && naoSaiu === porDizer ? (
+          <div key="fila" role="group" aria-labelledby={pergunta} className="aviso">
+            <p id={pergunta}>
+              {naFila
+                ? 'O talão pode estar na fila e sair mais tarde.'
+                : 'O talão pode sair mais tarde, por exemplo quando se puser papel ou se fechar a tampa.'}
+            </p>
+            <p>
+              {naFila
+                ? 'Veja a fila de impressão deste computador e apague o talão antes de imprimir outro.'
+                : 'Só diga que não vai sair se tiver a certeza.'}
+            </p>
+            <div className="accoes">
+              <button
+                type="button"
+                className="secundario"
+                onClick={() =>
+                  void dizerE('FALHOU', naFila ? 'O operador apagou-o da fila.' : 'O operador disse que não vai sair.')
+                }
+              >
+                {naFila ? 'Apaguei-o da fila' : 'Não vai sair'}
+              </button>
+              <button
+                ref={focar}
+                type="button"
+                onClick={() => void dizerE('SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».')}
+              >
+                Não tenho a certeza
+              </button>
+            </div>
+          </div>
+        ) : porDizer ? (
+          <div key="saiu" ref={focarSemInterromper} role="group" aria-labelledby={pergunta} tabIndex={-1} className="aviso">
+            <p id={pergunta}>O talão saiu?</p>
+            <p role="status">A impressora não confirma: veja o papel.</p>
+            <div className="accoes">
+              <button type="button" onClick={() => void dizerE('SEM_CONFIRMACAO')}>
+                Saiu, seguir
+              </button>
+              <button type="button" className="secundario" onClick={() => setNaoSaiu(porDizer)}>
+                Não saiu
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -327,9 +334,8 @@ export function AvisosDeTalao() {
       <button
         type="button"
         className="secundario"
-        onClick={(evento) => {
-          // O botão desaparece: o foco fica no conteúdo.
-          evento.currentTarget.closest('main')?.focus();
+        onClick={() => {
+          focarConteudo();
           taloes.calar(caminho);
         }}
       >
@@ -401,9 +407,9 @@ export function BotaoPdf({ caminho }: { caminho: string }) {
 export const ContextoImpulsos = createContext(new Set<string>());
 
 type AbrirGaveta = (conteudo: string | undefined, pedido: string) => void;
-const ContextoGaveta = createContext<AbrirGaveta | null>(null);
+const ContextoGaveta = createContext<{ abrir: AbrirGaveta; falha: unknown; fechar: () => void } | null>(null);
 
-/** A falha da gaveta vê-se por cima dos ecrãs: o formulário que mexeu no dinheiro já pode ter fechado. */
+/** A falha da gaveta guarda-se fora dos ecrãs: o formulário que mexeu no dinheiro já pode ter fechado. */
 export function ProvedorDaGaveta({ children }: { children: ReactNode }) {
   const nativa = useImpressoraNativa();
   const enviados = useContext(ContextoImpulsos);
@@ -428,24 +434,37 @@ export function ProvedorDaGaveta({ children }: { children: ReactNode }) {
       setFalha(erro);
     });
   };
+  const visivel = !semImpressora(falha) || semImpressoraDita ? falha : null;
+  return <ContextoGaveta value={{ abrir, falha: visivel, fechar: () => setFalha(null) }}>{children}</ContextoGaveta>;
+}
+
+function useContextoDaGaveta() {
+  const gaveta = useContext(ContextoGaveta);
+  if (!gaveta) throw new Error('Falta o ProvedorDaGaveta');
+  return gaveta;
+}
+
+export function AvisoDaGaveta() {
+  const { falha, fechar } = useContextoDaGaveta();
+  if (falha === null) return null;
   return (
-    <ContextoGaveta value={abrir}>
-      {falha !== null && (!semImpressora(falha) || semImpressoraDita) && (
-        <p role="alert" className="aviso urgente">
-          A gaveta não abriu. {mensagemDe(falha)} A operação ficou registada: não a repita.{' '}
-          <button type="button" className="secundario" onClick={() => setFalha(null)}>
-            Fechar o aviso
-          </button>
-        </p>
-      )}
-      {children}
-    </ContextoGaveta>
+    <p role="alert" className="aviso urgente">
+      A gaveta não abriu. {mensagemDe(falha)} A operação ficou registada: não a repita.{' '}
+      <button
+        type="button"
+        className="secundario"
+        onClick={() => {
+          focarConteudo();
+          fechar();
+        }}
+      >
+        Fechar o aviso
+      </button>
+    </p>
   );
 }
 
 /** Envia à impressora o impulso que veio na resposta, uma vez por pedido. */
 export function useGaveta() {
-  const abrir = useContext(ContextoGaveta);
-  if (!abrir) throw new Error('Falta o ProvedorDaGaveta');
-  return abrir;
+  return useContextoDaGaveta().abrir;
 }
