@@ -1,0 +1,144 @@
+import { useQuery } from '@tanstack/react-query';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { Erro, Escolha, Espera } from './comum';
+import { usePedir, useSessao } from './contexto';
+import type { Pedido } from './ligacao/contrato';
+import { Recusa, type Esquemas } from './servidor';
+
+export type Credencial = NonNullable<Pedido['aprovacao']>;
+
+/** Recusas que se resolvem sem sair do diálogo. */
+const TENTAR_DE_NOVO = ['PIN_ERRADO', 'PIN_BLOQUEADO', 'APROVACAO_NECESSARIA'];
+
+interface Pendente {
+  fazer: (credencial?: Credencial) => Promise<unknown>;
+  feito: (resultado: unknown) => void;
+  falhou: (erro: unknown) => void;
+  recusa: Recusa;
+}
+
+/**
+ * A aprovação do supervisor, para qualquer operação aprovável: `aprovar` faz o pedido e, se o servidor responder
+ * APROVACAO_NECESSARIA, mostra o `dialogo` e repete-o com quem aprova e o seu PIN.
+ */
+export function useAprovacao() {
+  const [pendente, setPendente] = useState<Pendente>();
+
+  async function aprovar<T>(fazer: (credencial?: Credencial) => Promise<T>): Promise<T> {
+    try {
+      return await fazer();
+    } catch (erro) {
+      if (!(erro instanceof Recusa && erro.codigo === 'APROVACAO_NECESSARIA')) throw erro;
+      return new Promise<T>((feito, falhou) =>
+        setPendente({ fazer, feito: feito as (r: unknown) => void, falhou, recusa: erro }),
+      );
+    }
+  }
+
+  return {
+    aprovar,
+    aPedir: !!pendente,
+    dialogo: pendente && <Supervisor pendente={pendente} fechar={() => setPendente(undefined)} />,
+  };
+}
+
+function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => void }) {
+  const pedir = usePedir();
+  const { utilizador } = useSessao();
+  const titulo = useId();
+  const { data, error, refetch } = useQuery({
+    queryKey: ['operadores'],
+    queryFn: () => pedir<Esquemas['Operadores']>('GET', '/sessao/operadores'),
+  });
+  const supervisores = data?.itens.filter((o) => o.id !== utilizador.id);
+  const [erro, setErro] = useState<unknown>(null);
+  const [aAprovar, setAAprovar] = useState(false);
+  const aCaminho = useRef(false);
+  const pin = useRef<HTMLInputElement>(null);
+  const caixa = useRef<HTMLDivElement>(null);
+
+  // Fechar o ecrã sem nada a caminho é desistir. A caminho, é a resposta que decide: o pedido pode ficar feito.
+  useEffect(() => () => void (!aCaminho.current && pendente.falhou(pendente.recusa)), [pendente]);
+  const temLista = !!supervisores;
+  useEffect(() => (temLista ? pin.current?.focus() : caixa.current?.focus()), [temLista]);
+
+  const desistir = () => {
+    if (aCaminho.current) return;
+    pendente.falhou(pendente.recusa);
+    fechar();
+  };
+
+  async function submeter(evento: FormEvent<HTMLFormElement>) {
+    evento.preventDefault();
+    if (aCaminho.current || !pin.current) return;
+    const supervisor = String(new FormData(evento.currentTarget).get('supervisor') ?? '');
+    const credencial = { utilizador: supervisor, pin: pin.current.value };
+    // O PIN não fica no ecrã nem em estado nenhum.
+    pin.current.value = '';
+    aCaminho.current = true;
+    setAAprovar(true);
+    setErro(null);
+    try {
+      pendente.feito(await pendente.fazer(credencial));
+      fechar();
+    } catch (falha) {
+      if (falha instanceof Recusa && falha.codigo && TENTAR_DE_NOVO.includes(falha.codigo)) {
+        setErro(falha);
+        pin.current?.focus();
+      } else {
+        pendente.falhou(falha);
+        fechar();
+      }
+    } finally {
+      aCaminho.current = false;
+      setAAprovar(false);
+    }
+  }
+
+  return (
+    <div
+      ref={caixa}
+      role="dialog"
+      aria-labelledby={titulo}
+      tabIndex={-1}
+      className="aviso"
+      onKeyDown={(e) => e.key === 'Escape' && desistir()}
+    >
+      <h2 id={titulo}>Aprovação do supervisor</h2>
+      <p>Falta-lhe permissão para isto. Um supervisor escolhe o seu nome e escreve o seu PIN.</p>
+      <Erro erro={erro} />
+      {!supervisores ? (
+        <Espera erro={error} repetir={refetch} />
+      ) : supervisores.length === 0 ? (
+        <p>Ninguém pode aprovar neste Posto. Um supervisor define primeiro o seu PIN, em «O meu PIN».</p>
+      ) : null}
+      <form noValidate onSubmit={(e) => void submeter(e)}>
+        {!!supervisores?.length && (
+          <>
+            <Escolha rotulo="Supervisor" name="supervisor">
+              {supervisores.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nome}
+                </option>
+              ))}
+            </Escolha>
+            <div className="campo">
+              <label htmlFor={`${titulo}-pin`}>PIN do supervisor</label>
+              <input ref={pin} id={`${titulo}-pin`} type="password" inputMode="numeric" maxLength={6} autoComplete="off" />
+            </div>
+          </>
+        )}
+        <div className="accoes">
+          {!!supervisores?.length && (
+            <button type="submit" disabled={aAprovar}>
+              Aprovar
+            </button>
+          )}
+          <button type="button" className="secundario" disabled={aAprovar} onClick={desistir}>
+            Cancelar
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

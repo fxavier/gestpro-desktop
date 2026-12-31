@@ -33,6 +33,7 @@ import { Modulos } from './Modulos';
 import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
 import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
+import { MeuPin } from './Pin';
 import { Postos } from './Postos';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
@@ -53,7 +54,7 @@ export function Area() {
   });
   const [router] = useState(criarRouter);
   return (
-    <ContextoSessao value={{ utilizador, sair: inicial.sair }}>
+    <ContextoSessao value={{ ...inicial, utilizador }}>
       <ProvedorDeEmissao>
         <RouterProvider router={router} />
       </ProvedorDeEmissao>
@@ -78,6 +79,7 @@ function criarRouter() {
       rota('/caixa/$id', SessaoDeCaixa),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
+      rota('/pin', MeuPin),
       rota('/empresa', Empresa),
       rota('/clientes', Clientes),
       rota('/produtos', Produtos),
@@ -106,7 +108,7 @@ function criarRouter() {
 }
 
 function Moldura() {
-  const { utilizador, sair, pode } = useSessao();
+  const { utilizador, sair, pode, porPin } = useSessao();
   const consultas = useQueryClient();
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   // Cada mudança de ecrã relê o estado: é calculado pelo servidor no momento.
@@ -118,39 +120,46 @@ function Moldura() {
         <strong>GestPro</strong>
         <span className="quem">{utilizador.nome}</span>
         <button type="button" className="secundario" onClick={sair}>
-          Sair
+          {porPin ? 'Trocar de operador' : 'Sair'}
         </button>
       </header>
       <div className="lateral">
-        <MenuDeModulos />
+        {!porPin && <MenuDeModulos />}
         <MenuDeAreas />
         <nav aria-label="Administração">
           <ul>
             <li>
               <Link to="/">Início</Link>
             </li>
-            <li>
-              <Link to="/modulos">Lista de módulos</Link>
-            </li>
-            <li>
-              <Link to="/licenca">Licença</Link>
-            </li>
-            <li>
-              <Link to="/taxas">Taxas</Link>
-            </li>
-            {pode('core_tenancy:ver') && (
-              <li>
-                <Link to="/postos">Postos</Link>
-              </li>
+            {!porPin && (
+              <>
+                <li>
+                  <Link to="/modulos">Lista de módulos</Link>
+                </li>
+                <li>
+                  <Link to="/licenca">Licença</Link>
+                </li>
+                <li>
+                  <Link to="/taxas">Taxas</Link>
+                </li>
+                {pode('core_tenancy:ver') && (
+                  <li>
+                    <Link to="/postos">Postos</Link>
+                  </li>
+                )}
+                {pode('admin:ver_utilizadores') && (
+                  <li>
+                    <Link to="/utilizadores">Utilizadores</Link>
+                  </li>
+                )}
+                <li>
+                  <Link to="/conta">A minha palavra-passe</Link>
+                </li>
+                <li>
+                  <Link to="/pin">O meu PIN</Link>
+                </li>
+              </>
             )}
-            {pode('admin:ver_utilizadores') && (
-              <li>
-                <Link to="/utilizadores">Utilizadores</Link>
-              </li>
-            )}
-            <li>
-              <Link to="/conta">A minha palavra-passe</Link>
-            </li>
           </ul>
         </nav>
       </div>
@@ -186,8 +195,11 @@ function MenuDeModulos() {
 }
 
 /** As áreas de trabalho: com a permissão e, nas de um módulo vendido, com o módulo utilizável. */
+/** O que uma sessão por PIN vê. */
+const DO_POS = ['/caixa'];
+
 function MenuDeAreas() {
-  const { pode } = useSessao();
+  const { pode, porPin } = useSessao();
   const modulos = useModulos().data;
   const usavel = (codigo: Esquemas['CodigoModulo']) => {
     const estado = modulos?.find((m) => m.codigo === codigo)?.estado;
@@ -221,7 +233,7 @@ function MenuDeAreas() {
         ['clientes:criar', 'fornecedores:criar', 'produtos:criar'].some(pode) || (inventario && comStock('inventario:movimentar')),
     },
     { para: '/auditoria', nome: 'Auditoria', visivel: pode('admin:ver_auditoria') },
-  ].filter((area) => area.visivel);
+  ].filter((area) => area.visivel && (!porPin || DO_POS.includes(area.para)));
   if (!areas.length) return null;
   return (
     <nav aria-label="Áreas">

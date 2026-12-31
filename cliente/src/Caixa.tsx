@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { useAprovacao } from './Aprovacao';
 import { aviso, BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
 import { useIndisponivel, useModulos, useOferece, useTerminais } from './consultas';
 import { usePedir, useSessao } from './contexto';
@@ -337,6 +338,8 @@ function Terminar({
   const consultas = useQueryClient();
   const { erro, executar, aDecorrer } = useAccao();
   const fecho = tipo === 'fecho';
+  // O caixa de outra pessoa pede a aprovação de um supervisor.
+  const { aprovar, aPedir, dialogo } = useAprovacao();
 
   return (
     <>
@@ -345,7 +348,7 @@ function Terminar({
         <Formulario
           botao={fecho ? 'Confirmar o fecho' : 'Confirmar o cancelamento'}
           desistir={{ botao: 'Voltar', aoDesistir: desistir }}
-          indisponivel={aDecorrer ? 'A terminar…' : undefined}
+          indisponivel={aDecorrer ? (aPedir ? 'Falta a aprovação do supervisor.' : 'A terminar…') : undefined}
           enviar={async (dados) => {
             const observacoes = fecho ? dados('observacoes').trim() : '';
             const corpo = fecho
@@ -353,7 +356,7 @@ function Terminar({
               : { motivo: dados('motivo').trim() };
             await executar(async () => {
               try {
-                await pedir('POST', `/caixa/sessoes/${sessao.id}/${tipo}`, corpo);
+                await aprovar((credencial) => pedir('POST', `/caixa/sessoes/${sessao.id}/${tipo}`, corpo, credencial));
               } finally {
                 // Mesmo na falha: o caixa pode ter ficado terminado.
                 await consultas.invalidateQueries();
@@ -372,6 +375,7 @@ function Terminar({
           )}
         </Formulario>
       )}
+      {dialogo}
     </>
   );
 }

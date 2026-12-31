@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Campo, CamposDePalavraPasse, Erro, Formulario, palavraPasseRepetida, Titulo } from './comum';
+import { Campo, CamposDePalavraPasse, Erro, Formulario, mudarEFocar, palavraPasseRepetida, Titulo } from './comum';
 import { usePedir } from './contexto';
 import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 import type { operations } from './api/esquema';
@@ -10,7 +10,7 @@ interface Props {
   recado: string | null;
   recordar: (recado: string | null) => void;
   mudarServidor: () => void;
-  entrou: (sessao: SessaoAberta) => void;
+  entrou: (sessao: SessaoAberta, porPin?: boolean) => void;
   /** Cresce de cada vez que o servidor volta depois de um bloqueio. */
   retomas: number;
 }
@@ -40,13 +40,16 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
     if (porSaber) consultarArranque();
   }, [consultarArranque, porSaber, retomas]);
 
+  const [operadores, setOperadores] = useState<Esquemas['Operadores']['itens']>([]);
   // A lista de quem entra por PIN exige o Posto: é por ela que se sabe se este computador está emparelhado.
   useEffect(() => {
     if (passo !== 'entrar') return;
     let actual = true;
-    pedir<Esquemas['Operadores']>('GET', '/sessao/operadores').catch((falha: unknown) => {
-      if (actual && porEmparelhar(falha)) setPasso('emparelhar');
-    });
+    pedir<Esquemas['Operadores']>('GET', '/sessao/operadores').then(
+      (lista) => actual && setOperadores(lista.itens),
+      // Sem a lista entra-se com a palavra-passe.
+      (falha: unknown) => actual && porEmparelhar(falha) && setPasso('emparelhar'),
+    );
     return () => void (actual = false);
   }, [pedir, passo, retomas]);
 
@@ -120,6 +123,12 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
         <>
           <Titulo key={passo}>Entrar</Titulo>
           {recado && <p role="status">{recado}</p>}
+          {operadores.length > 0 && (
+            <>
+              <PorPin operadores={operadores} entrou={entrou} porEmparelhar={() => setPasso('emparelhar')} />
+              <h2>Com a palavra-passe</h2>
+            </>
+          )}
           <Formulario
             botao="Entrar"
             enviar={async (dados) => {
@@ -203,6 +212,74 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
         </>
       )}
     </main>
+  );
+}
+
+function PorPin({
+  operadores,
+  entrou,
+  porEmparelhar: emparelhar,
+}: {
+  operadores: Esquemas['Operadores']['itens'];
+  entrou: Props['entrou'];
+  porEmparelhar: () => void;
+}) {
+  const pedir = usePedir();
+  const [escolhido, setEscolhido] = useState<string>();
+  const [bloqueado, setBloqueado] = useState(false);
+  return (
+    <section aria-label="Entrar com PIN">
+      <h2>Com PIN</h2>
+      <div className="accoes">
+        {operadores.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            className={o.id === escolhido ? undefined : 'secundario'}
+            aria-pressed={o.id === escolhido}
+            aria-label={`Entrar com PIN: ${o.nome}`}
+            onClick={() => {
+              setBloqueado(false);
+              mudarEFocar(() => setEscolhido(o.id), 'input[name="pin"]');
+            }}
+          >
+            {o.nome}
+          </button>
+        ))}
+      </div>
+      {escolhido && (
+        <Formulario
+          key={escolhido}
+          botao="Entrar com o PIN"
+          enviar={async (dados, formulario) => {
+            const pin = dados('pin');
+            formulario.reset();
+            setBloqueado(false);
+            try {
+              entrou(await pedir<SessaoAberta>('POST', '/sessao/pin', { utilizador: escolhido, pin }), true);
+            } catch (falha) {
+              if (porEmparelhar(falha)) return emparelhar();
+              setBloqueado(falha instanceof Recusa && falha.codigo === 'PIN_BLOQUEADO');
+              throw falha;
+            }
+          }}
+        >
+          <Campo rotulo="PIN" name="pin" type="password" inputMode="numeric" maxLength={6} />
+        </Formulario>
+      )}
+      {bloqueado && (
+        <p className="aviso">
+          O bloqueio não passa com o tempo: entre uma vez com o nome de utilizador e a palavra-passe.{' '}
+          <button
+            type="button"
+            className="secundario"
+            onClick={() => mudarEFocar(() => setEscolhido(undefined), 'input[name="nomeUtilizador"]')}
+          >
+            Usar a palavra-passe
+          </button>
+        </p>
+      )}
+    </section>
   );
 }
 
