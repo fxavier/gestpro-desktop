@@ -1,10 +1,11 @@
 import { focusManager } from '@tanstack/react-query';
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
+import type { Pedido } from './ligacao/contrato';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, MENSAGENS_LIGACAO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { CIMENTO, comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
+import { CIMENTO, comPermissoes, FACTURA, IMPRESSORA, JOSE, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
 import { adiada, LICENCA_VALIDA, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const TUDO = ['faturacao:ver', 'faturacao:fatura:emitir', 'clientes:ver', 'produtos:ver'];
@@ -719,4 +720,170 @@ it('sem permissão para a ver, a recusa não traz a ligação', async () => {
   await confirmar(utilizador);
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SERIES_POR_CONFIRMAR);
   expect(screen.queryByRole('link', { name: /Numeração/ })).not.toBeInTheDocument();
+});
+
+const PEDIDA: Esquemas['ImpressaoPedida'] = { id: 'i1', segundaVia: false, conteudo: 'dGFsw6Nv' };
+/** Como o servidor: a impressão tem o id que o Posto lhe deu. */
+const pedida = (pedido: Pedido) =>
+  resposta<Esquemas['ImpressaoPedida']>(201, { ...PEDIDA, id: (pedido.corpo as { id: string }).id });
+
+function comImpressora(permissoes = TUDO) {
+  const simulador = servidor(permissoes);
+  simulador.impressora = IMPRESSORA;
+  simulador.rotas['POST /faturas/{id}/impressoes'] = pedida;
+  simulador.rotas['PUT /impressoes/{id}/resultado'] = () => resposta(204);
+  return simulador;
+}
+
+async function abrirDetalhe(simulador: Simulador) {
+  const utilizador = await abrirFacturas(simulador);
+  await utilizador.click(screen.getByRole('link', { name: FACTURA.numero }));
+  await screen.findByRole('heading', { level: 1, name: `Factura ${FACTURA.numero}` });
+  return utilizador;
+}
+
+const talao = () => screen.findByRole('button', { name: /^Imprimir talão/ });
+const impressoes = (simulador: Simulador) =>
+  simulador.pedidos.filter((p) => p.caminho.endsWith('/impressoes') && p.metodo === 'POST').map((p) => p.corpo as { id: string });
+const resultados = (simulador: Simulador) =>
+  simulador.pedidos.filter((p) => p.caminho.endsWith('/resultado')).map((p) => ({ caminho: p.caminho, ...(p.corpo as object) }));
+const doResultado = (id: string | undefined, resultado: string, motivo?: string) => ({
+  caminho: `/impressoes/${id}/resultado`,
+  resultado,
+  ...(motivo && { motivo }),
+});
+
+it('imprime o talão: pede com a impressora do Posto, envia e diz IMPRESSA', async () => {
+  const simulador = comImpressora();
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  expect(await screen.findByText('Talão impresso.')).toBeVisible();
+  const [pedido] = impressoes(simulador);
+  expect(simulador.pedidos.find((p) => p.caminho === `/faturas/${FACTURA.id}/impressoes`)).toBeDefined();
+  expect(pedido).toEqual({ id: expect.stringMatching(/^[0-9a-f-]{36}$/), colunas: 42, paginaDeCodigo: IMPRESSORA.paginaDeCodigo });
+  expect(simulador.impressos).toEqual([PEDIDA.conteudo]);
+  expect(resultados(simulador)).toEqual([doResultado(pedido?.id, 'IMPRESSA')]);
+  // Reimprimir é outra impressão.
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão outra vez' }));
+  await screen.findByText('Talão impresso.');
+  expect(impressoes(simulador)[1]?.id).not.toBe(pedido?.id);
+});
+
+it('sem resposta do servidor, repetir manda o mesmo id', async () => {
+  const simulador = comImpressora();
+  simulador.rotas['POST /faturas/{id}/impressoes'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  expect(await screen.findByRole('alert')).toHaveTextContent('O documento está emitido');
+  expect(simulador.impressos).toEqual([]);
+  simulador.rotas['POST /faturas/{id}/impressoes'] = pedida;
+  await utilizador.click(await talao());
+  await screen.findByText('Talão impresso.');
+  await utilizador.click(await talao());
+  await screen.findByText('Talão impresso.');
+  const [primeiro, repetido, outro] = impressoes(simulador);
+  expect(repetido).toEqual(primeiro);
+  expect(outro?.id).not.toBe(primeiro?.id);
+});
+
+it('um pedido que o servidor diz já registado não prende o id', async () => {
+  const simulador = comImpressora();
+  simulador.rotas['POST /faturas/{id}/impressoes'] = () => recusa('OPERACAO_JA_REGISTADA', 409);
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await screen.findByRole('alert');
+  simulador.rotas['POST /faturas/{id}/impressoes'] = pedida;
+  await utilizador.click(await talao());
+  await screen.findByText('Talão impresso.');
+  const [primeiro, segundo] = impressoes(simulador);
+  expect(segundo?.id).not.toBe(primeiro?.id);
+});
+
+it.each([
+  ['Saiu, seguir', 'SEM_CONFIRMACAO', undefined],
+  ['Não saiu', 'FALHOU', 'O operador disse que não saiu.'],
+])('sem confirmação da impressora, «%s» é que diz o resultado', async (botao, resultado, motivo) => {
+  const simulador = comImpressora();
+  simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  const pergunta = await screen.findByRole('group', { name: 'O talão saiu?' });
+  expect(pergunta).toHaveFocus();
+  expect(screen.queryByRole('button', { name: /^Imprimir/ })).not.toBeInTheDocument();
+  expect(resultados(simulador)).toEqual([]);
+  await utilizador.click(within(pergunta).getByRole('button', { name: botao }));
+  expect(await talao()).toHaveFocus();
+  expect(resultados(simulador)).toEqual([doResultado(impressoes(simulador)[0]?.id, resultado, motivo)]);
+});
+
+it('se o resultado não se conseguir dizer, a pergunta fica e pode-se repetir', async () => {
+  const simulador = comImpressora();
+  simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
+  simulador.rotas['PUT /impressoes/{id}/resultado'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await utilizador.click(await screen.findByRole('button', { name: 'Não saiu' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+  simulador.rotas['PUT /impressoes/{id}/resultado'] = () => resposta(204);
+  await utilizador.click(screen.getByRole('button', { name: 'Não saiu' }));
+  expect(await talao()).toBeVisible();
+  expect(resultados(simulador)).toHaveLength(2);
+});
+
+it.each(['SEM_PAPEL', 'TAMPA_ABERTA', 'IMPRESSORA_INACESSIVEL'] as const)(
+  'nada enviado (%s): diz FALHOU, e o documento está emitido',
+  async (codigo) => {
+    const simulador = comImpressora();
+    simulador.falhaAoImprimir = codigo;
+    const utilizador = await abrirDetalhe(simulador);
+    await utilizador.click(await talao());
+    const erro = await screen.findByRole('alert');
+    expect(erro).toHaveTextContent(MENSAGENS_LIGACAO[codigo]);
+    expect(erro).toHaveTextContent('O documento está emitido');
+    expect(resultados(simulador)).toEqual([doResultado(impressoes(simulador)[0]?.id, 'FALHOU', codigo)]);
+  },
+);
+
+it('uma falha que não diz se algo saiu não se dá por falhada', async () => {
+  const simulador = comImpressora();
+  simulador.falhaAoImprimir = 'ALGO_NOVO';
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await screen.findByRole('alert');
+  expect(resultados(simulador)).toEqual([]);
+});
+
+it('sair do ecrã com o pedido a caminho não perde o talão nem o id gasto', async () => {
+  const simulador = comImpressora();
+  const lenta = adiada();
+  simulador.rotas['POST /faturas/{id}/impressoes'] = () => lenta.promessa;
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
+  lenta.entregar(pedida(simulador.pedidos.filter((p) => p.caminho.endsWith('/impressoes'))[0] ?? { metodo: 'POST', caminho: '' }));
+  await waitFor(() => expect(resultados(simulador)).toHaveLength(1));
+  simulador.rotas['POST /faturas/{id}/impressoes'] = pedida;
+  await utilizador.click(await screen.findByRole('link', { name: FACTURA.numero }));
+  await utilizador.click(await talao());
+  await screen.findByText('Talão impresso.');
+  const [primeiro, segundo] = impressoes(simulador);
+  expect(segundo?.id).not.toBe(primeiro?.id);
+});
+
+it('sem impressora diz o que fazer, e o PDF continua', async () => {
+  const simulador = comImpressora();
+  simulador.impressora = null;
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  expect(await screen.findByRole('alert')).toHaveTextContent('Este Posto não tem impressora de talões');
+  expect(screen.getByRole('alert')).toHaveTextContent('PDF');
+  expect(screen.getByRole('button', { name: 'Abrir PDF' })).toBeEnabled();
+  expect(impressoes(simulador)).toEqual([]);
+  await utilizador.click(screen.getByRole('link', { name: 'Escolher a impressora' }));
+  expect(await screen.findByRole('heading', { name: 'Impressora deste computador' })).toBeVisible();
+});
+
+it('o PDF avisa que um novo pedido sai com «2.ª via»', async () => {
+  await abrirDetalhe(comImpressora());
+  expect(screen.getByRole('button', { name: 'Abrir PDF' })).toHaveAccessibleDescription(/novo pedido sai com «2\.ª via»/);
 });

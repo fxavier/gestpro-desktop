@@ -18,6 +18,7 @@ import {
   pontoAmbiguo,
 } from './dinheiro';
 import { Escolher } from './Escolher';
+import { BotaoPdf, Talao } from './Impressao';
 import { useLeitor } from './leitor';
 import { SubTitulo } from './Registos';
 import { Recusa, type Esquemas } from './servidor';
@@ -575,6 +576,23 @@ function erroDaVenda(erro: unknown) {
   return erro;
 }
 
+/** O talão e o A4 da factura de uma venda. */
+export function TalaoDaVenda({ venda }: { venda: Esquemas['Venda'] }) {
+  const { pode } = useSessao();
+  if (!pode('faturacao:ver')) return null;
+  return (
+    <>
+      <Talao
+        key={venda.fatura}
+        caminho={`/faturas/${venda.fatura}`}
+        garantia="A venda está feita: não a repita. Só o talão é que não saiu."
+        comPdf
+      />
+      <BotaoPdf caminho={`/faturas/${venda.fatura}`} />
+    </>
+  );
+}
+
 function Concluida() {
   const { vendida, fecharVendida } = useVenda();
   if (!vendida) return null;
@@ -593,8 +611,8 @@ function Concluida() {
         ]}
       />
       <AvisoDeCredito aviso={vendida.avisoDeCredito} />
+      <TalaoDaVenda venda={vendida} />
       <div className="accoes">
-        {/* O talão e a 2.ª via são da pista seguinte: o botão entra aqui. */}
         <button
           type="button"
           onClick={() => {

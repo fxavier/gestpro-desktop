@@ -1,11 +1,11 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { expect, it, vi } from 'vitest';
 import { Aplicacao } from './Aplicacao';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { comPermissoes, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
+import { comPermissoes, JOSE, LICENCA_EM_LEITURA, IMPRESSORA } from './testes/dados';
 import { ADMIN, adiada, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const TUDO = ['pos:operar', 'vendas:ver', 'caixa:leitura', 'clientes:ver'];
@@ -946,4 +946,124 @@ it('por PIN, a recusa por séries por confirmar não leva ao ecrã «Numeração
   await pessoa().keyboard('{F8}{F9}');
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SERIES_POR_CONFIRMAR);
   expect(screen.queryByRole('link', { name: 'Ir para «Numeração»' })).not.toBeInTheDocument();
+});
+
+const pedidaNoPosto = (pedido: { corpo?: unknown }) =>
+  resposta<Esquemas['ImpressaoPedida']>(201, { id: (pedido.corpo as { id: string }).id, segundaVia: false, conteudo: 'dGFsw6Nv' });
+
+function lojaComImpressora(permissoes = [...TUDO, 'faturacao:ver']) {
+  const simulador = loja(permissoes);
+  simulador.impressora = IMPRESSORA;
+  simulador.rotas['POST /faturas/{id}/impressoes'] = pedidaNoPosto;
+  simulador.rotas['POST /notas-credito/{id}/impressoes'] = pedidaNoPosto;
+  simulador.rotas['PUT /impressoes/{id}/resultado'] = () => resposta(204);
+  return simulador;
+}
+
+async function vender(simulador: Simulador) {
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  return utilizador;
+}
+
+const caminhos = (simulador: Simulador, fim: string) => simulador.pedidos.filter((p) => p.caminho.endsWith(fim)).map((p) => p.caminho);
+
+it('depois de vender imprime o talão da factura, e o PDF avisa da «2.ª via»', async () => {
+  const simulador = lojaComImpressora();
+  const utilizador = await vender(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
+  expect(await screen.findByText('Talão impresso.')).toBeVisible();
+  expect(caminhos(simulador, '/impressoes')).toEqual([`/faturas/${VENDA.fatura}/impressoes`]);
+  expect(simulador.impressos).toEqual(['dGFsw6Nv']);
+  expect(screen.getByRole('button', { name: 'Abrir PDF' })).toHaveAccessibleDescription(/2\.ª via/);
+});
+
+it('se o talão falhar, a venda está feita e não se manda repetir', async () => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  const utilizador = await vender(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('A venda está feita: não a repita.');
+  expect(screen.getByRole('heading', { name: 'Venda concluída' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Repetir/ })).not.toBeInTheDocument();
+  expect(vendas(simulador)).toHaveLength(1);
+});
+
+it('sem permissão de ver facturas não há talão nem PDF', async () => {
+  await vender(lojaComImpressora(TUDO));
+  expect(screen.queryByRole('button', { name: /Imprimir|PDF/ })).not.toBeInTheDocument();
+});
+
+it('por PIN há talão mas não PDF', async () => {
+  const permissoes = [...TUDO, 'faturacao:ver'];
+  const simulador = lojaComImpressora(permissoes);
+  simulador.rotas['GET /sessao/operadores'] = () => resposta(200, { itens: [{ id: ADMIN.id, nome: 'Ana Admin' }] });
+  simulador.rotas['POST /sessao/pin'] = () =>
+    resposta(201, { testemunho: 'por-pin', expiraEm: '2030-01-01T00:00:00Z', utilizador: comPermissoes(permissoes) });
+  const utilizador = abrir(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: 'Entrar com PIN: Ana Admin' }));
+  await utilizador.type(screen.getByLabelText('PIN'), '2580{Enter}');
+  await utilizador.click(await screen.findByRole('link', { name: 'POS' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Abrir sessão POS' }));
+  await screen.findByLabelText('Código ou nome do produto (F2)');
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  expect(screen.getByRole('button', { name: 'Imprimir talão' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /PDF/ })).not.toBeInTheDocument();
+});
+
+const COM_DEVOLUCAO: Esquemas['Venda'] = {
+  ...VENDA,
+  devolucoes: [
+    { id: 'dev1', anulacao: false, notaCredito: 'NC/2026/000001', motivo: 'Saco rasgado', autor: ADMIN.id, feitaEm: VENDA.vendidaEm, total: '10.00' },
+  ],
+};
+
+it('na venda consultada imprime o talão da factura e o de cada nota de crédito', async () => {
+  const simulador = lojaComImpressora();
+  const utilizador = await abrirVenda(simulador, COM_DEVOLUCAO);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
+  await screen.findByText('Talão impresso.');
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão da nota NC/2026/000001' }));
+  await waitFor(() => expect(simulador.impressos).toHaveLength(2));
+  expect(caminhos(simulador, '/impressoes')).toEqual([`/faturas/${VENDA.fatura}/impressoes`, '/notas-credito/dev1/impressoes']);
+});
+
+it('devolver em numerário abre a gaveta; a falha dela não põe a devolução em dúvida', async () => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = 'IMPRESSORA_INACESSIVEL';
+  simulador.rotas[DEV] = () => resposta(201, { ...VENDA, abrirGaveta: 'aW1w' });
+  const utilizador = await abrirVenda(simulador);
+  await anular(utilizador);
+  expect(await screen.findByText('Venda anulada.')).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent('A gaveta não abriu.');
+  expect(screen.queryByRole('button', { name: 'Repetir o pedido' })).not.toBeInTheDocument();
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar o aviso' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it.each([
+  ['já enviado não se reenvia', null, ['aW1w']],
+  ['que não chegou a sair manda-se na repetição', 'SEM_PAPEL', ['aW1w']],
+])('o impulso %s', async (_caso, falhaDaPrimeira, impressos) => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = falhaDaPrimeira;
+  const lenta = adiada();
+  simulador.rotas[DEV] = () => lenta.promessa;
+  const utilizador = await abrirVenda(simulador);
+  await anular(utilizador);
+  // Sai do ecrã: a resposta chega, o impulso vai, e o pedido fica por confirmar.
+  await utilizador.click(screen.getByRole('link', { name: 'Vendas do POS' }));
+  await act(async () => lenta.entregar(resposta(201, { ...VENDA, abrirGaveta: 'aW1w' })));
+  simulador.falhaAoImprimir = null;
+  simulador.rotas[DEV] = () => resposta(201, { ...VENDA, abrirGaveta: 'aW1w' });
+  await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Repetir o pedido' }));
+  await screen.findByText('Venda anulada.');
+  expect(simulador.impressos).toEqual(impressos);
 });

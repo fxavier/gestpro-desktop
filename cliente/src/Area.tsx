@@ -15,6 +15,7 @@ import { Auditoria } from './Auditoria';
 import { Avisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
+import { ProvedorDaGaveta } from './Impressao';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
@@ -185,7 +186,10 @@ function Moldura() {
       </div>
       <main>
         <Avisos />
-        <Outlet />
+        {/* Fica por cima dos ecrãs: mudar de ecrã não esconde a falha. */}
+        <ProvedorDaGaveta>
+          <Outlet />
+        </ProvedorDaGaveta>
       </main>
     </div>
   );

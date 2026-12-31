@@ -5,6 +5,7 @@ import { useIndisponivel, useOferece } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro } from './dinheiro';
 import { diaEHora } from './maputo';
+import { useGaveta } from './Impressao';
 import { EscolhaDeSessao, MEIOS, NovoRecebimento } from './Meios';
 import type { Esquemas } from './servidor';
 
@@ -13,6 +14,7 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const consultas = useQueryClient();
   const { pode } = useSessao();
   const oferece = useOferece('FATURACAO');
+  const abrirGaveta = useGaveta();
   const razao = useIndisponivel('gravar', 'FATURACAO');
   const [aReceber, setAReceber] = useState(false);
   const [aAnular, setAAnular] = useState<Esquemas['Recebimento']>();
@@ -105,10 +107,11 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
           indisponivel={razao}
           desistir={{ botao: 'Fechar', aoDesistir: () => setAAnular(undefined) }}
           enviar={async (dados) => {
-            await pedir('POST', `/recebimentos/${aAnular.id}/anulacao`, {
+            const anulado = await pedir<Esquemas['Recebimento']>('POST', `/recebimentos/${aAnular.id}/anulacao`, {
               motivo: dados('motivo').trim(),
               ...(dados('sessaoCaixa') && { sessaoCaixa: dados('sessaoCaixa') }),
             });
+            abrirGaveta(anulado.abrirGaveta, `anulação ${aAnular.id}`);
             setAAnular(undefined);
             setFeito('Recebimento anulado.');
             await consultas.invalidateQueries();

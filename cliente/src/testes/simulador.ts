@@ -7,6 +7,7 @@ import type {
   LigacaoNativa,
   Pedido,
   Resposta,
+  ResultadoImpressao,
 } from '../ligacao/contrato';
 
 /** Uma rota do OpenAPI: um caminho errado nos testes não compila. */
@@ -35,12 +36,16 @@ export function resposta<Corpo>(estado: number, corpo?: NoInfer<Corpo>): Respost
 }
 
 /** O servidor simulado, visto pela interface através de uma LigacaoNativa. */
-export class Simulador implements LigacaoNativa, Omit<ImpressoraNativa, 'imprimir'> {
+export class Simulador implements LigacaoNativa, ImpressoraNativa {
   impressora: Impressora | null = null;
   filas: string[] = [];
   estadoDaImpressora: EstadoImpressora = 'DESCONHECIDO';
   falhaNasFilas: string | null = null;
   falhaAoGuardarImpressora: string | null = null;
+  /** O que foi à impressora, por ordem. */
+  impressos: string[] = [];
+  resultadoDaImpressora: ResultadoImpressao = 'IMPRESSA';
+  falhaAoImprimir: string | null = null;
   ligacao: Ligacao | null = { endereco: 'https://192.168.1.10:8443', impressaoDigital: 'a'.repeat(64) };
   /** Enquanto definida, nenhum pedido chega ao servidor. */
   falha: string | null = null;
@@ -69,6 +74,12 @@ export class Simulador implements LigacaoNativa, Omit<ImpressoraNativa, 'imprimi
 
   async estadoImpressora() {
     return this.estadoDaImpressora;
+  }
+
+  async imprimir(conteudo: string) {
+    if (this.falhaAoImprimir) throw { codigo: this.falhaAoImprimir };
+    this.impressos.push(conteudo);
+    return this.resultadoDaImpressora;
   }
 
   async obterLigacao() {
