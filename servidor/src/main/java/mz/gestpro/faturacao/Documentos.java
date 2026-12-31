@@ -113,7 +113,7 @@ class Documentos {
     }
 
     /** @param numerar chama-se depois das verificações e antes de trancar o diário: é aqui que se tranca de onde vem o número */
-    private <R extends TableRecord<?>> Documento<R> gravar(R c, List<? extends TableRecord<?>> linhas, Instant data, Adquirente cliente, UUID autor,
+    <R extends TableRecord<?>> Documento<R> gravar(R c, List<? extends TableRecord<?>> linhas, Instant data, Adquirente cliente, UUID autor,
             Function<Documento<R>, Lancamento> lancamento, Supplier<Numerado> numerar) {
         exigirQueNaoSejaFutura(data);
         var emitente = empresas.emitente();
@@ -179,7 +179,11 @@ class Documentos {
     /** Antes de o entregar. Um documento que não exista fica para quem o for ler. */
     @Transactional
     void exigirNoRegisto(Table<?> tabela, UUID id) {
-        bd.select(SERIE, SEQUENCIA).from(tabela).where(ID.eq(id)).fetchOptional().ifPresent(d -> series.exigirNoRegisto(d.value1(), d.value2()));
+        bd.select(SERIE, SEQUENCIA).from(tabela).where(ID.eq(id)).fetchOptional().ifPresent(d -> {
+            // Registada do papel: o documento é o papel, e o nosso seria um segundo original.
+            if (d.value1() == null) throw new Recusa(CodigoErro.FATURA_SEM_PDF);
+            series.exigirNoRegisto(d.value1(), d.value2());
+        });
     }
 
     static boolean intacto(Documento<?> d, Anterior anterior) {
@@ -198,9 +202,9 @@ class Documentos {
         return bd.select(ID).from(tabela).where(pesquisa(texto)).fetchSet(ID);
     }
 
-    /** Por ordem de número, no máximo {@code quantas}. */
+    /** Por ordem de número, no máximo {@code quantas}. Sem série, as de {@link Contingencia}. */
     <R extends TableRecord<?>> List<Documento<R>> daSerie(Table<R> tabela, UUID serie, int desde, int quantas) {
-        return comLinhas(tabela, bd.selectFrom(tabela).where(SERIE.eq(serie), SEQUENCIA.ge(desde)).orderBy(SEQUENCIA).limit(quantas).fetch());
+        return comLinhas(tabela, bd.selectFrom(tabela).where(serie == null ? SERIE.isNull() : SERIE.eq(serie), SEQUENCIA.ge(desde)).orderBy(SEQUENCIA).limit(quantas).fetch());
     }
 
     Set<UUID> existentes(Table<?> tabela, List<UUID> ids) {

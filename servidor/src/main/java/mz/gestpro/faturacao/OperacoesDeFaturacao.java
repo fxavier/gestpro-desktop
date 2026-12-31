@@ -2,6 +2,7 @@ package mz.gestpro.faturacao;
 
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
+import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
 import static mz.gestpro.faturacao.Campos.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -14,6 +15,7 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.contratos.Modulo;
@@ -21,6 +23,8 @@ import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.faturacao.Campos.Linha;
 import mz.gestpro.faturacao.Faturas.Conteudo;
+import mz.gestpro.faturacao.OperacoesDeRecebimentos.NovoRecebimento;
+import mz.gestpro.nucleo.Maputo;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -63,7 +67,33 @@ class OperacoesDeFaturacao {
         }
     }
 
-    record Resumo(UUID id, String numero, String clienteNome, Instant dataEmissao, Instant dataVencimento, boolean vencida, String total, String tipo, String emAberto) {}
+    /** O papel só diz o dia: sem hora, o fuso do Posto não o pode mudar. */
+    record PedidoDeContingencia(@NotNull(message = FALTA) UUID id,
+        @NotNull(message = FALTA) @Size(max = 30, message = "Tem no máximo 30 caracteres.")
+        @Pattern(regexp = Contingencia.NUMERO, message = "Escreva o número que está no papel: letras, algarismos, espaços, ponto, traço e barra. Não pode ter a forma dos números do GestPro.") String numero,
+        @NotNull(message = FALTA) UUID cliente, @NotNull(message = FALTA) LocalDate dataEmissao,
+        @NotNull(message = FALTA) LocalDate dataVencimento, @Size(max = 1000, message = "Tem no máximo 1000 caracteres.") String observacoes,
+        @NotNull(message = FALTA) @Pattern(regexp = PRECO, message = DUAS_CASAS) String total,
+        @NotEmpty(message = "Tem de ter pelo menos uma linha.") @Size(max = 200, message = "Tem no máximo 200 linhas.")
+        List<@NotNull(message = FALTA) @Valid PedidoDeLinha> linhas,
+        @Size(max = 20, message = "Tem no máximo 20 recebimentos.") List<@NotNull(message = FALTA) @Valid NovoRecebimento> recebimentos) {
+
+        List<Recebimentos.Pedido> pagos() {
+            return recebimentos == null ? List.of() : recebimentos.stream().map(NovoRecebimento::pedido).toList();
+        }
+
+        Conteudo conteudo() {
+            return new Conteudo(cliente, dia(dataEmissao), dia(dataVencimento), opcional(observacoes), linhas.stream().map(PedidoDeLinha::calcular).toList());
+        }
+
+        private static Instant dia(LocalDate dia) {
+            return data(dia.atStartOfDay(Maputo.FUSO).toInstant());
+        }
+    }
+
+    /** @param contingencia só nas registadas do papel */
+    record Resumo(UUID id, String numero, String clienteNome, Instant dataEmissao, Instant dataVencimento, boolean vencida, String total, String tipo, String emAberto,
+        @JsonInclude(JsonInclude.Include.NON_NULL) Boolean contingencia) {}
 
     record PaginaFaturas(List<Resumo> itens, int total) {}
 
@@ -74,12 +104,14 @@ class OperacoesDeFaturacao {
     record AvisoDeCredito(String utilizado, String limite) {}
 
     private final Faturas faturas;
+    private final Contingencia contingencia;
     private final Integridade integridade;
     private final PdfsDasFaturas pdfs;
     private final Saldos saldos;
 
-    OperacoesDeFaturacao(Faturas faturas, Integridade integridade, PdfsDasFaturas pdfs, Saldos saldos) {
+    OperacoesDeFaturacao(Faturas faturas, Contingencia contingencia, Integridade integridade, PdfsDasFaturas pdfs, Saldos saldos) {
         this.faturas = faturas;
+        this.contingencia = contingencia;
         this.integridade = integridade;
         this.pdfs = pdfs;
         this.saldos = saldos;
@@ -97,9 +129,20 @@ class OperacoesDeFaturacao {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = EMISSAO, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:emitir")
     FaturaCompleta emitirFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody PedidoDeFatura p) {
-        var emitida = faturas.emitir(p.id(), p.conteudo(), autor.id());
-        var aviso = saldos.avisoDeCredito(p.cliente());
-        return completa(emitida, aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()));
+        return comAviso(faturas.emitir(p.id(), p.conteudo(), autor.id()));
+    }
+
+    /** ESCRITA e não EMISSAO: a factura já foi passada, e o que se confirma no fim de uma emissão é o Registo externo, onde esta não entra. */
+    @PostMapping("/contingencia")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:contingencia:registar")
+    FaturaCompleta registarFaturaDeContingencia(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody PedidoDeContingencia p) {
+        return comAviso(contingencia.registar(p.id(), p.numero(), new BigDecimal(p.total()).setScale(2), p.conteudo(), p.pagos(), autor));
+    }
+
+    private FaturaCompleta comAviso(Documento<FaturaRecord> fatura) {
+        var aviso = saldos.avisoDeCredito(fatura.uuid("cliente"));
+        return completa(fatura, aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()));
     }
 
     @GetMapping("/integridade")
@@ -122,7 +165,7 @@ class OperacoesDeFaturacao {
 
     private Resumo resumo(FaturaRecord f, BigDecimal emAberto) {
         return new Resumo(f.getId(), f.getNumero(), f.getClienteNome(), f.getDataEmissao(), f.getDataVencimento(), saldos.vencida(f.getDataVencimento(), emAberto),
-            f.getTotal().toPlainString(), f.getTipo(), emAberto.toPlainString());
+            f.getTotal().toPlainString(), f.getTipo(), emAberto.toPlainString(), f.getSerie() == null ? true : null);
     }
 
     private FaturaCompleta completa(Documento<FaturaRecord> fatura, AvisoDeCredito aviso) {

@@ -121,7 +121,10 @@ public enum CodigoErro {
     TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte."),
     SERIES_POR_CONFIRMAR(409, "A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir."),
     REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue ler ou gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete."),
-    SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.");
+    SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas."),
+    PAPEL_JA_REGISTADO(409, "Já há uma factura registada com este número de papel."),
+    TOTAL_DIFERENTE_DO_PAPEL(422, "As linhas não somam o total do papel. Confira as quantidades, os preços e as taxas."),
+    FATURA_SEM_PDF(409, "Esta factura foi passada em papel: o documento é o papel, e não há outro para imprimir.");
 
     private final int estadoHttp;
     private final String mensagem;

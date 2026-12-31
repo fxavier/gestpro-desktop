@@ -69,30 +69,37 @@ class Faturas implements UsoDoModulo {
     /** Documento, número, lançamento e hashes na mesma transacção. A ordem das trancas está em docs/contratos/servidor.md. */
     @Transactional
     Documento<FaturaRecord> emitir(UUID id, Conteudo pedido, UUID autor) {
-        if (pedido.dataVencimento().isBefore(pedido.dataEmissao())) throw new Recusa(CodigoErro.VENCIMENTO_ANTERIOR_A_EMISSAO);
+        exigirVencimento(pedido);
         // Dois pedidos com o mesmo id: o segundo espera aqui e encontra a fatura do primeiro.
         documentos.trancar("fatura", id);
         var emitida = documentos.procurar(FATURA, id);
         if (emitida.isPresent()) {
-            if (!conteudo(emitida.get()).equals(pedido)) throw new Recusa(CodigoErro.FATURA_JA_EMITIDA);
+            // Com o mesmo id, uma registada do papel não é esta.
+            if (emitida.get().uuid("serie") == null || !conteudo(emitida.get()).equals(pedido)) throw new Recusa(CodigoErro.FATURA_JA_EMITIDA);
             return emitida.get();
         }
 
-        var linhas = pedido.linhas();
         var cliente = clientes.paraCredito(pedido.cliente());
-        taxas.exigirVigentes(linhas.stream().map(LinhaDeFatura::taxaIva).collect(Collectors.toSet()), pedido.dataEmissao());
-        var contas = contasDeVendas(linhas);
+        taxas.exigirVigentes(LinhaDeFatura.taxas(pedido.linhas()), pedido.dataEmissao());
+        return documentos.emitir(Series.Tipo.FATURA, nova(id, pedido), registos(id, pedido.linhas()), pedido.dataEmissao(), cliente, autor, Faturas::lancamento);
+    }
 
+    static void exigirVencimento(Conteudo pedido) {
+        if (pedido.dataVencimento().isBefore(pedido.dataEmissao())) throw new Recusa(CodigoErro.VENCIMENTO_ANTERIOR_A_EMISSAO);
+    }
+
+    /** O que é só de uma factura a crédito. */
+    FaturaRecord nova(UUID id, Conteudo pedido) {
         var f = bd.newRecord(FATURA);
         f.setId(id);
         f.setTipo(Series.Tipo.FATURA.name());
         f.setRecebidoNaEmissao(new BigDecimal("0.00"));
         f.setDataVencimento(pedido.dataVencimento());
         f.setObservacoes(pedido.observacoes());
-        return documentos.emitir(Series.Tipo.FATURA, f, registos(id, linhas, contas), pedido.dataEmissao(), cliente, autor, Faturas::lancamento);
+        return f;
     }
 
-    private static Conteudo conteudo(Documento<FaturaRecord> d) {
+    static Conteudo conteudo(Documento<FaturaRecord> d) {
         var f = d.cabecalho();
         return new Conteudo(f.getCliente(), f.getDataEmissao(), f.getDataVencimento(), f.getObservacoes(), d.linhas());
     }
@@ -109,10 +116,14 @@ class Faturas implements UsoDoModulo {
             .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(r -> new Resumo(r.value1(), r.value2())), bd.fetchCount(FATURA, filtro));
     }
 
-    /** Recusa um produto que não exista. */
     private Map<UUID, String> contasDeVendas(List<LinhaDeFatura> linhas) {
         return produtos.obter(linhas.stream().map(LinhaDeFatura::produto).filter(Objects::nonNull).collect(Collectors.toSet())).values().stream()
             .collect(Collectors.toMap(Produtos.Produto::id, Produtos.Produto::contaVendas));
+    }
+
+    /** Recusa um produto que não exista. */
+    List<FaturaLinhaRecord> registos(UUID fatura, List<LinhaDeFatura> linhas) {
+        return registos(fatura, linhas, contasDeVendas(linhas));
     }
 
     static List<FaturaLinhaRecord> registos(UUID fatura, List<LinhaDeFatura> linhas, Map<UUID, String> contas) {
@@ -125,7 +136,7 @@ class Faturas implements UsoDoModulo {
         }).toList();
     }
 
-    private static Lancamento lancamento(Documento<FaturaRecord> d) {
+    static Lancamento lancamento(Documento<FaturaRecord> d) {
         var historico = "Fatura " + d.texto("numero");
         var partidas = new ArrayList<Partida>();
         partidas.add(new Partida(Contas.CLIENTES, Lado.DEBITO, d.valor("total"), historico + " — clientes a receber"));

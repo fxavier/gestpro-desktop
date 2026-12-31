@@ -90,7 +90,7 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 2. a venda, para anular ou devolver; depois o cliente, e `nucleo:taxas`, partilhada por quem emite e tomada antes de ler as taxas. Só a importação de um pacote a toma exclusiva, e não prende mais nenhuma;
 3. a sessão POS e só depois a sessão de caixa;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
-5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`;
+5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`; uma factura de contingência tranca aqui `faturacao:contingencia` (consultiva), em vez de uma série;
 6. os diários: `VD`, `CX`, `BN`.
 
 **Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
@@ -111,9 +111,36 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
 
+## Facturas de contingência
+
+**PROVISÓRIO** até à resposta à questão C7. Numa paragem a loja passa facturas em papel; depois registam-se com o número e a data do papel. As regras estão todas em `faturacao.Contingencia`.
+
+- São linhas de `fatura` **sem série**: é isso que as distingue. O `tipo` é `FATURA`, e por isso contam sem mais código na dívida, no crédito utilizado, na conta-corrente, no histórico, nos documentos do mês e nas taxas, e recebem-se e corrigem-se como as outras. Quem ler `fatura.serie` tem de contar com ela vazia, e nunca a juntar a `serie_documento` com um `JOIN` interno.
+- Não gastam números nossos, não passam pela regra das datas crescentes e não entram no Registo externo: registam-se mesmo com as séries por decidir. A operação é `ESCRITA`, e não `EMISSAO`: um relógio recuado não a impede.
+- O número é único entre todas as facturas, em maiúsculas e sem espaços a mais, e nunca tem a forma dos nossos. A base repete a regra (`CHECK contingencia`).
+- Têm a sua cadeia de hashes, com a ordem do registo em `sequencia`. A verificação de integridade percorre-a; uma que falte a meio aparece como `CONTINGENCIA/0/000003`.
+- Vale o total do papel. Até 0,01 de diferença por linha acerta-se no IVA da linha com mais IVA; acima disso, `TOTAL_DIFERENTE_DO_PAPEL`.
+- Não têm PDF nem talão nosso (`FATURA_SEM_PDF`): o documento é o papel, e outro seria um segundo original. As notas de crédito e de débito sobre elas são nossas e têm.
+- Não mexem em stock. A saída regista-se à parte.
+- O pedido pode trazer os recebimentos, com as regras dos outros, e fica tudo ou nada. Com cliente são opcionais e podem ser parciais. O **Consumidor Final** nunca fica a dever: a soma tem de ser o total do papel (`PAGAMENTOS_NAO_BATEM_TOTAL`), e um recebimento de uma factura dele não se anula (`CLIENTE_TECNICO`); o que ele pagou volta por uma nota de crédito. Uma nota de débito já o recusava com o mesmo código.
+- O lançamento da factura leva a data do papel; o do recebimento, a de hoje, e o numerário entra na sessão de caixa aberta agora, não na do dia do papel. `recebidoEm` tem por isso de ser de hoje.
+- As trancas dos recebimentos (`recebimento:` e a sessão de caixa) tomam-se antes de gravar a factura, para a ordem ser a de cima, e o dinheiro regista-se antes dos outros meios: `CX` antes de `BN`.
+- Os recebimentos do mesmo pedido ficam com `registado_em` igual a `emitida_em` da factura. É assim que uma repetição se distingue de um pedido diferente, e dos recebimentos feitos depois.
+
+**O relógio.** A data do papel compara-se com o dia de Maputo do relógio do servidor. Adiantado, deixa passar uma data que ainda não chegou, se quem regista se enganar; adiantado ou não, um papel com a data certa entra com a data certa. Recuado, recusa como futuro um papel de um dia a que ele ainda não chegou: acerta-se o relógio e repete-se.
+
+**Limites que ficam:**
+
+- Um papel mal transcrito não se altera nem se anula: corrige-se com uma nota, e o número fica gasto.
+- Dois números só parecidos (`A/12` e `A 12`) são dois papéis.
+- As que se registarem depois da última cópia perdem-se num restauro **sem aviso**, porque o Registo externo não as conhece. Registam-se outra vez a partir do papel.
+- Se alguém com os triggers desligados apagar a última com o lançamento dela, a verificação não dá por isso: não há contador que diga quantas eram.
+- Um pacote de taxas que chegue tarde muda a taxa de dias passados. Um papel desses dias, registado depois do pacote, já só aceita a taxa nova: com a antiga dá `TAXA_IVA_SEM_VIGENCIA`; com a nova, as linhas não somam o total do papel e dá `TOTAL_DIFERENTE_DO_PAPEL`. Por agora não há como o registar.
+- A tabela de taxas começa em 2023-01-01: um papel anterior a isso não se regista.
+
 ## Registo externo de séries
 
-Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda a história a que pertence e, por série (`FAT/2027`), o último número, a data, os dois hashes e se está encerrada. Entram **todas** as séries, também `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`: o número da venda sai no talão, os outros em papéis da casa, e uma regra sem excepções não deixa esquecer a série seguinte. Estas três não têm hash; só se lhes compara o número.
+Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda a história a que pertence e, por série (`FAT/2027`), o último número, a data, os dois hashes e se está encerrada. As facturas de contingência não têm série e ficam de fora. Entram **todas** as séries, também `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`: o número da venda sai no talão, os outros em papéis da casa, e uma regra sem excepções não deixa esquecer a série seguinte. Estas três não têm hash; só se lhes compara o número.
 
 **Ordem: COMMIT, registo, resposta.** Antes do COMMIT não pode ser: um COMMIT que falhasse deixava o registo à frente, igual a uma base que recuou. Daqui saem duas garantias: tudo o que chegou a uma resposta está no registo, e numa Instalação sã o registo nunca está à frente da base.
 
@@ -150,7 +177,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. A excepção é registar uma factura de contingência (`REGISTAR_CONTINGENCIA`): quem a regista não é quem a passou. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
 
 ## Histórico do cliente
 
