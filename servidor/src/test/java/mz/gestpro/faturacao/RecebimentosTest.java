@@ -168,6 +168,39 @@ class RecebimentosTest extends CenarioComDinheiro {
         deve(fatura, "0.00");
     }
 
+    /** O cheque voltou, e alguém lança um recebimento na factura errada: anulá-lo só repõe o que já se tinha aceitado. */
+    @Test
+    void umEnganoDepoisDoNaoCobradoAnulaSe() {
+        var fatura = faturaDe116();
+        var cheque = recebido(fatura, porBanco("116", "CHEQUE", banco)).texto("id");
+        assertThat(liquidar(creditadaEmMetade(fatura), Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        assertThat(anular(cheque, "naoCobrado", true).estado()).isEqualTo(200);
+        for (var valor : List.of("10", "58", "116")) {
+            var engano = recebido(fatura, recebimento(valor)).texto("id");
+            assertThat(anular(engano, "sessaoCaixa", caixa).estado()).as(valor).isEqualTo(200);
+            deve(fatura, "116.00");
+            assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("942");
+        }
+        var carteiraMovel = recebido(fatura, porBanco("58", "MPESA", carteira)).texto("id");
+        assertThat(anular(carteiraMovel).estado()).isEqualTo(200);
+        deve(fatura, "116.00");
+    }
+
+    /** Depois do cheque voltar pagou tudo em dinheiro e levou a outra metade: esse dinheiro já não sai outra vez. */
+    @Test
+    void outraDevolucaoDepoisDoNaoCobradoVoltaAFecharAPorta() {
+        var fatura = faturaDe116();
+        var cheque = recebido(fatura, porBanco("116", "CHEQUE", banco)).texto("id");
+        assertThat(liquidar(creditadaEmMetade(fatura), Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        assertThat(anular(cheque, "naoCobrado", true).estado()).isEqualTo(200);
+        var metade = recebido(fatura, recebimento("58")).texto("id");
+        recebido(fatura, recebimento("58"));
+        assertThat(liquidar(creditadaEmMetade(fatura), Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(metade, "sessaoCaixa", caixa));
+        deve(fatura, "0.00");
+        assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("1000");
+    }
+
     /** Uma nota abatida em parte (50 na dívida, 8 devolvidos), e outra ainda por liquidar. */
     @Test
     void umChequeDevolvidoComNotasAbatidasOuPorLiquidar() {

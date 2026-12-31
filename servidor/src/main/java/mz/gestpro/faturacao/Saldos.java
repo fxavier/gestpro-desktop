@@ -102,9 +102,22 @@ class Saldos implements DividaDeClientes {
         return bd.select(EM_ABERTO, POR_LIQUIDAR).from(FATURA).where(FATURA.ID.eq(fatura)).fetchSingle(r -> new DaFatura(r.value1(), r.value2()));
     }
 
-    /** O que se recebeu desta fatura e não voltou ao cliente por uma nota de crédito. */
-    BigDecimal recebidoPorDevolver(UUID fatura) {
-        return bd.select(RECEBIDO.minus(liquidado("DEVOLUCAO"))).from(FATURA).where(FATURA.ID.eq(fatura)).fetchSingle().value1();
+    /** O que se recebeu desta fatura, e o que disso voltou ao cliente por notas de crédito. */
+    record Entradas(BigDecimal recebido, BigDecimal devolvido) {}
+
+    Entradas entradas(UUID fatura) {
+        return bd.select(RECEBIDO, liquidado("DEVOLUCAO")).from(FATURA).where(FATURA.ID.eq(fatura)).fetchSingle(r -> new Entradas(r.value1(), r.value2()));
+    }
+
+    /**
+     * Se, sem este valor, ainda ficava recebido o que já se devolveu; ou se só se volta ao ponto em que um recebimento não
+     * cobrado deixou a fatura, sem devoluções desde então: é o que desfaz um engano lançado depois.
+     */
+    boolean podeAnular(UUID fatura, BigDecimal valor) {
+        var e = entradas(fatura);
+        var fica = e.recebido().subtract(valor);
+        return fica.compareTo(e.devolvido()) >= 0 || bd.fetchExists(RECEBIMENTO_ANULACAO.join(RECEBIMENTO).on(RECEBIMENTO.ID.eq(RECEBIMENTO_ANULACAO.RECEBIMENTO)),
+            RECEBIMENTO.FATURA.eq(fatura), RECEBIMENTO_ANULACAO.FICOU_DEVOLVIDO.eq(e.devolvido()), RECEBIMENTO_ANULACAO.FICOU_RECEBIDO.le(fica));
     }
 
     boolean vencida(Instant vencimento, BigDecimal emAberto) {

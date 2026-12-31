@@ -24,7 +24,7 @@ import org.springframework.test.context.TestPropertySource;
  */
 @TestPropertySource(properties = "teste.contexto=pos-concorrencia") // importa taxas
 class PosConcorrenciaTest extends CenarioDoPos {
-    private static final int BALCOES = 4, FIOS = 18, VOLTAS = 14;
+    private static final int BALCOES = 4, FIOS = 19, VOLTAS = 14;
     /** O que é natural acontecer quando o caixa fecha ou outra pessoa chegou primeiro. */
     private static final Set<CodigoErro> NORMAIS = Set.of(SESSAO_POS_FECHADA, SESSAO_CAIXA_FECHADA, VENDA_JA_ANULADA, NC_EXCEDE_FATURA, PAGAMENTOS_NAO_BATEM_TOTAL, PAGAMENTO_EXCEDE_SALDO,
         TERMINAL_SEM_CAIXA);
@@ -59,12 +59,13 @@ class PosConcorrenciaTest extends CenarioDoPos {
                     case 9 -> contar("transferência", pedir("POST", "/stock/transferencias", admin,
                         Map.of("id", UUID.randomUUID(), "produto", volta % 2 == 0 ? c : a, "origem", armazem, "destino", destino, "quantidade", "1", "motivo", "Repor a outra loja")));
                     case 10 -> contagem(volta % 2 == 0 ? List.of(c, b, a) : List.of(b, a, c));
-                    case 11 -> receber(balcao);
+                    case 11 -> receber(balcoes.get(0)); // disputa o caixa das anulações
                     case 12 -> contar("reforço", pedir("POST", "/caixa/sessoes/" + balcao.caixa() + "/reforcos", balcao.quem(), Map.of("id", UUID.randomUUID(), "valor", "5", "motivo", "Trocos")));
                     case 13 -> reabrir(balcoes, volta % BALCOES);
                     case 14 -> facturar(balcao, List.of(b, c, a), cliente, volta % 3);
                     // No balcão onde se anula: o papel e a anulação querem os dois o mesmo caixa e o diário VD.
                     case 15, 16 -> contingencia(balcoes.get(0), List.of(c, a, b), volta % 2 == 0 ? cliente : Clientes.CONSUMIDOR_FINAL.toString(), banco);
+                    case 18 -> debitarEAnular(balcoes.get(0), cliente, banco, volta);
                     case 17 -> contar("taxas", pedir("PUT", "/taxas", admin, Map.of("ficheiro", emissorDeTaxas.pacote(volta + 1, EmissorDeTaxas.tabela(null)))));
                     default -> vender(balcao, fio % 2 == 0 ? List.of(a, b, c) : List.of(c, b, a), volta % 3 == 0 ? cliente : null);
                 }
@@ -74,11 +75,12 @@ class PosConcorrenciaTest extends CenarioDoPos {
 
         assertThat(estranhos).isEmpty();
         assertThat(feitos.keySet()).containsExactlyInAnyOrder("venda", "anulação", "devolução", "transferência", "contagem", "reconciliação", "recebimento", "reforço", "fecho", "abertura",
-            "factura", "nota", "liquidação", "contingência", "taxas");
+            "factura", "nota", "liquidação", "contingência", "taxas", "nota de débito", "cancelamento", "recebimento anulado");
         assertThat(feitos.get("venda")).as("%s", feitos).isGreaterThan(40);
         assertThat(bd.fetch("SELECT numero FROM sessao_pos p JOIN sessao_caixa c ON c.id = p.sessao_caixa WHERE p.fechada_em IS NULL AND c.estado <> 'ABERTA'")).isEmpty();
         semBuracos("fatura"); // e as de contingência, que não têm série
         semBuracos("nota_credito");
+        semBuracos("nota_debito");
     }
 
     private void vender(Balcao b, List<String> produtos, String cliente) {
@@ -108,6 +110,21 @@ class PosConcorrenciaTest extends CenarioDoPos {
         var nota = contar("nota", pedir("POST", "/notas-credito", b.quem(),
             Map.of("id", UUID.randomUUID(), "fatura", id, "motivo", MOTIVO, "dataEmissao", INICIO, "linhas", List.of(Map.of("ordem", ordem, "quantidade", "1")))));
         if (nota.estado() == 201) contar("liquidação", pedir("POST", "/notas-credito/" + nota.texto("id") + "/liquidacao", b.quem(), Map.of("meio", "DINHEIRO", "sessaoCaixa", b.caixa())));
+    }
+
+    /** Uma nota de débito paga em dinheiro ou por um cheque que volta; anula-se o recebimento e cancela-se a nota. */
+    private void debitarEAnular(Balcao b, String cliente, String banco, int volta) {
+        var nota = contar("nota de débito", pedir("POST", "/notas-debito", b.quem(),
+            Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", MOTIVO, "dataEmissao", INICIO,
+                "linhas", List.of(Map.of("descricao", "Juros", "quantidade", "1", "precoUnitario", "100", "desconto", "0", "taxaIva", "0.16")))));
+        if (nota.estado() != 201) return;
+        var caminho = "/notas-debito/" + nota.texto("id");
+        var emDinheiro = volta % 2 == 0;
+        var r = contar("recebimento", pedir("POST", caminho + "/recebimentos", b.quem(), emDinheiro ? recebimento("116", "DINHEIRO", "sessaoCaixa", b.caixa()) : recebimento("116", "CHEQUE", "contaBancaria", banco)));
+        if (r.estado() != 201) return;
+        var anulado = contar("recebimento anulado", pedir("POST", "/recebimentos/" + r.texto("id") + "/anulacao", b.quem(),
+            emDinheiro ? Map.of("motivo", MOTIVO, "sessaoCaixa", b.caixa()) : Map.of("motivo", MOTIVO, "naoCobrado", true)));
+        if (anulado.estado() == 200) contar("cancelamento", pedir("POST", caminho + "/cancelamento", b.quem(), Map.of("motivo", MOTIVO)));
     }
 
     /** Duas vezes o mesmo papel, pago em dinheiro e por transferência. Com cliente fica uma parte por pagar. */
