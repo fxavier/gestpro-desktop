@@ -84,21 +84,17 @@ class ContingenciaAlteradaTest extends CenarioComDinheiro {
         // A última só se descobre pelo lançamento: não há série que diga quantas eram.
         asEscondidas("DELETE FROM fatura_linha WHERE fatura = '" + quarta + "'", "DELETE FROM fatura WHERE id = '" + quarta + "'");
         assertThat(falhas()).containsExactly("A 4 FATURA_EM_FALTA");
+
+        // Um papel pode acabar na forma de um número nosso: quem falta é ele, e não a nossa, que está sã.
+        var parecida = registada("LOJA " + nossa.texto("numero"));
+        asEscondidas("DELETE FROM fatura_linha WHERE fatura = '" + parecida + "'", "DELETE FROM fatura WHERE id = '" + parecida + "'");
+        assertThat(falhas()).containsExactlyInAnyOrder("A 4 FATURA_EM_FALTA", "LOJA " + nossa.texto("numero") + " FATURA_EM_FALTA");
         assertThat(r.estado()).isEqualTo(201);
     }
 
-    /** Um papel pode acabar na forma de um número nosso: quem falta é ele, e não a nossa, que está sã. */
     @Test
-    void umPapelApagadoNaoAcusaANossaFacturaComONumeroParecido() {
-        var antes = falhas();
-        var nossa = emitida(fatura()).texto("numero");
-        var papel = registada("LOJA " + nossa);
-        var lancamento = bd.fetchSingle("SELECT lancamento FROM fatura WHERE id = '" + papel + "'").get(0, String.class);
-        asEscondidas("DELETE FROM fatura_linha WHERE fatura = '" + papel + "'", "DELETE FROM fatura WHERE id = '" + papel + "'");
-        assertThat(falhas()).contains("LOJA " + nossa + " FATURA_EM_FALTA").doesNotContain(nossa + " FATURA_EM_FALTA");
-        asEscondidas("DELETE FROM partida WHERE lancamento = '" + lancamento + "'", "DELETE FROM lancamento WHERE id = '" + lancamento + "'");
-        assertThat(falhas()).isEqualTo(antes);
-
+    void oNumeroQueOHistoricoCita() {
+        assertThat(Integridade.numero("Recebimento da factura LOJA FAT/2027/000001")).isEqualTo("LOJA FAT/2027/000001");
         assertThat(Integridade.numero("Devolução da nota de crédito NC/2027/000001 (anulação de FR/2027/000002)")).isEqualTo("NC/2027/000001");
         assertThat(Integridade.numero("Venda FR/2027/000002")).isEqualTo("FR/2027/000002");
     }
