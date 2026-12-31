@@ -40,6 +40,74 @@ O cliente recebe uma pasta por versão do Ubuntu, com o `.deb`, tudo de que ele 
 - Remover tira os programas e os serviços, e em Windows a regra da firewall. Os dados ficam.
 - As palavras-passe nunca vão na linha de comandos, e o PostgreSQL não escreve nos registos as instruções nem os pormenores dos erros.
 
+## Cópias de segurança e reposição
+
+O que está nesta secção é o que o servidor já faz e o que `gestpro-instalacao` tem de fazer para o usar. **Os scripts ainda não o fazem.** O formato das cópias está em `servidor.md`.
+
+**Ao instalar e ao actualizar:**
+
+1. Criar a base de prova, se não existir, com o administrador: `CREATE DATABASE gestpro_prova OWNER gestpro` e `REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC`. O nome é o da base do servidor com `_prova`. A conta `gestpro` continua sem `CREATEDB`.
+2. Escrever em `servidor.properties`:
+
+| Chave | Valor |
+| --- | --- |
+| `GESTPRO_POSTGRES_BIN` | a pasta `pgsql/bin` do pacote. Vazia, usam-se os programas do `PATH`, que têm de ser da versão 18 |
+| `GESTPRO_COPIAS` | a pasta do destino. Vazia, não se fazem cópias. Mantém-se ao actualizar |
+
+A conta do serviço tem de poder executar o que está em `pgsql/bin`.
+
+**`gestpro-instalacao destino <pasta>`**, como administrador:
+
+1. Criar a pasta, se faltar, e dar à conta do serviço o direito de lá escrever, só nessa pasta. Em Linux o serviço corre com `ProtectSystem=strict` e `ProtectHome=yes`: é preciso um `ReadWritePaths=-<pasta>` num ficheiro de `gestpro-servidor.service.d/` (o `-` deixa arrancar sem a pen), e uma pasta em `/home` não serve. Uma pen em FAT32 ou exFAT não tem donos: monta-se com `uid=` da conta do serviço.
+2. Correr a ferramenta com `destino <pasta>`, **com a conta do serviço**. Marca a pasta e avisa se está no disco dos dados.
+3. Se saiu com 0, escrever `GESTPRO_COPIAS` e reiniciar o serviço.
+
+**`gestpro-instalacao repor <pasta da cópia>`**, como administrador:
+
+1. Parar o serviço do servidor e deixar a base de dados a correr.
+2. Correr a ferramenta com `repor <pasta>`, **com a conta do serviço**, que tem de conseguir ler a cópia.
+3. Voltar a arrancar o serviço, corra como correr: até à troca, a base que havia fica intacta.
+4. Mostrar tudo o que a ferramenta escreveu. Diz o nome da base anterior e que Postos e utilizadores rever.
+
+**A ferramenta:** `<java> -jar servidor.jar <comando>`, com o Java do pacote.
+
+| Comando | O que faz |
+| --- | --- |
+| `destino <pasta>` | marca a pasta. Pode repetir-se |
+| `repor <pasta>` | repõe a cópia: a pasta com data, ou uma de `<dados>/salvaguardas/` |
+| `repor <pasta> --sem-salvaguarda` | o mesmo, se a base actual estiver tão estragada que não se consiga copiar. Mesmo assim ela fica, com outro nome |
+| `repor <pasta> --so-documentos` | só os PDF que faltem, depois de uma saída 9 |
+
+As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=<ficheiro>`, no formato de `servidor.properties`. **Nenhuma palavra-passe nem o código vão na linha de comandos.**
+
+| Variável | Para quê |
+| --- | --- |
+| `GESTPRO_DADOS` | a pasta de dados. É a única que `destino` precisa |
+| `GESTPRO_BD_URL`, `GESTPRO_BD_UTILIZADOR`, `GESTPRO_BD_PALAVRA_PASSE` | as do servidor |
+| `GESTPRO_BD_ADMIN_UTILIZADOR`, `GESTPRO_BD_ADMIN_PALAVRA_PASSE` | o administrador do PostgreSQL. Só cria, muda de nome e apaga bases. `--so-documentos` não precisa dele |
+| `GESTPRO_POSTGRES_BIN` | como acima |
+| `GESTPRO_CODIGO_DE_RECUPERACAO` | opcional. Sem ela pergunta-se no terminal, e só se a chave desta máquina não abrir a cópia |
+
+| Saída | O que aconteceu |
+| --- | --- |
+| 0 | feito |
+| 2 | faltam argumentos ou configuração |
+| 3 | a cópia está incompleta, estragada ou foi alterada |
+| 4 | a cópia é de uma versão mais recente do GestPro |
+| 5 | o Código de recuperação não a abre |
+| 6 | o servidor ainda está a correr, ou há outra reposição |
+| 7 | não se conseguiu guardar a base actual |
+| 8 | falhou a meio |
+| 9 | **a base ficou reposta**, mas faltam PDF. A lista vem escrita |
+| 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
+
+Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer (a JVM que não arranca, por exemplo) trata-se como 8.
+
+- **A conta do serviço é obrigatória**, porque o que outra conta escrevesse na pasta de dados o servidor não o conseguia ler. Em Linux, `runuser -u gestpro-servidor --`. Em Windows, onde ninguém entra com `NT SERVICE\GestProServidor`, o caminho previsto é uma tarefa agendada com essa conta e um `--configuracao` temporário, numa pasta que só ela e os administradores leiam, apagado no fim. **Está por provar.**
+- **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda). A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` deve dizer como as apagar.
+- **Num computador novo**, instala-se o Servidor, arranca-se uma vez e só depois se repõe. O `id` é outro: é preciso uma Licença nova, encerrar as séries e, para copiar, um destino novo, que pode ser outra pasta do mesmo disco.
+- O `pg_dump` sem cifra de antes de cada actualização continua como está, e não conta como cópia de segurança.
+
 **A saber:** em Windows, o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.
 
 **Nenhum pacote aceita licenças reais** enquanto `chaves-publicas.json` estiver vazio (ver `servidor.md`). No CI, a prova usa uma chave que só existe nessa execução.
