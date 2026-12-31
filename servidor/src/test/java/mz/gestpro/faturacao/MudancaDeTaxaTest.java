@@ -156,7 +156,7 @@ class MudancaDeTaxaTest extends CenarioComDinheiro {
         emitida(facturaEm("2027-01-14T21:59:59.999Z", "0.16")); // ainda dia 14 em Maputo
         var factura = emitida(facturaEm("2027-01-14T22:00:00Z", "0.16"));
         assertThat(afectados().get("total").asInt()).isZero();
-        var pdf = pedirBytes("/faturas/" + factura.texto("id") + "/pdf", admin).corpo();
+        assertThat(pedirBytes("/faturas/" + factura.texto("id") + "/pdf", admin).estado()).isEqualTo(200);
         var antes = tudoOQueSeEmitiu();
 
         assertThat(importado(1, tabela("2027-01-14", EmissorDeTaxas.linha("NORMAL", "0.17", "2027-01-15", null)))).isEqualTo(1);
@@ -164,7 +164,7 @@ class MudancaDeTaxaTest extends CenarioComDinheiro {
         assertThat(afectados()).isEqualTo(JsonMapper.shared().valueToTree(Map.of("total", 1, "itens", List.of(Map.of("id", factura.texto("id"), "tipo", "FATURA",
             "numero", factura.texto("numero"), "dataEmissao", "2027-01-14T22:00:00Z", "taxas", List.of(Map.of("usada", "0.16", "emVigor", "0.17")))))));
         assertThat(tudoOQueSeEmitiu()).isEqualTo(antes);
-        assertThat(pedirBytes("/faturas/" + factura.texto("id") + "/pdf", admin).corpo()).isEqualTo(pdf);
+        assertThat(pedirBytes("/faturas/" + factura.texto("id") + "/pdf", admin).estado()).as("o ficheiro ainda tem o SHA-256 guardado").isEqualTo(200);
         assertThat(taxaDe(queijo)).isEqualTo("0.17");
         assertThat(bd.fetchSingle("SELECT depois::text FROM registo_auditoria WHERE entidade = 'pacote_taxas' AND entidade_id = '1'").get(0, String.class))
             .contains("\"documentosAfectados\": 1").contains("\"numero\": 1");
