@@ -259,7 +259,7 @@ export function Talao({
         </button>
       )}
       <div>
-        <Erro erro={falha} />
+        <Erro erro={falha} semFoco />
         {semImpressora && (
           <p role="alert" className="aviso urgente">
             Este Posto não tem impressora de talões. {garantia} <Link to="/impressora">Escolher a impressora</Link>
@@ -367,13 +367,15 @@ export function Papel({ caminho, rotulo }: { caminho: string; rotulo: string }) 
   const [feito, setFeito] = useState('');
   return (
     <>
-      <Erro erro={erro} />
+      <Erro erro={erro} semFoco />
       {feito && <p role="status">{feito}</p>}
+      {/* Sem `disabled`, que tirava o foco. */}
       <button
         type="button"
         className="secundario"
-        disabled={aDecorrer}
+        aria-disabled={aDecorrer || undefined}
         onClick={() =>
+          !aDecorrer &&
           void executar(async () => {
             setFeito('');
             const impressora = await nativa.obterImpressora();

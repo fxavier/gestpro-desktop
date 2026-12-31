@@ -1,9 +1,9 @@
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
-import { modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { ADMIN, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const VER = ['clientes:ver', 'fornecedores:ver', 'financas:banca:contas:leitura', 'faturacao:leitura'];
 const TUDO = [
@@ -116,6 +116,7 @@ it('cria e altera fornecedores e mostra a recusa de código ou NUIT repetido', a
   await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
   await screen.findByRole('heading', { name: 'Novo fornecedor' });
   await utilizador.click(await screen.findByRole('button', { name: `Desactivar ${FORNECEDOR.nome}` }));
+  await utilizador.click(screen.getByRole('button', { name: 'Desactivar' }));
   await screen.findByRole('rowheader', { name: FORNECEDOR.nome });
   expect(simulador.pedidos.some((p) => p.metodo === 'DELETE' && p.caminho === '/fornecedores/f1/activacao')).toBe(true);
 });
@@ -146,4 +147,62 @@ it('em Leitura os fornecedores não se gravam e o ecrã diz porquê', async () =
   await abrirEm(simulador, 'Fornecedores');
   expect(await screen.findByRole('button', { name: 'Criar fornecedor' })).toBeDisabled();
   expect(screen.getAllByText(MENSAGENS_ERRO.INSTALACAO_EM_LEITURA, { selector: 'p' })[0]).toBeVisible();
+});
+
+const desactivacoes = (simulador: Simulador) => simulador.pedidos.filter((p) => p.metodo === 'DELETE' && p.caminho.endsWith('/activacao'));
+
+it.each([
+  ['Clientes', JOSE.nome],
+  ['Fornecedores', FORNECEDOR.nome],
+])('%s: desactivar pergunta o motivo, que segue se se escreveu um', async (area, nome) => {
+  const simulador = servidor();
+  simulador.rotas['DELETE /clientes/{id}/activacao'] = () => resposta(204);
+  const utilizador = await abrirEm(simulador, area);
+  const botao = () => screen.getByRole('button', { name: `Desactivar ${nome}` });
+  await utilizador.click(await screen.findByRole('button', { name: `Desactivar ${nome}` }));
+  expect(screen.getByRole('alertdialog', { name: `Desactivar ${nome}?` })).toHaveFocus();
+  await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+  expect(botao()).toHaveFocus();
+  expect(desactivacoes(simulador)).toEqual([]);
+
+  await utilizador.click(botao());
+  await utilizador.type(screen.getByLabelText('Motivo (opcional)'), '  Fechou a obra  ');
+  await utilizador.click(screen.getByRole('button', { name: 'Desactivar' }));
+  await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  await utilizador.click(botao());
+  await utilizador.click(screen.getByRole('button', { name: 'Desactivar' }));
+  await waitFor(() => expect(desactivacoes(simulador)).toHaveLength(2));
+  expect(desactivacoes(simulador).map((p) => p.corpo)).toEqual([{ motivo: 'Fechou a obra' }, undefined]);
+});
+
+const HISTORICO: Esquemas['HistoricoDoCliente'] = {
+  total: 4,
+  itens: [
+    { id: 'a1', tipo: 'DESACTIVACAO', data: '2026-03-20T10:00:00.000Z', motivo: 'Fechou a obra', autor: ADMIN.id },
+    { id: 'n1', tipo: 'COMPENSACAO', data: '2026-03-15T10:00:00.000Z', numero: 'NC/1', valor: '200.00', fatura: 'FAT/2026/000001' },
+    { id: 'r1', tipo: 'RECEBIMENTO', data: '2026-03-12T10:00:00.000Z', numero: 'REC/1', debito: '0.00', credito: '500.00' },
+    { id: 'f9', tipo: 'FATURA_RECIBO', data: '2026-03-10T10:00:00.000Z', numero: 'FR/1', debito: '100.00', credito: '100.00', venda: 'VND/7' },
+  ],
+};
+
+it('abre o histórico do cliente, com os documentos, o motivo da desactivação e a compensação', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /clientes/{id}/historico'] = () => resposta(200, HISTORICO);
+  const utilizador = await abrirEm(simulador, 'Clientes');
+  await utilizador.click(await screen.findByRole('link', { name: `Histórico de ${JOSE.nome}` }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Histórico do cliente' })).toHaveFocus();
+  const tabela = await screen.findByRole('table', { name: 'Histórico' });
+  const [, desactivado, compensacao, recebimento, factura] = within(tabela).getAllByRole('row');
+  expect(desactivado).toHaveTextContent(/Desactivado.*Motivo: Fechou a obra/);
+  expect(compensacao).toHaveTextContent(/Compensação.*NC\/1.*Abateu 200,00 MT à factura FAT\/2026\/000001/);
+  expect(recebimento).toHaveTextContent(/Recebimento.*REC\/1.*500,00/);
+  expect(factura).toHaveTextContent(/Factura-recibo.*FR\/1.*Venda do POS VND\/7/);
+  expect(within(factura as HTMLElement).getByRole('link', { name: 'FR/1' })).toBeVisible();
+  expect(within(compensacao as HTMLElement).queryByRole('link')).not.toBeInTheDocument();
+});
+
+it('sem ler facturação não há histórico', async () => {
+  await abrirEm(servidor(TUDO.filter((p) => p !== 'faturacao:leitura')), 'Clientes');
+  await screen.findByRole('rowheader', { name: JOSE.nome });
+  expect(screen.queryByRole('link', { name: `Histórico de ${JOSE.nome}` })).not.toBeInTheDocument();
 });

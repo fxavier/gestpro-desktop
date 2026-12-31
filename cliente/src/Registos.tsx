@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BotaoDeGravar, Erro, Formulario, Titulo, useAccao } from './comum';
+import { BotaoDeGravar, Campo, Confirmar, Erro, Formulario, mudarEFocar, Titulo, useAccao } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { Paginas } from './Paginas';
@@ -19,6 +19,7 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   lista,
   novo = 'Novo',
   acoes,
+  comMotivo,
 }: {
   titulo: string;
   singular: string;
@@ -33,6 +34,8 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   novo?: 'Novo' | 'Nova';
   /** Mais acções em cada linha, só de consulta. */
   acoes?: (registo: T) => ReactNode;
+  /** O contrato aceita um motivo, opcional, ao desactivar. */
+  comMotivo?: boolean;
 }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
@@ -43,6 +46,19 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   const edita = pode(permissoes.editar);
   const activa = pode(permissoes.activacao);
   const actualizar = () => consultas.invalidateQueries();
+  const [aDesactivar, setADesactivar] = useState<T | null>(null);
+  const [motivo, setMotivo] = useState('');
+  const mudarSituacao = (registo: T, porque?: string) =>
+    executar(async () => {
+      await pedir(
+        estaActivo(registo) ? 'DELETE' : 'PUT',
+        `${caminho}/${registo.id}/activacao`,
+        porque ? { motivo: porque } : undefined,
+      );
+      await actualizar();
+      // O botão da linha passou a «Activar»: o foco vai para ele.
+      if (comMotivo) mudarEFocar(() => setADesactivar(null), `[data-situacao="${registo.id}"]`);
+    });
 
   return (
     <>
@@ -97,12 +113,12 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
                           razao={razao}
                           disabled={aDecorrer}
                           aria-label={`${estaActivo(registo) ? 'Desactivar' : 'Activar'} ${registo.nome}`}
-                          onClick={() =>
-                            void executar(async () => {
-                              await pedir(estaActivo(registo) ? 'DELETE' : 'PUT', `${caminho}/${registo.id}/activacao`);
-                              await actualizar();
-                            })
-                          }
+                          data-situacao={registo.id}
+                          onClick={() => {
+                            if (!comMotivo || !estaActivo(registo)) return void mudarSituacao(registo);
+                            setMotivo('');
+                            setADesactivar(registo);
+                          }}
                         >
                           {estaActivo(registo) ? 'Desactivar' : 'Activar'}
                         </BotaoDeGravar>
@@ -115,6 +131,18 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
           </table>
         )}
       />
+      {aDesactivar && (
+        <Confirmar
+          key={aDesactivar.id}
+          titulo={`Desactivar ${aDesactivar.nome}?`}
+          botao="Desactivar"
+          aDecorrer={aDecorrer}
+          confirmar={() => void mudarSituacao(aDesactivar, motivo.trim())}
+          voltar={() => mudarEFocar(() => setADesactivar(null), `[data-situacao="${aDesactivar.id}"]`)}
+        >
+          <Campo rotulo="Motivo (opcional)" value={motivo} maxLength={500} onChange={(e) => setMotivo(e.target.value)} />
+        </Confirmar>
+      )}
       {aAlterar ? (
         // A chave refaz o formulário, e o título recebe o foco, a cada registo que se abre.
         <section key={aAlterar.id} aria-label={`Alterar ${aAlterar.nome}`}>

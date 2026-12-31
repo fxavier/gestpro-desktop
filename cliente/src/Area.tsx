@@ -28,6 +28,7 @@ import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Factura, Facturas } from './Facturas';
 import { Fornecedores } from './Fornecedores';
+import { Historico } from './Historico';
 import { ImpressoraDoPosto } from './Impressora';
 import { Importacao } from './Importacao';
 import { Licenca } from './Licenca';
@@ -107,6 +108,7 @@ function criarRouter() {
       rota('/importacao', Importacao),
       rota('/auditoria', Auditoria),
       rota('/clientes/$id/conta-corrente', ContaCorrente),
+      rota('/clientes/$id/historico', Historico),
       rota('/fornecedores', Fornecedores),
       rota('/contas-bancarias', ContasBancarias),
       rota('/stock', Stock),

@@ -151,11 +151,12 @@ function detalheDe({ codigo, detalhes }: Recusa) {
   return undefined;
 }
 
-export function Erro({ erro }: { erro: unknown }) {
+/** `semFoco`: o erro que chega quando quem o pediu já pode estar noutra coisa. Anuncia-se e não mexe no ecrã. */
+export function Erro({ erro, semFoco }: { erro: unknown; semFoco?: boolean }) {
   const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (erro) caixa.current?.focus();
-  }, [erro]);
+    if (erro && !semFoco) caixa.current?.focus();
+  }, [erro, semFoco]);
   if (!erro) return null;
   const campos = erro instanceof Recusa ? Object.entries(erro.campos) : [];
   return (

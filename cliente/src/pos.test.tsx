@@ -1396,3 +1396,58 @@ it('com o carrinho vazio, a sessão POS fecha sem perguntar', async () => {
   await utilizador.click(screen.getByRole('button', { name: 'Fechar a sessão POS' }));
   await screen.findByRole('button', { name: 'Abrir sessão POS' });
 });
+
+const pergunta = () => screen.queryByRole('alertdialog', { name: 'Fechar a sessão POS?' });
+const fecharPos = () => screen.getByRole('button', { name: 'Fechar a sessão POS' });
+
+it('a pergunta de fechar a sessão POS não passa de uma venda para a outra', async () => {
+  const utilizador = await abrirPos(loja());
+  await lerOSeguinte();
+  await utilizador.click(fecharPos());
+  expect(pergunta()).toBeVisible();
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  await utilizador.click(screen.getByRole('button', { name: 'Nova venda' }));
+  expect(pergunta()).not.toBeInTheDocument();
+  await lerOSeguinte();
+  expect(pergunta()).not.toBeInTheDocument();
+});
+
+it('tirados os artigos, a pergunta de fechar a sessão POS sai e não volta sozinha', async () => {
+  const utilizador = await abrirPos(loja());
+  await lerOSeguinte();
+  await utilizador.click(fecharPos());
+  await utilizador.click(screen.getByRole('button', { name: /^Retirar Água/ }));
+  expect(pergunta()).not.toBeInTheDocument();
+  await lerOSeguinte();
+  expect(pergunta()).not.toBeInTheDocument();
+});
+
+it('o alerta do código só desloca o ecrã quando aparece, não a cada desenho', async () => {
+  const subir = vi.fn();
+  Element.prototype.scrollIntoView = subir;
+  try {
+    const utilizador = await abrirPos(loja());
+    await ler('000000000000');
+    await screen.findByText('Código desconhecido: 000000000000');
+    expect(subir).toHaveBeenCalledTimes(1);
+    await utilizador.type(screen.getByLabelText('Código ou nome do produto (F2)'), 'cim');
+    expect(subir).toHaveBeenCalledTimes(1);
+    await ler('999999999999');
+    await screen.findByText('Código desconhecido: 999999999999');
+    expect(subir).toHaveBeenCalledTimes(2);
+  } finally {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  }
+});
+
+it('a impressão pedida que falha mais tarde avisa sem tirar o foco', async () => {
+  const simulador = lojaComImpressora();
+  const utilizador = await vender(simulador);
+  await screen.findByText('Talão impresso.');
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  const imprimir = screen.getByRole('button', { name: 'Imprimir talão outra vez' });
+  await utilizador.click(imprimir);
+  expect(await screen.findByRole('alert')).toBeVisible();
+  expect(imprimir).toHaveFocus();
+});

@@ -238,6 +238,8 @@ function Venda({
   const procuraCliente = !porPin && pode('clientes:ver');
   const meios = (Object.keys(MEIOS_DE_VENDA) as Meio[]).filter((m) => m !== 'CREDITO' || (carrinho.cliente && !porPin));
   const pronto = !!pagamentos && linhas.length > 0 && aProcurar === 0 && !aVender;
+  // A pergunta é sobre este carrinho: sem artigos, ou com a venda a caminho, deixa de valer e não volta sozinha.
+  if (aFechar && (!linhas.length || aVender)) setAFechar(false);
 
   // O foco começa no código e volta a ele quando se fecha o resumo de uma venda.
   const concluida = !!vendida;
@@ -365,16 +367,13 @@ function Venda({
     return () => window.removeEventListener('keydown', tecla);
   }, []);
 
-  // Um código que não entrou tem de se ver: o artigo sairia sem ser cobrado.
+  // Um código que não entrou tem de se ver: o artigo sairia sem ser cobrado. Só quando aparece, e não a cada desenho.
+  const noAlarme = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    noAlarme.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [alerta]);
   const alarme = alerta && (
-    <p
-      key={alerta}
-      ref={(aviso) => {
-        aviso?.scrollIntoView?.({ block: 'nearest' });
-      }}
-      role="alert"
-      className="erro"
-    >
+    <p key={alerta} ref={noAlarme} role="alert" className="erro">
       {alerta}
     </p>
   );
