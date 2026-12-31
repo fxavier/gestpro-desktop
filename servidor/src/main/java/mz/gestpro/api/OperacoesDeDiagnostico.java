@@ -47,7 +47,7 @@ class OperacoesDeDiagnostico {
         try (var zip = new ZipOutputStream(bytes)) {
             for (var seccao : seccoes.stream().sorted(Comparator.comparing(SeccaoDoDiagnostico::ficheiro)).toList()) {
                 zip.putNextEntry(new ZipEntry(seccao.ficheiro()));
-                zip.write(json.writeValueAsBytes(conteudo(seccao)));
+                zip.write(escrita(seccao));
                 zip.closeEntry();
             }
         }
@@ -57,12 +57,12 @@ class OperacoesDeDiagnostico {
     }
 
     /** Da falha vai só o tipo: a mensagem pode trazer dados. */
-    private static Object conteudo(SeccaoDoDiagnostico seccao) {
+    private byte[] escrita(SeccaoDoDiagnostico seccao) {
         try {
-            return seccao.conteudo();
+            return json.writeValueAsBytes(seccao.conteudo());
         } catch (RuntimeException e) {
             REGISTO.warn("Uma secção do diagnóstico falhou", e);
-            return Map.of("erro", e instanceof Recusa r ? r.codigo().name() : e.getClass().getName());
+            return json.writeValueAsBytes(Map.of("erro", e instanceof Recusa r ? r.codigo().name() : e.getClass().getName()));
         }
     }
 }
