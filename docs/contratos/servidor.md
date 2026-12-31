@@ -163,7 +163,15 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, contas bancárias, terminais, armazéns e taxas, e as anulações e cancelamentos. Os documentos fiscais não se repetem lá: já dizem quem os emitiu. Nunca leva palavras-passe, PIN nem códigos.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
+
+## Histórico do cliente
+
+É uma consulta: os documentos são da Faturação, que pede as mudanças de situação ao Núcleo (`nucleo.MudancasDeSituacao`) e o número da venda ao POS (`faturacao.VendasNosDocumentos`). A compensação de uma nota de crédito aparece só aqui, sem débito nem crédito: na conta-corrente seria um segundo crédito.
+
+## Diagnóstico
+
+Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostico`, um ficheiro JSON do zip. **Nenhuma leva dados pessoais nem segredos**: contagens e versões, nunca o que as linhas têm. Os registos recolhem-se em memória (os últimos 500, desde o arranque), sem argumentos nem mensagens de excepções, e a mensagem só vai se for de uma classe nossa. Por isso a mensagem de `LOG` é sempre uma constante, e os dados vão nos argumentos (`DiagnosticoTest` falha se não for).
 
 ## O segundo hash
 

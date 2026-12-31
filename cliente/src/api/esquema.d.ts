@@ -360,6 +360,7 @@ export interface paths {
         get?: never;
         put: operations["activarCliente"];
         post?: never;
+        /** @description O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele. */
         delete: operations["desactivarCliente"];
         options?: never;
         head?: never;
@@ -1419,6 +1420,42 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/clientes/{id}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. A linha COMPENSACAO, que a conta-corrente não tem, mostra o que uma nota de crédito abateu a uma factura: não é um segundo crédito, não tem débito nem crédito e não muda nenhum saldo. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura. */
+        get: operations["consultarHistoricoDoCliente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diagnostico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença. */
+        get: operations["descarregarDiagnostico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/fornecedores": {
         parameters: {
             query?: never;
@@ -1466,6 +1503,7 @@ export interface paths {
         get?: never;
         put: operations["activarFornecedor"];
         post?: never;
+        /** @description O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele. */
         delete: operations["desactivarFornecedor"];
         options?: never;
         head?: never;
@@ -2941,6 +2979,9 @@ export interface components {
             /** @description De todas as páginas */
             total: number;
         };
+        Desactivacao: {
+            motivo?: string;
+        };
         MovimentoDaConta: {
             /** Format: uuid */
             documento: string;
@@ -2951,6 +2992,39 @@ export interface components {
             data: string;
             debito: components["schemas"]["Dinheiro"];
             credito: components["schemas"]["Dinheiro"];
+        };
+        FactoDoCliente: {
+            /**
+             * Format: uuid
+             * @description O do documento, ou o do facto na Auditoria
+             */
+            id: string;
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO" | "RECEBIMENTO" | "ANULACAO" | "DEVOLUCAO" | "COMPENSACAO" | "CANCELAMENTO" | "ACTIVACAO" | "DESACTIVACAO";
+            /** Format: date-time */
+            data: string;
+            /** @description Só nos documentos, como o débito e o crédito */
+            numero?: string;
+            debito?: components["schemas"]["Dinheiro"];
+            credito?: components["schemas"]["Dinheiro"];
+            /** @description Número da venda do POS de onde veio o documento */
+            venda?: string;
+            /** @description De uma desactivação, se se deu um */
+            motivo?: string;
+            /**
+             * Format: uuid
+             * @description De uma activação ou desactivação
+             */
+            autor?: string;
+            /** @description Só numa compensação: o que a nota de crédito (numero) abateu */
+            valor?: components["schemas"]["Dinheiro"];
+            /** @description Só numa compensação: o número da factura abatida */
+            fatura?: string;
+        };
+        HistoricoDoCliente: {
+            itens: components["schemas"]["FactoDoCliente"][];
+            /** @description De todas as páginas */
+            total: number;
         };
         ContaCorrente: {
             emAberto: components["schemas"]["Dinheiro"];
@@ -4068,7 +4142,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Desactivacao"];
+            };
+        };
         responses: {
             /** @description Desactivado */
             204: {
@@ -5755,6 +5833,52 @@ export interface operations {
             default: components["responses"]["Erro"];
         };
     };
+    consultarHistoricoDoCliente: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoricoDoCliente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarDiagnostico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
     listarFornecedores: {
         parameters: {
             query?: {
@@ -5884,7 +6008,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Desactivacao"];
+            };
+        };
         responses: {
             /** @description Feito */
             204: {

@@ -82,7 +82,7 @@ public class Acesso {
                 .set(CODIGO_RECUPERACAO.CRIADO_EM, relogio.instant())
                 .execute();
             registo.acrescentar(Accao.ADMINISTRADOR_CRIADO, id, null);
-            postos.emparelharSemCodigo(segredo);
+            postos.emparelharSemCodigo(segredo, id);
         });
         codigoDeArranque.apagar();
         return recuperacao;
@@ -224,7 +224,7 @@ public class Acesso {
             bd.update(UTILIZADOR).set(UTILIZADOR.PALAVRA_PASSE, resumo).where(UTILIZADOR.ID.eq(alvo.getId())).execute();
             falhas.apagar(alvo.getNomeUtilizador());
             // Primeiro o Posto e só depois as sessões, como quem entra: ao contrário, um esperava pelo outro.
-            substituido.set(postos.emparelharSemCodigo(segredo));
+            substituido.set(postos.emparelharSemCodigo(segredo, alvo.getId()));
             sessoes.terminarTodas(alvo.getId());
             registo.acrescentar(Accao.ACESSO_RECUPERADO, alvo.getId(), null);
             return null;

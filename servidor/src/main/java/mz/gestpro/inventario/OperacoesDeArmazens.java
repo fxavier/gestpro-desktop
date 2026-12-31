@@ -1,5 +1,7 @@
 package mz.gestpro.inventario;
 
+import mz.gestpro.contratos.UtilizadorAutenticado;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import static mz.gestpro.contratos.Modulo.INVENTARIO;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
@@ -50,27 +52,27 @@ class OperacoesDeArmazens {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:configurar")
-    ArmazensNaBase.Armazem criarArmazem(@Valid @RequestBody DadosDoArmazem dados) {
-        return armazens.criar(dados);
+    ArmazensNaBase.Armazem criarArmazem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody DadosDoArmazem dados) {
+        return armazens.criar(dados, autor.id());
     }
 
     @PutMapping("/{id}")
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:configurar")
-    ArmazensNaBase.Armazem alterarArmazem(@PathVariable UUID id, @Valid @RequestBody DadosDoArmazem dados) {
-        return armazens.alterar(id, dados);
+    ArmazensNaBase.Armazem alterarArmazem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody DadosDoArmazem dados) {
+        return armazens.alterar(id, dados, autor.id());
     }
 
     @PutMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:configurar")
-    void activarArmazem(@PathVariable UUID id) {
-        armazens.activar(id);
+    void activarArmazem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        armazens.activar(id, autor.id());
     }
 
     @DeleteMapping("/{id}/activacao")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:configurar")
-    void desactivarArmazem(@PathVariable UUID id) {
-        armazens.desactivar(id);
+    void desactivarArmazem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        armazens.desactivar(id, autor.id());
     }
 }

@@ -1,5 +1,7 @@
 package mz.gestpro.nucleo.cadastros;
 
+import mz.gestpro.contratos.UtilizadorAutenticado;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import static mz.gestpro.contratos.Modulo.NUCLEO;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
@@ -50,7 +52,7 @@ class OperacoesDaEmpresa {
 
     @PutMapping
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "core_tenancy:configurar")
-    EmpresasNaBase.Empresa preencherEmpresa(@Valid @RequestBody DadosDaEmpresa dados) {
-        return empresas.preencher(dados);
+    EmpresasNaBase.Empresa preencherEmpresa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody DadosDaEmpresa dados) {
+        return empresas.preencher(dados, autor.id());
     }
 }

@@ -37,15 +37,19 @@ class Historico {
     }
 
     void alterar(UpdatableRecord<?> ficha, UUID autor) {
-        mudar(ficha, "ALTERAR", autor);
+        mudar(ficha, "ALTERAR", null, autor);
     }
 
     void activar(UpdatableRecord<?> ficha, boolean activo, UUID autor) {
-        mudar(ficha, activo ? "ACTIVAR" : "DESACTIVAR", autor);
+        activar(ficha, activo, null, autor);
+    }
+
+    void activar(UpdatableRecord<?> ficha, boolean activo, String motivo, UUID autor) {
+        mudar(ficha, activo ? "ACTIVAR" : "DESACTIVAR", motivo, autor);
     }
 
     /** O que ficou igual não se regista. */
-    private void mudar(UpdatableRecord<?> ficha, String operacao, UUID autor) {
+    private void mudar(UpdatableRecord<?> ficha, String operacao, String motivo, UUID autor) {
         var antes = new LinkedHashMap<String, Object>();
         var depois = new LinkedHashMap<String, Object>();
         for (var campo : ficha.fields()) {
@@ -55,7 +59,9 @@ class Historico {
             antes.put(campo.getName(), era);
             depois.put(campo.getName(), fica);
         }
-        if (!depois.isEmpty()) auditoria.registar(ficha.getTable().getName(), ficha.get("id").toString(), operacao, antes, depois, autor);
+        if (depois.isEmpty()) return;
+        if (motivo != null) depois.put("motivo", motivo);
+        auditoria.registar(ficha.getTable().getName(), ficha.get("id").toString(), operacao, antes, depois, autor);
     }
 
     /** Dinheiro e quantidades em texto, com as casas da coluna: 450 e 450.00 são o mesmo. */
