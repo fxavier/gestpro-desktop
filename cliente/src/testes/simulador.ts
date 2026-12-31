@@ -1,5 +1,13 @@
 import type { components, paths } from '../api/esquema';
-import type { Ligacao, LigacaoNativa, Pedido, Resposta } from '../ligacao/contrato';
+import type {
+  EstadoImpressora,
+  Impressora,
+  ImpressoraNativa,
+  Ligacao,
+  LigacaoNativa,
+  Pedido,
+  Resposta,
+} from '../ligacao/contrato';
 
 /** Uma rota do OpenAPI: um caminho errado nos testes não compila. */
 export type Rota = `${Pedido['metodo']} ${keyof paths}`;
@@ -27,7 +35,12 @@ export function resposta<Corpo>(estado: number, corpo?: NoInfer<Corpo>): Respost
 }
 
 /** O servidor simulado, visto pela interface através de uma LigacaoNativa. */
-export class Simulador implements LigacaoNativa {
+export class Simulador implements LigacaoNativa, Omit<ImpressoraNativa, 'imprimir'> {
+  impressora: Impressora | null = null;
+  filas: string[] = [];
+  estadoDaImpressora: EstadoImpressora = 'DESCONHECIDO';
+  falhaNasFilas: string | null = null;
+  falhaAoGuardarImpressora: string | null = null;
   ligacao: Ligacao | null = { endereco: 'https://192.168.1.10:8443', impressaoDigital: 'a'.repeat(64) };
   /** Enquanto definida, nenhum pedido chega ao servidor. */
   falha: string | null = null;
@@ -36,7 +49,26 @@ export class Simulador implements LigacaoNativa {
   rotas: { [R in Rota]?: Tratar<R> } = {
     'GET /saude': () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' }),
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
+    'GET /sessao/operadores': () => resposta(200, { itens: [] }),
   };
+
+  async listarImpressoras() {
+    if (this.falhaNasFilas) throw { codigo: this.falhaNasFilas };
+    return this.filas;
+  }
+
+  async obterImpressora() {
+    return this.impressora;
+  }
+
+  async definirImpressora(impressora: Impressora | null) {
+    if (this.falhaAoGuardarImpressora) throw { codigo: this.falhaAoGuardarImpressora };
+    this.impressora = structuredClone(impressora);
+  }
+
+  async estadoImpressora() {
+    return this.estadoDaImpressora;
+  }
 
   async obterLigacao() {
     return this.ligacao;

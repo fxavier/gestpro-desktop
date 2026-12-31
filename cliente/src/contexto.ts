@@ -1,9 +1,14 @@
 import { createContext, useContext } from 'react';
-import type { Metodo } from './ligacao/contrato';
+import type { Metodo, Pedido } from './ligacao/contrato';
 import type { Esquemas } from './servidor';
 
 /** Todos os pedidos passam por aqui: é o único sítio que conhece o testemunho e trata a sessão expirada. */
-export type Pedir = <T = void>(metodo: Metodo, caminho: string, corpo?: unknown) => Promise<T>;
+export type Pedir = <T = void>(
+  metodo: Metodo,
+  caminho: string,
+  corpo?: unknown,
+  aprovacao?: Pedido['aprovacao'],
+) => Promise<T>;
 
 export const ContextoPedir = createContext<Pedir | null>(null);
 
@@ -16,6 +21,8 @@ export function usePedir() {
 export interface Sessao {
   utilizador: Esquemas['UtilizadorAutenticado'];
   sair: () => void;
+  /** Aberta por PIN: o servidor só a deixa passar no que é do POS, e o ecrã só mostra isso. */
+  porPin: boolean;
 }
 
 export const ContextoSessao = createContext<Sessao | null>(null);

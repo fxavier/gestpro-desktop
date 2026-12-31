@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
 import { ContextoAbrirPdf, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
+import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoOperacoes } from './operacao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
@@ -12,6 +13,7 @@ import { useJaPassou } from './tempo';
 
 const VERSAO_DO_POSTO = (JSON.parse(pacote) as { version: string }).version;
 const INTERVALO_SAUDE_MS = 15_000;
+const PARADO_MS = 10 * 60_000;
 
 /** Porque é que o Posto não pode operar. */
 type Bloqueio =
@@ -63,9 +65,10 @@ export function Ligado({
   // Sobrevive ao fim da sessão; ver ProvedorDeEmissao.
   const [guardadas] = useState<React.ContextType<typeof ContextoGuardadas>>(() => new Map());
   const [operacoes] = useState<React.ContextType<typeof ContextoOperacoes>>(() => new Map());
+  const [carrinhos] = useState<React.ContextType<typeof ContextoPos>>(() => new Map());
   // O testemunho só existe aqui, em memória.
   const testemunho = useRef<string | undefined>(undefined);
-  const [sessao, setSessao] = useState<(SessaoAberta & { desde: number }) | null>(null);
+  const [sessao, setSessao] = useState<(SessaoAberta & { desde: number; porPin: boolean }) | null>(null);
   const [recado, setRecado] = useState<string | null>(null);
 
   const terminarSessao = useCallback(
@@ -96,8 +99,9 @@ export function Ligado({
       const problema = resposta.corpo as Partial<Esquemas['Erro']> | null;
       const recusa = new Recusa(resposta.estado, problema?.codigo, problema?.campos, problema?.detalhes);
       // Uma resposta atrasada de uma sessão anterior não termina a actual.
-      if (recusa.codigo === 'SESSAO_INVALIDA' && usado && usado === testemunho.current) {
-        terminarSessao(MENSAGENS_ERRO.SESSAO_INVALIDA);
+      // O Posto desactivado perde a sessão: volta-se à entrada, que pede o Emparelhamento.
+      if ((recusa.codigo === 'SESSAO_INVALIDA' || recusa.codigo === 'POSTO_NAO_EMPARELHADO') && usado && usado === testemunho.current) {
+        terminarSessao(MENSAGENS_ERRO[recusa.codigo]);
       }
       if (recusa.codigo === 'BASE_DADOS_INDISPONIVEL') bloquear({ tipo: 'baseDados' });
       if (metodo !== 'GET' && recusa.codigo && ESTADO_MUDOU.includes(recusa.codigo)) void consultas.invalidateQueries();
@@ -106,8 +110,10 @@ export function Ligado({
     [mudarServidor, terminarSessao, consultas, bloquear],
   );
   const enviar = useCallback(
-    <T,>(usado: string | undefined, ...[metodo, caminho, corpo]: Parameters<Pedir>) =>
-      tratar<T>(usado, metodo, () => nativa.pedir({ metodo, caminho, testemunho: usado, corpo })),
+    <T,>(usado: string | undefined, ...[metodo, caminho, corpo, aprovacao]: Parameters<Pedir>) =>
+      tratar<T>(usado, metodo, () =>
+        nativa.pedir({ metodo, caminho, testemunho: usado, corpo, ...(aprovacao && { aprovacao }) }),
+      ),
     [nativa, tratar],
   );
   const abrirPdf = useCallback(
@@ -156,19 +162,47 @@ export function Ligado({
     bloqueado.current = bloqueio !== null;
   }, [bloqueio, consultas]);
 
-  const contextoSessao = useMemo(
-    () =>
-      sessao && {
-        utilizador: sessao.utilizador,
-        sair: () => {
-          const usado = testemunho.current;
-          // O Posto limpa-se já; avisar o servidor fica para trás e falhar não muda nada aqui.
-          terminarSessao(null);
-          void enviar(usado, 'DELETE', '/sessao').catch(() => undefined);
-        },
-      },
-    [sessao, enviar, terminarSessao],
+  const sair = useCallback(
+    (motivo: string | null) => {
+      const usado = testemunho.current;
+      // O Posto limpa-se já; avisar o servidor fica para trás e falhar não muda nada aqui.
+      terminarSessao(motivo);
+      void enviar(usado, 'DELETE', '/sessao').catch(() => undefined);
+    },
+    [enviar, terminarSessao],
   );
+  const contextoSessao = useMemo(
+    () => sessao && { utilizador: sessao.utilizador, porPin: sessao.porPin, sair: () => sair(null) },
+    [sessao, sair],
+  );
+
+  // O servidor acaba uma sessão por PIN aos 15 minutos parada; o ecrã fecha-se antes.
+  const porPin = sessao?.porPin;
+  useEffect(() => {
+    if (!porPin) return;
+    let relogio: ReturnType<typeof setTimeout>;
+    let ultimo = Date.now();
+    const bloquear = () => sair('O ecrã bloqueou por falta de uso. Entre outra vez.');
+    const armar = (evento?: Event) => {
+      // Com o computador a dormir o temporizador pára: o relógio é que diz há quanto tempo está parado.
+      if (Date.now() - ultimo >= PARADO_MS) {
+        evento?.preventDefault();
+        evento?.stopImmediatePropagation();
+        bloquear();
+        return;
+      }
+      ultimo = Date.now();
+      clearTimeout(relogio);
+      relogio = setTimeout(bloquear, PARADO_MS);
+    };
+    armar();
+    const usos = ['keydown', 'pointerdown'];
+    usos.forEach((uso) => window.addEventListener(uso, armar, true));
+    return () => {
+      clearTimeout(relogio);
+      usos.forEach((uso) => window.removeEventListener(uso, armar, true));
+    };
+  }, [porPin, sair]);
 
   const expirou = useJaPassou(sessao?.expiraEm, sessao?.desde);
   useEffect(() => {
@@ -195,6 +229,7 @@ export function Ligado({
       {verificado && (
         <div hidden={bloqueio !== null}>
           <ContextoGuardadas value={guardadas}>
+           <ContextoPos value={carrinhos}>
             <ContextoOperacoes value={operacoes}>
               <QueryClientProvider client={consultas}>
                 <ContextoPedir value={pedir as Pedir}>
@@ -209,10 +244,10 @@ export function Ligado({
                         retomas={retomas}
                         recordar={setRecado}
                         mudarServidor={mudarServidor}
-                        entrou={(aberta) => {
+                        entrou={(aberta, porPin = false) => {
                           testemunho.current = aberta.testemunho;
                           setRecado(null);
-                          setSessao({ ...aberta, desde: Date.now() });
+                          setSessao({ ...aberta, porPin, desde: Date.now() });
                         }}
                       />
                     )}
@@ -220,6 +255,7 @@ export function Ligado({
                 </ContextoPedir>
               </QueryClientProvider>
             </ContextoOperacoes>
+           </ContextoPos>
           </ContextoGuardadas>
         </div>
       )}
