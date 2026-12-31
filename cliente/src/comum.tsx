@@ -48,6 +48,7 @@ const ROTULOS: Record<string, string> = {
   unidadeMedida: 'Unidade',
   precoVenda: 'Preço de venda',
   taxaIva: 'Taxa de IVA',
+  categoriaIva: 'Categoria de IVA',
   categoria: 'Categoria',
   codigoBarras: 'Código de barras',
   stockMinimo: 'Stock mínimo',

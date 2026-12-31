@@ -54,7 +54,7 @@ abstract class CenarioDeInventario extends CenarioDaApi {
     }
 
     String criarProduto(Object... mudancas) {
-        return criado("/produtos", com(Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "450", "taxaIva", "0.16"), mudancas)).texto("id");
+        return criado("/produtos", com(Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "450", "categoriaIva", "NORMAL"), mudancas)).texto("id");
     }
 
     /** Um produto com esta quantidade no armazém do teste. */

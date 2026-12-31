@@ -31,6 +31,8 @@ import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.licenciamento.ChavesDeLicenca;
 import mz.gestpro.licenciamento.Emissor;
+import mz.gestpro.nucleo.ChavesDeTaxas;
+import mz.gestpro.nucleo.EmissorDeTaxas;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -170,6 +172,11 @@ public abstract class CenarioDaApi {
         return String.valueOf(100_000_000 + SEQUENCIA.incrementAndGet());
     }
 
+    /** A categoria com a taxa que o gespro guarda no produto: os cenários da paridade trazem o número. */
+    protected static String categoriaIva(String taxa) {
+        return Map.of("0", "ISENTA", "0.05", "REDUZIDA", "0.16", "NORMAL").get(new java.math.BigDecimal(taxa).stripTrailingZeros().toPlainString());
+    }
+
     protected static Map<String, Object> com(Map<String, Object> base, Object... chavesEValores) {
         var copia = new HashMap<>(base);
         for (int i = 0; i < chavesEValores.length; i += 2) copia.put((String) chavesEValores[i], chavesEValores[i + 1]);
@@ -268,6 +275,17 @@ public abstract class CenarioDaApi {
         @Bean
         Emissor emissor() {
             return new Emissor();
+        }
+
+        @Bean
+        EmissorDeTaxas emissorDeTaxas() {
+            return new EmissorDeTaxas();
+        }
+
+        @Bean
+        @Primary
+        ChavesDeTaxas chavesDeTaxasDeTeste(EmissorDeTaxas emissor) {
+            return emissor.chaves();
         }
 
         @Bean

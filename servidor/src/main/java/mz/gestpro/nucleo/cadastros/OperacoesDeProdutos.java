@@ -33,7 +33,7 @@ class OperacoesDeProdutos {
         @NotNull(message = Campos.FALTA)
         @Pattern(regexp = "[0-9]{1,12}(\\.[0-9]{1,2})?", message = "Indique um valor com ponto decimal e até 2 casas.") String precoVenda,
         @NotNull(message = Campos.FALTA)
-        @Pattern(regexp = "0(\\.[0-9]{1,6})?", message = "Indique a taxa como fracção, por exemplo 0.16.") String taxaIva,
+        @Pattern(regexp = "NORMAL|REDUZIDA|ISENTA", message = "Escolha NORMAL, REDUZIDA ou ISENTA.") String categoriaIva,
         UUID categoria,
         @Pattern(regexp = Campos.DE_1_A_50, message = "No máximo 50 caracteres, sem o carácter nulo.") String codigoBarras,
         @Pattern(regexp = "[0-9]{1,10}(\\.[0-9]{1,4})?", message = "Indique uma quantidade com ponto decimal e até 4 casas.") String stockMinimo,
@@ -44,7 +44,7 @@ class OperacoesDeProdutos {
             nome = Campos.aparar(nome);
             unidadeMedida = Campos.aparar(unidadeMedida);
             precoVenda = Campos.aparar(precoVenda);
-            taxaIva = Campos.aparar(taxaIva);
+            categoriaIva = Campos.aparar(categoriaIva);
             codigoBarras = Campos.aparar(codigoBarras);
             stockMinimo = Campos.aparar(stockMinimo);
         }

@@ -39,6 +39,7 @@ import mz.gestprobd.tables.NotaDebito;
 import mz.gestprobd.tables.NotaDebitoCancelamento;
 import mz.gestprobd.tables.NotaDebitoLinha;
 import mz.gestprobd.tables.NotaDebitoPdf;
+import mz.gestprobd.tables.PacoteTaxas;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
@@ -247,6 +248,11 @@ public class DefaultSchema extends SchemaImpl {
     public final NotaDebitoPdf NOTA_DEBITO_PDF = NotaDebitoPdf.NOTA_DEBITO_PDF;
 
     /**
+     * The table <code>pacote_taxas</code>.
+     */
+    public final PacoteTaxas PACOTE_TAXAS = PacoteTaxas.PACOTE_TAXAS;
+
+    /**
      * The table <code>papel</code>.
      */
     public final Papel PAPEL = Papel.PAPEL;
@@ -431,6 +437,7 @@ public class DefaultSchema extends SchemaImpl {
             NotaDebitoCancelamento.NOTA_DEBITO_CANCELAMENTO,
             NotaDebitoLinha.NOTA_DEBITO_LINHA,
             NotaDebitoPdf.NOTA_DEBITO_PDF,
+            PacoteTaxas.PACOTE_TAXAS,
             Papel.PAPEL,
             PapelPermissao.PAPEL_PERMISSAO,
             Partida.PARTIDA,

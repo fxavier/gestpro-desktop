@@ -12,6 +12,7 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda, é sempre MZN: mandá-la dá `PEDIDO_INVALIDO` |
 | Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
 | Taxa reduzida de 5% | Recusada: só conhece 0% e 16% | Aceite desde 2023-01-01 |
+| Taxa de IVA de um produto | Guarda a taxa | Guarda a categoria de IVA; a taxa é a que vigora no dia |
 | Taxa que não existe | `VALIDACAO` | `TAXA_IVA_SEM_VIGENCIA` |
 | Vencimento antes da emissão | `VALIDACAO` | `VENCIMENTO_ANTERIOR_A_EMISSAO` |
 | Campos das recusas `VALIDACAO` | Nomes do formulário do gespro | Outro código, sem campo |

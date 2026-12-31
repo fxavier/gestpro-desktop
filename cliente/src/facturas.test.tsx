@@ -4,7 +4,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, MENSAGENS_LIGACAO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { CIMENTO, comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
+import { CIMENTO, comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
 import { adiada, LICENCA_VALIDA, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const TUDO = ['faturacao:ver', 'faturacao:fatura:emitir', 'clientes:ver', 'produtos:ver'];
@@ -19,7 +19,7 @@ function servidor(permissoes = TUDO, faturacao: 'ACTIVO' | 'LEITURA' = 'ACTIVO')
     resposta(201, { ...FACTURA, id: (pedido.corpo as Esquemas['PedidoDeFatura']).id });
   simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE], total: 1 });
   simulador.rotas['GET /produtos'] = () => resposta(200, { itens: [CIMENTO], total: 1 });
-  simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0']);
+  simulador.rotas['GET /taxas'] = () => resposta(200, TAXAS);
   comSessao(simulador, comPermissoes(permissoes));
   return simulador;
 }
@@ -195,6 +195,53 @@ it('a data de emissão é a hora de Maputo e o vencimento acompanha-a', async ()
   expect(emissoes(simulador)[0]?.dataVencimento).toBe('2026-04-08T22:30:00.000Z');
 });
 
+it('a taxa de um produto é a da sua categoria no dia da emissão, até alguém escolher outra', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /taxas'] = () =>
+    resposta(200, {
+      ...TAXAS,
+      iva: [
+        { categoria: 'NORMAL', taxa: '0.17', desde: '2026-03-10' },
+        { categoria: 'NORMAL', taxa: '0.16', desde: '2023-01-01', ate: '2026-03-09' },
+        { categoria: 'ISENTA', taxa: '0', desde: '2008-01-01' },
+      ],
+    });
+  const utilizador = await abrirNova(simulador);
+  await escolherCliente(utilizador);
+  await utilizador.type(linha(1).getByLabelText('Pesquisar produto'), 'cim');
+  await utilizador.click(await linha(1).findByRole('button', { name: `Escolher ${CIMENTO.nome}` }));
+  await escreverLinha(utilizador, 1, { Quantidade: '1' });
+  const emitirAs = (quando: string) =>
+    fireEvent.change(screen.getByLabelText('Data de emissão (hora de Maputo)'), { target: { value: quando } });
+  const taxa = () => linha(1).getByLabelText('Taxa de IVA');
+  emitirAs('2026-03-10T00:00');
+  expect(taxa()).toHaveValue('0.17');
+  emitirAs('2026-03-09T23:59');
+  expect(taxa()).toHaveValue('0.16');
+  // Retirar o produto não muda o que se vê na linha.
+  await utilizador.click(linha(1).getByRole('button', { name: 'Retirar produto' }));
+  expect(taxa()).toHaveValue('0.16');
+  await confirmar(utilizador);
+  await screen.findByRole('status');
+  expect(emissoes(simulador)[0]?.linhas[0]?.taxaIva).toBe('0.16');
+});
+
+it('um produto sem taxa no dia da emissão não chega a seguir', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /produtos'] = () =>
+    resposta(200, { itens: [{ ...CIMENTO, categoriaIva: 'REDUZIDA', taxaIva: undefined }], total: 1 });
+  simulador.rotas['GET /taxas'] = () => resposta(200, { ...TAXAS, iva: TAXAS.iva.filter((t) => t.categoria !== 'REDUZIDA') });
+  const utilizador = await abrirNova(simulador);
+  await escolherCliente(utilizador);
+  await utilizador.type(linha(1).getByLabelText('Pesquisar produto'), 'cim');
+  await utilizador.click(await linha(1).findByRole('button', { name: `Escolher ${CIMENTO.nome}` }));
+  await escreverLinha(utilizador, 1, { Quantidade: '1' });
+  await utilizador.click(screen.getByRole('button', { name: 'Emitir factura' }));
+  await screen.findByRole('alert');
+  expect(linha(1).getByLabelText('Taxa de IVA')).toHaveAccessibleDescription(MENSAGENS_ERRO.TAXA_IVA_SEM_VIGENCIA);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
 it('dois cliques seguidos dão um só pedido', async () => {
   const simulador = servidor();
   const lenta = adiada();
@@ -278,6 +325,19 @@ it.each([
   await confirmar(utilizador);
   await screen.findByRole('alert');
   expect(emissoes(simulador)[1]?.id).toBe(emissoes(simulador)[0]?.id);
+});
+
+it('se o servidor diz que a taxa não vigora, relê as taxas e a tentativa seguinte leva a nova', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  simulador.rotas['POST /faturas'] = () => recusa('TAXA_IVA_SEM_VIGENCIA', 422);
+  simulador.rotas['GET /taxas'] = () => resposta(200, { ...TAXAS, iva: [{ categoria: 'NORMAL', taxa: '0.17', desde: '2008-01-01' }] });
+  await confirmar(utilizador);
+  await screen.findByRole('alert');
+  await confirmar(utilizador);
+  await screen.findByRole('alert');
+  expect(emissoes(simulador).map((e) => e?.linhas[0]?.taxaIva)).toEqual(['0.16', '0.17']);
 });
 
 it('com FATURA_JA_EMITIDA mostra a factura já emitida e só troca o id a pedido', async () => {
@@ -480,7 +540,7 @@ it('a repetição envia o pedido tal como foi, mesmo que as taxas tenham mudado'
   simulador.rotas['POST /faturas'] = () => recusa('ERRO_INTERNO', 500);
   const utilizador = await abrirNova(simulador);
   await emDuvida(utilizador);
-  simulador.rotas['GET /taxas-iva'] = () => (vezes++, resposta(200, ['0.17', '0']));
+  simulador.rotas['GET /taxas'] = () => (vezes++, resposta(200, { ...TAXAS, iva: [{ categoria: 'NORMAL', taxa: '0.17', desde: '2008-01-01' }] }));
   await reler();
   expect(vezes).toBeGreaterThan(0);
   await repetir(utilizador);
@@ -584,10 +644,10 @@ it('na quantidade, «1.500» não é 1,5: pede a vírgula', async () => {
 
 it('se as taxas não se lerem, diz porquê e deixa tentar de novo', async () => {
   const simulador = servidor();
-  simulador.rotas['GET /taxas-iva'] = () => recusa('ERRO_INTERNO', 500);
+  simulador.rotas['GET /taxas'] = () => recusa('ERRO_INTERNO', 500);
   const utilizador = await abrirNova(simulador);
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
-  simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0']);
+  simulador.rotas['GET /taxas'] = () => resposta(200, TAXAS);
   await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await linha(1).findByRole('option', { name: '16%' })).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
