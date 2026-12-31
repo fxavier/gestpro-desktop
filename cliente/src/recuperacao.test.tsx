@@ -194,6 +194,16 @@ it('noutro servidor não se avisa de nada, e ao voltar a este sim', async () => 
   expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
 });
 
+it('a impressão digital escrita com maiúsculas e «:» é a mesma que o programa guarda', async () => {
+  const simulador = servidor();
+  const { endereco } = simulador.ligacao!;
+  simulador.ligacao = { endereco, impressaoDigital: Array(32).fill('AB').join(':') };
+  await interromper(simulador);
+  simulador.ligacao = { endereco, impressaoDigital: 'ab'.repeat(32) };
+  await entrar(abrir(simulador));
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+});
+
 it('quem não gere o código não é avisado', async () => {
   const simulador = servidor();
   await interromper(simulador);

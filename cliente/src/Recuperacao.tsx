@@ -22,7 +22,7 @@ function useAvisoAoFechar(activo: boolean) {
 /** Só diz que há um código por confirmar, nunca qual: fica em disco porque nada trava o X da janela nem uma falha de energia. */
 const MARCA = 'codigo-por-guardar:';
 const INTERROMPIDO =
-  'O programa fechou antes de se confirmar que o último Código de recuperação ficou guardado. Gere outro. Não deite fora os que tiver escritos: abrem as cópias já feitas.';
+  'O programa fechou antes de se confirmar que o último Código de recuperação ficou guardado. Se não o tem, gere outro. Não deite fora os que tiver escritos: abrem as cópias já feitas.';
 
 /**
  * O código que se está a gerar ou que ainda ninguém guardou. Vive fora da sessão, e só em memória: o servidor já o mudou,
@@ -31,7 +31,8 @@ const INTERROMPIDO =
  * @param servidor a impressão digital: a marca é de uma Instalação, e noutra mandava anular um código bom
  */
 export function useCodigoPorGuardar(servidor: string) {
-  const marca = MARCA + servidor;
+  // A janela tem-na como se escreveu; ao reabrir, vem em minúsculas e sem «:».
+  const marca = MARCA + servidor.replace(/[\s:]/g, '').toLowerCase();
   const [codigo, setCodigo] = useState<string>();
   const [aGerar, setAGerar] = useState(false);
   const [quisSair, setQuisSair] = useState(false);
