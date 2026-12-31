@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import mz.gestpro.nucleo.Formatos;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -58,9 +59,9 @@ class PdfDaFaturaTest {
 
     @Test
     void ondeOsNumerosMudamDeFeitio() {
-        assertThat(List.of("0", "0.005", "9999.99", "9999.994", "9999.995", "1234567.8")).extracting(v -> PdfDaFatura.numero(new BigDecimal(v)))
+        assertThat(List.of("0", "0.005", "9999.99", "9999.994", "9999.995", "1234567.8")).extracting(v -> Formatos.numero(new BigDecimal(v)))
             .containsExactly("0,00", "0,01", "9999,99", "9999,99", "10\u00a0000,00", "1\u00a0234\u00a0567,80");
-        assertThat(PdfDaFatura.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
+        assertThat(Formatos.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
     }
 
     private static Documento<FaturaRecord> fatura(JsonNode p) {
