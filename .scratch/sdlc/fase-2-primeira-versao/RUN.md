@@ -88,3 +88,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D3 (cópias e restauro) arranca de `fase-2/registo-de-series` depois de junto.
 - Integração 5f7db67 (com as Taxas), execução 52866244216: 10 de 11 trabalhos verdes; «Servidor · macOS Apple Silicon» não teve máquina. Repetido só esse; até acabar, esse sistema não conta como verde.
 - Integração 5f7db67: verde nos 11 trabalhos à tentativa 2: https://github.com/fxavier/gestpro-desktop/actions/runs/52866244216
+- D2: correcções em 253c813, com a integração (Taxas) junta. 721 testes, 0 falhas, 1 saltado; cliente 217. Muda o desenho C.3: depois de `ENCERRAR`, o prefixo simples não volta em ano nenhum. Em segunda revisão.
