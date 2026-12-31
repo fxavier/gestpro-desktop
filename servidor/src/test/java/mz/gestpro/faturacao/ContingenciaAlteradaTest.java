@@ -87,6 +87,22 @@ class ContingenciaAlteradaTest extends CenarioComDinheiro {
         assertThat(r.estado()).isEqualTo(201);
     }
 
+    /** Um papel pode acabar na forma de um número nosso: quem falta é ele, e não a nossa, que está sã. */
+    @Test
+    void umPapelApagadoNaoAcusaANossaFacturaComONumeroParecido() {
+        var antes = falhas();
+        var nossa = emitida(fatura()).texto("numero");
+        var papel = registada("LOJA " + nossa);
+        var lancamento = bd.fetchSingle("SELECT lancamento FROM fatura WHERE id = '" + papel + "'").get(0, String.class);
+        asEscondidas("DELETE FROM fatura_linha WHERE fatura = '" + papel + "'", "DELETE FROM fatura WHERE id = '" + papel + "'");
+        assertThat(falhas()).contains("LOJA " + nossa + " FATURA_EM_FALTA").doesNotContain(nossa + " FATURA_EM_FALTA");
+        asEscondidas("DELETE FROM partida WHERE lancamento = '" + lancamento + "'", "DELETE FROM lancamento WHERE id = '" + lancamento + "'");
+        assertThat(falhas()).isEqualTo(antes);
+
+        assertThat(Integridade.numero("Devolução da nota de crédito NC/2027/000001 (anulação de FR/2027/000002)")).isEqualTo("NC/2027/000001");
+        assertThat(Integridade.numero("Venda FR/2027/000002")).isEqualTo("FR/2027/000002");
+    }
+
     /** Nas nossas, o número citado no histórico continua a ter de ser o do documento. */
     @Test
     void umRecebimentoQueCitaOutroNumeroDescobreSe() {

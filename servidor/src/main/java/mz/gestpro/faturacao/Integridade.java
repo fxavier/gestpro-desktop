@@ -160,10 +160,12 @@ class Integridade {
         return verificados;
     }
 
-    /** O histórico cita sempre o número do documento. O de uma factura em papel não tem forma certa: é o que vem no fim. */
-    private static String numero(String historico) {
+    /** O número que o histórico cita: o que vem depois de «factura», e só sem isso o que tiver a forma dos nossos, que um papel também pode ter no fim. */
+    static String numero(String historico) {
+        var citado = historico.replaceFirst("^.*" + ANTES_DO_NUMERO, "");
+        if (!citado.equals(historico)) return citado.replaceFirst(" \\(.*", ""); // «(anulação de FR/2027/000001)»
         var n = NUMERO.matcher(historico);
-        return n.find() ? n.group() : historico.replaceFirst("^.*" + ANTES_DO_NUMERO, "");
+        return n.find() ? n.group() : historico;
     }
 
     /** Se acaba neste número, inteiro: «A 12» não cita «12». */
