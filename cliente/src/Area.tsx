@@ -12,10 +12,9 @@ import {
 import { useEffect, useState } from 'react';
 import { Armazens } from './Armazens';
 import { Auditoria } from './Auditoria';
-import { Avisos } from './Avisos';
+import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
-import { AvisoDaGaveta, AvisosDeTalao, ProvedorDaGaveta } from './Impressao';
 import { Clientes } from './Clientes';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
@@ -130,81 +129,73 @@ function Moldura() {
   useEffect(() => void consultas.invalidateQueries(), [consultas, caminho]);
 
   return (
-    <ProvedorDaGaveta>
-      <div className="moldura">
-        <header>
-          <strong>GestPro</strong>
-          {/* De altura fixa e fora do conteúdo: um aviso que chega não desloca nem tapa botões. */}
-          <div className="zona-de-avisos">
-            {/* O que acabou de acontecer primeiro: a faixa da Licença, que fica, não o empurra para fora da vista. */}
-            <AvisoDaGaveta />
-            <AvisosDeTalao />
-            <Avisos />
-          </div>
-          <span className="quem">{utilizador.nome}</span>
-          <button type="button" className="secundario" onClick={sair}>
-            {porPin ? 'Trocar de operador' : 'Sair'}
-          </button>
-        </header>
-        <div className="lateral">
-          {!menuConhecido ? (
-            <p role="status">A carregar…</p>
-          ) : (
-            <>
-              {!porPin && <MenuDeModulos />}
-              <MenuDeAreas />
-              <nav aria-label="Administração">
-                <ul>
-                  <li>
-                    <Link to="/">Início</Link>
-                  </li>
-                  <li>
-                    <Link to="/impressora">Impressora</Link>
-                  </li>
-                  {!porPin && (
-                    <>
+    <div className="moldura">
+      <header>
+        <strong>GestPro</strong>
+        <ZonaDeAvisos />
+        <span className="quem">{utilizador.nome}</span>
+        <button type="button" className="secundario" onClick={sair}>
+          {porPin ? 'Trocar de operador' : 'Sair'}
+        </button>
+      </header>
+      <div className="lateral">
+        {!menuConhecido ? (
+          <p role="status">A carregar…</p>
+        ) : (
+          <>
+            {!porPin && <MenuDeModulos />}
+            <MenuDeAreas />
+            <nav aria-label="Administração">
+              <ul>
+                <li>
+                  <Link to="/">Início</Link>
+                </li>
+                <li>
+                  <Link to="/impressora">Impressora</Link>
+                </li>
+                {!porPin && (
+                  <>
+                    <li>
+                      <Link to="/modulos">Lista de módulos</Link>
+                    </li>
+                    <li>
+                      <Link to="/licenca">Licença</Link>
+                    </li>
+                    <li>
+                      <Link to="/taxas">Taxas</Link>
+                    </li>
+                    {pode('core_tenancy:ver') && (
                       <li>
-                        <Link to="/modulos">Lista de módulos</Link>
+                        <Link to="/postos">Postos</Link>
                       </li>
+                    )}
+                    {pode('core_tenancy:ver') && (
                       <li>
-                        <Link to="/licenca">Licença</Link>
+                        <Link to="/numeracao">Numeração</Link>
                       </li>
+                    )}
+                    {pode('admin:ver_utilizadores') && (
                       <li>
-                        <Link to="/taxas">Taxas</Link>
+                        <Link to="/utilizadores">Utilizadores</Link>
                       </li>
-                      {pode('core_tenancy:ver') && (
-                        <li>
-                          <Link to="/postos">Postos</Link>
-                        </li>
-                      )}
-                      {pode('core_tenancy:ver') && (
-                        <li>
-                          <Link to="/numeracao">Numeração</Link>
-                        </li>
-                      )}
-                      {pode('admin:ver_utilizadores') && (
-                        <li>
-                          <Link to="/utilizadores">Utilizadores</Link>
-                        </li>
-                      )}
-                      <li>
-                        <Link to="/conta">A minha palavra-passe</Link>
-                      </li>
-                      <li>
-                        <Link to="/pin">O meu PIN</Link>
-                      </li>
-                    </>
-                  )}
-                </ul>
-              </nav>
-            </>
-          )}
-        </div>
-        <main tabIndex={-1}>
-          <Outlet />
-        </main>
+                    )}
+                    <li>
+                      <Link to="/conta">A minha palavra-passe</Link>
+                    </li>
+                    <li>
+                      <Link to="/pin">O meu PIN</Link>
+                    </li>
+                  </>
+                )}
+              </ul>
+            </nav>
+          </>
+        )}
       </div>
-    </ProvedorDaGaveta>
+      <main tabIndex={-1}>
+        <Outlet />
+      </main>
+    </div>
   );
 }
 

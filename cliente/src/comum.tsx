@@ -8,6 +8,7 @@ import {
   type ButtonHTMLAttributes,
   type FormEvent,
   type InputHTMLAttributes,
+  type MouseEvent,
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
@@ -317,6 +318,13 @@ export function Escolha({ rotulo, ajuda, erro, ...select }: SelectHTMLAttributes
       {(atributos) => <select {...atributos} {...select} />}
     </Moldado>
   );
+}
+
+/** O segundo clique de um duplo clique não activa o que entretanto apareceu no mesmo sítio. */
+export function semSegundoClique(evento: MouseEvent) {
+  if (evento.detail < 2) return;
+  evento.preventDefault();
+  evento.stopPropagation();
 }
 
 /** Uma acção que grava. Quando não pode ser, fica à vista, indisponível e com a razão. */

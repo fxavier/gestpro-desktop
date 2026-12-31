@@ -1323,3 +1323,76 @@ it('a venda concluída sobe ao aparecer, e «Nova venda» não rebenta com o que
     delete (Element.prototype as Partial<Element>).scrollIntoView;
   }
 });
+
+const titulo = () => screen.getByRole('heading', { name: 'Venda concluída' });
+
+it('um código desconhecido lido com a venda concluída avisa por cima dela; os achados ficam por baixo', async () => {
+  const utilizador = await vender(loja());
+  await ler('000000000000');
+  antes(await screen.findByText('Código desconhecido: 000000000000'), titulo());
+  await utilizador.type(screen.getByLabelText('Código ou nome do produto (F2)'), 'cimento 50{Enter}', { skipClick: false });
+  antes(screen.getByRole('button', { name: 'Nova venda' }), await screen.findByRole('button', { name: /Cimento/ }));
+});
+
+it('a falha de rede ao procurar com a venda concluída diz-se por cima dela', async () => {
+  const simulador = loja();
+  await vender(simulador);
+  simulador.rotas['GET /pos/produtos'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  await ler(COD_AGUA);
+  antes(await screen.findByRole('alert'), titulo());
+});
+
+it('o segundo clique de um duplo clique em «Concluir a venda» não activa o que aparece', async () => {
+  const simulador = lojaComImpressora();
+  await vender(simulador);
+  await screen.findByText('Talão impresso.');
+  fireEvent.click(screen.getByRole('button', { name: 'Abrir PDF' }), { detail: 2 });
+  fireEvent.click(screen.getByRole('button', { name: 'Imprimir talão outra vez' }), { detail: 2 });
+  fireEvent.click(screen.getByRole('button', { name: 'Nova venda' }), { detail: 2 });
+  expect(titulo()).toBeVisible();
+  expect(simulador.pedidos.filter((p) => p.caminho.endsWith('/pdf'))).toEqual([]);
+  expect(simulador.impressos).toHaveLength(1);
+});
+
+it('vários avisos: o mais recente primeiro, e diz-se quantos são', async () => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  let n = 0;
+  simulador.rotas['POST /pos/vendas'] = () => {
+    n++;
+    return resposta(201, { ...VENDA, id: `v${n}`, fatura: `f${n}`, numero: `VND/${n}` });
+  };
+  await vender(simulador);
+  await screen.findByRole('alert');
+  expect(screen.queryByText(/avisos$/)).not.toBeInTheDocument();
+  await lerOSeguinte();
+  await pessoa().keyboard('{F8}{F9}');
+  await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2));
+  expect(screen.getAllByRole('alert').map((a) => /VND\/\d/.exec(a.textContent ?? '')?.[0])).toEqual(['VND/2', 'VND/1']);
+  expect(within(screen.getByRole('banner')).getByText('2 avisos')).toBeVisible();
+});
+
+it('fechar a sessão POS com artigos no carrinho pede confirmação', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/sessoes/{id}/fecho'] = () => resposta(204);
+  const utilizador = await abrirPos(simulador);
+  const fechos = () => simulador.pedidos.filter((p) => p.caminho.endsWith('/fecho'));
+  await lerOSeguinte();
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar a sessão POS' }));
+  expect(screen.getByRole('alertdialog', { name: 'Fechar a sessão POS?' })).toHaveFocus();
+  expect(fechos()).toEqual([]);
+  await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+  expect(screen.getByRole('button', { name: 'Fechar a sessão POS' })).toHaveFocus();
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar a sessão POS' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar a sessão' }));
+  await screen.findByRole('button', { name: 'Abrir sessão POS' });
+  expect(fechos()).toHaveLength(1);
+});
+
+it('com o carrinho vazio, a sessão POS fecha sem perguntar', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/sessoes/{id}/fecho'] = () => resposta(204);
+  const utilizador = await abrirPos(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar a sessão POS' }));
+  await screen.findByRole('button', { name: 'Abrir sessão POS' });
+});

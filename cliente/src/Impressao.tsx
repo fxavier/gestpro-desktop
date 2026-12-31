@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
-import { aviso, Erro, useAccao } from './comum';
+import { aviso, Erro, semSegundoClique, useAccao } from './comum';
 import { useAbrirPdf, usePedir, useSessao } from './contexto';
 import { useImpressoraNativa } from './Impressora';
 import { codigoDaFalha, mensagemDe, Recusa, type Esquemas } from './servidor';
@@ -26,9 +26,11 @@ interface EstadoDoTalao {
 /** A venda de um talão que saiu sozinho: se falhar, avisa-se por cima dos ecrãs. */
 type VendaDoTalao = Pick<Esquemas['Venda'], 'id' | 'numero'>;
 
-interface AvisoDeTalao {
+interface AvisoDaImpressora {
+  /** O do documento, ou «gaveta». */
   caminho: string;
-  venda: VendaDoTalao;
+  /** Ausente no aviso da gaveta. */
+  venda?: VendaDoTalao;
   erro?: unknown;
   incerto?: boolean;
 }
@@ -43,9 +45,11 @@ export function criarTaloes() {
   const estados = new Map<string, EstadoDoTalao>();
   const ouvintes = new Set<() => void>();
   const ver = (caminho: string) => estados.get(caminho) ?? PARADO;
-  let avisos: readonly AvisoDeTalao[] = [];
+  let avisos: readonly AvisoDaImpressora[] = [];
   const contar = () => ouvintes.forEach((ouvir) => ouvir());
   const calar = (caminho: string) => {
+    // Sem mudança não se avisa ninguém: no fim da sessão, redesenhar antes de tempo punha uma venda recusada em dúvida.
+    if (!avisos.some((a) => a.caminho === caminho)) return;
     avisos = avisos.filter((a) => a.caminho !== caminho);
     contar();
   };
@@ -56,8 +60,8 @@ export function criarTaloes() {
       contar();
     },
     avisos: () => avisos,
-    avisar(aviso: AvisoDeTalao) {
-      avisos = [...avisos.filter((a) => a.caminho !== aviso.caminho), aviso];
+    avisar(aviso: AvisoDaImpressora) {
+      avisos = [aviso, ...avisos.filter((a) => a.caminho !== aviso.caminho)];
       contar();
     },
     calar,
@@ -67,10 +71,11 @@ export function criarTaloes() {
     novaSessao() {
       this.avisadoSemImpressora = false;
       this.avisadoGaveta = false;
+      calar('gaveta');
     },
     /** Já há impressora: os avisos de que não havia deixam de valer. */
     comImpressora() {
-      avisos = avisos.filter((a) => a.erro !== undefined);
+      avisos = avisos.filter((a) => a.erro !== undefined && codigoDaFalha(a.erro) !== 'SEM_IMPRESSORA');
       this.novaSessao();
       contar();
     },
@@ -218,7 +223,10 @@ export function Talao({
     taloes.noEcra.add(caminho);
     return () => {
       taloes.noEcra.delete(caminho);
-      taloes.mudar(caminho, { erro: null, semImpressora: false, feito: '' });
+      // Um instante depois: o StrictMode desmonta e volta a montar, e isso não é sair do ecrã.
+      queueMicrotask(() => {
+        if (!taloes.noEcra.has(caminho)) taloes.mudar(caminho, { erro: null, semImpressora: false, feito: '' });
+      });
     };
   }, [taloes, caminho]);
   const botao = useRef<HTMLButtonElement>(null);
@@ -236,8 +244,8 @@ export function Talao({
   }
 
   return (
-    // De altura fixa: o que aqui aparece não empurra o que está por baixo.
-    <div className="talao">
+    // Com lugar guardado: o que aqui aparece não empurra o que está por baixo.
+    <div className="talao" onClickCapture={semSegundoClique}>
       {!porDizer && (
         // Sem `disabled`, que tirava o foco.
         <button
@@ -274,6 +282,13 @@ export function Talao({
             </p>
             <div className="accoes">
               <button
+                ref={focar}
+                type="button"
+                onClick={() => void dizerE('SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».')}
+              >
+                Não tenho a certeza
+              </button>
+              <button
                 type="button"
                 className="secundario"
                 onClick={() =>
@@ -281,13 +296,6 @@ export function Talao({
                 }
               >
                 {naFila ? 'Apaguei-o da fila' : 'Não vai sair'}
-              </button>
-              <button
-                ref={focar}
-                type="button"
-                onClick={() => void dizerE('SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».')}
-              >
-                Não tenho a certeza
               </button>
             </div>
           </div>
@@ -310,26 +318,32 @@ export function Talao({
   );
 }
 
-/** Os talões de venda que não saíram, por cima dos ecrãs: quem vende já pode estar na venda seguinte. */
-export function AvisosDeTalao() {
+/** Os talões de venda que não saíram e a gaveta que não abriu: quem vende já pode estar na venda seguinte. */
+export function AvisosDaImpressora() {
   const taloes = useContext(ContextoTaloes);
   const { pode } = useSessao();
   const avisos = useSyncExternalStore(taloes.ouvir, taloes.avisos);
   return avisos.map(({ caminho, venda, erro, incerto }) => (
     <p key={caminho} role="alert" className="aviso urgente">
-      O talão da venda {venda.numero} {incerto ? 'pode não ter saído: veja o papel' : 'não saiu'}. A venda está feita: não
-      a repita.{' '}
-      {erro ? (
-        mensagemDe(erro)
+      {!venda ? (
+        `A gaveta não abriu. ${mensagemDe(erro)} A operação ficou registada: não a repita.`
       ) : (
         <>
-          Este Posto não tem impressora de talões. <Link to="/impressora">Escolher a impressora</Link>
+          O talão da venda {venda.numero} {incerto ? 'pode não ter saído: veja o papel' : 'não saiu'}. A venda está feita:
+          não a repita.{' '}
+          {erro ? (
+            mensagemDe(erro)
+          ) : (
+            <>
+              Este Posto não tem impressora de talões. <Link to="/impressora">Escolher a impressora</Link>
+            </>
+          )}{' '}
+          {pode('vendas:ver') && (
+            <Link to="/pos/vendas/$id" params={{ id: venda.id }}>
+              Ver a venda
+            </Link>
+          )}
         </>
-      )}{' '}
-      {pode('vendas:ver') && (
-        <Link to="/pos/vendas/$id" params={{ id: venda.id }}>
-          Ver a venda
-        </Link>
       )}{' '}
       <button
         type="button"
@@ -406,65 +420,30 @@ export function BotaoPdf({ caminho }: { caminho: string }) {
 /** Os pedidos cujo impulso já foi à impressora. Acima da sessão, como os ids das operações. */
 export const ContextoImpulsos = createContext(new Set<string>());
 
-type AbrirGaveta = (conteudo: string | undefined, pedido: string) => void;
-const ContextoGaveta = createContext<{ abrir: AbrirGaveta; falha: unknown; fechar: () => void } | null>(null);
-
-/** A falha da gaveta guarda-se fora dos ecrãs: o formulário que mexeu no dinheiro já pode ter fechado. */
-export function ProvedorDaGaveta({ children }: { children: ReactNode }) {
+/**
+ * Envia à impressora o impulso que veio na resposta, uma vez por pedido. A falha avisa-se por cima dos ecrãs: o
+ * formulário que mexeu no dinheiro já pode ter fechado.
+ */
+export function useGaveta() {
   const nativa = useImpressoraNativa();
   const enviados = useContext(ContextoImpulsos);
   const taloes = useContext(ContextoTaloes);
-  const [falha, setFalha] = useState<unknown>(null);
-  // Sem impressora não há gaveta: diz-se uma vez, e o aviso cai quando se escolhe uma.
-  const semImpressoraDita = useSyncExternalStore(taloes.ouvir, () => taloes.avisadoGaveta);
-  const semImpressora = (erro: unknown) => codigoDaFalha(erro) === 'SEM_IMPRESSORA';
-  const abrir: AbrirGaveta = (conteudo, pedido) => {
+  return (conteudo: string | undefined, pedido: string) => {
     if (!conteudo || enviados.has(pedido)) return;
     enviados.add(pedido);
-    setFalha((antes: unknown) => (semImpressora(antes) ? antes : null));
+    // O de não haver impressora diz-se uma vez: fica até o fecharem.
+    const anterior = taloes.avisos().find((a) => a.caminho === 'gaveta');
+    if (anterior && codigoDaFalha(anterior.erro) !== 'SEM_IMPRESSORA') taloes.calar('gaveta');
     // Não se espera: a operação está feita, abra ou não a gaveta.
     nativa.imprimir(conteudo).catch((erro: unknown) => {
       const codigo = codigoDaFalha(erro);
       // Sabe-se que nada foi enviado: a repetição do pedido pode mandá-lo.
       if (codigo) enviados.delete(pedido);
-      if (semImpressora(erro)) {
+      if (codigo === 'SEM_IMPRESSORA') {
         if (taloes.avisadoGaveta) return;
         taloes.avisadoGaveta = true;
       }
-      setFalha(erro);
+      taloes.avisar({ caminho: 'gaveta', erro });
     });
   };
-  const visivel = !semImpressora(falha) || semImpressoraDita ? falha : null;
-  return <ContextoGaveta value={{ abrir, falha: visivel, fechar: () => setFalha(null) }}>{children}</ContextoGaveta>;
-}
-
-function useContextoDaGaveta() {
-  const gaveta = useContext(ContextoGaveta);
-  if (!gaveta) throw new Error('Falta o ProvedorDaGaveta');
-  return gaveta;
-}
-
-export function AvisoDaGaveta() {
-  const { falha, fechar } = useContextoDaGaveta();
-  if (falha === null) return null;
-  return (
-    <p role="alert" className="aviso urgente">
-      A gaveta não abriu. {mensagemDe(falha)} A operação ficou registada: não a repita.{' '}
-      <button
-        type="button"
-        className="secundario"
-        onClick={() => {
-          focarConteudo();
-          fechar();
-        }}
-      >
-        Fechar o aviso
-      </button>
-    </p>
-  );
-}
-
-/** Envia à impressora o impulso que veio na resposta, uma vez por pedido. */
-export function useGaveta() {
-  return useContextoDaGaveta().abrir;
 }

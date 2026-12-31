@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useVenda, type Carrinho, type Meio } from './carrinho';
-import { AvisoDeCredito, BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao } from './comum';
+import { AvisoDeCredito, BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao, semSegundoClique } from './comum';
 import { useIndisponivel, useTerminais } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import {
@@ -225,6 +225,12 @@ function Venda({
   const [achados, setAchados] = useState<Esquemas['ProdutoPos'][]>([]);
   const [alerta, setAlerta] = useState('');
   const fechar = useAccao();
+  const [aFechar, setAFechar] = useState(false);
+  const fecharSessao = () =>
+    void fechar.executar(async () => {
+      await pedir('POST', `/pos/sessoes/${sessao.id}/fecho`);
+      venda.mudar((e) => ({ ...e, sessao: undefined }));
+    });
   const { linhas, total } = contas(carrinho);
   // Por PIN não se vende a crédito: o que se tinha escrito antes de trocar de operador não conta.
   const aPagar = porPin ? { ...carrinho, valores: { ...carrinho.valores, CREDITO: '' } } : carrinho;
@@ -235,8 +241,11 @@ function Venda({
 
   // O foco começa no código e volta a ele quando se fecha o resumo de uma venda.
   const concluida = !!vendida;
+  const concluidaNoEcra = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!concluida) focar(CODIGO);
+    // Ao concluir, e só então, o resumo sobe: o talão fica à vista sem o ecrã ter de se mexer quando responder.
+    if (concluida) concluidaNoEcra.current?.scrollIntoView?.({ block: 'start' });
+    else focar(CODIGO);
   }, [concluida]);
 
   const buscar = (texto: string) =>
@@ -356,14 +365,21 @@ function Venda({
     return () => window.removeEventListener('keydown', tecla);
   }, []);
 
-  // Na venda concluída vem por baixo de «Nova venda»; no carrinho, junto do campo do código.
+  // Um código que não entrou tem de se ver: o artigo sairia sem ser cobrado.
+  const alarme = alerta && (
+    <p
+      key={alerta}
+      ref={(aviso) => {
+        aviso?.scrollIntoView?.({ block: 'nearest' });
+      }}
+      role="alert"
+      className="erro"
+    >
+      {alerta}
+    </p>
+  );
   const procura = (
     <>
-      {alerta && (
-        <p role="alert" className="erro">
-          {alerta}
-        </p>
-      )}
       {aProcurar > 0 && <p role="status">A procurar o produto…</p>}
       {achados.length > 0 && (
         <ul className="escolhas">
@@ -413,12 +429,17 @@ function Venda({
         />
       </form>
       {vendida ? (
-        <>
+        // Um duplo clique em «Concluir a venda» não carrega no que aparece no mesmo ponto.
+        <div ref={concluidaNoEcra} onClickCapture={semSegundoClique}>
+          {/* Por cima: o que correu mal não pode ficar fora da janela. */}
+          {alarme}
+          <Erro erro={erroDaVenda(erro)} />
           <Concluida />
           {procura}
-        </>
+        </div>
       ) : (
         <>
+          {alarme}
           {procura}
           {linhas.length === 0 ? (
             <p>Carrinho vazio. Leia um código ou procure um produto.</p>
@@ -564,19 +585,29 @@ function Venda({
               </button>
               <button
                 type="button"
+                name="fechar-sessao"
                 className="secundario ultimo"
                 disabled={fechar.aDecorrer || aVender}
-                onClick={() =>
-                  void fechar.executar(async () => {
-                    await pedir('POST', `/pos/sessoes/${sessao.id}/fecho`);
-                    venda.mudar((e) => ({ ...e, sessao: undefined }));
-                  })
-                }
+                onClick={() => (linhas.length ? setAFechar(true) : fecharSessao())}
               >
                 Fechar a sessão POS
               </button>
             </div>
           </form>
+          {aFechar && (
+            <Confirmar
+              titulo="Fechar a sessão POS?"
+              botao="Fechar a sessão"
+              aDecorrer={fechar.aDecorrer}
+              confirmar={() => {
+                setAFechar(false);
+                fecharSessao();
+              }}
+              voltar={() => mudarEFocar(() => setAFechar(false), 'button[name="fechar-sessao"]')}
+            >
+              <p>Há artigos no carrinho que ficam por cobrar.</p>
+            </Confirmar>
+          )}
         </>
       )}
     </>
@@ -613,15 +644,10 @@ export function TalaoDaVenda({ venda, seguir }: { venda: Esquemas['Venda']; segu
 function Concluida() {
   const { vendida, fecharVendida } = useVenda();
   const novaVenda = useRef<HTMLButtonElement>(null);
-  const resumo = useRef<HTMLElement>(null);
-  // Ao concluir, e só então, o resumo sobe: o talão fica à vista sem o ecrã ter de se mexer quando responder.
-  useEffect(() => {
-    resumo.current?.scrollIntoView?.({ block: 'start' });
-  }, []);
   if (!vendida) return null;
   const troco = vendida.pagamentos.reduce((soma, p) => soma + BigInt(p.troco.replace('.', '')), 0n);
   return (
-    <section ref={resumo} aria-label="Venda concluída">
+    <section aria-label="Venda concluída">
       {/* O foco fica no título: um Enter a mais não faz o troco desaparecer. */}
       <SubTitulo focar>Venda concluída</SubTitulo>
       <Dados

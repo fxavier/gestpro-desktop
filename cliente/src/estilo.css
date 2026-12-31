@@ -365,14 +365,27 @@ td input {
   flex: 1;
   min-width: 0;
   align-self: stretch;
-  overflow-y: auto;
+  display: flex;
+  gap: 0.5rem;
   font-size: 0.875rem;
 }
 
-.zona-de-avisos .avisos p,
-.zona-de-avisos > p {
+.zona-de-avisos > div {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.zona-de-avisos p {
   margin: 0 0 0.25rem;
   padding: 0.2rem 0.6rem;
+}
+
+.zona-de-avisos .contagem {
+  align-self: flex-start;
+  padding-left: 0;
+  padding-right: 0;
+  font-weight: 700;
+  white-space: nowrap;
 }
 
 .zona-de-avisos button {
@@ -383,8 +396,8 @@ td input {
   display: flex;
   gap: 1rem;
   align-items: flex-start;
-  height: 7.5rem;
-  overflow-y: auto;
+  /* Cresce com o texto: nenhuma resposta fica escondida dentro dela. */
+  min-height: 7.5rem;
   margin-bottom: 0.5rem;
   padding: 3px;
 }
