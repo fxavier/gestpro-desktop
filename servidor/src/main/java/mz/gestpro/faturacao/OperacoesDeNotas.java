@@ -3,6 +3,7 @@ package mz.gestpro.faturacao;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
+import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
 import static mz.gestpro.faturacao.Campos.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -89,7 +90,7 @@ class OperacoesDeNotas {
     record LiquidacaoFeita(String forma, String valor, String meio) {}
 
     record NotaDeCredito(@JsonUnwrapped ResumoDeCredito resumo, UUID cliente, String clienteNuit, String subtotal, String ivaTotal, String motivo, String hash, UUID lancamento,
-        List<Linha> linhas, List<LiquidacaoFeita> liquidacoes) {}
+        List<Linha> linhas, List<LiquidacaoFeita> liquidacoes, @JsonInclude(JsonInclude.Include.NON_NULL) byte[] abrirGaveta) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ResumoDeDebito(UUID id, String numero, UUID fatura, String faturaNumero, String clienteNome, Instant dataEmissao, String total, NotasDeCredito.Estado estado, String natureza) {}
@@ -105,13 +106,15 @@ class OperacoesDeNotas {
     private final NotasDeDebito debitos;
     private final Recebimentos recebimentos;
     private final PdfsDasFaturas pdfs;
+    private final Meios meios;
 
-    OperacoesDeNotas(NotasDeCredito creditos, Liquidacoes liquidacoes, NotasDeDebito debitos, Recebimentos recebimentos, PdfsDasFaturas pdfs) {
+    OperacoesDeNotas(NotasDeCredito creditos, Liquidacoes liquidacoes, NotasDeDebito debitos, Recebimentos recebimentos, PdfsDasFaturas pdfs, Meios meios) {
         this.creditos = creditos;
         this.liquidacoes = liquidacoes;
         this.debitos = debitos;
         this.recebimentos = recebimentos;
         this.pdfs = pdfs;
+        this.meios = meios;
     }
 
     @GetMapping("/notas-credito")
@@ -136,16 +139,16 @@ class OperacoesDeNotas {
     }
 
     @GetMapping("/notas-credito/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
-    ResponseEntity<byte[]> descarregarNotaDeCredito(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.NOTA_CREDITO, id));
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
+    ResponseEntity<byte[]> descarregarNotaDeCredito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.entregar(Especie.NOTA_CREDITO, id, autor));
     }
 
     @PostMapping("/notas-credito/{id}/liquidacao")
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:nc:liquidar")
     NotaDeCredito liquidarNotaDeCredito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody LiquidacaoDeNota p) {
-        liquidacoes.liquidar(id, p.meio() == null ? null : OperacoesDeRecebimentos.escolha(p.meio(), p.contaBancaria(), p.sessaoCaixa()), autor);
-        return credito(creditos.obter(id));
+        var caixa = liquidacoes.liquidar(id, p.meio() == null ? null : OperacoesDeRecebimentos.escolha(p.meio(), p.contaBancaria(), p.sessaoCaixa()), autor);
+        return credito(creditos.obter(id), meios.impulso(caixa, autor.posto()));
     }
 
     @PostMapping("/notas-credito/{id}/cancelamento")
@@ -177,9 +180,9 @@ class OperacoesDeNotas {
     }
 
     @GetMapping("/notas-debito/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
-    ResponseEntity<byte[]> descarregarNotaDeDebito(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.NOTA_DEBITO, id));
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
+    ResponseEntity<byte[]> descarregarNotaDeDebito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.entregar(Especie.NOTA_DEBITO, id, autor));
     }
 
     @PostMapping("/notas-debito/{id}/cancelamento")
@@ -194,10 +197,14 @@ class OperacoesDeNotas {
     }
 
     private NotaDeCredito credito(Documento<NotaCreditoRecord> nota) {
+        return credito(nota, null);
+    }
+
+    private NotaDeCredito credito(Documento<NotaCreditoRecord> nota, byte[] abrirGaveta) {
         var n = nota.cabecalho();
         return new NotaDeCredito(resumo(n, creditos.estado(n.getId())), n.getCliente(), n.getClienteNuit(), n.getSubtotal().toPlainString(), n.getIvaTotal().toPlainString(), n.getMotivo(), n.getHash(),
             n.getLancamento(), nota.linhas().stream().map(Linha::de).toList(),
-            liquidacoes.daNota(n.getId()).stream().map(l -> new LiquidacaoFeita(l.getForma(), l.getValor().toPlainString(), l.getMeio())).toList());
+            liquidacoes.daNota(n.getId()).stream().map(l -> new LiquidacaoFeita(l.getForma(), l.getValor().toPlainString(), l.getMeio())).toList(), abrirGaveta);
     }
 
     private static ResumoDeDebito resumo(NotaDebitoRecord n, NotasDeCredito.Estado estado) {

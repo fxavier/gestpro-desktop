@@ -3,6 +3,7 @@ package mz.gestpro.faturacao;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
+import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
 import static mz.gestpro.faturacao.Campos.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -17,6 +18,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
@@ -99,7 +101,8 @@ class OperacoesDeFaturacao {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record FaturaCompleta(@JsonUnwrapped Resumo resumo, UUID cliente, String clienteNuit, String clienteMorada, String subtotal, String ivaTotal, String observacoes,
-        String hash, UUID lancamento, List<Linha> linhas, AvisoDeCredito avisoDeCredito) {}
+        String hash, UUID lancamento, List<Linha> linhas, AvisoDeCredito avisoDeCredito,
+        byte[] abrirGaveta) {}
 
     record AvisoDeCredito(String utilizado, String limite) {}
 
@@ -108,13 +111,15 @@ class OperacoesDeFaturacao {
     private final Integridade integridade;
     private final PdfsDasFaturas pdfs;
     private final Saldos saldos;
+    private final Meios meios;
 
-    OperacoesDeFaturacao(Faturas faturas, Contingencia contingencia, Integridade integridade, PdfsDasFaturas pdfs, Saldos saldos) {
+    OperacoesDeFaturacao(Faturas faturas, Contingencia contingencia, Integridade integridade, PdfsDasFaturas pdfs, Saldos saldos, Meios meios) {
         this.faturas = faturas;
         this.contingencia = contingencia;
         this.integridade = integridade;
         this.pdfs = pdfs;
         this.saldos = saldos;
+        this.meios = meios;
     }
 
     @GetMapping
@@ -129,7 +134,7 @@ class OperacoesDeFaturacao {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = EMISSAO, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:emitir")
     FaturaCompleta emitirFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody PedidoDeFatura p) {
-        return comAviso(faturas.emitir(p.id(), p.conteudo(), autor.id()));
+        return comAviso(faturas.emitir(p.id(), p.conteudo(), autor.id()), null);
     }
 
     /** ESCRITA e não EMISSAO: a factura já foi passada, e o que se confirma no fim de uma emissão é o Registo externo, onde esta não entra. */
@@ -137,12 +142,15 @@ class OperacoesDeFaturacao {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:contingencia:registar")
     FaturaCompleta registarFaturaDeContingencia(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody PedidoDeContingencia p) {
-        return comAviso(contingencia.registar(p.id(), p.numero(), new BigDecimal(p.total()).setScale(2), p.conteudo(), p.pagos(), autor));
+        var pagos = p.pagos();
+        var registada = contingencia.registar(p.id(), p.numero(), new BigDecimal(p.total()).setScale(2), p.conteudo(), pagos, autor);
+        var caixa = pagos.stream().map(r -> r.por().sessaoCaixa()).filter(Objects::nonNull).findFirst().orElse(null);
+        return comAviso(registada, meios.impulso(caixa, autor.posto()));
     }
 
-    private FaturaCompleta comAviso(Documento<FaturaRecord> fatura) {
+    private FaturaCompleta comAviso(Documento<FaturaRecord> fatura, byte[] abrirGaveta) {
         var aviso = saldos.avisoDeCredito(fatura.uuid("cliente"));
-        return completa(fatura, aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()));
+        return completa(fatura, aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()), abrirGaveta);
     }
 
     @GetMapping("/integridade")
@@ -154,13 +162,13 @@ class OperacoesDeFaturacao {
     @GetMapping("/{id}")
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver")
     FaturaCompleta consultarFatura(@PathVariable UUID id) {
-        return completa(faturas.obter(id), null);
+        return completa(faturas.obter(id), null, null);
     }
 
     @GetMapping("/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver", transaccaoPropria = true)
-    ResponseEntity<byte[]> descarregarFatura(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.FATURA, id));
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.FATURACAO, permissao = "faturacao:ver", transaccaoPropria = true)
+    ResponseEntity<byte[]> descarregarFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.entregar(Especie.FATURA, id, autor));
     }
 
     private Resumo resumo(FaturaRecord f, BigDecimal emAberto) {
@@ -168,9 +176,9 @@ class OperacoesDeFaturacao {
             f.getTotal().toPlainString(), f.getTipo(), emAberto.toPlainString(), f.getSerie() == null ? true : null);
     }
 
-    private FaturaCompleta completa(Documento<FaturaRecord> fatura, AvisoDeCredito aviso) {
+    private FaturaCompleta completa(Documento<FaturaRecord> fatura, AvisoDeCredito aviso, byte[] abrirGaveta) {
         var f = fatura.cabecalho();
         return new FaturaCompleta(resumo(f, saldos.daFatura(f.getId()).emAberto()), f.getCliente(), f.getClienteNuit(), f.getClienteMorada(), f.getSubtotal().toPlainString(),
-            f.getIvaTotal().toPlainString(), f.getObservacoes(), f.getHash(), f.getLancamento(), fatura.linhas().stream().map(Linha::de).toList(), aviso);
+            f.getIvaTotal().toPlainString(), f.getObservacoes(), f.getHash(), f.getLancamento(), fatura.linhas().stream().map(Linha::de).toList(), aviso, abrirGaveta);
     }
 }

@@ -2,10 +2,14 @@ package mz.gestpro.faturacao;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
+import mz.gestpro.nucleo.Formatos;
+import mz.gestpro.nucleo.Series;
 import org.jooq.TableRecord;
 
 /** Um documento fiscal tal como está na base, seja de que espécie for: é daqui que saem os hashes, as contas e o PDF. */
@@ -41,6 +45,29 @@ record Documento<R extends TableRecord<?>>(R cabecalho, List<? extends TableReco
     /** O tipo da série, como entra no hash. Numa fatura está gravado; numa nota é o da tabela. */
     String tipo() {
         return especie() == Especie.FATURA ? texto("tipo") : especie().name();
+    }
+
+    /** O nome que sai no papel. */
+    String designacao() {
+        return switch (Series.Tipo.valueOf(tipo())) {
+            case FATURA_RECIBO -> "Factura-Recibo";
+            case NOTA_CREDITO -> "Nota de crédito";
+            case NOTA_DEBITO -> "Nota de débito";
+            default -> "Factura";
+        };
+    }
+
+    /** Pela ordem em que as taxas aparecem nas linhas. */
+    LinkedHashMap<String, List<LinhaDeFatura>> porTaxa() {
+        return linhas().stream().collect(Collectors.groupingBy(l -> Formatos.percentagem(l.taxaIva()), LinkedHashMap::new, Collectors.toList()));
+    }
+
+    List<String> mencoes() {
+        var taxas = porTaxa().keySet();
+        return List.of(
+            taxas.stream().allMatch("0%"::equals) ? "Isento de IVA nos termos do Código do IVA." : "IVA incluído às taxas indicadas (" + String.join(", ", taxas) + ").",
+            "Documento processado por programa informático.",
+            "Documento emitido nos termos do Código do IVA (Moçambique).");
     }
 
     String serializacao() {

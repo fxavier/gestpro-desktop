@@ -175,6 +175,19 @@ class ContingenciaTest extends CenarioComDinheiro {
     }
 
     @Test
+    void aGavetaAbreSeEntrouNumerario() {
+        var misto = venda(porBanco("16", "MPESA", carteira), recebimento("100"));
+        var impulso = registada(misto).texto("abrirGaveta");
+        assertThat(impulso).isNotEmpty().isEqualTo(recebido(faturaDe116(), recebimento("1")).texto("abrirGaveta"));
+        assertThat(registada(misto).texto("abrirGaveta")).as("também ao repetir").isEqualTo(impulso);
+        assertThat(lida(misto.get("id")).has("abrirGaveta")).isFalse();
+        assertThat(registada(venda(porBanco("116", "MPESA", carteira))).corpo().has("abrirGaveta")).isFalse();
+        assertThat(registada(papel()).corpo().has("abrirGaveta")).isFalse();
+        fecharCaixa(caixa);
+        assertThat(registada(misto).corpo().has("abrirGaveta")).as("repetido depois do fecho").isFalse();
+    }
+
+    @Test
     void oConsumidorFinalNuncaFicaADever() {
         for (var recebimentos : List.of(new Object[0], new Object[] {recebimento("115.99")}, new Object[] {recebimento("116.01")}, new Object[] {recebimento("100"), porBanco("15.99", "MPESA", carteira)})) {
             recusa(PAGAMENTOS_NAO_BATEM_TOTAL, () -> registar(venda(recebimentos)));
@@ -454,7 +467,8 @@ class ContingenciaTest extends CenarioComDinheiro {
     void naoTemPdfNemSeAltera() {
         var id = registada(papel()).texto("id");
         assertThat(pedir("GET", "/faturas/" + id + "/pdf", admin, null).codigo()).isEqualTo(FATURA_SEM_PDF);
-        assertThat(contar("fatura_pdf")).isZero();
+        assertThat(pedir("POST", "/faturas/" + id + "/impressoes", admin, Map.of("id", UUID.randomUUID(), "colunas", 42, "paginaDeCodigo", Map.of("nome", "windows-1252", "numero", 16))).codigo()).isEqualTo(FATURA_SEM_PDF);
+        assertThat(contar("fatura_pdf") + contar("impressao")).isZero();
         for (var sql : List.of("UPDATE fatura SET observacoes = 'x' WHERE id = '" + id + "'", "DELETE FROM fatura WHERE id = '" + id + "'", "DELETE FROM fatura_linha WHERE fatura = '" + id + "'"))
             assertThatThrownBy(() -> bd.execute(sql)).as(sql).hasMessageContaining("só aceita acréscimos");
     }

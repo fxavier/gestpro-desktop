@@ -53,6 +53,8 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         assertThat(situacao().get("situacao").asString()).isEqualTo("ATRASADO");
 
         assertThat(pedirBytes("/faturas/" + fatura.get("id") + "/pdf", admin).codigo()).as("não se entrega").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(imprimir(fatura).codigo()).as("nem se imprime").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(contar("impressao")).as("nem fica registado que saiu").isZero();
         assertThat(emitir(fatura).codigo()).as("nem repetindo").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
         var outra = emitir(fatura());
         assertThat(outra.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
@@ -67,6 +69,13 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         assertThat(noRegisto("FAT/2027")).isEqualTo(2);
         assertThat(pedirBytes("/faturas/" + fatura.get("id") + "/pdf", admin).estado()).isEqualTo(200);
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000003");
+        var talao = imprimir(fatura);
+        assertThat(talao.estado()).isEqualTo(201);
+        assertThat(talao.corpo().get("segundaVia").asBoolean()).as("o PDF já saiu").isTrue();
+    }
+
+    private R imprimir(Map<String, Object> fatura) {
+        return pedir("POST", "/faturas/" + fatura.get("id") + "/impressoes", admin, Map.of("id", UUID.randomUUID(), "colunas", 42, "paginaDeCodigo", Map.of("nome", "IBM860", "numero", 3)));
     }
 
     /** Um ficheiro preso por um antivírus não é um registo em falta: pedir uma decisão era mandar encerrar séries sem razão. */

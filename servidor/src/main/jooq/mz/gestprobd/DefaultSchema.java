@@ -25,6 +25,8 @@ import mz.gestprobd.tables.FaturaLinha;
 import mz.gestprobd.tables.FaturaPdf;
 import mz.gestprobd.tables.Fornecedor;
 import mz.gestprobd.tables.Importacao;
+import mz.gestprobd.tables.Impressao;
+import mz.gestprobd.tables.ImpressaoResultado;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
@@ -179,6 +181,16 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>importacao</code>.
      */
     public final Importacao IMPORTACAO = Importacao.IMPORTACAO;
+
+    /**
+     * The table <code>impressao</code>.
+     */
+    public final Impressao IMPRESSAO = Impressao.IMPRESSAO;
+
+    /**
+     * The table <code>impressao_resultado</code>.
+     */
+    public final ImpressaoResultado IMPRESSAO_RESULTADO = ImpressaoResultado.IMPRESSAO_RESULTADO;
 
     /**
      * The table <code>lancamento</code>.
@@ -441,6 +453,8 @@ public class DefaultSchema extends SchemaImpl {
             FaturaPdf.FATURA_PDF,
             Fornecedor.FORNECEDOR,
             Importacao.IMPORTACAO,
+            Impressao.IMPRESSAO,
+            ImpressaoResultado.IMPRESSAO_RESULTADO,
             Lancamento.LANCAMENTO,
             LicencaRevisao.LICENCA_REVISAO,
             ModuloDesligado.MODULO_DESLIGADO,
