@@ -206,6 +206,11 @@ copias() {
   sudo cp -Rp "$copia" "$pasta/estragada"
   echo x | sudo tee -a "$pasta/estragada/base.cms" >/dev/null
   termina_com 3 'Escolha outra cópia' instalacao repor "$pasta/estragada"
+  sudo chown root "$pasta/estragada/base.cms"
+  sudo chmod 000 "$pasta/estragada/base.cms"
+  termina_com 1 'não consegue ler' instalacao repor "$pasta/estragada"
+  sudo rm "$pasta/estragada/base.cms"
+  termina_com 3 'está incompleta' instalacao repor "$pasta/estragada"
   depois
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
 

@@ -152,6 +152,11 @@ copias() {
   depois
   sh_em "cp -a '$copia' '$pen/estragada'; echo x >>'$pen/estragada/base.cms'"
   termina_com 3 'Escolha outra cópia' em $SCRIPT repor "$pen/estragada"
+  em chmod 000 "$pen/estragada/base.cms"
+  em chown root: "$pen/estragada/base.cms"
+  termina_com 1 'não consegue ler' em $SCRIPT repor "$pen/estragada"
+  em rm "$pen/estragada/base.cms"
+  termina_com 3 'está incompleta' em $SCRIPT repor "$pen/estragada"
   depois
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
 

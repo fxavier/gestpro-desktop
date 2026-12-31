@@ -93,7 +93,7 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 3. Voltar a arrancar o serviço, corra como correr: até à troca, a base que havia fica intacta.
 4. Mostrar tudo o que a ferramenta escreveu. Diz o nome da base anterior e que Postos e utilizadores rever.
 
-`gestpro-instalacao` sai com o código da ferramenta. Sai com 1 se recusou antes de a chamar, ou se o servidor não voltou a arrancar, e a mensagem diz qual. Em Windows as opções são `-SemSalvaguarda` e `-SoDocumentos`.
+`gestpro-instalacao` sai com o código da ferramenta. Sai com 1 se recusou antes de a chamar (com 3 se à cópia falta `base.cms`), ou se o servidor não voltou a arrancar, e a mensagem diz qual. Em Windows as opções são `-SemSalvaguarda` e `-SoDocumentos`.
 
 **A ferramenta:** `<java> -jar servidor.jar <comando>`, com o Java do pacote.
 

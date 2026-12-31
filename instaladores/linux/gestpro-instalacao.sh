@@ -276,6 +276,11 @@ repor() {
   pasta=$(realpath -m -- "$1")
   shift
   [ -e "$pasta/manifesto.json" ] || falhar "«$pasta» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+  if [ ! -e "$pasta/base.cms" ]; then
+    echo "A cópia «${pasta}» está incompleta: falta o ficheiro «base.cms». Nada foi alterado." >&2
+    echo 'Escolha outra cópia.' >&2
+    exit 3
+  fi
   como_conta test -r "$pasta/manifesto.json" -a -r "$pasta/base.cms" ||
     falhar "A conta do serviço ($CONTA) não consegue ler «$pasta». Copie a pasta das cópias inteira para /var/lib/gestpro-copia e dê-lha (chown -R $CONTA: /var/lib/gestpro-copia), ou monte a pen com uid=$(id -u $CONTA). Nada foi alterado."
   systemctl start $SERVICO_BD || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
