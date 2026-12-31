@@ -2388,7 +2388,10 @@ export interface components {
             id: string;
             /** @description O do papel. Letras, algarismos (pelo menos um), espaços, ponto, traço e barra, sem a forma dos nossos números (FAT/2026/000001) */
             numero: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description O do Consumidor Final é sempre 00000000-0000-4000-8000-000000000999
+             */
             cliente: string;
             /** Format: date */
             dataEmissao: string;

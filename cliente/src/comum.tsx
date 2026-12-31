@@ -30,6 +30,8 @@ export function Titulo({ children }: { children: ReactNode }) {
 }
 
 const ROTULOS: Record<string, string> = {
+  numero: 'Número do papel',
+  total: 'Total do papel',
   codigoArranque: 'Código de arranque',
   codigoRecuperacao: 'Código de recuperação',
   nomeUtilizador: 'Nome de utilizador',
@@ -92,8 +94,10 @@ const ROTULOS: Record<string, string> = {
 
 /** «linhas[0].quantidade» é «Linha 1, Quantidade». */
 function rotuloDe(campo: string) {
-  const [, indice, resto] = /^linhas\[(\d+)\]\.(\w+)$/.exec(campo) ?? [];
-  return resto ? `Linha ${Number(indice) + 1}, ${ROTULOS[resto] ?? resto}` : (ROTULOS[campo] ?? campo);
+  const [, lista, indice, resto] = /^(linhas|recebimentos)\[(\d+)\]\.(\w+)$/.exec(campo) ?? [];
+  if (!resto) return ROTULOS[campo] ?? campo;
+  const rotulo = resto === 'valor' ? 'Valor' : (ROTULOS[resto] ?? resto);
+  return `${lista === 'linhas' ? 'Linha' : 'Pagamento'} ${Number(indice) + 1}, ${rotulo}`;
 }
 
 /** Os erros por campo da última recusa: cada campo vai buscar o seu pelo nome. */
@@ -147,6 +151,8 @@ function detalheDe({ codigo, detalhes }: Recusa) {
   if (codigo === 'STOCK_INSUFICIENTE' && detalhes.disponivel && detalhes.pedido) {
     return `${detalhes.nome ? `${detalhes.nome}. ` : ''}Disponível: ${emQuantidade(detalhes.disponivel)}; pedido: ${emQuantidade(detalhes.pedido)}.`;
   }
+  if (codigo === 'TOTAL_DIFERENTE_DO_PAPEL' && detalhes.calculado) return `As linhas somam ${emDinheiro(detalhes.calculado)} MT.`;
+  if (codigo === 'PAGAMENTOS_NAO_BATEM_TOTAL' && detalhes.total) return `O total é ${emDinheiro(detalhes.total)} MT.`;
   if (codigo === 'DEVOLUCAO_SEM_MEIO' && detalhes.aDevolver) return `A devolver: ${emDinheiro(detalhes.aDevolver)} MT.`;
   return undefined;
 }
@@ -164,6 +170,13 @@ export function Erro({ erro, semFoco }: { erro: unknown; semFoco?: boolean }) {
       <p>{erro instanceof Error && erro.name === 'Aviso' ? erro.message : mensagemDe(erro)}</p>
       {erro instanceof Recusa && erro.codigo === 'SERIES_POR_CONFIRMAR' && <IrParaNumeracao />}
       {erro instanceof Recusa && detalheDe(erro) && <p>{detalheDe(erro)}</p>}
+      {erro instanceof Recusa && erro.codigo === 'PAPEL_JA_REGISTADO' && erro.detalhes.fatura && (
+        <p>
+          <Link to="/facturas/$id" params={{ id: erro.detalhes.fatura }}>
+            Ver essa factura
+          </Link>
+        </p>
+      )}
       {campos.length > 0 && (
         <ul>
           {campos.map(([campo, mensagem]) => (

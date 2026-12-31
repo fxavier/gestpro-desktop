@@ -2250,7 +2250,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         numero: { type: string, maxLength: 30, description: 'O do papel. Letras, algarismos (pelo menos um), espaços, ponto, traço e barra, sem a forma dos nossos números (FAT/2026/000001)' }
-        cliente: { type: string, format: uuid }
+        cliente: { type: string, format: uuid, description: 'O do Consumidor Final é sempre 00000000-0000-4000-8000-000000000999' }
         dataEmissao: { type: string, format: date }
         dataVencimento: { type: string, format: date }
         observacoes: { type: string, maxLength: 1000 }
