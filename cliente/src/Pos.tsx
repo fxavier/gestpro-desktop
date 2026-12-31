@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useVenda, type Carrinho, type Meio } from './carrinho';
-import { BotaoDeGravar, Campo, Dados, Erro, Espera, aviso, Titulo, useAccao } from './comum';
+import { BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao } from './comum';
 import { useIndisponivel, useTerminais } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import {
@@ -66,22 +66,43 @@ export function Pos() {
 }
 
 function EmDuvida({ razao }: { razao?: string }) {
-  const { pendente, erro, vender, recomecar } = useVenda();
+  const { pendente, carrinho, erro, vender, recomecar } = useVenda();
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const total = pendente?.pagamentos.reduce((soma, p) => soma + (emCentimos(p.valor.replace('.', ',')) ?? 0n), 0n) ?? 0n;
   return (
     <section aria-label="Venda por confirmar">
       <Erro erro={erro} />
       <p className="aviso urgente">
         Não se sabe se a venda ficou registada. Repetir não vende duas vezes: manda o mesmo pedido.
       </p>
+      <p className="total">Total: {emDinheiro(total)} MT</p>
+      <ul>
+        {carrinho.linhas.map((l) => (
+          <li key={l.produto.id}>
+            {l.quantidade} {l.produto.unidadeMedida} de {l.produto.nome}
+          </li>
+        ))}
+      </ul>
       <BotaoDeGravar razao={razao} autoFocus onClick={() => pendente && void vender(pendente)}>
         Repetir a venda
       </BotaoDeGravar>
       <p>
         Se não der para repetir, confirme nas <Link to="/pos/vendas">Vendas do POS</Link> o que ficou registado antes de{' '}
-        <button type="button" className="secundario" onClick={recomecar}>
+        <button type="button" className="secundario" name="outra" onClick={() => setAConfirmar(true)}>
           começar outra venda
         </button>
       </p>
+      {aConfirmar && (
+        <Confirmar
+          titulo="Começar outra venda?"
+          botao="Apagar e começar outra"
+          aDecorrer={false}
+          confirmar={recomecar}
+          voltar={() => mudarEFocar(() => setAConfirmar(false), 'button[name="outra"]')}
+        >
+          <p>O carrinho desta apaga-se e deixa de se poder repetir.</p>
+        </Confirmar>
+      )}
     </section>
   );
 }
@@ -114,7 +135,9 @@ function Balcao({ aoLer }: { aoLer: AoLer }) {
           disabled={aDecorrer}
           onClick={() =>
             void executar(async () => {
-              const aberta = await pedir<Esquemas['SessaoPos']>('POST', '/pos/sessoes', { terminal: terminal.id });
+              const aberta = await pedir<Esquemas['SessaoPos']>('POST', '/pos/sessoes', {
+                terminal: terminal.id,
+              } satisfies Esquemas['NovaSessaoPos']);
               mudar((e) => ({ ...e, sessao: aberta }));
             })
           }
@@ -200,9 +223,11 @@ function Venda({
   const [alerta, setAlerta] = useState('');
   const fechar = useAccao();
   const { linhas, total } = contas(carrinho);
-  const { pagamentos, troco, falta } = pagamento(carrinho, total);
-  const comCliente = !porPin && pode('clientes:ver');
-  const meios = (Object.keys(MEIOS_DE_VENDA) as Meio[]).filter((m) => m !== 'CREDITO' || carrinho.cliente);
+  // Por PIN não se vende a crédito: o que se tinha escrito antes de trocar de operador não conta.
+  const aPagar = porPin ? { ...carrinho, valores: { ...carrinho.valores, CREDITO: '' } } : carrinho;
+  const { pagamentos, troco, falta } = pagamento(aPagar, total);
+  const procuraCliente = !porPin && pode('clientes:ver');
+  const meios = (Object.keys(MEIOS_DE_VENDA) as Meio[]).filter((m) => m !== 'CREDITO' || (carrinho.cliente && !porPin));
   const pronto = !!pagamentos && linhas.length > 0 && aProcurar === 0 && !aVender;
 
   // O foco começa no código e volta a ele quando se fecha o resumo de uma venda.
@@ -301,7 +326,7 @@ function Venda({
     if (total === undefined) return;
     const outros = (Object.keys(MEIOS_DE_VENDA) as Meio[])
       .filter((m) => m !== 'DINHEIRO')
-      .reduce((soma, m) => soma + (emCentimos(carrinho.valores[m] ?? '') ?? 0n), 0n);
+      .reduce((soma, m) => soma + (emCentimos(aPagar.valores[m] ?? '') ?? 0n), 0n);
     if (total >= outros) flushSync(() => escreverValor('DINHEIRO', deCentimos(total - outros).replace('.', ',')));
     focar(DINHEIRO);
   }
@@ -456,27 +481,27 @@ function Venda({
             <p className="aviso urgente">
               Confirme nas <Link to="/pos/vendas">Vendas do POS</Link> o que ficou registado. Se quer mesmo vender de
               novo:{' '}
-              <button type="button" className="secundario" onClick={venda.recomecar}>
+              <button type="button" className="secundario" onClick={venda.comoNovaVenda}>
                 Registar como nova venda
               </button>
             </p>
           )}
-          {comCliente &&
-            (carrinho.cliente ? (
-              <p>
-                Cliente: {carrinho.cliente.nome}{' '}
-                <button
-                  type="button"
-                  className="secundario"
-                  disabled={aVender}
-                  onClick={() =>
-                    venda.mudarCarrinho((c) => ({ ...c, cliente: undefined, valores: { ...c.valores, CREDITO: '' } }))
-                  }
-                >
-                  Sem cliente
-                </button>
-              </p>
-            ) : (
+          {carrinho.cliente ? (
+            <p>
+              Cliente: {carrinho.cliente.nome}{' '}
+              <button
+                type="button"
+                className="secundario"
+                disabled={aVender}
+                onClick={() =>
+                  venda.mudarCarrinho((c) => ({ ...c, cliente: undefined, valores: { ...c.valores, CREDITO: '' } }))
+                }
+              >
+                Sem cliente
+              </button>
+            </p>
+          ) : (
+            procuraCliente && (
               <Escolher<Esquemas['Cliente']>
                 rotulo="Pesquisar cliente"
                 foco="cliente"
@@ -484,7 +509,8 @@ function Venda({
                 detalhe={(c) => c.nuit}
                 escolher={(cliente) => venda.mudarCarrinho((c) => ({ ...c, cliente }))}
               />
-            ))}
+            )
+          )}
           {porPin && <p>Uma venda a crédito faz-se depois de entrar com a palavra-passe.</p>}
           <form noValidate onSubmit={(e) => void concluir(e)}>
             <fieldset disabled={aVender}>

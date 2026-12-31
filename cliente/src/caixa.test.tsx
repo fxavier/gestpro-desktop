@@ -103,10 +103,16 @@ it('sem Terminal POS neste computador diz o que falta', async () => {
   expect(screen.queryByRole('button', { name: 'Abrir caixa' })).not.toBeInTheDocument();
 });
 
-it('mostra o esperado do servidor e os movimentos, sem diferença antes de fechar', async () => {
-  await abrirSessao(servidor());
-  expect(screen.getByText('Esperado no caixa (MT)').parentElement).toHaveTextContent('600,00');
-  expect(screen.queryByText(/Diferença/)).not.toBeInTheDocument();
+it('com o caixa aberto não mostra o esperado nem os totais de que se tira: conta-se às cegas', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEm(simulador, 'Sessões de caixa');
+  const lista = await screen.findByRole('table', { name: 'Sessões de caixa' });
+  expect(lista).not.toHaveTextContent('600,00');
+  await utilizador.click(screen.getByRole('link', { name: ABERTA.numero }));
+  await screen.findByRole('heading', { name: `Caixa ${ABERTA.numero}` });
+  expect(screen.queryByText(/Esperado|Entradas|Saídas|Diferença/)).not.toBeInTheDocument();
+  await utilizador.click(screen.getByRole('button', { name: 'Fechar o caixa' }));
+  expect(document.body).not.toHaveTextContent('600,00');
   expect(await screen.findByRole('table', { name: 'Movimentos do caixa' })).toHaveTextContent('Abertura de caixa');
 });
 
@@ -141,6 +147,7 @@ it('fecha com a contagem e mostra a diferença que o servidor deu', async () => 
   await utilizador.click(screen.getByRole('button', { name: 'Confirmar o fecho' }));
   expect(await screen.findByText('Caixa fechado.')).toBeVisible();
   expect(screen.getByText('Diferença (MT)').parentElement).toHaveTextContent('-10,00 (falta dinheiro)');
+  expect(screen.getByText('Esperado no caixa (MT)').parentElement).toHaveTextContent('600,00');
   expect(corpos(simulador, '/caixa/sessoes/s1/fecho')).toEqual([{ contado: '590' }]);
   expect(screen.queryByRole('button', { name: 'Fechar o caixa' })).not.toBeInTheDocument();
 });
@@ -235,4 +242,53 @@ it('define o armazém de que vende um Terminal POS', async () => {
   expect(simulador.pedidos).toContainEqual(
     expect.objectContaining({ metodo: 'PUT', caminho: '/pos/terminais/t1/armazem', corpo: { armazem: 'a2' } }),
   );
+});
+
+it.each([
+  ['Reforçar', 'Registar reforço', 'reforcos'],
+  ['Fazer sangria', 'Registar sangria', 'sangrias'],
+] as const)('%s: repetir depois de uma falha manda o mesmo id', async (abrirAccao, registar, rota) => {
+  const simulador = servidor();
+  simulador.rotas[`POST /caixa/sessoes/{id}/${rota}`] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirSessao(simulador);
+  await utilizador.click(screen.getByRole('button', { name: abrirAccao }));
+  await preencher(utilizador, { 'Valor (MT)': '50', Motivo: 'Trocos' });
+  await utilizador.click(screen.getByRole('button', { name: registar }));
+  await screen.findByText(/Não se sabe/);
+  await utilizador.click(screen.getByRole('button', { name: registar }));
+  await screen.findByRole('alert');
+  const [a, b] = corpos(simulador, `/caixa/sessoes/s1/${rota}`);
+  expect(b?.id).toBe(a?.id);
+});
+
+it('uma abertura em dúvida que se vê feita não deixa o id para a abertura seguinte', async () => {
+  const simulador = servidor({ sessao: null });
+  let aberta = false;
+  simulador.rotas['GET /terminais-pos'] = () => {
+    const [pedido] = corpos(simulador, '/caixa/sessoes');
+    return resposta(200, { itens: [aberta && pedido?.id ? { ...T1, caixaAberto: pedido.id } : T1] });
+  };
+  simulador.rotas['POST /caixa/sessoes'] = () => {
+    aberta = true;
+    return recusa('ERRO_INTERNO', 500);
+  };
+  const utilizador = await abrirEm(simulador, 'Sessões de caixa');
+  const abrirCaixa = async () => {
+    await preencher(utilizador, { 'Fundo inicial (MT)': '500' });
+    await utilizador.click(screen.getByRole('button', { name: 'Abrir caixa' }));
+  };
+  const mudarDeEcra = async () => {
+    await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+    await utilizador.click(screen.getByRole('link', { name: 'Sessões de caixa' }));
+  };
+  await abrirCaixa();
+  await mudarDeEcra();
+  expect(await screen.findByRole('link', { name: 'Ver o caixa aberto' })).toBeVisible();
+  // Fechado entretanto, por outra pessoa.
+  aberta = false;
+  await mudarDeEcra();
+  await abrirCaixa();
+  await screen.findByRole('alert');
+  const [a, b] = corpos(simulador, '/caixa/sessoes');
+  expect(b?.id).not.toBe(a?.id);
 });

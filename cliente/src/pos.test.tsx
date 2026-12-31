@@ -1,6 +1,8 @@
-import { act, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { StrictMode } from 'react';
+import { expect, it, vi } from 'vitest';
+import { Aplicacao } from './Aplicacao';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
@@ -88,7 +90,16 @@ function loja(permissoes = TUDO) {
 }
 
 /** O leitor: um teclado sem pausas que acaba em Enter. */
-const ler = (codigo: string) => userEvent.setup({ delay: null }).keyboard(`${codigo}{Enter}`);
+async function ler(codigo: string) {
+  // A hora das teclas é fingida: com a máquina carregada, o jsdom punha pausas que um leitor não faz.
+  let hora = Date.now() + 100;
+  const relogio = vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => (hora += 0.01));
+  try {
+    await userEvent.setup({ delay: null }).keyboard(`${codigo}{Enter}`);
+  } finally {
+    relogio.mockRestore();
+  }
+}
 /** Uma pessoa a escrever, com pausas que um leitor não faz. */
 const pessoa = () => userEvent.setup({ delay: 70 });
 
@@ -411,7 +422,7 @@ async function abrirVenda(simulador: Simulador, venda = VENDA) {
 
 it('anula uma venda com a aprovação do supervisor, devolvendo pelos meios originais', async () => {
   const simulador = loja(['pos:operar', 'vendas:ver']);
-  simulador.rotas['GET /sessao/operadores'] = () => resposta(200, { itens: [{ id: 'sup', nome: 'Sara' }] });
+  simulador.rotas['GET /sessao/operadores'] = () => resposta<Esquemas['Operadores']>(200, { itens: [{ id: 'sup', nome: 'Sara' }] });
   simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
     pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : recusa('APROVACAO_NECESSARIA', 403);
   const utilizador = await abrirVenda(simulador);
@@ -426,26 +437,179 @@ it('anula uma venda com a aprovação do supervisor, devolvendo pelos meios orig
   expect(segundo?.aprovacao).toEqual({ utilizador: 'sup', pin: '2580' });
 });
 
-it('devolve parte e usa o valor a devolver que o servidor diz', async () => {
-  const simulador = loja();
-  let tentativas = 0;
-  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = () =>
-    ++tentativas === 1
-      ? { estado: 422, corpo: { ...recusa('PAGAMENTOS_NAO_BATEM_TOTAL', 422).corpo, detalhes: { aDevolver: '563.18' } } }
-      : resposta(201, VENDA);
-  const utilizador = await abrirVenda(simulador);
+/** Como o servidor: `devolucao` é obrigatória, sem zeros, e tem de somar o que há a devolver. */
+function comoOServidor(simulador: Simulador, aDevolver: string) {
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) => {
+    const { devolucao } = pedido.corpo as Partial<Esquemas['NovaDevolucao']>;
+    if (!devolucao || devolucao.some((d) => !/[1-9]/.test(d.valor))) return recusa('PEDIDO_INVALIDO', 400);
+    if (devolucao.reduce((soma, d) => soma + Number(d.valor), 0) !== Number(aDevolver)) {
+      return { estado: 422, corpo: { ...recusa('PAGAMENTOS_NAO_BATEM_TOTAL', 422).corpo, detalhes: { aDevolver } } };
+    }
+    return resposta(201, VENDA);
+  };
+}
+
+const devolucoes = (simulador: Simulador) => simulador.pedidos.filter((p) => p.caminho === '/pos/vendas/v1/devolucoes');
+
+async function devolverUm(utilizador: ReturnType<typeof userEvent.setup>) {
   await utilizador.click(screen.getByRole('button', { name: 'Devolver artigos' }));
   await preencher(utilizador, { Motivo: 'Saco rasgado', 'Devolver de Cimento 50 kg': '1' });
   await utilizador.click(screen.getByRole('button', { name: 'Confirmar a devolução' }));
+}
+
+async function anular(utilizador: ReturnType<typeof userEvent.setup>) {
+  await utilizador.click(screen.getByRole('button', { name: 'Anular a venda' }));
+  await utilizador.type(screen.getByLabelText('Motivo'), 'Engano no artigo');
+  await utilizador.click(screen.getByRole('button', { name: 'Confirmar a anulação' }));
+}
+
+it('devolve parte e usa o valor a devolver que o servidor diz', async () => {
+  const simulador = loja();
+  comoOServidor(simulador, '563.18');
+  const utilizador = await abrirVenda(simulador);
+  await devolverUm(utilizador);
   expect(await screen.findByRole('alert')).toHaveTextContent('A devolver: 563,18 MT');
   expect(screen.getByLabelText('Devolver em Dinheiro (MT)')).toHaveValue('563,18');
   await utilizador.click(screen.getByRole('button', { name: 'Confirmar a devolução' }));
   expect(await screen.findByText('Devolução registada.')).toBeVisible();
-  const pedidos = simulador.pedidos.filter((p) => p.caminho === '/pos/vendas/v1/devolucoes').map((p) => p.corpo);
-  expect(pedidos).toEqual([
-    { id: expect.any(String), motivo: 'Saco rasgado', linhas: [{ ordem: 0, quantidade: '1' }] },
-    { id: expect.any(String), motivo: 'Saco rasgado', linhas: [{ ordem: 0, quantidade: '1' }], devolucao: [{ meio: 'DINHEIRO', valor: '563.18' }] },
+  const linhas = [{ ordem: 0, quantidade: '1' }];
+  expect(devolucoes(simulador).map((p) => p.corpo)).toEqual([
+    { id: expect.any(String), motivo: 'Saco rasgado', linhas, devolucao: [] },
+    { id: expect.any(String), motivo: 'Saco rasgado', linhas, devolucao: [{ meio: 'DINHEIRO', valor: '563.18' }] },
   ]);
+});
+
+const A_CREDITO: Esquemas['Venda'] = {
+  ...VENDA,
+  faturaTipo: 'FATURA',
+  pagamentos: [{ meio: 'CREDITO', valor: '1126.36', troco: '0.00' }],
+};
+
+it('anula uma venda toda a crédito, sem dinheiro a devolver', async () => {
+  const simulador = loja();
+  comoOServidor(simulador, '0.00');
+  await anular(await abrirVenda(simulador, A_CREDITO));
+  expect(await screen.findByText('Venda anulada.')).toBeVisible();
+});
+
+it('com nada a devolver, o zero proposto e o que se escreveu a zero não seguem', async () => {
+  const simulador = loja();
+  comoOServidor(simulador, '0.00');
+  const utilizador = await abrirVenda(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Devolver artigos' }));
+  await preencher(utilizador, { Motivo: 'Saco rasgado', 'Devolver de Cimento 50 kg': '1', 'Devolver em Dinheiro (MT)': '5' });
+  await utilizador.click(screen.getByRole('button', { name: 'Confirmar a devolução' }));
+  await screen.findByText(/A devolver: 0,00/);
+  await utilizador.click(screen.getByRole('button', { name: 'Confirmar a devolução' }));
+  expect(await screen.findByText('Devolução registada.')).toBeVisible();
+});
+
+it('devolver sem quantidades não segue: sem linhas o servidor anulava tudo', async () => {
+  const simulador = loja();
+  const utilizador = await abrirVenda(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Devolver artigos' }));
+  await preencher(utilizador, { Motivo: 'Saco rasgado' });
+  await utilizador.click(screen.getByRole('button', { name: 'Confirmar a devolução' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Indique a quantidade a devolver');
+  expect(devolucoes(simulador)).toEqual([]);
+});
+
+it('anular depois de uma devolução não propõe os pagamentos da venda inteira', async () => {
+  const simulador = loja();
+  comoOServidor(simulador, '563.18');
+  const utilizador = await abrirVenda(simulador, {
+    ...VENDA,
+    devolucoes: [
+      { id: 'd1', anulacao: false, notaCredito: 'NC/2026/000001', motivo: 'Saco rasgado', autor: ADMIN.id, feitaEm: VENDA.vendidaEm, total: '563.18' },
+    ],
+  });
+  await utilizador.click(screen.getByRole('button', { name: 'Anular a venda' }));
+  expect(screen.getByLabelText('Devolver em Dinheiro (MT)')).toHaveValue('');
+  await utilizador.type(screen.getByLabelText('Motivo'), 'Engano no artigo');
+  await utilizador.click(screen.getByRole('button', { name: 'Confirmar a anulação' }));
+  await screen.findByRole('alert');
+  expect(screen.getByLabelText('Devolver em Dinheiro (MT)')).toHaveValue('563,18');
+});
+
+it('uma devolução com a resposta perdida mantém o id depois de sair e voltar', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirVenda(simulador);
+  await devolverUm(utilizador);
+  await screen.findByText(/Não se sabe/);
+  await utilizador.click(screen.getByRole('link', { name: 'Vendas do POS' }));
+  await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
+  await devolverUm(utilizador);
+  await screen.findByRole('alert');
+  const [a, b] = devolucoes(simulador).map((p) => p.corpo);
+  expect(b).toEqual(a);
+});
+
+it('sem sessão POS própria, devolver dinheiro manda abrir uma no POS', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = () => recusa('SESSAO_POS_FECHADA', 409);
+  await anular(await abrirVenda(simulador));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Abra-a no ecrã «POS»');
+});
+
+const SARA = () => resposta<Esquemas['Operadores']>(200, { itens: [{ id: 'sup', nome: 'Sara' }] });
+
+it('um meio sem permissão também pede o supervisor', async () => {
+  const simulador = loja(['pos:operar', 'vendas:ver']);
+  simulador.rotas['GET /sessao/operadores'] = SARA;
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
+    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : recusa('MEIO_PAGAMENTO_SEM_PERMISSAO', 403);
+  const utilizador = await abrirVenda(simulador);
+  await anular(utilizador);
+  await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  expect(await screen.findByText('Venda anulada.')).toBeVisible();
+});
+
+it('sair do ecrã com a aprovação a caminho não dá a operação por recusada', async () => {
+  const simulador = loja(['pos:operar', 'vendas:ver']);
+  simulador.rotas['GET /sessao/operadores'] = SARA;
+  const lenta = adiada();
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
+    pedido.aprovacao ? lenta.promessa : recusa('APROVACAO_NECESSARIA', 403);
+  const utilizador = await abrirVenda(simulador);
+  await anular(utilizador);
+  await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  await utilizador.click(screen.getByRole('link', { name: 'Vendas do POS' }));
+  await act(async () => lenta.entregar(recusa('ERRO_INTERNO', 500)));
+  await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
+  await anular(utilizador);
+  await screen.findByRole('dialog');
+  const ids = devolucoes(simulador).map((p) => (p.corpo as { id: string }).id);
+  expect(new Set(ids).size).toBe(1);
+});
+
+it('em StrictMode a aprovação não se dá por recusada antes do tempo', async () => {
+  const simulador = loja(['pos:operar', 'vendas:ver']);
+  simulador.rotas['GET /sessao/operadores'] = SARA;
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
+    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : recusa('APROVACAO_NECESSARIA', 403);
+  simulador.rotas['GET /pos/vendas'] = () =>
+    resposta(200, {
+      itens: [{ id: VENDA.id, numero: VENDA.numero, faturaNumero: VENDA.faturaNumero, vendidaEm: VENDA.vendidaEm, total: VENDA.total, anulada: false }],
+      total: 1,
+    });
+  simulador.rotas['GET /pos/vendas/{id}'] = () => resposta(200, VENDA);
+  const utilizador = userEvent.setup();
+  render(
+    <StrictMode>
+      <Aplicacao ligacao={simulador} />
+    </StrictMode>,
+  );
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: 'Vendas do POS' }));
+  await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
+  await anular(utilizador);
+  await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  expect(await screen.findByText('Venda anulada.')).toBeVisible();
+  expect(screen.queryByText(MENSAGENS_ERRO.APROVACAO_NECESSARIA)).not.toBeInTheDocument();
 });
 
 it('com a sessão POS fechada a meio, diz porquê, abre outra e o carrinho continua', async () => {
@@ -495,4 +659,136 @@ it('um código lido enquanto se relê o carrinho depois de uma recusa não se pe
   expect(linha('Cimento')).toBeVisible();
   // Com o carrinho mudado, o total que o servidor disse já não vale.
   expect(total()).toHaveTextContent('621,18 MT');
+});
+
+/** Teclas a 5 ms umas das outras, com a janela ocupada 80 ms a meio: só o relógio de quem ouve se atrasa. */
+function lerComPausa(campo: HTMLInputElement, codigo: string, corte: number) {
+  let tecla = 10_000;
+  let relogio = 10_000;
+  const agora = vi.spyOn(performance, 'now').mockImplementation(() => relogio);
+  for (const [i, key] of [...codigo, 'Enter'].entries()) {
+    tecla += 5;
+    relogio = Math.max(relogio + 1, tecla) + (i === corte ? 80 : 0);
+    const evento = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+    Object.defineProperty(evento, 'timeStamp', { value: tecla });
+    act(() => void campo.dispatchEvent(evento));
+    if (evento.defaultPrevented) continue;
+    if (key.length === 1) fireEvent.input(campo, { target: { value: campo.value + key } });
+    else if (campo.form) fireEvent.submit(campo.form);
+  }
+  agora.mockRestore();
+}
+
+it.each([4, 8, 9])('uma leitura com a janela ocupada antes da tecla %i não passa por dinheiro', async (corte) => {
+  const simulador = loja();
+  await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  const dinheiro = screen.getByLabelText<HTMLInputElement>('Dinheiro entregue (F4)');
+  dinheiro.focus();
+  lerComPausa(dinheiro, COD_SEM_TAXA, corte);
+  expect(await screen.findByRole('row', { name: /Livro/ })).toBeVisible();
+  expect(dinheiro).toHaveValue('');
+  expect(vendas(simulador)).toEqual([]);
+});
+
+async function escolherCliente(utilizador: ReturnType<typeof userEvent.setup>) {
+  await utilizador.type(screen.getByLabelText('Pesquisar cliente'), 'Jos');
+  await utilizador.click(await screen.findByRole('button', { name: `Escolher ${JOSE.nome}` }));
+}
+
+it('por PIN o cliente já escolhido vê-se e tira-se, mas não se vende a crédito nem se escolhe outro', async () => {
+  const simulador = loja();
+  simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE], total: 1 });
+  simulador.rotas['GET /sessao/operadores'] = () => resposta(200, { itens: [{ id: ADMIN.id, nome: 'Ana Admin' }] });
+  simulador.rotas['POST /sessao/pin'] = () =>
+    resposta(201, { testemunho: 'por-pin', expiraEm: '2030-01-01T00:00:00Z', utilizador: comPermissoes(TUDO) });
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await escolherCliente(utilizador);
+  // O crédito escrito antes de trocar de operador não segue.
+  await pessoa().type(screen.getByLabelText('A crédito'), '20');
+  await utilizador.click(screen.getByRole('button', { name: 'Sair' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Entrar com PIN: Ana Admin' }));
+  await utilizador.type(screen.getByLabelText('PIN'), '2580{Enter}');
+  await utilizador.click(await screen.findByRole('link', { name: 'POS' }));
+  await screen.findByRole('row', { name: /Água/ });
+  expect(screen.getByText(`Cliente: ${JOSE.nome}`, { exact: false })).toBeVisible();
+  expect(screen.queryByLabelText('A crédito')).not.toBeInTheDocument();
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  expect(vendas(simulador)[0]).toMatchObject({ cliente: JOSE.id, pagamentos: [{ meio: 'DINHEIRO', valor: '58.00' }] });
+
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  expect(screen.queryByLabelText('Pesquisar cliente')).not.toBeInTheDocument();
+});
+
+it('tirar o cliente limpa o que se tinha posto a crédito', async () => {
+  const simulador = loja();
+  simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE], total: 1 });
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await escolherCliente(utilizador);
+  await pessoa().type(screen.getByLabelText('A crédito'), '20');
+  await utilizador.click(screen.getByRole('button', { name: 'Sem cliente' }));
+  await escolherCliente(utilizador);
+  expect(screen.getByLabelText('A crédito')).toHaveValue('');
+});
+
+it('uma venda respondida depois de a sessão acabar repete-se ao voltar, igual', async () => {
+  const simulador = loja();
+  const lenta = adiada();
+  simulador.rotas['POST /pos/vendas'] = () => lenta.promessa;
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  await utilizador.click(screen.getByRole('button', { name: 'Sair' }));
+  await act(async () => lenta.entregar(resposta(201, VENDA)));
+  simulador.rotas['POST /pos/vendas'] = () => resposta(201, VENDA);
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: 'POS' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Repetir a venda' }));
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  const [a, b] = vendas(simulador);
+  expect(b).toEqual(a);
+});
+
+it('«Registar como nova venda» muda o id e mantém o carrinho', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas'] = () => recusa('OPERACAO_JA_REGISTADA', 409);
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  await utilizador.click(await screen.findByRole('button', { name: 'Registar como nova venda' }));
+  expect(linha('Água')).toBeVisible();
+  simulador.rotas['POST /pos/vendas'] = () => resposta(201, VENDA);
+  await utilizador.click(concluir());
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  const [a, b] = vendas(simulador);
+  expect(b).toEqual({ ...a, id: expect.any(String) });
+  expect(b?.id).not.toBe(a?.id);
+});
+
+it('a venda por confirmar mostra o total e os artigos, e começar outra pede confirmação', async () => {
+  const simulador = loja();
+  simulador.rotas['POST /pos/vendas'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  const porConfirmar = await screen.findByRole('region', { name: 'Venda por confirmar' });
+  expect(porConfirmar).toHaveTextContent('Total: 58,00 MT');
+  expect(porConfirmar).toHaveTextContent('1 un de Água 1 l');
+  const outra = screen.getByRole('button', { name: 'começar outra venda' });
+  await utilizador.click(outra);
+  await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+  expect(screen.getByRole('button', { name: 'começar outra venda' })).toHaveFocus();
+  await utilizador.click(screen.getByRole('button', { name: 'começar outra venda' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Apagar e começar outra' }));
+  expect(await screen.findByText(/Carrinho vazio/)).toBeVisible();
 });

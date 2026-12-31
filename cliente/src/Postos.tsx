@@ -184,7 +184,7 @@ function Ligar({ terminais, postos }: { terminais: Esquemas['TerminalPos'][]; po
         botao="Ligar o Terminal POS"
         enviar={async (dados) => {
           setFeito(false);
-          await pedir('PUT', `/terminais-pos/${dados('terminal')}/posto`, dados('posto') ? { posto: dados('posto') } : {});
+          await pedir('PUT', `/terminais-pos/${dados('terminal')}/posto`, (dados('posto') ? { posto: dados('posto') } : {}) satisfies Esquemas['PostoDoTerminal']);
           await consultas.invalidateQueries();
           setFeito(true);
         }}

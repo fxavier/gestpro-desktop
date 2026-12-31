@@ -1,14 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Erro, Escolha, Espera } from './comum';
+import { aviso, Erro, Escolha, Espera } from './comum';
 import { usePedir, useSessao } from './contexto';
 import type { Pedido } from './ligacao/contrato';
 import { Recusa, type Esquemas } from './servidor';
 
 export type Credencial = NonNullable<Pedido['aprovacao']>;
 
+/** O que um supervisor resolve. */
+const PEDE_APROVACAO = ['APROVACAO_NECESSARIA', 'MEIO_PAGAMENTO_SEM_PERMISSAO'];
 /** Recusas que se resolvem sem sair do diálogo. */
-const TENTAR_DE_NOVO = ['PIN_ERRADO', 'PIN_BLOQUEADO', 'APROVACAO_NECESSARIA'];
+const TENTAR_DE_NOVO = ['PIN_ERRADO', 'PIN_BLOQUEADO', ...PEDE_APROVACAO];
 
 interface Pendente {
   fazer: (credencial?: Credencial) => Promise<unknown>;
@@ -19,7 +21,7 @@ interface Pendente {
 
 /**
  * A aprovação do supervisor, para qualquer operação aprovável: `aprovar` faz o pedido e, se o servidor responder
- * APROVACAO_NECESSARIA, mostra o `dialogo` e repete-o com quem aprova e o seu PIN.
+ * APROVACAO_NECESSARIA ou MEIO_PAGAMENTO_SEM_PERMISSAO, mostra o `dialogo` e repete-o com quem aprova e o seu PIN.
  */
 export function useAprovacao() {
   const [pendente, setPendente] = useState<Pendente>();
@@ -28,7 +30,7 @@ export function useAprovacao() {
     try {
       return await fazer();
     } catch (erro) {
-      if (!(erro instanceof Recusa && erro.codigo === 'APROVACAO_NECESSARIA')) throw erro;
+      if (!(erro instanceof Recusa && erro.codigo && PEDE_APROVACAO.includes(erro.codigo))) throw erro;
       return new Promise<T>((feito, falhou) =>
         setPendente({ fazer, feito: feito as (r: unknown) => void, falhou, recusa: erro }),
       );
@@ -58,7 +60,17 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
   const caixa = useRef<HTMLDivElement>(null);
 
   // Fechar o ecrã sem nada a caminho é desistir. A caminho, é a resposta que decide: o pedido pode ficar feito.
-  useEffect(() => () => void (!aCaminho.current && pendente.falhou(pendente.recusa)), [pendente]);
+  const montado = useRef(false);
+  useEffect(() => {
+    montado.current = true;
+    return () => {
+      montado.current = false;
+      // O StrictMode desmonta e volta a montar de seguida: só desiste se continuar desmontado.
+      queueMicrotask(() => {
+        if (!montado.current && !aCaminho.current) pendente.falhou(pendente.recusa);
+      });
+    };
+  }, [pendente]);
   const temLista = !!supervisores;
   useEffect(() => (temLista ? pin.current?.focus() : caixa.current?.focus()), [temLista]);
 
@@ -75,6 +87,11 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
     const credencial = { utilizador: supervisor, pin: pin.current.value };
     // O PIN não fica no ecrã nem em estado nenhum.
     pin.current.value = '';
+    if (!/^\d{4,6}$/.test(credencial.pin)) {
+      setErro(aviso('O PIN tem 4 a 6 algarismos.'));
+      pin.current.focus();
+      return;
+    }
     aCaminho.current = true;
     setAAprovar(true);
     setErro(null);

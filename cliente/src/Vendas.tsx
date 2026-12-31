@@ -184,18 +184,23 @@ function Devolver({
           });
           // Sem linhas o servidor anulava tudo.
           if (!anular && !linhas.length) throw aviso('Indique a quantidade a devolver de pelo menos um artigo.');
+          // Vazio ou zero não é um meio.
           const devolucao = MEIOS_A_DEVOLVER.flatMap((meio) =>
-            dados(meio).trim() ? [{ meio, valor: decimalDe(dados, meio) }] : [],
+            /^[0.,]*$/.test(dados(meio).trim()) ? [] : [{ meio, valor: decimalDe(dados, meio) }],
           );
           const pedido = {
             id: operacao.id(),
             motivo: dados('motivo').trim(),
             ...(!anular && { linhas }),
-            ...(devolucao.length && { devolucao }),
-          };
+            devolucao,
+          } satisfies Esquemas['NovaDevolucao'];
           try {
             await operacao.fazer(() => aprovar((credencial) => pedir('POST', caminho, pedido, credencial)));
           } catch (falha) {
+            // O dinheiro sai da gaveta da sessão POS de quem devolve.
+            if (falha instanceof Recusa && falha.codigo === 'SESSAO_POS_FECHADA') {
+              throw aviso('Para devolver dinheiro precisa de uma sessão POS sua neste Posto. Abra-a no ecrã «POS» e repita.');
+            }
             const aDevolver = falha instanceof Recusa ? falha.detalhes.aDevolver : undefined;
             if (!aDevolver) throw falha;
             setValores({ DINHEIRO: aDevolver.replace('.', ',') });

@@ -105,7 +105,7 @@ export function Caixa() {
                   <td>{nomeDoTerminal(data?.itens, s.terminal)}</td>
                   <td>{diaEHora(s.abertaEm)}</td>
                   <td>{ESTADOS_DO_CAIXA[s.estado]}</td>
-                  <td className="numero">{emDinheiro(s.esperado)}</td>
+                  <td className="numero">{s.estado !== 'ABERTA' && emDinheiro(s.esperado)}</td>
                   <td className="numero">{s.diferenca && emDinheiro(s.diferenca)}</td>
                 </tr>
               ))}
@@ -145,7 +145,11 @@ function Abrir({
         indisponivel={razao}
         enviar={async (dados) => {
           feito('');
-          const pedido = { id: operacao.id(), terminal: terminal.id, fundoInicial: decimalDe(dados, 'fundoInicial') };
+          const pedido = {
+            id: operacao.id(),
+            terminal: terminal.id,
+            fundoInicial: decimalDe(dados, 'fundoInicial'),
+          } satisfies Esquemas['AberturaDeCaixa'];
           const sessao = await operacao.fazer(() => pedir<Sessao>('POST', '/caixa/sessoes', pedido));
           await consultas.invalidateQueries();
           if (sessao.estado !== 'ABERTA') {
@@ -224,9 +228,10 @@ export function SessaoDeCaixa() {
           ['Aberto em', diaEHora(s.abertaEm)],
           ['Terminado em', s.terminadaEm && diaEHora(s.terminadaEm)],
           ['Fundo inicial (MT)', emDinheiro(s.fundoInicial)],
-          ['Entradas (MT)', emDinheiro(s.totalEntradas)],
-          ['Saídas (MT)', emDinheiro(s.totalSaidas)],
-          ['Esperado no caixa (MT)', emDinheiro(s.esperado)],
+          // Contagem cega: com o caixa aberto, quem conta não vê o que se espera.
+          ['Entradas (MT)', s.estado !== 'ABERTA' ? emDinheiro(s.totalEntradas) : undefined],
+          ['Saídas (MT)', s.estado !== 'ABERTA' ? emDinheiro(s.totalSaidas) : undefined],
+          ['Esperado no caixa (MT)', s.estado !== 'ABERTA' ? emDinheiro(s.esperado) : undefined],
           ['Contado (MT)', s.contado && emDinheiro(s.contado)],
           ['Diferença (MT)', s.diferenca && diferencaEmTexto(s.diferenca)],
           ['Observações', s.observacoes],
@@ -308,7 +313,11 @@ function Movimentar({
         indisponivel={razao}
         desistir={{ botao: 'Fechar', aoDesistir: () => feito('') }}
         enviar={async (dados) => {
-          const pedido = { id: operacao.id(), valor: decimalDe(dados, 'valor'), motivo: dados('motivo').trim() };
+          const pedido = {
+            id: operacao.id(),
+            valor: decimalDe(dados, 'valor'),
+            motivo: dados('motivo').trim(),
+          } satisfies Esquemas['MovimentoManualDeCaixa'];
           await operacao.fazer(() => pedir('POST', caminho, pedido));
           await consultas.invalidateQueries();
           feito(tipo === 'reforco' ? 'Reforço registado.' : 'Sangria registada.');
@@ -352,8 +361,8 @@ function Terminar({
           enviar={async (dados) => {
             const observacoes = fecho ? dados('observacoes').trim() : '';
             const corpo = fecho
-              ? { contado: decimalDe(dados, 'contado'), ...(observacoes && { observacoes }) }
-              : { motivo: dados('motivo').trim() };
+              ? ({ contado: decimalDe(dados, 'contado'), ...(observacoes && { observacoes }) } satisfies Esquemas['FechoDeCaixa'])
+              : ({ motivo: dados('motivo').trim() } satisfies Esquemas['Motivo']);
             await executar(async () => {
               try {
                 await aprovar((credencial) => pedir('POST', `/caixa/sessoes/${sessao.id}/${tipo}`, corpo, credencial));

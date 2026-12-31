@@ -97,6 +97,35 @@ it('a sessão por PIN bloqueia ao fim de 10 minutos sem uso', async () => {
   }
 });
 
+it('usar o ecrã volta a contar os 10 minutos', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const utilizador = await entrarComPin(posto());
+    await screen.findByRole('button', { name: 'Trocar de operador' });
+    await act(() => vi.advanceTimersByTimeAsync(8 * 60_000));
+    await utilizador.keyboard('{Shift}');
+    await act(() => vi.advanceTimersByTimeAsync(8 * 60_000));
+    expect(screen.getByRole('button', { name: 'Trocar de operador' })).toBeVisible();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('depois de o computador dormir, a primeira tecla bloqueia em vez de voltar a contar', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const utilizador = await entrarComPin(posto());
+    await screen.findByRole('button', { name: 'Trocar de operador' });
+    // O relógio andou; os temporizadores não.
+    vi.setSystemTime(Date.now() + 14 * 60_000);
+    await utilizador.keyboard('{F2}');
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+    expect(screen.getByRole('status')).toHaveTextContent('bloqueou por falta de uso');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it('define o próprio PIN com a palavra-passe e apaga-o do ecrã', async () => {
   const simulador = posto();
   simulador.rotas['PUT /sessao/pin'] = () => recusa('PIN_FRACO', 422);
@@ -159,6 +188,10 @@ it('o que pede aprovação repete-se com o supervisor e o PIN, que se apaga a ca
   expect(within(dialogo).getAllByRole('option').map((o) => o.textContent)).toEqual(['Ana Admin']);
   const pin = within(dialogo).getByLabelText('PIN do supervisor');
   expect(pin).toHaveFocus();
+  // Sem 4 a 6 algarismos não se gasta uma tentativa.
+  await utilizador.type(pin, '12{Enter}');
+  expect(await within(dialogo).findByRole('alert')).toHaveTextContent('O PIN tem 4 a 6 algarismos.');
+  expect(pin).toHaveValue('');
   await utilizador.type(pin, '1111');
   await utilizador.click(within(dialogo).getByRole('button', { name: 'Aprovar' }));
   expect(await within(dialogo).findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PIN_ERRADO);

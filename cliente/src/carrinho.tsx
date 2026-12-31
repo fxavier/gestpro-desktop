@@ -86,6 +86,13 @@ function useEstado() {
     setJaRegistada(false);
   };
 
+  /** O mesmo carrinho como outra venda, quando o servidor já gastou o id deste. */
+  const comoNovaVenda = () => {
+    mudarCarrinho((c) => ({ ...c, id: crypto.randomUUID() }));
+    setErro(null);
+    setJaRegistada(false);
+  };
+
   async function vender(pedido: Esquemas['NovaVenda']) {
     if (aCaminho.current) return;
     aCaminho.current = true;
@@ -150,6 +157,7 @@ function useEstado() {
     mudarLinhas,
     acrescentar,
     recomecar,
+    comoNovaVenda,
     vender,
   };
 }

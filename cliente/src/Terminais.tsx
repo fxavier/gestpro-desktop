@@ -110,7 +110,7 @@ function ArmazemDoTerminal({ terminal }: { terminal: Terminal }) {
             indisponivel={razao}
             enviar={async (dados) => {
               setFeito(false);
-              await pedir('PUT', caminho, { armazem: dados('armazem') });
+              await pedir('PUT', caminho, { armazem: dados('armazem') } satisfies Esquemas['ArmazemDoTerminal']);
               await consultas.invalidateQueries();
               setFeito(true);
             }}

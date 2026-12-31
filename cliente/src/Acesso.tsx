@@ -169,7 +169,10 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
           <Formulario
             botao="Emparelhar"
             enviar={async (dados) => {
-              await pedir('POST', '/postos', { codigo: dados('codigo').trim(), nome: dados('nome').trim() });
+              await pedir('POST', '/postos', {
+                codigo: dados('codigo').trim(),
+                nome: dados('nome').trim(),
+              } satisfies Esquemas['PedidoDeEmparelhamento']);
               recordar('Este computador ficou emparelhado.');
               setPasso('entrar');
             }}
@@ -256,7 +259,7 @@ function PorPin({
             formulario.reset();
             setBloqueado(false);
             try {
-              entrou(await pedir<SessaoAberta>('POST', '/sessao/pin', { utilizador: escolhido, pin }), true);
+              entrou(await pedir<SessaoAberta>('POST', '/sessao/pin', { utilizador: escolhido, pin } satisfies Esquemas['EntradaPorPin']), true);
             } catch (falha) {
               if (porEmparelhar(falha)) return emparelhar();
               setBloqueado(falha instanceof Recusa && falha.codigo === 'PIN_BLOQUEADO');

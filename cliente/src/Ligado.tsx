@@ -181,9 +181,19 @@ export function Ligado({
   useEffect(() => {
     if (!porPin) return;
     let relogio: ReturnType<typeof setTimeout>;
-    const armar = () => {
+    let ultimo = Date.now();
+    const bloquear = () => sair('O ecrã bloqueou por falta de uso. Entre outra vez.');
+    const armar = (evento?: Event) => {
+      // Com o computador a dormir o temporizador pára: o relógio é que diz há quanto tempo está parado.
+      if (Date.now() - ultimo >= PARADO_MS) {
+        evento?.preventDefault();
+        evento?.stopImmediatePropagation();
+        bloquear();
+        return;
+      }
+      ultimo = Date.now();
       clearTimeout(relogio);
-      relogio = setTimeout(() => sair('O ecrã bloqueou por falta de uso. Entre outra vez.'), PARADO_MS);
+      relogio = setTimeout(bloquear, PARADO_MS);
     };
     armar();
     const usos = ['keydown', 'pointerdown'];

@@ -34,7 +34,8 @@ export function useLeitor(lido: (codigo: string) => void) {
     let antes = '';
     function tecla(evento: KeyboardEvent) {
       if (evento.key === 'Shift') return;
-      const agora = performance.now();
+      // A hora da tecla, e não a de quando se trata: uma pausa da janela não parte a leitura.
+      const agora = evento.timeStamp;
       const seguida = agora - ultima <= PAUSA_MAXIMA_MS;
       ultima = agora;
       if (evento.key === 'Enter') {

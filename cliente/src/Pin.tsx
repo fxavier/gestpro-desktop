@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { aviso, Campo, Formulario, Titulo } from './comum';
 import { usePedir } from './contexto';
+import type { Esquemas } from './servidor';
 
 export function MeuPin() {
   const pedir = usePedir();
@@ -23,7 +24,7 @@ export function MeuPin() {
           // O PIN apaga-se do ecrã a cada tentativa.
           formulario.querySelectorAll<HTMLInputElement>('[inputmode="numeric"]').forEach((c) => (c.value = ''));
           if (pin !== repetido) throw aviso('Os PIN não são iguais.');
-          await pedir('PUT', '/sessao/pin', { palavraPasse, pin });
+          await pedir('PUT', '/sessao/pin', { palavraPasse, pin } satisfies Esquemas['DefinicaoDePin']);
           formulario.reset();
           setFeito(true);
         }}
