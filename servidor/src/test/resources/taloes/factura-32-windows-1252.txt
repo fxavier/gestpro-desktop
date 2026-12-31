@@ -1,0 +1,52 @@
+[início][página 16][negrito]         Exemplo, Lda.
+[normal]        NUIT: 400000000
+ Av. 24 de Julho, 100, Maputo,
+             Maputo
+       +258 84 000 0000 ·
+       loja@exemplo.co.mz
+--------------------------------
+[negrito]Factura
+Nº FAT/2027/000001
+[normal]Data de emissão: 15/01/2027
+Vencimento: 14/02/2027
+Moeda: MZN
+Regime IVA: NORMAL
+--------------------------------
+Adquirente: Mercearia São João &
+Irmãos
+NUIT: 400000011
+Rua da Resistência, 12, Matola
+--------------------------------
+[negrito]Cimento 50 kg
+[normal]10,00 x 4850,50 - desc. 5,00
+Incid. 48 500,00 + IVA 16%
+7760,00                56 260,00
+[negrito]Livro escolar
+[normal]3,00 x 250,00
+Incid. 750,00 + IVA 0% 0,00
+                          750,00
+Motivo de isenção: Isento nos
+termos do Código do IVA
+--------------------------------
+Resumo de IVA
+16% sobre 48 500,00      7760,00
+0% sobre 750,00             0,00
+--------------------------------
+Subtotal (incidência)
+                   MZN 49 250,00
+IVA                  MZN 7760,00
+[negrito]TOTAL              MZN 57 010,00
+[normal]--------------------------------
+Observações: Entregar de manhã.
+Portão das traseiras.
+Hash de integridade
+e641b4f0d433e7441ecc54fa60dd834e
+232bad086c19c9a5dffa635a137e00ca
+
+IVA incluído às taxas indicadas
+(16%, 0%).
+Documento processado por
+programa informático.
+Documento emitido nos termos do
+Código do IVA (Moçambique).
+[corte]

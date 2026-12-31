@@ -1,0 +1,53 @@
+[início][gaveta][página 3][negrito]         Exemplo, Lda.
+[normal]        NUIT: 400000000
+ Av. 24 de Julho, 100, Maputo,
+             Maputo
+       +258 84 000 0000 ·
+       loja@exemplo.co.mz
+--------------------------------
+[negrito]Factura-Recibo
+Nº FR/2027/000001
+[normal]Data de emissão: 15/01/2027
+Vencimento: 15/01/2027
+Moeda: MZN
+Regime IVA: NORMAL
+--------------------------------
+Adquirente: Consumidor Final
+NUIT: 999999999
+--------------------------------
+[negrito]Arroz agulha «Chókwè» - 5 kg
+[normal]2,00 x 100,00
+Incid. 200,00 + IVA 16% 32,00
+                          232,00
+[negrito]Queijo flamengo fatiado à
+unidade, embalagem económica
+[normal]0,335 x 1250,75
+Incid. 419,00 + IVA 16% 67,04
+                          486,04
+[negrito]Livro escolar da 5.ª classe
+[normal]0,70 x 350,00
+Incid. 245,00 + IVA 0% 0,00
+                          245,00
+Motivo de isenção: Isento de IVA
+nos termos do Código do IVA.
+--------------------------------
+Resumo de IVA
+16% sobre 619,00           99,04
+0% sobre 245,00             0,00
+--------------------------------
+Subtotal (incidência) MZN 864,00
+IVA                    MZN 99,04
+[negrito]TOTAL                 MZN 963,04
+[normal]Recebido              MZN 963,04
+--------------------------------
+Hash de integridade
+79a3f715e77afcb2e6cabd9395539dd5
+74a6375fdbc6b3ad803f24b49045a1d4
+
+IVA incluído às taxas indicadas
+(16%, 0%).
+Documento processado por
+programa informático.
+Documento emitido nos termos do
+Código do IVA (Moçambique).
+[corte]

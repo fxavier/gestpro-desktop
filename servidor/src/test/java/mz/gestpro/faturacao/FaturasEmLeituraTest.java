@@ -31,5 +31,10 @@ class FaturasEmLeituraTest extends CenarioDeFaturacao {
         assertThat(emitir(fatura()).codigo()).isEqualTo(INSTALACAO_EM_LEITURA);
         for (var caminho : new String[] {"/faturas", "/faturas/" + id, "/faturas/integridade"}) assertThat(pedir("GET", caminho, admin, null).estado()).as(caminho).isEqualTo(200);
         assertThat(pedirBytes("/faturas/" + semPdf + "/pdf", admin).estado()).as("um PDF que ainda não existia").isEqualTo(200);
+        // Em Leitura, o cliente imprime os seus documentos: o talão, o resultado e a lista.
+        var impressao = java.util.UUID.randomUUID();
+        assertThat(pedir("POST", "/faturas/" + vencida + "/impressoes", admin, java.util.Map.of("id", impressao, "colunas", 42, "paginaDeCodigo", java.util.Map.of("nome", "IBM860", "numero", 3))).estado()).isEqualTo(201);
+        assertThat(pedir("PUT", "/impressoes/" + impressao + "/resultado", admin, java.util.Map.of("resultado", "IMPRESSA")).estado()).isEqualTo(204);
+        assertThat(pedir("GET", "/faturas/" + vencida + "/impressoes", admin, null).corpo().get("total").asInt()).isEqualTo(1);
     }
 }

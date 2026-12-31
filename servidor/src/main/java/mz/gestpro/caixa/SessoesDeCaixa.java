@@ -4,6 +4,7 @@ import static mz.gestprobd.Tables.MOVIMENTO_CAIXA;
 import static mz.gestprobd.Tables.SESSAO_CAIXA;
 import static mz.gestprobd.Tables.TERMINAL_POS;
 import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.count;
 import static org.jooq.impl.DSL.field;
 import static org.jooq.impl.DSL.inline;
 import static org.jooq.impl.DSL.select;
@@ -33,6 +34,7 @@ import org.jooq.Field;
 import org.jooq.impl.DSL;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -67,9 +69,10 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
 
     record Pagina<T>(List<T> itens, int total) {}
 
+    static final List<String> SAEM = List.of(Manual.SANGRIA.name(), Movimento.DEVOLUCAO.name(), Movimento.PAGAMENTO.name());
     /** A abertura e o fecho ficam de fora: o fundo já conta por si, e o fecho é uma contagem. */
     private static final Field<BigDecimal> ENTRADAS = total(SESSAO_CAIXA.TOTAL_ENTRADAS, Movimento.VENDA.name(), Movimento.RECEBIMENTO.name(), Manual.REFORCO.name()),
-        SAIDAS = total(SESSAO_CAIXA.TOTAL_SAIDAS, Manual.SANGRIA.name(), Movimento.DEVOLUCAO.name(), Movimento.PAGAMENTO.name());
+        SAIDAS = total(SESSAO_CAIXA.TOTAL_SAIDAS, SAEM.toArray(String[]::new));
 
     private final DSLContext bd;
     private final Clock clock;
@@ -194,6 +197,18 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
             .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(), bd.fetchCount(MOVIMENTO_CAIXA, filtro));
     }
 
+    /** Numa só fotografia: com o caixa aberto, uma venda a meio dava somas que não batiam com o esperado. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    ResumoDeCaixa.Dados resumir(UUID id) {
+        var s = consultar(id);
+        var terminal = bd.fetchSingle(TERMINAL_POS, TERMINAL_POS.ID.eq(s.dados().getTerminal()));
+        var somas = bd.select(MOVIMENTO_CAIXA.TIPO, count(), sum(MOVIMENTO_CAIXA.VALOR)).from(MOVIMENTO_CAIXA).where(MOVIMENTO_CAIXA.SESSAO.eq(id)).groupBy(MOVIMENTO_CAIXA.TIPO)
+            .fetch(r -> new ResumoDeCaixa.Soma(r.value1(), r.value2(), ResumoDeCaixa.comSinal(r.value1(), r.value3())));
+        var manuais = bd.selectFrom(MOVIMENTO_CAIXA).where(MOVIMENTO_CAIXA.SESSAO.eq(id), MOVIMENTO_CAIXA.TIPO.in(Manual.REFORCO.name(), Manual.SANGRIA.name()))
+            .orderBy(MOVIMENTO_CAIXA.CRIADO_EM, MOVIMENTO_CAIXA.ID).fetch();
+        return new ResumoDeCaixa.Dados(s, terminal, somas, manuais);
+    }
+
     @Override
     @Transactional(readOnly = true)
     public Optional<Aberta> abertaNoTerminal(UUID terminal) {
@@ -245,6 +260,12 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         // Quem chamou já a tem trancada, e isto não espera. Se se esqueceu, nem assim o movimento cai num caixa fechado.
         prender(sessao);
         acrescentar(UUID.randomUUID(), sessao, tipo.name(), valor, descricao, documentoTipo, documento, autor);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean recebeuNaVenda(UUID documento) {
+        return bd.fetchExists(MOVIMENTO_CAIXA, MOVIMENTO_CAIXA.DOCUMENTO_ID.eq(documento), MOVIMENTO_CAIXA.TIPO.eq(Movimento.VENDA.name()));
     }
 
     /** O gancho corre antes da tranca, porque uma venda tranca primeiro a sessão POS. Por isso o estado se lê de novo depois. */

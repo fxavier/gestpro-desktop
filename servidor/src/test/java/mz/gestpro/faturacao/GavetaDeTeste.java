@@ -37,4 +37,9 @@ class GavetaDeTeste implements Gaveta {
         caixas.registar(sessao, tipo, valor, descricao, documentoTipo, documento, autor);
         if (avariada) throw new IllegalStateException("A gaveta avariou");
     }
+
+    @Override
+    public boolean recebeuNaVenda(UUID documento) {
+        return caixas.recebeuNaVenda(documento);
+    }
 }

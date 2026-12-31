@@ -5,8 +5,8 @@ import java.util.UUID;
 
 /**
  * O dinheiro em caixa, para quem recebe ou devolve. O Caixa implementa-a; está aqui porque a Faturação se vende sem ele.
- * Com o módulo Caixa em Leitura, desligado ou indisponível, tudo aqui é recusado com o código desse estado, mesmo que tenha
- * ficado uma sessão aberta. Exige sempre a transacção de quem chama.
+ * Com o módulo Caixa em Leitura, desligado ou indisponível, o que mexe em dinheiro é recusado com o código desse estado, mesmo
+ * que tenha ficado uma sessão aberta, e exige sempre a transacção de quem chama.
  */
 public interface Gaveta {
     record Aberta(UUID sessao, UUID terminal, UUID responsavel) {}
@@ -27,4 +27,7 @@ public interface Gaveta {
 
     /** Só depois de um dos métodos anteriores, na mesma transacção. O valor é positivo; o sentido vem do tipo. */
     void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor);
+
+    /** Se este documento, ao emitir-se, trouxe dinheiro para um caixa. Só leitura: responde também com o Caixa em Leitura ou desligado. */
+    boolean recebeuNaVenda(UUID documento);
 }

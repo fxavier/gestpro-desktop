@@ -3,6 +3,7 @@ package mz.gestpro.faturacao;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
 import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
+import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
 import static mz.gestpro.faturacao.Campos.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -136,9 +137,9 @@ class OperacoesDeNotas {
     }
 
     @GetMapping("/notas-credito/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
-    ResponseEntity<byte[]> descarregarNotaDeCredito(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.NOTA_CREDITO, id));
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
+    ResponseEntity<byte[]> descarregarNotaDeCredito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.entregar(Especie.NOTA_CREDITO, id, autor));
     }
 
     @PostMapping("/notas-credito/{id}/liquidacao")
@@ -177,9 +178,9 @@ class OperacoesDeNotas {
     }
 
     @GetMapping("/notas-debito/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
-    ResponseEntity<byte[]> descarregarNotaDeDebito(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.NOTA_DEBITO, id));
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
+    ResponseEntity<byte[]> descarregarNotaDeDebito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.entregar(Especie.NOTA_DEBITO, id, autor));
     }
 
     @PostMapping("/notas-debito/{id}/cancelamento")

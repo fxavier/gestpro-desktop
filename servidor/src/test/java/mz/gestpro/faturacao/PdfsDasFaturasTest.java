@@ -31,16 +31,23 @@ class PdfsDasFaturasTest extends CenarioDeFaturacao {
         try (var documento = Loader.loadPDF(primeiro.corpo())) {
             assertThat(new PDFTextStripper().getText(documento)).contains("Mercearia Central").doesNotContain("Nome Novo");
         }
-        assertThat(pdf(id).corpo()).isEqualTo(primeiro.corpo());
+        assertThat(textoDe(primeiro.corpo())).doesNotContain(MARCA);
+        assertThat(guardado(id)).as("a primeira entrega é o ficheiro guardado").isEqualTo(primeiro.corpo());
+        for (int vez = 0; vez < 2; vez++) assertThat(textoDe(pdf(id).corpo()).replace(MARCA + "\n", "")).as("só muda a marca").isEqualTo(textoDe(primeiro.corpo()));
+        assertThat(guardado(id)).as("marca-se uma cópia").isEqualTo(primeiro.corpo());
         assertThat(bd.fetchSingle("SELECT sha256 FROM fatura_pdf WHERE fatura = '" + id + "'").get(0, byte[].class)).isEqualTo(MessageDigest.getInstance("SHA-256").digest(primeiro.corpo()));
     }
 
     @Test
-    void oitoPedidosAoMesmoTempoRecebemOMesmoFicheiro() throws Exception {
+    void deOitoPedidosAoMesmoTempoSoUmRecebeOFicheiroSemMarca() throws Exception {
         var id = emitida(fatura()).texto("id");
         var todos = aoMesmoTempo(8, i -> pdf(id));
-        assertThat(todos).allSatisfy(p -> assertThat(p.corpo()).isEqualTo(todos.getFirst().corpo()));
-        assertThat(pdf(id).corpo()).isEqualTo(todos.getFirst().corpo());
+        var original = guardado(id);
+        assertThat(todos).filteredOn(p -> java.util.Arrays.equals(p.corpo(), original)).hasSize(1);
+        assertThat(todos).filteredOn(p -> marcado(p.corpo())).hasSize(7);
+        assertThat(marcado(pdf(id).corpo())).isTrue();
+        assertThat(guardado(id)).isEqualTo(original);
+        assertThat(impressoes(id)).as("as recusas não contam, e cada entrega conta uma vez").isEqualTo(9);
     }
 
     @Test
@@ -53,7 +60,59 @@ class PdfsDasFaturasTest extends CenarioDeFaturacao {
         Files.delete(ficheiro);
         assertThat(pdf(id).codigo()).isEqualTo(PDF_ALTERADO);
         Files.write(ficheiro, original);
-        assertThat(pdf(id).corpo()).isEqualTo(original);
+        assertThat(impressoes(id)).as("o que não se entregou não fica registado").isEqualTo(1);
+        assertThat(marcado(pdf(id).corpo())).isTrue();
+        assertThat(guardado(id)).isEqualTo(original);
+    }
+
+    /** Prova 4 do desenho, no A4: a marca está em todas as folhas, também nas notas, e o talão e o PDF contam um para o outro. */
+    @Test
+    void aSegundaEntregaVaiMarcadaEmTodasAsFolhas() throws Exception {
+        var longa = emitida(fatura("linhas", java.util.Collections.nCopies(120, linha()))).texto("id");
+        assertThat(textoDe(pdf(longa).corpo())).doesNotContain(MARCA);
+        try (var d = Loader.loadPDF(pdf(longa).corpo())) {
+            assertThat(d.getNumberOfPages()).isGreaterThan(2);
+            assertThat(d.getDocumentInformation().getTitle()).endsWith("(" + MARCA + ")");
+            var texto = new PDFTextStripper();
+            for (int i = 1; i <= d.getNumberOfPages(); i++) {
+                texto.setStartPage(i);
+                texto.setEndPage(i);
+                assertThat(texto.getText(d).lines().filter(MARCA::equals)).as("folha %s", i).hasSize(1);
+            }
+        }
+        var talao = Map.of("id", UUID.randomUUID(), "colunas", 42, "paginaDeCodigo", Map.of("nome", "IBM860", "numero", 3));
+        var primeiroOTalao = emitida(fatura()).texto("id");
+        assertThat(pedir("POST", "/faturas/" + primeiroOTalao + "/impressoes", admin, talao).corpo().get("segundaVia").asBoolean()).isFalse();
+        assertThat(marcado(pdf(primeiroOTalao).corpo())).isTrue();
+        assertThat(pedir("PUT", "/impressoes/" + talao.get("id") + "/resultado", admin, Map.of("resultado", "FALHOU")).estado()).isEqualTo(204);
+        assertThat(marcado(pdf(primeiroOTalao).corpo())).as("o PDF que já se entregou continua a contar").isTrue();
+
+        var nota = "/notas-credito/" + pedir("POST", "/notas-credito", admin, Map.of("id", UUID.randomUUID(), "fatura", longa, "motivo", "Devolvido", "dataEmissao", relogio.agora,
+            "linhas", java.util.List.of(Map.of("ordem", 0, "quantidade", "1")))).texto("id") + "/pdf";
+        assertThat(marcado(pedirBytes(nota, admin).corpo())).isFalse();
+        assertThat(marcado(pedirBytes(nota, admin).corpo())).isTrue();
+    }
+
+    private static final String MARCA = "2.ª via";
+
+    private static boolean marcado(byte[] pdf) {
+        return textoDe(pdf).contains(MARCA);
+    }
+
+    private static String textoDe(byte[] pdf) {
+        try (var d = Loader.loadPDF(pdf)) {
+            return new PDFTextStripper().getText(d);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    private byte[] guardado(String id) throws Exception {
+        return Files.readAllBytes(Path.of(dados).resolve("faturas").resolve(id + ".pdf"));
+    }
+
+    private int impressoes(String id) {
+        return pedir("GET", "/faturas/" + id + "/impressoes", admin, null).corpo().get("total").asInt();
     }
 
     @Test
