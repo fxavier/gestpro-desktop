@@ -101,5 +101,8 @@ export function JaRegistada({ operacao, duvida = DUVIDA }: { operacao: ReturnTyp
 export function decimalDe(dados: (nome: string) => string, campo: string) {
   const texto = dados(campo).trim();
   if (pontoAmbiguo(texto)) throw recusaDoCampo(campo, PEDE_A_VIRGULA);
-  return decimalDigitado(texto);
+  const numero = decimalDigitado(texto);
+  // O que não é um número não chega às contas do ecrã, que rebentariam com ele.
+  if (numero && !/^-?(\d+(\.\d*)?|\.\d+)$/.test(numero)) throw recusaDoCampo(campo, 'Escreva um número, como 1500,50.');
+  return numero;
 }

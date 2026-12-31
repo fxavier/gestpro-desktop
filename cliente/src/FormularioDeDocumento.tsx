@@ -15,6 +15,8 @@ export function FormularioDeDocumento<P>({
   resumo,
   enviar,
   fechar,
+  confirmar = 'Confirmar e emitir',
+  duvida = 'Não se sabe se o documento foi emitido. Pode confirmar outra vez sem risco: o servidor não emite dois.',
   children,
 }: {
   botao: string;
@@ -25,6 +27,8 @@ export function FormularioDeDocumento<P>({
   resumo: (pedido: P) => ReactNode;
   enviar: (pedido: P) => Promise<void>;
   fechar: () => void;
+  confirmar?: string;
+  duvida?: string;
   children: ReactNode;
 }) {
   const [pedido, setPedido] = useState<{ valor: P }>();
@@ -53,7 +57,7 @@ export function FormularioDeDocumento<P>({
       {pedido && !razao ? (
         <Confirmar
           titulo={pergunta}
-          botao="Confirmar e emitir"
+          botao={confirmar}
           aDecorrer={aDecorrer || operacao.repetida}
           confirmar={() => void executar(() => enviar(pedido.valor))}
           voltar={voltar}
@@ -72,7 +76,7 @@ export function FormularioDeDocumento<P>({
       )}
       <JaRegistada
         operacao={{ ...operacao, recomecar: () => (operacao.recomecar(), setPedido(undefined)) }}
-        duvida="Não se sabe se o documento foi emitido. Pode confirmar outra vez sem risco: o servidor não emite dois."
+        duvida={duvida}
       />
     </form>
   );

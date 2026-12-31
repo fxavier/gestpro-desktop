@@ -148,6 +148,7 @@ function servidor(permissoes = TUDO) {
           total: '563.18',
           hash: 'abc',
           cancelado: true,
+          contingencia: true,
           canceladoEm: '2026-04-02T10:00:00.000Z',
           bases: [{ taxaIva: '0.16', base: '485.50', iva: '77.68' }],
         },
@@ -405,7 +406,7 @@ it('os documentos do mês pedem o mês e mostram as bases por taxa', async () =>
   await utilizador.clear(campo);
   await utilizador.type(campo, '2026-03');
   const tabela = await screen.findByRole('table', { name: 'Documentos do mês' });
-  expect(tabela).toHaveTextContent(/Nota de crédito.*NC\/2026\/000001.*563,18.*16%.*485,50.*Cancelado/);
+  expect(tabela).toHaveTextContent(/Nota de crédito.*NC\/2026\/000001.*Contingência.*563,18.*16%.*485,50.*Cancelado/);
   expect(simulador.pedidos.at(-1)?.caminho).toBe('/faturacao/documentos-do-mes?mes=2026-03');
 });
 
@@ -474,4 +475,14 @@ it('na factura, o que se faz vem antes das listas que chegam depois', async () =
   antes(receber, await screen.findByRole('table', { name: 'Recebimentos' }));
   const emitir = await screen.findByRole('button', { name: 'Emitir nota de crédito' });
   antes(emitir, await screen.findByRole('link', { name: NC.numero }));
+});
+
+it.each(['10 un', '1.234,5'])('a quantidade «%s» da nota de crédito assinala-se no campo', async (quantidade) => {
+  const utilizador = await abrirFactura(servidor());
+  await clicar(utilizador, 'Emitir nota de crédito');
+  const rotulo = 'Quantidade a creditar, linha 2 (Livro escolar)';
+  await preencher(utilizador, { Motivo: 'Devolução', [rotulo]: quantidade });
+  await clicar(utilizador, 'Rever a nota de crédito');
+  expect(screen.getByLabelText(rotulo)).toHaveAccessibleDescription(/Escreva um número/);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });

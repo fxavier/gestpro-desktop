@@ -209,7 +209,7 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
         if (destino != null && (aFrente || local == null)) guardarMostrado(destino);
         if (!aFrente && !desmentido(local, base())) return;
         if (porDecidir().isEmpty()) {
-            LOG.warn("O Registo externo de séries está atrás da sua cópia no destino. Nada se numera até o administrador decidir.");
+            LOG.warn("O Registo externo de séries está atrás do que o destino mostrou, ou o que ele mostrou (series/mostrado.json) não se percebe. Nada se numera até o administrador decidir.");
             detectado(local == null ? Motivo.REGISTO_EM_FALTA : Motivo.REGISTO_DIVERGENTE);
         }
         bd.update(RESTAURO).set(RESTAURO.DESMENTIDO_EM, clock.instant()).where(RESTAURO.DECIDIDO_EM.isNull(), RESTAURO.DESMENTIDO_EM.isNull()).execute();
@@ -227,9 +227,8 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
             if (m != null && Integer.valueOf(VERSAO).equals(m.versao()) && instalacao.id().equals(m.instalacao()) && m.registos() != null
                 && m.registos().stream().allMatch(f -> f != null && vale(f))) return m.registos();
         } catch (RuntimeException e) {
-            // Diz-se abaixo.
+            // Quem desmente avisa: aqui passa-se a cada número, também depois de encerrar.
         }
-        LOG.warn("O que o destino mostrou do Registo externo de séries não se percebe. Só se podem encerrar as séries.");
         return List.of(new Ficheiro(VERSAO, instalacao.id(), UUID.nameUUIDFromBytes(octetos.get()), new TreeMap<>()));
     }
 

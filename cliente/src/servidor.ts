@@ -4,6 +4,9 @@ import type { CodigoFalhaLigacao } from './ligacao/contrato';
 export type Esquemas = components['schemas'];
 export type CodigoErro = Esquemas['CodigoErro'];
 
+/** O mesmo em todas as instalações. Ninguém lhe pode cobrar: o servidor recusa notas de débito e anular o que pagou. */
+export const CONSUMIDOR_FINAL = '00000000-0000-4000-8000-000000000999';
+
 /** O servidor respondeu e recusou. */
 export class Recusa extends Error {
   constructor(

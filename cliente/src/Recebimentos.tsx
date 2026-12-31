@@ -7,7 +7,7 @@ import { emCentimos, emDinheiro } from './dinheiro';
 import { diaEHora } from './maputo';
 import { useGaveta } from './Impressao';
 import { EscolhaDeSessao, MEIOS, NovoRecebimento } from './Meios';
-import { Recusa, type Esquemas } from './servidor';
+import { CONSUMIDOR_FINAL, Recusa, type Esquemas } from './servidor';
 
 /** Só nestes meios se dá por recebido um dinheiro que pode nunca chegar. */
 const PODE_FALHAR: Esquemas['Recebimento']['meio'][] = ['CHEQUE', 'TRANSFERENCIA'];
@@ -40,7 +40,7 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const [aAnular, setAAnular] = useState<Esquemas['Recebimento']>();
   const [feito, setFeito] = useState('');
   const { data, error, refetch } = useRecebimentos(fatura.id);
-  const gere = oferece('faturacao:fatura:gerir');
+  const gere = oferece('faturacao:fatura:gerir') && fatura.cliente !== CONSUMIDOR_FINAL;
   const emAberto = BigInt(fatura.emAberto.replace('.', '')) > 0n;
   if (!pode('faturacao:leitura')) return null;
   return (
