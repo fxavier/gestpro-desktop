@@ -1,6 +1,7 @@
-import { act, fireEvent, screen, within } from '@testing-library/react';
+import { QueryClient } from '@tanstack/react-query';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { ERROS_DE_COPIA } from './Copias';
 import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
@@ -191,10 +192,18 @@ it('a dúvida sobre o código não se perde ao mudar de ecrã nem ao sair, e aca
 });
 
 it('o código não fica guardado em lado nenhum do cliente', async () => {
+  const consola = (['log', 'info', 'warn', 'error', 'debug'] as const).map((nivel) => vi.spyOn(console, nivel));
+  const montar = vi.spyOn(QueryClient.prototype, 'mount');
   const utilizador = await abrirEcra(servidor());
   await trocar(utilizador);
   await screen.findByText(NOVO);
   expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(NOVO);
+  const consultas = montar.mock.contexts[0] as QueryClient;
+  const emCache = [...consultas.getQueryCache().getAll(), ...consultas.getMutationCache().getAll()];
+  expect(emCache.length).toBeGreaterThan(0);
+  expect(JSON.stringify(emCache.map((c) => [c.state, c.options]))).not.toContain(NOVO);
+  expect(JSON.stringify(consola.flatMap((c) => c.mock.calls))).not.toContain(NOVO);
+  vi.restoreAllMocks();
 });
 
 it('sem o código actual é preciso dizê-lo, e explica-se o que se perde', async () => {
@@ -222,6 +231,22 @@ it('a primeira vez não pede código nenhum', async () => {
   expect(gerados(simulador)).toEqual([{ palavraPasse: PASSE }]);
 });
 
+it('gerado o primeiro, o ecrã deixa de dizer que o código não serve', async () => {
+  const simulador = servidor({ situacao: 'SEM_CODIGO' });
+  const utilizador = await abrirEcra(simulador);
+  expect(screen.getByText(/o código que tem não as abre/)).toBeVisible();
+  await preencher(utilizador, { 'A sua palavra-passe': PASSE });
+  simulador.rotas['POST /recuperacao/codigo'] = () => {
+    simulador.rotas['GET /copias'] = () => resposta(200, ESTADO);
+    return resposta(201, { codigoRecuperacao: NOVO });
+  };
+  await gerar(utilizador);
+  await screen.findByText(NOVO);
+  await guardarNoPapel(utilizador);
+  expect(await screen.findByLabelText('Código actual')).toBeVisible();
+  expect(screen.queryByText(/o código que tem não as abre/)).not.toBeInTheDocument();
+});
+
 it.each([
   ['CREDENCIAIS_INVALIDAS', 401, 'A sua palavra-passe'],
   ['CODIGO_RECUPERACAO_INVALIDO', 403, 'Código actual'],
@@ -245,7 +270,7 @@ it('se a resposta se perder, diz que o código pode ter mudado e como o saber', 
 });
 
 it.each([
-  [true, /^Este código abre a cópia mais recente/],
+  [true, /^Este código abre a cópia mais recente.*não prova que é o que está a valer.*faça outra cópia/],
   [false, /^Este código não abre a cópia mais recente/],
 ])('experimenta o código que se guardou (abre: %s)', async (abre, texto) => {
   const simulador = servidor();
@@ -279,8 +304,11 @@ it('a escolha da nossa chave não tem resposta por omissão e diz o que signific
   await utilizador.click(zona.getByRole('button', { name: 'Guardar a escolha' }));
   expect(await zona.findByRole('alert')).toHaveTextContent('Escolha uma das respostas.');
   await utilizador.click(zona.getByRole('radio', { name: /^Não/ }));
+  const lidas = () => simulador.pedidos.filter((p) => p.metodo === 'GET' && p.caminho === '/copias').length;
+  const antes = lidas();
   await utilizador.click(zona.getByRole('button', { name: 'Guardar a escolha' }));
   expect(await zona.findByText(/^Escolha guardada/)).toBeVisible();
+  await waitFor(() => expect(lidas()).toBeGreaterThan(antes));
   expect(corpos(simulador, '/copias/chave-do-fornecedor')).toEqual([{ autorizar: false }]);
 });
 

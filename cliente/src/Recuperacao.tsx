@@ -134,6 +134,7 @@ export function Recuperacao() {
           continuar={() => {
             guardado();
             setTrocado(true);
+            void refetch();
           }}
         />
       </>
@@ -195,7 +196,12 @@ function Experimentar() {
       >
         <Campo rotulo="Código de recuperação" name="codigoRecuperacao" />
       </Formulario>
-      {abre === true && <p role="status">Este código abre a cópia mais recente. Guarde-o bem.</p>}
+      {abre === true && (
+        <p role="status">
+          Este código abre a cópia mais recente. Guarde-o bem. Isto não prova que é o que está a valer: se o código mudou
+          depois dessa cópia, ela ainda se abre com o anterior. Para ter a certeza, faça outra cópia e volte a experimentar.
+        </p>
+      )}
       {abre === false && (
         <p role="alert" className="aviso urgente">
           Este código não abre a cópia mais recente. Confira o que escreveu. Se o código mudou depois dessa cópia, faça
