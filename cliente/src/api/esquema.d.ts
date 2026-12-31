@@ -520,7 +520,7 @@ export interface paths {
          *     O total que fica é o do papel. Se diferir do das linhas até 0,01 por linha, a diferença vai para o IVA da linha com mais IVA; se for mais, ou se todas forem isentas, TOTAL_DIFERENTE_DO_PAPEL, com `calculado` nos detalhes.
          *     Os `recebimentos` gravam-se no mesmo passo, com as regras e as recusas de receberFatura; se um falhar, não fica nada. O dinheiro entra na sessão de caixa aberta agora, com a data de hoje. Com cliente identificado são opcionais e podem ser parciais. Do Consumidor Final têm de somar o total do papel: PAGAMENTOS_NAO_BATEM_TOTAL, com `total` nos detalhes.
          *     As datas são dias de Maputo. Uma data futura dá PEDIDO_INVALIDO; pode ser anterior à da última factura, e as taxas são as que vigoravam nesse dia (TAXA_IVA_SEM_VIGENCIA). Um produto arquivado aceita-se.
-         *     Outras recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, MOTIVO_ISENCAO_EM_FALTA, DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO, VALOR_DEMASIADO_GRANDE.
+         *     Outras recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, MOTIVO_ISENCAO_EM_FALTA, DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO.
          */
         post: operations["registarFaturaDeContingencia"];
         delete?: never;

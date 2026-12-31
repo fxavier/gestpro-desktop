@@ -137,7 +137,8 @@ class ContingenciaTest extends CenarioComDinheiro {
         recusa(MOTIVO_ISENCAO_EM_FALTA, () -> registar(papel("linhas", List.of(linha("taxaIva", "0")))));
         recusa(NAO_ENCONTRADO, () -> registar(papel("cliente", UUID.randomUUID())));
         recusa(NAO_ENCONTRADO, () -> registar(papel("linhas", List.of(linha("produto", UUID.randomUUID()), isenta()))));
-        recusa(VALOR_DEMASIADO_GRANDE, () -> registar(papel("total", "999999999999", "linhas", List.of(linha("quantidade", "9999999999", "precoUnitario", "999999999999")))));
+        // O maior total que se pode escrever cabe na base; as linhas é que não chegam a ele.
+        recusa(TOTAL_DIFERENTE_DO_PAPEL, () -> registar(papel("total", "999999999999", "linhas", List.of(linha("quantidade", "9999999999", "precoUnitario", "999999999999")))));
     }
 
     /** Uma venda a dinheiro em papel, de 116,00. */
