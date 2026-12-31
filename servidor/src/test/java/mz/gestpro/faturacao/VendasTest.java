@@ -47,7 +47,7 @@ class VendasTest extends CenarioComDinheiro {
     }
 
     Emitida vender(UUID id, UUID cliente, List<Linha> linhas, UUID sessao, Pagamento... pagamentos) {
-        return emTransaccao(() -> vendas.emitir(vendas.preparar(id, cliente, linhas, List.of(pagamentos), autor), "VND/2027/000007", sessao));
+        return emTransaccao(() -> vendas.emitir(vendas.preparar(id, cliente, linhas, List.of(pagamentos), quem(autor)), "VND/2027/000007", sessao));
     }
 
     Emitida vender(List<Linha> linhas, Pagamento... pagamentos) {
@@ -125,7 +125,7 @@ class VendasTest extends CenarioComDinheiro {
         recusada(CLIENTE_NAO_ATIVO, () -> vender(UUID.randomUUID(), UUID.fromString(cliente), uma, caixa, por(CREDITO, "116.00")));
         assertThat(pedir("DELETE", "/produtos/" + p + "/activacao", admin, null).estado()).isEqualTo(204);
         recusada(PRODUTO_INACTIVO, () -> vender(uma, certo));
-        assertThatThrownBy(() -> vendas.preparar(UUID.randomUUID(), null, uma, List.of(certo), autor)).as("sem transacção não há tranca").isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> vendas.preparar(UUID.randomUUID(), null, uma, List.of(certo), quem(autor))).as("sem transacção não há tranca").isInstanceOf(IllegalTransactionStateException.class);
     }
 
     /** A venda a crédito já leu o cliente activo e ainda não terminou: desactivá-lo espera, e depois já vê a dívida. */
@@ -135,7 +135,7 @@ class VendasTest extends CenarioComDinheiro {
         try (var fio = Executors.newSingleThreadExecutor()) {
             var aMeio = new AtomicReference<Future<R>>();
             emTransaccao(() -> {
-                vendas.emitir(vendas.preparar(UUID.randomUUID(), UUID.fromString(cliente), linhas, List.of(por(CREDITO, "116.00")), autor), "VND", null);
+                vendas.emitir(vendas.preparar(UUID.randomUUID(), UUID.fromString(cliente), linhas, List.of(por(CREDITO, "116.00")), quem(autor)), "VND", null);
                 aMeio.set(fio.submit(() -> pedir("DELETE", "/clientes/" + cliente + "/activacao", admin, null)));
                 for (int i = 0; i < 500 && !aMeio.get().isDone() && bd.fetchCount(DSL.table("pg_locks"), DSL.condition("NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))")) == 0; i++) {
                     try { Thread.sleep(20); } catch (InterruptedException e) { throw new IllegalStateException(e); }
@@ -193,21 +193,21 @@ class VendasTest extends CenarioComDinheiro {
         if (!falha) return emissao.get();
         var produto = produto("100", "0.16");
         assertThatThrownBy(() -> emTransaccao(() -> {
-            vendas.emitir(vendas.preparar(UUID.randomUUID(), null, List.of(linha(produto, "1", null)), List.of(por(DINHEIRO, "116.00")), autor), "VND/2027/000009", caixa);
+            vendas.emitir(vendas.preparar(UUID.randomUUID(), null, List.of(linha(produto, "1", null)), List.of(por(DINHEIRO, "116.00")), quem(autor)), "VND/2027/000009", caixa);
             throw new IllegalStateException("avaria");
         })).hasMessage("avaria");
         return null;
     }
 
     private Emitida anular(UUID nota, UUID fatura, List<LinhaACreditar> linhas, UUID sessao, Pagamento... devolucao) {
-        return emTransaccao(() -> vendas.creditar(vendas.prepararCredito(nota, fatura, linhas, "Artigo com defeito", autor), "VND/2027/000007", List.of(devolucao), sessao));
+        return emTransaccao(() -> vendas.creditar(vendas.prepararCredito(nota, fatura, linhas, "Artigo com defeito", quem(autor)), "VND/2027/000007", List.of(devolucao), sessao));
     }
 
     @Test
     void anularUmaVendaPagaDevolveTudoPelosMeiosIndicados() {
         var artigo = produto("1000", "0.16");
         var e = vender(List.of(linha(artigo, "1", null)), por(DINHEIRO, "300.00"), por(MPESA, "860.00"));
-        var preparado = emTransaccao(() -> vendas.prepararCredito(UUID.randomUUID(), e.fatura(), List.of(), "Artigo com defeito", autor));
+        var preparado = emTransaccao(() -> vendas.prepararCredito(UUID.randomUUID(), e.fatura(), List.of(), "Artigo com defeito", quem(autor)));
         assertThat(List.of(preparado.total(), preparado.aDevolver())).allSatisfy(v -> assertThat(v).isEqualByComparingTo("1160"));
         assertThat(preparado.linhas()).containsExactly(new Linha(artigo, d("1.0000"), null));
 
@@ -232,6 +232,7 @@ class VendasTest extends CenarioComDinheiro {
         recusada(SESSAO_CAIXA_FECHADA, () -> anular(nota, e.fatura(), List.of(), null, por(DINHEIRO, "160.00")));
         var pobre = abrirCaixa("159.99");
         recusada(SALDO_DE_CAIXA_INSUFICIENTE, () -> anular(nota, e.fatura(), List.of(), pobre, por(DINHEIRO, "160.00")));
+        voltarAoCaixa(caixa);
         anular(nota, e.fatura(), List.of(), caixa, por(DINHEIRO, "160.00"));
         assertThat(emAberto(e.fatura())).isEqualTo("0.00");
         assertThat(saldoDeCaixa(caixa)).isEqualByComparingTo("1000.00");

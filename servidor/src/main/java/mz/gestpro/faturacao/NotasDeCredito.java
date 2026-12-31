@@ -105,6 +105,11 @@ class NotasDeCredito {
         return documentos.emitir(Series.Tipo.NOTA_CREDITO, nota.cabecalho(), nota.linhas(), nota.data(), nota.cliente(), autor, NotasDeCredito::lancamento);
     }
 
+    /** Com a fatura trancada. */
+    boolean temPorLiquidar(UUID fatura) {
+        return bd.fetchExists(NOTA_CREDITO, NOTA_CREDITO.FATURA.eq(fatura), DSL.not(NC_LIQUIDADA), DSL.not(NC_CANCELADA));
+    }
+
     static void exigirDepoisDaFatura(Instant data, FaturaRecord fatura) {
         if (Maputo.dia(data).isBefore(Maputo.dia(fatura.getDataEmissao()))) throw new Recusa(CodigoErro.NOTA_ANTERIOR_A_FATURA);
     }

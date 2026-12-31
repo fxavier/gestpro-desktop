@@ -103,7 +103,14 @@ function servidor(permissoes = TUDO) {
   simulador.rotas['GET /faturas/{id}/recebimentos'] = () => resposta(200, { itens: [RECEBIMENTO] });
   simulador.rotas['POST /faturas/{id}/recebimentos'] = () => resposta(201, RECEBIMENTO);
   simulador.rotas['POST /recebimentos/{id}/anulacao'] = () => resposta(200, { ...RECEBIMENTO, anulado: true });
-  simulador.rotas['GET /caixa/sessoes'] = () => resposta(200, { itens: [SESSAO], total: 1 });
+  simulador.rotas['GET /terminais-pos'] = () =>
+    resposta(200, {
+      itens: [
+        { id: 't1', codigo: 'T1', nome: 'Balcão', activo: true, caixaAberto: SESSAO.id, destePosto: true },
+        { id: 't2', codigo: 'T2', nome: 'De outro Posto', activo: true, caixaAberto: 's2', destePosto: false },
+        { id: 't3', codigo: 'T3', nome: 'Fechado', activo: true, destePosto: true },
+      ],
+    });
   simulador.rotas['GET /contas-bancarias'] = () =>
     resposta(200, {
       itens: [
@@ -180,7 +187,8 @@ it('recebe em dinheiro na sessão de caixa aberta; repetir manda o mesmo pedido'
   await clicar(utilizador, 'Receber');
   expect(screen.getByLabelText('Valor (MT)')).toHaveValue('6381,80');
   await escolher(utilizador, 'Meio de pagamento', 'DINHEIRO');
-  expect(await screen.findByRole('option', { name: /CX\/2026\/000001/ })).toBeInTheDocument();
+  const caixas = within(await screen.findByLabelText('Sessão de caixa'));
+  expect(caixas.getAllByRole('option').map((o) => o.textContent)).toEqual(['Balcão']);
   simulador.rotas['POST /faturas/{id}/recebimentos'] = cair;
   await clicar(utilizador, 'Registar recebimento');
   await screen.findByRole('alert');
@@ -224,7 +232,7 @@ it('anula um recebimento em dinheiro, a sair da sessão indicada', async () => {
   const utilizador = await abrirFactura(simulador);
   await utilizador.click(await screen.findByRole('button', { name: /^Anular recebimento/ }));
   await preencher(utilizador, { 'Motivo da anulação': 'Engano no valor' });
-  await screen.findByRole('option', { name: /CX\/2026\/000001/ });
+  await screen.findByRole('option', { name: 'Balcão' });
   await clicar(utilizador, 'Confirmar anulação');
   expect(await screen.findByRole('status')).toHaveTextContent('Recebimento anulado.');
   expect(enviados(simulador, '/recebimentos/r1/anulacao')[0]).toEqual({ motivo: 'Engano no valor', sessaoCaixa: 's1' });

@@ -178,6 +178,10 @@ class Documentos {
             : field(name("numero"), String.class).containsIgnoreCase(parte).or(field(name("cliente_nome"), String.class).containsIgnoreCase(parte));
     }
 
+    Set<UUID> procurar(Table<?> tabela, String texto) {
+        return bd.select(ID).from(tabela).where(pesquisa(texto)).fetchSet(ID);
+    }
+
     /** Por ordem de número, no máximo {@code quantas}. */
     <R extends TableRecord<?>> List<Documento<R>> daSerie(Table<R> tabela, UUID serie, int desde, int quantas) {
         return comLinhas(tabela, bd.selectFrom(tabela).where(SERIE.eq(serie), SEQUENCIA.ge(desde)).orderBy(SEQUENCIA).limit(quantas).fetch());

@@ -340,8 +340,8 @@ try {
     ['revisao-3', ['Núcleo', 'Tesouraria', 'Recursos Humanos'], ['TESOURARIA', 'RH']],
     [
       'revisao-4',
-      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
-      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'COMPRAS', 'PRODUCAO'],
+      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
+      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'VENDAS_POS', 'COMPRAS', 'PRODUCAO'],
     ],
   ];
   await aplicar('revisao-1');
@@ -556,6 +556,29 @@ try {
     const outra = await aceite(directa, 'POST', '/notas-debito', { ...debito, id: randomUUID(), dataEmissao: new Date() });
     assert.equal((await aceite(directa, 'POST', `/notas-debito/${outra.id}/cancelamento`, cancelamento)).estado, 'CANCELADA');
     passo('Nota de débito recebida pelo total, e cancelamentos de notas');
+
+    await aceite(directa, 'PUT', `/pos/terminais/${terminal.id}/armazem`, { armazem: armazem.id });
+    const noPos = await aceite(directa, 'POST', '/pos/sessoes', { terminal: terminal.id });
+    const achados = (await aceite(directa, 'GET', `/pos/produtos?terminal=${terminal.id}&pesquisa=${produto.sku}`)).itens;
+    assert.deepEqual(achados.map((p) => p.id), [produto.id]);
+    const aoBalcao = (valor) => ({
+      id: randomUUID(),
+      sessaoPos: noPos.id,
+      linhas: [{ produto: produto.id, quantidade: '2' }],
+      pagamentos: [{ meio: 'DINHEIRO', valor }],
+    });
+    const errada = (await cru('POST', '/pos/vendas', aoBalcao('1'))).corpo;
+    assert.equal(errada.codigo, 'PAGAMENTOS_NAO_BATEM_TOTAL');
+    const aVender = aoBalcao(errada.detalhes.total);
+    const venda = await aceite(directa, 'POST', '/pos/vendas', aVender);
+    assert.deepEqual(await aceite(directa, 'POST', '/pos/vendas', aVender), venda);
+    assert.equal(venda.faturaTipo, 'FATURA_RECIBO');
+    assert.equal(await saldoEm(armazem), '11.5000');
+    const devolucao = { id: randomUUID(), motivo: 'Devolvida na prova', devolucao: [{ meio: 'DINHEIRO', valor: venda.total }] };
+    const anulada = await aceite(directa, 'POST', `/pos/vendas/${venda.id}/devolucoes`, devolucao);
+    assert.deepEqual(await aceite(directa, 'POST', `/pos/vendas/${venda.id}/devolucoes`, devolucao), anulada);
+    assert.deepEqual([anulada.anulada, anulada.devolucoes.length, await saldoEm(armazem)], [true, 1, '13.5000']);
+    passo('Venda ao balcão e a sua anulação, repetidas sem duplicar, com o stock de volta');
 
     const fornecedor = { codigo: 'FOR-9', nome: 'Areias', tipo: 'JURIDICA', nuit: '400000037', diasPagamento: 30 };
     const criado = await aceite(directa, 'POST', '/fornecedores', fornecedor);

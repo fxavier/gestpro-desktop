@@ -5,7 +5,7 @@ import { useIndisponivel } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro } from './dinheiro';
 import { opcionais, recusaDoCampo } from './formularios';
-import { dia, paraCampo } from './maputo';
+import { paraCampo } from './maputo';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
 import { Recusa, type Esquemas } from './servidor';
 
@@ -22,23 +22,24 @@ export const MEIOS: Record<NonNullable<Esquemas['LiquidacaoFeita']['meio']>, str
 
 const NAO_DINHEIRO: Meio[] = ['TRANSFERENCIA', 'CHEQUE', 'MPESA', 'EMOLA'];
 
-/** As sessões de caixa abertas, para onde vai ou de onde sai o dinheiro. */
+/** Os caixas abertos neste Posto: o servidor recusa numerário para a gaveta de outro. */
 export function EscolhaDeSessao() {
   const pedir = usePedir();
   const { data, error, refetch } = useQuery({
-    queryKey: ['sessoes-abertas'],
-    queryFn: () => pedir<Esquemas['PaginaSessoesDeCaixa']>('GET', '/caixa/sessoes?estado=ABERTA'),
+    queryKey: ['/terminais-pos'],
+    queryFn: () => pedir<Esquemas['TerminaisPos']>('GET', '/terminais-pos'),
   });
   if (!data) return <Espera erro={error} repetir={refetch} />;
+  const abertos = data.itens.filter((t) => t.destePosto && t.caixaAberto);
   return (
     <Escolha
       rotulo="Sessão de caixa"
       name="sessaoCaixa"
-      ajuda={data.itens.length ? undefined : 'Não há nenhum caixa aberto.'}
+      ajuda={abertos.length ? undefined : 'Não há nenhum caixa aberto neste Posto.'}
     >
-      {data.itens.map((s) => (
-        <option key={s.id} value={s.id}>
-          {s.numero}, aberta em {dia(s.abertaEm)}
+      {abertos.map((t) => (
+        <option key={t.id} value={t.caixaAberto}>
+          {t.nome}
         </option>
       ))}
     </Escolha>

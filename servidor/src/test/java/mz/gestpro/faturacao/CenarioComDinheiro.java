@@ -54,6 +54,12 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
         return UUID.fromString(r.texto("id"));
     }
 
+    /** O último a abrir ficou com o Posto; isto devolve-o a este. */
+    void voltarAoCaixa(UUID sessao) {
+        var terminal = bd.fetchSingle("SELECT terminal FROM sessao_caixa WHERE id = '" + sessao + "'").get(0, UUID.class);
+        assertThat(pedir("PUT", "/terminais-pos/" + terminal + "/posto", admin, Map.of("posto", postoDe(admin))).estado()).isEqualTo(204);
+    }
+
     void fecharCaixa(UUID sessao) {
         assertThat(pedir("POST", "/caixa/sessoes/" + sessao + "/fecho", admin, Map.of("contado", "0")).estado()).isEqualTo(200);
     }
@@ -72,8 +78,9 @@ abstract class CenarioComDinheiro extends CenarioDeFaturacao {
         return transaccao.execute(t -> accao.get());
     }
 
-    static UtilizadorAutenticado quem(UUID id, String... permissoes) {
-        return new UtilizadorAutenticado(id, "x", "X", Set.of(), Set.of(permissoes), UUID.randomUUID(), UtilizadorAutenticado.Origem.PALAVRA_PASSE, Optional.empty());
+    /** No Posto do administrador, que é o dos caixas daqui. */
+    UtilizadorAutenticado quem(UUID id, String... permissoes) {
+        return new UtilizadorAutenticado(id, "x", "X", Set.of(), Set.of(permissoes), UUID.fromString(postoDe(admin)), UtilizadorAutenticado.Origem.PALAVRA_PASSE, Optional.empty());
     }
 
     static BigDecimal d(String valor) {
