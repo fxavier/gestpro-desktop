@@ -72,7 +72,7 @@ class RestauroTest extends CenarioDeCopias {
 
         var r = repor(copia, "");
         assertThat(r.codigo()).as(r.texto()).isZero();
-        assertThat(r.texto()).as("a chave local chega: não se pede o Código").doesNotContain("Código de recuperação:").contains("Postos activos:", "Utilizadores activos: admin\n", "_antes_");
+        assertThat(r.texto()).as("a chave local chega: não se pede o Código").doesNotContain("Código de recuperação:").contains("Postos activos:", "Utilizadores activos: admin" + System.lineSeparator(), "_antes_");
         assertThat(Files.readAllBytes(ficheiroDoRegisto())).as("a prova desta máquina").isEqualTo(registo);
         assertThat(contar("sessao")).isZero();
         assertThat(Files.readString(Path.of(pdf(ids.get(1)) + ".antes"))).isEqualTo("estragado");
