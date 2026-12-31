@@ -1,7 +1,9 @@
 package mz.gestpro.api;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.function.Function;
 import org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -26,22 +28,31 @@ class JsonEstrito {
             .withCoercionConfig(LogicalType.Textual, c -> c.setCoercion(CoercionInputShape.Integer, CoercionAction.Fail)
                 .setCoercion(CoercionInputShape.Float, CoercionAction.Fail).setCoercion(CoercionInputShape.Boolean, CoercionAction.Fail))
             .withCoercionConfig(LogicalType.OtherScalar, c -> c.setCoercion(CoercionInputShape.EmptyString, CoercionAction.Fail))
-            .addModule(new SimpleModule().addDeserializer(Instant.class, new InstanteEmTexto()));
+            .addModule(new SimpleModule().addDeserializer(Instant.class, new EmTexto<>(Instant.class, Instant::parse, "não é um instante"))
+                .addDeserializer(LocalDate.class, new EmTexto<>(LocalDate.class, LocalDate::parse, "não é um dia")));
     }
 
-    /** O do Jackson também aceita números, que nenhuma configuração lhe tira. */
-    private static class InstanteEmTexto extends StdDeserializer<Instant> {
-        InstanteEmTexto() {
-            super(Instant.class);
+    /** Os do Jackson também aceitam números e listas, que nenhuma configuração lhes tira. */
+    private static class EmTexto<T> extends StdDeserializer<T> {
+        private final Class<T> tipo;
+        private final Function<String, T> ler;
+        private final String erro;
+
+        EmTexto(Class<T> tipo, Function<String, T> ler, String erro) {
+            super(tipo);
+            this.tipo = tipo;
+            this.ler = ler;
+            this.erro = erro;
         }
 
         @Override
-        public Instant deserialize(JsonParser json, DeserializationContext contexto) {
-            if (!json.hasToken(JsonToken.VALUE_STRING)) return (Instant) contexto.handleUnexpectedToken(Instant.class, json);
+        @SuppressWarnings("unchecked")
+        public T deserialize(JsonParser json, DeserializationContext contexto) {
+            if (!json.hasToken(JsonToken.VALUE_STRING)) return (T) contexto.handleUnexpectedToken(tipo, json);
             try {
-                return Instant.parse(json.getString());
+                return ler.apply(json.getString());
             } catch (DateTimeParseException e) {
-                return (Instant) contexto.handleWeirdStringValue(Instant.class, json.getString(), "não é um instante");
+                return (T) contexto.handleWeirdStringValue(tipo, json.getString(), erro);
             }
         }
     }
