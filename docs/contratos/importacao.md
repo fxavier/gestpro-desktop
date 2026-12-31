@@ -9,6 +9,7 @@ O cliente traz os seus cadastros e o stock inicial. É tudo ou nada: com um só 
 - Até 5 MB e 20 000 linhas. Fora disto, ou ilegível: `FICHEIRO_ILEGIVEL`.
 - A primeira linha é o cabeçalho. Os nomes comparam-se sem acentos, maiúsculas, espaços nem pontuação. A ordem não interessa. Uma coluna obrigatória em falta ou uma desconhecida é um só erro, na linha 1. As linhas vazias saltam-se. Uma linha com mais campos do que o cabeçalho é um erro, mesmo que o campo a mais esteja vazio: `1500,50` sem aspas num ficheiro separado por vírgulas são dois campos.
 - Números: o último de `.` e `,` é o decimal. `1.234` sozinho é recusado por ser ambíguo. Uma célula numérica do Excel lê-se pelo valor, não pelo que se vê. Uma célula com formato de data ou de hora é um erro em qualquer coluna: escrever `1.5` num Excel em português dá 1 de Maio, e o número que lá fica é o do dia.
+- Códigos: `5,60123E+12` num código ou código de barras de produto é um erro. É o que o Excel escreve em CSV quando a coluna não está em formato Texto, e perde os últimos algarismos.
 - Sim ou não: `sim`, `não`, `s`, `n`, `1`, `0`.
 
 ## Colunas
@@ -17,7 +18,7 @@ As obrigatórias estão a negrito. Cada linha cumpre as regras de quem cria à m
 
 | Ficheiro | Colunas | Chave, que não se pode repetir no ficheiro nem na base |
 | --- | --- | --- |
-| Produtos | **codigo**, **nome**, **unidade**, **preco**, **iva** (`normal`, `reduzida` ou `isenta`; também aceita a percentagem que uma delas tem hoje, como `16` ou `16%`; no Excel essa célula guarda `0,16`, que vale o mesmo), categoria (pelo nome, sem ligar a maiúsculas; cria-se se faltar), codigo de barras, stock minimo, controla stock | codigo; codigo de barras |
+| Produtos | **codigo**, **nome**, **unidade**, **preco**, **iva** (`normal`, `reduzida` ou `isenta`; também aceita a percentagem que uma delas tem hoje, como `16` ou `16%`; no Excel essa célula guarda `0,16`, que vale o mesmo), categoria (pelo nome tal e qual ou, se não houver, sem ligar a maiúsculas; cria-se se faltar), codigo de barras, stock minimo, controla stock | codigo; codigo de barras |
 | Clientes | **nome**, **tipo** (`singular`, `empresa`, `revendedor`), **nuit**, email, telefone, endereco, cidade, dias de pagamento, limite de credito | nuit |
 | Fornecedores | **codigo**, **nome**, **tipo** (`singular`, `empresa`), **nuit**, email, telefone, endereco, cidade, dias de pagamento | codigo; nuit |
 | Stock inicial | **codigo**, **armazem** (código), **quantidade**, custo unitario | codigo com armazem |

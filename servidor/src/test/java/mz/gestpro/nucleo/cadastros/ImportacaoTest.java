@@ -323,9 +323,41 @@ class ImportacaoTest extends CenarioDaApi {
             aceite(importar("produtos", "codigo;nome;unidade;preco;iva\n" + sku + ";Sal;kg;30;" + e.getKey(), false), 1, 1);
             assertThat(produto(sku)).as(e.getKey()).containsEntry("categoriaIva", e.getValue());
         }
-        assertThat(erros(importar("produtos", "codigo;nome;unidade;preco;iva\nA;Sal;kg;30;17\nB;Sal;kg;30;0,17\nC;Sal;kg;30;-16\nD;Sal;kg;30;alta\nE;Sal;kg;30;", true))).containsExactly(
-            "2 iva: Nenhuma categoria tem hoje essa taxa. Escreva normal, reduzida ou isenta.", "3 iva: Nenhuma categoria tem hoje essa taxa. Escreva normal, reduzida ou isenta.",
-            "4 iva: Escolha uma destas: isenta, normal, reduzida.", "5 iva: Escolha uma destas: isenta, normal, reduzida.", "6 iva: É obrigatório.");
+        assertThat(erros(importar("produtos", "codigo;nome;unidade;preco;iva\nA;Sal;kg;30;17\nB;Sal;kg;30;0,17\nC;Sal;kg;30;-16\nD;Sal;kg;30;alta\nE;Sal;kg;30;\nF;Sal;kg;30;0,16%", true))).containsExactly(
+            "2 iva: Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.", "3 iva: Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.",
+            "4 iva: Escolha uma destas: isenta, normal, reduzida.", "5 iva: Escolha uma destas: isenta, normal, reduzida.", "6 iva: É obrigatório.",
+            "7 iva: Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.");
+    }
+
+    /** A categoria decide a conta de vendas: com «Bebidas» e «BEBIDAS» na base, conta a que está escrita tal e qual. */
+    @Test
+    void oNomeExactoDaCategoriaGanhaAoQueSoDifereEmMaiusculas() {
+        var nome = "Bebidas " + unico();
+        for (var existente : List.of(nome.toLowerCase(), nome.toUpperCase(), nome)) {
+            var categoria = pedir("POST", "/categorias", admin, Map.of("nome", existente)).texto("id");
+            var sku = unico();
+            aceite(importar("produtos", "codigo;nome;unidade;preco;iva;categoria\n" + sku + ";Sumo;un;30;normal;" + existente, false), 1, 1);
+            assertThat(produto(sku)).as(existente).containsEntry("categoria", categoria);
+        }
+    }
+
+    /** O Excel, ao gravar em CSV, escreve assim um número grande e perde os algarismos do fim. */
+    @Test
+    void umCodigoEmNotacaoCientificaRecusaSe() {
+        var mensagem = ": O Excel encurtou este número. Ponha a coluna em formato Texto e escreva-o por inteiro.";
+        assertThat(erros(importar("produtos", "codigo;nome;unidade;preco;iva;codigo de barras\nA1;Sal;kg;30;normal;5,60123E+12\n7.8E+09;Sal;kg;30;normal;\n1E+15;Sal;kg;30;normal;", true)))
+            .containsExactly("2 codigo de barras" + mensagem, "3 codigo" + mensagem, "4 codigo" + mensagem);
+    }
+
+    /** Uma escolha enorme citada em todas as linhas ocupava o servidor mais de um minuto. */
+    @Test
+    void umaEscolhaEnormeEmTodasAsLinhasNaoOcupaOServidor() {
+        var linhas = "<row><c t=\"s\"><v>0</v></c><c t=\"s\"><v>1</v></c><c t=\"s\"><v>2</v></c></row>"
+            + "<row><c t=\"s\"><v>3</v></c><c t=\"s\"><v>4</v></c><c><v>123456789</v></c></row>".repeat(20_000);
+        var ficheiro = FicheiroExcel.com(linhas, "<t>nome</t>", "<t>tipo</t>", "<t>nuit</t>", "<t>Ana Sitoe</t>", "<t>" + "é".repeat(32_766) + "</t>");
+        var inicio = System.nanoTime();
+        assertThat(erros(importar("clientes", "grande.xlsx", ficheiro, true))).hasSize(1000).first().isEqualTo("2 tipo: Escolha uma destas: empresa, revendedor, singular.");
+        assertThat((System.nanoTime() - inicio) / 1_000_000_000).as("segundos").isLessThan(20);
     }
 
     @Test

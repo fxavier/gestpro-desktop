@@ -49,7 +49,8 @@ class ImportacaoDeCadastros {
         "codigoBarras", BARRAS, "stockMinimo", MINIMO);
     private static final List<Coluna> DE_PRODUTOS = List.of(new Coluna("codigo", true), new Coluna("nome", true), new Coluna("unidade", true), new Coluna("preco", true),
         new Coluna("iva", true), new Coluna("categoria", false), new Coluna(BARRAS, false), new Coluna(MINIMO, false), new Coluna(CONTROLA, false));
-    private static final Pattern TAXA = Pattern.compile("([0-9]{1,3}(?:[.,][0-9]{1,6})?) ?%?");
+    private static final Pattern TAXA = Pattern.compile("([0-9]{1,3}(?:[.,][0-9]{1,6})?) ?(%)?");
+    private static final Pattern CIENTIFICA = Pattern.compile("[0-9](?:[.,][0-9]{1,20})?[Ee]\\+[0-9]{1,3}");
 
     private final DSLContext bd;
     private final Importacoes importacoes;
@@ -79,13 +80,18 @@ class ImportacaoDeCadastros {
             recusarExistentes(linhas, "codigo", PRODUTO.SKU, CodigoErro.SKU_EM_USO);
             recusarExistentes(linhas, BARRAS, PRODUTO.CODIGO_BARRAS, CodigoErro.CODIGO_BARRAS_EM_USO);
             return importacao -> {
-                // Maiúsculas à parte: «Bebidas» e «bebidas» no mesmo ficheiro são uma só, e fica a que aparece primeiro.
+                // Conta primeiro o nome tal e qual; sem ele, maiúsculas à parte: «Bebidas» e «bebidas» no mesmo ficheiro são uma só.
+                var exactas = new HashMap<String, UUID>();
                 var existentes = new HashMap<String, UUID>();
-                for (var c : categorias.listar().itens()) existentes.putIfAbsent(c.nome().toLowerCase(Locale.ROOT), c.id());
+                for (var c : categorias.listar().itens()) {
+                    exactas.put(c.nome(), c.id());
+                    existentes.putIfAbsent(c.nome().toLowerCase(Locale.ROOT), c.id());
+                }
                 produtos.criar(IntStream.range(0, linhas.size()).mapToObj(i -> {
                     var nome = linhas.get(i).texto("categoria");
-                    return nome == null ? dados.get(i)
-                        : dados.get(i).na(existentes.computeIfAbsent(nome.toLowerCase(Locale.ROOT), n -> categorias.criar(new DadosDaCategoria(nome, null), autor).id()));
+                    if (nome == null) return dados.get(i);
+                    var exacta = exactas.get(nome);
+                    return dados.get(i).na(exacta != null ? exacta : existentes.computeIfAbsent(nome.toLowerCase(Locale.ROOT), n -> categorias.criar(new DadosDaCategoria(nome, null), autor).id()));
                 }).toList(), autor);
             };
         });
@@ -128,19 +134,22 @@ class ImportacaoDeCadastros {
     private static DadosDoProduto produto(Linha l, Map<String, BigDecimal> taxas) {
         var d = new DadosDoProduto(l.texto("codigo"), l.texto("nome"), l.texto("unidade"), l.decimal("preco"), iva(l, taxas), null, l.texto(BARRAS), l.decimal(MINIMO), l.simOuNao(CONTROLA));
         l.validar(d, COLUNA_DO_PRODUTO);
+        for (var coluna : List.of("codigo", BARRAS))
+            if (l.texto(coluna) != null && CIENTIFICA.matcher(l.texto(coluna)).matches())
+                l.recusar(coluna, "O Excel encurtou este número. Ponha a coluna em formato Texto e escreva-o por inteiro.");
         if (l.texto("categoria") != null) l.validar(new DadosDaCategoria(l.texto("categoria"), null), Map.of("nome", "categoria"));
         return d;
     }
 
-    /** Pelo nome ou pela taxa de hoje. No Excel, uma célula com 16% guarda 0,16: valem as duas escritas, porque nenhuma taxa é cem vezes outra. */
+    /** Pelo nome ou pela taxa de hoje. No Excel, uma célula com 16% guarda 0,16: sem o sinal valem as duas escritas. */
     private static String iva(Linha l, Map<String, BigDecimal> taxas) {
         var texto = l.texto("iva");
         var m = texto == null ? null : TAXA.matcher(texto);
         if (m == null || !m.matches()) return l.escolha("iva", Map.of("normal", "NORMAL", "reduzida", "REDUZIDA", "isenta", "ISENTA"));
         var numero = new BigDecimal(m.group(1).replace(',', '.'));
-        var categorias = taxas.entrySet().stream().filter(t -> t.getValue().compareTo(numero) == 0 || t.getValue().movePointRight(2).compareTo(numero) == 0).map(Map.Entry::getKey).toList();
+        var categorias = taxas.entrySet().stream().filter(t -> m.group(2) == null && t.getValue().compareTo(numero) == 0 || t.getValue().movePointRight(2).compareTo(numero) == 0).map(Map.Entry::getKey).toList();
         if (categorias.size() == 1) return categorias.getFirst();
-        l.recusar("iva", "Nenhuma categoria tem hoje essa taxa. Escreva normal, reduzida ou isenta.");
+        l.recusar("iva", "Não há uma só categoria com essa taxa hoje. Escreva normal, reduzida ou isenta.");
         return null;
     }
 
