@@ -3,7 +3,7 @@ import type { UserEvent } from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
-import { CIMENTO, comPermissoes, JOSE, LICENCA_EM_LEITURA } from './testes/dados';
+import { CIMENTO, comPermissoes, JOSE, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
 import { adiada, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const EMPRESA: Esquemas['Empresa'] = { nome: 'Construções Índico, Lda', nuit: '400123456' };
@@ -55,7 +55,7 @@ function servidor(permissoes = TUDO) {
   };
   simulador.rotas['GET /produtos'] = () => resposta(200, { itens: produtos, total: 120 });
   simulador.rotas['GET /categorias'] = () => resposta(200, { itens: CATEGORIAS });
-  simulador.rotas['GET /taxas-iva'] = () => resposta(200, ['0.16', '0.05', '0']);
+  simulador.rotas['GET /taxas'] = () => resposta(200, TAXAS);
   simulador.rotas['POST /produtos'] = (pedido) => {
     const novo = { stockMinimo: '0.0000', controlaStock: true, ...(pedido.corpo as Esquemas['DadosDoProduto']), id: 'p2', activo: true };
     produtos = [...produtos, novo];
@@ -185,10 +185,12 @@ it('cria produtos com vírgula decimal e mostra a recusa', async () => {
   const utilizador = await abrirEm(simulador, 'Produtos');
   expect((await screen.findByRole('rowheader', { name: CIMENTO.sku })).parentElement).toHaveTextContent('485,50');
   await preencher(utilizador, { 'Código (SKU)': 'AREIA', Nome: 'Areia', Unidade: 'm3', 'Preço de venda (MT)': '1 200,5' });
-  await escolher(utilizador, 'Taxa de IVA', '0.05');
+  expect(screen.getByLabelText('Categoria de IVA')).toHaveDisplayValue('Normal (16%)');
+  await escolher(utilizador, 'Categoria de IVA', 'REDUZIDA');
+  expect(screen.getByLabelText('Categoria de IVA')).toHaveDisplayValue('Reduzida (5%)');
   await utilizador.click(screen.getByRole('button', { name: 'Criar produto' }));
   expect(await screen.findByRole('rowheader', { name: 'AREIA' })).toBeVisible();
-  expect(enviados(simulador, 'POST')[0]?.corpo).toEqual({ sku: 'AREIA', nome: 'Areia', unidadeMedida: 'm3', precoVenda: '1200.5', taxaIva: '0.05', controlaStock: true });
+  expect(enviados(simulador, 'POST')[0]?.corpo).toEqual({ sku: 'AREIA', nome: 'Areia', unidadeMedida: 'm3', precoVenda: '1200.5', categoriaIva: 'REDUZIDA', controlaStock: true });
 
   await utilizador.click(screen.getByRole('button', { name: `Alterar ${CIMENTO.nome}` }));
   expect(screen.getByLabelText('Preço de venda (MT)')).toHaveValue('485,50');
@@ -217,12 +219,27 @@ it('alterar um produto devolve ao servidor a categoria, o código de barras e o 
     nome: CIMENTO.nome,
     unidadeMedida: CIMENTO.unidadeMedida,
     precoVenda: CIMENTO.precoVenda,
-    taxaIva: CIMENTO.taxaIva,
+    categoriaIva: CIMENTO.categoriaIva,
     categoria: 'k2',
     codigoBarras: '5601234567890',
     stockMinimo: '12500.5',
     controlaStock: false,
   });
+});
+
+it('um produto cuja categoria não tem taxa hoje aparece, com o aviso, e guarda a categoria que tem', async () => {
+  const simulador = servidor();
+  const semTaxa: Esquemas['Produto'] = { ...COMPLETO, categoriaIva: 'REDUZIDA', taxaIva: undefined };
+  simulador.rotas['GET /taxas'] = () => resposta(200, { ...TAXAS, iva: TAXAS.iva.filter((t) => t.categoria !== 'REDUZIDA') });
+  simulador.rotas['GET /produtos'] = () => resposta(200, { itens: [semTaxa], total: 1 });
+  simulador.rotas['PUT /produtos/{id}'] = () => resposta(200, semTaxa);
+  const utilizador = await abrirEm(simulador, 'Produtos');
+  expect((await screen.findByRole('rowheader', { name: CIMENTO.sku })).parentElement).toHaveTextContent('Sem taxa em vigor');
+  await utilizador.click(screen.getByRole('button', { name: `Alterar ${CIMENTO.nome}` }));
+  expect(screen.getByLabelText('Categoria de IVA')).toHaveDisplayValue('Reduzida (sem taxa em vigor)');
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar alterações' }));
+  expect(await screen.findByRole('heading', { name: 'Novo produto' })).toBeVisible();
+  expect(enviados(simulador, 'PUT')[0]?.corpo).toMatchObject({ categoriaIva: 'REDUZIDA' });
 });
 
 it.each(['por chegar', 'chegadas com o formulário aberto'])('categorias %s: alterar um produto não lhe tira a sua', async (quando) => {

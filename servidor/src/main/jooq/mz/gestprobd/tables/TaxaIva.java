@@ -71,6 +71,11 @@ public class TaxaIva extends TableImpl<TaxaIvaRecord> {
      */
     public final TableField<TaxaIvaRecord, LocalDate> VIGENTE_ATE = createField(DSL.name("vigente_ate"), SQLDataType.LOCALDATE, this, "");
 
+    /**
+     * The column <code>taxa_iva.categoria</code>.
+     */
+    public final TableField<TaxaIvaRecord, String> CATEGORIA = createField(DSL.name("categoria"), SQLDataType.CLOB.nullable(false), this, "");
+
     private TaxaIva(Name alias, Table<TaxaIvaRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -113,7 +118,9 @@ public class TaxaIva extends TableImpl<TaxaIvaRecord> {
     @Override
     public List<Check<TaxaIvaRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("taxa_iva_categoria_check"), "((categoria = ANY (ARRAY['NORMAL'::text, 'REDUZIDA'::text, 'ISENTA'::text])))", true),
             Internal.createCheck(this, DSL.name("taxa_iva_check"), "((vigente_ate >= vigente_desde))", true),
+            Internal.createCheck(this, DSL.name("taxa_iva_isenta_check"), "(((categoria = 'ISENTA'::text) = (taxa = (0)::numeric)))", true),
             Internal.createCheck(this, DSL.name("taxa_iva_taxa_check"), "(((taxa >= (0)::numeric) AND (taxa < (1)::numeric)))", true)
         );
     }

@@ -28,7 +28,7 @@ class AuditoriaTest extends CenarioDaApi {
     }
 
     private static Map<String, Object> produto() {
-        return Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "450", "taxaIva", "0.16");
+        return Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "450", "categoriaIva", "NORMAL");
     }
 
     private String criar(String caminho, Map<String, Object> dados) {
@@ -83,6 +83,7 @@ class AuditoriaTest extends CenarioDaApi {
         percorrer("conta_bancaria", "/contas-bancarias", Map.of("nome", "BCI " + unico(), "tipo", "BANCO", "conta", "121"), "conta", "122", "{\"conta\":\"121\"}", "{\"conta\":\"122\"}", "activa");
         percorrer("fornecedor", "/fornecedores", com(pessoa(), "codigo", "F" + unico()), "email", "a@b.co.mz", "{\"email\":null}", "{\"email\":\"a@b.co.mz\"}", "activo");
         percorrer("produto", "/produtos", produto(), "precoVenda", "500.5", "{\"preco_venda\":\"450.00\"}", "{\"preco_venda\":\"500.50\"}", "activo");
+        percorrer("produto", "/produtos", produto(), "categoriaIva", "REDUZIDA", "{\"categoria_iva\":\"NORMAL\"}", "{\"categoria_iva\":\"REDUZIDA\"}", "activo");
         percorrer("categoria_produto", "/categorias", Map.of("nome", "Bebidas " + unico()), "descricao", "Frias", "{\"descricao\":null}", "{\"descricao\":\"Frias\"}", "activa");
     }
 
@@ -127,7 +128,7 @@ class AuditoriaTest extends CenarioDaApi {
         fazer("PUT", "/licenca", Map.of("ficheiro", licenca), 200);
         var campos = bd.fetch("SELECT DISTINCT jsonb_object_keys(coalesce(antes, '{}') || coalesce(depois, '{}')) FROM registo_auditoria").getValues(0, String.class);
         assertThat(campos).isSubsetOf("codigo", "nome", "tipo", "nuit", "email", "telefone", "endereco", "cidade", "dias_pagamento", "limite_credito", "activo", "activa",
-            "sku", "unidade_medida", "preco_venda", "taxa_iva", "categoria", "codigo_barras", "stock_minimo", "controla_stock", "descricao", "conta_vendas", "conta");
+            "sku", "unidade_medida", "preco_venda", "categoria_iva", "categoria", "codigo_barras", "stock_minimo", "controla_stock", "descricao", "conta_vendas", "conta");
         assertThat(bd.fetchValue("SELECT string_agg(r::text, ' ') FROM registo_auditoria r").toString()).doesNotContain(PALAVRA_PASSE, admin, licenca, "argon2");
     }
 

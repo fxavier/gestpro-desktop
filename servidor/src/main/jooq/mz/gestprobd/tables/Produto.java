@@ -96,11 +96,6 @@ public class Produto extends TableImpl<ProdutoRecord> {
     public final TableField<ProdutoRecord, BigDecimal> PRECO_VENDA = createField(DSL.name("preco_venda"), SQLDataType.NUMERIC(18, 2).nullable(false), this, "");
 
     /**
-     * The column <code>produto.taxa_iva</code>.
-     */
-    public final TableField<ProdutoRecord, BigDecimal> TAXA_IVA = createField(DSL.name("taxa_iva"), SQLDataType.NUMERIC(9, 6).nullable(false), this, "");
-
-    /**
      * The column <code>produto.activo</code>.
      */
     public final TableField<ProdutoRecord, Boolean> ACTIVO = createField(DSL.name("activo"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("true"), SQLDataType.BOOLEAN)), this, "");
@@ -129,6 +124,11 @@ public class Produto extends TableImpl<ProdutoRecord> {
      * The column <code>produto.controla_stock</code>.
      */
     public final TableField<ProdutoRecord, Boolean> CONTROLA_STOCK = createField(DSL.name("controla_stock"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("true"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>produto.categoria_iva</code>.
+     */
+    public final TableField<ProdutoRecord, String> CATEGORIA_IVA = createField(DSL.name("categoria_iva"), SQLDataType.CLOB.nullable(false), this, "");
 
     private Produto(Name alias, Table<ProdutoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -317,6 +317,7 @@ public class Produto extends TableImpl<ProdutoRecord> {
     @Override
     public List<Check<ProdutoRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("produto_categoria_iva_check"), "((categoria_iva = ANY (ARRAY['NORMAL'::text, 'REDUZIDA'::text, 'ISENTA'::text])))", true),
             Internal.createCheck(this, DSL.name("produto_preco_venda_check"), "((preco_venda >= (0)::numeric))", true),
             Internal.createCheck(this, DSL.name("produto_stock_minimo_check"), "((stock_minimo >= (0)::numeric))", true)
         );

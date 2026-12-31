@@ -379,7 +379,7 @@ try {
   if (soApi) {
     await aceite(directa, 'PUT', '/empresa', { endereco: 'Av. 24 de Julho, 100', cidade: 'Maputo', provincia: 'Maputo', regimeIva: 'NORMAL' });
     await aceite(directa, 'POST', '/clientes', { nome: 'Mercearia da Prova', tipo: 'JURIDICA', nuit: NUIT, diasPagamento: 30 });
-    await aceite(directa, 'POST', '/produtos', { sku: 'CIM-50', nome: 'Cimento 50 kg', unidadeMedida: 'un', precoVenda: '485.50', taxaIva: '0.16' });
+    await aceite(directa, 'POST', '/produtos', { sku: 'CIM-50', nome: 'Cimento 50 kg', unidadeMedida: 'un', precoVenda: '485.50', categoriaIva: 'NORMAL' });
   } else {
     await ligacao('Empresa');
     await preencher({ Endereço: 'Av. 24 de Julho, 100', Cidade: 'Maputo', Província: 'Maputo' });

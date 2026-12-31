@@ -24,7 +24,6 @@ import mz.gestpro.nucleo.Lancamentos.Lancamento;
 import mz.gestpro.nucleo.Lancamentos.Partida;
 import mz.gestpro.nucleo.Produtos;
 import mz.gestpro.nucleo.Series;
-import mz.gestpro.nucleo.TaxasDeIva;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -56,19 +55,17 @@ class VendasNaBase implements Vendas {
     private final Empresas empresas;
     private final Clientes clientes;
     private final Produtos produtos;
-    private final TaxasDeIva taxas;
     private final Meios meios;
     private final NotasDeCredito notas;
     private final Liquidacoes liquidacoes;
 
-    VendasNaBase(Clock clock, Documentos documentos, Empresas empresas, Clientes clientes, Produtos produtos, TaxasDeIva taxas, Meios meios,
+    VendasNaBase(Clock clock, Documentos documentos, Empresas empresas, Clientes clientes, Produtos produtos, Meios meios,
             NotasDeCredito notas, Liquidacoes liquidacoes) {
         this.clock = clock;
         this.documentos = documentos;
         this.empresas = empresas;
         this.clientes = clientes;
         this.produtos = produtos;
-        this.taxas = taxas;
         this.meios = meios;
         this.notas = notas;
         this.liquidacoes = liquidacoes;
@@ -87,10 +84,10 @@ class VendasNaBase implements Vendas {
         if (aCredito && cliente == null) throw new Recusa(CodigoErro.CLIENTE_OBRIGATORIO);
         var adquirente = aCredito ? clientes.paraCredito(cliente) : clientes.obter(cliente == null ? Clientes.CONSUMIDOR_FINAL : cliente);
         var isenta = empresas.emitente().regimeIva().equals("ISENTO");
-        var vendidos = produtos.obter(linhas.stream().map(Linha::produto).collect(Collectors.toSet()));
-        if (vendidos.values().stream().anyMatch(p -> !p.activo())) throw new Recusa(CodigoErro.PRODUTO_INACTIVO);
         var data = clock.instant().truncatedTo(ChronoUnit.MILLIS);
-        taxas.exigirVigentes(vendidos.values().stream().map(Produtos.Produto::taxaIva).collect(Collectors.toSet()), data);
+        var vendidos = produtos.obter(linhas.stream().map(Linha::produto).collect(Collectors.toSet()), data);
+        if (vendidos.values().stream().anyMatch(p -> !p.activo())) throw new Recusa(CodigoErro.PRODUTO_INACTIVO);
+        if (vendidos.values().stream().anyMatch(p -> p.taxaIva() == null)) throw new Recusa(CodigoErro.TAXA_IVA_SEM_VIGENCIA);
 
         var calculadas = linhas.stream().map(l -> calcular(l, vendidos.get(l.produto()), isenta)).toList();
         var total = Documento.somar(calculadas, LinhaDeFatura::total);

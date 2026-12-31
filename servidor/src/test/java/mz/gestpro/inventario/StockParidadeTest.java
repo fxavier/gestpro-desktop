@@ -65,7 +65,7 @@ class StockParidadeTest extends CenarioDeInventario {
             if (!c.getValue().isNull()) assertThat(definirConta(c.getKey(), c.getValue().asString()).estado()).isEqualTo(200);
         });
         cenario.get("produtos").properties().forEach(p -> registar(p.getKey(), criado("/produtos", Map.of("sku", p.getKey(), "nome", texto(p.getValue(), "nome"), "unidadeMedida", "un",
-            "precoVenda", texto(p.getValue(), "precoVenda"), "taxaIva", texto(p.getValue(), "taxaIva"), "categoria", ids.get(texto(p.getValue(), "categoria"))))));
+            "precoVenda", texto(p.getValue(), "precoVenda"), "categoriaIva", categoriaIva(texto(p.getValue(), "taxaIva")), "categoria", ids.get(texto(p.getValue(), "categoria"))))));
         cenario.get("armazens").properties().forEach(a -> registar(a.getKey(), criado("/armazens", Map.of("codigo", a.getKey(), "nome", texto(a.getValue(), "nome")))));
         for (var p : Map.of("Operador", "OPERADOR", "Supervisor", "GESTOR").entrySet()) {
             testemunhos.put(p.getKey(), entrarComo(p.getValue()));

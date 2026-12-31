@@ -20,7 +20,7 @@ import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
 import { DocumentosDoMes } from './DocumentosDoMes';
-import { useModulos } from './consultas';
+import { useModulos, useOferece } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
@@ -35,6 +35,7 @@ import { NovaFactura } from './NovaFactura';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
+import { Taxas } from './Taxas';
 import { Utilizadores } from './Utilizadores';
 
 /** O que se vê com sessão aberta. */
@@ -67,6 +68,7 @@ function criarRouter() {
       rota('/modulo/$codigo', PaginaDoModulo),
       rota('/modulos', Modulos),
       rota('/licenca', Licenca),
+      rota('/taxas', Taxas),
       rota('/utilizadores', Utilizadores),
       rota('/conta', Conta),
       rota('/empresa', Empresa),
@@ -126,6 +128,9 @@ function Moldura() {
             <li>
               <Link to="/licenca">Licença</Link>
             </li>
+            <li>
+              <Link to="/taxas">Taxas</Link>
+            </li>
             {pode('admin:ver_utilizadores') && (
               <li>
                 <Link to="/utilizadores">Utilizadores</Link>
@@ -178,6 +183,8 @@ function MenuDeAreas() {
   };
   const faturacao = usavel('FATURACAO');
   const inventario = usavel('INVENTARIO');
+  // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
+  const comStock = useOferece('INVENTARIO');
   const areas = [
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
@@ -195,7 +202,8 @@ function MenuDeAreas() {
     {
       para: '/importacao',
       nome: 'Importação',
-      visivel: pode('clientes:criar') || pode('fornecedores:criar') || (inventario && pode('inventario:movimentar')),
+      visivel:
+        ['clientes:criar', 'fornecedores:criar', 'produtos:criar'].some(pode) || (inventario && comStock('inventario:movimentar')),
     },
     { para: '/auditoria', nome: 'Auditoria', visivel: pode('admin:ver_auditoria') },
   ].filter((area) => area.visivel);
