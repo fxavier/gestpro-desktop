@@ -2261,5 +2261,566 @@
     }
    ]
   }
- ]
+ ],
+ "notasDebito": {
+  "passos": [
+   {
+    "nome": "nota do fim do ano UTC já é 2027 em Maputo",
+    "numero": "ND/2027/000001",
+    "fatura": null,
+    "natureza": "ACERTO_PRECO",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2026-12-31T22:30:00.000Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "400000011",
+    "subtotal": "100.00",
+    "ivaTotal": "16.00",
+    "total": "116.00",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "Serviço",
+      "quantidade": "1.0000",
+      "taxaIva": "0.1600",
+      "precoUnitario": "100.00",
+      "desconto": "0.00",
+      "subtotal": "100.00",
+      "ivaItem": "16.00",
+      "total": "116.00",
+      "motivoIsencao": null
+     }
+    ],
+    "serializacao": "[\"ND/2027/000001\",\"NOTA_DEBITO\",\"MZN\",\"2026-12-31T22:30:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Serviço\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"\",\"Preço acordado em falta\"]",
+    "hash": "7bd094dbba5d337f0795ac371d0193f716cf531ffc7f05fb46e1f4ac666b8717",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000002",
+     "periodo": "2027-01",
+     "data": "2026-12-31T22:30:00.000Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000001",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "ND ND/2027/000001 — débito clientes"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "ND ND/2027/000001 — débito adicional"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "ND ND/2027/000001 — IVA adicional"
+      }
+     ]
+    }
+   },
+   {
+    "nome": "sobre uma fatura, a 16% e isenta",
+    "numero": "ND/2027/000002",
+    "fatura": "FAT/2026/000001",
+    "natureza": "ACERTO_PRECO",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-03T10:00:00.000Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "400000011",
+    "subtotal": "181.75",
+    "ivaTotal": "23.20",
+    "total": "204.95",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "Diferença de preço",
+      "quantidade": "10.0000",
+      "taxaIva": "0.1600",
+      "precoUnitario": "14.50",
+      "desconto": "0.00",
+      "subtotal": "145.00",
+      "ivaItem": "23.20",
+      "total": "168.20",
+      "motivoIsencao": null
+     },
+     {
+      "ordem": 1,
+      "descricao": "Livro escolar",
+      "quantidade": "3.0000",
+      "taxaIva": "0.0000",
+      "precoUnitario": "12.25",
+      "desconto": "0.00",
+      "subtotal": "36.75",
+      "ivaItem": "0.00",
+      "total": "36.75",
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ],
+    "serializacao": "[\"ND/2027/000002\",\"NOTA_DEBITO\",\"MZN\",\"2027-01-03T10:00:00.000Z\",\"400123456\",\"400000011\",\"181.75\",\"23.2\",\"204.95\",[[\"Diferença de preço\",\"10\",\"14.5\",\"0\",\"0.16\",\"145\",\"23.2\",\"168.2\",\"\"],[\"Livro escolar\",\"3\",\"12.25\",\"0\",\"0\",\"36.75\",\"0\",\"36.75\",\"Isento nos termos do Código do IVA\"]],\"FAT/2026/000001\",\"Preço acordado em falta\"]",
+    "hash": "97ff6a46bf88e50be10493af17497ec02734f4b649a0a08bc2bfff95637981bb",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000003",
+     "periodo": "2027-01",
+     "data": "2027-01-03T10:00:00.000Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000002",
+     "valorTotal": "204.95",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "204.95",
+       "historico": "ND ND/2027/000002 — débito clientes"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "181.75",
+       "historico": "ND ND/2027/000002 — débito adicional"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "23.20",
+       "historico": "ND ND/2027/000002 — IVA adicional"
+      }
+     ]
+    }
+   },
+   {
+    "nome": "juros sem fatura",
+    "numero": "ND/2027/000003",
+    "fatura": null,
+    "natureza": "JUROS_MORA",
+    "motivo": "Juros de Dezembro",
+    "dataEmissao": "2027-01-04T08:15:30.123Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "100000022",
+    "subtotal": "333.33",
+    "ivaTotal": "53.33",
+    "total": "386.66",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "Juros de mora",
+      "quantidade": "1.0000",
+      "taxaIva": "0.1600",
+      "precoUnitario": "333.33",
+      "desconto": "0.00",
+      "subtotal": "333.33",
+      "ivaItem": "53.33",
+      "total": "386.66",
+      "motivoIsencao": null
+     }
+    ],
+    "serializacao": "[\"ND/2027/000003\",\"NOTA_DEBITO\",\"MZN\",\"2027-01-04T08:15:30.123Z\",\"400123456\",\"100000022\",\"333.33\",\"53.33\",\"386.66\",[[\"Juros de mora\",\"1\",\"333.33\",\"0\",\"0.16\",\"333.33\",\"53.33\",\"386.66\",\"\"]],\"\",\"Juros de Dezembro\"]",
+    "hash": "b5460fbc363cc5fc4a1aef52870e54b4d5c2109d802f6324f0f8ce0e6af9339f",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000004",
+     "periodo": "2027-01",
+     "data": "2027-01-04T08:15:30.123Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000003",
+     "valorTotal": "386.66",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "386.66",
+       "historico": "ND ND/2027/000003 — débito clientes"
+      },
+      {
+       "conta": "781",
+       "tipo": "CREDITO",
+       "valor": "333.33",
+       "historico": "ND ND/2027/000003 — débito adicional"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "53.33",
+       "historico": "ND ND/2027/000003 — IVA adicional"
+      }
+     ]
+    }
+   },
+   {
+    "nome": "só isenta, com a conta escolhida",
+    "numero": "ND/2027/000004",
+    "fatura": null,
+    "natureza": "DESPESAS_REPERCUTIDAS",
+    "motivo": "Transporte pago por nossa conta",
+    "dataEmissao": "2027-01-05T10:00:00.000Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "400000011",
+    "subtotal": "750.00",
+    "ivaTotal": "0.00",
+    "total": "750.00",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "Portes",
+      "quantidade": "1.0000",
+      "taxaIva": "0.0000",
+      "precoUnitario": "750.00",
+      "desconto": "0.00",
+      "subtotal": "750.00",
+      "ivaItem": "0.00",
+      "total": "750.00",
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ],
+    "serializacao": "[\"ND/2027/000004\",\"NOTA_DEBITO\",\"MZN\",\"2027-01-05T10:00:00.000Z\",\"400123456\",\"400000011\",\"750\",\"0\",\"750\",[[\"Portes\",\"1\",\"750\",\"0\",\"0\",\"750\",\"0\",\"750\",\"Isento nos termos do Código do IVA\"]],\"\",\"Transporte pago por nossa conta\"]",
+    "hash": "d01e0b0bba67afdd9ee8b50b80818caddccab53cd39305151d32a84988ca894f",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000005",
+     "periodo": "2027-01",
+     "data": "2027-01-05T10:00:00.000Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000004",
+     "valorTotal": "750.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "750.00",
+       "historico": "ND ND/2027/000004 — débito clientes"
+      },
+      {
+       "conta": "632",
+       "tipo": "CREDITO",
+       "valor": "750.00",
+       "historico": "ND ND/2027/000004 — débito adicional"
+      }
+     ]
+    }
+   },
+   {
+    "nome": "caracteres que o JSON escapa no motivo",
+    "numero": "ND/2027/000005",
+    "fatura": "FAT/2026/000001",
+    "natureza": "PENALIZACAO",
+    "motivo": "Ção \"aspas\" \\barra\\ <b>&amp;</b>\tlinha\nnova 🧾   ç",
+    "dataEmissao": "2027-01-06T10:00:00.000Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "400000011",
+    "subtotal": "100.00",
+    "ivaTotal": "16.00",
+    "total": "116.00",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "Penalização",
+      "quantidade": "1.0000",
+      "taxaIva": "0.1600",
+      "precoUnitario": "100.00",
+      "desconto": "0.00",
+      "subtotal": "100.00",
+      "ivaItem": "16.00",
+      "total": "116.00",
+      "motivoIsencao": null
+     }
+    ],
+    "serializacao": "[\"ND/2027/000005\",\"NOTA_DEBITO\",\"MZN\",\"2027-01-06T10:00:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Penalização\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FAT/2026/000001\",\"Ção \\\"aspas\\\" \\\\barra\\\\ <b>&amp;</b>\\tlinha\\nnova 🧾   ç\"]",
+    "hash": "6bd163b1c09cb385b8eb8b502ce05924315f4b1853235b3dea53eb34172b2c23",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000006",
+     "periodo": "2027-01",
+     "data": "2027-01-06T10:00:00.000Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000005",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "ND ND/2027/000005 — débito clientes"
+      },
+      {
+       "conta": "769",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "ND ND/2027/000005 — débito adicional"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "ND ND/2027/000005 — IVA adicional"
+      }
+     ]
+    }
+   },
+   {
+    "nome": "arredondamento por linha",
+    "numero": "ND/2027/000006",
+    "fatura": null,
+    "natureza": "ACERTO_PRECO",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-07T10:00:00.000Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "400000011",
+    "subtotal": "171.99",
+    "ivaTotal": "25.11",
+    "total": "197.10",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "meio cêntimo",
+      "quantidade": "0.5000",
+      "taxaIva": "0.1600",
+      "precoUnitario": "22.59",
+      "desconto": "11.29",
+      "subtotal": "0.01",
+      "ivaItem": "0.00",
+      "total": "0.01",
+      "motivoIsencao": null
+     },
+     {
+      "ordem": 1,
+      "descricao": "três casas",
+      "quantidade": "1.0050",
+      "taxaIva": "0.1600",
+      "precoUnitario": "33.35",
+      "desconto": "0.00",
+      "subtotal": "33.52",
+      "ivaItem": "5.36",
+      "total": "38.88",
+      "motivoIsencao": null
+     },
+     {
+      "ordem": 2,
+      "descricao": "quatro casas",
+      "quantidade": "1.2345",
+      "taxaIva": "0.1600",
+      "precoUnitario": "99.99",
+      "desconto": "0.00",
+      "subtotal": "123.44",
+      "ivaItem": "19.75",
+      "total": "143.19",
+      "motivoIsencao": null
+     },
+     {
+      "ordem": 3,
+      "descricao": "isenta",
+      "quantidade": "1.5000",
+      "taxaIva": "0.0000",
+      "precoUnitario": "10.01",
+      "desconto": "0.00",
+      "subtotal": "15.02",
+      "ivaItem": "0.00",
+      "total": "15.02",
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ],
+    "serializacao": "[\"ND/2027/000006\",\"NOTA_DEBITO\",\"MZN\",\"2027-01-07T10:00:00.000Z\",\"400123456\",\"400000011\",\"171.99\",\"25.11\",\"197.1\",[[\"meio cêntimo\",\"0.5\",\"22.59\",\"11.29\",\"0.16\",\"0.01\",\"0\",\"0.01\",\"\"],[\"três casas\",\"1.005\",\"33.35\",\"0\",\"0.16\",\"33.52\",\"5.36\",\"38.88\",\"\"],[\"quatro casas\",\"1.2345\",\"99.99\",\"0\",\"0.16\",\"123.44\",\"19.75\",\"143.19\",\"\"],[\"isenta\",\"1.5\",\"10.01\",\"0\",\"0\",\"15.02\",\"0\",\"15.02\",\"Isento nos termos do Código do IVA\"]],\"\",\"Preço acordado em falta\"]",
+    "hash": "8a295d4bf0657bef9f94aa8df4fe6dd7597b60b4f2a406c333b31f018cc939bc",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000007",
+     "periodo": "2027-01",
+     "data": "2027-01-07T10:00:00.000Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000006",
+     "valorTotal": "197.10",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "197.10",
+       "historico": "ND ND/2027/000006 — débito clientes"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "171.99",
+       "historico": "ND ND/2027/000006 — débito adicional"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "25.11",
+       "historico": "ND ND/2027/000006 — IVA adicional"
+      }
+     ]
+    }
+   },
+   {
+    "nome": "sem conta",
+    "recusa": "CONTA_CREDITO_OBRIGATORIA"
+   },
+   {
+    "nome": "conta da classe errada",
+    "recusa": "CONTA_NATUREZA_INVALIDA"
+   },
+   {
+    "nome": "fatura de outro cliente",
+    "recusa": "FATURA_DE_OUTRO_CLIENTE"
+   },
+   {
+    "nome": "nota isenta sem motivo",
+    "recusa": "MOTIVO_ISENCAO_EM_FALTA"
+   },
+   {
+    "nome": "nota anterior à última",
+    "recusa": "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE"
+   },
+   {
+    "nome": "depois das recusas, a nota seguinte",
+    "numero": "ND/2027/000007",
+    "fatura": null,
+    "natureza": "OUTRO",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-08T10:00:00.000Z",
+    "status": "EMITIDA",
+    "nuitEmitente": "400123456",
+    "nuitCliente": "100000022",
+    "subtotal": "100.00",
+    "ivaTotal": "16.00",
+    "total": "116.00",
+    "linhas": [
+     {
+      "ordem": 0,
+      "descricao": "Serviço",
+      "quantidade": "1.0000",
+      "taxaIva": "0.1600",
+      "precoUnitario": "100.00",
+      "desconto": "0.00",
+      "subtotal": "100.00",
+      "ivaItem": "16.00",
+      "total": "116.00",
+      "motivoIsencao": null
+     }
+    ],
+    "serializacao": "[\"ND/2027/000007\",\"NOTA_DEBITO\",\"MZN\",\"2027-01-08T10:00:00.000Z\",\"400123456\",\"100000022\",\"100\",\"16\",\"116\",[[\"Serviço\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"\",\"Preço acordado em falta\"]",
+    "hash": "456b5ad6bf4eb4c8c23a408857fe7cee121a1cf9b5fc70817fc66fc0d4cf9c05",
+    "lancamento": {
+     "diario": "VD",
+     "numero": "000008",
+     "periodo": "2027-01",
+     "data": "2027-01-08T10:00:00.000Z",
+     "origem": "VENDA",
+     "tipo": "AUTOMATICO",
+     "status": "LANCADO",
+     "historico": "Nota de débito ND/2027/000007",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "ND ND/2027/000007 — débito clientes"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "ND ND/2027/000007 — débito adicional"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "ND ND/2027/000007 — IVA adicional"
+      }
+     ]
+    }
+   }
+  ],
+  "series": [
+   {
+    "prefixo": "ND",
+    "ano": 2026,
+    "proximoNumero": 1
+   },
+   {
+    "prefixo": "ND",
+    "ano": 2027,
+    "proximoNumero": 8
+   }
+  ],
+  "balancete": {
+   "dataInicio": "2027-01-01",
+   "dataFim": "2027-01-31",
+   "totalDebitos": "2002.71",
+   "totalCreditos": "2002.71",
+   "contas": [
+    {
+     "codigo": "411",
+     "nome": "Clientes c/c",
+     "saldoAnterior": "11414428377.17",
+     "debitos": "2002.71",
+     "creditos": "0.00",
+     "saldoAtual": "11414430379.88"
+    },
+    {
+     "codigo": "44331",
+     "nome": "Operações gerais",
+     "saldoAnterior": "195093124.92",
+     "debitos": "0.00",
+     "creditos": "165.64",
+     "saldoAtual": "195093290.56"
+    },
+    {
+     "codigo": "632",
+     "nome": "Fornecimentos e serviços",
+     "saldoAnterior": "0.00",
+     "debitos": "0.00",
+     "creditos": "750.00",
+     "saldoAtual": "-750.00"
+    },
+    {
+     "codigo": "711",
+     "nome": "Mercadorias",
+     "saldoAnterior": "11219335252.25",
+     "debitos": "0.00",
+     "creditos": "653.74",
+     "saldoAtual": "11219335905.99"
+    },
+    {
+     "codigo": "769",
+     "nome": "Outros rendimentos alheios ao valor acrescentado",
+     "saldoAnterior": "0.00",
+     "debitos": "0.00",
+     "creditos": "100.00",
+     "saldoAtual": "100.00"
+    },
+    {
+     "codigo": "781",
+     "nome": "Juros obtidos",
+     "saldoAnterior": "0.00",
+     "debitos": "0.00",
+     "creditos": "333.33",
+     "saldoAtual": "333.33"
+    }
+   ]
+  }
+ }
 }

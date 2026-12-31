@@ -35,8 +35,26 @@ passos = [
  f("fim do ano UTC já é 2027 em Maputo", "2026-12-31T22:30:00.000Z", um),
  f("ano sem série", "2028-01-10T10:00:00.000Z", um, venc="2028-12-31T10:00:00.000Z"),
 ]
-for p in passos:
-    for x in p.get("fatura", {}).get("linhas", []): x["precoUnitario"] = round(x["precoUnitario"], 2)
+# Correm depois de tudo o resto, para não mudarem os números nem os balancetes das faturas. As datas seguem a da última.
+def nd(nome, data, linhas, cliente="A", motivo="Preço acordado em falta", **k):
+    return {"nome": nome, "notaDebito": {"cliente": cliente, "motivo": motivo, "dataEmissao": data, "linhas": linhas, **k}}
+NUCLEO = passos[0]["nome"]
+notas = [
+ nd("nota do fim do ano UTC já é 2027 em Maputo", "2026-12-31T22:30:00.000Z", um, natureza="ACERTO_PRECO"),
+ nd("sobre uma fatura, a 16% e isenta", "2027-01-03T10:00:00.000Z", [l("Diferença de preço", 10, 14.5), l("Livro escolar", 3, 12.25, 0)], natureza="ACERTO_PRECO", fatura=NUCLEO),
+ nd("juros sem fatura", "2027-01-04T08:15:30.123Z", [l("Juros de mora", 1, 333.33)], cliente="B", motivo="Juros de Dezembro", natureza="JUROS_MORA"),
+ nd("só isenta, com a conta escolhida", "2027-01-05T10:00:00.000Z", [l("Portes", 1, 750, 0)], motivo="Transporte pago por nossa conta", natureza="DESPESAS_REPERCUTIDAS", conta="632"),
+ nd("caracteres que o JSON escapa no motivo", "2027-01-06T10:00:00.000Z", [l("Penalização", 1, 100)], motivo="Ção \"aspas\" \\barra\\ <b>&amp;</b>\tlinha\nnova 🧾 \u2028 c\u0327", natureza="PENALIZACAO", fatura=NUCLEO),
+ nd("arredondamento por linha", "2027-01-07T10:00:00.000Z", [l("meio cêntimo", 0.5, 22.59, desc=11.29), l("três casas", 1.005, 33.35), l("quatro casas", 1.2345, 99.99), l("isenta", 1.5, 10.01, 0)], natureza="ACERTO_PRECO"),
+ nd("sem conta", "2027-01-08T10:00:00.000Z", um, natureza="OUTRO"),
+ nd("conta da classe errada", "2027-01-08T10:00:00.000Z", um, natureza="OUTRO", conta="632"),
+ nd("fatura de outro cliente", "2027-01-08T10:00:00.000Z", um, cliente="B", natureza="ACERTO_PRECO", fatura=NUCLEO),
+ nd("nota isenta sem motivo", "2027-01-08T10:00:00.000Z", [l("Sem motivo", 1, 10, 0, motivoIsencao=None)], natureza="ACERTO_PRECO"),
+ nd("nota anterior à última", "2027-01-06T10:00:00.000Z", um, natureza="ACERTO_PRECO"),
+ nd("depois das recusas, a nota seguinte", "2027-01-08T10:00:00.000Z", um, cliente="B", natureza="OUTRO", conta="711"),
+]
+for p in passos + notas:
+    for x in (p.get("fatura") or p.get("notaDebito") or {}).get("linhas", []): x["precoUnitario"] = round(x["precoUnitario"], 2)
 end = lambda rua, n, c: {"rua": rua, "numero": n, "bairro": "Centro", "cidade": c, "provincia": c}
 c = {
  "empresa": {"nome": "Construções Índico, Lda", "nuit": "400123456", "endereco": "Av. 24 de Julho, 100", "cidade": "Maputo", "provincia": "Maputo", "telefone": "840000000", "email": "geral@indico.example", "regimeIva": "NORMAL"},
@@ -45,6 +63,6 @@ c = {
   "B": {"nome": "Ana Macuácua", "tipo": "FISICA", "nuit": "100000022", "email": "b@cliente.example", "telefone": "840000002"},
   "INACTIVO": {"nome": "Antigo", "tipo": "JURIDICA", "nuit": "400000033", "email": "c@cliente.example", "telefone": "840000003", "inactivo": True}},
  "produtos": {"CIM-50": {"nome": "Cimento 50 kg", "precoVenda": "485.50", "taxaIva": "0.16"}, "LIV-01": {"nome": "Livro escolar", "precoVenda": "250.00", "taxaIva": "0"}},
- "passos": passos}
+ "passos": passos, "notasDebito": notas}
 p = pathlib.Path(__file__).parent.parent / "servidor/src/test/resources/paridade/fatura-cenario.json"
 p.write_text(json.dumps(c, ensure_ascii=False, indent=1) + "\n")
