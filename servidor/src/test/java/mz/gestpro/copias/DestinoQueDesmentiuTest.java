@@ -154,6 +154,7 @@ class DestinoQueDesmentiuTest extends CenarioDeCopias {
             return b.execute("DELETE FROM restauro");
         });
         escrever(ficheiroDoRegisto(), registo);
+        Files.delete(mostrado());
         var leituras = new java.util.concurrent.atomic.AtomicInteger();
         var solta = new java.util.concurrent.CountDownLatch(1);
         pen.aoLer = () -> {
@@ -166,6 +167,7 @@ class DestinoQueDesmentiuTest extends CenarioDeCopias {
         };
         try {
             arrancar();
+            assertThat(mostrado()).exists();
             assertThat(naBase(b -> b.fetchValue("SELECT desmentido_em IS NOT NULL FROM restauro")).toString()).isEqualTo("true");
             assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
         } finally {
@@ -201,10 +203,221 @@ class DestinoQueDesmentiuTest extends CenarioDeCopias {
         parar();
         var fora = pasta.resolve("fora");
         Files.move(destino, fora);
+        Files.delete(mostrado()); // a marca da base também chega, sozinha
         relogio.agora = relogio.agora.plusSeconds(60);
         assertThat(ferramenta("", "repor", fora.resolve(copia.getFileName()).toString()).codigo()).isZero();
         ligar();
         assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+    }
+
+    private Path mostrado() {
+        return Path.of(dados, "series", "mostrado.json");
+    }
+
+    /** Saíram cinco, a base e o registo voltaram a duas, o destino disse-o e a pen saiu. Fica parado. Devolve a cópia das duas. */
+    private Path desmentidoESemPen() throws Exception {
+        var copia = copia();
+        registo = ler(ficheiroDoRegisto());
+        emitir(3);
+        ate(() -> ultimo() == 5);
+        noDestino = ler(ficheiroDoRegisto()); // o verdadeiro
+        parar();
+        escrever(ficheiroDoRegisto(), registo);
+        assertThat(ferramenta("", "repor", copia.toString()).codigo()).isZero();
+        ligar();
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+        parar();
+        var fora = pasta.resolve("fora");
+        Files.move(destino, fora);
+        relogio.agora = relogio.agora.plusSeconds(60);
+        return fora.resolve(copia.getFileName());
+    }
+
+    private void soEncerrar() {
+        assertThat(situacao().get("situacao").asString()).isEqualTo("POR_CONFIRMAR");
+        assertThat(situacao().get("podeContinuar").asBoolean()).isFalse();
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
+        // O ficheiro continua lá, como se o processo tivesse morrido logo a seguir à decisão: não obriga a outra.
+        parar();
+        ligar();
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+        assertThat(numero(fatura())).endsWith("/000002");
+    }
+
+    /** A marca da base vai-se com a base. */
+    @ParameterizedTest
+    @CsvSource({"DROP TABLE restauro CASCADE", "DROP DATABASE"})
+    void trocarUmaBaseQueNaoSeLeNaoOApaga(String avaria) throws Exception {
+        var copia = desmentidoESemPen();
+        if (avaria.equals("DROP DATABASE")) comoAdministrador("DROP DATABASE \"" + base + "\" WITH (FORCE)");
+        else naBase(b -> b.execute(avaria));
+        var r = ferramenta("", "repor", copia.toString());
+        assertThat(r.codigo()).as(r.texto()).isZero();
+        ligar();
+        soEncerrar();
+    }
+
+    /** O registo local faltava quando o destino falou, e volta depois, antigo e sem a pen. */
+    @Test
+    void comORegistoEmFaltaTambemSeGuardaOQueODestinoMostrou() throws Exception {
+        var copia = copiar();
+        registo = ler(ficheiroDoRegisto());
+        emitir(3);
+        ate(() -> ultimo() == 5);
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        reporAMao(copia);
+        admin = entrar("admin");
+        assertThat(situacao().get("motivo").asString()).isEqualTo("REGISTO_EM_FALTA");
+        parar();
+        Files.move(destino, pasta.resolve("fora"));
+        escrever(ficheiroDoRegisto(), registo);
+        ligar();
+        soEncerrar();
+    }
+
+    /** O registo em falta, só por si, não desmente: com ele de volta, continua-se. Mas o que o destino disse fica guardado. */
+    @Test
+    void oRegistoEmFaltaNaoDesmente() throws Exception {
+        var copia = copiar();
+        var antigo = ler(ficheiroDoRegisto());
+        emitir(3);
+        ate(() -> ultimo() == 5);
+        parar();
+        registo = ler(ficheiroDoRegisto());
+        Files.delete(ficheiroDoRegisto());
+        ligar();
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+        parar();
+        var emCinco = novaBase(base);
+        escrever(ficheiroDoRegisto(), registo);
+        ligar();
+        assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/000006");
+
+        parar();
+        Files.move(destino, pasta.resolve("fora"));
+        escrever(ficheiroDoRegisto(), antigo);
+        reporAMao(copia);
+        admin = entrar("admin");
+        assertThat(emCinco).isNotEqualTo(base);
+        soEncerrar();
+    }
+
+    /** Morreu entre o ficheiro e o COMMIT: a base não sabe de nada, e a pen já não está. */
+    @Test
+    void morrerEntreOFicheiroEACommitNaoOPerde() throws Exception {
+        desmentidoESemPen();
+        naBase(b -> {
+            b.execute("SET session_replication_role = replica");
+            return b.execute("DELETE FROM restauro");
+        });
+        ligar();
+        assertThat(naBase(b -> b.fetchValue("SELECT desmentido_em IS NOT NULL FROM restauro")).toString()).isEqualTo("true");
+        soEncerrar();
+    }
+
+    /** Se nem o ficheiro se consegue gravar, nada fica a meio, e não se numera. */
+    @Test
+    void semDiscoParaOGuardarNaoSeNumera() throws Exception {
+        var copia = copiar();
+        registo = ler(ficheiroDoRegisto());
+        emitir(3);
+        ate(() -> ultimo() == 5);
+        parar();
+        escrever(ficheiroDoRegisto(), registo);
+        disco.falha = () -> true;
+        reporAMao(copia);
+        admin = entrar("admin");
+        assertThat(emitir(fatura()).codigo()).isEqualTo(mz.gestpro.contratos.CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(mostrado()).doesNotExist();
+        assertThat(contar("restauro")).isZero();
+        disco.falha = () -> false;
+        soEncerrar();
+    }
+
+    /** Já com tudo o que o destino mostrou, na base ou só no registo, deixa de contar sem ninguém o apagar. */
+    @ParameterizedTest
+    @CsvSource({"recente", "antiga"})
+    void comORegistoCertoContinuaSe(String qual) throws Exception {
+        var antiga = copia();
+        emitir(3);
+        ate(() -> ultimo() == 5);
+        var recente = copia();
+        var nas5 = ler(ficheiroDoRegisto());
+        parar();
+        var antigo = (ObjectNode) JsonMapper.shared().readTree(nas5);
+        var fat = (ObjectNode) antigo.get("series").get("FAT/2027");
+        fat.put("ultimo", 4);
+        escrever(ficheiroDoRegisto(), JsonMapper.shared().writeValueAsBytes(antigo));
+        ligar(); // e o destino desmente-o
+        assertThat(mostrado()).exists();
+        parar();
+        escrever(ficheiroDoRegisto(), nas5);
+        comoAdministrador("DROP DATABASE \"" + base + "\" WITH (FORCE)");
+        relogio.agora = relogio.agora.plusSeconds(60);
+        assertThat(ferramenta("", "repor", (qual.equals("recente") ? recente : antiga).toString()).codigo()).isZero();
+        ligar();
+        assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/000006");
+    }
+
+    /** Encerrou-se com prova, na mesma história: dessa série já não sai nenhum número. */
+    @Test
+    void umaSerieEncerradaJaNaoConta() throws Exception {
+        var copia = copia();
+        parar();
+        assertThat(ferramenta("", "repor", copia.toString()).codigo()).isZero();
+        ligar();
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        var json = JsonMapper.shared();
+        var visto = (ObjectNode) json.readTree(ler(ficheiroDoRegisto()));
+        ((ObjectNode) visto.get("series").get("FAT/2027")).put("ultimo", 9);
+        escrever(mostrado(), json.writeValueAsBytes(java.util.Map.of("versao", 1, "instalacao", instalacao.id(), "registos", java.util.List.of(visto))));
+        assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
+    }
+
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {"''", "{\"versao\":", "{\"versao\":2,\"registos\":[]}", "null"})
+    void umFicheiroQueNaoSePercebeNaoValeComoNadaMostrado(String conteudo) throws Exception {
+        parar();
+        Files.writeString(mostrado(), conteudo);
+        ligar();
+        soEncerrar();
+    }
+
+    /** Entre o ficheiro e a marca, com o servidor a andar: a venda também olha para ele. */
+    @ParameterizedTest
+    @CsvSource({"FAT/2027,5,false,true", "FAT/2027,2,true,true", "FAT/2026,0,false,true", "FAT/2027,2,false,false", "FAT/2027,1,false,false"})
+    void aVendaConfereOQueODestinoMostrou(String serie, int numero, boolean outroDocumento, boolean desmente) throws Exception {
+        var json = JsonMapper.shared();
+        var visto = (ObjectNode) json.readTree(ler(ficheiroDoRegisto()));
+        var fat = (ObjectNode) visto.get("series").get("FAT/2027").deepCopy();
+        if (numero == 1) for (var h : new String[][] {{"hash", "hash"}, {"hashCompleto", "hash_completo"}})
+            fat.put(h[0], naBase(b -> b.fetchValue("SELECT " + h[1] + " FROM fatura WHERE sequencia = 1")).toString());
+        fat.put("ultimo", numero);
+        if (outroDocumento) fat.put("hash", "0".repeat(64));
+        ((ObjectNode) visto.get("series")).removeAll().set(serie, fat);
+        escrever(mostrado(), json.writeValueAsBytes(java.util.Map.of("versao", 1, "instalacao", instalacao.id(), "registos", java.util.List.of(visto))));
+        if (desmente) {
+            assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+            soEncerrar();
+        } else assertThat(numero(fatura())).isEqualTo("FAT/2027/000003");
+    }
+
+    /** Um erro de leitura passa: não se decide nada por causa dele. */
+    @Test
+    void umErroDeLeituraDoFicheiroNaoDesmente() throws Exception {
+        parar();
+        Files.createDirectory(mostrado());
+        ligar();
+        assertThat(emitir(fatura()).codigo()).isEqualTo(mz.gestpro.contratos.CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
+        Files.delete(mostrado());
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/000003");
+        assertThat(contar("restauro")).isZero();
     }
 }

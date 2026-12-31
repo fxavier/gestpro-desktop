@@ -251,6 +251,8 @@ class DestinoPenduradoTest extends CenarioDeCopias {
         int agora = leituras.get();
         Thread.sleep(9000);
         assertThat(leituras).hasValue(agora);
+        var pedida = pedirCopia();
+        assertThat(pedida.has("erro")).as("%s", pedida).isFalse();
     }
 
     private java.util.List<String> tentativas() {

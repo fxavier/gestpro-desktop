@@ -191,7 +191,9 @@ class Vigia implements SmartLifecycle {
      */
     void pedirCopia(Runnable rasto) {
         impedimento().ifPresent(codigo -> { throw new Recusa(codigo); });
-        exigirDestino();
+        var visto = destino.ver();
+        // Um disco que adormeceu não responde logo: a cópia espera por ele, no fio dela.
+        if (visto.respondeu() && visto.erro() != null) throw indisponivel(visto.erro().name());
         rasto.run();
         if (ocupar(this::copiar).isEmpty()) throw new Recusa(CodigoErro.COPIA_EM_CURSO);
     }

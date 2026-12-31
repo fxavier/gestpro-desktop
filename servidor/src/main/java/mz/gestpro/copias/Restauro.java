@@ -29,8 +29,8 @@ import org.slf4j.LoggerFactory;
 
 /**
  * Repõe uma cópia, com o servidor parado e sem o Spring. Monta uma base nova ao lado e só no fim troca os nomes, de uma vez:
- * uma falha antes disso deixa a anterior como estava. Nunca toca em {@code series/registo.json}, que é a prova dos números
- * que esta máquina deu.
+ * uma falha antes disso deixa a anterior como estava. Nunca toca em {@code series/}: o registo é a prova dos números que
+ * esta máquina deu, e {@code mostrado.json} o que o destino mostrou que ela já tinha dado.
  */
 public final class Restauro {
     /** Com que saída acaba a ferramenta. Os números são um contrato com os scripts (docs/contratos/instalacao.md). */
@@ -336,7 +336,7 @@ public final class Restauro {
         return emFalta;
     }
 
-    /** Numa base de antes disto, ou tão estragada que não responda, não há o que levar. */
+    /** Numa base de antes disto, ou tão estragada que não responda, não há o que levar: vale {@code series/mostrado.json}. */
     private Instant desmentido() {
         try (var ligacao = base.abrir()) {
             return Reposicoes.desmentido(Ligacao.sobre(ligacao)).orElse(null);

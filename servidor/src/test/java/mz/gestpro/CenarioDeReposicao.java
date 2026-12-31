@@ -60,7 +60,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
     private ConfigurableApplicationContext servidor;
     private int revisao = 100;
 
-    /** O disco do servidor, que o teste estraga. Só o registo é que falha. */
+    /** O disco do servidor, que o teste estraga. Só a pasta das séries é que falha. */
     protected static class Disco {
         public volatile BooleanSupplier falha = () -> false;
         public volatile BooleanSupplier leituraFalha = () -> false;
@@ -159,8 +159,8 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
 
             @Override
             public void gravar(String caminho, byte[] conteudo) {
-                if (caminho.equals(REGISTO)) {
-                    disco.antes.run();
+                if (caminho.startsWith("series/")) {
+                    if (caminho.equals(REGISTO)) disco.antes.run();
                     if (disco.falha.getAsBoolean()) throw new UncheckedIOException(new IOException("No space left on device"));
                 }
                 f.gravar(caminho, conteudo);

@@ -237,6 +237,7 @@ class DecisaoDasSeries {
         var usados = new TreeSet<>(conhecidas.keySet());
         usados.addAll(series(ficheiro).keySet());
         usados.addAll(series(destino).keySet());
+        registo.mostrados().forEach(m -> usados.addAll(m.series().keySet()));
         String sufixo;
         do sufixo = "-" + ACASO.ints(4, 0, ALFABETO.length()).mapToObj(i -> ALFABETO.substring(i, i + 1)).collect(Collectors.joining());
         while (jaUsado(usados, sufixo));
