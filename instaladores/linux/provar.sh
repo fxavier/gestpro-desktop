@@ -142,7 +142,7 @@ copias() {
   sh_em "mkdir -p /etc/systemd/system/gestpro-servidor.service.d; printf '[Service]\nReadOnlyPaths=/mnt/pen\n' >/etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf"
   termina_com 0 'o serviço ainda não escreveu' em $SCRIPT destino "$pen"
   sh_em 'journalctl -u gestpro-servidor --no-pager | grep "não se copiou para o destino: DESTINO_INACESSIVEL" >/dev/null
-    rm /etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf'
+    rm /etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf; systemctl daemon-reload'
   termina_com 0 'As cópias de segurança vão para' em $SCRIPT destino "$pen"
   if grep -q AVISO "$RUNNER_TEMP/dito-$versao.txt"; then cat "$RUNNER_TEMP/dito-$versao.txt" >&2; exit 1; fi
   [ "$(em sha256sum "$pen/registo-series.json")" = "$series" ]
