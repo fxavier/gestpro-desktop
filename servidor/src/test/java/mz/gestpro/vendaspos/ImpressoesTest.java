@@ -194,11 +194,27 @@ class ImpressoesTest extends CenarioDoPos {
         assertThat(impresso(b.quem(), emDinheiro).gaveta()).as("2.ª via").isZero();
 
         var banco = balcao("ADMIN", "0");
-        assertThat(impresso("/faturas/" + vendida(banco, venda(banco, List.of(linha(p, "1")), por("CARTAO", "116"))).texto("fatura")).gaveta()).as("a cartão").isZero();
-        assertThat(impresso("/faturas/" + vendida(banco, venda(banco, List.of(linha(p, "1")), por("CARTAO", "100"), por("DINHEIRO", "16"))).texto("fatura")).gaveta()).as("parte em dinheiro").isEqualTo(1);
+        assertThat(impresso(banco.quem(), "/faturas/" + vendida(banco, venda(banco, List.of(linha(p, "1")), por("CARTAO", "116"))).texto("fatura")).gaveta()).as("a cartão").isZero();
+        assertThat(impresso(banco.quem(), "/faturas/" + vendida(banco, venda(banco, List.of(linha(p, "1")), por("CARTAO", "100"), por("DINHEIRO", "16"))).texto("fatura")).gaveta()).as("parte em dinheiro").isEqualTo(1);
         assertThat(impresso(fatura()).gaveta()).as("a crédito").isZero();
         var devolvida = feito(201, devolver(banco.quem(), vendida(banco, venda(banco, p)).texto("id"), devolucao(por("DINHEIRO", "116")))).corpo().get("devolucoes").get(0).get("id").asString();
         assertThat(impresso("/notas-credito/" + devolvida).gaveta()).as("nota de crédito").isZero();
+    }
+
+    /** Noutro Posto, a gaveta que lá estivesse não é a da venda: o talão sai sem o impulso, mesmo sendo a primeira via. */
+    @Test
+    void aPrimeiraViaNoutroPostoNaoAbreAGaveta() {
+        var b = balcao();
+        var venda = "/faturas/" + vendida(b, venda(b, comStock("5"))).texto("fatura");
+        var noutroPosto = entrar("admin", emparelhar());
+        var p = pedido();
+        var primeira = imprimir(noutroPosto, venda, p);
+        var fora = feito(201, primeira).corpo();
+        assertThat(TalaoLido.de(fora.get("conteudo").asString(), PAGINA).gaveta()).isZero();
+        assertThat(marcada(primeira)).as("é a primeira via").isFalse();
+        assertThat(feito(201, imprimir(noutroPosto, venda, p)).corpo()).isEqualTo(fora);
+        feito(204, pedir("PUT", "/impressoes/" + p.get("id") + "/resultado", noutroPosto, Map.of("resultado", "FALHOU")));
+        assertThat(impresso(b.quem(), venda).gaveta()).as("no Posto do Terminal").isEqualTo(1);
     }
 
     /** A contagem e as vendas do operador são por PIN: tem de poder entregar o talão que acabou de vender, e o da devolução. */
