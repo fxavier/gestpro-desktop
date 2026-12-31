@@ -1133,7 +1133,7 @@ export interface paths {
         put?: never;
         /**
          * @description Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
-         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram.
+         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram, mesmo que o dinheiro dele nunca tenha entrado.
          */
         post: operations["anularRecebimento"];
         delete?: never;

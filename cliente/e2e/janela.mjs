@@ -340,8 +340,8 @@ try {
     ['revisao-3', ['Núcleo', 'Tesouraria', 'Recursos Humanos'], ['TESOURARIA', 'RH']],
     [
       'revisao-4',
-      ['Núcleo', 'Faturação', 'Inventário', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
-      ['FATURACAO', 'INVENTARIO', 'COMPRAS', 'PRODUCAO'],
+      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
+      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'VENDAS_POS', 'COMPRAS', 'PRODUCAO'],
     ],
   ];
   await aplicar('revisao-1');
@@ -437,6 +437,164 @@ try {
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   if (!soApi) assert.ok(readFileSync(ABERTO).equals(pdf), 'O PDF aberto não é o do servidor');
   passo('Factura a crédito: cadastro, emissão, numeração, lançamento, hash e PDF');
+
+  // Os pedidos que os outros ecrãs fazem, com os mesmos corpos; repetir com o mesmo id não duplica.
+  if (soApi) {
+    const armazem = await aceite(directa, 'POST', '/armazens', { codigo: 'PROVA', nome: 'Armazém da prova' });
+    const entrada = { id: randomUUID(), produto: produto.id, armazem: armazem.id, quantidade: '20', razao: 'Manual' };
+    await aceite(directa, 'POST', '/stock/entradas', entrada);
+    assert.equal((await aceite(directa, 'POST', '/stock/entradas', entrada)).saldo, '20.0000');
+    passo('Entrada de stock, repetida sem duplicar');
+
+    const contagem = await aceite(directa, 'POST', '/contagens', { armazem: armazem.id, cega: true });
+    assert.equal(contagem.itens[0].saldoSistema, undefined, 'a contagem cega não mostra o saldo');
+    const item = `/contagens/${contagem.id}/itens/${produto.id}`;
+    await aceite(directa, 'PUT', item, { id: randomUUID(), quantidade: '19' });
+    await aceite(directa, 'POST', `/contagens/${contagem.id}/reconciliacao`);
+    assert.equal((await aceite(directa, 'POST', `/contagens/${contagem.id}/conclusao`)).estado, 'CONCLUIDA');
+    assert.equal((await aceite(directa, 'GET', `/stock/saldos?armazem=${armazem.id}`)).itens[0].saldo, '19.0000');
+    passo('Contagem cega: abrir, contar, reconciliar e concluir');
+
+    const pedidoDeNota = {
+      id: randomUUID(),
+      fatura: primeira.id,
+      motivo: 'Devolução da prova',
+      dataEmissao: new Date(),
+      linhas: [{ ordem: 0, quantidade: '1' }],
+    };
+    const nota = await aceite(directa, 'POST', '/notas-credito', pedidoDeNota);
+    assert.equal((await aceite(directa, 'POST', '/notas-credito', pedidoDeNota)).numero, nota.numero);
+    assert.equal((await aceite(directa, 'POST', `/notas-credito/${nota.id}/liquidacao`, {})).estado, 'LIQUIDADA');
+    assert.equal((await aceite(directa, 'GET', `/notas-credito/${nota.id}/pdf`)).subarray(0, 5).toString(), '%PDF-');
+    passo('Nota de crédito por linha da factura, liquidada, com PDF');
+
+    const banco = await aceite(directa, 'POST', '/contas-bancarias', { nome: 'Banco da prova', tipo: 'BANCO', conta: '121' });
+    const recebimento = {
+      id: randomUUID(),
+      valor: '100',
+      recebidoEm: new Date(),
+      meio: 'TRANSFERENCIA',
+      contaBancaria: banco.id,
+    };
+    const antes = (await aceite(directa, 'GET', `/faturas/${primeira.id}`)).emAberto;
+    await aceite(directa, 'POST', `/faturas/${primeira.id}/recebimentos`, recebimento);
+    await aceite(directa, 'POST', `/faturas/${primeira.id}/recebimentos`, recebimento);
+    const depois = (await aceite(directa, 'GET', `/faturas/${primeira.id}`)).emAberto;
+    assert.equal(BigInt(antes.replace('.', '')) - BigInt(depois.replace('.', '')), 10000n);
+    assert.equal((await aceite(directa, 'GET', `/clientes/${cliente.id}/conta-corrente`)).itens.length > 2, true);
+    passo('Recebimento por transferência, repetido sem duplicar, na conta-corrente');
+
+    const csv = Buffer.from('nome;tipo;nuit\nImportada, Lda;empresa;400000029\n').toString('base64');
+    const importacao = { nomeFicheiro: 'clientes.csv', conteudo: csv };
+    const simulada = await aceite(directa, 'POST', '/clientes/importacao', { ...importacao, simular: true });
+    assert.deepEqual([simulada.linhas, simulada.gravadas, simulada.erros], [1, 0, []]);
+    assert.equal((await aceite(directa, 'POST', '/clientes/importacao', { ...importacao, simular: false })).gravadas, 1);
+    const repetida = await pedir('POST', '/clientes/importacao', { testemunho: directa, corpo: { ...importacao, simular: false } });
+    assert.equal(repetida.corpo.codigo, 'IMPORTACAO_REPETIDA');
+    passo('Importação: simular, gravar e recusar o mesmo ficheiro');
+
+    const cru = (metodo, caminho, corpo) => pedir(metodo, caminho, { testemunho: directa, corpo });
+    const codigoDe = async (metodo, caminho, corpo) => (await cru(metodo, caminho, corpo)).corpo?.codigo;
+    const saldoEm = async (onde) => (await aceite(directa, 'GET', `/stock/saldos?armazem=${onde.id}`)).itens[0].saldo;
+
+    const saida = { id: randomUUID(), produto: produto.id, armazem: armazem.id, quantidade: '1.5', razao: 'Manual', motivo: 'Uso interno' };
+    await aceite(directa, 'POST', '/stock/saidas', saida);
+    assert.equal((await aceite(directa, 'POST', '/stock/saidas', saida)).saldo, '17.5000');
+    assert.equal(await codigoDe('POST', '/stock/saidas', { ...saida, quantidade: '2' }), 'MOVIMENTO_JA_REGISTADO');
+    assert.equal(await codigoDe('POST', '/stock/saidas', { ...saida, id: randomUUID(), quantidade: '999' }), 'STOCK_INSUFICIENTE');
+    const segundo = await aceite(directa, 'POST', '/armazens', { codigo: 'PROVA2', nome: 'Segundo' });
+    const transferencia = { id: randomUUID(), produto: produto.id, quantidade: '4', origem: armazem.id, destino: segundo.id, motivo: 'Reposição' };
+    await aceite(directa, 'POST', '/stock/transferencias', transferencia);
+    await aceite(directa, 'POST', '/stock/transferencias', transferencia);
+    assert.deepEqual([await saldoEm(armazem), await saldoEm(segundo)], ['13.5000', '4.0000']);
+    await aceite(directa, 'DELETE', `/armazens/${segundo.id}/activacao`);
+    const sobra = { ...saida, id: randomUUID(), armazem: segundo.id, quantidade: '1' };
+    assert.equal((await aceite(directa, 'POST', '/stock/saidas', sobra)).saldo, '3.0000', 'sai do armazém desactivado');
+    passo('Saída e transferência, repetidas sem duplicar, e saída de um armazém desactivado');
+
+    const terminal = await aceite(directa, 'POST', '/terminais-pos', { codigo: 'T1', nome: 'Caixa 1' });
+    await aceite(directa, 'PUT', `/terminais-pos/${terminal.id}/posto`, { posto: emparelhado.corpo.id });
+    const caixa = await aceite(directa, 'POST', '/caixa/sessoes', { id: randomUUID(), terminal: terminal.id, fundoInicial: '100' });
+    assert.deepEqual((await aceite(directa, 'GET', '/caixa/sessoes?estado=ABERTA')).itens.map((s) => s.id), [caixa.id]);
+    const emAberto = async () => (await aceite(directa, 'GET', `/faturas/${segunda.id}`)).emAberto;
+    const emDinheiro = { id: randomUUID(), valor: '200.50', recebidoEm: new Date(), meio: 'DINHEIRO', sessaoCaixa: caixa.id };
+    const recebido = await aceite(directa, 'POST', `/faturas/${segunda.id}/recebimentos`, emDinheiro);
+    await aceite(directa, 'POST', `/faturas/${segunda.id}/recebimentos`, emDinheiro);
+    assert.equal(await emAberto(), '6181.30');
+    const anulacao = { motivo: 'Engano no valor', sessaoCaixa: caixa.id };
+    assert.equal((await aceite(directa, 'POST', `/recebimentos/${recebido.id}/anulacao`, anulacao)).anulado, true);
+    assert.equal(await codigoDe('POST', `/recebimentos/${recebido.id}/anulacao`, anulacao), 'RECEBIMENTO_JA_ANULADO');
+    assert.equal(await emAberto(), '6381.80');
+    passo('Recebimento em dinheiro, repetido sem duplicar, e a sua anulação');
+
+    const porLiquidar = await aceite(directa, 'POST', '/notas-credito', {
+      id: randomUUID(),
+      fatura: segunda.id,
+      motivo: 'Livro devolvido',
+      dataEmissao: new Date(),
+      linhas: [{ ordem: 1, quantidade: '1' }],
+    });
+    const tudo = { ...emDinheiro, id: randomUUID(), valor: await emAberto() };
+    assert.equal(await codigoDe('POST', `/faturas/${segunda.id}/recebimentos`, tudo), 'PAGAMENTO_EXCEDE_SALDO');
+    const cancelamento = { motivo: 'Emitida por engano' };
+    assert.equal((await aceite(directa, 'POST', `/notas-credito/${porLiquidar.id}/cancelamento`, cancelamento)).estado, 'CANCELADA');
+
+    const debito = {
+      id: randomUUID(),
+      cliente: cliente.id,
+      natureza: 'JUROS_MORA',
+      motivo: 'Juros',
+      dataEmissao: new Date(),
+      linhas: [{ descricao: 'Juros', quantidade: '1', precoUnitario: '100', desconto: '0', taxaIva: '0.16' }],
+    };
+    const notaDeDebito = await aceite(directa, 'POST', '/notas-debito', debito);
+    assert.equal((await aceite(directa, 'POST', '/notas-debito', debito)).numero, notaDeDebito.numero);
+    const pelaNota = { ...emDinheiro, id: randomUUID(), valor: notaDeDebito.total, recebidoEm: new Date() };
+    await aceite(directa, 'POST', `/notas-debito/${notaDeDebito.id}/recebimentos`, pelaNota);
+    await aceite(directa, 'POST', `/notas-debito/${notaDeDebito.id}/recebimentos`, pelaNota);
+    assert.equal((await aceite(directa, 'GET', `/notas-debito/${notaDeDebito.id}`)).estado, 'LIQUIDADA');
+    const outra = await aceite(directa, 'POST', '/notas-debito', { ...debito, id: randomUUID(), dataEmissao: new Date() });
+    assert.equal((await aceite(directa, 'POST', `/notas-debito/${outra.id}/cancelamento`, cancelamento)).estado, 'CANCELADA');
+    passo('Nota de débito recebida pelo total, e cancelamentos de notas');
+
+    await aceite(directa, 'PUT', `/pos/terminais/${terminal.id}/armazem`, { armazem: armazem.id });
+    const noPos = await aceite(directa, 'POST', '/pos/sessoes', { terminal: terminal.id });
+    const achados = (await aceite(directa, 'GET', `/pos/produtos?terminal=${terminal.id}&pesquisa=${produto.sku}`)).itens;
+    assert.deepEqual(achados.map((p) => p.id), [produto.id]);
+    const aoBalcao = (valor) => ({
+      id: randomUUID(),
+      sessaoPos: noPos.id,
+      linhas: [{ produto: produto.id, quantidade: '2' }],
+      pagamentos: [{ meio: 'DINHEIRO', valor }],
+    });
+    const errada = (await cru('POST', '/pos/vendas', aoBalcao('1'))).corpo;
+    assert.equal(errada.codigo, 'PAGAMENTOS_NAO_BATEM_TOTAL');
+    const aVender = aoBalcao(errada.detalhes.total);
+    const venda = await aceite(directa, 'POST', '/pos/vendas', aVender);
+    assert.deepEqual(await aceite(directa, 'POST', '/pos/vendas', aVender), venda);
+    assert.equal(venda.faturaTipo, 'FATURA_RECIBO');
+    assert.equal(await saldoEm(armazem), '11.5000');
+    const devolucao = { id: randomUUID(), motivo: 'Devolvida na prova', devolucao: [{ meio: 'DINHEIRO', valor: venda.total }] };
+    const anulada = await aceite(directa, 'POST', `/pos/vendas/${venda.id}/devolucoes`, devolucao);
+    assert.deepEqual(await aceite(directa, 'POST', `/pos/vendas/${venda.id}/devolucoes`, devolucao), anulada);
+    assert.deepEqual([anulada.anulada, anulada.devolucoes.length, await saldoEm(armazem)], [true, 1, '13.5000']);
+    passo('Venda ao balcão e a sua anulação, repetidas sem duplicar, com o stock de volta');
+
+    const fornecedor = { codigo: 'FOR-9', nome: 'Areias', tipo: 'JURIDICA', nuit: '400000037', diasPagamento: 30 };
+    const criado = await aceite(directa, 'POST', '/fornecedores', fornecedor);
+    const alterado = await aceite(directa, 'PUT', `/fornecedores/${criado.id}`, { ...fornecedor, nome: 'Areias, Lda', diasPagamento: 15 });
+    assert.deepEqual([alterado.nome, alterado.diasPagamento], ['Areias, Lda', 15]);
+    await aceite(directa, 'DELETE', `/fornecedores/${criado.id}/activacao`);
+    await aceite(directa, 'PUT', `/fornecedores/${criado.id}/activacao`);
+    assert.equal(await codigoDe('POST', '/fornecedores', { ...fornecedor, nuit: '400000045' }), 'FORNECEDOR_EM_USO');
+    const doCliente = { nome: 'Mercearia da Prova', tipo: 'JURIDICA', nuit: NUIT, diasPagamento: 30 };
+    const limites = [];
+    for (const extra of [{ limiteCredito: '5000.5' }, {}, { limiteCredito: '0' }]) {
+      limites.push((await aceite(directa, 'PUT', `/clientes/${cliente.id}`, { ...doCliente, ...extra })).limiteCredito);
+    }
+    assert.deepEqual(limites, ['5000.50', '5000.50', undefined], 'ausente não muda o limite, «0» tira-o');
+    passo('Fornecedores e limite de crédito');
+  }
 
   const recusas = {
     alterada: ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],

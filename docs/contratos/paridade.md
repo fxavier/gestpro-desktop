@@ -67,7 +67,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Devolver parte de uma venda | Pede-se, aprova-se e processa-se, em passos separados | Um só pedido, que o supervisor pode aprovar com o PIN |
 | Meios de pagamento | `M-PESA` e `E-MOLA` na Faturação, `MPESA` e `EMOLA` no POS | Sempre `MPESA` e `EMOLA` |
 | Anular um recebimento | Não há; estornar o lançamento deixa a fatura paga | Há, com lançamento contrário |
-| Anular um recebimento já devolvido por uma nota de crédito | Não há | `RECEBIMENTO_JA_DEVOLVIDO`: o dinheiro saía duas vezes |
+| Anular um recebimento já devolvido por uma nota de crédito | Não há | `RECEBIMENTO_JA_DEVOLVIDO`: o dinheiro saía duas vezes. Limite: também recusa quando o dinheiro nunca entrou (cheque devolvido, transferência falhada); falta um motivo «não foi cobrado» |
 | Receber ou devolver dinheiro no caixa de outro Posto | Não há Postos | `TERMINAL_DE_OUTRO_POSTO` |
 | Lançamento de um recebimento | Documento `Fatura` ou `NotaDebito` | Documento `Recebimento` |
 | Linhas da nota de crédito | Livres, só o total conta | Cada uma credita uma linha da fatura; a última leva o que sobra, sem passar um cêntimo |

@@ -1039,7 +1039,7 @@ paths:
       operationId: anularRecebimento
       description: |
         Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
-        Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram.
+        Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram, mesmo que o dinheiro dele nunca tenha entrado.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:fatura:gerir
@@ -1349,7 +1349,6 @@ paths:
         O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
       x-classe: ESCRITA
       x-permissao: produtos:criar
-      x-por-construir: nucleo
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/Importacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDaImportacao' } } } }

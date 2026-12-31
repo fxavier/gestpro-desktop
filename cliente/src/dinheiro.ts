@@ -68,6 +68,12 @@ export const somar = (linhas: Valores[]) =>
     { subtotal: 0n, iva: 0n, total: 0n },
   );
 
+/** Um valor do contrato que pode vir sem as duas casas, como o limite de crédito. */
+export function com2Casas(valor: string) {
+  const [inteira = '0', decimal = ''] = valor.split('.');
+  return `${inteira}.${decimal.padEnd(2, '0')}`;
+}
+
 /** pt-PT, a partir do texto do contrato ou de cêntimos. */
 export function emDinheiro(valor: string | bigint) {
   const centimos = typeof valor === 'bigint' ? valor : BigInt(valor.replace('.', ''));

@@ -10,6 +10,7 @@ export class Recusa extends Error {
     readonly estado: number,
     readonly codigo?: CodigoErro,
     readonly campos: Record<string, string> = {},
+    readonly detalhes: Record<string, string> = {},
   ) {
     super(codigo ?? `HTTP ${estado}`);
   }

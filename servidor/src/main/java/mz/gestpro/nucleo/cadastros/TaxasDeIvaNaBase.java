@@ -73,6 +73,11 @@ class TaxasDeIvaNaBase implements TaxasDeIva {
         return bd.selectDistinct(TAXA_IVA.TAXA).from(TAXA_IVA).where(vigora(Maputo.dia(data))).orderBy(TAXA_IVA.TAXA.desc()).fetch(TAXA_IVA.TAXA);
     }
 
+    /** Hoje. Falta a categoria que não tiver nenhuma. */
+    Map<String, BigDecimal> porCategoria() {
+        return bd.select(TAXA_IVA.CATEGORIA, TAXA_IVA.TAXA).from(TAXA_IVA).where(vigora(Maputo.dia(clock.instant()))).fetchMap(TAXA_IVA.CATEGORIA, TAXA_IVA.TAXA);
+    }
+
     /** A de um produto nesse dia. Nula se a categoria dele não tiver nenhuma. */
     static Field<BigDecimal> doProduto(LocalDate dia) {
         return DSL.field(DSL.select(TAXA_IVA.TAXA).from(TAXA_IVA).where(TAXA_IVA.CATEGORIA.eq(PRODUTO.CATEGORIA_IVA), vigora(dia)));

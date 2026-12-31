@@ -10,20 +10,31 @@ import {
   useRouterState,
 } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
+import { Armazens } from './Armazens';
+import { Auditoria } from './Auditoria';
 import { Avisos } from './Avisos';
 import { Clientes } from './Clientes';
+import { ContaCorrente } from './ContaCorrente';
+import { ContasBancarias } from './ContasBancarias';
 import { Espera, Titulo } from './comum';
 import { Conta } from './Conta';
-import { useModulos } from './consultas';
+import { Contagem, Contagens } from './Contagens';
+import { DocumentosDoMes } from './DocumentosDoMes';
+import { useModulos, useOferece } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Factura, Facturas } from './Facturas';
+import { Fornecedores } from './Fornecedores';
+import { Importacao } from './Importacao';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
+import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
+import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
 import { Produtos } from './Produtos';
 import type { Esquemas } from './servidor';
+import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
 import { Utilizadores } from './Utilizadores';
 
@@ -66,6 +77,21 @@ function criarRouter() {
       rota('/facturas', Facturas),
       rota('/facturas/nova', NovaFactura),
       rota('/facturas/$id', Factura),
+      rota('/notas-credito', NotasDeCredito),
+      rota('/notas-credito/$id', NotaDeCredito),
+      rota('/notas-debito', NotasDeDebito),
+      rota('/notas-debito/$id', NotaDeDebito),
+      rota('/documentos-do-mes', DocumentosDoMes),
+      rota('/armazens', Armazens),
+      rota('/importacao', Importacao),
+      rota('/auditoria', Auditoria),
+      rota('/clientes/$id/conta-corrente', ContaCorrente),
+      rota('/fornecedores', Fornecedores),
+      rota('/contas-bancarias', ContasBancarias),
+      rota('/stock', Stock),
+      rota('/movimentos', Movimentos),
+      rota('/contagens', Contagens),
+      rota('/contagens/$id', Contagem),
     ]),
     // Não há barra de endereço: o caminho não precisa de sair da memória.
     history: createMemoryHistory({ initialEntries: ['/'] }),
@@ -150,12 +176,36 @@ function MenuDeModulos() {
 /** As áreas de trabalho: com a permissão e, nas de um módulo vendido, com o módulo utilizável. */
 function MenuDeAreas() {
   const { pode } = useSessao();
-  const faturacao = useModulos().data?.find((m) => m.codigo === 'FATURACAO')?.estado;
+  const modulos = useModulos().data;
+  const usavel = (codigo: Esquemas['CodigoModulo']) => {
+    const estado = modulos?.find((m) => m.codigo === codigo)?.estado;
+    return estado === 'ACTIVO' || estado === 'LEITURA';
+  };
+  const faturacao = usavel('FATURACAO');
+  const inventario = usavel('INVENTARIO');
+  // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
+  const comStock = useOferece('INVENTARIO');
   const areas = [
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
     { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
-    { para: '/facturas', nome: 'Facturas', visivel: pode('faturacao:ver') && (faturacao === 'ACTIVO' || faturacao === 'LEITURA') },
+    { para: '/fornecedores', nome: 'Fornecedores', visivel: pode('fornecedores:ver') },
+    { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
+    { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
+    { para: '/notas-credito', nome: 'Notas de crédito', visivel: faturacao && pode('faturacao:leitura') },
+    { para: '/notas-debito', nome: 'Notas de débito', visivel: faturacao && pode('faturacao:leitura') },
+    { para: '/documentos-do-mes', nome: 'Documentos do mês', visivel: faturacao && pode('faturacao:exportar') },
+    { para: '/armazens', nome: 'Armazéns', visivel: inventario && pode('inventario:ver') },
+    { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
+    { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
+    { para: '/contagens', nome: 'Contagens', visivel: inventario && pode('inventario:contagens:ver') },
+    {
+      para: '/importacao',
+      nome: 'Importação',
+      visivel:
+        ['clientes:criar', 'fornecedores:criar', 'produtos:criar'].some(pode) || (inventario && comStock('inventario:movimentar')),
+    },
+    { para: '/auditoria', nome: 'Auditoria', visivel: pode('admin:ver_auditoria') },
   ].filter((area) => area.visivel);
   if (!areas.length) return null;
   return (
@@ -202,6 +252,10 @@ function PaginaDoModulo() {
       {modulo.codigo === 'FATURACAO' ? (
         <p>
           Veja as <Link to="/facturas">Facturas</Link>.
+        </p>
+      ) : modulo.codigo === 'INVENTARIO' ? (
+        <p>
+          Veja o <Link to="/stock">Stock</Link>.
         </p>
       ) : (
         <p>Os ecrãs deste módulo chegam numa fase posterior.</p>
