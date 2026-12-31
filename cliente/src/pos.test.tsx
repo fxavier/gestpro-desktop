@@ -1025,7 +1025,7 @@ const COM_DEVOLUCAO: Esquemas['Venda'] = {
 };
 
 it('na venda consultada imprime o talão da factura e o de cada nota de crédito', async () => {
-  const simulador = lojaComImpressora();
+  const simulador = lojaComImpressora([...TUDO, 'faturacao:ver', 'faturacao:leitura']);
   const utilizador = await abrirVenda(simulador, COM_DEVOLUCAO);
   await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
   await screen.findByText('Talão impresso.');
@@ -1066,4 +1066,10 @@ it.each([
   await utilizador.click(await screen.findByRole('button', { name: 'Repetir o pedido' }));
   await screen.findByText('Venda anulada.');
   expect(simulador.impressos).toEqual(impressos);
+});
+
+it('sem poder ler documentos de facturação não se oferece o talão da nota', async () => {
+  await abrirVenda(lojaComImpressora(), COM_DEVOLUCAO);
+  expect(screen.getByRole('button', { name: 'Imprimir talão' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Imprimir talão da nota/ })).not.toBeInTheDocument();
 });

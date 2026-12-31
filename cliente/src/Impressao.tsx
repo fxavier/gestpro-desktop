@@ -37,7 +37,8 @@ export function Talao({
   const [porDizer, setPorDizer] = useState<string>();
   const [feito, setFeito] = useState('');
   const [repetir, setRepetir] = useState(false);
-  if (!pode('faturacao:ver')) return null;
+  // O resultado pede «ver»; o talão de uma nota pede também «leitura».
+  if (!pode('faturacao:ver') || (caminho.startsWith('/notas-') && !pode('faturacao:leitura'))) return null;
 
   const dizer = (id: string, resultado: Resultado, motivo?: string) =>
     pedir('PUT', `/impressoes/${id}/resultado`, {
