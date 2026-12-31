@@ -95,8 +95,9 @@ it('depois de importar, avisa dos documentos afectados e lista-os, sem propor co
   expect(screen.queryByText(AFECTADOS)).not.toBeInTheDocument();
   await utilizador.upload(screen.getByLabelText(FICHEIRO), new File(['a.b.c'], 'pacote.taxas'));
   const aviso = await screen.findByText(AFECTADOS);
+  expect(aviso).toHaveRole('status');
   expect(aviso).toHaveTextContent(
-    'Há 1 documento com uma taxa que não estava em vigor na data dele. Nada foi alterado: ficou com a taxa antiga. Confirme com o seu contabilista como o corrigir.',
+    'Há 1 documento com uma taxa que não estava em vigor na data dele. Nada foi alterado: ficou com a taxa antiga. Confirme com o seu contabilista se é preciso corrigir, e como.',
   );
   const filas = within(screen.getByRole('table', { name: 'Documentos afectados' })).getAllByRole('row');
   expect(filas.map((f) => f.textContent)).toEqual([
@@ -111,10 +112,26 @@ it('avisa sempre que haja documentos afectados, também a quem não importa, e p
     resposta(200, { itens: [{ ...AFECTADO, numero: caminho.endsWith('?pagina=1') ? 'FAT/2027/000051' : 'FAT/2027/000001' }], total: 51 });
   const utilizador = await abrirTaxas(simulador);
   expect(await screen.findByText(AFECTADOS)).toHaveTextContent(
-    'Há 51 documentos com uma taxa que não estava em vigor na data deles. Nada foi alterado: ficaram com a taxa antiga. Confirme com o seu contabilista como os corrigir.',
+    'Há 51 documentos com uma taxa que não estava em vigor na data deles. Nada foi alterado: ficaram com a taxa antiga. Confirme com o seu contabilista se é preciso corrigir, e como.',
   );
   await utilizador.click(screen.getByRole('button', { name: 'Página seguinte' }));
   expect(await screen.findByText('FAT/2027/000051')).toBeVisible();
+});
+
+it('na segunda página, um pacote que encurte a lista volta à primeira', async () => {
+  const simulador = comTaxas();
+  simulador.rotas['GET /taxas/documentos-afectados'] = () => resposta(200, { itens: [AFECTADO], total: 51 });
+  simulador.rotas['PUT /taxas'] = () => {
+    simulador.rotas['GET /taxas/documentos-afectados'] = ({ caminho }) =>
+      resposta(200, { itens: caminho.includes('pagina=') ? [] : [{ ...AFECTADO, numero: 'FAT/2027/000009' }], total: 1 });
+    return resposta(200, { ...TAXAS, documentosAfectados: 1 });
+  };
+  const utilizador = await abrirTaxas(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: 'Página seguinte' }));
+  await screen.findByText(/Página 2 de 2/);
+  await utilizador.upload(screen.getByLabelText(FICHEIRO), new File(['a.b.c'], 'pacote.taxas'));
+  expect(await screen.findByText('FAT/2027/000009')).toBeVisible();
+  expect(screen.getByText(/Página 1 de 1/)).toBeVisible();
 });
 
 it('se a lista dos afectados não vier, di-lo em vez de parecer que não há nenhum', async () => {

@@ -65,7 +65,7 @@ Não se grava sinal nenhum: calcula-se com a tabela em uso. Se um pacote posteri
 
 A lista diz a taxa usada e a que vigorava na mesma categoria. A linha do documento guarda a taxa e não a categoria: se a taxa for de mais de uma categoria na tabela, ou se a categoria não tiver nenhuma nesse dia, a que vigorava não se indica.
 
-Como corrigir estes documentos decide-se com o contabilista. O programa não propõe nem faz correcções.
+Se é preciso corrigir estes documentos, e como, confirma-se com o contabilista. O programa não propõe nem faz correcções.
 
 ## Como chega
 

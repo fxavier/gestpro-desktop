@@ -37,7 +37,7 @@ export function Taxas() {
   );
 }
 
-/** Só informa: como se corrigem é com o contabilista. */
+/** Só informa: se se corrigem, e como, é com o contabilista. */
 function Afectados() {
   const pedir = usePedir();
   // A chave é a da primeira página de Paginas: um só pedido serve o aviso e a lista.
@@ -50,12 +50,13 @@ function Afectados() {
   return (
     <>
       <h2>Documentos afectados</h2>
-      <p className="aviso forte">
+      <p role="status" className="aviso forte">
         {data.total === 1
-          ? 'Há 1 documento com uma taxa que não estava em vigor na data dele. Nada foi alterado: ficou com a taxa antiga. Confirme com o seu contabilista como o corrigir.'
-          : `Há ${data.total} documentos com uma taxa que não estava em vigor na data deles. Nada foi alterado: ficaram com a taxa antiga. Confirme com o seu contabilista como os corrigir.`}
+          ? 'Há 1 documento com uma taxa que não estava em vigor na data dele. Nada foi alterado: ficou com a taxa antiga. Confirme com o seu contabilista se é preciso corrigir, e como.'
+          : `Há ${data.total} documentos com uma taxa que não estava em vigor na data deles. Nada foi alterado: ficaram com a taxa antiga. Confirme com o seu contabilista se é preciso corrigir, e como.`}
       </p>
       <Paginas<Esquemas['DocumentoAfectado']>
+        key={data.total} // Outro total é outra lista: a página em que se estava pode já não existir.
         caminho={AFECTADOS}
         pesquisavel={false}
         tabela={(documentos) => (
