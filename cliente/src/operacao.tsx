@@ -6,7 +6,7 @@ import { recusaDoCampo } from './formularios';
 import { doCampo, paraCampo } from './maputo';
 import { Recusa } from './servidor';
 
-const nova = () => ({ id: crypto.randomUUID(), agora: '' });
+const nova = () => ({ id: crypto.randomUUID(), agora: '', corpo: undefined as unknown });
 
 /** Por utilizador e operação, só em memória e acima da sessão, como as facturas em ContextoGuardadas. */
 export const ContextoOperacoes = createContext(new Map<string, ReturnType<typeof nova>>());
@@ -41,6 +41,8 @@ export function useOperacao(chave: string) {
     guardado,
     recomecar,
     id: () => actual.current.id,
+    /** O corpo do pedido por confirmar, para quem o repete sem o formulário. */
+    corpo: () => guardadas.get(guardada)?.corpo,
     /** O instante do pedido: repetir depois de uma falha manda o mesmo, senão o servidor via outros dados. */
     agora: () => (actual.current.agora ||= new Date().toISOString()),
     /** O instante de um campo de data e hora: o do ecrã, com os segundos só enquanto o minuto for o mesmo. */
@@ -50,10 +52,11 @@ export function useOperacao(chave: string) {
       const exacto = new Date().toISOString();
       return (actual.current.agora = paraCampo(exacto) === mostrado ? exacto : doCampo(mostrado));
     },
-    async fazer<T>(pedido: () => Promise<T>) {
+    async fazer<T>(pedido: () => Promise<T>, corpo?: unknown) {
       const repeticao = guardadas.has(guardada);
       // Já antes da resposta: o ecrã pode fechar-se, ou a sessão acabar, com o pedido a caminho.
       const enviada = actual.current;
+      enviada.corpo = corpo;
       guardadas.set(guardada, enviada);
       try {
         const feito = await pedido();

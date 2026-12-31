@@ -67,3 +67,12 @@ export function useTaxas() {
   const { data, error, refetch } = useQuery({ queryKey: ['taxas'], queryFn: () => pedir<Esquemas['Taxas']>('GET', '/taxas') });
   return { taxas: data, erro: error, repetir: refetch };
 }
+
+export function useTerminais(activa = true) {
+  const pedir = usePedir();
+  return useQuery({
+    queryKey: ['/terminais-pos'],
+    queryFn: () => pedir<Esquemas['TerminaisPos']>('GET', '/terminais-pos'),
+    enabled: activa,
+  });
+}

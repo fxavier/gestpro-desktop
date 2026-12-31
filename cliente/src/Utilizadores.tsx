@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Campo, CamposDePalavraPasse, Erro, Espera, Formulario, palavraPasseRepetida, Titulo, useAccao } from './comum';
 import { usePedir, useSessao } from './contexto';
 import type { Esquemas } from './servidor';
@@ -24,6 +25,7 @@ export function Utilizadores() {
   const { aDecorrer, erro, executar } = useAccao();
   const gere = pode('admin:gerir_utilizadores');
   const actualizar = () => consultas.invalidateQueries();
+  const [pinApagado, setPinApagado] = useState('');
 
   return (
     <>
@@ -33,6 +35,7 @@ export function Utilizadores() {
       ) : (
         <>
           <Erro erro={erro} />
+          {pinApagado && <p role="status">PIN de {pinApagado} apagado.</p>}
           <table>
             <thead>
               <tr>
@@ -68,6 +71,21 @@ export function Utilizadores() {
                         }
                       >
                         {u.activo ? 'Desactivar' : 'Activar'}
+                      </button>{' '}
+                      <button
+                        type="button"
+                        className="secundario"
+                        disabled={aDecorrer}
+                        aria-label={`Apagar o PIN de ${u.nomeUtilizador}`}
+                        onClick={() =>
+                          void executar(async () => {
+                            setPinApagado('');
+                            await pedir('DELETE', `/utilizadores/${u.id}/pin`);
+                            setPinApagado(u.nomeUtilizador);
+                          })
+                        }
+                      >
+                        Apagar PIN
                       </button>
                     </td>
                   )}

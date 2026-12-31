@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Campo, Erro, Formulario, Titulo } from './comum';
+import { ContextoImpressora, type NativaDaImpressora } from './Impressora';
 import { Ligado } from './Ligado';
 import type { Ligacao, LigacaoNativa } from './ligacao/contrato';
 
-export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
+export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa & NativaDaImpressora }) {
   // undefined: ainda se está a ler; null: nunca se indicou o servidor.
   const [servidor, setServidor] = useState<(Ligacao & { numero: number }) | null | undefined>(undefined);
   const [falha, setFalha] = useState<unknown>(null);
@@ -31,7 +32,7 @@ export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
 
   if (servidor === undefined) return <p role="status">A abrir…</p>;
   return (
-    <>
+    <ContextoImpressora value={ligacao}>
       {(servidor === null || aMudar) && (
         <EcraLigacao
           falha={falha}
@@ -51,7 +52,7 @@ export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
           <Ligado key={servidor.numero} nativa={ligacao} servidor={servidor} mudarServidor={mudarServidor} />
         </div>
       )}
-    </>
+    </ContextoImpressora>
   );
 }
 
