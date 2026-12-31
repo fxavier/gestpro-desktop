@@ -9,6 +9,16 @@ import { useGaveta } from './Impressao';
 import { EscolhaDeSessao, MEIOS, NovoRecebimento } from './Meios';
 import type { Esquemas } from './servidor';
 
+export function useRecebimentos(fatura: string) {
+  const pedir = usePedir();
+  const { pode } = useSessao();
+  return useQuery({
+    queryKey: ['recebimentos', fatura],
+    queryFn: () => pedir<Esquemas['Recebimentos']>('GET', `/faturas/${fatura}/recebimentos`),
+    enabled: pode('faturacao:leitura'),
+  });
+}
+
 export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
@@ -19,17 +29,37 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const [aReceber, setAReceber] = useState(false);
   const [aAnular, setAAnular] = useState<Esquemas['Recebimento']>();
   const [feito, setFeito] = useState('');
-  const { data, error, refetch } = useQuery({
-    queryKey: ['recebimentos', fatura.id],
-    queryFn: () => pedir<Esquemas['Recebimentos']>('GET', `/faturas/${fatura.id}/recebimentos`),
-    enabled: pode('faturacao:leitura'),
-  });
+  const { data, error, refetch } = useRecebimentos(fatura.id);
   const gere = oferece('faturacao:fatura:gerir');
   const emAberto = BigInt(fatura.emAberto.replace('.', '')) > 0n;
   if (!pode('faturacao:leitura')) return null;
   return (
     <section aria-label="Recebimentos">
       <h2>Recebimentos</h2>
+      {oferece('faturacao:fatura:pagar') && emAberto && !aReceber && (
+        <BotaoDeGravar
+          razao={razao}
+          onClick={() => {
+            setFeito('');
+            setAReceber(true);
+          }}
+        >
+          Receber
+        </BotaoDeGravar>
+      )}
+      {aReceber && emAberto && (
+        <NovoRecebimento
+          caminho={`/faturas/${fatura.id}/recebimentos`}
+          valor={fatura.emAberto}
+          fatura={fatura.id}
+          fechar={() => setAReceber(false)}
+          feito={() => {
+            setAReceber(false);
+            setFeito('Recebimento registado.');
+          }}
+        />
+      )}
+      {/* A lista chega depois: fica por baixo, para não empurrar «Receber». */}
       {feito && <p role="status">{feito}</p>}
       {!data ? (
         <Espera erro={error} repetir={refetch} />
@@ -76,29 +106,6 @@ export function Recebimentos({ fatura }: { fatura: Esquemas['Fatura'] }) {
             </tbody>
           </table>
         </div>
-      )}
-      {oferece('faturacao:fatura:pagar') && emAberto && !aReceber && (
-        <BotaoDeGravar
-          razao={razao}
-          onClick={() => {
-            setFeito('');
-            setAReceber(true);
-          }}
-        >
-          Receber
-        </BotaoDeGravar>
-      )}
-      {aReceber && emAberto && (
-        <NovoRecebimento
-          caminho={`/faturas/${fatura.id}/recebimentos`}
-          valor={fatura.emAberto}
-          fatura={fatura.id}
-          fechar={() => setAReceber(false)}
-          feito={() => {
-            setAReceber(false);
-            setFeito('Recebimento registado.');
-          }}
-        />
       )}
       {aAnular && (
         <Formulario

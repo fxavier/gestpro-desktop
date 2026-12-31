@@ -83,7 +83,6 @@ export function VendaDoPos() {
   return (
     <>
       <Titulo key={venda.id}>Venda {venda.numero}</Titulo>
-      {feito && <p role="status">{feito}</p>}
       <Dados
         linhas={[
           [venda.faturaTipo === 'FATURA_RECIBO' ? 'Factura-recibo' : 'Factura', venda.faturaNumero],
@@ -95,6 +94,39 @@ export function VendaDoPos() {
           ['Situação', venda.anulada ? 'Anulada' : undefined],
         ]}
       />
+      {/* Antes do talão e das linhas: o que cresce ali não desloca estes botões. */}
+      {/* Sem a permissão, o servidor pede a aprovação de um supervisor: a acção mostra-se a quem opera o POS. */}
+      {!porRepetir && !venda.anulada && oferece('pos:operar') && (
+        <>
+          <div className="accoes">
+            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('anular')}>
+              Anular a venda
+            </BotaoDeGravar>
+            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('devolver')}>
+              Devolver artigos
+            </BotaoDeGravar>
+          </div>
+          {razao && <p className="aviso">{razao}</p>}
+        </>
+      )}
+      {(porRepetir || (accao && !venda.anulada)) && (
+        <Devolver
+          key={accao}
+          venda={venda}
+          operacao={operacao}
+          porRepetir={porRepetir}
+          anular={porRepetir ? !porRepetir.linhas : accao === 'anular'}
+          razao={razao}
+          recusada={setRecusada}
+          fechar={() => setAccao(undefined)}
+          feito={(texto) => {
+            setAccao(undefined);
+            setFeito(texto);
+          }}
+        />
+      )}
+      {feito && <p role="status">{feito}</p>}
+      {!porRepetir && <Erro erro={recusada} />}
       <TalaoDaVenda venda={venda} />
       <LinhasDoDocumento linhas={venda.linhas} />
       <SubTitulo>Pagamentos</SubTitulo>
@@ -125,37 +157,6 @@ export function VendaDoPos() {
             ))}
           </ul>
         </>
-      )}
-      {!porRepetir && <Erro erro={recusada} />}
-      {/* Sem a permissão, o servidor pede a aprovação de um supervisor: a acção mostra-se a quem opera o POS. */}
-      {!porRepetir && !venda.anulada && oferece('pos:operar') && (
-        <>
-          {razao && <p className="aviso">{razao}</p>}
-          <div className="accoes">
-            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('anular')}>
-              Anular a venda
-            </BotaoDeGravar>
-            <BotaoDeGravar className="secundario" razao={razao} onClick={() => escolher('devolver')}>
-              Devolver artigos
-            </BotaoDeGravar>
-          </div>
-        </>
-      )}
-      {(porRepetir || (accao && !venda.anulada)) && (
-        <Devolver
-          key={accao}
-          venda={venda}
-          operacao={operacao}
-          porRepetir={porRepetir}
-          anular={porRepetir ? !porRepetir.linhas : accao === 'anular'}
-          razao={razao}
-          recusada={setRecusada}
-          fechar={() => setAccao(undefined)}
-          feito={(texto) => {
-            setAccao(undefined);
-            setFeito(texto);
-          }}
-        />
       )}
     </>
   );

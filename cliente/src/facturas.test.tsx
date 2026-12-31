@@ -831,6 +831,11 @@ it.each([
   await utilizador.click(await screen.findByRole('button', { name: 'Não saiu' }));
   const confirmacao = screen.getByRole('group', { name: nome });
   expect(within(confirmacao).getByRole('button', { name: 'Não tenho a certeza' })).toHaveFocus();
+  const [primeira, segunda] = within(confirmacao).getAllByRole('button') as [HTMLElement, HTMLElement];
+  expect(primeira).toHaveTextContent('Não tenho a certeza');
+  // O segundo clique de um duplo clique em «Não saiu» não responde a nada.
+  fireEvent.click(segunda, { detail: 2 });
+  fireEvent.click(primeira, { detail: 2 });
   expect(resultados(simulador)).toEqual([]);
   await utilizador.click(within(confirmacao).getByRole('button', { name: botao }));
   expect(await talao()).toHaveFocus();

@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useVenda, type Carrinho, type Meio } from './carrinho';
-import { AvisoDeCredito, BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao } from './comum';
+import { AvisoDeCredito, BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao, semSegundoClique } from './comum';
 import { useIndisponivel, useTerminais } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import {
@@ -72,7 +72,6 @@ function EmDuvida({ razao }: { razao?: string }) {
   const total = pendente?.pagamentos.reduce((soma, p) => soma + (emCentimos(p.valor.replace('.', ',')) ?? 0n), 0n) ?? 0n;
   return (
     <section aria-label="Venda por confirmar">
-      <Erro erro={erro} />
       <p className="aviso urgente">
         {erro instanceof Recusa && erro.detalhes.emitido
           ? 'A venda ficou registada, mas o servidor ainda não gravou o Registo externo de séries. Repetir devolve-a sem vender outra vez.'
@@ -89,6 +88,7 @@ function EmDuvida({ razao }: { razao?: string }) {
       <BotaoDeGravar razao={razao} autoFocus onClick={() => pendente && void vender(pendente)}>
         Repetir a venda
       </BotaoDeGravar>
+      <Erro erro={erro} />
       <p>
         Se não der para repetir, confirme nas <Link to="/pos/vendas">Vendas do POS</Link> o que ficou registado antes de{' '}
         <button type="button" className="secundario" name="outra" onClick={() => setAConfirmar(true)}>
@@ -225,6 +225,12 @@ function Venda({
   const [achados, setAchados] = useState<Esquemas['ProdutoPos'][]>([]);
   const [alerta, setAlerta] = useState('');
   const fechar = useAccao();
+  const [aFechar, setAFechar] = useState(false);
+  const fecharSessao = () =>
+    void fechar.executar(async () => {
+      await pedir('POST', `/pos/sessoes/${sessao.id}/fecho`);
+      venda.mudar((e) => ({ ...e, sessao: undefined }));
+    });
   const { linhas, total } = contas(carrinho);
   // Por PIN não se vende a crédito: o que se tinha escrito antes de trocar de operador não conta.
   const aPagar = porPin ? { ...carrinho, valores: { ...carrinho.valores, CREDITO: '' } } : carrinho;
@@ -235,8 +241,11 @@ function Venda({
 
   // O foco começa no código e volta a ele quando se fecha o resumo de uma venda.
   const concluida = !!vendida;
+  const concluidaNoEcra = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!concluida) focar(CODIGO);
+    // Ao concluir, e só então, o resumo sobe: o talão fica à vista sem o ecrã ter de se mexer quando responder.
+    if (concluida) concluidaNoEcra.current?.scrollIntoView?.({ block: 'start' });
+    else focar(CODIGO);
   }, [concluida]);
 
   const buscar = (texto: string) =>
@@ -356,6 +365,45 @@ function Venda({
     return () => window.removeEventListener('keydown', tecla);
   }, []);
 
+  // Um código que não entrou tem de se ver: o artigo sairia sem ser cobrado.
+  const alarme = alerta && (
+    <p
+      key={alerta}
+      ref={(aviso) => {
+        aviso?.scrollIntoView?.({ block: 'nearest' });
+      }}
+      role="alert"
+      className="erro"
+    >
+      {alerta}
+    </p>
+  );
+  const procura = (
+    <>
+      {aProcurar > 0 && <p role="status">A procurar o produto…</p>}
+      {achados.length > 0 && (
+        <ul className="escolhas">
+          {achados.map((p) => (
+            <li key={p.id}>
+              <button
+                type="button"
+                className="secundario"
+                aria-label={`Acrescentar ${p.nome}`}
+                onClick={() => {
+                  setAchados([]);
+                  venda.acrescentar(p);
+                  focar(CODIGO);
+                }}
+              >
+                {p.nome} — {p.sku} — {emDinheiro(p.precoVenda)} MT
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+
   return (
     <>
       <p className="atalhos">
@@ -380,36 +428,19 @@ function Venda({
           onChange={(e) => setPesquisa(e.target.value)}
         />
       </form>
-      {alerta && (
-        <p role="alert" className="erro">
-          {alerta}
-        </p>
-      )}
-      {aProcurar > 0 && <p role="status">A procurar o produto…</p>}
-      {achados.length > 0 && (
-        <ul className="escolhas">
-          {achados.map((p) => (
-            <li key={p.id}>
-              <button
-                type="button"
-                className="secundario"
-                aria-label={`Acrescentar ${p.nome}`}
-                onClick={() => {
-                  setAchados([]);
-                  venda.acrescentar(p);
-                  focar(CODIGO);
-                }}
-              >
-                {p.nome} — {p.sku} — {emDinheiro(p.precoVenda)} MT
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
       {vendida ? (
-        <Concluida />
+        // Um duplo clique em «Concluir a venda» não carrega no que aparece no mesmo ponto.
+        <div ref={concluidaNoEcra} onClickCapture={semSegundoClique}>
+          {/* Por cima: o que correu mal não pode ficar fora da janela. */}
+          {alarme}
+          <Erro erro={erroDaVenda(erro)} />
+          <Concluida />
+          {procura}
+        </div>
       ) : (
         <>
+          {alarme}
+          {procura}
           {linhas.length === 0 ? (
             <p>Carrinho vazio. Leia um código ou procure um produto.</p>
           ) : (
@@ -543,25 +574,40 @@ function Venda({
                 </div>
               ))}
             </fieldset>
-            <p aria-live="polite">{falta ?? (troco ? `Troco: ${emDinheiro(troco)} MT` : '')}</p>
-            <button type="submit" disabled={!pronto}>
-              Concluir a venda (F9)
-            </button>
-            {aVender && <p role="status">A registar a venda…</p>}
+            {/* Presa em baixo: o que aparece no ecrã não a move. */}
+            <div className="barra-fixa">
+              <div className="estado">
+                <p aria-live="polite">{falta ?? (troco ? `Troco: ${emDinheiro(troco)} MT` : '')}</p>
+                {aVender && <p role="status">A registar a venda…</p>}
+              </div>
+              <button type="submit" disabled={!pronto}>
+                Concluir a venda (F9)
+              </button>
+              <button
+                type="button"
+                name="fechar-sessao"
+                className="secundario ultimo"
+                disabled={fechar.aDecorrer || aVender}
+                onClick={() => (linhas.length ? setAFechar(true) : fecharSessao())}
+              >
+                Fechar a sessão POS
+              </button>
+            </div>
           </form>
-          <button
-            type="button"
-            className="secundario"
-            disabled={fechar.aDecorrer || aVender}
-            onClick={() =>
-              void fechar.executar(async () => {
-                await pedir('POST', `/pos/sessoes/${sessao.id}/fecho`);
-                venda.mudar((e) => ({ ...e, sessao: undefined }));
-              })
-            }
-          >
-            Fechar a sessão POS
-          </button>
+          {aFechar && (
+            <Confirmar
+              titulo="Fechar a sessão POS?"
+              botao="Fechar a sessão"
+              aDecorrer={fechar.aDecorrer}
+              confirmar={() => {
+                setAFechar(false);
+                fecharSessao();
+              }}
+              voltar={() => mudarEFocar(() => setAFechar(false), 'button[name="fechar-sessao"]')}
+            >
+              <p>Há artigos no carrinho que ficam por cobrar.</p>
+            </Confirmar>
+          )}
         </>
       )}
     </>
@@ -614,7 +660,6 @@ function Concluida() {
         ]}
       />
       <AvisoDeCredito aviso={vendida.avisoDeCredito} />
-      <TalaoDaVenda venda={vendida} seguir={() => novaVenda.current?.focus()} />
       <div className="accoes">
         <button
           ref={novaVenda}
@@ -627,6 +672,7 @@ function Concluida() {
           Nova venda
         </button>
       </div>
+      <TalaoDaVenda venda={vendida} seguir={() => novaVenda.current?.focus()} />
       <p>Ler um código começa outra venda.</p>
     </section>
   );

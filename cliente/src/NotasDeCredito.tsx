@@ -191,7 +191,6 @@ export function NotaDeCredito() {
     <>
       <Titulo key={n.id}>Nota de crédito {n.numero}</Titulo>
       {feito && <p role="status">{feito}</p>}
-      {razao && <p className="aviso">{razao}</p>}
       <Talao key={n.id} caminho={`/notas-credito/${n.id}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
       <BotaoPdf caminho={`/notas-credito/${n.id}`} />
       <Dados
@@ -245,6 +244,7 @@ export function NotaDeCredito() {
           )}
         </div>
       )}
+      {razao && <p className="aviso">{razao}</p>}
       {porTratar && acto === 'liquidar' && (
         <Formulario
           key="liquidar"
@@ -262,7 +262,9 @@ export function NotaDeCredito() {
           }}
         >
           <p>Abate primeiro o que está em aberto na factura. Só o que sobrar se devolve, e é preciso dizer como.</p>
-          <ADevolver fatura={n.fatura} total={n.total} />
+          <div className="lugar-do-valor">
+            <ADevolver fatura={n.fatura} total={n.total} />
+          </div>
           <CamposDoMeio semMeio="Sem devolução (só abate na factura)" />
         </Formulario>
       )}

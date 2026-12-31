@@ -11,7 +11,7 @@ import { dia, diaEHora } from './maputo';
 import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
 import { NovaNotaDeDebito } from './NotasDeDebito';
 import { Paginas } from './Paginas';
-import { Recebimentos } from './Recebimentos';
+import { Recebimentos, useRecebimentos } from './Recebimentos';
 import type { Esquemas } from './servidor';
 
 export function Facturas() {
@@ -141,19 +141,19 @@ function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const oferece = useOferece('FATURACAO');
   const razao = useIndisponivel('emitir');
   const [aEmitir, setAEmitir] = useState<'credito' | 'debito'>();
+  // Os recebimentos ficam por cima: os botões esperam por eles, para não descerem debaixo do cursor.
+  const { isFetched } = useRecebimentos(fatura.id);
   if (!pode('faturacao:leitura')) return null;
   return (
     <section aria-label="Notas">
       <h2>Notas de crédito desta factura</h2>
-      <ListaDeNotasDeCredito caminho={`/notas-credito?fatura=${fatura.id}`} pesquisavel={false} />
-      {razao && (oferece('faturacao:nc:emitir') || oferece('faturacao:nd:emitir')) && <p className="aviso">{razao}</p>}
       <div className="accoes">
-        {oferece('faturacao:nc:emitir') && (
+        {isFetched && oferece('faturacao:nc:emitir') && (
           <BotaoDeGravar razao={razao} onClick={() => setAEmitir('credito')}>
             Emitir nota de crédito
           </BotaoDeGravar>
         )}
-        {oferece('faturacao:nd:emitir') && (
+        {isFetched && oferece('faturacao:nd:emitir') && (
           <BotaoDeGravar className="secundario" razao={razao} onClick={() => setAEmitir('debito')}>
             Emitir nota de débito
           </BotaoDeGravar>
@@ -161,6 +161,8 @@ function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
       </div>
       {aEmitir === 'credito' && <NovaNotaDeCredito fatura={fatura} fechar={() => setAEmitir(undefined)} />}
       {aEmitir === 'debito' && <NovaNotaDeDebito fatura={fatura} fechar={() => setAEmitir(undefined)} />}
+      {razao && (oferece('faturacao:nc:emitir') || oferece('faturacao:nd:emitir')) && <p className="aviso">{razao}</p>}
+      <ListaDeNotasDeCredito caminho={`/notas-credito?fatura=${fatura.id}`} pesquisavel={false} />
     </section>
   );
 }

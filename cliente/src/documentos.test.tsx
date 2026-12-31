@@ -1,10 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, within, act } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes, FACTURA, JOSE, LICENCA_EM_LEITURA, TAXAS, IMPRESSORA } from './testes/dados';
-import { modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { modulos, recusa, resposta, Simulador, adiada } from './testes/simulador';
 
 const VER = ['faturacao:ver', 'faturacao:leitura', 'clientes:ver'];
 const TUDO = [
@@ -404,4 +404,22 @@ it.each([
   expect(simulador.impressos).toEqual(['bm90YQ==']);
   expect(simulador.pedidos.some((p) => p.metodo === 'POST' && p.caminho === caminho)).toBe(true);
   expect(screen.getByRole('button', { name: 'Abrir PDF' })).toHaveAccessibleDescription(/2\.ª via/);
+});
+
+/** O jsdom não mede posições: o que não pode descer vem antes no documento. */
+const antes = (primeiro: Element, segundo: Element) =>
+  expect(primeiro.compareDocumentPosition(segundo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+it('na factura, o que se faz vem antes das listas que chegam depois', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['GET /faturas/{id}/recebimentos'] = () => lenta.promessa;
+  await abrirFactura(simulador);
+  const receber = await screen.findByRole('button', { name: 'Receber' });
+  // Os botões das notas ficam por baixo dos recebimentos: só aparecem quando essa lista já não os empurra.
+  expect(screen.queryByRole('button', { name: /^Emitir nota/ })).not.toBeInTheDocument();
+  await act(async () => lenta.entregar(resposta(200, { itens: [RECEBIMENTO] })));
+  antes(receber, await screen.findByRole('table', { name: 'Recebimentos' }));
+  const emitir = await screen.findByRole('button', { name: 'Emitir nota de crédito' });
+  antes(emitir, await screen.findByRole('link', { name: NC.numero }));
 });
