@@ -9,6 +9,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +52,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     static final String FICHEIRO = "series/registo.json";
     private static final long ESPACO_MINIMO = 200L << 20;
     private static final int VERSAO = 1;
+    private static final Set<Tipo> SEM_CADEIA = EnumSet.of(Tipo.VENDA, Tipo.SESSAO_CAIXA, Tipo.CONTAGEM_STOCK);
     private static final Pattern CHAVE = Pattern.compile("([A-Z]+)(-[A-Z0-9]{4})?/([0-9]{4})");
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final Logger LOG = LoggerFactory.getLogger(RegistoDeSeries.class);
@@ -103,7 +105,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         iniciar();
     }
 
-    /** Sem disco, o servidor arranca na mesma: consulta-se, e não se numera até isto passar. */
+    /** Sem disco, ou com o ficheiro preso, o servidor arranca na mesma: consulta-se, e não se numera até isto passar. */
     @Override
     public void iniciar() {
         if (iniciado) return;
@@ -111,7 +113,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
             transaccao.executeWithoutResult(t -> aoArrancar());
             iniciado = true;
         } catch (Recusa e) {
-            LOG.warn("O Registo externo de séries ainda não existe. Tenta-se outra vez no próximo pedido.");
+            LOG.warn("O Registo externo de séries ainda não se pode usar. Tenta-se outra vez no próximo pedido.");
         }
     }
 
@@ -199,11 +201,15 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
 
     /** @param porGravar o que se lê destas ainda pode desfazer-se: não vai para o ficheiro */
     private synchronized void acertar(Set<UUID> porGravar) {
-        if (!iniciado) throw new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
+        exigirIniciado();
         var ficheiro = ler();
         var base = base();
         if (motivo(ficheiro, base) != null || porDecidir().isPresent()) throw new Recusa(CodigoErro.SERIES_POR_CONFIRMAR);
         gravar(ficheiro, base, porGravar);
+    }
+
+    void exigirIniciado() {
+        if (!iniciado) throw new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
     }
 
     /** Depois do COMMIT de uma decisão: a base já tem tudo o que o registo sabia, e é a partir dela que ele se refaz. */
@@ -213,9 +219,11 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
 
     /**
      * Para entregar ou imprimir um documento. Com o registo desaparecido deixa passar: dali só se sai encerrando as séries,
-     * e nenhum número delas volta a sair.
+     * e nenhum número delas volta a sair. Também enquanto não se conseguir criar o primeiro: nada se numera, e os
+     * documentos que há são de antes dele.
      */
     void exigir(String serie, int sequencia) {
+        if (!iniciado && !bd.fetchExists(REGISTO_EXTERNO)) return;
         if (tem(ler(), serie, sequencia)) return;
         try {
             acertar(Set.of());
@@ -240,6 +248,8 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
             if (s == null) atrasada = true;
             else if (encerrada(s)) continue; // já não dá números
             else if (e.ultimo() <= ultimo(s) && e.hash() != null && !new Hashes(e.hash(), e.hashCompleto()).equals(hashes(s, e.ultimo()))) return Motivo.REGISTO_DIVERGENTE;
+            // Uma base que só recuou não tem documentos mais recentes do que o registo.
+            else if (e.ultimo() > ultimo(s) && s.getUltimaData() != null && e.data().isBefore(s.getUltimaData())) return Motivo.REGISTO_DIVERGENTE;
             else if (e.ultimo() > ultimo(s) || e.encerrada()) atrasada = true;
         }
         return atrasada ? Motivo.BASE_ATRASADA : null;
@@ -261,25 +271,36 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     }
 
     private boolean existe() {
+        return octetos().isPresent();
+    }
+
+    /** Um erro de leitura passa; não é um registo em falta, que obriga a encerrar séries. */
+    private Optional<byte[]> octetos() {
         try {
-            return ficheiros.ler(FICHEIRO).isPresent();
+            return ficheiros.ler(FICHEIRO);
         } catch (RuntimeException e) {
             throw indisponivel(e);
         }
     }
 
-    /** Nulo se faltar, não se ler por inteiro ou for de outra Instalação: vale o mesmo que não haver. */
+    /** Nulo se faltar, não for um registo válido ou for de outra Instalação: vale o mesmo que não haver. */
     Ficheiro ler() {
+        var octetos = octetos();
         try {
-            var f = ficheiros.ler(FICHEIRO).map(b -> JSON.readValue(b, Ficheiro.class)).orElse(null);
+            var f = octetos.map(b -> JSON.readValue(b, Ficheiro.class)).orElse(null);
             if (f == null || !Integer.valueOf(VERSAO).equals(f.versao()) || !instalacao.id().equals(f.instalacao()) || f.series() == null) return null;
-            for (var s : f.series().entrySet())
-                if (Nome.de(s.getKey()).isEmpty() || s.getValue() == null || s.getValue().ultimo() == null || s.getValue().ultimo() < 0) return null;
-            return f;
+            return f.series().entrySet().stream().allMatch(s -> valida(Nome.de(s.getKey()), s.getValue())) ? f : null;
         } catch (RuntimeException e) {
             LOG.warn("O Registo externo de séries não se lê: {}", e.getClass().getName());
             return null;
         }
+    }
+
+    /** Sem data ou sem hash não se dava pela outra história. Uma série encerrada já não dá números: pode ter-lhe faltado o último documento. */
+    private static boolean valida(Optional<Nome> nome, Entrada e) {
+        if (nome.isEmpty() || e == null || e.ultimo() == null || e.ultimo() < 0 || e.ultimo() == Integer.MAX_VALUE) return false;
+        if ((e.hash() == null) != (e.hashCompleto() == null)) return false;
+        return e.ultimo() == 0 || e.data() != null && (e.hash() != null || e.encerrada() || SEM_CADEIA.contains(nome.get().tipo()));
     }
 
     /** Chama-se depois de comparar: aqui um número nunca desce. */
@@ -298,7 +319,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     }
 
     private static Recusa indisponivel(RuntimeException e) {
-        LOG.error("O Registo externo de séries não se consegue gravar: {}", e.getMessage());
+        LOG.error("O Registo externo de séries não se consegue ler ou gravar: {}", e.getMessage());
         return new Recusa(CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL);
     }
 

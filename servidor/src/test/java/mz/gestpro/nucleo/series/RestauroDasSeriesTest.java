@@ -5,6 +5,7 @@ import static mz.gestpro.contratos.CodigoErro.NAO_ENCONTRADO;
 import static mz.gestpro.contratos.CodigoErro.SEM_PERMISSAO;
 import static mz.gestpro.contratos.CodigoErro.SEM_PROVA;
 import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
+import static mz.gestpro.contratos.CodigoErro.SERIE_INCOMPLETA;
 import static mz.gestpro.contratos.CodigoErro.SERIE_NAO_ENCONTRADA;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -126,15 +127,182 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         assertThat(emitir(fatura("dataEmissao", relogio.agora.minus(Duration.ofDays(1)))).codigo()).as("antes do dia da decisão").isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
         assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2028/000001");
         assertThat(naBase(b -> b.fetchValues("SELECT DISTINCT prefixo || '/' || ano FROM serie_documento WHERE encerrada_em IS NULL AND tipo = 'FATURA' ORDER BY 1")).toString())
-            .matches("\\[FAT-(....)/2028, FAT-\\1/2029]");
+            .matches("\\[FAT-(....)/2027, FAT-\\1/2028, FAT-\\1/2029]");
 
-        // Só dois anos depois volta o prefixo simples.
+        // As que nascerem depois herdam o nome: o prefixo simples não volta.
         relogio.agora = em("2029-02-01T10:00:00Z");
         licenciarAte(3);
         assertThat(numero(fatura())).startsWith("FAT-");
         relogio.agora = em("2030-01-02T10:00:00Z");
         licenciarAte(4);
-        assertThat(numero(fatura())).isEqualTo("FAT/2030/000001");
+        assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2030/000001");
+    }
+
+    /** Decidido com o relógio em 2031, FAT/2028 ficava por abrir e, acertado o relógio, nascia outra vez do 1. */
+    @Test
+    void comORelogioAdiantadoAoEncerrarNenhumAnoFicaPorProteger() throws Exception {
+        var copia = passarOAno();
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        relogio.agora = em("2031-01-03T10:00:00Z");
+        repor(copia);
+        admin = entrar("admin");
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        relogio.agora = em("2028-01-04T10:00:00Z");
+        admin = entrar("admin");
+        assertThat(pedir("PUT", "/licenca/desbloqueio", admin, Map.of("ficheiro", emissor.desbloqueio(instalacao, relogio.agora))).estado()).isLessThan(300);
+        licenciarAte(3);
+        assertThat(numero(fatura())).as("a data mínima deste ano não é 2031").matches("FAT-[2-9A-HJ-NP-Z]{4}/2028/000001");
+        assertThat(numero(fatura("dataEmissao", em("2027-12-30T10:00:00Z")))).matches("FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
+        assertThat(emitir(fatura("dataEmissao", em("2027-05-30T10:00:00Z"))).codigo()).as("antes do último que se conhece desse ano").isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+    }
+
+    /** O simétrico: relógio atrasado, e uma cópia que não conhece série nenhuma. */
+    @Test
+    void comORelogioAtrasadoENenhumaSerieNaCopiaTambemNaoNasceOPrefixoSimples() throws Exception {
+        var copia = copiar();
+        relogio.agora = em("2029-02-01T10:00:00Z");
+        licenciarAte(2);
+        assertThat(numero(fatura())).isEqualTo("FAT/2029/000001");
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        relogio.agora = INICIO;
+        repor(copia);
+        admin = entrar("admin");
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        relogio.agora = em("2029-02-02T10:00:00Z");
+        licenciarAte(3);
+        assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2029/000001");
+        assertThat(pedir("POST", "/notas-debito", admin, notaDeDebito()).texto("numero")).startsWith("ND-");
+    }
+
+    /** Todas as linhas da tabela «Quando não batem certo», e as misturas que duas histórias permitem. */
+    @Test
+    void encerrarNuncaFalhaPeloEstadoDasSeries() throws Exception {
+        var vazia = copiar();
+        emitir(2);
+        var dois = copiar();
+        var r2 = Files.readString(ficheiroDoRegisto());
+        emitir(2);
+        var quatro = copiar();
+        var r4 = Files.readString(ficheiroDoRegisto());
+        // A outra história, a partir da mesma cópia: os mesmos números, mais tarde.
+        parar();
+        base = novaBase(dois);
+        Files.writeString(ficheiroDoRegisto(), r2);
+        arrancar();
+        relogio.agora = relogio.agora.plus(Duration.ofDays(2));
+        admin = entrar("admin");
+        numero(fatura("observacoes", "Outra"));
+        var outraDeTres = copiar();
+        emitir(2);
+        var outraDeCinco = copiar();
+
+        var sairam = new ArrayList<String>();
+        encerrarCom("iguais", quatro, r4, sairam);
+        parar();
+        var encerrada = novaBase(base);
+        var rEncerrada = Files.readString(ficheiroDoRegisto());
+        encerrarCom("registo atrasado", quatro, r2, sairam);
+        encerrarCom("registo atrasado, outro hash", outraDeCinco, r4, sairam);
+        encerrarCom("registo à frente", dois, r4, sairam);
+        encerrarCom("registo à frente com data anterior", outraDeTres, r4, sairam);
+        encerrarCom("série que a base não conhece", vazia, r4, sairam);
+        encerrarCom("sem registo", dois, null, sairam);
+        parar();
+        var outraEncerrada = novaBase(base);
+        encerrarCom("sem registo nem séries", vazia, null, sairam);
+        encerrarCom("ilegível", dois, "{", sairam);
+        encerrarCom("de outra Instalação", dois, r4.replaceFirst("GP-....", "GP-XXXX"), sairam);
+        encerrarCom("sem hash", dois, r4.replaceAll("\"hash(Completo)?\":\"[^\"]*\",", ""), sairam);
+        encerrarCom("encerrada no registo", dois, rEncerrada, sairam);
+        encerrarCom("encerrada na base", encerrada, r4, sairam);
+        encerrarCom("encerrada no registo, outra história", outraDeCinco, rEncerrada, sairam);
+        encerrarCom("encerradas dos dois lados com nomes diferentes", outraEncerrada, rEncerrada, sairam);
+        assertThat(sairam).hasSize(15).doesNotHaveDuplicates();
+    }
+
+    private void encerrarCom(String caso, String copia, String ficheiro, List<String> sairam) throws Exception {
+        parar();
+        if (ficheiro == null) Files.deleteIfExists(ficheiroDoRegisto());
+        else Files.writeString(ficheiroDoRegisto(), ficheiro);
+        repor(copia);
+        admin = entrar("admin");
+        var r = decidir("ENCERRAR");
+        assertThat(r.estado()).as("%s: %s", caso, r.corpo()).isEqualTo(204);
+        var numero = numero(fatura());
+        assertThat(numero).as(caso).startsWith("FAT-");
+        sairam.add(numero);
+        assertThat(situacao().get("situacao").asString()).as(caso).isEqualTo("EM_DIA");
+        assertThat(integridade().get("falhas")).as(caso).isEmpty();
+    }
+
+    /** O registo está à frente e parecia provar, mas a base tem documentos mais recentes do que ele: são duas histórias. */
+    @Test
+    void umRegistoAFrenteComDataAnteriorADaBaseNaoProva() throws Exception {
+        emitir(1);
+        var copia = copiar();
+        var deEntao = Files.readAllBytes(ficheiroDoRegisto());
+        emitir(2);
+        parar();
+        var meu = Files.readAllBytes(ficheiroDoRegisto());
+        base = novaBase(copia);
+        Files.write(ficheiroDoRegisto(), deEntao);
+        arrancar();
+        relogio.agora = relogio.agora.plus(Duration.ofDays(2));
+        admin = entrar("admin");
+        assertThat(numero(fatura("observacoes", "Outra"))).isEqualTo("FAT/2027/000002");
+        parar();
+        Files.write(ficheiroDoRegisto(), meu);
+        arrancar();
+        assertThat(situacao().get("motivo").asString()).isEqualTo("REGISTO_DIVERGENTE");
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(SEM_PROVA);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(numero(fatura())).startsWith("FAT-");
+    }
+
+    /** Base e registo recuados à mão, os dois: ninguém os apanha a comparar, mas o documento ainda lá está. */
+    @Test
+    void comABaseEORegistoRecuadosJuntosNaoSeEmitePorCimaDeUmDocumento() throws Exception {
+        emitir(1);
+        var deEntao = Files.readAllBytes(ficheiroDoRegisto());
+        emitir(1);
+        aAdulterar("UPDATE serie_documento s SET proximo_numero = 2, ultimo_hash = f.hash, ultimo_hash_completo = f.hash_completo FROM fatura f WHERE f.serie = s.id AND f.sequencia = 1");
+        Files.write(ficheiroDoRegisto(), deEntao);
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIE_INCOMPLETA);
+        assertThat(contar("fatura")).isEqualTo(2);
+    }
+
+    /** O que faria quem tem a palavra-passe da base: chamar «perdido no restauro» a um documento que apagou. */
+    @Test
+    void umaLacunaInventadaEUmaFalha() {
+        emitir(5);
+        var lacuna = "INSERT INTO serie_lacuna SELECT serie, %d, %d, hash, hash_completo, emitida_por, now() FROM fatura WHERE sequencia = %2$d";
+        aAdulterar(lacuna.formatted(3, 3), "CREATE TEMP TABLE l AS SELECT id, lancamento FROM fatura WHERE sequencia = 3", "DELETE FROM fatura_linha WHERE fatura IN (SELECT id FROM l)",
+            "DELETE FROM fatura WHERE sequencia = 3", "DELETE FROM partida WHERE lancamento IN (SELECT lancamento FROM l)", "DELETE FROM lancamento WHERE id IN (SELECT lancamento FROM l)");
+        assertThat(falhas()).contains("FAT/2027/000003 LACUNA_NAO_BATE", "FAT/2027/000003 NUMERO_EM_FALTA");
+        assertThat(integridade().has("perdidos")).isFalse();
+
+        // Com uma decisão a condizer, mas por cima de um documento que existe.
+        naBase(b -> {
+            b.execute("INSERT INTO restauro (id, motivo, detectado_em) VALUES (gen_random_uuid(), 'BASE_ATRASADA', now())");
+            b.execute("UPDATE restauro SET decisao = 'CONTINUAR', decidido_em = '2027-01-16T10:00:00Z', decidido_por = (SELECT emitida_por FROM fatura LIMIT 1)");
+            return b.execute("INSERT INTO serie_lacuna SELECT serie, 5, 5, hash, hash_completo, emitida_por, '2027-01-16T10:00:00Z' FROM fatura WHERE sequencia = 5");
+        });
+        assertThat(falhas()).contains("FAT/2027/000005 LACUNA_NAO_BATE").doesNotContain("FAT/2027/000004 LACUNA_NAO_BATE");
+    }
+
+    private List<String> falhas() {
+        return integridade().get("falhas").valueStream().map(f -> f.get("numero").asString() + " " + f.get("motivo").asString()).toList();
+    }
+
+    private void aAdulterar(String... comandos) {
+        naBase(b -> {
+            b.execute("SET session_replication_role = replica");
+            for (var sql : comandos) b.execute(sql);
+            return null;
+        });
     }
 
     /** Prova 4, com registo: ele tem uma série que a base não conhece. */
@@ -222,7 +390,8 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         emitir(1);
         var bom = Files.readString(ficheiroDoRegisto());
         for (var mau : List.of("", "{", "null", "[]", "{\"versao\":1}", bom.replace("\"versao\":1", "\"versao\":2"), bom.replaceFirst("GP-....", "GP-XXXX"), bom.replace("\"FAT/2027\"", "\"XYZ/2027\""),
-            bom.replace("\"ultimo\":1", "\"ultimo\":null"))) {
+            bom.replace("\"ultimo\":1", "\"ultimo\":null"), bom.replace("\"ultimo\":1", "\"ultimo\":2147483647"), bom.replaceFirst("\"data\":\"[^\"]*\",", ""),
+            bom.replaceFirst("\"hash\":\"[^\"]*\",", ""), bom.replaceAll("\"hash(Completo)?\":\"[^\"]*\",", ""))) {
             assertThat(mau).isNotEqualTo(bom);
             Files.writeString(ficheiroDoRegisto(), mau);
             assertThat(emitir(fatura()).codigo()).as(mau).isEqualTo(SERIES_POR_CONFIRMAR);

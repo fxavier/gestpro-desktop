@@ -59,6 +59,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
     /** O disco do servidor, que o teste estraga. Só o registo é que falha. */
     protected static class Disco {
         public volatile BooleanSupplier falha = () -> false;
+        public volatile BooleanSupplier leituraFalha = () -> false;
         public volatile long livre = Long.MAX_VALUE;
         /** Corre antes de cada gravação do registo. */
         public volatile Runnable antes = () -> {};
@@ -124,6 +125,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
         return new Ficheiros() {
             @Override
             public Optional<byte[]> ler(String caminho) {
+                if (caminho.equals(REGISTO) && disco.leituraFalha.getAsBoolean()) throw new UncheckedIOException(new IOException("Input/output error"));
                 return f.ler(caminho);
             }
 

@@ -21,7 +21,7 @@ public interface Series {
     /** Recusa com {@code REGISTO_DE_SERIES_INDISPONIVEL} entregar ou imprimir um documento cujo número ainda não está no Registo externo. */
     void exigirNoRegisto(UUID serie, int sequencia);
 
-    /** Os números que saíram e que um restauro perdeu, por ordem. */
+    /** Os números que se deram por perdidos num restauro, por ordem. Só valem os que têm decisão. */
     List<Lacuna> lacunas(UUID serie);
 
     /** Quantos números cada série já deu. Quem verifica os documentos descobre assim que falta o último. */
@@ -34,8 +34,11 @@ public interface Series {
         }
     }
 
-    /** @param hash o do último perdido, em que o documento seguinte se encadeou */
-    record Lacuna(int desde, int ate, String hash, String hashCompleto) {
+    /**
+     * @param hash     o do último perdido, em que o documento seguinte se encadeou
+     * @param decidida se há um restauro decidido pela mesma pessoa no mesmo instante; se não, alguém a inventou
+     */
+    record Lacuna(int desde, int ate, String hash, String hashCompleto, boolean decidida) {
         public boolean tem(int sequencia) {
             return desde <= sequencia && sequencia <= ate;
         }

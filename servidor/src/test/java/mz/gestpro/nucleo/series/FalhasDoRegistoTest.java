@@ -2,11 +2,14 @@ package mz.gestpro.nucleo.series;
 
 import static mz.gestpro.contratos.CodigoErro.ERRO_INTERNO;
 import static mz.gestpro.contratos.CodigoErro.REGISTO_DE_SERIES_INDISPONIVEL;
+import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicInteger;
 import mz.gestpro.CenarioDeReposicao;
@@ -63,6 +66,73 @@ class FalhasDoRegistoTest extends CenarioDeReposicao {
         assertThat(noRegisto("FAT/2027")).isEqualTo(2);
         assertThat(pedirBytes("/faturas/" + fatura.get("id") + "/pdf", admin).estado()).isEqualTo(200);
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000003");
+    }
+
+    /** Um ficheiro preso por um antivírus não é um registo em falta: pedir uma decisão era mandar encerrar séries sem razão. */
+    @Test
+    void umErroDeLeituraPassageiroNaoEUmRegistoEmFalta() {
+        var antiga = fatura();
+        numero(antiga);
+        disco.leituraFalha = () -> true;
+        assertThat(emitir(fatura()).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(decidir("ENCERRAR").codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(pedir("GET", "/series/registo", admin, null).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        disco.leituraFalha = () -> false;
+        assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
+
+        parar();
+        disco.leituraFalha = () -> true;
+        arrancar();
+        assertThat(emitir(fatura()).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(decidir("ENCERRAR").codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(pedirBytes("/faturas/" + antiga.get("id") + "/pdf", admin).codigo()).as("com registo, sem o ler não se sabe se saiu").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(contar("restauro")).isZero();
+        disco.leituraFalha = () -> false;
+        assertThat(numero(fatura())).as("volta sozinho, sem reiniciar nem decidir").isEqualTo("FAT/2027/000003");
+        assertThat(contar("restauro")).isZero();
+    }
+
+    @Test
+    void repetirAAberturaDoCaixaTambemEsperaPeloRegisto() {
+        numero(fatura());
+        var terminal = pedir("POST", "/terminais-pos", admin, Map.of("codigo", "T1", "nome", "Caixa 1")).texto("id");
+        assertThat(pedir("PUT", "/terminais-pos/" + terminal + "/posto", admin, Map.of("posto", postoDe(admin))).estado()).isLessThan(300);
+        var pedido = Map.of("id", UUID.randomUUID(), "terminal", terminal, "fundoInicial", "100.00");
+        disco.falha = () -> true;
+        assertThat(pedir("POST", "/caixa/sessoes", admin, pedido).codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(contar("sessao_caixa")).isEqualTo(1);
+        assertThat(pedir("POST", "/caixa/sessoes", admin, pedido).codigo()).as("nem repetindo").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        disco.falha = () -> false;
+        assertThat(pedir("POST", "/caixa/sessoes", admin, pedido).texto("numero")).isEqualTo("CXS/2027/000001");
+        assertThat(noRegisto("CXS/2027")).isEqualTo(1);
+    }
+
+    @Test
+    void umaDecisaoComORegistoPorGravarDizSeEPrecisoRepetiLa() throws Exception {
+        emitir(1);
+        var copia = copiar();
+        emitir(1);
+        reporAMao(copia);
+        disco.falha = () -> true;
+        var r = decidir("ENCERRAR");
+        assertThat(r.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(r.corpo().get("detalhes").toString()).as("o ficheiro que há ainda vale: acerta-se na emissão seguinte").isEqualTo("{\"decidido\":\"sim\"}");
+        disco.falha = () -> false;
+        assertThat(numero(fatura())).startsWith("FAT-");
+
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        arrancar();
+        disco.falha = () -> true;
+        r = decidir("ENCERRAR");
+        assertThat(r.codigo()).isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(r.corpo().get("detalhes").get("decidido").asString()).isEqualTo("sim");
+        assertThat(r.corpo().get("detalhes").has("repetir")).as("sem ficheiro nenhum, só outra decisão o cria").isTrue();
+        assertThat(r.texto("title")).doesNotContain("documento").contains("repita");
+        disco.falha = () -> false;
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(numero(fatura())).startsWith("FAT-");
     }
 
     @Test

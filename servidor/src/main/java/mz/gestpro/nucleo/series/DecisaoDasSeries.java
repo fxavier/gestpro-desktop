@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
@@ -72,7 +73,7 @@ class DecisaoDasSeries {
 
     @Transactional(readOnly = true)
     Estado consultar() {
-        // Primeiro o ficheiro e depois a base, como em toda a parte.
+        // Primeiro o ficheiro e depois a base, como em toda a parte. Se não se conseguir ler, a resposta é a do registo indisponível.
         var ficheiro = registo.ler();
         var base = registo.base();
         var porDecidir = registo.porDecidir();
@@ -97,13 +98,15 @@ class DecisaoDasSeries {
     @Transactional(propagation = Propagation.MANDATORY)
     void decidir(Decisao decisao, UUID autor) {
         vez.lock();
+        // Sem ficheiro válido, a base não chega para o refazer: se não ficar gravado, só outra decisão o cria.
+        var repetir = new AtomicBoolean();
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCommit() {
                 try {
                     registo.refazer();
                 } catch (Recusa e) {
-                    throw new Recusa(e.codigo(), Map.of("decidido", "sim"));
+                    throw new Recusa(e.codigo(), repetir.get() ? Map.of("decidido", "sim", "repetir", "sim") : Map.of("decidido", "sim"));
                 }
             }
 
@@ -114,7 +117,9 @@ class DecisaoDasSeries {
         });
         // Quem estiver a numerar acaba primeiro; quem vier a seguir espera. Ler continua a poder-se.
         bd.execute("LOCK TABLE serie_documento IN EXCLUSIVE MODE");
+        registo.exigirIniciado();
         var ficheiro = registo.ler();
+        repetir.set(ficheiro == null);
         var base = registo.base();
         var motivo = registo.motivo(ficheiro, base);
         if (registo.porDecidir().isEmpty()) {
@@ -150,7 +155,7 @@ class DecisaoDasSeries {
             }
             if (e.ultimo() >= desde) {
                 s.setProximoNumero(e.ultimo() + 1);
-                s.setUltimaData(e.data());
+                s.setUltimaData(maior(s.getUltimaData(), e.data()));
                 s.setUltimoHash(e.hash());
                 s.setUltimoHashCompleto(e.hashCompleto());
             } else if (s.getUltimaData() == null) s.setUltimaData(e.data());
@@ -166,8 +171,8 @@ class DecisaoDasSeries {
 
     /**
      * O nome leva quatro caracteres ao acaso e não um contador: quem repuser duas vezes a mesma cópia não sabe que já
-     * houve um «FAT-2». Vale para o ano corrente e o seguinte, porque a história que se perdeu podia já lá ter chegado; e
-     * para os que a base já conhece, se o relógio desta máquina estiver atrasado.
+     * houve um «FAT-2». Abre do último ano conhecido ao seguinte ao de hoje, porque a história que se perdeu podia já lá ter
+     * chegado. Os outros anos, se o relógio estava errado, herdam o nome ao nascer ({@code SeriesNaBase.criarSeFaltar}).
      */
     private void encerrar(Ficheiro ficheiro, UUID autor, Instant agora) {
         var hoje = Maputo.dia(agora);
@@ -178,11 +183,23 @@ class DecisaoDasSeries {
         do sufixo = "-" + ACASO.ints(4, 0, ALFABETO.length()).mapToObj(i -> ALFABETO.substring(i, i + 1)).collect(Collectors.joining());
         while (jaUsado(usados, sufixo));
 
-        int ate = Math.max(hoje.getYear(), conhecidas.values().stream().mapToInt(SerieDocumentoRecord::getAno).max().orElse(0)) + 1;
+        int desde = Math.min(hoje.getYear(), conhecidas.values().stream().mapToInt(SerieDocumentoRecord::getAno).max().orElse(hoje.getYear()));
         encerrarAbertas(DSL.noCondition(), autor, agora);
-        for (int ano = hoje.getYear(); ano <= ate; ano++)
-            // A data mínima é o dia da decisão: nada nasce com data anterior à dos documentos perdidos.
-            for (var tipo : Tipo.values()) nova(tipo, tipo.prefixo() + sufixo, ano, hoje).store();
+        for (int ano = desde; ano <= hoje.getYear() + 1; ano++)
+            for (var tipo : Tipo.values()) nova(tipo, tipo.prefixo() + sufixo, ano, minima(conhecidas, tipo, ano, hoje)).store();
+    }
+
+    /**
+     * O dia da decisão, para nada nascer antes dos documentos perdidos. Num ano que já passou, isso fechava a série: vale o
+     * último dia que se conhece dela.
+     */
+    private static LocalDate minima(Map<String, SerieDocumentoRecord> conhecidas, Tipo tipo, int ano, LocalDate hoje) {
+        return conhecidas.values().stream().filter(s -> s.getTipo().equals(tipo.name()) && s.getAno() == ano).map(SerieDocumentoRecord::getUltimaData)
+            .reduce(ano < hoje.getYear() ? null : hoje, DecisaoDasSeries::maior);
+    }
+
+    private static LocalDate maior(LocalDate a, LocalDate b) {
+        return a == null || b != null && b.isAfter(a) ? b : a;
     }
 
     private static boolean jaUsado(Set<String> nomes, String sufixo) {

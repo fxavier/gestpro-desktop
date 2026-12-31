@@ -43,7 +43,7 @@ class Integridade {
     static final int LOTE = 500, MAXIMO = 1000;
     private static final Pattern NUMERO = Pattern.compile("[A-Z]+(-[A-Z0-9]{4})?/[0-9]{4}/[0-9]{6,}");
 
-    enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA }
+    enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE }
 
     record Falha(String numero, Motivo motivo) {}
 
@@ -76,8 +76,11 @@ class Integridade {
             if (especie == Especie.NOTA_CREDITO) tirarDevolucoes(porLancar);
             for (var tipo : especie.series)
                 for (var serie : series.estados(tipo)) {
-                    var lacunas = series.lacunas(serie.serie());
+                    var todas = series.lacunas(serie.serie());
+                    var lacunas = todas.stream().filter(Series.Lacuna::decidida).toList();
                     for (var l : lacunas) perdidos.add(new Intervalo(serie.numero(l.desde()), serie.numero(l.ate())));
+                    // Uma lacuna sem decisão não desculpa nada: os números dela continuam em falta.
+                    for (var l : todas) if (!l.decidida()) falhas.add(new Falha(serie.numero(l.desde()), Motivo.LACUNA_NAO_BATE));
                     verificadas += verificar(especie, serie, lacunas, lote, porLancar, falhas);
                 }
             // Os que sobram: o documento foi apagado, ou já tem outro lançamento.
@@ -139,6 +142,7 @@ class Integridade {
                 var numero = d.texto("numero");
                 emFalta(serie, lacunas, esperado, d.sequencia(), falhas);
                 if (d.sequencia() > esperado) anterior = lacunas.stream().filter(l -> l.ate() == d.sequencia() - 1).findFirst().map(Anterior::de).orElse(anterior);
+                if (lacunas.stream().anyMatch(l -> l.tem(d.sequencia()))) falhas.add(new Falha(numero, Motivo.LACUNA_NAO_BATE));
                 esperado = d.sequencia() + 1;
                 verificados++;
                 if (d.sequencia() > serie.ultimo()) falhas.add(new Falha(numero, Motivo.NUMERO_ACIMA_DO_ULTIMO));

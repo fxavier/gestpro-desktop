@@ -60,20 +60,20 @@ class SeriesTest {
 
     @Test
     void aPrimeiraEmissaoDoAnoCriaASerieEComecaEmUm() {
-        assertThat(numerar(em("06-15"))).isEqualTo("FAT/" + ano + "/000001");
-        assertThat(numerar(em("06-15"))).isEqualTo("FAT/" + ano + "/000002");
+        assertThat(numerar(em("06-15"))).isEqualTo("VND/" + ano + "/000001");
+        assertThat(numerar(em("06-15"))).isEqualTo("VND/" + ano + "/000002");
     }
 
     @Test
     void aSerieDoAnoSeguinteNasceSozinhaEAsOutrasNao() {
-        assertThat(numerar(Instant.parse((ano + 1) + "-01-02T10:00:00Z"))).isEqualTo("FAT/" + (ano + 1) + "/000001");
+        assertThat(numerar(Instant.parse((ano + 1) + "-01-02T10:00:00Z"))).isEqualTo("VND/" + (ano + 1) + "/000001");
         for (var outro : new int[] {ano - 1, ano + 2})
             assertThatThrownBy(() -> numerar(Instant.parse(outro + "-06-15T10:00:00Z"))).isInstanceOf(Recusa.class).hasMessage("SERIE_NAO_ENCONTRADA");
     }
 
     @Test
     void oAnoEODiaSaoOsDeMaputo() {
-        assertThat(numerar(Instant.parse(ano + "-12-31T22:30:00Z"))).startsWith("FAT/" + (ano + 1));
+        assertThat(numerar(Instant.parse(ano + "-12-31T22:30:00Z"))).startsWith("VND/" + (ano + 1));
         numerar(em("06-15"));
         // 22:30 UTC do dia 14 já é dia 15 em Maputo; 21:30 ainda é dia 14.
         numerar(Instant.parse(ano + "-06-14T22:30:00Z"));
@@ -85,11 +85,11 @@ class SeriesTest {
     void umaTransaccaoDesfeitaDevolveONumeroEADataDoUltimo() {
         numerar(em("06-15"));
         new TransactionTemplate(gestor).executeWithoutResult(t -> {
-            series.numerar(Series.Tipo.FATURA, em("06-20"));
+            series.numerar(Series.Tipo.VENDA, em("06-20"));
             t.setRollbackOnly();
         });
         assertThat(numerar(em("06-16"))).endsWith("/000002");
-        assertThat(series.estados(Series.Tipo.FATURA)).singleElement().satisfies(e -> {
+        assertThat(series.estados(Series.Tipo.VENDA)).singleElement().satisfies(e -> {
             assertThat(e.ano()).isEqualTo(ano);
             assertThat(e.ultimo()).isEqualTo(2);
         });
@@ -100,12 +100,12 @@ class SeriesTest {
     void oQueATransaccaoNumerouNaoVaiParaORegistoAntesDoCommit() {
         numerar(em("06-15"));
         new TransactionTemplate(gestor).executeWithoutResult(t -> {
-            series.numerar(Series.Tipo.FATURA, em("06-15"));
+            series.numerar(Series.Tipo.VENDA, em("06-15"));
             series.numerar(Series.Tipo.NOTA_DEBITO, em("06-15"));
             series.numerar(Series.Tipo.NOTA_CREDITO, em("06-15"));
             t.setRollbackOnly();
         });
-        assertThat(registo.ler().series()).hasEntrySatisfying("FAT/" + ano, e -> assertThat(e.ultimo()).isEqualTo(1)).doesNotContainKeys("ND/" + ano, "NC/" + ano);
+        assertThat(registo.ler().series()).hasEntrySatisfying("VND/" + ano, e -> assertThat(e.ultimo()).isEqualTo(1)).doesNotContainKeys("ND/" + ano, "NC/" + ano);
         assertThat(numerar(em("06-15"))).endsWith("/000002");
     }
 
@@ -116,27 +116,28 @@ class SeriesTest {
             for (int i = 0; i < 50; i++) {
                 boolean falha = i % 5 == 0;
                 tarefas.add(() -> new TransactionTemplate(gestor).execute(t -> {
-                    var numero = series.numerar(Series.Tipo.FATURA, em("06-15")).texto();
+                    var numero = series.numerar(Series.Tipo.VENDA, em("06-15")).texto();
                     if (falha) t.setRollbackOnly();
                     return falha ? "" : numero;
                 }));
             }
             var numeros = new ArrayList<String>();
             for (var f : executor.invokeAll(tarefas, 60, java.util.concurrent.TimeUnit.SECONDS)) if (!f.get().isEmpty()) numeros.add(f.get());
-            assertThat(numeros).containsExactlyInAnyOrderElementsOf(IntStream.rangeClosed(1, 40).mapToObj(n -> "FAT/%d/%06d".formatted(ano, n)).toList());
+            assertThat(numeros).containsExactlyInAnyOrderElementsOf(IntStream.rangeClosed(1, 40).mapToObj(n -> "VND/%d/%06d".formatted(ano, n)).toList());
         }
     }
 
     @Test
     void semTransaccaoNaoSeNumera() {
-        assertThatThrownBy(() -> series.numerar(Series.Tipo.FATURA, em("06-15"))).isInstanceOf(IllegalTransactionStateException.class);
+        assertThatThrownBy(() -> series.numerar(Series.Tipo.VENDA, em("06-15"))).isInstanceOf(IllegalTransactionStateException.class);
     }
 
     private Instant em(String mesEDia) {
         return Instant.parse(ano + "-" + mesEDia + "T10:00:00Z");
     }
 
+    /** Vendas, que não têm cadeia: uma fatura numerada sem documento nem hash deixava de valer como prova no registo. */
     private String numerar(Instant data) {
-        return new TransactionTemplate(gestor).execute(t -> series.numerar(Series.Tipo.FATURA, data).texto());
+        return new TransactionTemplate(gestor).execute(t -> series.numerar(Series.Tipo.VENDA, data).texto());
     }
 }

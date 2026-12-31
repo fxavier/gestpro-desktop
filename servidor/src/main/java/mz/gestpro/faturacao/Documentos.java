@@ -195,7 +195,7 @@ class Documentos {
         if (sequencia == 1) return Anterior.NENHUM;
         return bd.select(HASH, HASH_COMPLETO).from(tabela).where(SERIE.eq(serie), SEQUENCIA.eq(sequencia - 1))
             .fetchOptional(r -> new Anterior(r.value1(), r.value2()))
-            .or(() -> series.lacunas(serie).stream().filter(l -> l.ate() == sequencia - 1).findFirst().map(Anterior::de)).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
+            .or(() -> series.lacunas(serie).stream().filter(l -> l.decidida() && l.ate() == sequencia - 1).findFirst().map(Anterior::de)).orElseThrow(() -> new Recusa(CodigoErro.SERIE_INCOMPLETA));
     }
 
     private <R extends TableRecord<?>> List<Documento<R>> comLinhas(Table<R> tabela, List<R> cabecalhos) {

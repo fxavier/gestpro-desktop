@@ -1,7 +1,11 @@
 package mz.gestpro.nucleo.series;
 
+import static mz.gestprobd.Tables.RESTAURO;
 import static mz.gestprobd.Tables.SERIE_DOCUMENTO;
 import static mz.gestprobd.Tables.SERIE_LACUNA;
+import static org.jooq.impl.DSL.exists;
+import static org.jooq.impl.DSL.field;
+import static org.jooq.impl.DSL.selectOne;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -12,6 +16,7 @@ import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Series;
 import org.jooq.DSLContext;
+import org.jooq.Records;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,8 +72,9 @@ class SeriesNaBase implements Series {
     @Override
     @Transactional
     public List<Lacuna> lacunas(UUID serie) {
-        return bd.selectFrom(SERIE_LACUNA).where(SERIE_LACUNA.SERIE.eq(serie)).orderBy(SERIE_LACUNA.DESDE)
-            .fetch(l -> new Lacuna(l.getDesde(), l.getAte(), l.getHash(), l.getHashCompleto()));
+        var l = SERIE_LACUNA;
+        var decidida = field(exists(selectOne().from(RESTAURO).where(RESTAURO.DECIDIDO_POR.eq(l.DECIDIDA_POR), RESTAURO.DECIDIDO_EM.eq(l.DECIDIDA_EM))));
+        return bd.select(l.DESDE, l.ATE, l.HASH, l.HASH_COMPLETO, decidida).from(l).where(l.SERIE.eq(serie)).orderBy(l.DESDE).fetch(Records.mapping(Lacuna::new));
     }
 
     @Override
@@ -77,12 +83,17 @@ class SeriesNaBase implements Series {
         registo.exigir(RegistoDeSeries.chave(bd.fetchSingle(SERIE_DOCUMENTO, SERIE_DOCUMENTO.ID.eq(serie))), sequencia);
     }
 
-    /** O id da que criou, ou nulo se já havia. */
+    /**
+     * O id da que criou, ou nulo se já havia. Herda o prefixo da última série aberta do mesmo tipo: depois de se encerrarem
+     * séries, o prefixo simples não volta em ano nenhum, por mais errado que estivesse o relógio ao decidir.
+     */
     private UUID criarSeFaltar(Tipo tipo, int ano) {
         var id = UUID.randomUUID();
+        var prefixo = bd.select(SERIE_DOCUMENTO.PREFIXO).from(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.TIPO.eq(tipo.name()), SERIE_DOCUMENTO.ENCERRADA_EM.isNull())
+            .orderBy(SERIE_DOCUMENTO.ANO.desc()).limit(1).fetchOptional(SERIE_DOCUMENTO.PREFIXO).orElse(tipo.prefixo());
         return bd.insertInto(SERIE_DOCUMENTO)
             .set(SERIE_DOCUMENTO.ID, id).set(SERIE_DOCUMENTO.TIPO, tipo.name())
-            .set(SERIE_DOCUMENTO.PREFIXO, tipo.prefixo()).set(SERIE_DOCUMENTO.ANO, ano)
+            .set(SERIE_DOCUMENTO.PREFIXO, prefixo).set(SERIE_DOCUMENTO.ANO, ano)
             .onConflictDoNothing().execute() == 0 ? null : id;
     }
 }
