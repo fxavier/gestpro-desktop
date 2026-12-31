@@ -79,7 +79,9 @@ class DonosDasTabelasTest {
         entry("copia", "copias"),
         entry("fatura", "faturacao"),
         entry("fatura_linha", "faturacao"),
-        entry("fatura_pdf", "faturacao"));
+        entry("fatura_pdf", "faturacao"),
+        entry("impressao", "faturacao"),
+        entry("impressao_resultado", "faturacao"));
 
     @Test
     void todasAsTabelasTemDono() {

@@ -25,6 +25,8 @@ import mz.gestprobd.tables.FaturaLinha;
 import mz.gestprobd.tables.FaturaPdf;
 import mz.gestprobd.tables.Fornecedor;
 import mz.gestprobd.tables.Importacao;
+import mz.gestprobd.tables.Impressao;
+import mz.gestprobd.tables.ImpressaoResultado;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
@@ -181,6 +183,16 @@ public class Tables {
      * The table <code>importacao</code>.
      */
     public static final Importacao IMPORTACAO = Importacao.IMPORTACAO;
+
+    /**
+     * The table <code>impressao</code>.
+     */
+    public static final Impressao IMPRESSAO = Impressao.IMPRESSAO;
+
+    /**
+     * The table <code>impressao_resultado</code>.
+     */
+    public static final ImpressaoResultado IMPRESSAO_RESULTADO = ImpressaoResultado.IMPRESSAO_RESULTADO;
 
     /**
      * The table <code>lancamento</code>.

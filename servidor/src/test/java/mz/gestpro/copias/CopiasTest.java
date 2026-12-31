@@ -262,7 +262,7 @@ class CopiasTest extends CenarioDeCopias {
         try (var cifrado = Files.newInputStream(documentoNoDestino(terceira, um))) {
             Cifra.decifrar(cifrado, chave, claro);
         }
-        assertThat(claro.toByteArray()).isEqualTo(pedirBytes("/faturas/" + um + "/pdf", admin).corpo());
+        assertThat(claro.toByteArray()).isEqualTo(ler(Path.of(dados, "faturas", um + ".pdf")));
 
         // Recusar a chave do fornecedor vale daqui para a frente.
         assertThat(pedir("PUT", "/copias/chave-do-fornecedor", admin, Map.of("autorizar", false)).estado()).isEqualTo(204);
@@ -367,6 +367,29 @@ class CopiasTest extends CenarioDeCopias {
     }
 
     @Test
+    void oDiagnosticoDizSeHaCopiasSemDizerOnde() throws Exception {
+        activarCopias();
+        var boa = relogio.agora.plus(Duration.ofMinutes(1));
+        copia();
+        pen.cabem = 1000;
+        pedirCopia();
+        String texto = null;
+        try (var zip = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(pedirBytes("/diagnostico", admin).corpo()))) {
+            for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
+                var conteudo = new String(zip.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                assertThat(conteudo).as(e.getName()).doesNotContain(destino.toString(), pasta.getFileName().toString());
+                if (e.getName().equals("copias.json")) texto = conteudo;
+            }
+        }
+        var copias = tools.jackson.databind.json.JsonMapper.shared().readTree(texto);
+        assertThat(copias.get("situacao").asString()).isEqualTo("ACTIVAS");
+        assertThat(java.time.Instant.parse(copias.get("ultimaCopia").asString())).isEqualTo(boa);
+        assertThat(copias.has("ultimoTesteBom")).isFalse();
+        assertThat(copias.get("ultimaFalha").get("tipo").asString()).isEqualTo("COPIA");
+        assertThat(copias.get("ultimaFalha").get("erro").asString()).isEqualTo("DESTINO_CHEIO");
+    }
+
+    @Test
     void aVigiaCopiaDeQuatroEmQuatroHorasOuQuandoAlgoMuda() throws Exception {
         activarCopias();
         var vigia = peca(Vigia.class);
@@ -427,8 +450,9 @@ class CopiasTest extends CenarioDeCopias {
         assertThat(ferramenta("", "destino", destino.toString()).codigo()).isZero();
         parar();
         naBase(b -> {
-            b.execute("DROP TABLE copia, copia_config, chave_das_copias");
-            return b.execute("DELETE FROM flyway_schema_history WHERE version = '18'");
+            b.execute("DROP TABLE copia, copia_config, chave_das_copias, impressao_resultado, impressao");
+            b.execute("DROP INDEX movimento_caixa_documento");
+            return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 18");
         });
         arrancar();
         assertThat(estado().get("situacao").asString()).isEqualTo("SEM_CODIGO");

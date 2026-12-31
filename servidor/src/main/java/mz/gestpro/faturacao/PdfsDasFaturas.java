@@ -13,6 +13,7 @@ import java.util.concurrent.Semaphore;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UtilizadorAutenticado;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.slf4j.Logger;
@@ -32,18 +33,26 @@ class PdfsDasFaturas {
     private final Clock clock;
     private final Documentos documentos;
     private final Ficheiros ficheiros;
+    private final Impressoes impressoes;
     private final TransactionTemplate transaccao;
     private final Semaphore vez = new Semaphore(2);
 
-    PdfsDasFaturas(DSLContext bd, Clock clock, Documentos documentos, Ficheiros ficheiros, PlatformTransactionManager gestor) {
+    PdfsDasFaturas(DSLContext bd, Clock clock, Documentos documentos, Ficheiros ficheiros, Impressoes impressoes, PlatformTransactionManager gestor) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.ficheiros = ficheiros;
+        this.impressoes = impressoes;
         this.transaccao = new TransactionTemplate(gestor);
     }
 
-    byte[] obter(Especie especie, UUID id) {
+    /** O ficheiro guardado, na primeira vez. Nas seguintes, uma cópia marcada: o que está guardado não muda. */
+    byte[] entregar(Especie especie, UUID id, UtilizadorAutenticado autor) {
+        var pdf = obter(especie, id);
+        return impressoes.entregarPdf(especie, id, autor) ? naSuaVez(id, () -> Papel.marcar(pdf, TalaoFiscal.SEGUNDA_VIA)) : pdf;
+    }
+
+    private byte[] obter(Especie especie, UUID id) {
         documentos.exigirNoRegisto(especie.tabela, id);
         var sha256 = transaccao.execute(t -> guardado(especie, id));
         if (sha256 == null) {
@@ -57,9 +66,17 @@ class PdfsDasFaturas {
     /** Sem ligação à base: são dez para todos os Postos. E dois de cada vez, para os outros pedidos terem processador. */
     private byte[] desenhar(Especie especie, UUID id) {
         var documento = documentos.obterIntacto(especie.tabela, id);
+        return naSuaVez(id, () -> PdfDaFatura.gerar(documento));
+    }
+
+    private interface Desenho {
+        byte[] fazer() throws IOException;
+    }
+
+    private byte[] naSuaVez(UUID id, Desenho desenho) {
         vez.acquireUninterruptibly();
         try {
-            return PdfDaFatura.gerar(documento);
+            return desenho.fazer();
         } catch (IOException | RuntimeException e) {
             throw porGerar(id, e);
         } finally {

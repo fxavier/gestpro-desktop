@@ -63,6 +63,14 @@ class RestauroTest extends CenarioDeCopias {
     void reporNaMesmaMaquinaContinuaNoNoveEOsPdfDeTodosContinuamAcessiveis() throws Exception {
         var ids = cinco();
         codigoDeEmparelhamento(admin); // por usar, e vai na cópia
+        var talao = java.util.UUID.randomUUID();
+        var pedido = pedir("POST", "/faturas/" + ids.getFirst() + "/impressoes", admin, Map.of("id", talao, "colunas", 42, "paginaDeCodigo", Map.of("nome", "windows-1252", "numero", 16)));
+        assertThat(pedido.estado()).as("%s", pedido.corpo()).isEqualTo(201);
+        assertThat(pedir("PUT", "/impressoes/" + talao + "/resultado", admin, Map.of("resultado", "IMPRESSA")).estado()).isEqualTo(204);
+        var impressoes = impressoes();
+        var gatilhos = gatilhos();
+        assertThat(impressoes).contains(talao.toString(), "IMPRESSA");
+        assertThat(gatilhos).contains("so_acrescimos,impressao,", "so_acrescimos,impressao_resultado,");
         var copia = copia();
         var pdf1 = pedirBytes("/faturas/" + ids.getFirst() + "/pdf", admin).corpo();
         for (int i = 0; i < 3; i++) ids.add(comPdf(fatura()));
@@ -77,6 +85,8 @@ class RestauroTest extends CenarioDeCopias {
         assertThat(r.texto()).as("a chave local chega: não se pede o Código").doesNotContain("Código de recuperação:").contains("Postos activos:", "Utilizadores activos: admin" + System.lineSeparator(), "_antes_");
         assertThat(Files.readAllBytes(ficheiroDoRegisto())).as("a prova desta máquina").isEqualTo(registo);
         assertThat(contar("sessao")).isZero();
+        assertThat(impressoes()).as("sem elas, a 2.ª via passava por original").isEqualTo(impressoes);
+        assertThat(gatilhos()).as("todas as tabelas continuam protegidas").isEqualTo(gatilhos);
         assertThat(contar("codigo_emparelhamento")).isZero();
         assertThat(r.texto()).contains("AVISO: o Código de recuperação que vale agora é o que valia na data desta cópia");
         boolean fechada = naBase(b -> (Boolean) b.fetchValue("SELECT datacl IS NOT NULL AND NOT EXISTS (SELECT FROM aclexplode(datacl) WHERE grantee = 0) FROM pg_database WHERE datname = current_database()"));
@@ -99,6 +109,14 @@ class RestauroTest extends CenarioDeCopias {
         assertThat(pedirBytes("/faturas/" + nona.texto("id") + "/pdf", admin).estado()).isEqualTo(200);
         assertThat(integridade().get("falhas")).isEmpty();
         copia();
+    }
+
+    private String impressoes() {
+        return naBase(b -> b.fetch("SELECT i.*, r.resultado, r.registado_por FROM impressao i LEFT JOIN impressao_resultado r ON r.impressao = i.id ORDER BY i.id").formatCSV());
+    }
+
+    private String gatilhos() {
+        return naBase(b -> b.fetch("SELECT tgname, tgrelid::regclass::text, tgenabled::text, pg_get_triggerdef(oid) FROM pg_trigger WHERE NOT tgisinternal ORDER BY 2, 1").formatCSV());
     }
 
     /** O que lá estava não se perde: fica com outro nome, e numa cópia que a mesma ferramenta sabe repor. */

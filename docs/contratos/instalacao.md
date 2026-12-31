@@ -1,6 +1,6 @@
 # Instalação do Servidor e do Posto
 
-Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a janela; o **Posto** leva só a janela. Nenhum precisa de internet. Há para Windows e para Ubuntu 24.04 e 26.04, sem assinatura e só para testes.
+Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a janela; o **Posto** leva só a janela. Nenhum precisa de internet. Há para Windows, para Ubuntu 24.04 e 26.04 e para macOS, sem assinatura e só para testes.
 
 ## Windows
 
@@ -33,7 +33,20 @@ O cliente recebe uma pasta por versão do Ubuntu, com o `.deb`, tudo de que ele 
 
 ## macOS
 
-Ainda não há instalador. Quando houver, as cópias pedem-lhe o mesmo que aos outros, com isto de diferente: o serviço é um `LaunchDaemon` com uma conta própria, e a ferramenta corre com ela (`sudo -u`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco». **Nada disto está provado.**
+O **Servidor** é um `.pkg` só para Apple Silicon; o **Posto** é um `.dmg` para Apple Silicon e outro para Intel. macOS 13 ou mais recente. Sem assinatura, o macOS bloqueia-os até se autorizarem em Definições > Privacidade e segurança.
+
+| Onde (em `/Library/Application Support`) | O quê | Quem acede |
+| --- | --- | --- |
+| `GestPro Servidor/pacote` | Java, PostgreSQL, scripts | todos lêem, só root altera |
+| `GestPro` | servidor, dados e configuração | root e `_gestpro`; os outros só lêem o programa |
+| `GestPro Base de Dados` | `dados/`, palavras-passe, `versao.txt` e `copias-de-actualizacao/` | root; `_gestprobd` só entra em `dados/` |
+
+- Serviços do launchd: `mz.gestpro.servidor` e `mz.gestpro.base-dados`. O servidor tenta sozinho até a base responder.
+- `Aplicações/GestPro Servidor` tem a janela, «Dados de acesso» e «Remover o servidor», que deixa os dados.
+- As recusas acontecem antes de trocar ficheiros. A razão fica no Registo do instalador.
+- O instalador não mexe na firewall; se estiver ligada, os dados de acesso dizem o que fazer.
+- Os registos ficam em `/Library/Logs/GestPro` e rodam sozinhos.
+- **Cópias de segurança:** o serviço e a ferramenta correm com `_gestpro` (`sudo -u _gestpro`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco». **Está por provar.**
 
 ## Regras de quem instala
 

@@ -232,3 +232,53 @@ jobs:
           for e in "${esperas[@]}"; do wait "$e" || codigo=1; done
           cat prova-*.txt
           exit "$codigo"
+
+  instalador-macos:
+    name: Instalador · ${{ matrix.alvo }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { alvo: macOS Apple Silicon, runner: macos-15, servidor: true }
+          - { alvo: macOS Intel (só Posto), runner: macos-15-intel, servidor: false }
+    env:
+      PG_DIR: ${{ github.workspace }}/.pg
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: matrix.servidor
+        with: { distribution: temurin, java-version: '25' }
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        if: matrix.servidor
+        with: { cache-provider: basic }
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: cliente/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: cliente/pnpm-lock.yaml }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: cliente/src-tauri }
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: matrix.servidor
+        with:
+          path: .pg
+          key: pg-18.7-3-${{ runner.os }}
+      - name: Compilar o Posto
+        working-directory: cliente
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm tauri build --bundles dmg
+      - name: Compilar o Servidor, com uma chave de licenças que só existe nesta execução
+        if: matrix.servidor
+        run: |
+          node instaladores/provar.mjs chave
+          (cd servidor && ./gradlew bootJar --console=plain)
+          instaladores/preparar.sh
+          (cd cliente && pnpm tauri bundle --bundles app --config src-tauri/tauri.servidor-macos.conf.json)
+          instaladores/macos/montar.sh "cliente/src-tauri/target/release/bundle/macos/GestPro Servidor.app" "$RUNNER_TEMP/GestPro Servidor.pkg"
+      - name: Posto · copiar do .dmg e abrir a janela
+        run: instaladores/macos/provar.sh posto cliente/src-tauri/target/release/bundle/dmg/GestPro_*.dmg
+      - name: Servidor · instalar sem rede, usar, reiniciar, actualizar e remover
+        if: matrix.servidor
+        run: instaladores/macos/provar.sh servidor "$RUNNER_TEMP/GestPro Servidor.pkg" "$PWD/cliente/src-tauri/target/release/bundle/macos/GestPro Servidor.app"

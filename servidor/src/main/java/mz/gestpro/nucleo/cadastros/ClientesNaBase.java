@@ -96,12 +96,12 @@ class ClientesNaBase implements Clientes {
         return consultar(id);
     }
 
-    void activar(UUID id, boolean activo, UUID autor) {
+    void activar(UUID id, boolean activo, String motivo, UUID autor) {
         var c = trancar(id);
         // Depois de o trancar: já se vê o que estava a ser emitido.
         if (!activo && dividas.stream().anyMatch(d -> d.temPorPagar(id))) throw new Recusa(CodigoErro.CLIENTE_COM_DIVIDA);
         c.setActivo(activo);
-        historico.activar(c, activo, autor);
+        historico.activar(c, activo, motivo, autor);
         c.update();
     }
 

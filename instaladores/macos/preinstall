@@ -1,0 +1,8 @@
+#!/bin/bash
+PATH=/usr/bin:/bin:/usr/sbin:/sbin
+# Recusa antes de trocar qualquer ficheiro. Só depois pára os serviços e tira o programa antigo.
+set -e
+instalacao=$(cd "$(dirname "$0")" && pwd)/pacote/instalacao/gestpro-instalacao.sh
+bash "$instalacao" verificar
+bash "$instalacao" parar
+rm -rf "/Library/Application Support/GestPro Servidor/pacote"

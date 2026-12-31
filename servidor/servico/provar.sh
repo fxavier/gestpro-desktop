@@ -84,7 +84,7 @@ esac
 diagnostico() {
   case "$RUNNER_OS" in
     Linux) sudo journalctl -u gestpro-servidor --no-pager | tail -80 ;;
-    macOS) sudo tail -80 /Library/Logs/GestPro/servidor.log ;;
+    macOS) sudo tail -n 80 /Library/Logs/GestPro/arranque.log /Library/Logs/GestPro/servidor/servidor.log ;;
     Windows) tail -n 80 "$base"/logs/* ;;
   esac
 }

@@ -48,11 +48,16 @@ class OperacoesDeRecebimentos {
     record AnulacaoDeRecebimento(@NotNull(message = FALTA) @Size(min = 5, max = 500, message = DE_5_A_500) String motivo, UUID sessaoCaixa) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Recebimento(UUID id, String valor, Instant recebidoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String observacoes, UUID lancamento, UUID autor, boolean anulado, String motivoAnulacao) {
+    record Recebimento(UUID id, String valor, Instant recebidoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String observacoes, UUID lancamento, UUID autor, boolean anulado, String motivoAnulacao,
+            byte[] abrirGaveta) {
         static Recebimento de(Recebimentos.Recebido recebido) {
+            return de(recebido, null);
+        }
+
+        static Recebimento de(Recebimentos.Recebido recebido, byte[] abrirGaveta) {
             var r = recebido.recebimento();
             return new Recebimento(r.getId(), r.getValor().toPlainString(), r.getRecebidoEm(), r.getMeio(), r.getContaBancaria(), r.getSessaoCaixa(), r.getObservacoes(), r.getLancamento(), r.getAutor(),
-                recebido.motivoDaAnulacao() != null, recebido.motivoDaAnulacao());
+                recebido.motivoDaAnulacao() != null, recebido.motivoDaAnulacao(), abrirGaveta);
         }
     }
 
@@ -63,12 +68,29 @@ class OperacoesDeRecebimentos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ContaCorrente(String emAberto, String vencido, String creditoUtilizado, String limiteCredito, List<MovimentoDaConta> itens, int total) {}
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record FactoDoCliente(UUID id, String tipo, Instant data, String numero, String debito, String credito, String venda, String motivo, UUID autor, String valor, String fatura) {
+        static FactoDoCliente de(Saldos.Facto f) {
+            var m = f.movimento();
+            // Uma mudança de situação não tem número, nem por isso valores.
+            var documento = m.numero() != null;
+            var compensacao = f.abatida() != null;
+            var partida = documento && !compensacao;
+            return new FactoDoCliente(m.documento(), m.tipo(), m.data(), m.numero(), partida ? m.debito().toPlainString() : null, partida ? m.credito().toPlainString() : null,
+                f.venda(), f.motivo(), f.autor(), compensacao ? m.debito().toPlainString() : null, f.abatida());
+        }
+    }
+
+    record HistoricoDoCliente(List<FactoDoCliente> itens, int total) {}
+
     private final Recebimentos recebimentos;
     private final Saldos saldos;
+    private final Meios meios;
 
-    OperacoesDeRecebimentos(Recebimentos recebimentos, Saldos saldos) {
+    OperacoesDeRecebimentos(Recebimentos recebimentos, Saldos saldos, Meios meios) {
         this.recebimentos = recebimentos;
         this.saldos = saldos;
+        this.meios = meios;
     }
 
     /** O cartão e o crédito são só do POS. */
@@ -87,20 +109,24 @@ class OperacoesDeRecebimentos {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:pagar")
     Recebimento receberFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoRecebimento p) {
-        return Recebimento.de(recebimentos.receberFatura(id, p.pedido(), autor));
+        return feito(recebimentos.receberFatura(id, p.pedido(), autor), autor);
     }
 
     @PostMapping("/notas-debito/{id}/recebimentos")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:nd:liquidar")
     Recebimento receberNotaDeDebito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoRecebimento p) {
-        return Recebimento.de(recebimentos.receberNotaDeDebito(id, p.pedido(), autor));
+        return feito(recebimentos.receberNotaDeDebito(id, p.pedido(), autor), autor);
+    }
+
+    private Recebimento feito(Recebimentos.Recebido recebido, UtilizadorAutenticado autor) {
+        return Recebimento.de(recebido, meios.impulso(recebido.recebimento().getSessaoCaixa(), autor.posto()));
     }
 
     @PostMapping("/recebimentos/{id}/anulacao")
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:gerir")
     Recebimento anularRecebimento(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody AnulacaoDeRecebimento p) {
-        return Recebimento.de(recebimentos.anular(id, obrigatorio(p.motivo()), p.sessaoCaixa(), autor));
+        return Recebimento.de(recebimentos.anular(id, obrigatorio(p.motivo()), p.sessaoCaixa(), autor), meios.impulso(p.sessaoCaixa(), autor.posto()));
     }
 
     @GetMapping("/clientes/{id}/conta-corrente")
@@ -111,5 +137,13 @@ class OperacoesDeRecebimentos {
         var s = c.saldos();
         return new ContaCorrente(s.emAberto().toPlainString(), s.vencido().toPlainString(), s.creditoUtilizado().toPlainString(), s.limiteCredito().signum() == 0 ? null : s.limiteCredito().toPlainString(),
             c.itens().stream().map(m -> new MovimentoDaConta(m.documento(), m.tipo(), m.numero(), m.data(), m.debito().toPlainString(), m.credito().toPlainString())).toList(), c.total());
+    }
+
+    @GetMapping("/clientes/{id}/historico")
+    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura")
+    HistoricoDoCliente consultarHistoricoDoCliente(@PathVariable UUID id, @RequestParam(defaultValue = "0") int pagina) {
+        Campos.pagina(pagina);
+        var h = saldos.historico(id, pagina);
+        return new HistoricoDoCliente(h.itens().stream().map(FactoDoCliente::de).toList(), h.total());
     }
 }

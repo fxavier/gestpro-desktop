@@ -60,6 +60,12 @@ class Meios {
         gaveta(sessao).registar(sessao, tipo, valor, descricao, documentoTipo, documento, autor);
     }
 
+    /** Como {@link Gaveta#impulso}. Nulo também sem Caixa. */
+    byte[] impulso(UUID sessao, UUID posto) {
+        var g = gaveta.getIfAvailable();
+        return g == null || sessao == null ? null : g.impulso(sessao, posto);
+    }
+
     private Gaveta gaveta(UUID sessao) {
         var g = gaveta.getIfAvailable();
         if (g == null || sessao == null) throw new Recusa(CodigoErro.SESSAO_CAIXA_FECHADA);

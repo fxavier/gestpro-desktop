@@ -25,6 +25,8 @@ import mz.gestpro.identidade.Codigo;
 import mz.gestprobd.tables.records.CopiaRecord;
 import org.jooq.DSLContext;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -68,14 +70,16 @@ class OperacoesDeCopias {
     private final Auditoria auditoria;
     private final DSLContext bd;
     private final Clock clock;
+    private final TransactionTemplate transaccao;
 
-    OperacoesDeCopias(Vigia vigia, DestinoDasCopias destino, ChavesDasCopias chaves, Auditoria auditoria, DSLContext bd, Clock clock) {
+    OperacoesDeCopias(Vigia vigia, DestinoDasCopias destino, ChavesDasCopias chaves, Auditoria auditoria, DSLContext bd, Clock clock, PlatformTransactionManager gestor) {
         this.vigia = vigia;
         this.destino = destino;
         this.chaves = chaves;
         this.auditoria = auditoria;
         this.bd = bd;
         this.clock = clock;
+        this.transaccao = new TransactionTemplate(gestor);
     }
 
     @GetMapping("/copias")
@@ -83,16 +87,20 @@ class OperacoesDeCopias {
     Estado consultarCopias() {
         // Antes de pedir uma ligação à base: o disco pode não responder.
         var visto = destino.actual().map(d -> new EstadoDoDestino(d, destino.ver())).orElse(null);
-        var situacao = vigia.impedimento().map(c -> switch (c) {
-            case COPIAS_SEM_DESTINO -> Situacao.SEM_DESTINO;
-            case COPIAS_SEM_CODIGO -> Situacao.SEM_CODIGO;
-            default -> Situacao.SEM_ESCOLHA;
-        }).orElse(Situacao.ACTIVAS);
+        var situacao = situacao(vigia);
         var ultima = vigia.ultimaCopia();
         var atrasada = situacao == Situacao.ACTIVAS
             && ultima.map(u -> Duration.between(u.getIniciadaEm(), clock.instant()).abs().compareTo(ATRASADA) >= 0).orElse(true);
         return new Estado(situacao, vigia.emCurso(), atrasada, visto, chaves.haDoFornecedor(), escolhida(),
             tentativa(ultima), tentativa(vigia.ultimaTentativa()), tentativa(vigia.ultimoTeste()));
+    }
+
+    static Situacao situacao(Vigia vigia) {
+        return vigia.impedimento().map(c -> switch (c) {
+            case COPIAS_SEM_DESTINO -> Situacao.SEM_DESTINO;
+            case COPIAS_SEM_CODIGO -> Situacao.SEM_CODIGO;
+            default -> Situacao.SEM_ESCOLHA;
+        }).orElse(Situacao.ACTIVAS);
     }
 
     private static Tentativa tentativa(Optional<CopiaRecord> linha) {
@@ -107,8 +115,13 @@ class OperacoesDeCopias {
     @PostMapping("/copias")
     @ResponseStatus(HttpStatus.ACCEPTED)
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar", transaccaoPropria = true)
-    void copiarAgora() {
-        vigia.pedirCopia();
+    void copiarAgora(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor) {
+        vigia.pedirCopia(() -> auditar("copia", "PEDIR", Map.of(), autor));
+    }
+
+    /** Só depois de ouvir o disco: estas operações não têm transacção à volta. */
+    private void auditar(String entidade, String operacao, Map<String, ?> depois, UtilizadorAutenticado autor) {
+        transaccao.executeWithoutResult(t -> auditoria.registar(entidade, "unica", operacao, Map.of(), depois, autor.id()));
     }
 
     /** Vale para as cópias seguintes: as que já existem continuam a abrir com as chaves que tinham. */
@@ -128,7 +141,7 @@ class OperacoesDeCopias {
     /** Contra o que está no destino, e não contra a base: é com isso que se repõe num computador novo. */
     @PostMapping("/recuperacao/codigo/confirmacao")
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar", transaccaoPropria = true)
-    Resultado confirmarCodigo(@Valid @RequestBody Confirmacao p) {
+    Resultado confirmarCodigo(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Confirmacao p) {
         var d = destino.actual().orElseThrow(() -> new Recusa(CodigoErro.COPIAS_SEM_DESTINO));
         vigia.exigirDestino();
         byte[] protegida;
@@ -139,11 +152,14 @@ class OperacoesDeCopias {
         } catch (IOException e) {
             throw Vigia.indisponivel(ErroDeCopia.DESTINO_INACESSIVEL.name());
         }
+        boolean abre;
         try {
             Cifra.desproteger(protegida, Codigo.normalizar(p.codigoRecuperacao()));
-            return new Resultado(true);
+            abre = true;
         } catch (Cifra.NaoAbre e) {
-            return new Resultado(false);
+            abre = false;
         }
+        auditar("chave_das_copias", "EXPERIMENTAR_CODIGO", Map.of("abre", abre), autor);
+        return new Resultado(abre);
     }
 }

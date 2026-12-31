@@ -84,9 +84,10 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Series` | Numerar sem falhas |
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
+| `Talao`, `Formatos` | Compor um papel em ESC/POS para a impressora do Posto, e escrever números e datas como no PDF |
 | `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe antes de encurtar uma taxa |
 
-O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
+O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS, e `faturacao.PagamentosDaVenda`, que o POS implementa para o talão mostrar os meios e o troco. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
 
 **Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
 
@@ -110,6 +111,17 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 **Uma fatura não sofre `UPDATE`**, nem durante a emissão: o id nasce no Posto, o lançamento grava-se antes dela e o PDF tem tabela própria.
 
 **PDF de uma fatura:** confere-se o hash da fatura e gera-se em memória, fora de qualquer transacção para não prender uma ligação; depois insere-se a linha em `fatura_pdf` com `ON CONFLICT DO NOTHING`, e só quem a inseriu grava o ficheiro, antes do `COMMIT`. Quem não inseriu lê o que ficou. De outro modo, dois pedidos simultâneos deixavam o SHA-256 de um com o ficheiro do outro, sem conserto possível.
+
+**Impressões e «2.ª via»** (Faturação: `impressao` e `impressao_resultado`, só acréscimos). Um documento leva a marca se já houve alguma impressão dele, em talão ou em PDF, que não se saiba ter falhado: sem resultado, conta. A marca decide-se com `impressao:` e o id do documento trancado (`pg_advisory_xact_lock`), e nessa transacção não se pede outra tranca. O `id` é do Posto; repetir o pedido devolve os mesmos octetos, até se dizer o resultado. A partir daí é recusado: senão, dizia-se que falhou, imprimia-se outra sem marca e voltava-se a pedir a primeira.
+
+- **O talão é o documento fiscal**, com tudo o que o PDF leva de obrigatório e o mesmo hash. Compõe-se em cada pedido a partir do documento já conferido, e não se guarda. O que mudar no texto do talão muda também as segundas vias dos documentos antigos.
+- **O PDF regista a entrega**, porque quem o tem imprime-o sem nós sabermos. Por isso os três `GET …/pdf` são `MANUTENCAO`. Só se regista depois de o ficheiro estar conferido; a marca escreve-se numa cópia em memória, e o ficheiro e o SHA-256 não mudam. Um PDF entregue conta sempre: não aceita `FALHOU`, e um pedido repetido por falha de rede sai marcado. O ponto único recusa um HEAD a tudo o que não seja `CONSULTA`, porque o Spring o atende com o método do GET. Os PDF entregues antes da V19 não estão no registo, e a primeira entrega depois dela sai sem marca: não há instalações com dados a manter, por isso não se inventaram linhas para eles.
+- **A gaveta** abre só na primeira via de uma venda com numerário (`Gaveta.recebeuNaVenda`, que é uma leitura e responde também com o Caixa em Leitura). O que mexe em numerário sem talão de venda traz o impulso em `abrirGaveta`, na própria resposta: sangria, reforço, devolução e anulação no POS, recebimento de uma factura ou nota de débito e a anulação dele, liquidação de uma nota de crédito que devolveu numerário. Vem também ao repetir, mas só com o caixa ainda aberto e no Posto do Terminal dele (`Gaveta.impulso`, a única regra); a anulação do recebimento e a liquidação recusam-se ao repetir, por isso só o trazem uma vez. Excepção: repetir com o mesmo `id` o pedido de um talão de primeira via devolve os mesmos octetos, com a gaveta, mesmo que o caixa tenha fechado entretanto. É o Posto que o manda à impressora.
+- **Os meios de pagamento** saem no talão como no gespro: o que o cliente entregou, o troco, e «A crédito» o que ficou por pagar ao emitir (não é a dívida de hoje, que uma 2.ª via não sabe). O PDF tem só «Recebido», que é o líquido. Numa venda paga em parte a crédito, esse valor não está escrito no talão: é a soma dos «Recebido» menos o troco. É a única diferença de valores entre os dois.
+- **O resultado** só o diz o Posto que pediu a impressão.
+- **O resumo de caixa** só existe depois de o caixa terminar: a contagem é cega.
+- `Talao` só deixa passar o que a página de código tem, e nunca um carácter de controlo: um nome não dá ordens à impressora. Todos os comandos ESC/POS se escrevem ali.
+- Os talões de referência estão em `servidor/src/test/resources/taloes`, em octetos e em texto. Para os mudar, `GRAVAR_TALOES=1 ./gradlew test --tests '*TaloesDeReferenciaTest'`, e revê-se a diferença dos `.txt`.
 
 **O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão e o autor; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento. Nem quem apague um documento com o seu lançamento e o dê por perdido, com uma lacuna **e** um restauro decidido pela mesma pessoa no mesmo instante; uma lacuna sem essa decisão, ou por cima de um documento que existe, dá `LACUNA_NAO_BATE`. As séries `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`, e as lacunas delas, não se verificam.
 
@@ -154,7 +166,15 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, contas bancárias, terminais, armazéns e taxas, e as anulações e cancelamentos. Os documentos fiscais não se repetem lá: já dizem quem os emitiu. Nunca leva palavras-passe, PIN nem códigos.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries, taxas e cópias de segurança (a escolha, cada pedido de cópia e cada experiência do Código de recuperação), e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
+
+## Histórico do cliente
+
+É uma consulta: os documentos são da Faturação, que pede as mudanças de situação ao Núcleo (`nucleo.MudancasDeSituacao`) e o número da venda ao POS (`faturacao.VendasNosDocumentos`). A compensação de uma nota de crédito aparece só aqui, sem débito nem crédito: na conta-corrente seria um segundo crédito.
+
+## Diagnóstico
+
+Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostico`, um ficheiro JSON do zip. **Nenhuma leva dados pessoais nem segredos**: contagens e versões, nunca o que as linhas têm. Os registos recolhem-se em memória (os últimos 500, desde o arranque), sem argumentos nem mensagens de excepções, e a mensagem só vai se for de uma classe nossa. Por isso a mensagem de `LOG` é sempre uma constante, e os dados vão nos argumentos (`DiagnosticoTest` falha se não for).
 
 ## O segundo hash
 
@@ -200,5 +220,7 @@ Esconder o destino não devolve a prova que ele tirava. Com um `REGISTO_DIVERGEN
 - A Licença vai na cópia, mas a ferramenta não a repõe: noutra máquina seria de outra Instalação.
 - Ainda não se abre uma cópia com a chave do fornecedor: a ferramenta só usa a desta máquina ou o código. Falta fazê-lo quando essa chave existir.
 - Um fio preso num disco que nunca responde fica preso até o servidor reiniciar. Abandonam-se cada vez mais devagar.
+- `repor` e `destino` correm sem sessão, na mão de quem administra o computador, e por isso sem autor na auditoria. A reposição fica em `restauro`, com a data e a da cópia; quem decidir as séries a seguir fica com o nome.
+- As impressões voltam ao que eram na cópia: o que se imprimiu depois dela pode voltar a sair sem «2.ª via».
 - Só discos e pens ligados ao servidor. Uma pasta de rede não está provada.
 - Uma reposição não traz de volta os pacotes de taxas importados depois da cópia.

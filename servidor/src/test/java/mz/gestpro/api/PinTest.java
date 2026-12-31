@@ -31,7 +31,8 @@ class PinTest extends CenarioDaApi {
     /** Tudo a que um caixa entrado por PIN chega. Acrescentar uma linha é uma decisão. */
     private static final Set<String> POR_PIN = Set.of("consultarSessao", "sair", "listarModulos", "consultarLicenca",
         "listarTerminais", "listarSessoesDeCaixa", "abrirCaixa", "consultarSessaoDeCaixa", "listarMovimentosDeCaixa", "reforcarCaixa", "sangrarCaixa", "fecharCaixa", "cancelarCaixa",
-        "abrirSessaoPos", "fecharSessaoPos", "procurarProdutosPos", "listarVendas", "vender", "consultarVenda", "devolverVenda");
+        "abrirSessaoPos", "fecharSessaoPos", "procurarProdutosPos", "listarVendas", "vender", "consultarVenda", "devolverVenda",
+        "imprimirDocumento", "imprimirNotaDeCredito", "imprimirNotaDeDebito", "registarResultado", "folhaDeTeste", "imprimirResumoDeCaixa");
     private static final String PIN = "739158", ERRADO = "862047";
 
     @Autowired DSLContext bd;

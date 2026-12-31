@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>mz.gestpro.base-dados</string>
+    <key>UserName</key><string>_gestprobd</string>
+    <key>GroupName</key><string>_gestprobd</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Library/Application Support/GestPro Servidor/pacote/instalacao/base-de-dados.sh</string>
+        <string>/Library/Application Support/GestPro Base de Dados/dados</string>
+        <string>@PORTO@</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>ExitTimeOut</key><integer>120</integer>
+    <key>Umask</key><integer>63</integer>
+    <!-- O launchd dá 256 ficheiros abertos por omissão. -->
+    <key>SoftResourceLimits</key>
+    <dict><key>NumberOfFiles</key><integer>4096</integer></dict>
+</dict>
+</plist>

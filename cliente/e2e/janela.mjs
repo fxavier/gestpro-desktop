@@ -13,6 +13,7 @@ import process from 'node:process';
 import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { constants, inflateSync } from 'node:zlib';
 
 const raiz = fileURLToPath(new URL('../..', import.meta.url));
 const pasta = mkdtempSync(path.join(tmpdir(), 'gestpro-prova-'));
@@ -161,6 +162,20 @@ const elemento = (xpath) =>
 const clicar = async (xpath) => janela('POST', `/element/${await elemento(xpath)}/click`, {});
 const botao = (nome) => clicar(`//button[normalize-space()="${nome}" and not(@disabled)]`);
 const ligacao = (nome) => clicar(`//nav//a[normalize-space()="${nome}"]`);
+
+/** O título de um PDF marcado acaba em «(2.ª via)». Está num objecto comprimido, em hexadecimal por causa do «ª». */
+function segundaVia(pdf) {
+  const partes = [pdf.toString('latin1')];
+  for (let i = pdf.indexOf('stream'); i >= 0; i = pdf.indexOf('stream', i + 6)) {
+    const inicio = i + (pdf[i + 6] === 13 ? 8 : 7);
+    try {
+      partes.push(inflateSync(pdf.subarray(inicio), { finishFlush: constants.Z_SYNC_FLUSH }).toString('latin1'));
+    } catch {
+      // Não é um objecto comprimido.
+    }
+  }
+  return /\/Title\s*<[0-9A-F]*28322EAA2076696129>/i.test(partes.join('\n'));
+}
 
 const ABERTO = path.join(pasta, 'aberto.pdf');
 /** Faz as vezes do programa de PDF do sistema: guarda o ficheiro que lhe mandam abrir. */
@@ -434,10 +449,26 @@ try {
     await botao('Abrir PDF');
     await ate('o PDF aberto', async () => existsSync(ABERTO));
   }
-  const pdf = await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`);
+  // A primeira entrega é o ficheiro que o servidor guardou; as seguintes são cópias dele com «2.ª via».
+  const pdf = soApi ? await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`) : readFileSync(ABERTO);
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-  if (!soApi) assert.ok(readFileSync(ABERTO).equals(pdf), 'O PDF aberto não é o do servidor');
+  const guardado = () => readFileSync(path.join(dados, `faturas/${primeira.id}.pdf`));
+  assert.ok(pdf.equals(guardado()), 'A primeira entrega não é o PDF guardado');
+  assert.ok(!segundaVia(pdf), 'A primeira entrega saiu marcada');
+  assert.ok(segundaVia(await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`)), 'A segunda entrega saiu sem marca');
+  assert.ok(pdf.equals(guardado()), 'Marcar uma cópia mudou o PDF guardado');
   passo('Factura a crédito: cadastro, emissão, numeração, lançamento, hash e PDF');
+
+  const imprimir = (fatura, id = randomUUID()) => aceite(directa, 'POST', `/faturas/${fatura}/impressoes`, { id, colunas: 42, paginaDeCodigo: { nome: 'IBM860', numero: 3 } });
+  const idDoTalao = randomUUID();
+  const talao = await imprimir(segunda.id, idDoTalao);
+  assert.equal(talao.segundaVia, false);
+  const papel = Buffer.from(talao.conteudo, 'base64');
+  assert.ok(papel.subarray(0, 2).equals(Buffer.from('\x1b@')) && papel.includes(segunda.numero), 'O talão não é ESC/POS desta factura');
+  assert.deepEqual(await imprimir(segunda.id, idDoTalao), talao, 'Repetir o pedido deu outro talão');
+  await aceite(directa, 'PUT', `/impressoes/${idDoTalao}/resultado`, { resultado: 'IMPRESSA' });
+  assert.equal((await imprimir(segunda.id)).segundaVia, true);
+  passo('Talão: primeira via, repetição igual, resultado e 2.ª via');
 
   // Os pedidos que os outros ecrãs fazem, com os mesmos corpos; repetir com o mesmo id não duplica.
   if (soApi) {
@@ -736,7 +767,9 @@ try {
   await confirmar(directa, 'GET', '/teste/RH', null);
   await confirmar(directa, 'GET', '/utilizadores', null);
   assert.equal((await pedir('POST', '/faturas', { testemunho: directa, corpo: nova([linha]) })).corpo.codigo, 'INSTALACAO_EM_LEITURA');
-  assert.ok((await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`)).equals(pdf));
+  assert.ok(segundaVia(await aceite(directa, 'GET', `/faturas/${primeira.id}/pdf`)));
+  assert.ok(pdf.equals(guardado()), 'O PDF guardado mudou');
+  assert.equal((await imprimir(primeira.id)).segundaVia, true);
   await confirmar(directa, 'GET', `/faturas/${segunda.id}/pdf`, null);
   if (!soApi) await ver('A Licença terminou e a Tolerância passou.');
   adiantar(10 * DIA);

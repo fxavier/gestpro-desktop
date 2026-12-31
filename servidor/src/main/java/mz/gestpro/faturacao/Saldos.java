@@ -1,5 +1,11 @@
 package mz.gestpro.faturacao;
 
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import mz.gestpro.nucleo.MudancasDeSituacao;
+import mz.gestpro.nucleo.MudancasDeSituacao.Situacao;
+import org.jooq.Record6;
+import static org.jooq.impl.DSL.val;
 import static mz.gestprobd.Tables.FATURA;
 import static mz.gestprobd.Tables.NOTA_CREDITO;
 import static mz.gestprobd.Tables.NOTA_CREDITO_CANCELAMENTO;
@@ -70,14 +76,26 @@ class Saldos implements DividaDeClientes {
 
     record Conta(DoCliente saldos, List<Movimento> itens, int total) {}
 
+    /**
+     * Do histórico: um documento, ou uma mudança de situação, que não tem número nem valores. Numa compensação, que não
+     * é partida nenhuma, o débito leva o valor compensado e {@code abatida} é o número da fatura.
+     */
+    record Facto(Movimento movimento, String venda, UUID autor, String motivo, String abatida) {}
+
+    record Historico(List<Facto> itens, int total) {}
+
     private final DSLContext bd;
     private final Clock clock;
     private final Clientes clientes;
+    private final MudancasDeSituacao mudancas;
+    private final VendasNosDocumentos vendas;
 
-    Saldos(DSLContext bd, Clock clock, Clientes clientes) {
+    Saldos(DSLContext bd, Clock clock, Clientes clientes, MudancasDeSituacao mudancas, VendasNosDocumentos vendas) {
         this.bd = bd;
         this.clock = clock;
         this.clientes = clientes;
+        this.mudancas = mudancas;
+        this.vendas = vendas;
     }
 
     DaFatura daFatura(UUID fatura) {
@@ -122,12 +140,42 @@ class Saldos implements DividaDeClientes {
         var hoje = Maputo.dia(clock.instant()).atStartOfDay(Maputo.FUSO).toInstant();
         var aberto = emAberto(cliente);
         var vencido = bd.select(coalesce(sum(EM_ABERTO).filterWhere(FATURA.DATA_VENCIMENTO.lt(hoje)), NADA)).from(FATURA).where(FATURA.CLIENTE.eq(cliente)).fetchSingle().value1();
+        var tudo = movimentos(cliente);
+        return new Conta(new DoCliente(aberto, vencido, creditoUtilizado(cliente), limite), pagina(tudo, pagina), bd.fetchCount(tudo));
+    }
 
+    /** Os documentos do cliente e as suas mudanças de situação. Não há tabela: assim não pode divergir deles. */
+    Historico historico(UUID cliente, int pagina) {
+        clientes.obter(cliente);
+        var situacoes = mudancas.doCliente(cliente).stream().collect(Collectors.toMap(Situacao::id, Function.identity()));
+        // Só aqui: na conta-corrente seria um segundo crédito da mesma nota.
+        var tudo = movimentos(cliente).unionAll(select(NOTA_CREDITO.ID, inline("COMPENSACAO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO_LIQUIDACAO.LIQUIDADA_EM, sum(NOTA_CREDITO_LIQUIDACAO.VALOR), inline(NADA))
+            .from(NOTA_CREDITO_LIQUIDACAO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_LIQUIDACAO.NOTA))
+            .where(NOTA_CREDITO.CLIENTE.eq(cliente), NOTA_CREDITO_LIQUIDACAO.FORMA.eq("COMPENSACAO")).groupBy(NOTA_CREDITO.ID, NOTA_CREDITO_LIQUIDACAO.LIQUIDADA_EM));
+        for (var s : situacoes.values())
+            tudo = tudo.unionAll(select(val(s.id()), val(s.activo() ? "ACTIVACAO" : "DESACTIVACAO"), inline((String) null), val(s.em(), FATURA.DATA_EMISSAO), inline(NADA), inline(NADA)));
+        var itens = pagina(tudo, pagina);
+        var numeros = vendas.numeros(itens.stream().map(Movimento::documento).toList());
+        var abatidas = bd.select(NOTA_CREDITO.ID, FATURA.NUMERO).from(NOTA_CREDITO).join(FATURA).on(FATURA.ID.eq(NOTA_CREDITO.FATURA))
+            .where(NOTA_CREDITO.ID.in(itens.stream().filter(m -> m.tipo().equals("COMPENSACAO")).map(Movimento::documento).toList())).fetchMap(NOTA_CREDITO.ID, FATURA.NUMERO);
+        return new Historico(itens.stream().map(m -> {
+            var s = situacoes.get(m.documento());
+            return new Facto(m, numeros.get(m.documento()), s == null ? null : s.autor(), s == null ? null : s.motivo(),
+                m.tipo().equals("COMPENSACAO") ? abatidas.get(m.documento()) : null);
+        }).toList(), bd.fetchCount(tudo));
+    }
+
+    private List<Movimento> pagina(Select<Record6<UUID, String, String, Instant, BigDecimal, BigDecimal>> movimentos, int pagina) {
+        return bd.selectFrom(movimentos.asTable("movimento")).orderBy(field("data").desc(), field("documento"), field("tipo")).limit(Faturas.POR_PAGINA)
+            .offset((long) pagina * Faturas.POR_PAGINA).fetch(r -> new Movimento((UUID) r.get(0), (String) r.get(1), (String) r.get(2), r.get(3, Instant.class), (BigDecimal) r.get(4), (BigDecimal) r.get(5)));
+    }
+
+    private Select<Record6<UUID, String, String, Instant, BigDecimal, BigDecimal>> movimentos(UUID cliente) {
         var zero = inline(NADA);
         var recebimentos = RECEBIMENTO.leftJoin(FATURA).on(FATURA.ID.eq(RECEBIMENTO.FATURA)).leftJoin(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(RECEBIMENTO.NOTA_DEBITO));
         var numeroRecebido = coalesce(FATURA.NUMERO, NOTA_DEBITO.NUMERO);
         var doCliente = coalesce(FATURA.CLIENTE, NOTA_DEBITO.CLIENTE).eq(cliente);
-        var tudo = select(FATURA.ID.as("documento"), FATURA.TIPO.as("tipo"), FATURA.NUMERO.as("numero"), FATURA.DATA_EMISSAO.as("data"), FATURA.TOTAL.as("debito"), FATURA.RECEBIDO_NA_EMISSAO.as("credito"))
+        return select(FATURA.ID.as("documento"), FATURA.TIPO.as("tipo"), FATURA.NUMERO.as("numero"), FATURA.DATA_EMISSAO.as("data"), FATURA.TOTAL.as("debito"), FATURA.RECEBIDO_NA_EMISSAO.as("credito"))
                 .from(FATURA).where(FATURA.CLIENTE.eq(cliente))
             .unionAll(select(NOTA_CREDITO.ID, inline("NOTA_CREDITO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO.DATA_EMISSAO, zero, NOTA_CREDITO.TOTAL).from(NOTA_CREDITO).where(NOTA_CREDITO.CLIENTE.eq(cliente)))
             .unionAll(select(NOTA_DEBITO.ID, inline("NOTA_DEBITO"), NOTA_DEBITO.NUMERO, NOTA_DEBITO.DATA_EMISSAO, NOTA_DEBITO.TOTAL, zero).from(NOTA_DEBITO).where(NOTA_DEBITO.CLIENTE.eq(cliente)))
@@ -140,11 +188,7 @@ class Saldos implements DividaDeClientes {
             .unionAll(select(NOTA_CREDITO.ID, inline("CANCELAMENTO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO_CANCELAMENTO.CANCELADA_EM, NOTA_CREDITO.TOTAL, zero)
                 .from(NOTA_CREDITO_CANCELAMENTO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_CANCELAMENTO.NOTA)).where(NOTA_CREDITO.CLIENTE.eq(cliente)))
             .unionAll(select(NOTA_DEBITO.ID, inline("CANCELAMENTO"), NOTA_DEBITO.NUMERO, NOTA_DEBITO_CANCELAMENTO.CANCELADA_EM, zero, NOTA_DEBITO.TOTAL)
-                .from(NOTA_DEBITO_CANCELAMENTO).join(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(NOTA_DEBITO_CANCELAMENTO.NOTA)).where(NOTA_DEBITO.CLIENTE.eq(cliente)))
-            .asTable("movimento");
-        var itens = bd.selectFrom(tudo).orderBy(field("data").desc(), field("documento"), field("tipo")).limit(Faturas.POR_PAGINA).offset((long) pagina * Faturas.POR_PAGINA)
-            .fetch(r -> new Movimento(r.value1(), r.value2(), r.value3(), r.value4(), r.value5(), r.value6()));
-        return new Conta(new DoCliente(aberto, vencido, creditoUtilizado(cliente), limite), itens, bd.fetchCount(tudo));
+                .from(NOTA_DEBITO_CANCELAMENTO).join(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(NOTA_DEBITO_CANCELAMENTO.NOTA)).where(NOTA_DEBITO.CLIENTE.eq(cliente)));
     }
 
     /** Das notas de crédito desta fatura, o que se abateu à dívida ({@code COMPENSACAO}) ou se devolveu ({@code DEVOLUCAO}). */

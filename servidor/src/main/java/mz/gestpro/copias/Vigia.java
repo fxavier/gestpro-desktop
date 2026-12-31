@@ -174,10 +174,15 @@ class Vigia implements SmartLifecycle {
         });
     }
 
-    /** Começa uma cópia, sem esperar por ela. */
-    void pedirCopia() {
+    /**
+     * Começa uma cópia, sem esperar por ela.
+     *
+     * @param rasto grava quem a pediu. Antes de começar: nunca há uma cópia pedida sem se saber por quem
+     */
+    void pedirCopia(Runnable rasto) {
         impedimento().ifPresent(codigo -> { throw new Recusa(codigo); });
         exigirDestino();
+        rasto.run();
         if (ocupar(this::copiar).isEmpty()) throw new Recusa(CodigoErro.COPIA_EM_CURSO);
     }
 
@@ -299,6 +304,14 @@ class Vigia implements SmartLifecycle {
 
     Optional<CopiaRecord> ultimoTeste() {
         return ultima(COPIA.TIPO.eq(Tipo.TESTE.name()));
+    }
+
+    Optional<CopiaRecord> ultimoTesteBom() {
+        return ultimaBoa(Tipo.TESTE);
+    }
+
+    Optional<CopiaRecord> ultimaFalha() {
+        return ultima(COPIA.ERRO.isNotNull());
     }
 
     private Optional<CopiaRecord> ultimaBoa(Tipo tipo) {

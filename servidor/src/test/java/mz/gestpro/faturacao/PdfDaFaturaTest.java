@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import mz.gestpro.nucleo.Formatos;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -58,9 +59,9 @@ class PdfDaFaturaTest {
 
     @Test
     void ondeOsNumerosMudamDeFeitio() {
-        assertThat(List.of("0", "0.005", "9999.99", "9999.994", "9999.995", "1234567.8")).extracting(v -> PdfDaFatura.numero(new BigDecimal(v)))
+        assertThat(List.of("0", "0.005", "9999.99", "9999.994", "9999.995", "1234567.8")).extracting(v -> Formatos.numero(new BigDecimal(v)))
             .containsExactly("0,00", "0,01", "9999,99", "9999,99", "10\u00a0000,00", "1\u00a0234\u00a0567,80");
-        assertThat(PdfDaFatura.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
+        assertThat(Formatos.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
     }
 
     private static Documento<FaturaRecord> fatura(JsonNode p) {
@@ -109,10 +110,13 @@ class PdfDaFaturaTest {
             .append("DOCUMENTO").append("Data de emissão:").append(diaEmMaputo(p)).append("Vencimento:").append(texto(d, "dataVencimento"))
             .append("Moeda:").append(texto(d, "moeda")).append("Regime IVA:").append(texto(e, "regimeIva"))
             .append("Linhas").append("Descrição Qtd. Preço Desc. IVA Incid. Valor IVA Total");
-        for (var l : d.get("linhas")) {
+        for (int i = 0; i < d.get("linhas").size(); i++) {
+            var l = d.get("linhas").get(i);
             s.append(texto(l, "descricao"));
             if (!l.get("motivoIsencao").isNull()) s.append("Motivo de isenção:").append(texto(l, "motivoIsencao"));
-            for (var campo : List.of("quantidade", "precoUnitario", "desconto", "taxaIvaPercent", "incidencia", "iva", "total")) s.append(texto(l, campo));
+            // Diferença esperada: o gespro arredonda a quantidade a duas casas, e a conta deixava de bater.
+            s.append(Formatos.quantidade(new BigDecimal(texto(p.get("linhas").get(i), "quantidade"))));
+            for (var campo : List.of("precoUnitario", "desconto", "taxaIvaPercent", "incidencia", "iva", "total")) s.append(texto(l, campo));
         }
         s.append("Resumo de IVA").append("Taxa Incidência Valor IVA");
         for (var r : d.get("resumoIva")) s.append(texto(r, "taxaPercent")).append(texto(r, "incidencia")).append(texto(r, "iva"));

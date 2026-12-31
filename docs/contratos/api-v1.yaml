@@ -478,8 +478,10 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarCliente
+      description: O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele.
       x-classe: ESCRITA
       x-permissao: clientes:desativar
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Desactivacao' } } } }
       responses:
         '204': { description: Desactivado }
         default: { $ref: '#/components/responses/Erro' }
@@ -631,8 +633,8 @@ paths:
     get:
       operationId: descarregarFatura
       description: |
-        O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam.
-      x-classe: CONSULTA
+        O PDF guardado. Se ainda não existir, gera-o e guarda-o. Cada entrega fica no registo de impressões, porque quem tem o ficheiro o pode imprimir: se já houve outra impressão ou entrega deste documento que não se saiba ter falhado, vem com «2.ª via» no alto de cada folha, escrita numa cópia. O guardado não muda. Um HEAD dá NAO_ENCONTRADO, para não gastar uma entrega. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam.
+      x-classe: MANUTENCAO
       x-transaccao: propria
       x-modulo: FATURACAO
       x-permissao: faturacao:ver
@@ -1190,7 +1192,7 @@ paths:
       description: |
         Como descarregarFatura.
       x-modulo: FATURACAO
-      x-classe: CONSULTA
+      x-classe: MANUTENCAO
       x-permissao: faturacao:leitura
       x-transaccao: propria
       responses:
@@ -1267,7 +1269,7 @@ paths:
       description: |
         Como descarregarFatura.
       x-modulo: FATURACAO
-      x-classe: CONSULTA
+      x-classe: MANUTENCAO
       x-permissao: faturacao:leitura
       x-transaccao: propria
       responses:
@@ -1329,6 +1331,31 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaCorrente' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /clientes/{id}/historico:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarHistoricoDoCliente
+      description: |
+        Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. A linha COMPENSACAO, que a conta-corrente não tem, mostra o que uma nota de crédito abateu a uma factura: não é um segundo crédito, não tem débito nem crédito e não muda nenhum saldo. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricoDoCliente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /diagnostico:
+    get:
+      operationId: descarregarDiagnostico
+      description: |
+        O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, cópias de segurança, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      responses:
+        '200': { description: Resultado, content: { application/zip: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /fornecedores:
     get:
       operationId: listarFornecedores
@@ -1378,8 +1405,10 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarFornecedor
+      description: O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele.
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Desactivacao' } } } }
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -1729,6 +1758,129 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturas/{id}/impressoes:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: listarImpressoes
+      description: |
+        Talões e entregas do PDF desta factura, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:ver
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaImpressoes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: imprimirDocumento
+      description: |
+        O talão da factura ou da Factura-Recibo, que é o próprio documento fiscal, em octetos ESC/POS para o comando nativo `imprimir`. Regista a impressão antes de a entregar.
+        Leva «2.ª via» se já houve outra impressão, ou entrega do PDF, que não se saiba ter falhado. Só a primeira via de uma venda com numerário abre a gaveta.
+        Numa venda do POS mostra cada meio de pagamento com o que o cliente entregou, o troco e o que fica em dívida.
+        O `id` é do Posto. Repetir o pedido depois de uma falha de rede devolve os mesmos octetos. Dá OPERACAO_JA_REGISTADA com outros dados, de outra pessoa ou de outro Posto, e também depois de se dizer o resultado: para imprimir outra vez usa-se outro `id`.
+        Recusado com FATURA_ALTERADA e SERIE_INCOMPLETA, como o PDF, e com REGISTO_DE_SERIES_INDISPONIVEL se o número ainda não estiver no Registo externo: nada fica registado.
+      x-modulo: FATURACAO
+      x-por-pin: true
+      x-classe: MANUTENCAO
+      x-permissao: faturacao:ver
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeImpressao' } } } }
+      responses:
+        '201': { description: Registada, content: { application/json: { schema: { $ref: '#/components/schemas/ImpressaoPedida' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-credito/{id}/impressoes:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: listarImpressoesDaNotaDeCredito
+      description: |
+        Talões e entregas do PDF desta nota, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaImpressoes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: imprimirNotaDeCredito
+      description: |
+        Como imprimirDocumento. Nunca abre a gaveta.
+      x-modulo: FATURACAO
+      x-por-pin: true
+      x-classe: MANUTENCAO
+      x-permissao: faturacao:leitura
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeImpressao' } } } }
+      responses:
+        '201': { description: Registada, content: { application/json: { schema: { $ref: '#/components/schemas/ImpressaoPedida' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /notas-debito/{id}/impressoes:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: listarImpressoesDaNotaDeDebito
+      description: |
+        Talões e entregas do PDF desta nota, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaImpressoes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: imprimirNotaDeDebito
+      description: |
+        Como imprimirDocumento. Nunca abre a gaveta.
+      x-modulo: FATURACAO
+      x-por-pin: true
+      x-classe: MANUTENCAO
+      x-permissao: faturacao:leitura
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeImpressao' } } } }
+      responses:
+        '201': { description: Registada, content: { application/json: { schema: { $ref: '#/components/schemas/ImpressaoPedida' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /impressoes/{id}/resultado:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: registarResultado
+      description: |
+        O que aconteceu a uma impressão. Só o Posto que a pediu o diz; de outro dá NAO_ENCONTRADO. Cada uma tem um só resultado: repetir o mesmo não faz nada, outro dá OPERACAO_JA_REGISTADA.
+        Um PDF entregue conta sempre: com FALHOU dá PEDIDO_INVALIDO.
+        Só com FALHOU a impressão deixa de contar para a «2.ª via». Por isso, numa impressora que não confirma, só se envia quando o operador diz que não saiu ou segue em frente.
+      x-modulo: FATURACAO
+      x-por-pin: true
+      x-classe: MANUTENCAO
+      x-permissao: faturacao:ver
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ResultadoDeImpressao' } } } }
+      responses:
+        '204': { description: Registado }
+        default: { $ref: '#/components/responses/Erro' }
+  /impressoes/prova:
+    post:
+      operationId: folhaDeTeste
+      description: |
+        Folha para escolher a largura e a página de código da impressora, em octetos ESC/POS. Traz as quatro páginas com o número que a Epson lhes dá, e a do pedido se for outra. Não grava nada nem abre a gaveta.
+      x-por-pin: true
+      x-classe: CONSULTA
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConfiguracaoDaImpressora' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Octetos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /caixa/sessoes/{id}/resumo:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: imprimirResumoDeCaixa
+      description: |
+        O resumo de um caixa já fechado ou cancelado, em octetos ESC/POS. Com ele aberto dá TERMINAL_COM_CAIXA_ABERTO, porque a contagem é cega e o papel mostrava o esperado. Não é um documento fiscal: não se regista nem leva «2.ª via», e não abre a gaveta.
+      x-modulo: CAIXA
+      x-por-pin: true
+      x-classe: CONSULTA
+      x-permissao: caixa:leitura
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConfiguracaoDaImpressora' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Octetos' } } } }
         default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
@@ -2525,6 +2677,7 @@ components:
         diferenca: { $ref: '#/components/schemas/Saldo' }
         observacoes: { type: string }
         motivoCancelamento: { type: string }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto' }
     PaginaSessoesDeCaixa:
       type: object
       required: [itens, total]
@@ -2575,6 +2728,7 @@ components:
         autor: { type: string, format: uuid }
         anulado: { type: boolean }
         motivoAnulacao: { type: string }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto' }
     Recebimentos:
       type: object
       required: [itens]
@@ -2647,6 +2801,7 @@ components:
         lancamento: { type: string, format: uuid }
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
         liquidacoes: { type: array, items: { $ref: '#/components/schemas/LiquidacaoFeita' } }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma liquidação que devolveu numerário: envia-se à impressora, que abre a gaveta sem gastar papel' }
     LiquidacaoDeNota:
       type: object
       properties:
@@ -2748,6 +2903,10 @@ components:
       properties:
         itens: { type: array, items: { $ref: '#/components/schemas/DocumentoDoMes' } }
         total: { type: integer, description: De todas as páginas }
+    Desactivacao:
+      type: object
+      properties:
+        motivo: { type: string, maxLength: 500 }
     MovimentoDaConta:
       type: object
       required: [documento, tipo, numero, data, debito, credito]
@@ -2758,6 +2917,27 @@ components:
         data: { type: string, format: date-time }
         debito: { $ref: '#/components/schemas/Dinheiro' }
         credito: { $ref: '#/components/schemas/Dinheiro' }
+    FactoDoCliente:
+      type: object
+      required: [id, tipo, data]
+      properties:
+        id: { type: string, format: uuid, description: 'O do documento, ou o do facto na Auditoria' }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO, NOTA_CREDITO, NOTA_DEBITO, RECEBIMENTO, ANULACAO, DEVOLUCAO, COMPENSACAO, CANCELAMENTO, ACTIVACAO, DESACTIVACAO] }
+        data: { type: string, format: date-time }
+        numero: { type: string, description: 'Só nos documentos, como o débito e o crédito' }
+        debito: { $ref: '#/components/schemas/Dinheiro' }
+        credito: { $ref: '#/components/schemas/Dinheiro' }
+        venda: { type: string, description: Número da venda do POS de onde veio o documento }
+        motivo: { type: string, description: 'De uma desactivação, se se deu um' }
+        autor: { type: string, format: uuid, description: De uma activação ou desactivação }
+        valor: { allOf: [{ $ref: '#/components/schemas/Dinheiro' }], description: 'Só numa compensação: o que a nota de crédito (numero) abateu' }
+        fatura: { type: string, description: 'Só numa compensação: o número da factura abatida' }
+    HistoricoDoCliente:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/FactoDoCliente' } }
+        total: { type: integer, description: De todas as páginas }
     ContaCorrente:
       type: object
       required: [emAberto, vencido, creditoUtilizado, itens, total]
@@ -2982,6 +3162,7 @@ components:
         pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoFeito' } }
         devolucoes: { type: array, items: { $ref: '#/components/schemas/DevolucaoDeVenda' } }
         avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto' }
     PagamentoADevolver:
       type: object
       required: [meio, valor]
@@ -3079,3 +3260,62 @@ components:
         numero: { type: integer, description: 0 nas que vêm com o programa }
         emitidoEm: { type: string, format: date-time }
         iva: { type: array, items: { $ref: '#/components/schemas/TaxaDaTabela' } }
+    ConteudoEscPos: { type: string, contentEncoding: base64, description: 'Octetos ESC/POS para o comando nativo `imprimir`, até 1 MB' }
+    Octetos:
+      type: object
+      required: [conteudo]
+      properties:
+        conteudo: { $ref: '#/components/schemas/ConteudoEscPos' }
+    PaginaDeCodigo:
+      type: object
+      required: [nome, numero]
+      properties:
+        nome: { type: string, enum: [windows-1252, IBM00858, IBM860, IBM850] }
+        numero: { type: integer, minimum: 0, maximum: 255, description: O que a impressora lhe dá em `ESC t`. Depende do modelo }
+    ConfiguracaoDaImpressora:
+      type: object
+      required: [colunas, paginaDeCodigo]
+      properties:
+        colunas: { type: integer, enum: [32, 42, 48] }
+        paginaDeCodigo: { $ref: '#/components/schemas/PaginaDeCodigo' }
+    PedidoDeImpressao:
+      type: object
+      required: [id, colunas, paginaDeCodigo]
+      properties:
+        id: { type: string, format: uuid }
+        colunas: { type: integer, enum: [32, 42, 48] }
+        paginaDeCodigo: { $ref: '#/components/schemas/PaginaDeCodigo' }
+    ImpressaoPedida:
+      type: object
+      required: [id, segundaVia, conteudo]
+      properties:
+        id: { type: string, format: uuid }
+        segundaVia: { type: boolean }
+        conteudo: { $ref: '#/components/schemas/ConteudoEscPos' }
+    ResultadoDaImpressao: { type: string, enum: [IMPRESSA, SEM_CONFIRMACAO, FALHOU] }
+    ResultadoDeImpressao:
+      type: object
+      required: [resultado]
+      properties:
+        resultado: { $ref: '#/components/schemas/ResultadoDaImpressao' }
+        motivo: { type: string, minLength: 1, maxLength: 200, description: 'O código da ligação nativa, ou o que disse o operador' }
+    Impressao:
+      type: object
+      required: [id, formato, segundaVia, pedidaPor, posto, pedidaEm]
+      properties:
+        id: { type: string, format: uuid }
+        formato: { type: string, enum: [TALAO, A4] }
+        segundaVia: { type: boolean, description: O que se imprimiu }
+        pedidaPor: { type: string, format: uuid }
+        posto: { type: string, format: uuid }
+        pedidaEm: { type: string, format: date-time }
+        resultado: { $ref: '#/components/schemas/ResultadoDaImpressao' }
+        motivo: { type: string }
+        registadoPor: { type: string, format: uuid, description: Quem disse o resultado }
+        registadoEm: { type: string, format: date-time }
+    PaginaImpressoes:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Impressao' } }
+        total: { type: integer, description: De todas as páginas }

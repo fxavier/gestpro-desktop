@@ -19,11 +19,12 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Estado da fatura; tipo e estado do lançamento | `EMITIDA`; `AUTOMATICO`, `LANCADO` | Não se gravam: nesta fase só há um valor possível |
 | Datas no PDF | Dia em UTC, o fuso do servidor de produção | Dia em Maputo |
 | Emoji e caracteres de controlo no PDF | Conforme o tipo de letra | «?». O hash e os dados não mudam |
+| Quantidade no PDF | Duas casas: 0,335 kg sai 0,34 e a conta não bate | As casas que tem, no mínimo duas |
 | Total pago no PDF | «0,00» | Não aparece: não há pagamentos nesta fase |
 | `DELETE` de uma fatura | A base aceita | A base recusa |
 | Casas decimais da quantidade | Sem limite, arredondada a 4 no hash | No máximo 4 |
 | Linhas por fatura | Sem limite | 200 |
-| Histórico do cliente † | Existe | Fase 2 |
+| Histórico do cliente † | Tabela própria, com uma linha por facto | Consulta sobre os documentos e, para desactivar e activar, sobre a Auditoria (Q-10). Sem descrições nem ajustes à mão, e a desactivação sem motivo também aparece |
 | Total do documento | Sem limite | `VALOR_DEMASIADO_GRANDE` a partir de 10 000 000 000 000 |
 | Algarismos da quantidade e do preço | Sem limite | Os do contrato; a mais dá `PEDIDO_INVALIDO` |
 | Confirmação do e-mail para emitir † | Obrigatória | Não existe: pode não haver e-mail |
@@ -83,6 +84,8 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Reembolso de uma fatura por pagar | Sai dinheiro | Abate-se à dívida |
 | Notas de débito no crédito utilizado | Não contam | Contam |
 | PDF das notas | Não há | Há |
+| Talão do POS | «Não serve de factura» | É o próprio documento fiscal, com tudo o que o PDF leva e o mesmo hash |
+| Impressões | Sem registo nem marca | Registadas; depois da primeira levam «2.ª via» |
 | Fatura vencida com pagamento parcial | Deixa de contar como vencida | Continua vencida |
 | Fornecedor | E-mail obrigatório; prazo de pagamento a partir de 1 dia | E-mail opcional; prazo a partir de 0 dias |
 | Cliente, produto e fornecedor | Sem auditoria | Com auditoria |

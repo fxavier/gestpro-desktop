@@ -1,5 +1,6 @@
 package mz.gestpro.nucleo.auditoria;
 
+import mz.gestpro.nucleo.MudancasDeSituacao;
 import static mz.gestprobd.Tables.REGISTO_AUDITORIA;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -19,7 +20,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @Service
-class AuditoriaNaBase implements Auditoria {
+class AuditoriaNaBase implements Auditoria, MudancasDeSituacao {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Facto(UUID id, String entidade, String entidadeId, String operacao, JsonNode antes, JsonNode depois, UUID autor, Instant registadoEm) {}
 
@@ -55,6 +56,17 @@ class AuditoriaNaBase implements Auditoria {
             r.setRegistadoEm(agora);
             return r;
         }).toList()).execute();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Situacao> doCliente(UUID cliente) {
+        return bd.selectFrom(REGISTO_AUDITORIA)
+            .where(REGISTO_AUDITORIA.ENTIDADE.eq("cliente"), REGISTO_AUDITORIA.ENTIDADE_ID.eq(cliente.toString()), REGISTO_AUDITORIA.OPERACAO.in("ACTIVAR", "DESACTIVAR"))
+            .fetch(r -> {
+                var motivo = lido(r.getDepois()).get("motivo");
+                return new Situacao(r.getId(), r.getOperacao().equals("ACTIVAR"), r.getRegistadoEm(), r.getAutor(), motivo == null ? null : motivo.asString());
+            });
     }
 
     /** Do mais recente para o mais antigo. */
