@@ -28,6 +28,7 @@ import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Factura, Facturas } from './Facturas';
 import { Fornecedores } from './Fornecedores';
+import { ImpressoraDoPosto } from './Impressora';
 import { Importacao } from './Importacao';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
@@ -79,6 +80,7 @@ function criarRouter() {
       rota('/licenca', Licenca),
       rota('/taxas', Taxas),
       rota('/postos', Postos),
+      rota('/impressora', ImpressoraDoPosto),
       rota('/terminais', Terminais),
       rota('/caixa', Caixa),
       rota('/caixa/$id', SessaoDeCaixa),
@@ -138,6 +140,9 @@ function Moldura() {
           <ul>
             <li>
               <Link to="/">Início</Link>
+            </li>
+            <li>
+              <Link to="/impressora">Impressora</Link>
             </li>
             {!porPin && (
               <>

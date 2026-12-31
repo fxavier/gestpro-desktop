@@ -59,7 +59,7 @@ h1:focus {
   max-width: 28rem;
 }
 
-input:not([type='checkbox'], [type='file']),
+input:not([type='checkbox'], [type='radio'], [type='file']),
 select,
 textarea {
   font: inherit;
