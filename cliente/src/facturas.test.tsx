@@ -686,6 +686,20 @@ it('uma factura que passa do limite de crédito avisa, sem impedir', async () =>
   expect(await screen.findByText(/passa do limite de crédito: deve 6000,00 MT de um limite de 5000,00 MT/)).toBeVisible();
 });
 
+it('quem saiu e voltou ao formulário vê o aviso do limite de crédito', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /faturas'] = () => lenta.promessa;
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Nova factura' }));
+  const [pedido] = emissoes(simulador);
+  lenta.entregar(resposta(201, { ...FACTURA, id: pedido?.id, avisoDeCredito: { utilizado: '6000.00', limite: '5000.00' } }));
+  expect(await screen.findByText(/passa do limite de crédito: deve 6000,00 MT/)).toBeVisible();
+});
+
 it('uma emissão com as séries por confirmar leva quem pode ao ecrã «Numeração»', async () => {
   const simulador = servidor([...TUDO, 'core_tenancy:ver']);
   simulador.rotas['POST /faturas'] = () => recusa('SERIES_POR_CONFIRMAR', 409);

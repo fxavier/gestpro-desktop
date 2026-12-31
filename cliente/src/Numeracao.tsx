@@ -4,7 +4,7 @@ import { aviso, Confirmar, Erro, Espera, mudarEFocar, Titulo } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { diaEHora } from './maputo';
 import { SubTitulo } from './Registos';
-import { mensagemDe, Recusa, REGISTO_ILEGIVEL, type Esquemas } from './servidor';
+import { mensagemDe, Recusa, type Esquemas } from './servidor';
 
 type Registo = Esquemas['RegistoDeSeries'];
 type Decisao = Esquemas['DecisaoDasSeries']['decisao'];
@@ -20,15 +20,32 @@ export function useRegisto(activa = true) {
   });
 }
 
-const PORQUE: Record<NonNullable<Registo['motivo']>, string> = {
-  REPOSICAO:
+/** [agora, quando se detectou]: o segundo vale quando o registo já prova outra vez. */
+const PORQUE: Record<NonNullable<Registo['motivo']>, [string, string]> = {
+  REPOSICAO: [
     'Repôs-se uma cópia de segurança. Depois dessa cópia podem ter saído documentos que a base de dados já não conhece, e os números deles não podem voltar a ser usados.',
-  BASE_ATRASADA: 'A base de dados voltou atrás: conhece menos números do que o Registo externo.',
-  REGISTO_EM_FALTA:
+    'Quando se detectou, tinha-se reposto uma cópia de segurança. Depois dessa cópia podem ter saído documentos que a base de dados já não conhece, e os números deles não podem voltar a ser usados.',
+  ],
+  BASE_ATRASADA: [
+    'A base de dados voltou atrás: conhece menos números do que o Registo externo.',
+    'Quando se detectou, a base de dados tinha voltado atrás: conhecia menos números do que o Registo externo.',
+  ],
+  REGISTO_EM_FALTA: [
     'O ficheiro do Registo externo não existe ou não se consegue aproveitar (está estragado ou é de outra Instalação). Sem ele não há prova dos últimos números que saíram.',
-  REGISTO_DIVERGENTE:
+    'Quando se detectou, o ficheiro do Registo externo faltava ou não se conseguia aproveitar. O que está agora na pasta de dados prova os últimos números.',
+  ],
+  REGISTO_DIVERGENTE: [
     'O Registo externo e a base de dados não são da mesma história. O registo não serve de prova, mesmo que os números pareçam certos.',
+    'Quando se detectou, o Registo externo e a base de dados não eram da mesma história. O que está agora na pasta de dados serve de prova.',
+  ],
 };
+
+/** Antes de encerrar, que não se desfaz: um ficheiro reposto pode voltar a provar os números. */
+const SEM_PROVA_EM_FALTA =
+  'Não se pode continuar: sem o registo não há prova. Se o ficheiro series/registo.json foi movido, reponha-o na pasta de dados antes de decidir e volte a abrir este ecrã. Só se não o conseguir recuperar é que resta encerrar.';
+// Uma cópia antiga do ficheiro, na mesma história, passaria por prova e repetia números (servidor.md, «Limites»).
+const SEM_PROVA =
+  'Não se pode continuar: o registo que está na pasta de dados não prova os últimos números. Se tiver outro series/registo.json, o mais recente desta Instalação (por exemplo, do computador anterior), ponha-o na pasta de dados antes de decidir e volte a abrir este ecrã; nunca uma cópia antiga. Só se não o tiver é que resta encerrar.';
 
 const DECISOES: Record<Decisao, { nome: string; efeito: string }> = {
   CONTINUAR: {
@@ -46,7 +63,7 @@ const DECISOES: Record<Decisao, { nome: string; efeito: string }> = {
 /** O que dizer de uma decisão que não respondeu com sucesso. */
 function explicar(falha: unknown) {
   if (falha instanceof Recusa && falha.codigo === 'NAO_ENCONTRADO') {
-    return aviso('Já não há nada por decidir: outra pessoa decidiu entretanto.');
+    return aviso('Já não há nada por decidir: veja a situação actual.');
   }
   if (falha instanceof Recusa && falha.codigo === 'REGISTO_DE_SERIES_INDISPONIVEL') {
     const { decidido, repetir, falha: qual } = falha.detalhes;
@@ -54,9 +71,10 @@ function explicar(falha: unknown) {
     const depois = repetir
       ? 'Trate do disco do servidor e repita a decisão.'
       : 'O registo acerta-se na próxima emissão: não é preciso decidir outra vez.';
-    return aviso(
-      `A decisão ficou tomada, mas o registo não se gravou. ${depois}${qual === 'leitura' ? ` ${REGISTO_ILEGIVEL}` : ''}`,
-    );
+    // REGISTO_ILEGIVEL manda repetir o pedido, que aqui já foi feito.
+    const leitura =
+      qual === 'leitura' ? ' O servidor não o consegue ler: veja se a conta do serviço o pode ler, e não apague o ficheiro.' : '';
+    return aviso(`A decisão ficou tomada, mas o registo não se gravou. ${depois}${leitura}`);
   }
   if (!(falha instanceof Recusa) || falha.estado >= 500) {
     return aviso(`Não se sabe se a decisão ficou tomada. Veja a situação antes de repetir. ${mensagemDe(falha)}`);
@@ -70,6 +88,7 @@ export function Numeracao() {
   const { data, error, isError, isFetching, refetch } = useRegisto();
   const [aConfirmar, setAConfirmar] = useState<Decisao>();
   const [aDecidir, setADecidir] = useState(false);
+  const [aVer, setAVer] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [feito, setFeito] = useState(false);
 
@@ -89,8 +108,28 @@ export function Numeracao() {
     setADecidir(false);
   }
 
-  // Com a situação por reler, ou que não se conseguiu reler, não se decide nada.
-  const actual = !isFetching && !isError && !aDecidir;
+  /** O ecrã pode estar parado há muito: só se pergunta sobre a situação lida agora. */
+  async function pedirConfirmacao(decisao: Decisao) {
+    if (aVer) return;
+    setAConfirmar(undefined);
+    setErro(null);
+    setFeito(false);
+    setAVer(true);
+    const { data: agora, isError: falhou } = await refetch();
+    setAVer(false);
+    if (falhou || !agora) return;
+    if (agora.situacao !== 'POR_CONFIRMAR') {
+      setErro(aviso('A situação mudou: já não há nada por decidir. Não se decidiu nada.'));
+    } else if (decisao === 'CONTINUAR' && !agora.podeContinuar) {
+      setErro(aviso('A situação mudou: já não se pode continuar. Não se decidiu nada.'));
+    } else {
+      setAConfirmar(decisao);
+    }
+  }
+
+  // Com a situação por reler, ou que não se conseguiu reler, não se decide nada. Na releitura a pedido de um botão,
+  // os botões ficam, para o foco não se perder.
+  const actual = (!isFetching || aVer) && !isError && !aDecidir;
   return (
     <>
       <Titulo>Numeração</Titulo>
@@ -101,20 +140,25 @@ export function Numeracao() {
       )}
       <Erro erro={erro} />
       {aDecidir && <p role="status">A tratar das séries…</p>}
+      {aVer && <p role="status">A verificar a situação…</p>}
       {!data ? (
         <Espera erro={error} repetir={refetch} />
       ) : (
         <>
-          {isError && !isFetching && (
-            <>
-              <Erro erro={error} />
-              <button type="button" onClick={() => void refetch()}>
-                Reler a situação
-              </button>
-            </>
-          )}
+          {isError && !isFetching && <Erro erro={error} />}
+          <button
+            type="button"
+            className="secundario"
+            onClick={() => {
+              setAConfirmar(undefined);
+              setErro(null);
+              void refetch();
+            }}
+          >
+            Voltar a verificar
+          </button>
           {data.situacao === 'EM_DIA' && (
-            <p>Em dia: a base de dados e o Registo externo de séries têm os mesmos últimos números.</p>
+            <p>Em dia: em todas as séries abertas, a base de dados e o Registo externo de séries têm os mesmos últimos números.</p>
           )}
           {data.situacao === 'ATRASADO' && (
             <p className="aviso">
@@ -128,7 +172,7 @@ export function Numeracao() {
                 Por confirmar: não se emite nem se numera nada até se decidir. Entretanto as cópias de segurança e as
                 consultas continuam a funcionar.
               </p>
-              {data.motivo && <p>{PORQUE[data.motivo]}</p>}
+              {data.motivo && <p>{PORQUE[data.motivo][data.podeContinuar ? 1 : 0]}</p>}
               {data.detectadoEm && <p>Detectado em {diaEHora(data.detectadoEm)}.</p>}
               {data.copiaDe && <p>A cópia reposta é de {diaEHora(data.copiaDe)}.</p>}
             </>
@@ -167,14 +211,12 @@ export function Numeracao() {
                 <SubTitulo>Decidir</SubTitulo>
                 {(['CONTINUAR', 'ENCERRAR'] as const).map((decisao) =>
                   decisao === 'CONTINUAR' && !data.podeContinuar ? (
-                    <p key={decisao}>
-                      Não se pode continuar: o registo não prova os últimos números. Só resta encerrar as séries.
-                    </p>
+                    <p key={decisao}>{data.motivo === 'REGISTO_EM_FALTA' ? SEM_PROVA_EM_FALTA : SEM_PROVA}</p>
                   ) : (
                     <div key={decisao}>
                       <p>{DECISOES[decisao].efeito}</p>
                       {actual && (
-                        <button type="button" name={decisao} onClick={() => setAConfirmar(decisao)}>
+                        <button type="button" name={decisao} onClick={() => void pedirConfirmacao(decisao)}>
                           {DECISOES[decisao].nome}
                         </button>
                       )}
@@ -190,6 +232,7 @@ export function Numeracao() {
                     confirmar={() => void decidir(aConfirmar)}
                     voltar={() => mudarEFocar(() => setAConfirmar(undefined), `button[name="${aConfirmar}"]`)}
                   >
+                    {aConfirmar === 'ENCERRAR' && data.podeContinuar && <p>Atenção: já se pode continuar sem encerrar.</p>}
                     <p>Isto não se desfaz.</p>
                   </Confirmar>
                 )}

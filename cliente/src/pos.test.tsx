@@ -927,3 +927,23 @@ it('repetição com SERIES_POR_CONFIRMAR não desfaz a dúvida (venda)', async (
   await screen.findByRole('alert');
   expect(screen.queryByRole('button', { name: 'Repetir a venda' })).toBeInTheDocument();
 });
+
+it('por PIN, a recusa por séries por confirmar não leva ao ecrã «Numeração»', async () => {
+  const permissoes = [...TUDO, 'core_tenancy:ver'];
+  const simulador = loja(permissoes);
+  simulador.rotas['GET /sessao/operadores'] = () => resposta(200, { itens: [{ id: ADMIN.id, nome: 'Ana Admin' }] });
+  simulador.rotas['POST /sessao/pin'] = () =>
+    resposta(201, { testemunho: 'por-pin', expiraEm: '2030-01-01T00:00:00Z', utilizador: comPermissoes(permissoes) });
+  simulador.rotas['POST /pos/vendas'] = () => recusa('SERIES_POR_CONFIRMAR', 409);
+  const utilizador = abrir(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: 'Entrar com PIN: Ana Admin' }));
+  await utilizador.type(screen.getByLabelText('PIN'), '2580{Enter}');
+  await utilizador.click(await screen.findByRole('link', { name: 'POS' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Abrir sessão POS' }));
+  await screen.findByLabelText('Código ou nome do produto (F2)');
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SERIES_POR_CONFIRMAR);
+  expect(screen.queryByRole('link', { name: 'Ir para «Numeração»' })).not.toBeInTheDocument();
+});

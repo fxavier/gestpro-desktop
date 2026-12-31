@@ -281,7 +281,7 @@ function Inicio() {
       {registo?.situacao === 'POR_CONFIRMAR' && (
         <p className="aviso urgente">
           A numeração está por confirmar: não se emite nem se numera nada até se decidir.{' '}
-          <Link to="/numeracao">Decidir as séries</Link>
+          <Link to="/numeracao">Ver a numeração</Link>
         </p>
       )}
       <p>Escolha um módulo no menu.</p>

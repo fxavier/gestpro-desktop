@@ -47,7 +47,19 @@ const ENCERRAR = 'Encerrar as séries e abrir outras';
 
 async function decidir(utilizador: UserEvent, botao = CONTINUAR) {
   await utilizador.click(await screen.findByRole('button', { name: botao }));
-  await utilizador.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: `Sim: ${botao.toLowerCase()}` }));
+  await utilizador.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: `Sim: ${botao.toLowerCase()}` }));
+}
+
+/** A situação muda com a decisão, e não antes: antes dela o ecrã relê. */
+function aoDecidir(
+  simulador: Simulador,
+  depois: NonNullable<Simulador['rotas']['GET /series/registo']>,
+  resultado = simulador.rotas['POST /series/decisao'],
+) {
+  simulador.rotas['POST /series/decisao'] = (...args) => {
+    simulador.rotas['GET /series/registo'] = depois;
+    return resultado?.(...args) ?? resposta(204);
+  };
 }
 
 const decisoes = (simulador: Simulador) =>
@@ -60,7 +72,7 @@ const recusar = (codigo: CodigoErro, estado: number, detalhes?: Record<string, s
 
 it('em dia: mostra cada série na base e no registo, sem nada para decidir', async () => {
   await abrirEcra(servidor(EM_DIA));
-  expect(await screen.findByText(/^Em dia/)).toBeVisible();
+  expect(await screen.findByText(/^Em dia: em todas as séries abertas/)).toBeVisible();
   expect(screen.getByRole('row', { name: /FAT\/2027/ })).toHaveTextContent('FAT/20271212Aberta');
   expect(screen.getByRole('row', { name: /VND\/2026/ })).toHaveTextContent('VND/20263—Encerrada');
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
@@ -72,21 +84,129 @@ it('atrasado: diz que se acerta sozinho', async () => {
 });
 
 it.each([
-  ['REPOSICAO', /Repôs-se uma cópia/],
-  ['BASE_ATRASADA', /voltou atrás/],
-  ['REGISTO_EM_FALTA', /não existe ou não se consegue aproveitar/],
-  ['REGISTO_DIVERGENTE', /não são da mesma história/],
-] as const)('por confirmar (%s): explica o que aconteceu', async (motivo, texto) => {
-  await abrirEcra(servidor({ ...POR_CONFIRMAR, motivo }));
+  ['REPOSICAO', false, /^Repôs-se uma cópia/],
+  ['BASE_ATRASADA', false, /^A base de dados voltou atrás/],
+  ['REGISTO_EM_FALTA', false, /não existe ou não se consegue aproveitar/],
+  ['REGISTO_DIVERGENTE', false, /não são da mesma história/],
+  ['REPOSICAO', true, /^Quando se detectou, tinha-se reposto uma cópia/],
+  ['BASE_ATRASADA', true, /^Quando se detectou, a base de dados tinha voltado atrás/],
+  ['REGISTO_EM_FALTA', true, /^Quando se detectou.*faltava.*agora na pasta de dados prova/],
+  ['REGISTO_DIVERGENTE', true, /^Quando se detectou.*não eram da mesma história/],
+] as const)('por confirmar (%s, pode continuar: %s): explica o que aconteceu', async (motivo, podeContinuar, texto) => {
+  await abrirEcra(servidor({ ...POR_CONFIRMAR, motivo, podeContinuar }));
   expect(await screen.findByText(texto)).toBeVisible();
   expect(screen.getByText(/as cópias de segurança e as consultas continuam a funcionar/)).toBeVisible();
 });
 
-it('sem prova não oferece continuar e diz porquê', async () => {
-  await abrirEcra(servidor({ ...POR_CONFIRMAR, motivo: 'REGISTO_EM_FALTA', podeContinuar: false }));
+const EM_FALTA: Registo = { ...POR_CONFIRMAR, motivo: 'REGISTO_EM_FALTA', podeContinuar: false };
+
+it.each([
+  ['REGISTO_EM_FALTA', /foi movido, reponha-o na pasta de dados antes de decidir.*Só se não o conseguir recuperar/],
+  ['REGISTO_DIVERGENTE', /o mais recente desta Instalação.*nunca uma cópia antiga.*Só se não o tiver/],
+  ['REPOSICAO', /o mais recente desta Instalação.*Só se não o tiver/],
+] as const)('sem prova (%s) não oferece continuar e diz o que tentar antes de encerrar', async (motivo, texto) => {
+  await abrirEcra(servidor({ ...EM_FALTA, motivo }));
   expect(await screen.findByRole('button', { name: ENCERRAR })).toBeVisible();
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
-  expect(screen.getByText(/Não se pode continuar: o registo não prova os últimos números/)).toBeVisible();
+  expect(screen.getByText(/Não se pode continuar/)).toHaveTextContent(texto);
+});
+
+it('cada botão tem por cima o efeito dele', async () => {
+  await abrirEcra(servidor());
+  const caixa = (nome: string) => screen.getByRole('button', { name: nome }).parentElement;
+  await screen.findByRole('button', { name: CONTINUAR });
+  expect(caixa(CONTINUAR)).toHaveTextContent('Segue do último número que o registo prova');
+  expect(caixa(ENCERRAR)).toHaveTextContent('Fecha todas as séries abertas');
+});
+
+it('antes de pedir a confirmação relê: mostra o que mudou entretanto', async () => {
+  const simulador = servidor(EM_FALTA);
+  const utilizador = await abrirEcra(simulador);
+  const encerrar = await screen.findByRole('button', { name: ENCERRAR });
+  simulador.rotas['GET /series/registo'] = () => resposta(200, POR_CONFIRMAR);
+  await utilizador.click(encerrar);
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('já se pode continuar sem encerrar');
+  expect(screen.getByRole('button', { name: CONTINUAR })).toBeVisible();
+  expect(decisoes(simulador)).toEqual([]);
+});
+
+it.each([
+  [CONTINUAR, EM_DIA, 'já não há nada por decidir'],
+  [ENCERRAR, EM_DIA, 'já não há nada por decidir'],
+  [CONTINUAR, { ...POR_CONFIRMAR, podeContinuar: false }, 'já não se pode continuar'],
+])('«%s» que deixou de ser possível não se confirma, e diz-se (%#)', async (botao, depois, texto) => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  const carregar = await screen.findByRole('button', { name: botao });
+  simulador.rotas['GET /series/registo'] = () => resposta(200, depois);
+  await utilizador.click(carregar);
+  expect(await screen.findByRole('alert')).toHaveTextContent(`A situação mudou: ${texto}. Não se decidiu nada.`);
+  expect(screen.getByRole('alert')).toHaveFocus();
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(decisoes(simulador)).toEqual([]);
+});
+
+it('enquanto relê não há confirmação, e se não conseguir reler não se decide', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  const carregar = await screen.findByRole('button', { name: CONTINUAR });
+  const lenta = adiada();
+  simulador.rotas['GET /series/registo'] = () => lenta.promessa;
+  await utilizador.click(carregar);
+  expect(screen.getByText('A verificar a situação…')).toBeVisible();
+  expect(carregar).toHaveFocus();
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  lenta.entregar(recusa('ERRO_INTERNO', 500));
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
+});
+
+it('«Voltar a verificar» relê a situação', async () => {
+  const simulador = servidor(EM_FALTA);
+  const utilizador = await abrirEcra(simulador);
+  const verificar = await screen.findByRole('button', { name: 'Voltar a verificar' });
+  simulador.rotas['GET /series/registo'] = () => resposta(200, POR_CONFIRMAR);
+  await utilizador.click(verificar);
+  expect(await screen.findByRole('button', { name: CONTINUAR })).toBeVisible();
+  expect(verificar).toHaveFocus();
+});
+
+it('ao voltar ao ecrã não se decide sobre a situação guardada', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  await screen.findByRole('button', { name: CONTINUAR });
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  const lenta = adiada();
+  simulador.rotas['GET /series/registo'] = () => lenta.promessa;
+  await utilizador.click(screen.getByRole('link', { name: 'Numeração' }));
+  await screen.findByRole('table', { name: 'Séries' });
+  expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
+  lenta.entregar(resposta(200, EM_DIA));
+  expect(await screen.findByText(/^Em dia/)).toBeVisible();
+});
+
+it('com a decisão a caminho não há nada em que carregar', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /series/decisao'] = () => lenta.promessa;
+  const utilizador = await abrirEcra(simulador);
+  await decidir(utilizador);
+  expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: ENCERRAR })).not.toBeInTheDocument();
+  lenta.entregar(resposta(204));
+  expect(await screen.findByText('Decisão registada.')).toBeVisible();
+});
+
+it('decidido sem o ficheiro se ler: não manda repetir o que não é preciso', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /series/decisao'] = recusar('REGISTO_DE_SERIES_INDISPONIVEL', 503, { falha: 'leitura', decidido: 'sim' });
+  const utilizador = await abrirEcra(simulador);
+  await decidir(utilizador);
+  const erro = await screen.findByRole('alert');
+  expect(erro).toHaveTextContent('não é preciso decidir outra vez');
+  expect(erro).toHaveTextContent('veja se a conta do serviço o pode ler');
+  expect(erro).not.toHaveTextContent('repita o pedido');
 });
 
 it.each([
@@ -96,11 +216,11 @@ it.each([
   const simulador = servidor();
   const utilizador = await abrirEcra(simulador);
   await utilizador.click(await screen.findByRole('button', { name: botao }));
-  expect(screen.getByRole('alertdialog')).toHaveTextContent('não se desfaz');
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('não se desfaz');
   await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
   expect(screen.getByRole('button', { name: botao })).toHaveFocus();
   expect(decisoes(simulador)).toEqual([]);
-  simulador.rotas['GET /series/registo'] = () => resposta(200, EM_DIA);
+  aoDecidir(simulador, () => resposta(200, EM_DIA));
   await decidir(utilizador, botao);
   expect(await screen.findByText('Decisão registada.')).toBeVisible();
   expect(await screen.findByText(/^Em dia/)).toBeVisible();
@@ -112,20 +232,20 @@ it('SEM_PROVA: diz porquê e relê, já sem «Continuar»', async () => {
   simulador.rotas['POST /series/decisao'] = recusar('SEM_PROVA', 409);
   const utilizador = await abrirEcra(simulador);
   await screen.findByRole('button', { name: CONTINUAR });
-  simulador.rotas['GET /series/registo'] = () => resposta(200, { ...POR_CONFIRMAR, podeContinuar: false });
+  aoDecidir(simulador, () => resposta(200, { ...POR_CONFIRMAR, podeContinuar: false }));
   await decidir(utilizador);
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SEM_PROVA);
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
 });
 
-it('NAO_ENCONTRADO: outra pessoa já decidiu', async () => {
+it('NAO_ENCONTRADO: já não há nada por decidir', async () => {
   const simulador = servidor();
   simulador.rotas['POST /series/decisao'] = recusar('NAO_ENCONTRADO', 404);
   const utilizador = await abrirEcra(simulador);
   await screen.findByRole('button', { name: CONTINUAR });
-  simulador.rotas['GET /series/registo'] = () => resposta(200, EM_DIA);
+  aoDecidir(simulador, () => resposta(200, EM_DIA));
   await decidir(utilizador);
-  expect(await screen.findByRole('alert')).toHaveTextContent('outra pessoa decidiu entretanto');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Já não há nada por decidir: veja a situação actual.');
   expect(await screen.findByText(/^Em dia/)).toBeVisible();
 });
 
@@ -152,13 +272,13 @@ it.each([
   const utilizador = await abrirEcra(simulador);
   await screen.findByRole('button', { name: CONTINUAR });
   const lenta = adiada();
-  simulador.rotas['GET /series/registo'] = () => lenta.promessa;
+  aoDecidir(simulador, () => lenta.promessa);
   await decidir(utilizador);
   expect(await screen.findByText(/Não se sabe se a decisão ficou tomada/)).toBeVisible();
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
   // A releitura falha: continua sem se poder repetir, e há como tentar outra vez.
   lenta.entregar(recusa('ERRO_INTERNO', 500));
-  const reler = await screen.findByRole('button', { name: 'Reler a situação' });
+  const reler = await screen.findByRole('button', { name: 'Voltar a verificar' });
   expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
   simulador.rotas['GET /series/registo'] = () => resposta(200, POR_CONFIRMAR);
   await utilizador.click(reler);
@@ -182,7 +302,7 @@ it('sem resposta do servidor, ao voltar a ligação a situação é relida e a d
 
 it('quem só consulta não decide', async () => {
   await abrirEcra(servidor(POR_CONFIRMAR, ['core_tenancy:ver']));
-  expect(await screen.findByText(/voltou atrás/)).toBeVisible();
+  expect(await screen.findByText(/voltado atrás/)).toBeVisible();
   expect(screen.queryByRole('button', { name: new RegExp(`${CONTINUAR}|Encerrar`) })).not.toBeInTheDocument();
   expect(screen.getByText(/Quem pode configurar a empresa/)).toBeVisible();
 });
@@ -200,7 +320,7 @@ it('o Início avisa quando a numeração está por confirmar, e só a quem a pod
   const utilizador = abrir(servidor());
   await entrar(utilizador);
   expect(await screen.findByText(/A numeração está por confirmar/)).toBeVisible();
-  await utilizador.click(screen.getByRole('link', { name: 'Decidir as séries' }));
+  await utilizador.click(screen.getByRole('link', { name: 'Ver a numeração' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Numeração' })).toBeVisible();
 });
 
