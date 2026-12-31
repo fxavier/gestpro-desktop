@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Campo, CamposDePalavraPasse, Erro, Formulario, mudarEFocar, palavraPasseRepetida, Titulo } from './comum';
 import { usePedir } from './contexto';
+import { CodigoNovo } from './Recuperacao';
 import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 import type { operations } from './api/esquema';
 
@@ -60,13 +61,15 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
 
   if (codigo) {
     return (
-      <CodigoDeRecuperacao
-        codigo={codigo}
-        continuar={() => {
-          setCodigo(null);
-          irPara('entrar');
-        }}
-      />
+      <main className="cartao">
+        <CodigoNovo
+          codigo={codigo}
+          continuar={() => {
+            setCodigo(null);
+            irPara('entrar');
+          }}
+        />
+      </main>
     );
   }
 
@@ -283,26 +286,5 @@ function PorPin({
         </p>
       )}
     </section>
-  );
-}
-
-function CodigoDeRecuperacao({ codigo, continuar }: { codigo: string; continuar: () => void }) {
-  const [guardado, setGuardado] = useState(false);
-  return (
-    <main className="cartao">
-      <Titulo>Guarde o Código de recuperação</Titulo>
-      <p>
-        <strong>Não volta a ser mostrado.</strong> Escreva-o num papel e guarde-o em lugar seguro: repõe o acesso do
-        administrador. O código anterior deixou de valer, se existia.
-      </p>
-      <p className="codigo">{codigo}</p>
-      <label className="opcao">
-        <input type="checkbox" checked={guardado} onChange={(e) => setGuardado(e.target.checked)} />
-        Já guardei o Código de recuperação
-      </label>
-      <button type="button" disabled={!guardado} onClick={continuar}>
-        Continuar
-      </button>
-    </main>
   );
 }

@@ -42,6 +42,7 @@ import { MeuPin } from './Pin';
 import { Pos } from './Pos';
 import { Postos } from './Postos';
 import { Produtos } from './Produtos';
+import { Recuperacao } from './Recuperacao';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
@@ -85,6 +86,7 @@ function criarRouter() {
       rota('/postos', Postos),
       rota('/numeracao', Numeracao),
       rota('/copias', Copias),
+      rota('/copias/codigo', Recuperacao),
       rota('/impressora', ImpressoraDoPosto),
       rota('/terminais', Terminais),
       rota('/caixa', Caixa),

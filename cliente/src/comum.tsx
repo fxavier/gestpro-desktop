@@ -32,6 +32,7 @@ export function Titulo({ children }: { children: ReactNode }) {
 const ROTULOS: Record<string, string> = {
   codigoArranque: 'Código de arranque',
   codigoRecuperacao: 'Código de recuperação',
+  codigoActual: 'Código actual',
   nomeUtilizador: 'Nome de utilizador',
   nome: 'Nome',
   palavraPasse: 'Palavra-passe',

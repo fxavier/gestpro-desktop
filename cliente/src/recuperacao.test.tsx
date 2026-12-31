@@ -1,0 +1,197 @@
+import { screen, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
+import { expect, it } from 'vitest';
+import { ERROS_DE_COPIA } from './Copias';
+import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
+import { abrir, comSessao, entrar, preencher } from './testes/apoio';
+import { comPermissoes } from './testes/dados';
+import { recusa, resposta, Simulador } from './testes/simulador';
+
+const NOVO = 'ABCD-EFGH-JKLM-NPQR-STUV-WXYZ';
+const ANTIGO = '2345-6789-ABCD-EFGH-JKLM-NPQR';
+const PASSE = 'palavra-secreta-1';
+const ESTADO: Esquemas['EstadoDasCopias'] = {
+  situacao: 'ACTIVAS',
+  emCurso: false,
+  atrasada: false,
+  destino: { pasta: '/media/copias', noDiscoDosDados: false },
+  haChaveDoFornecedor: true,
+  chaveDoFornecedor: false,
+};
+
+function servidor(estado: Partial<Esquemas['EstadoDasCopias']> = {}) {
+  const simulador = new Simulador();
+  comSessao(simulador, comPermissoes(['core_tenancy:ver', 'core_tenancy:configurar']));
+  let actual = { ...ESTADO, ...estado };
+  simulador.rotas['GET /copias'] = () => resposta(200, actual);
+  simulador.rotas['POST /recuperacao/codigo'] = () => resposta(201, { codigoRecuperacao: NOVO });
+  simulador.rotas['POST /recuperacao/codigo/confirmacao'] = () => resposta(200, { abre: true });
+  simulador.rotas['PUT /copias/chave-do-fornecedor'] = ({ corpo }) => {
+    actual = { ...actual, chaveDoFornecedor: (corpo as { autorizar: boolean }).autorizar };
+    return resposta(204);
+  };
+  return simulador;
+}
+
+async function abrirEcra(simulador: Simulador) {
+  const utilizador = abrir(simulador);
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: 'Cópias de segurança' }));
+  await utilizador.click(await screen.findByRole('link', { name: 'Código de recuperação e a nossa chave' }));
+  await screen.findByRole('heading', { level: 1, name: 'Código de recuperação' });
+  await screen.findByRole('button', { name: 'Gerar um código novo' });
+  return utilizador;
+}
+
+const corpos = (simulador: Simulador, caminho: string) => simulador.pedidos.filter((p) => p.caminho === caminho && p.metodo !== 'GET').map((p) => p.corpo);
+const gerados = (simulador: Simulador) => corpos(simulador, '/recuperacao/codigo');
+const gerar = (utilizador: UserEvent) => utilizador.click(screen.getByRole('button', { name: 'Gerar um código novo' }));
+const recusar = (codigo: CodigoErro, estado: number, detalhes?: Record<string, string>) => () => ({
+  estado,
+  corpo: { ...recusa(codigo, estado).corpo, detalhes },
+});
+
+async function trocar(utilizador: UserEvent) {
+  await preencher(utilizador, { 'Código actual': ANTIGO, 'A sua palavra-passe': PASSE });
+  await gerar(utilizador);
+}
+
+it('troca com o código actual, mostra o novo uma só vez e pede que se confirme que ficou guardado', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  expect(screen.getByText(/Se o perder/)).toBeVisible();
+  await trocar(utilizador);
+  expect(await screen.findByText(NOVO)).toBeVisible();
+  expect(gerados(simulador)).toEqual([{ palavraPasse: PASSE, codigoActual: ANTIGO }]);
+  const continuar = screen.getByRole('button', { name: 'Continuar' });
+  expect(continuar).toBeDisabled();
+  await utilizador.click(screen.getByLabelText('Já guardei o Código de recuperação'));
+  await utilizador.click(continuar);
+  expect(screen.queryByText(NOVO)).not.toBeInTheDocument();
+  expect(await screen.findByText(/^O código novo está a valer/)).toBeVisible();
+  expect(screen.getByLabelText('A sua palavra-passe')).toHaveValue('');
+});
+
+it('com o código novo no ecrã, o menu não o deixa perder', async () => {
+  const utilizador = await abrirEcra(servidor());
+  await trocar(utilizador);
+  await screen.findByText(NOVO);
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Antes de sair deste ecrã');
+  expect(screen.getByText(NOVO)).toBeVisible();
+  await utilizador.click(screen.getByLabelText('Já guardei o Código de recuperação'));
+  await utilizador.click(screen.getByRole('button', { name: 'Continuar' }));
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+});
+
+it('o código não fica guardado em lado nenhum do cliente', async () => {
+  const utilizador = await abrirEcra(servidor());
+  await trocar(utilizador);
+  await screen.findByText(NOVO);
+  expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toContain(NOVO);
+});
+
+it('sem o código actual é preciso dizê-lo, e explica-se o que se perde', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  await preencher(utilizador, { 'A sua palavra-passe': PASSE });
+  await gerar(utilizador);
+  expect(await screen.findByLabelText('Código actual')).toBeInvalid();
+  expect(gerados(simulador)).toEqual([]);
+  await utilizador.click(screen.getByLabelText('Não tenho o código actual'));
+  expect(screen.queryByLabelText('Código actual')).not.toBeInTheDocument();
+  expect(screen.getByText(/cópias já feitas só abrem com o código da altura/)).toBeVisible();
+  await gerar(utilizador);
+  expect(await screen.findByText(NOVO)).toBeVisible();
+  expect(gerados(simulador)).toEqual([{ palavraPasse: PASSE }]);
+});
+
+it('a primeira vez não pede código nenhum', async () => {
+  const simulador = servidor({ situacao: 'SEM_CODIGO' });
+  const utilizador = await abrirEcra(simulador);
+  expect(screen.queryByLabelText('Código actual')).not.toBeInTheDocument();
+  await preencher(utilizador, { 'A sua palavra-passe': PASSE });
+  await gerar(utilizador);
+  await screen.findByText(NOVO);
+  expect(gerados(simulador)).toEqual([{ palavraPasse: PASSE }]);
+});
+
+it.each([
+  ['CREDENCIAIS_INVALIDAS', 401, 'A sua palavra-passe'],
+  ['CODIGO_RECUPERACAO_INVALIDO', 403, 'Código actual'],
+] as const)('%s mostra-se no campo certo', async (codigo, estado, campo) => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao/codigo'] = recusar(codigo, estado);
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  await screen.findByRole('alert');
+  expect(screen.getByLabelText(campo)).toBeInvalid();
+});
+
+it('se a resposta se perder, diz que o código pode ter mudado e como o saber', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao/codigo'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  const erro = await screen.findByRole('alert');
+  expect(erro).toHaveTextContent('Não se sabe se o código mudou.');
+  expect(erro).toHaveTextContent('Não deite fora o antigo');
+});
+
+it.each([
+  [true, /^Este código abre a cópia mais recente/],
+  [false, /^Este código não abre a cópia mais recente/],
+])('experimenta o código que se guardou (abre: %s)', async (abre, texto) => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao/codigo/confirmacao'] = () => resposta(200, { abre });
+  const utilizador = await abrirEcra(simulador);
+  await preencher(utilizador, { 'Código de recuperação': ` ${ANTIGO} ` });
+  await utilizador.click(screen.getByRole('button', { name: 'Experimentar' }));
+  expect(await screen.findByText(texto)).toBeVisible();
+  expect(corpos(simulador, '/recuperacao/codigo/confirmacao')).toEqual([{ codigoRecuperacao: ANTIGO }]);
+  expect(screen.getByLabelText('Código de recuperação')).toHaveValue('');
+});
+
+it.each([
+  ['SEM_COPIAS', /ainda não há nenhuma cópia/],
+  ['DESTINO_EM_FALTA', ERROS_DE_COPIA.DESTINO_EM_FALTA],
+])('se não se conseguir experimentar, diz porquê (%s)', async (erro, texto) => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao/codigo/confirmacao'] = recusar('DESTINO_DAS_COPIAS_INDISPONIVEL', 409, { erro });
+  const utilizador = await abrirEcra(simulador);
+  await preencher(utilizador, { 'Código de recuperação': ANTIGO });
+  await utilizador.click(screen.getByRole('button', { name: 'Experimentar' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(texto);
+});
+
+it('a escolha da nossa chave não tem resposta por omissão e diz o que significa', async () => {
+  const simulador = servidor({ situacao: 'SEM_ESCOLHA', chaveDoFornecedor: undefined });
+  const utilizador = await abrirEcra(simulador);
+  const zona = within(screen.getByRole('region', { name: 'A nossa chave' }));
+  for (const opcao of zona.getAllByRole('radio')) expect(opcao).not.toBeChecked();
+  expect(zona.getByText(/podemos ler os dados da empresa/)).toBeVisible();
+  await utilizador.click(zona.getByRole('button', { name: 'Guardar a escolha' }));
+  expect(await zona.findByRole('alert')).toHaveTextContent('Escolha uma das respostas.');
+  await utilizador.click(zona.getByRole('radio', { name: /^Não/ }));
+  await utilizador.click(zona.getByRole('button', { name: 'Guardar a escolha' }));
+  expect(await zona.findByText(/^Escolha guardada/)).toBeVisible();
+  expect(corpos(simulador, '/copias/chave-do-fornecedor')).toEqual([{ autorizar: false }]);
+});
+
+it('mostra a escolha feita, e diz se esta versão ainda não traz a chave', async () => {
+  await abrirEcra(servidor({ chaveDoFornecedor: true, haChaveDoFornecedor: false }));
+  const zona = within(screen.getByRole('region', { name: 'A nossa chave' }));
+  expect(zona.getByRole('radio', { name: /^Sim/ })).toBeChecked();
+  expect(zona.getByText(/ainda não traz a nossa chave/)).toBeVisible();
+});
+
+it('uma escolha que o servidor não guardou não se dá por feita', async () => {
+  const simulador = servidor();
+  simulador.rotas['PUT /copias/chave-do-fornecedor'] = recusar('SEM_PERMISSAO', 403);
+  const utilizador = await abrirEcra(simulador);
+  await utilizador.click(screen.getByRole('radio', { name: /^Sim/ }));
+  await utilizador.click(screen.getByRole('button', { name: 'Guardar a escolha' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SEM_PERMISSAO);
+  expect(screen.queryByText(/^Escolha guardada/)).not.toBeInTheDocument();
+});

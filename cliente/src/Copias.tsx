@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState, type ReactNode } from 'react';
+import { Link } from '@tanstack/react-router';
+import { useId, useState } from 'react';
 import { aviso, Dados, Erro, Espera, Titulo, useAccao } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { ficaEmDuvida } from './emissao';
@@ -51,7 +52,7 @@ export const ERROS_DE_COPIA: Record<Esquemas['ErroDeCopia'], string> = {
 
 const EM_CURSO = 'Uma cópia ou um teste do restauro está em curso.';
 
-const IMPEDIMENTOS: Record<Exclude<Estado['situacao'], 'ACTIVAS'>, { botao: string; aviso: ReactNode }> = {
+const IMPEDIMENTOS: Record<Exclude<Estado['situacao'], 'ACTIVAS'>, { botao: string; aviso: string }> = {
   SEM_DESTINO: {
     botao: MENSAGENS_ERRO.COPIAS_SEM_DESTINO,
     aviso: 'Não se fazem cópias: ainda não há destino. Se o disco do Servidor avariar, perde-se tudo.',
@@ -67,10 +68,10 @@ const IMPEDIMENTOS: Record<Exclude<Estado['situacao'], 'ACTIVAS'>, { botao: stri
 };
 
 /** O que precisa de atenção. `grave`: não há, ou deixou de haver, cópias em que confiar. */
-export function avisosDasCopias(e: Estado): { chave: string; grave: boolean; texto: ReactNode }[] {
+export function avisosDasCopias(e: Estado): { chave: string; grave: boolean; texto: string }[] {
   const { ultimaCopia, ultimaTentativa: tentativa, ultimoTeste: teste, destino } = e;
   const avisos: ReturnType<typeof avisosDasCopias> = [];
-  const juntar = (chave: string, grave: boolean, texto: ReactNode) => avisos.push({ chave, grave, texto });
+  const juntar = (chave: string, grave: boolean, texto: string) => avisos.push({ chave, grave, texto });
   if (e.situacao !== 'ACTIVAS') juntar('situacao', true, IMPEDIMENTOS[e.situacao].aviso);
   if (e.atrasada) {
     juntar('atrasada', true, ultimaCopia ? 'A última cópia boa não é das últimas 24 horas.' : 'Ainda não há nenhuma cópia boa.');
@@ -139,6 +140,7 @@ export function Copias() {
           ['Última tentativa', contar(data.ultimaTentativa)],
           ['Destino', <span className="hash">{data.destino?.pasta ?? 'Por indicar'}</span>],
           ['Último teste do restauro', contar(data.ultimoTeste)],
+          ['Nós também as abrimos', data.chaveDoFornecedor === undefined ? 'Por responder' : data.chaveDoFornecedor ? 'Sim' : 'Não'],
         ]}
       />
       {avisos.length > 0 && (
@@ -150,7 +152,41 @@ export function Copias() {
           ))}
         </section>
       )}
+      {pode('core_tenancy:configurar') && (
+        <p>
+          <Link to="/copias/codigo">Código de recuperação e a nossa chave</Link>
+        </p>
+      )}
+      <NoServidor ultima={data.ultimaCopia?.pasta} />
     </>
+  );
+}
+
+/** O que a janela não faz: mexe em pastas e na base inteira, e pede as permissões de quem administra o computador. */
+function NoServidor({ ultima }: { ultima?: string }) {
+  const titulo = useId();
+  return (
+    <section aria-labelledby={titulo}>
+      <h2 id={titulo}>No computador do Servidor</h2>
+      <p>
+        Escolher o destino e repor uma cópia não se fazem aqui: fazem-se nesse computador, na linha de comandos, como
+        administrador. O comando está na pasta «instalacao» do programa do Servidor (.ps1 em Windows, .sh em Ubuntu e
+        macOS).
+      </p>
+      <h3>Escolher o destino, ou mudar de disco</h3>
+      <p className="hash">gestpro-instalacao destino &lt;pasta&gt;</p>
+      <p>
+        Prepara a pasta e reinicia o Servidor: os Postos ficam parados um momento. Use um disco ou uma pen ligados a esse
+        computador, e não uma pasta da rede.
+      </p>
+      <h3>Repor uma cópia</h3>
+      <p className="hash">gestpro-instalacao repor &lt;pasta da cópia&gt;</p>
+      <p>
+        A pasta da cópia é a que tem a data no nome, dentro do destino{ultima && <> (a última é «{ultima}»)</>}. Troca a base
+        de dados inteira: o que se registou depois dessa cópia deixa de lá estar, e antes de voltar a emitir decide-se a
+        numeração. Noutro computador é preciso o Código de recuperação.
+      </p>
+    </section>
   );
 }
 

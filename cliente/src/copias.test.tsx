@@ -216,3 +216,22 @@ it('sem permissão não se consulta nem há ecrã', async () => {
   expect(screen.queryByRole('link', { name: /[Cc]ópias/ })).not.toBeInTheDocument();
   expect(simulador.pedidos.filter((p) => p.caminho === '/copias')).toEqual([]);
 });
+
+it('os comandos do servidor explicam-se, e o ecrã não finge fazê-los', async () => {
+  await abrirEcra(servidor());
+  const zona = screen.getByRole('region', { name: 'No computador do Servidor' });
+  expect(zona).toHaveTextContent('gestpro-instalacao destino <pasta>');
+  expect(zona).toHaveTextContent('gestpro-instalacao repor <pasta da cópia>');
+  expect(zona).toHaveTextContent('como administrador');
+  expect(within(zona).queryByRole('button')).not.toBeInTheDocument();
+});
+
+it.each([
+  [true, 'Sim'],
+  [false, 'Não'],
+  [undefined, 'Por responder'],
+])('mostra a quem consulta se nós as podemos abrir (%s)', async (chaveDoFornecedor, texto) => {
+  await abrirEcra(servidor({ chaveDoFornecedor }, ['core_tenancy:ver']));
+  expect(screen.getByText('Nós também as abrimos').nextElementSibling).toHaveTextContent(texto);
+  expect(screen.queryByRole('link', { name: 'Código de recuperação e a nossa chave' })).not.toBeInTheDocument();
+});
