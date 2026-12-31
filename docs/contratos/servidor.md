@@ -81,7 +81,11 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
 | `Talao`, `Formatos` | Compor um papel em ESC/POS para a impressora do Posto, e escrever números e datas como no PDF |
-| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe antes de encurtar uma taxa |
+| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe que documentos têm uma taxa que a tabela não tem em vigor na data deles. Calcula-se sempre, nunca se grava |
+
+**Importar taxas fora das horas de venda.** As emissões esperam enquanto a importação conta os documentos afectados, porque a contagem percorre todas as linhas de facturas e notas de débito. Medido com 1,3 milhões de linhas: 0,5 a 0,7 s, e 2,9 s à primeira.
+
+Uma nota de débito cancelada e uma factura já toda creditada continuam na lista dos afectados, porque foram emitidas assim.
 
 O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS, e `faturacao.PagamentosDaVenda`, que o POS implementa para o talão mostrar os meios e o troco. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
 

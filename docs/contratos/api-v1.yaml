@@ -1677,12 +1677,25 @@ paths:
       operationId: importarTaxas
       description: |
         Um ficheiro `.taxas`: ver `taxas-v1.md`. Passa em Leitura. Repetir o mesmo não altera nada.
-        TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS, TAXAS_CONTRA_DOCUMENTOS.
+        TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
       requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
       responses:
-        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Taxas' } } } }
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/TaxasImportadas' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /taxas/documentos-afectados:
+    get:
+      operationId: listarDocumentosAfectados
+      description: |
+        Os documentos emitidos com uma taxa que a tabela em uso não tem em vigor na data deles, por ordem de emissão: ver «Documentos afectados» em `taxas-v1.md`.
+        Calcula-se em cada pedido, e nenhum documento se altera. As notas de crédito não contam. Responde também com a Faturação desligada.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:ver
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentosAfectados' } } } }
         default: { $ref: '#/components/responses/Erro' }
   /faturas/{id}/impressoes:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -1961,7 +1974,6 @@ components:
         - PACOTE_ANTERIOR
         - PACOTE_EM_CONFLITO
         - TAXAS_INCOMPLETAS
-        - TAXAS_CONTRA_DOCUMENTOS
         - SERIES_POR_CONFIRMAR
         - REGISTO_DE_SERIES_INDISPONIVEL
         - SEM_PROVA
@@ -3145,6 +3157,36 @@ components:
         numero: { type: integer, description: 0 nas que vêm com o programa }
         emitidoEm: { type: string, format: date-time }
         iva: { type: array, items: { $ref: '#/components/schemas/TaxaDaTabela' } }
+    TaxasImportadas:
+      allOf:
+        - $ref: '#/components/schemas/Taxas'
+        - type: object
+          required: [documentosAfectados]
+          properties:
+            documentosAfectados: { type: integer, description: 'Quantos há agora, também ao repetir o mesmo pacote' }
+    DocumentoAfectado:
+      type: object
+      required: [id, tipo, numero, dataEmissao, taxas]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO, NOTA_DEBITO] }
+        numero: { type: string }
+        dataEmissao: { type: string, format: date-time }
+        taxas:
+          type: array
+          description: Só as que não vigoravam nesse dia, da maior para a menor
+          items:
+            type: object
+            required: [usada]
+            properties:
+              usada: { $ref: '#/components/schemas/Taxa' }
+              emVigor: { allOf: [{ $ref: '#/components/schemas/Taxa' }], description: 'A da mesma categoria nesse dia. Ausente se não houver nenhuma, ou se a taxa usada for de mais de uma categoria' }
+    DocumentosAfectados:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/DocumentoAfectado' } }
+        total: { type: integer }
     ConteudoEscPos: { type: string, contentEncoding: base64, description: 'Octetos ESC/POS para o comando nativo `imprimir`, até 1 MB' }
     Octetos:
       type: object

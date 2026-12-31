@@ -18,6 +18,10 @@ public interface TaxasDeIva {
      * @param ate vazio sem fim marcado
      */
     record Vigencia(String categoria, BigDecimal taxa, LocalDate desde, LocalDate ate) {
+        public boolean vigora(LocalDate dia) {
+            return !desde.isAfter(dia) && !acabaAntesDe(dia);
+        }
+
         public boolean sobrepoeSe(Vigencia outra) {
             return !acabaAntesDe(outra.desde) && !outra.acabaAntesDe(desde);
         }

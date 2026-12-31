@@ -12,6 +12,7 @@ import java.util.List;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -43,9 +44,16 @@ class OperacoesDeTaxas {
         return taxas.consultar();
     }
 
+    /** Do Núcleo, e não com uma permissão da Faturação: essas desaparecem com o módulo desligado, e os documentos ficam. */
+    @GetMapping("/taxas/documentos-afectados")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "core_tenancy:ver")
+    TaxasDeIvaNaBase.Afectados listarDocumentosAfectados(@Valid @ModelAttribute Filtro filtro) {
+        return taxas.afectados(filtro.numero());
+    }
+
     @PutMapping("/taxas")
     @Operacao(classe = MANUTENCAO, modulo = NUCLEO, permissao = "core_tenancy:configurar")
-    TaxasDeIvaNaBase.Taxas importarTaxas(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Ficheiro pedido) {
+    TaxasDeIvaNaBase.Importadas importarTaxas(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Ficheiro pedido) {
         return taxas.importar(pedido.ficheiro(), autor.id());
     }
 }

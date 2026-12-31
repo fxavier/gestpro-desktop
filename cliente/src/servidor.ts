@@ -138,7 +138,6 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PACOTE_ANTERIOR: 'Este pacote de taxas é mais antigo do que o que está em uso.',
   PACOTE_EM_CONFLITO: 'Já se importou outro pacote de taxas com este número. Contacte o suporte.',
   TAXAS_INCOMPLETAS: 'Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte.',
-  TAXAS_CONTRA_DOCUMENTOS: 'Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.',
   SERIES_POR_CONFIRMAR: 'A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir.',
   REGISTO_DE_SERIES_INDISPONIVEL:
     'O servidor não consegue gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete.',
