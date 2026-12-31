@@ -1,13 +1,127 @@
 import { Link } from '@tanstack/react-router';
-import { createContext, useContext, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { aviso, Erro, useAccao } from './comum';
 import { useAbrirPdf, usePedir, useSessao } from './contexto';
 import { useImpressoraNativa } from './Impressora';
-import { useOperacao } from './operacao';
 import { codigoDaFalha, mensagemDe, Recusa, type Esquemas } from './servidor';
 
 type Resultado = Esquemas['ResultadoDeImpressao']['resultado'];
+
+interface EstadoDoTalao {
+  /** Há um pedido ou uma impressão em curso: nada mais se manda para este documento. */
+  ocupado: boolean;
+  erro: unknown;
+  semImpressora: boolean;
+  /** A impressão que saiu sem confirmação, à espera de quem veja o papel. */
+  porDizer?: string;
+  feito: string;
+  jaSaiu: boolean;
+}
+
+const PARADO: EstadoDoTalao = { ocupado: false, erro: null, semImpressora: false, feito: '', jaSaiu: false };
+
+/**
+ * Os talões por documento, fora dos ecrãs e acima da sessão: sair e voltar com um a caminho não manda outro, que
+ * seria um segundo original sem «2.ª via».
+ */
+export function criarTaloes() {
+  const estados = new Map<string, EstadoDoTalao>();
+  const ouvintes = new Set<() => void>();
+  const ver = (caminho: string) => estados.get(caminho) ?? PARADO;
+  return {
+    ver,
+    mudar(caminho: string, mudanca: Partial<EstadoDoTalao>) {
+      estados.set(caminho, { ...ver(caminho), ...mudanca });
+      ouvintes.forEach((ouvir) => ouvir());
+    },
+    ouvir(ouvinte: () => void) {
+      ouvintes.add(ouvinte);
+      return () => void ouvintes.delete(ouvinte);
+    },
+    /** Por utilizador e documento: o id de um pedido que ainda não foi à impressora. */
+    porEnviar: new Map<string, string>(),
+  };
+}
+
+export const ContextoTaloes = createContext(criarTaloes());
+
+/** Pede e imprime talões. Também quem não está no ecrã do documento: o POS, ao concluir a venda. */
+export function useImprimirTalao() {
+  const pedir = usePedir();
+  const nativa = useImpressoraNativa();
+  const { utilizador } = useSessao();
+  const taloes = useContext(ContextoTaloes);
+
+  const dizer = (id: string, resultado: Resultado, motivo?: string) =>
+    pedir('PUT', `/impressoes/${id}/resultado`, {
+      resultado,
+      ...(motivo && { motivo }),
+    } satisfies Esquemas['ResultadoDeImpressao']);
+
+  async function exclusivo(caminho: string, accao: () => Promise<void>) {
+    if (taloes.ver(caminho).ocupado) return;
+    taloes.mudar(caminho, { ocupado: true, erro: null, semImpressora: false, feito: '' });
+    try {
+      await accao();
+    } catch (erro) {
+      taloes.mudar(caminho, { erro });
+    } finally {
+      taloes.mudar(caminho, { ocupado: false });
+    }
+  }
+
+  const imprimir = (caminho: string) =>
+    exclusivo(caminho, async () => {
+      const impressora = await nativa.obterImpressora();
+      if (!impressora) return taloes.mudar(caminho, { semImpressora: true });
+      const { colunas, paginaDeCodigo } = impressora;
+      const chave = `${utilizador.nomeUtilizador} ${caminho}`;
+      // Repete-se o id só enquanto o conteúdo não for à impressora: assim uma resposta perdida não conta duas.
+      const id = taloes.porEnviar.get(chave) ?? crypto.randomUUID();
+      taloes.porEnviar.set(chave, id);
+      const pedida = await pedir<Esquemas['ImpressaoPedida']>('POST', `${caminho}/impressoes`, {
+        id,
+        colunas,
+        paginaDeCodigo,
+      } satisfies Esquemas['PedidoDeImpressao']).catch((falha: unknown) => {
+        if (falha instanceof Recusa && falha.codigo === 'OPERACAO_JA_REGISTADA') taloes.porEnviar.delete(chave);
+        throw falha;
+      });
+      taloes.porEnviar.delete(chave);
+      taloes.mudar(caminho, { jaSaiu: true });
+      const saida = await nativa.imprimir(pedida.conteudo).catch(async (falha: unknown) => {
+        // Uma falha da ligação nativa quer dizer que nada foi enviado; de outra não se sabe.
+        const codigo = codigoDaFalha(falha);
+        // Se isto não chegar ao servidor, a seguinte sai com «2.ª via», que é o lado seguro.
+        if (codigo) await dizer(pedida.id, 'FALHOU', codigo).catch(() => {});
+        throw falha;
+      });
+      if (saida === 'SEM_CONFIRMACAO') return taloes.mudar(caminho, { porDizer: pedida.id });
+      await dizer(pedida.id, 'IMPRESSA').catch(() => {});
+      taloes.mudar(caminho, { feito: 'Talão impresso.' });
+    });
+
+  const responder = (caminho: string, resultado: Resultado, motivo?: string) =>
+    exclusivo(caminho, async () => {
+      const { porDizer } = taloes.ver(caminho);
+      if (!porDizer) return;
+      try {
+        await dizer(porDizer, resultado, motivo);
+      } catch (falha) {
+        // Já tinha outro resultado: não há mais o que perguntar.
+        if (!(falha instanceof Recusa) || falha.codigo !== 'OPERACAO_JA_REGISTADA') throw falha;
+      }
+      taloes.mudar(caminho, {
+        porDizer: undefined,
+        feito: resultado === 'FALHOU' ? 'Ficou registado que o talão não saiu.' : '',
+      });
+    });
+
+  return { imprimir, responder };
+}
+
+const focar = (elemento: HTMLElement | null) => elemento?.focus();
 
 /** O talão de uma factura ou de uma nota. Sem o resultado dito, o servidor conta-o como impresso. */
 export function Talao({
@@ -23,125 +137,57 @@ export function Talao({
   rotulo?: string;
   comPdf?: boolean;
 }) {
-  const pedir = usePedir();
-  const nativa = useImpressoraNativa();
   const { pode, porPin } = useSessao();
-  const operacao = useOperacao(`talão ${caminho}`);
-  const aCaminho = useRef(false);
+  const taloes = useContext(ContextoTaloes);
+  const { imprimir, responder } = useImprimirTalao();
+  const { ocupado, erro, semImpressora, porDizer, feito, jaSaiu } = useSyncExternalStore(taloes.ouvir, () => taloes.ver(caminho));
   const botao = useRef<HTMLButtonElement>(null);
   const pergunta = useId();
-  const [aImprimir, setAImprimir] = useState(false);
-  const [erro, setErro] = useState<unknown>(null);
-  const [semImpressora, setSemImpressora] = useState(false);
-  /** A impressão que saiu sem confirmação, à espera de quem veja o papel. */
-  const [porDizer, setPorDizer] = useState<string>();
-  const [feito, setFeito] = useState('');
-  const [repetir, setRepetir] = useState(false);
+  const falha = useMemo(() => (erro ? aviso(`${mensagemDe(erro)} ${garantia}`) : null), [erro, garantia]);
   // O resultado pede «ver»; o talão de uma nota pede também «leitura».
   if (!pode('faturacao:ver') || (caminho.startsWith('/notas-') && !pode('faturacao:leitura'))) return null;
 
-  const dizer = (id: string, resultado: Resultado, motivo?: string) =>
-    pedir('PUT', `/impressoes/${id}/resultado`, {
-      resultado,
-      ...(motivo && { motivo }),
-    } satisfies Esquemas['ResultadoDeImpressao']);
-  const falhou = (falha: unknown) => setErro(aviso(`${mensagemDe(falha)} ${garantia}`));
-
-  async function exclusivo(accao: () => Promise<void>) {
-    if (aCaminho.current) return;
-    aCaminho.current = true;
-    setErro(null);
-    try {
-      await accao();
-    } catch (falha) {
-      falhou(falha);
-    } finally {
-      aCaminho.current = false;
-      setAImprimir(false);
-    }
+  async function dizerE(resultado: Resultado, motivo?: string) {
+    await responder(caminho, resultado, motivo);
+    // Desenhar já: se a pergunta saiu do ecrã, o foco volta ao botão.
+    flushSync(() => {});
+    botao.current?.focus();
   }
-
-  const imprimir = () =>
-    exclusivo(async () => {
-      setFeito('');
-      setSemImpressora(false);
-      const impressora = await nativa.obterImpressora();
-      if (!impressora) return setSemImpressora(true);
-      setAImprimir(true);
-      const { colunas, paginaDeCodigo } = impressora;
-      const pedida = await operacao
-        .fazer(() =>
-          pedir<Esquemas['ImpressaoPedida']>('POST', `${caminho}/impressoes`, {
-            id: operacao.id(),
-            colunas,
-            paginaDeCodigo,
-          } satisfies Esquemas['PedidoDeImpressao']),
-        )
-        .catch((falha: unknown) => {
-          if (falha instanceof Recusa && falha.codigo === 'OPERACAO_JA_REGISTADA') operacao.recomecar();
-          throw falha;
-        });
-      // Também com o ecrã já fechado: este id vai à impressora e não volta a servir.
-      operacao.recomecar();
-      setRepetir(true);
-      const saida = await nativa.imprimir(pedida.conteudo).catch(async (falha: unknown) => {
-        // Uma falha da ligação nativa quer dizer que nada foi enviado; de outra não se sabe.
-        const codigo = codigoDaFalha(falha);
-        // Se isto não chegar ao servidor, a seguinte sai com «2.ª via», que é o lado seguro.
-        if (codigo) await dizer(pedida.id, 'FALHOU', codigo).catch(() => {});
-        throw falha;
-      });
-      if (saida === 'SEM_CONFIRMACAO') return setPorDizer(pedida.id);
-      await dizer(pedida.id, 'IMPRESSA').catch(() => {});
-      setFeito('Talão impresso.');
-    });
-
-  const responder = (id: string, resultado: Resultado, motivo?: string) =>
-    exclusivo(async () => {
-      try {
-        await dizer(id, resultado, motivo);
-      } catch (falha) {
-        // Já tinha outro resultado: não há mais o que perguntar.
-        if (!(falha instanceof Recusa) || falha.codigo !== 'OPERACAO_JA_REGISTADA') throw falha;
-      }
-      flushSync(() => {
-        setPorDizer(undefined);
-        setFeito(resultado === 'FALHOU' ? 'Ficou registado que o talão não saiu.' : '');
-      });
-      botao.current?.focus();
-    });
 
   return (
     <div className="talao">
-      <Erro erro={erro} />
+      <Erro erro={falha} />
       {semImpressora && (
         <p role="alert" className="aviso urgente">
           Este Posto não tem impressora de talões. {garantia} <Link to="/impressora">Escolher a impressora</Link>
           {comPdf && !porPin && '. Entretanto há o PDF (A4).'}
         </p>
       )}
-      {aImprimir && <p role="status">A imprimir o talão…</p>}
+      {ocupado && !porDizer && <p role="status">A imprimir o talão…</p>}
       {feito && <p role="status">{feito}</p>}
       {porDizer ? (
-        <div ref={(e) => e?.focus()} role="group" aria-labelledby={pergunta} tabIndex={-1} className="aviso">
+        <div ref={focar} role="group" aria-labelledby={pergunta} tabIndex={-1} className="aviso">
           <p id={pergunta}>O talão saiu?</p>
           <p>A impressora não confirma: veja o papel.</p>
           <div className="accoes">
-            <button type="button" onClick={() => void responder(porDizer, 'SEM_CONFIRMACAO')}>
+            <button type="button" onClick={() => void dizerE('SEM_CONFIRMACAO')}>
               Saiu, seguir
             </button>
-            <button
-              type="button"
-              className="secundario"
-              onClick={() => void responder(porDizer, 'FALHOU', 'O operador disse que não saiu.')}
-            >
+            <button type="button" className="secundario" onClick={() => void dizerE('FALHOU', 'O operador disse que não saiu.')}>
               Não saiu
             </button>
           </div>
         </div>
       ) : (
-        <button ref={botao} type="button" className="secundario" onClick={() => void imprimir()}>
-          {repetir ? `${rotulo} outra vez` : rotulo}
+        // Sem `disabled`, que tirava o foco.
+        <button
+          ref={botao}
+          type="button"
+          className="secundario"
+          aria-disabled={ocupado || undefined}
+          onClick={() => void imprimir(caminho)}
+        >
+          {jaSaiu ? `${rotulo} outra vez` : rotulo}
         </button>
       )}
     </div>

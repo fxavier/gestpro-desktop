@@ -887,3 +887,85 @@ it('o PDF avisa que um novo pedido sai com «2.ª via»', async () => {
   await abrirDetalhe(comImpressora());
   expect(screen.getByRole('button', { name: 'Abrir PDF' })).toHaveAccessibleDescription(/novo pedido sai com «2\.ª via»/);
 });
+
+const ocupado = () => screen.getByRole('button', { name: /^Imprimir talão/ });
+const voltarAFactura = async (utilizador: UserEvent) => {
+  await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
+  await utilizador.click(await screen.findByRole('link', { name: FACTURA.numero }));
+  await screen.findByRole('heading', { level: 1, name: `Factura ${FACTURA.numero}` });
+};
+
+it('sair e voltar a meio do pedido: o botão está ocupado e não sai segundo original', async () => {
+  const simulador = comImpressora();
+  const lenta = adiada();
+  simulador.rotas['POST /faturas/{id}/impressoes'] = () => lenta.promessa;
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await voltarAFactura(utilizador);
+  expect(ocupado()).toHaveAttribute('aria-disabled', 'true');
+  await utilizador.click(ocupado());
+  expect(impressoes(simulador)).toHaveLength(1);
+  const enviado = simulador.pedidos.find((p) => p.caminho.endsWith('/impressoes'));
+  await act(async () => lenta.entregar(pedida(enviado ?? { metodo: 'POST', caminho: '' })));
+  expect(await screen.findByText('Talão impresso.')).toBeVisible();
+  expect(simulador.impressos).toHaveLength(1);
+  expect(ocupado()).not.toHaveAttribute('aria-disabled');
+});
+
+it('sair e voltar com a impressora ainda a trabalhar: ocupado; e a pergunta espera por quem volta', async () => {
+  const simulador = comImpressora();
+  let acabar: (saida: 'SEM_CONFIRMACAO') => void = () => {};
+  const enviados: string[] = [];
+  simulador.imprimir = (conteudo) => {
+    enviados.push(conteudo);
+    return new Promise((resolver) => (acabar = resolver));
+  };
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await voltarAFactura(utilizador);
+  expect(ocupado()).toHaveAttribute('aria-disabled', 'true');
+  await utilizador.click(ocupado());
+  expect(impressoes(simulador)).toHaveLength(1);
+  await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
+  await act(async () => acabar('SEM_CONFIRMACAO'));
+  await utilizador.click(await screen.findByRole('link', { name: FACTURA.numero }));
+  expect(await screen.findByRole('group', { name: 'O talão saiu?' })).toBeVisible();
+  expect(enviados).toHaveLength(1);
+});
+
+it('dois cliques seguidos dão um só talão', async () => {
+  const simulador = comImpressora();
+  await abrirDetalhe(simulador);
+  const botao = await talao();
+  // No mesmo «act», o segundo clique chega antes de o ecrã se redesenhar.
+  act(() => {
+    botao.click();
+    botao.click();
+  });
+  await screen.findByText('Talão impresso.');
+  expect(impressoes(simulador)).toHaveLength(1);
+  expect(simulador.impressos).toHaveLength(1);
+});
+
+it('depois de o conteúdo ir à impressora, a impressão seguinte leva id novo, mesmo tendo falhado', async () => {
+  const simulador = comImpressora();
+  simulador.falhaAoImprimir = 'ALGO_NOVO';
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await screen.findByRole('alert');
+  simulador.falhaAoImprimir = null;
+  await utilizador.click(await talao());
+  await screen.findByText('Talão impresso.');
+  const [primeiro, segundo] = impressoes(simulador);
+  expect(segundo?.id).not.toBe(primeiro?.id);
+});
+
+it('emitir uma factura não imprime o talão sozinho', async () => {
+  const simulador = comImpressora();
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  await screen.findByRole('heading', { level: 1, name: `Factura ${FACTURA.numero}` });
+  await talao();
+  expect(impressoes(simulador)).toEqual([]);
+});

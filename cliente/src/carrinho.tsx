@@ -3,6 +3,7 @@ import { createContext, useContext, useEffect, useRef, useState, type ReactNode 
 import { usePedir, useSessao } from './contexto';
 import { maisUm } from './dinheiro';
 import { ficaEmDuvida } from './emissao';
+import { useImprimirTalao } from './Impressao';
 import { Recusa, type Esquemas } from './servidor';
 
 export type Meio = Esquemas['PagamentoDeVenda']['meio'];
@@ -41,7 +42,8 @@ export const ContextoPos = createContext(new Map<string, EstadoDoPos>());
 function useEstado() {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const { utilizador } = useSessao();
+  const { utilizador, pode } = useSessao();
+  const { imprimir: imprimirTalao } = useImprimirTalao();
   const guardados = useContext(ContextoPos);
   const chave = utilizador.nomeUtilizador;
   const [estado, setEstado] = useState<EstadoDoPos>(() => guardados.get(chave) ?? { carrinho: carrinhoNovo() });
@@ -107,6 +109,8 @@ function useEstado() {
       if (!montado.current) return;
       recomecar();
       setVendida(venda);
+      // Só aqui, quando a venda passa a confirmada: nunca ao montar um ecrã. A gaveta vai no talão.
+      if (pode('faturacao:ver')) void imprimirTalao(`/faturas/${venda.fatura}`);
       await consultas.invalidateQueries();
     } catch (falha) {
       if (!montado.current) return;

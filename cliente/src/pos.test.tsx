@@ -971,21 +971,84 @@ async function vender(simulador: Simulador) {
 
 const caminhos = (simulador: Simulador, fim: string) => simulador.pedidos.filter((p) => p.caminho.endsWith(fim)).map((p) => p.caminho);
 
-it('depois de vender imprime o talão da factura, e o PDF avisa da «2.ª via»', async () => {
+const talaoDaVenda = [`/faturas/${VENDA.fatura}/impressoes`];
+
+it('ao concluir a venda o talão sai sozinho, e o botão fica para a 2.ª via', async () => {
   const simulador = lojaComImpressora();
   const utilizador = await vender(simulador);
-  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
   expect(await screen.findByText('Talão impresso.')).toBeVisible();
-  expect(caminhos(simulador, '/impressoes')).toEqual([`/faturas/${VENDA.fatura}/impressoes`]);
+  expect(caminhos(simulador, '/impressoes')).toEqual(talaoDaVenda);
   expect(simulador.impressos).toEqual(['dGFsw6Nv']);
+  expect(caminhos(simulador, '/resultado')).toHaveLength(1);
   expect(screen.getByRole('button', { name: 'Abrir PDF' })).toHaveAccessibleDescription(/2\.ª via/);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão outra vez' }));
+  await waitFor(() => expect(simulador.impressos).toHaveLength(2));
+});
+
+it('sair do POS e voltar não imprime outra vez, nem abrir a venda na lista', async () => {
+  const simulador = lojaComImpressora();
+  const utilizador = await vender(simulador);
+  await screen.findByText('Talão impresso.');
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  await utilizador.click(screen.getByRole('link', { name: 'POS' }));
+  await screen.findByLabelText('Código ou nome do produto (F2)');
+  expect(caminhos(simulador, '/impressoes')).toEqual(talaoDaVenda);
+});
+
+it('uma venda antiga aberta na lista não se imprime sozinha', async () => {
+  const simulador = lojaComImpressora();
+  await abrirVenda(simulador);
+  await screen.findByRole('button', { name: 'Imprimir talão' });
+  expect(caminhos(simulador, '/impressoes')).toEqual([]);
+});
+
+it('uma venda em dúvida só se imprime quando se confirma', async () => {
+  const simulador = lojaComImpressora();
+  simulador.rotas['POST /pos/vendas'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = await abrirPos(simulador);
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  const repetir = await screen.findByRole('button', { name: 'Repetir a venda' });
+  expect(caminhos(simulador, '/impressoes')).toEqual([]);
+  simulador.rotas['POST /pos/vendas'] = () => resposta(201, VENDA);
+  await utilizador.click(repetir);
+  await screen.findByText('Talão impresso.');
+  expect(caminhos(simulador, '/impressoes')).toEqual(talaoDaVenda);
+});
+
+it('sem impressora não tenta: diz o que fazer', async () => {
+  const simulador = lojaComImpressora();
+  simulador.impressora = null;
+  await vender(simulador);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Este Posto não tem impressora de talões. A venda está feita');
+  expect(caminhos(simulador, '/impressoes')).toEqual([]);
+});
+
+it('em StrictMode sai um só talão', async () => {
+  const simulador = lojaComImpressora();
+  const utilizador = userEvent.setup();
+  render(
+    <StrictMode>
+      <Aplicacao ligacao={simulador} />
+    </StrictMode>,
+  );
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: 'POS' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Abrir sessão POS' }));
+  await screen.findByLabelText('Código ou nome do produto (F2)');
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByText('Talão impresso.');
+  expect(caminhos(simulador, '/impressoes')).toEqual(talaoDaVenda);
+  expect(simulador.impressos).toHaveLength(1);
 });
 
 it('se o talão falhar, a venda está feita e não se manda repetir', async () => {
   const simulador = lojaComImpressora();
   simulador.falhaAoImprimir = 'SEM_PAPEL';
-  const utilizador = await vender(simulador);
-  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
+  await vender(simulador);
   expect(await screen.findByRole('alert')).toHaveTextContent('A venda está feita: não a repita.');
   expect(screen.getByRole('heading', { name: 'Venda concluída' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Repetir/ })).not.toBeInTheDocument();
@@ -1013,7 +1076,7 @@ it('por PIN há talão mas não PDF', async () => {
   await screen.findByRole('row', { name: /Água/ });
   await pessoa().keyboard('{F8}{F9}');
   await screen.findByRole('heading', { name: 'Venda concluída' });
-  expect(screen.getByRole('button', { name: 'Imprimir talão' })).toBeVisible();
+  expect(await screen.findByText('Talão impresso.')).toBeVisible();
   expect(screen.queryByRole('button', { name: /PDF/ })).not.toBeInTheDocument();
 });
 
