@@ -108,3 +108,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - POS: fechado, PR #42 (merge b01ef9b). Suite com a integração e o registo de séries: 800/0/1. CI: execução 52888308594 (as anteriores, substituídas, foram canceladas e não contam).
 - D8, interface 2: correcções em 786e2e0, 378 testes, 10 mutações mortas. A juntar o POS e a prová-lo contra o servidor verdadeiro.
 - D4 (talões e «2.ª via») pode arrancar.
+- D8, interface 2: segunda revisão com dois achados (`SERIES_POR_CONFIRMAR` numa repetição largava o id; repetição recusada não dizia nada), corrigidos no fio principal com 4 vermelhos vistos. 389 testes do cliente. PR #43 (merge d27ac17). Bloco «Vender» completo na integração, menos o talão.
+- D4 (talões e «2.ª via»): `fase-2/taloes`, em curso desde b01ef9b, com autorização para a V19.
+- CI: 52888308594 (b01ef9b) foi cancelada pelo push seguinte, com 9 trabalhos verdes; não conta. «Servidor · Windows» já levava 20 dos 25 minutos: limite subido para 45.
