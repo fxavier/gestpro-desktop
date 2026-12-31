@@ -42,3 +42,12 @@ export function useAbrirPdf() {
   if (!abrirPdf) throw new Error('Falta o ContextoAbrirPdf');
   return abrirPdf;
 }
+
+/** Grava nas Transferências do Posto o pacote do suporte e devolve o caminho do ficheiro. */
+export const ContextoDiagnostico = createContext<(() => Promise<string>) | null>(null);
+
+export function useGuardarDiagnostico() {
+  const guardar = useContext(ContextoDiagnostico);
+  if (!guardar) throw new Error('Falta o ContextoDiagnostico');
+  return guardar;
+}

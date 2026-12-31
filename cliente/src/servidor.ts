@@ -147,6 +147,8 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   DOCUMENTO_NAO_ABERTO: 'O documento foi recebido, mas não se conseguiu abri-lo neste computador. Confirme que há um programa para ler PDF.',
+  DOCUMENTO_NAO_GUARDADO:
+    'O ficheiro foi recebido, mas não se conseguiu gravá-lo na pasta das Transferências deste computador. Confirme que a pasta existe e que há espaço no disco.',
   SEM_LIGACAO: 'Ainda não se indicou o servidor.',
   LIGACAO_INVALIDA:
     'O endereço tem de começar por «https://», sem caminho, e a impressão digital tem 64 algarismos hexadecimais.',

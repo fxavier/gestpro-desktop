@@ -75,17 +75,18 @@ pub enum Falha {
     DocumentoNaoAberto,
     LigacaoNaoGuardada,
     PostoNaoGuardado,
+    DocumentoNaoGuardado,
 }
 
-/// Um PDF, ou o que o servidor respondeu em vez dele.
+/// Um ficheiro do tipo pedido, ou o que o servidor respondeu em vez dele.
 pub enum Documento {
-    Pdf(Vec<u8>),
+    Ficheiro(Vec<u8>),
     Recusado(Resposta),
 }
 
 struct Recebida {
     estado: u16,
-    pdf: bool,
+    tipo: Option<HeaderValue>,
     bytes: Vec<u8>,
 }
 
@@ -198,7 +199,13 @@ impl Servidor {
         activa.pedir(pedido).await
     }
 
-    pub async fn pedir_pdf(&self, caminho: String, testemunho: String) -> Result<Documento, Falha> {
+    /// Um `GET` de um ficheiro: um 200 que não seja deste tipo não passa por ele.
+    pub async fn pedir_ficheiro(
+        &self,
+        caminho: String,
+        testemunho: String,
+        tipo: &str,
+    ) -> Result<Documento, Falha> {
         let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
         let recebida = activa
             .receber(Pedido {
@@ -209,9 +216,13 @@ impl Servidor {
                 aprovacao: None,
             })
             .await?;
-        match (recebida.estado, recebida.pdf) {
-            (200, true) => Ok(Documento::Pdf(recebida.bytes)),
-            (200, false) => Err(Falha::RespostaInvalida),
+        let do_tipo = recebida
+            .tipo
+            .as_ref()
+            .is_some_and(|t| t.as_bytes().starts_with(tipo.as_bytes()));
+        match recebida.estado {
+            200 if do_tipo => Ok(Documento::Ficheiro(recebida.bytes)),
+            200 => Err(Falha::RespostaInvalida),
             _ => recebida.json().map(Documento::Recusado),
         }
     }
@@ -309,10 +320,7 @@ impl Activa {
         }
         let mut resposta = http.send().await.map_err(classificar)?;
         let estado = resposta.status().as_u16();
-        let pdf = resposta
-            .headers()
-            .get(CONTENT_TYPE)
-            .is_some_and(|t| t.as_bytes().starts_with(b"application/pdf"));
+        let tipo = resposta.headers().get(CONTENT_TYPE).cloned();
         let mut bytes = Vec::new();
         while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
             if bytes.len() + bloco.len() > self.limite_da_resposta {
@@ -320,7 +328,11 @@ impl Activa {
             }
             bytes.extend_from_slice(&bloco);
         }
-        Ok(Recebida { estado, pdf, bytes })
+        Ok(Recebida {
+            estado,
+            tipo,
+            bytes,
+        })
     }
 }
 
