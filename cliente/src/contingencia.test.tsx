@@ -125,7 +125,7 @@ it('copia a factura de um cliente, confere e regista; «Registar outra» mantém
   await utilizador.click(screen.getByRole('button', { name: 'Registar outra' }));
   expect(screen.getByLabelText('Data do papel')).toHaveValue('2026-03-10');
   expect(screen.getByLabelText('Número do papel')).toHaveValue('');
-  expect(screen.getByLabelText('Número do papel')).toHaveFocus();
+  expect(screen.getByLabelText('Pesquisar cliente')).toHaveFocus();
   expect(screen.getByLabelText('Descrição')).toHaveValue('');
 });
 
@@ -208,6 +208,7 @@ it('sem resposta, repetir manda o mesmo pedido, também depois de sair do ecrã'
 it.each([
   ['PAPEL_JA_REGISTADO', { fatura: FACTURA.id }, /Ver essa factura/],
   ['TOTAL_DIFERENTE_DO_PAPEL', { calculado: '117.00' }, /As linhas somam 117,00 MT/],
+  ['PAGAMENTOS_NAO_BATEM_TOTAL', { total: '116.00' }, /O total é 116,00 MT/],
 ] as const)('a recusa %s diz o que fazer', async (codigo, detalhes, texto) => {
   const simulador = servidor();
   simulador.rotas['POST /faturas/contingencia'] = () =>
@@ -300,4 +301,89 @@ it('uma repetição recusada de vez deixa voltar ao formulário', async () => {
   await utilizador.click(await screen.findByRole('button', { name: 'Repetir' }));
   await utilizador.click(await screen.findByRole('button', { name: 'Voltar ao formulário' }));
   expect(screen.getByLabelText('Número do papel')).toBeVisible();
+});
+
+const INVALIDOS = ['116 MT', '1.234,56', '12,345'];
+const DINHEIRO = 'Até 12 algarismos e 2 casas decimais.';
+
+it.each(INVALIDOS)('o total «%s» assinala-se no campo, sem conferência', async (total) => {
+  const utilizador = await abrirEcra(servidor());
+  await escolherJose(utilizador);
+  await copiarPapel(utilizador);
+  await preencher(utilizador, { 'Total do papel, com IVA (MT)': total });
+  await conferir(utilizador);
+  await waitFor(() => expect(screen.getByLabelText('Total do papel, com IVA (MT)')).toHaveAccessibleDescription(DINHEIRO));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it.each(INVALIDOS)('o pagamento «%s» assinala-se no campo, sem conferência', async (valor) => {
+  const utilizador = await abrirEcra(servidor());
+  await utilizador.click(screen.getByRole('button', { name: 'Consumidor Final' }));
+  await copiarPapel(utilizador);
+  await screen.findByLabelText('Sessão de caixa');
+  await utilizador.type(screen.getByLabelText('Valor (MT)'), valor);
+  await conferir(utilizador);
+  await waitFor(() => expect(screen.getByLabelText('Valor (MT)')).toHaveAccessibleDescription(new RegExp(DINHEIRO)));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it('a conferência diz quando vence e, sem pagamento, que fica por receber', async () => {
+  const utilizador = await abrirEcra(servidor());
+  await escolherJose(utilizador);
+  await copiarPapel(utilizador);
+  await conferir(utilizador);
+  const caixa = screen.getByRole('alertdialog');
+  expect(caixa).toHaveTextContent('Vence a 09/04/2026');
+  expect(caixa).toHaveTextContent('Sem pagamento: fica por receber 116,00 MT.');
+  await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Mudar de cliente' }));
+  await utilizador.click(screen.getByRole('button', { name: 'Consumidor Final' }));
+  await conferir(utilizador);
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Vence a 10/03/2026');
+  expect(screen.getByRole('alertdialog')).toHaveTextContent('Recebido agora: 116,00 MT');
+});
+
+it('na dúvida, voltar e conferir outra vez manda os mesmos pagamentos', async () => {
+  const simulador = servidor();
+  const registar = simulador.rotas['POST /faturas/contingencia'];
+  simulador.rotas['POST /faturas/contingencia'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  const utilizador = await abrirEcra(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Consumidor Final' }));
+  await copiarPapel(utilizador);
+  await screen.findByLabelText('Sessão de caixa');
+  await conferir(utilizador);
+  await confirmar(utilizador);
+  await screen.findByRole('alert');
+  await new Promise((resolver) => setTimeout(resolver, 5));
+  simulador.rotas['POST /faturas/contingencia'] = registar;
+  await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+  await conferir(utilizador);
+  await confirmar(utilizador);
+  await screen.findByText('Factura A 123 registada.');
+  const [primeiro, segundo] = pedidos(simulador);
+  expect(segundo).toEqual(primeiro);
+});
+
+it('«Juntar linha» leva o foco à linha nova', async () => {
+  const utilizador = await abrirEcra(servidor());
+  await utilizador.click(screen.getByRole('button', { name: 'Juntar linha' }));
+  const nova = screen.getByRole('group', { name: 'Linha 2' });
+  expect(nova.contains(document.activeElement)).toBe(true);
+  expect(document.activeElement?.tagName).toBe('INPUT');
+});
+
+it('só o pagamento em branco é assinalado; com um só, diz-se que vale o total', async () => {
+  const utilizador = await abrirEcra(servidor());
+  await utilizador.click(screen.getByRole('button', { name: 'Consumidor Final' }));
+  await copiarPapel(utilizador);
+  expect(screen.getByLabelText('Valor (MT)')).toHaveAccessibleDescription('Em branco, vale o total do papel.');
+  await utilizador.click(screen.getByRole('button', { name: 'Juntar pagamento' }));
+  const [um, dois] = screen.getAllByRole('group', { name: /^Pagamento/ }) as [HTMLElement, HTMLElement];
+  await within(um).findByLabelText('Sessão de caixa');
+  await utilizador.type(within(um).getByLabelText('Valor (MT)'), '100');
+  expect(screen.queryByText('Em branco, vale o total do papel.')).not.toBeInTheDocument();
+  await conferir(utilizador);
+  await waitFor(() => expect(within(dois).getByLabelText('Valor (MT)')).toHaveAttribute('aria-invalid', 'true'));
+  expect(within(um).getByLabelText('Valor (MT)')).not.toHaveAttribute('aria-invalid');
+  expect(screen.getByRole('alert')).toHaveTextContent('Pagamento 2, Valor: Indique o valor deste pagamento.');
 });

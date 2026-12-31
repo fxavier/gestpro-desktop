@@ -424,3 +424,13 @@ it('na factura, o que se faz vem antes das listas que chegam depois', async () =
   const emitir = await screen.findByRole('button', { name: 'Emitir nota de crédito' });
   antes(emitir, await screen.findByRole('link', { name: NC.numero }));
 });
+
+it.each(['10 un', '1.234,5'])('a quantidade «%s» da nota de crédito assinala-se no campo', async (quantidade) => {
+  const utilizador = await abrirFactura(servidor());
+  await clicar(utilizador, 'Emitir nota de crédito');
+  const rotulo = 'Quantidade a creditar, linha 2 (Livro escolar)';
+  await preencher(utilizador, { Motivo: 'Devolução', [rotulo]: quantidade });
+  await clicar(utilizador, 'Rever a nota de crédito');
+  expect(screen.getByLabelText(rotulo)).toHaveAccessibleDescription(/Escreva um número/);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});

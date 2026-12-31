@@ -94,8 +94,10 @@ const ROTULOS: Record<string, string> = {
 
 /** «linhas[0].quantidade» é «Linha 1, Quantidade». */
 function rotuloDe(campo: string) {
-  const [, indice, resto] = /^linhas\[(\d+)\]\.(\w+)$/.exec(campo) ?? [];
-  return resto ? `Linha ${Number(indice) + 1}, ${ROTULOS[resto] ?? resto}` : (ROTULOS[campo] ?? campo);
+  const [, lista, indice, resto] = /^(linhas|recebimentos)\[(\d+)\]\.(\w+)$/.exec(campo) ?? [];
+  if (!resto) return ROTULOS[campo] ?? campo;
+  const rotulo = resto === 'valor' ? 'Valor' : (ROTULOS[resto] ?? resto);
+  return `${lista === 'linhas' ? 'Linha' : 'Pagamento'} ${Number(indice) + 1}, ${rotulo}`;
 }
 
 /** Os erros por campo da última recusa: cada campo vai buscar o seu pelo nome. */
@@ -150,6 +152,7 @@ function detalheDe({ codigo, detalhes }: Recusa) {
     return `${detalhes.nome ? `${detalhes.nome}. ` : ''}Disponível: ${emQuantidade(detalhes.disponivel)}; pedido: ${emQuantidade(detalhes.pedido)}.`;
   }
   if (codigo === 'TOTAL_DIFERENTE_DO_PAPEL' && detalhes.calculado) return `As linhas somam ${emDinheiro(detalhes.calculado)} MT.`;
+  if (codigo === 'PAGAMENTOS_NAO_BATEM_TOTAL' && detalhes.total) return `O total é ${emDinheiro(detalhes.total)} MT.`;
   if (codigo === 'DEVOLUCAO_SEM_MEIO' && detalhes.aDevolver) return `A devolver: ${emDinheiro(detalhes.aDevolver)} MT.`;
   return undefined;
 }

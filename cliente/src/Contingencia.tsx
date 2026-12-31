@@ -8,7 +8,7 @@ import { useRef, useState } from 'react';
 import { AvisoDeCredito, BotaoDeGravar, Campo, Erro, Espera, mudarEFocar, Titulo, useAccao, aviso } from './comum';
 import { useIndisponivel, useModulos, useTaxas } from './consultas';
 import { usePedir, useSessao } from './contexto';
-import { com2Casas, decimalDigitado, emDinheiro, estimar, pontoAmbiguo, PEDE_A_VIRGULA, somar } from './dinheiro';
+import { com2Casas, decimalDigitado, emCentimos, emDinheiro, estimar, pontoAmbiguo, PEDE_A_VIRGULA, somar } from './dinheiro';
 import { diaDoVencimento, linhaNova, pedidoDe, taxaDaLinha, type Linha } from './emissao';
 import { Escolher } from './Escolher';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
@@ -18,12 +18,21 @@ import { taxasNoDia } from './iva';
 import { dia, doCampo, paraCampo } from './maputo';
 import { CamposDoMeio, MEIOS, meioDoPedido } from './Meios';
 import { LinhaDoRascunho } from './NovaFactura';
-import { decimalDe, JaRegistada, useOperacao } from './operacao';
+import { JaRegistada, useOperacao } from './operacao';
 import { CONSUMIDOR_FINAL, Recusa, type Esquemas } from './servidor';
 
 type Pedido = Esquemas['PedidoDeContingencia'];
 
 const TITULO = 'Registar factura de contingência';
+
+/** Um valor em dinheiro do papel: vazio, ou o que a emissão normal também aceita. */
+function dinheiroDe(dados: (nome: string) => string, campo: string) {
+  const texto = dados(campo).trim();
+  if (!texto) return '';
+  if (pontoAmbiguo(texto)) throw recusaDoCampo(campo, PEDE_A_VIRGULA);
+  if (emCentimos(texto) === undefined) throw recusaDoCampo(campo, 'Até 12 algarismos e 2 casas decimais.');
+  return decimalDigitado(texto);
+}
 const PERMISSAO = 'faturacao:contingencia:registar';
 
 /** O cliente que o servidor cria em todas as instalações. */
@@ -58,6 +67,7 @@ export function Contingencia() {
   const navegar = useNavigate();
   const operacao = useOperacao('/faturas/contingencia');
   const abrirGaveta = useGaveta();
+  const { pode } = useSessao();
   const [feita, setFeita] = useState<Esquemas['Fatura']>();
   /** A data do papel fica de uma factura para a seguinte: numa paragem são várias do mesmo dia. */
   const [data, setData] = useState('');
@@ -100,7 +110,10 @@ export function Contingencia() {
           <p role="status">Factura {feita.numero} registada.</p>
           <AvisoDeCredito aviso={feita.avisoDeCredito} />
           <div className="accoes">
-            <button type="button" autoFocus onClick={() => mudarEFocar(() => setFeita(undefined), '[name="numero"]')}>
+            <button type="button" autoFocus onClick={() =>
+                // A seguir escolhe-se o cliente, que vem vazio.
+                mudarEFocar(() => setFeita(undefined), pode('clientes:ver') ? '[data-foco="cliente"]' : '[data-foco="final"]')
+              }>
               Registar outra
             </button>
             <Link to="/facturas/$id" params={{ id: feita.id }}>
@@ -169,6 +182,20 @@ function Copia({
   const [primeiro] = useState(() => crypto.randomUUID());
   const pagamentos = !recebe ? [] : consumidorFinal ? [primeiro, ...juntos] : juntos;
   const caixas = useRef(new Map<string, HTMLFieldSetElement>());
+  /** O id e o instante de cada pagamento mantêm-se: repetir tem de mandar o mesmo pedido, ou o servidor recusa-o. */
+  const recebidos = useRef(new Map<string, { id: string; recebidoEm: string }>());
+
+  function recebido(chave: string) {
+    const agora = new Date().toISOString();
+    const anterior = recebidos.current.get(`${operacao.id()} ${chave}`);
+    // O servidor só recebe com a data de hoje; em dúvida repete-se o que já seguiu.
+    if (anterior && (operacao.emDuvida || paraCampo(anterior.recebidoEm).slice(0, 10) === paraCampo(agora).slice(0, 10))) {
+      return anterior;
+    }
+    const novo = { id: crypto.randomUUID(), recebidoEm: agora };
+    recebidos.current.set(`${operacao.id()} ${chave}`, novo);
+    return novo;
+  }
 
   // Sem data ainda, as taxas e a estimativa são as de hoje.
   const emissao = (data && doCampo(`${data}T12:00`)) || new Date().toISOString();
@@ -193,7 +220,7 @@ function Copia({
 
   function montar(dados: (nome: string) => string): Pedido {
     const numero = dados('numero').trim();
-    const total = decimalDe(dados, 'total');
+    const total = dinheiroDe(dados, 'total');
     if (!numero) throw recusaDoCampo('numero', 'Indique o número que está no papel.');
     if (!data) throw recusaDoCampo('dataEmissao', 'Indique a data que está no papel.');
     if (data > paraCampo(new Date().toISOString()).slice(0, 10)) {
@@ -204,14 +231,14 @@ function Copia({
     if (consumidorFinal && !recebe) {
       throw aviso('Uma factura ao Consumidor Final regista-se com o pagamento, e a sua conta não pode registar pagamentos.');
     }
-    const recebidoEm = new Date().toISOString();
-    const recebimentos = pagamentos.map((chave) => {
+    const recebimentos = pagamentos.map((chave, i) => {
       const caixa = caixas.current.get(chave);
       const campo = (nome: string) => caixa?.querySelector<HTMLInputElement>(`[name="${nome}"]`)?.value ?? '';
       // Com um só pagamento, o valor em branco é o total do papel.
-      const valor = decimalDe(campo, 'valor') || (pagamentos.length === 1 ? total : '');
-      if (!valor) throw recusaDoCampo('valor', 'Indique o valor de cada pagamento.');
-      return { id: crypto.randomUUID(), valor, recebidoEm, ...meioDoPedido(campo) };
+      const nome = campoDoValor(i);
+      const valor = dinheiroDe(campo, nome) || (pagamentos.length === 1 ? total : '');
+      if (!valor) throw recusaDoCampo(nome, 'Indique o valor deste pagamento.');
+      return { ...recebido(chave), valor, ...meioDoPedido(campo) };
     });
     return {
       id: operacao.id(),
@@ -244,6 +271,8 @@ function Copia({
             <p>
               Factura {pedido.numero}, de {dia(pedido.dataEmissao)}, a {cliente?.nome}: {emDinheiro(com2Casas(pedido.total))} MT.
             </p>
+            <p>Vence a {dia(pedido.dataVencimento)}.</p>
+            {!pedido.recebimentos && <p>Sem pagamento: fica por receber {emDinheiro(com2Casas(pedido.total))} MT.</p>}
             {pedido.recebimentos?.map((r) => (
               <p key={r.id}>
                 Recebido agora: {emDinheiro(com2Casas(r.valor))} MT em {MEIOS[r.meio]}.
@@ -288,7 +317,9 @@ function Copia({
           type="button"
           className="secundario"
           data-foco="juntar"
-          onClick={() => setLinhas((ls) => [...ls, linhaNova()])}
+          onClick={() =>
+            mudarEFocar(() => setLinhas((ls) => [...ls, linhaNova()]), `[data-linha="${linhas.length}"] input`)
+          }
         >
           Juntar linha
         </button>
@@ -304,6 +335,7 @@ function Copia({
               <Pagamento
                 key={chave}
                 numero={i + 1}
+                unico={pagamentos.length === 1}
                 guardar={(caixa) => {
                   if (caixa) caixas.current.set(chave, caixa);
                 }}
@@ -320,19 +352,29 @@ function Copia({
   );
 }
 
+/** Um nome por linha: o erro de um pagamento não se mostra nos outros. */
+const campoDoValor = (i: number) => `recebimentos[${i}].valor`;
+
 function Pagamento({
   numero,
+  unico,
   guardar,
   retirar,
 }: {
   numero: number;
+  unico: boolean;
   guardar: (caixa: HTMLFieldSetElement | null) => void;
   retirar?: () => void;
 }) {
   return (
     <fieldset ref={guardar}>
       <legend>Pagamento {numero}</legend>
-      <Campo rotulo="Valor (MT)" name="valor" inputMode="decimal" />
+      <Campo
+        rotulo="Valor (MT)"
+        name={campoDoValor(numero - 1)}
+        inputMode="decimal"
+        ajuda={unico ? 'Em branco, vale o total do papel.' : undefined}
+      />
       <CamposDoMeio />
       {retirar && (
         <button type="button" className="secundario" aria-label={`Retirar pagamento ${numero}`} onClick={retirar}>
@@ -370,6 +412,7 @@ function Cliente({
             <button
               type="button"
               className="secundario"
+              data-foco="final"
               onClick={() => mudarEFocar(() => escolher(CLIENTE_FINAL), '[name="numero"]')}
             >
               Consumidor Final
