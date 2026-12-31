@@ -92,3 +92,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D8, interface 1: segunda revisão com um achado obrigatório (`PEDIDO_INVALIDO` em dúvida fazia esquecer o `id`), corrigido em cf29a67 com 7 vermelhos vistos; 298 testes. PR #40, a juntar depois do #39.
 - `importarProdutos`: revisão CHANGES NEEDED. Corrigido: nome exacto da categoria ganha; código em notação científica recusa-se; escolha enorme deixa de ocupar o servidor mais de um minuto; `0,16%` recusa-se. Testes na fila.
 - D2: segunda revisão CHANGES NEEDED. Provado: num computador novo que já arrancou uma vez, o registo vazio passava por prova e repetia números. Decisão: identificador ao acaso na base e no ficheiro. A corrigir.
+- `importarProdutos`: fechado, PR #39. Suite 698/0/1.
+- D8, interface 1: fechada, PR #40. Cliente 298 com a importação de produtos junta. Por ver na janela real.
