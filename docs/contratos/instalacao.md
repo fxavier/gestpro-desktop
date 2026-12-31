@@ -59,7 +59,7 @@ O **Servidor** é um `.pkg` só para Apple Silicon; o **Posto** é um `.dmg` par
 
 ## Cópias de segurança e reposição
 
-O que está nesta secção é o que o servidor já faz e o que `gestpro-instalacao` tem de fazer para o usar. **Os scripts ainda não o fazem.** O formato das cópias está em `servidor.md`.
+O que o servidor faz e o que `gestpro-instalacao` faz para o usar. O formato das cópias está em `servidor.md`.
 
 **Ao instalar e ao actualizar:**
 
@@ -77,9 +77,11 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 
 **`gestpro-instalacao destino <pasta>`**, como administrador:
 
-1. Criar a pasta, se faltar, e dar à conta do serviço o direito de lá escrever, só nessa pasta. Em Linux o serviço corre com `ProtectSystem=strict` e `ProtectHome=yes`: é preciso um `ReadWritePaths=-<pasta>` num ficheiro de `gestpro-servidor.service.d/` (o `-` deixa arrancar sem a pen), e uma pasta em `/home` não serve. Uma pen em FAT32 ou exFAT não tem donos: monta-se com `uid=` da conta do serviço.
+1. Criar a pasta, se faltar, e dar à conta do serviço o direito de lá escrever, só nessa pasta. Em Linux o serviço corre com `ProtectSystem=strict` e `ProtectHome=yes`: é preciso um `ReadWritePaths=-<pasta>` num ficheiro de `gestpro-servidor.service.d/` (o `-` deixa arrancar sem a pen), e uma pasta em `/home` não serve. Numa pen abre-se o ponto de montagem e não a pasta: com a pasta, o systemd monta-a sobre si própria, e uma pen que saia e volte fica invisível até se reiniciar o serviço. O original fica em `/var/lib/gestpro-bd/destino.conf`, porque remover apaga o do systemd. Uma pen em FAT32 ou exFAT não tem donos: monta-se com `uid=` da conta do serviço.
 2. Correr a ferramenta com `destino <pasta>`, **com a conta do serviço**. Marca a pasta e avisa se está no disco dos dados.
 3. Se saiu com 0, escrever `GESTPRO_COPIAS`, no original e na cópia, e reiniciar o serviço.
+4. Só se muda o dono ou as permissões de uma pasta nova ou vazia (em Windows, também de uma já marcada). Se a conta do serviço não conseguir escrever, sai com 10, diz porquê e o destino fica o que era.
+5. Depois de reiniciar, esperar que o serviço escreva `registo-series.json` no destino, e avisar se não o fizer: a ferramenta corre fora das limitações do serviço, e pode chegar onde ele não chega.
 
 **O que fica às claras no destino**, para quem apanhar a pen: o `id` da Instalação; o último número, a data e os hashes de cada série; o nome da Empresa e o NUIT, na Licença; as datas das cópias, as versões, o tamanho da base, quantos PDF há e o nome de cada um, que é o identificador da factura. A base e o conteúdo dos PDF vão cifrados.
 
@@ -89,6 +91,8 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 2. Correr a ferramenta com `repor <pasta>`, **com a conta do serviço**, que tem de conseguir ler a cópia.
 3. Voltar a arrancar o serviço, corra como correr: até à troca, a base que havia fica intacta.
 4. Mostrar tudo o que a ferramenta escreveu. Diz o nome da base anterior e que Postos e utilizadores rever.
+
+`gestpro-instalacao` sai com o código da ferramenta. Sai com 1 se recusou antes de a chamar, ou se o servidor não voltou a arrancar, e a mensagem diz qual. Em Windows as opções são `-SemSalvaguarda` e `-SoDocumentos`.
 
 **A ferramenta:** `<java> -jar servidor.jar <comando>`, com o Java do pacote.
 
