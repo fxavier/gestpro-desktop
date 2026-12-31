@@ -48,17 +48,26 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   const actualizar = () => consultas.invalidateQueries();
   const [aDesactivar, setADesactivar] = useState<T | null>(null);
   const [motivo, setMotivo] = useState('');
-  const mudarSituacao = (registo: T, porque?: string) =>
-    executar(async () => {
+  // Só depois de tudo: enquanto se grava, o botão da linha está indisponível e não recebe o foco.
+  const [mudado, setMudado] = useState<{ id: string }>();
+  useEffect(() => {
+    if (mudado) document.querySelector<HTMLElement>(`[data-situacao="${mudado.id}"]`)?.focus();
+  }, [mudado]);
+  async function mudarSituacao(registo: T, porque?: string) {
+    let feito = false;
+    await executar(async () => {
       await pedir(
         estaActivo(registo) ? 'DELETE' : 'PUT',
         `${caminho}/${registo.id}/activacao`,
         porque ? { motivo: porque } : undefined,
       );
       await actualizar();
-      // O botão da linha passou a «Activar»: o foco vai para ele.
-      if (comMotivo) mudarEFocar(() => setADesactivar(null), `[data-situacao="${registo.id}"]`);
+      feito = true;
     });
+    if (!feito) return;
+    setADesactivar((aberto) => (aberto?.id === registo.id ? null : aberto));
+    setMudado({ id: registo.id });
+  }
 
   return (
     <>

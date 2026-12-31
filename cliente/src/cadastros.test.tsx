@@ -169,6 +169,8 @@ it.each([
   await utilizador.type(screen.getByLabelText('Motivo (opcional)'), '  Fechou a obra  ');
   await utilizador.click(screen.getByRole('button', { name: 'Desactivar' }));
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
+  // O foco fica no botão da linha, que este servidor continua a dar como activa.
+  await waitFor(() => expect(botao()).toHaveFocus());
   await utilizador.click(botao());
   await utilizador.click(screen.getByRole('button', { name: 'Desactivar' }));
   await waitFor(() => expect(desactivacoes(simulador)).toHaveLength(2));
@@ -205,4 +207,35 @@ it('sem ler facturação não há histórico', async () => {
   await abrirEm(servidor(TUDO.filter((p) => p !== 'faturacao:leitura')), 'Clientes');
   await screen.findByRole('rowheader', { name: JOSE.nome });
   expect(screen.queryByRole('link', { name: `Histórico de ${JOSE.nome}` })).not.toBeInTheDocument();
+});
+
+it('activar outro registo não fecha a caixa do motivo nem perde o texto', async () => {
+  const simulador = servidor();
+  const EVA = { ...JOSE, id: 'aaaaaaaa-0000-0000-0000-000000000002', nome: 'Eva, Lda', activo: false };
+  simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE, EVA], total: 2 });
+  simulador.rotas['PUT /clientes/{id}/activacao'] = () => resposta(204);
+  const utilizador = await abrirEm(simulador, 'Clientes');
+  await utilizador.click(await screen.findByRole('button', { name: `Desactivar ${JOSE.nome}` }));
+  await utilizador.type(screen.getByLabelText('Motivo (opcional)'), 'Fechou');
+  await utilizador.click(screen.getByRole('button', { name: `Activar ${EVA.nome}` }));
+  await waitFor(() => expect(screen.getByRole('button', { name: `Activar ${EVA.nome}` })).toHaveFocus());
+  expect(screen.getByLabelText('Motivo (opcional)')).toHaveValue('Fechou');
+});
+
+it.each([
+  [[...TUDO, 'admin:ver_utilizadores'], true],
+  [TUDO, false],
+])('o autor no histórico só se mostra a quem vê os utilizadores (%#)', async (permissoes, mostra) => {
+  const simulador = servidor(permissoes);
+  simulador.rotas['GET /clientes/{id}/historico'] = () => resposta(200, HISTORICO);
+  simulador.rotas['GET /utilizadores'] = () =>
+    resposta(200, [{ id: ADMIN.id, nome: ADMIN.nome, nomeUtilizador: 'ana', activo: true, papeis: ['ADMIN'], bloqueado: false }]);
+  const utilizador = await abrirEm(simulador, 'Clientes');
+  await utilizador.click(await screen.findByRole('link', { name: `Histórico de ${JOSE.nome}` }));
+  await screen.findByRole('table', { name: 'Histórico' });
+  if (mostra) expect(await screen.findByText('Por ana')).toBeVisible();
+  else {
+    expect(screen.queryByText(/^Por /)).not.toBeInTheDocument();
+    expect(simulador.pedidos.some((p) => p.caminho === '/utilizadores')).toBe(false);
+  }
 });

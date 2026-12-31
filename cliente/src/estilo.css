@@ -123,7 +123,8 @@ button.secundario {
   color: #0b4f8a;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled='true'] {
   border-color: #5b6b7a;
   background: #e3e8ed;
   color: #47545f;

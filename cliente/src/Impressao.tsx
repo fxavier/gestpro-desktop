@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { aviso, Erro, semSegundoClique, useAccao } from './comum';
 import { useAbrirPdf, usePedir, useSessao } from './contexto';
@@ -11,7 +11,6 @@ type Resultado = Esquemas['ResultadoDeImpressao']['resultado'];
 interface EstadoDoTalao {
   /** Há um pedido ou uma impressão em curso: nada mais se manda para este documento. */
   ocupado: boolean;
-  erro: unknown;
   semImpressora: boolean;
   /** A impressão que saiu sem confirmação, à espera de quem veja o papel. */
   porDizer?: string;
@@ -29,13 +28,20 @@ type VendaDoTalao = Pick<Esquemas['Venda'], 'id' | 'numero'>;
 interface AvisoDaImpressora {
   /** O do documento, ou «gaveta». */
   caminho: string;
-  /** Ausente no aviso da gaveta. */
+  /** Ausente no aviso da gaveta e no de um documento que não é uma venda. */
   venda?: VendaDoTalao;
+  /** De um documento que não é uma venda: qual é e o que continua certo. */
+  documento?: Documento;
+  /** Cada falha é um aviso novo, que se volta a anunciar. */
+  vez?: number;
   erro?: unknown;
   incerto?: boolean;
 }
 
-const PARADO: EstadoDoTalao = { ocupado: false, erro: null, semImpressora: false, feito: '', jaSaiu: false };
+/** Como se chama no aviso um documento sem venda, e o que continua certo. */
+type Documento = { nome: string; garantia: string };
+
+const PARADO: EstadoDoTalao = { ocupado: false, semImpressora: false, feito: '', jaSaiu: false };
 
 /**
  * Os talões por documento, fora dos ecrãs e acima da sessão: sair e voltar com um a caminho não manda outro, que
@@ -46,6 +52,7 @@ export function criarTaloes() {
   const ouvintes = new Set<() => void>();
   const ver = (caminho: string) => estados.get(caminho) ?? PARADO;
   let avisos: readonly AvisoDaImpressora[] = [];
+  let vezes = 0;
   const contar = () => ouvintes.forEach((ouvir) => ouvir());
   const calar = (caminho: string) => {
     // Sem mudança não se avisa ninguém: no fim da sessão, redesenhar antes de tempo punha uma venda recusada em dúvida.
@@ -61,7 +68,7 @@ export function criarTaloes() {
     },
     avisos: () => avisos,
     avisar(aviso: AvisoDaImpressora) {
-      avisos = [aviso, ...avisos.filter((a) => a.caminho !== aviso.caminho)];
+      avisos = [{ ...aviso, vez: ++vezes }, ...avisos.filter((a) => a.caminho !== aviso.caminho)];
       contar();
     },
     calar,
@@ -105,24 +112,28 @@ export function useImprimirTalao() {
       ...(motivo && { motivo }),
     } satisfies Esquemas['ResultadoDeImpressao']);
 
-  async function exclusivo(caminho: string, accao: () => Promise<void>, venda?: VendaDoTalao, sozinho?: boolean) {
+  async function exclusivo(
+    caminho: string,
+    accao: () => Promise<void>,
+    { venda, documento }: { venda?: VendaDoTalao; documento?: Documento },
+    sozinho?: boolean,
+  ) {
     if (taloes.ver(caminho).ocupado) return;
-    taloes.mudar(caminho, { ocupado: true, erro: null, semImpressora: false, incerto: false, feito: '' });
+    taloes.mudar(caminho, { ocupado: true, semImpressora: false, incerto: false, feito: '' });
     try {
       await accao();
     } catch (erro) {
-      // Só a venda que já não se vê precisa do aviso: a que saiu sozinha, ou a que se deixou a meio.
-      if (venda && (sozinho || !taloes.noEcra.has(caminho))) {
-        taloes.avisar({ caminho, venda, erro, incerto: taloes.ver(caminho).incerto });
-      }
-      else taloes.mudar(caminho, { erro });
+      // Na zona fixa, e não na área do talão: vê-se onde quer que se esteja e não desloca nada.
+      // «Não saiu: a venda está feita» é para quem já não a vê; quem pediu e ficou no ecrã só quer saber o que falhou.
+      const deQuem = venda && (sozinho || !taloes.noEcra.has(caminho)) ? { venda } : { documento };
+      taloes.avisar({ caminho, ...deQuem, erro, incerto: taloes.ver(caminho).incerto });
     } finally {
       taloes.mudar(caminho, { ocupado: false });
     }
   }
 
   /** `sozinho`: o talão que sai ao concluir a venda, sem ninguém o pedir. */
-  const imprimir = (caminho: string, venda?: VendaDoTalao, sozinho?: boolean) =>
+  const imprimir = (caminho: string, venda?: VendaDoTalao, sozinho?: boolean, documento?: Documento) =>
     exclusivo(caminho, async () => {
       const impressora = await nativa.obterImpressora();
       if (!impressora) {
@@ -160,9 +171,15 @@ export function useImprimirTalao() {
       }
       await dizer(pedida.id, 'IMPRESSA').catch(() => {});
       taloes.mudar(caminho, { feito: 'Talão impresso.' });
-    }, venda, sozinho);
+    }, { venda, documento }, sozinho);
 
-  const responder = (caminho: string, resultado: Resultado, motivo?: string, feito = '') =>
+  const responder = (
+    caminho: string,
+    origem: { venda?: VendaDoTalao; documento?: Documento },
+    resultado: Resultado,
+    motivo?: string,
+    feito = '',
+  ) =>
     exclusivo(caminho, async () => {
       const { porDizer } = taloes.ver(caminho);
       if (!porDizer) return;
@@ -172,11 +189,12 @@ export function useImprimirTalao() {
         // Já tinha outro resultado: não há mais o que perguntar.
         if (!(falha instanceof Recusa) || falha.codigo !== 'OPERACAO_JA_REGISTADA') throw falha;
       }
+      taloes.calar(caminho);
       taloes.mudar(caminho, {
         porDizer: undefined,
         feito: resultado === 'FALHOU' ? 'Ficou registado que o talão não saiu.' : feito,
       });
-    });
+    }, origem);
 
   return { imprimir, responder };
 }
@@ -198,6 +216,7 @@ export function Talao({
   comPdf,
   seguir,
   venda,
+  nome,
 }: {
   /** Do documento: «/faturas/{id}» ou o de uma nota. */
   caminho: string;
@@ -207,13 +226,15 @@ export function Talao({
   comPdf?: boolean;
   /** Para onde vai o foco quando o talão se dá por entregue: um Enter a mais não manda outro. */
   seguir?: () => void;
-  /** A da factura: se o talão falhar depois de se sair daqui, avisa-se por cima dos ecrãs. */
+  /** A da factura, para o aviso de um talão que falha. */
   venda?: VendaDoTalao;
+  /** Sem venda, como o aviso chama ao documento: «factura FT/1». */
+  nome?: string;
 }) {
   const { pode, porPin } = useSessao();
   const taloes = useContext(ContextoTaloes);
   const { imprimir, responder } = useImprimirTalao();
-  const { ocupado, erro, semImpressora, porDizer, naFila, feito, jaSaiu } = useSyncExternalStore(taloes.ouvir, () =>
+  const { ocupado, semImpressora, porDizer, naFila, feito, jaSaiu } = useSyncExternalStore(taloes.ouvir, () =>
     taloes.ver(caminho),
   );
   /** A impressão de que se disse «Não saiu» e falta dizer se ainda está na fila. */
@@ -225,18 +246,18 @@ export function Talao({
       taloes.noEcra.delete(caminho);
       // Um instante depois: o StrictMode desmonta e volta a montar, e isso não é sair do ecrã.
       queueMicrotask(() => {
-        if (!taloes.noEcra.has(caminho)) taloes.mudar(caminho, { erro: null, semImpressora: false, feito: '' });
+        if (!taloes.noEcra.has(caminho)) taloes.mudar(caminho, { semImpressora: false, feito: '' });
       });
     };
   }, [taloes, caminho]);
   const botao = useRef<HTMLButtonElement>(null);
   const pergunta = useId();
-  const falha = useMemo(() => (erro ? aviso(`${mensagemDe(erro)} ${garantia}`) : null), [erro, garantia]);
+  const origem = { venda, documento: { nome: nome ?? (venda ? `venda ${venda.numero}` : 'documento'), garantia } };
   // O resultado pede «ver»; o talão de uma nota pede também «leitura».
   if (!pode('faturacao:ver') || (caminho.startsWith('/notas-') && !pode('faturacao:leitura'))) return null;
 
   async function dizerE(resultado: Resultado, motivo?: string, depois?: string) {
-    await responder(caminho, resultado, motivo, depois);
+    await responder(caminho, origem, resultado, motivo, depois);
     // Desenhar já: se a pergunta saiu do ecrã, o foco sai dela.
     flushSync(() => {});
     if (resultado !== 'FALHOU' && seguir && !taloes.ver(caminho).porDizer) seguir();
@@ -253,13 +274,12 @@ export function Talao({
           type="button"
           className="secundario"
           aria-disabled={ocupado || undefined}
-          onClick={() => void imprimir(caminho, venda)}
+          onClick={() => void imprimir(caminho, venda, false, origem.documento)}
         >
           {jaSaiu ? `${rotulo} outra vez` : rotulo}
         </button>
       )}
       <div>
-        <Erro erro={falha} semFoco />
         {semImpressora && (
           <p role="alert" className="aviso urgente">
             Este Posto não tem impressora de talões. {garantia} <Link to="/impressora">Escolher a impressora</Link>
@@ -323,9 +343,11 @@ export function AvisosDaImpressora() {
   const taloes = useContext(ContextoTaloes);
   const { pode } = useSessao();
   const avisos = useSyncExternalStore(taloes.ouvir, taloes.avisos);
-  return avisos.map(({ caminho, venda, erro, incerto }) => (
-    <p key={caminho} role="alert" className="aviso urgente">
-      {!venda ? (
+  return avisos.map(({ caminho, venda, documento, erro, incerto, vez }) => (
+    <p key={vez} role="alert" className="aviso urgente">
+      {documento ? (
+        `Talão da ${documento.nome}: ${mensagemDe(erro)} ${documento.garantia}`
+      ) : !venda ? (
         `A gaveta não abriu. ${mensagemDe(erro)} A operação ficou registada: não a repita.`
       ) : (
         <>

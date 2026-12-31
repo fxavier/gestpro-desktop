@@ -288,7 +288,7 @@ export function NotaDeDebito() {
     <>
       <Titulo key={n.id}>Nota de débito {n.numero}</Titulo>
       {feito && <p role="status">{feito}</p>}
-      <Talao key={n.id} caminho={`/notas-debito/${n.id}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
+      <Talao key={n.id} caminho={`/notas-debito/${n.id}`} nome={`nota de débito ${n.numero}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
       <BotaoPdf caminho={`/notas-debito/${n.id}`} />
       <Dados
         linhas={[

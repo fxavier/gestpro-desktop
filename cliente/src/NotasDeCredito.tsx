@@ -191,7 +191,7 @@ export function NotaDeCredito() {
     <>
       <Titulo key={n.id}>Nota de crédito {n.numero}</Titulo>
       {feito && <p role="status">{feito}</p>}
-      <Talao key={n.id} caminho={`/notas-credito/${n.id}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
+      <Talao key={n.id} caminho={`/notas-credito/${n.id}`} nome={`nota de crédito ${n.numero}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
       <BotaoPdf caminho={`/notas-credito/${n.id}`} />
       <Dados
         linhas={[
