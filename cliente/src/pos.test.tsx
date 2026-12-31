@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { expect, it, vi } from 'vitest';
@@ -972,6 +972,12 @@ async function vender(simulador: Simulador) {
 const caminhos = (simulador: Simulador, fim: string) => simulador.pedidos.filter((p) => p.caminho.endsWith(fim)).map((p) => p.caminho);
 
 const talaoDaVenda = [`/faturas/${VENDA.fatura}/impressoes`];
+const naoSaiu = `O talão da venda ${VENDA.numero} não saiu. A venda está feita: não a repita.`;
+
+async function lerOSeguinte() {
+  await ler(COD_AGUA);
+  await screen.findByRole('row', { name: /Água/ });
+}
 
 it('ao concluir a venda o talão sai sozinho, e o botão fica para a 2.ª via', async () => {
   const simulador = lojaComImpressora();
@@ -1021,7 +1027,9 @@ it('sem impressora não tenta: diz o que fazer', async () => {
   const simulador = lojaComImpressora();
   simulador.impressora = null;
   await vender(simulador);
-  expect(await screen.findByRole('alert')).toHaveTextContent('Este Posto não tem impressora de talões. A venda está feita');
+  expect(await screen.findByRole('alert')).toHaveTextContent(
+    `${naoSaiu} Este Posto não tem impressora de talões.`,
+  );
   expect(caminhos(simulador, '/impressoes')).toEqual([]);
 });
 
@@ -1135,4 +1143,89 @@ it('sem poder ler documentos de facturação não se oferece o talão da nota', 
   await abrirVenda(lojaComImpressora(), COM_DEVOLUCAO);
   expect(screen.getByRole('button', { name: 'Imprimir talão' })).toBeVisible();
   expect(screen.queryByRole('button', { name: /Imprimir talão da nota/ })).not.toBeInTheDocument();
+});
+
+it('o talão que falha depois de se ler o artigo seguinte avisa, com ligação à venda', async () => {
+  const simulador = lojaComImpressora();
+  let falhar: (erro: unknown) => void = () => {};
+  simulador.imprimir = () => new Promise((_, nao) => (falhar = nao));
+  simulador.rotas['GET /pos/vendas/{id}'] = () => resposta(200, VENDA);
+  const utilizador = await vender(simulador);
+  await waitFor(() => expect(caminhos(simulador, '/impressoes')).toHaveLength(1));
+  await lerOSeguinte();
+  await act(async () => falhar({ codigo: 'IMPRESSORA_INACESSIVEL' }));
+  const aviso = await screen.findByRole('alert');
+  expect(aviso).toHaveTextContent(naoSaiu);
+  await utilizador.click(within(aviso).getByRole('link', { name: 'Ver a venda' }));
+  expect(await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` })).toBeVisible();
+  // O aviso fica ao mudar de ecrã, até o fecharem.
+  await utilizador.click(within(screen.getByRole('alert')).getByRole('button', { name: 'Fechar o aviso' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  expect(screen.getByRole('main')).toHaveFocus();
+});
+
+it('o talão que depois sai tira o aviso', async () => {
+  const simulador = lojaComImpressora();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  const utilizador = await vender(simulador);
+  expect(await screen.findByRole('alert')).toHaveTextContent(naoSaiu);
+  simulador.falhaAoImprimir = null;
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
+  await screen.findByText('Talão impresso.');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('sem impressora avisa uma vez por sessão, e não em cada venda', async () => {
+  const simulador = lojaComImpressora();
+  simulador.impressora = null;
+  const utilizador = await vender(simulador);
+  const aviso = await screen.findByRole('alert');
+  await utilizador.click(within(aviso).getByRole('button', { name: 'Fechar o aviso' }));
+  await lerOSeguinte();
+  await pessoa().keyboard('{F8}{F9}');
+  await screen.findByRole('heading', { name: 'Venda concluída' });
+  await act(() => new Promise((r) => setTimeout(r, 50)));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it.each([
+  ['Saiu, seguir', undefined],
+  ['Não saiu', 'Não tenho a certeza'],
+])('depois de «%s» o foco vai para «Nova venda»: um Enter não manda outro papel', async (primeiro, segundo) => {
+  const simulador = lojaComImpressora();
+  if (segundo) simulador.impressora = { ...IMPRESSORA, ligacao: { tipo: 'FILA', nome: 'talões' } };
+  simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
+  const utilizador = await vender(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: primeiro }));
+  if (segundo) await utilizador.click(screen.getByRole('button', { name: segundo }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Nova venda' })).toHaveFocus());
+  await utilizador.keyboard('{Enter}');
+  expect(simulador.impressos).toHaveLength(1);
+});
+
+it('a pergunta não tira o foco a quem está a escrever', async () => {
+  const simulador = lojaComImpressora();
+  let acabar: (saida: 'SEM_CONFIRMACAO') => void = () => {};
+  simulador.imprimir = () => new Promise((sim) => (acabar = sim));
+  await vender(simulador);
+  await waitFor(() => expect(caminhos(simulador, '/impressoes')).toHaveLength(1));
+  await pessoa().keyboard('{F2}ág');
+  await act(async () => acabar('SEM_CONFIRMACAO'));
+  await screen.findByRole('group', { name: 'O talão saiu?' });
+  await pessoa().keyboard('ua');
+  // Só o fim: o relógio fingido de `ler` faz o teclado juntar o código já lido.
+  expect(screen.getByLabelText<HTMLInputElement>('Código ou nome do produto (F2)').value).toMatch(/água$/);
+});
+
+it('escolher a impressora e voltar não continua a dizer que não há', async () => {
+  const simulador = lojaComImpressora();
+  simulador.impressora = null;
+  const utilizador = await abrirVenda(simulador);
+  await utilizador.click(screen.getByRole('button', { name: 'Imprimir talão' }));
+  await utilizador.click(await screen.findByRole('link', { name: 'Escolher a impressora' }));
+  simulador.impressora = IMPRESSORA;
+  await utilizador.click(screen.getByRole('link', { name: 'Vendas do POS' }));
+  await utilizador.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await screen.findByRole('button', { name: 'Imprimir talão' });
+  expect(screen.queryByText(/não tem impressora/)).not.toBeInTheDocument();
 });

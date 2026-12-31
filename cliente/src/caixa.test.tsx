@@ -318,7 +318,7 @@ it.each([
 
 it('a gaveta que não abre não desfaz a sangria, e o aviso fica ao mudar de ecrã', async () => {
   const simulador = servidor();
-  simulador.falhaAoImprimir = 'SEM_IMPRESSORA';
+  simulador.falhaAoImprimir = 'IMPRESSORA_INACESSIVEL';
   simulador.rotas['POST /caixa/sessoes/{id}/sangrias'] = () => resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
   const utilizador = await abrirSessao(simulador);
   await sangrar(utilizador);
@@ -326,6 +326,16 @@ it('a gaveta que não abre não desfaz a sangria, e o aviso fica ao mudar de ecr
   expect(await screen.findByRole('alert')).toHaveTextContent(/A gaveta não abriu\..*A operação ficou registada/);
   await utilizador.click(screen.getByRole('link', { name: 'Início' }));
   expect(screen.getByRole('alert')).toHaveTextContent('A gaveta não abriu.');
+});
+
+it('num Posto sem impressora não há gaveta, e não se avisa em cada operação', async () => {
+  const simulador = servidor();
+  simulador.falhaAoImprimir = 'SEM_IMPRESSORA';
+  simulador.rotas['POST /caixa/sessoes/{id}/sangrias'] = () => resposta(201, { ...ABERTA, abrirGaveta: IMPULSO });
+  const utilizador = await abrirSessao(simulador);
+  await sangrar(utilizador);
+  expect(await screen.findByText('Sangria registada.')).toBeVisible();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
 
 const terminada: Esquemas['SessaoDeCaixa'] = { ...ABERTA, estado: 'FECHADA', contado: '600.00', diferenca: '0.00' };

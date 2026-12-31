@@ -196,9 +196,9 @@ class ImpressoesTest extends CenarioDoPos {
         var banco = balcao("ADMIN", "0");
         assertThat(impresso(banco.quem(), "/faturas/" + vendida(banco, venda(banco, List.of(linha(p, "1")), por("CARTAO", "116"))).texto("fatura")).gaveta()).as("a cartão").isZero();
         assertThat(impresso(banco.quem(), "/faturas/" + vendida(banco, venda(banco, List.of(linha(p, "1")), por("CARTAO", "100"), por("DINHEIRO", "16"))).texto("fatura")).gaveta()).as("parte em dinheiro").isEqualTo(1);
-        assertThat(impresso(fatura()).gaveta()).as("a crédito").isZero();
+        assertThat(impresso(banco.quem(), fatura()).gaveta()).as("a crédito").isZero();
         var devolvida = feito(201, devolver(banco.quem(), vendida(banco, venda(banco, p)).texto("id"), devolucao(por("DINHEIRO", "116")))).corpo().get("devolucoes").get(0).get("id").asString();
-        assertThat(impresso("/notas-credito/" + devolvida).gaveta()).as("nota de crédito").isZero();
+        assertThat(impresso(banco.quem(), "/notas-credito/" + devolvida).gaveta()).as("nota de crédito").isZero();
     }
 
     /** Noutro Posto, a gaveta que lá estivesse não é a da venda: o talão sai sem o impulso, mesmo sendo a primeira via. */

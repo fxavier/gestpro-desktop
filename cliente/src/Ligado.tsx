@@ -77,11 +77,12 @@ export function Ligado({
   const terminarSessao = useCallback(
     (motivo: string | null) => {
       testemunho.current = undefined;
+      taloes.avisadoSemImpressora = false;
       consultas.clear();
       setSessao(null);
       setRecado(motivo);
     },
-    [consultas],
+    [consultas, taloes],
   );
 
   /** O que vale para qualquer pedido ao servidor, incluindo o PDF: falhas da ligação e recusas. */

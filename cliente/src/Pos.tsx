@@ -577,7 +577,7 @@ function erroDaVenda(erro: unknown) {
 }
 
 /** O talão e o A4 da factura de uma venda. */
-export function TalaoDaVenda({ venda }: { venda: Esquemas['Venda'] }) {
+export function TalaoDaVenda({ venda, seguir }: { venda: Esquemas['Venda']; seguir?: () => void }) {
   const { pode } = useSessao();
   if (!pode('faturacao:ver')) return null;
   return (
@@ -587,6 +587,7 @@ export function TalaoDaVenda({ venda }: { venda: Esquemas['Venda'] }) {
         caminho={`/faturas/${venda.fatura}`}
         garantia="A venda está feita: não a repita. Só o talão é que não saiu."
         comPdf
+        seguir={seguir}
       />
       <BotaoPdf caminho={`/faturas/${venda.fatura}`} />
     </>
@@ -595,6 +596,7 @@ export function TalaoDaVenda({ venda }: { venda: Esquemas['Venda'] }) {
 
 function Concluida() {
   const { vendida, fecharVendida } = useVenda();
+  const novaVenda = useRef<HTMLButtonElement>(null);
   if (!vendida) return null;
   const troco = vendida.pagamentos.reduce((soma, p) => soma + BigInt(p.troco.replace('.', '')), 0n);
   return (
@@ -611,9 +613,10 @@ function Concluida() {
         ]}
       />
       <AvisoDeCredito aviso={vendida.avisoDeCredito} />
-      <TalaoDaVenda venda={vendida} />
+      <TalaoDaVenda venda={vendida} seguir={() => novaVenda.current?.focus()} />
       <div className="accoes">
         <button
+          ref={novaVenda}
           type="button"
           onClick={() => {
             flushSync(fecharVendida);

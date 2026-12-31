@@ -1,5 +1,5 @@
 import { Link } from '@tanstack/react-router';
-import { createContext, useContext, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { aviso, Erro, useAccao } from './comum';
 import { useAbrirPdf, usePedir, useSessao } from './contexto';
@@ -15,8 +15,19 @@ interface EstadoDoTalao {
   semImpressora: boolean;
   /** A impressão que saiu sem confirmação, à espera de quem veja o papel. */
   porDizer?: string;
+  /** Saiu para a fila do sistema, onde pode ainda estar à espera. */
+  naFila?: boolean;
   feito: string;
   jaSaiu: boolean;
+}
+
+/** A venda de um talão que saiu sozinho: se falhar, avisa-se por cima dos ecrãs. */
+type VendaDoTalao = Pick<Esquemas['Venda'], 'id' | 'numero'>;
+
+interface AvisoDeTalao {
+  caminho: string;
+  venda: VendaDoTalao;
+  erro?: unknown;
 }
 
 const PARADO: EstadoDoTalao = { ocupado: false, erro: null, semImpressora: false, feito: '', jaSaiu: false };
@@ -29,12 +40,26 @@ export function criarTaloes() {
   const estados = new Map<string, EstadoDoTalao>();
   const ouvintes = new Set<() => void>();
   const ver = (caminho: string) => estados.get(caminho) ?? PARADO;
+  let avisos: readonly AvisoDeTalao[] = [];
+  const contar = () => ouvintes.forEach((ouvir) => ouvir());
+  const calar = (caminho: string) => {
+    avisos = avisos.filter((a) => a.caminho !== caminho);
+    contar();
+  };
   return {
     ver,
     mudar(caminho: string, mudanca: Partial<EstadoDoTalao>) {
       estados.set(caminho, { ...ver(caminho), ...mudanca });
-      ouvintes.forEach((ouvir) => ouvir());
+      contar();
     },
+    avisos: () => avisos,
+    avisar(aviso: AvisoDeTalao) {
+      avisos = [...avisos.filter((a) => a.caminho !== aviso.caminho), aviso];
+      contar();
+    },
+    calar,
+    /** A falta de impressora diz-se uma vez por sessão, e não em cada venda. */
+    avisadoSemImpressora: false,
     ouvir(ouvinte: () => void) {
       ouvintes.add(ouvinte);
       return () => void ouvintes.delete(ouvinte);
@@ -59,22 +84,28 @@ export function useImprimirTalao() {
       ...(motivo && { motivo }),
     } satisfies Esquemas['ResultadoDeImpressao']);
 
-  async function exclusivo(caminho: string, accao: () => Promise<void>) {
+  async function exclusivo(caminho: string, accao: () => Promise<void>, venda?: VendaDoTalao) {
     if (taloes.ver(caminho).ocupado) return;
     taloes.mudar(caminho, { ocupado: true, erro: null, semImpressora: false, feito: '' });
     try {
       await accao();
     } catch (erro) {
-      taloes.mudar(caminho, { erro });
+      if (venda) taloes.avisar({ caminho, venda, erro });
+      else taloes.mudar(caminho, { erro });
     } finally {
       taloes.mudar(caminho, { ocupado: false });
     }
   }
 
-  const imprimir = (caminho: string) =>
+  const imprimir = (caminho: string, venda?: VendaDoTalao) =>
     exclusivo(caminho, async () => {
       const impressora = await nativa.obterImpressora();
-      if (!impressora) return taloes.mudar(caminho, { semImpressora: true });
+      if (!impressora) {
+        if (!venda) return taloes.mudar(caminho, { semImpressora: true });
+        if (!taloes.avisadoSemImpressora) taloes.avisar({ caminho, venda });
+        taloes.avisadoSemImpressora = true;
+        return;
+      }
       const { colunas, paginaDeCodigo } = impressora;
       const chave = `${utilizador.nomeUtilizador} ${caminho}`;
       // Repete-se o id só enquanto o conteúdo não for à impressora: assim uma resposta perdida não conta duas.
@@ -89,7 +120,6 @@ export function useImprimirTalao() {
         throw falha;
       });
       taloes.porEnviar.delete(chave);
-      taloes.mudar(caminho, { jaSaiu: true });
       const saida = await nativa.imprimir(pedida.conteudo).catch(async (falha: unknown) => {
         // Uma falha da ligação nativa quer dizer que nada foi enviado; de outra não se sabe.
         const codigo = codigoDaFalha(falha);
@@ -97,12 +127,16 @@ export function useImprimirTalao() {
         if (codigo) await dizer(pedida.id, 'FALHOU', codigo).catch(() => {});
         throw falha;
       });
-      if (saida === 'SEM_CONFIRMACAO') return taloes.mudar(caminho, { porDizer: pedida.id });
+      taloes.calar(caminho);
+      taloes.mudar(caminho, { jaSaiu: true });
+      if (saida === 'SEM_CONFIRMACAO') {
+        return taloes.mudar(caminho, { porDizer: pedida.id, naFila: impressora.ligacao.tipo === 'FILA' });
+      }
       await dizer(pedida.id, 'IMPRESSA').catch(() => {});
       taloes.mudar(caminho, { feito: 'Talão impresso.' });
-    });
+    }, venda);
 
-  const responder = (caminho: string, resultado: Resultado, motivo?: string) =>
+  const responder = (caminho: string, resultado: Resultado, motivo?: string, feito = '') =>
     exclusivo(caminho, async () => {
       const { porDizer } = taloes.ver(caminho);
       if (!porDizer) return;
@@ -114,7 +148,7 @@ export function useImprimirTalao() {
       }
       taloes.mudar(caminho, {
         porDizer: undefined,
-        feito: resultado === 'FALHOU' ? 'Ficou registado que o talão não saiu.' : '',
+        feito: resultado === 'FALHOU' ? 'Ficou registado que o talão não saiu.' : feito,
       });
     });
 
@@ -122,6 +156,10 @@ export function useImprimirTalao() {
 }
 
 const focar = (elemento: HTMLElement | null) => elemento?.focus();
+/** A pergunta chega quando a impressora acaba: não se tira o foco a quem já está a escrever. */
+const focarSemInterromper = (elemento: HTMLElement | null) => {
+  if (!document.activeElement?.matches('input, textarea, select')) elemento?.focus();
+};
 
 /** O talão de uma factura ou de uma nota. Sem o resultado dito, o servidor conta-o como impresso. */
 export function Talao({
@@ -129,6 +167,7 @@ export function Talao({
   garantia,
   rotulo = 'Imprimir talão',
   comPdf,
+  seguir,
 }: {
   /** Do documento: «/faturas/{id}» ou o de uma nota. */
   caminho: string;
@@ -136,22 +175,31 @@ export function Talao({
   garantia: string;
   rotulo?: string;
   comPdf?: boolean;
+  /** Para onde vai o foco quando o talão se dá por entregue: um Enter a mais não manda outro. */
+  seguir?: () => void;
 }) {
   const { pode, porPin } = useSessao();
   const taloes = useContext(ContextoTaloes);
   const { imprimir, responder } = useImprimirTalao();
-  const { ocupado, erro, semImpressora, porDizer, feito, jaSaiu } = useSyncExternalStore(taloes.ouvir, () => taloes.ver(caminho));
+  const { ocupado, erro, semImpressora, porDizer, naFila, feito, jaSaiu } = useSyncExternalStore(taloes.ouvir, () =>
+    taloes.ver(caminho),
+  );
+  /** A impressão de que se disse «Não saiu» e falta dizer se ainda está na fila. */
+  const [naoSaiu, setNaoSaiu] = useState<string>();
+  // O que se disse sobre uma tentativa não fica para a próxima visita ao documento.
+  useEffect(() => () => taloes.mudar(caminho, { erro: null, semImpressora: false, feito: '' }), [taloes, caminho]);
   const botao = useRef<HTMLButtonElement>(null);
   const pergunta = useId();
   const falha = useMemo(() => (erro ? aviso(`${mensagemDe(erro)} ${garantia}`) : null), [erro, garantia]);
   // O resultado pede «ver»; o talão de uma nota pede também «leitura».
   if (!pode('faturacao:ver') || (caminho.startsWith('/notas-') && !pode('faturacao:leitura'))) return null;
 
-  async function dizerE(resultado: Resultado, motivo?: string) {
-    await responder(caminho, resultado, motivo);
-    // Desenhar já: se a pergunta saiu do ecrã, o foco volta ao botão.
+  async function dizerE(resultado: Resultado, motivo?: string, depois?: string) {
+    await responder(caminho, resultado, motivo, depois);
+    // Desenhar já: se a pergunta saiu do ecrã, o foco sai dela.
     flushSync(() => {});
-    botao.current?.focus();
+    if (resultado !== 'FALHOU' && seguir && !taloes.ver(caminho).porDizer) seguir();
+    else botao.current?.focus();
   }
 
   return (
@@ -165,15 +213,36 @@ export function Talao({
       )}
       {ocupado && !porDizer && <p role="status">A imprimir o talão…</p>}
       {feito && <p role="status">{feito}</p>}
-      {porDizer ? (
-        <div ref={focar} role="group" aria-labelledby={pergunta} tabIndex={-1} className="aviso">
+      {porDizer && naoSaiu === porDizer ? (
+        <div key="fila" role="group" aria-labelledby={pergunta} className="aviso">
+          <p id={pergunta}>O talão pode estar na fila e sair mais tarde.</p>
+          <p>Veja a fila de impressão deste computador e apague o talão antes de imprimir outro.</p>
+          <div className="accoes">
+            <button type="button" className="secundario" onClick={() => void dizerE('FALHOU', 'O operador apagou-o da fila.')}>
+              Apaguei-o da fila
+            </button>
+            <button
+              ref={focar}
+              type="button"
+              onClick={() => void dizerE('SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».')}
+            >
+              Não tenho a certeza
+            </button>
+          </div>
+        </div>
+      ) : porDizer ? (
+        <div key="saiu" ref={focarSemInterromper} role="group" aria-labelledby={pergunta} tabIndex={-1} className="aviso">
           <p id={pergunta}>O talão saiu?</p>
-          <p>A impressora não confirma: veja o papel.</p>
+          <p role="status">A impressora não confirma: veja o papel.</p>
           <div className="accoes">
             <button type="button" onClick={() => void dizerE('SEM_CONFIRMACAO')}>
               Saiu, seguir
             </button>
-            <button type="button" className="secundario" onClick={() => void dizerE('FALHOU', 'O operador disse que não saiu.')}>
+            <button
+              type="button"
+              className="secundario"
+              onClick={() => (naFila ? setNaoSaiu(porDizer) : void dizerE('FALHOU', 'O operador disse que não saiu.'))}
+            >
               Não saiu
             </button>
           </div>
@@ -192,6 +261,41 @@ export function Talao({
       )}
     </div>
   );
+}
+
+/** Os talões de venda que não saíram, por cima dos ecrãs: quem vende já pode estar na venda seguinte. */
+export function AvisosDeTalao() {
+  const taloes = useContext(ContextoTaloes);
+  const { pode } = useSessao();
+  const avisos = useSyncExternalStore(taloes.ouvir, taloes.avisos);
+  return avisos.map(({ caminho, venda, erro }) => (
+    <p key={caminho} role="alert" className="aviso urgente">
+      O talão da venda {venda.numero} não saiu. A venda está feita: não a repita.{' '}
+      {erro ? (
+        mensagemDe(erro)
+      ) : (
+        <>
+          Este Posto não tem impressora de talões. <Link to="/impressora">Escolher a impressora</Link>
+        </>
+      )}{' '}
+      {pode('vendas:ver') && (
+        <Link to="/pos/vendas/$id" params={{ id: venda.id }}>
+          Ver a venda
+        </Link>
+      )}{' '}
+      <button
+        type="button"
+        className="secundario"
+        onClick={(evento) => {
+          // O botão desaparece: o foco fica no conteúdo.
+          evento.currentTarget.closest('main')?.focus();
+          taloes.calar(caminho);
+        }}
+      >
+        Fechar o aviso
+      </button>
+    </p>
+  ));
 }
 
 /** Um papel que não é um documento fiscal: não se regista nem tem resultado a dizer. */
@@ -269,9 +373,11 @@ export function ProvedorDaGaveta({ children }: { children: ReactNode }) {
     setFalha(null);
     // Não se espera: a operação está feita, abra ou não a gaveta.
     nativa.imprimir(conteudo).catch((erro: unknown) => {
+      const codigo = codigoDaFalha(erro);
       // Sabe-se que nada foi enviado: a repetição do pedido pode mandá-lo.
-      if (codigoDaFalha(erro)) enviados.delete(pedido);
-      setFalha(erro);
+      if (codigo) enviados.delete(pedido);
+      // Um Posto sem impressora não tem gaveta: não há nada a avisar.
+      if (codigo !== 'SEM_IMPRESSORA') setFalha(erro);
     });
   };
   return (

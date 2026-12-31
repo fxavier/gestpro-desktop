@@ -816,6 +816,37 @@ it.each([
   expect(resultados(simulador)).toEqual([doResultado(impressoes(simulador)[0]?.id, resultado, motivo)]);
 });
 
+it.each([
+  ['Apaguei-o da fila', 'FALHOU', 'O operador apagou-o da fila.', 'Ficou registado que o talão não saiu.'],
+  ['Não tenho a certeza', 'SEM_CONFIRMACAO', undefined, 'A próxima cópia sai com «2.ª via».'],
+])('na fila do sistema, «Não saiu» pergunta se o trabalho foi apagado: «%s»', async (botao, resultado, motivo, fica) => {
+  const simulador = comImpressora();
+  simulador.impressora = { ...IMPRESSORA, ligacao: { tipo: 'FILA', nome: 'talões' } };
+  simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await utilizador.click(await screen.findByRole('button', { name: 'Não saiu' }));
+  const confirmacao = screen.getByRole('group', { name: 'O talão pode estar na fila e sair mais tarde.' });
+  expect(within(confirmacao).getByRole('button', { name: 'Não tenho a certeza' })).toHaveFocus();
+  expect(resultados(simulador)).toEqual([]);
+  await utilizador.click(within(confirmacao).getByRole('button', { name: botao }));
+  expect(await talao()).toHaveFocus();
+  expect(screen.getByText(fica)).toBeVisible();
+  expect(resultados(simulador)).toEqual([doResultado(impressoes(simulador)[0]?.id, resultado, motivo)]);
+});
+
+it('o botão só diz «outra vez» depois de o conteúdo ir mesmo à impressora', async () => {
+  const simulador = comImpressora();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  const utilizador = await abrirDetalhe(simulador);
+  await utilizador.click(await talao());
+  await screen.findByRole('alert');
+  expect(screen.getByRole('button', { name: 'Imprimir talão' })).toBeVisible();
+  simulador.falhaAoImprimir = null;
+  await utilizador.click(await talao());
+  expect(await screen.findByRole('button', { name: 'Imprimir talão outra vez' })).toBeVisible();
+});
+
 it('se o resultado não se conseguir dizer, a pergunta fica e pode-se repetir', async () => {
   const simulador = comImpressora();
   simulador.resultadoDaImpressora = 'SEM_CONFIRMACAO';
