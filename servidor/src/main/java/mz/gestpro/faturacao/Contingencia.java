@@ -73,6 +73,8 @@ class Contingencia {
      */
     @Transactional
     Documento<FaturaRecord> registar(UUID id, String numeroDoPapel, BigDecimal total, Conteudo papel, List<Recebimentos.Pedido> pagos, UtilizadorAutenticado autor) {
+        // Receber por aqui não dispensa a permissão de receber. A do meio exige-a o Meios.
+        if (!pagos.isEmpty() && !autor.permissoes().contains("faturacao:fatura:pagar")) throw new Recusa(CodigoErro.SEM_PERMISSAO);
         Faturas.exigirVencimento(papel);
         var numero = numeroDoPapel.strip().replaceAll(" +", " ").toUpperCase(Locale.ROOT);
         var pedido = new Conteudo(papel.cliente(), papel.dataEmissao(), papel.dataVencimento(), papel.observacoes(), acertar(papel.linhas(), total));

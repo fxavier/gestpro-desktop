@@ -135,6 +135,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 - Não têm PDF nem talão nosso (`FATURA_SEM_PDF`): o documento é o papel, e outro seria um segundo original. As notas de crédito e de débito sobre elas são nossas e têm.
 - Não mexem em stock. A saída regista-se à parte.
 - O pedido pode trazer os recebimentos, com as regras dos outros, e fica tudo ou nada. Com cliente são opcionais e podem ser parciais. O **Consumidor Final** nunca fica a dever: a soma tem de ser o total do papel (`PAGAMENTOS_NAO_BATEM_TOTAL`), e um recebimento de uma factura dele não se anula (`CLIENTE_TECNICO`); o que ele pagou volta por uma nota de crédito. Uma nota de débito já o recusava com o mesmo código.
+- Com recebimentos exige-se também `faturacao:fatura:pagar`, além da permissão de cada meio, e recusa-se com `SEM_PERMISSAO` antes de gravar seja o que for. Sem eles basta a da contingência.
 - O lançamento da factura leva a data do papel; o do recebimento, a de hoje, e o numerário entra na sessão de caixa aberta agora, não na do dia do papel. `recebidoEm` tem por isso de ser de hoje.
 - As trancas dos recebimentos (`recebimento:` e a sessão de caixa) tomam-se antes de gravar a factura, para a ordem ser a de cima, e o dinheiro regista-se antes dos outros meios: `CX` antes de `BN`.
 - Os recebimentos do mesmo pedido ficam com `registado_em` igual a `emitida_em` da factura. É assim que uma repetição se distingue de um pedido diferente, e dos recebimentos feitos depois.

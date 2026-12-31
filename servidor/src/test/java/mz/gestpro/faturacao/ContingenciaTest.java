@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Executors;
+import mz.gestpro.faturacao.Vendas.Meio;
 import mz.gestpro.nucleo.Clientes;
 import mz.gestpro.nucleo.EmissorDeTaxas;
 import org.jooq.impl.DSL;
@@ -19,12 +20,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /** Facturas passadas em papel numa paragem. Provisório até à resposta à questão C7. */
 @TestPropertySource(properties = "teste.contexto=contingencia") // muda taxas, relógio e Licença
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)
 class ContingenciaTest extends CenarioComDinheiro {
     @Autowired EmissorDeTaxas emissorDeTaxas;
+
+    @Autowired OperacoesDeFaturacao operacoes;
 
     /** 4855,00 a 16% e 750,00 isentos: 6381,80. */
     private Map<String, Object> papel(Object... mudancas) {
@@ -500,6 +504,17 @@ class ContingenciaTest extends CenarioComDinheiro {
     void quemPodeRegistar() {
         for (var papel : List.of("GESTOR", "FINANCEIRO")) assertThat(pedir("POST", "/faturas/contingencia", entrarComo(papel), papel()).estado()).as(papel).isEqualTo(201);
         assertThat(pedir("POST", "/faturas/contingencia", entrarComo("OPERADOR"), papel()).codigo()).isEqualTo(SEM_PERMISSAO);
+    }
+
+    /** Quem não pode receber não o faz por aqui. Todos os papéis de fábrica com uma têm a outra: chama-se por baixo do HTTP. */
+    @Test
+    void receberComOPapelExigeAPermissaoDeReceber() {
+        var quem = quem(autor, "faturacao:contingencia:registar", Meio.MPESA.permissao());
+        var pago = JsonMapper.shared().convertValue(venda(porBanco("116", "MPESA", carteira)), OperacoesDeFaturacao.PedidoDeContingencia.class);
+        var antes = List.of(contar("fatura"), contar("recebimento"), contar("lancamento"));
+        assertThatThrownBy(() -> operacoes.registarFaturaDeContingencia(quem, pago)).hasMessage(SEM_PERMISSAO.name());
+        assertThat(List.of(contar("fatura"), contar("recebimento"), contar("lancamento"))).isEqualTo(antes);
+        assertThat(operacoes.registarFaturaDeContingencia(quem, JsonMapper.shared().convertValue(papel(), OperacoesDeFaturacao.PedidoDeContingencia.class)).resumo().contingencia()).as("sem recebimentos basta a da contingência").isTrue();
     }
 
     /** O papel já foi passado: um relógio recuado não muda isso, mas «hoje» é o dele. Em Leitura nada se regista. */
