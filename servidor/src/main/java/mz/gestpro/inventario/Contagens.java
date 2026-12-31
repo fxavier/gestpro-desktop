@@ -12,6 +12,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -176,23 +177,28 @@ class Contagens {
         return contagem(c);
     }
 
-    Contagem concluir(UUID id) {
+    Contagem concluir(UUID id, UUID autor) {
         var c = trancar(id);
         switch (Estado.valueOf(c.getEstado())) {
             case EM_CONTAGEM -> throw new Recusa(CodigoErro.CONTAGEM_POR_RECONCILIAR);
             case CONCLUIDA, CANCELADA -> throw new Recusa(CodigoErro.CONTAGEM_NAO_ABERTA);
             case RECONCILIADA -> {}
         }
-        return terminar(c, Estado.CONCLUIDA);
+        return terminar(c, Estado.CONCLUIDA, "CONCLUIR", autor);
     }
 
-    Contagem cancelar(UUID id, String motivo) {
+    Contagem cancelar(UUID id, String motivo, UUID autor) {
         var c = trancarAberta(id);
         c.setMotivoCancelamento(motivo);
-        return terminar(c, Estado.CANCELADA);
+        return terminar(c, Estado.CANCELADA, "CANCELAR", autor);
     }
 
-    private Contagem terminar(ContagemStockRecord c, Estado estado) {
+    private Contagem terminar(ContagemStockRecord c, Estado estado, String operacao, UUID autor) {
+        var depois = new LinkedHashMap<String, String>();
+        depois.put("estado", estado.name());
+        if (c.getMotivoCancelamento() != null) depois.put("motivo", c.getMotivoCancelamento());
+        // A contagem não guarda quem a terminou.
+        auditoria.registar("contagem_stock", c.getId().toString(), operacao, Map.of("estado", c.getEstado()), depois, autor);
         c.setEstado(estado.name());
         c.setTerminadaEm(clock.instant());
         c.update();

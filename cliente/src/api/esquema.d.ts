@@ -1429,7 +1429,7 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura. */
+        /** @description Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. A linha COMPENSACAO, que a conta-corrente não tem, mostra o que uma nota de crédito abateu a uma factura: não é um segundo crédito, não tem débito nem crédito e não muda nenhum saldo. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura. */
         get: operations["consultarHistoricoDoCliente"];
         put?: never;
         post?: never;
@@ -2869,7 +2869,7 @@ export interface components {
              */
             id: string;
             /** @enum {string} */
-            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO" | "RECEBIMENTO" | "ANULACAO" | "DEVOLUCAO" | "CANCELAMENTO" | "ACTIVACAO" | "DESACTIVACAO";
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO" | "RECEBIMENTO" | "ANULACAO" | "DEVOLUCAO" | "COMPENSACAO" | "CANCELAMENTO" | "ACTIVACAO" | "DESACTIVACAO";
             /** Format: date-time */
             data: string;
             /** @description Só nos documentos, como o débito e o crédito */
@@ -2878,13 +2878,17 @@ export interface components {
             credito?: components["schemas"]["Dinheiro"];
             /** @description Número da venda do POS de onde veio o documento */
             venda?: string;
-            /** @description De uma desactivação */
+            /** @description De uma desactivação, se se deu um */
             motivo?: string;
             /**
              * Format: uuid
              * @description De uma activação ou desactivação
              */
             autor?: string;
+            /** @description Só numa compensação: o que a nota de crédito (numero) abateu */
+            valor?: components["schemas"]["Dinheiro"];
+            /** @description Só numa compensação: o número da factura abatida */
+            fatura?: string;
         };
         HistoricoDoCliente: {
             itens: components["schemas"]["FactoDoCliente"][];

@@ -66,7 +66,7 @@ public class Utilizadores implements UtilizadoresActivos {
         exigirDominio(autor, contas.permissoesDosPapeis(papeis));
         var id = contas.inserir(nomeUtilizador, nome, resumo, papeis);
         registo.acrescentar(Accao.UTILIZADOR_CRIADO, id, autor);
-        auditoria.registar("utilizador", id.toString(), "CRIAR", Map.of(), Map.of("nome_utilizador", nomeUtilizador, "papeis", papeis.stream().sorted().toList()), autor);
+        auditoria.registar("utilizador", id.toString(), "CRIAR", Map.of(), Map.of("papeis", papeis.stream().sorted().toList()), autor);
         return paraFora(ler(id), papeis, falhas.bloqueados(Set.of(nomeUtilizador)));
     }
 

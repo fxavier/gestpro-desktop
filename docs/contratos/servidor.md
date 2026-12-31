@@ -150,11 +150,11 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA ou MANUTENCAO nova até se provar o rasto dela ou a justificar como excepção.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries e taxas, e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
 
 ## Histórico do cliente
 
-É uma consulta: os documentos são da Faturação, que pede as mudanças de situação ao Núcleo (`nucleo.MudancasDeSituacao`) e o número da venda ao POS (`faturacao.VendasNosDocumentos`).
+É uma consulta: os documentos são da Faturação, que pede as mudanças de situação ao Núcleo (`nucleo.MudancasDeSituacao`) e o número da venda ao POS (`faturacao.VendasNosDocumentos`). A compensação de uma nota de crédito aparece só aqui, sem débito nem crédito: na conta-corrente seria um segundo crédito.
 
 ## Diagnóstico
 

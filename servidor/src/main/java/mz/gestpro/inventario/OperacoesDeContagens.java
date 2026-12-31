@@ -97,13 +97,13 @@ class OperacoesDeContagens {
 
     @PostMapping("/{id}/conclusao")
     @Operacao(classe = ENCERRAMENTO, modulo = INVENTARIO, permissao = "inventario:contagens:concluir")
-    Contagens.Contagem concluirContagem(@PathVariable UUID id) {
-        return contagens.concluir(id);
+    Contagens.Contagem concluirContagem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return contagens.concluir(id, autor.id());
     }
 
     @PostMapping("/{id}/cancelamento")
     @Operacao(classe = ENCERRAMENTO, modulo = INVENTARIO, permissao = "inventario:contagens:cancelar")
-    Contagens.Contagem cancelarContagem(@PathVariable UUID id, @Valid @RequestBody Motivo p) {
-        return contagens.cancelar(id, p.motivo());
+    Contagens.Contagem cancelarContagem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody Motivo p) {
+        return contagens.cancelar(id, p.motivo(), autor.id());
     }
 }

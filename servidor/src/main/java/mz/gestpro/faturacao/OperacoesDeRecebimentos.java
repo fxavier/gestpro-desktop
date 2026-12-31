@@ -64,13 +64,15 @@ class OperacoesDeRecebimentos {
     record ContaCorrente(String emAberto, String vencido, String creditoUtilizado, String limiteCredito, List<MovimentoDaConta> itens, int total) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record FactoDoCliente(UUID id, String tipo, Instant data, String numero, String debito, String credito, String venda, String motivo, UUID autor) {
+    record FactoDoCliente(UUID id, String tipo, Instant data, String numero, String debito, String credito, String venda, String motivo, UUID autor, String valor, String fatura) {
         static FactoDoCliente de(Saldos.Facto f) {
             var m = f.movimento();
             // Uma mudança de situação não tem número, nem por isso valores.
             var documento = m.numero() != null;
-            return new FactoDoCliente(m.documento(), m.tipo(), m.data(), m.numero(), documento ? m.debito().toPlainString() : null, documento ? m.credito().toPlainString() : null,
-                f.venda(), f.motivo(), f.autor());
+            var compensacao = f.abatida() != null;
+            var partida = documento && !compensacao;
+            return new FactoDoCliente(m.documento(), m.tipo(), m.data(), m.numero(), partida ? m.debito().toPlainString() : null, partida ? m.credito().toPlainString() : null,
+                f.venda(), f.motivo(), f.autor(), compensacao ? m.debito().toPlainString() : null, f.abatida());
         }
     }
 

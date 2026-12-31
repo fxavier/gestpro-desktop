@@ -138,7 +138,7 @@ public class Postos implements PostosActivos {
      *
      * @return o nome do que substituiu
      */
-    Optional<String> emparelharSemCodigo(String segredo) {
+    Optional<String> emparelharSemCodigo(String segredo, UUID autor) {
         trancarPostos();
         if (comSegredo(segredo) != null) return Optional.empty();
         PostoRecord antigo = null;
@@ -147,6 +147,7 @@ public class Postos implements PostosActivos {
                 .orderBy(POSTO.ULTIMO_USO_EM, POSTO.EMPARELHADO_EM, POSTO.ID).limit(1).fetchOne();
             if (antigo != null) {
                 desactivar(antigo.getId(), null);
+                auditoria.registar("posto", antigo.getId().toString(), "DESACTIVAR", Map.of("activo", true), Map.of("activo", false), autor);
                 REGISTO.warn("A recuperação do acesso substituiu o Posto {}, o que não se usava há mais tempo.", antigo.getId());
             }
         }

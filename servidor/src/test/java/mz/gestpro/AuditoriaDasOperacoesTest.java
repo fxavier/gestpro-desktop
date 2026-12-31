@@ -17,7 +17,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Cada operação ESCRITA ou MANUTENCAO do contrato deixa rasto de quem a fez, ou está aqui nas excepções com a razão.
+ * Cada operação ESCRITA, MANUTENCAO ou ENCERRAMENTO do contrato deixa rasto de quem a fez, ou está aqui nas excepções com a razão.
  * Uma operação nova faz falhar este teste até se decidir qual dos dois.
  */
 @TestPropertySource(properties = "teste.contexto=auditoria-das-operacoes")
@@ -27,14 +27,15 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
     private static final String CAIXA = "O movimento de caixa diz quem o fez, e a sessão quem a abriu";
     private static final String DINHEIRO = "Documento imutável que diz quem o registou";
 
-    /** Só documentos fiscais e movimentos, que já dizem quem os fez. Configuração e cadastros nunca entram aqui. */
+    /** Só documentos fiscais e movimentos, que já dizem quem os fez, e o que cada um só pode fazer a si. Configuração e cadastros nunca entram aqui. */
     private static final Map<String, String> EXCEPCOES = Map.ofEntries(
         Map.entry("registarEntradaDeStock", STOCK), Map.entry("registarSaidaDeStock", STOCK), Map.entry("transferirStock", STOCK),
         Map.entry("importarStockInicial", STOCK + "; a importação também"),
         Map.entry("abrirContagem", "A contagem diz quem a abriu"), Map.entry("reconciliarContagem", "A contagem diz quem a reconciliou, e os ajustes são movimentos"),
         Map.entry("abrirCaixa", CAIXA), Map.entry("reforcarCaixa", CAIXA), Map.entry("sangrarCaixa", CAIXA),
         Map.entry("receberFatura", DINHEIRO), Map.entry("receberNotaDeDebito", DINHEIRO), Map.entry("liquidarNotaDeCredito", DINHEIRO),
-        Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"));
+        Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"),
+        Map.entry("fecharSessaoPos", "Só o próprio operador a fecha (SESSAO_POS_DE_OUTRO), e a sessão diz quem é"));
 
     @Autowired DSLContext bd;
     @Autowired EmissorDeTaxas emissorDeTaxas;
@@ -56,7 +57,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         documentos();
         series();
 
-        var doContrato = OperacaoDoContrato.todas().stream().filter(o -> !o.porConstruir() && Set.of("ESCRITA", "MANUTENCAO").contains(o.classe())).map(OperacaoDoContrato::id).toList();
+        var doContrato = OperacaoDoContrato.todas().stream().filter(o -> !o.porConstruir() && Set.of("ESCRITA", "MANUTENCAO", "ENCERRAMENTO").contains(o.classe())).map(OperacaoDoContrato::id).toList();
         assertThat(doContrato).as("Operação sem rasto provado: grave-a na auditoria e prove-a aqui; só documentos fiscais e movimentos vão para EXCEPCOES")
             .allSatisfy(o -> assertThat(provadas.contains(o) || EXCEPCOES.containsKey(o)).as(o).isTrue());
         assertThat(doContrato).as("Excepções ou provas de operações que já não há").containsAll(EXCEPCOES.keySet()).containsAll(provadas);
@@ -68,7 +69,8 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
 
     private void identidade() {
         var segredo = PostosDeTeste.principal(dados);
-        acesso("entrar", "ENTRADA", () -> admin = entrar("admin"));
+        var quemSou = bd.fetchOne("SELECT id::text FROM utilizador WHERE nome_utilizador = 'admin'").get(0, String.class);
+        acesso("entrar", "ENTRADA", quemSou, () -> admin = entrar("admin"));
         var nome = "u" + unico();
         var id = new String[1];
         audita("criarUtilizador", "utilizador", "CRIAR", () -> id[0] = feito(201, pedir("POST", "/utilizadores", admin,
@@ -76,20 +78,20 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         audita("desactivarUtilizador", "utilizador", "DESACTIVAR", () -> feito(204, pedir("DELETE", "/utilizadores/" + id[0] + "/activacao", admin, null)));
         audita("activarUtilizador", "utilizador", "ACTIVAR", () -> feito(204, pedir("PUT", "/utilizadores/" + id[0] + "/activacao", admin, null)));
         var operador = new String[] {entrar(nome)};
-        acesso("definirPin", "PIN_DEFINIDO", () -> feito(204, pedir("PUT", "/sessao/pin", operador[0], Map.of("palavraPasse", PALAVRA_PASSE, "pin", PIN))));
+        acesso("definirPin", "PIN_DEFINIDO", id[0], () -> feito(204, pedir("PUT", "/sessao/pin", operador[0], Map.of("palavraPasse", PALAVRA_PASSE, "pin", PIN))));
         var entrou = operador[0];
-        acesso("entrarComPin", "ENTRADA_POR_PIN", () -> operador[0] = feito(201, pedir("POST", "/sessao/pin", operador[0], Map.of("utilizador", id[0], "pin", PIN))).texto("testemunho"));
+        acesso("entrarComPin", "ENTRADA_POR_PIN", id[0], () -> operador[0] = feito(201, pedir("POST", "/sessao/pin", operador[0], Map.of("utilizador", id[0], "pin", PIN))).texto("testemunho"));
         PostosDeTeste.abriu(operador[0], PostosDeTeste.da(entrou, dados));
-        acesso("apagarPin", "PIN_APAGADO", () -> feito(204, pedir("DELETE", "/utilizadores/" + id[0] + "/pin", admin, null)));
+        acesso("apagarPin", "PIN_APAGADO", quemSou, () -> feito(204, pedir("DELETE", "/utilizadores/" + id[0] + "/pin", admin, null)));
         var outro = entrar(nome);
-        acesso("mudarPalavraPasse", "PALAVRA_PASSE_MUDADA", () -> feito(204, pedir("PUT", "/sessao/palavra-passe", outro, Map.of("actual", PALAVRA_PASSE, "nova", "outra palavra-passe"))));
-        acesso("sair", "SAIDA", () -> feito(204, pedir("DELETE", "/sessao", outro, null)));
-        acesso("gerarCodigoDeRecuperacao", "CODIGO_RECUPERACAO_GERADO", () -> {
+        acesso("mudarPalavraPasse", "PALAVRA_PASSE_MUDADA", id[0], () -> feito(204, pedir("PUT", "/sessao/palavra-passe", outro, Map.of("actual", PALAVRA_PASSE, "nova", "outra palavra-passe"))));
+        acesso("sair", "SAIDA", id[0], () -> feito(204, pedir("DELETE", "/sessao", outro, null)));
+        acesso("gerarCodigoDeRecuperacao", "CODIGO_RECUPERACAO_GERADO", quemSou, () -> {
             var codigo = feito(201, pedir("POST", "/recuperacao/codigo", admin, Map.of("palavraPasse", PALAVRA_PASSE))).texto("codigoRecuperacao");
             RECUPERACAO.put(dados, codigo);
             segredos.add(codigo);
         });
-        acesso("recuperarAdministrador", "ACESSO_RECUPERADO", () -> {
+        acesso("recuperarAdministrador", "ACESSO_RECUPERADO", null, () -> {
             feito(200, recuperar(segredo, codigoDeRecuperacao()));
             segredos.add(codigoDeRecuperacao());
         });
@@ -158,6 +160,11 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var item = "/contagens/" + contagem + "/itens/" + produto;
         audita("contarItem", "contagem_stock_item", "CONTAR", () -> feito(200, pedir("PUT", item, admin, Map.of("id", UUID.randomUUID(), "quantidade", "9"))));
         audita("justificarItem", "contagem_stock_item", "JUSTIFICAR", () -> feito(200, pedir("PUT", item + "/justificacao", admin, Map.of("justificacao", "Uma unidade partida"))));
+        feito(200, pedir("POST", "/contagens/" + contagem + "/reconciliacao", admin, null));
+        audita("concluirContagem", "contagem_stock", "CONCLUIR", () -> feito(200, pedir("POST", "/contagens/" + contagem + "/conclusao", admin, null)));
+        var outra = feito(201, pedir("POST", "/contagens", admin, Map.of("armazem", armazem, "cega", false))).texto("id");
+        audita("cancelarContagem", "contagem_stock", "CANCELAR", () -> feito(200, pedir("POST", "/contagens/" + outra + "/cancelamento", admin, Map.of("motivo", "Aberta por engano"))));
+        assertThat(contar("SELECT count(*) FROM registo_auditoria WHERE entidade_id = ? AND depois ->> 'motivo' = 'Aberta por engano'", outra)).isOne();
     }
 
     private void terminais() {
@@ -165,6 +172,15 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var terminal = ficha("Terminal", "terminal_pos", "/terminais-pos", dados, com(dados, "nome", "Balcão 2"));
         var armazem = feito(201, pedir("POST", "/armazens", admin, Map.of("codigo", "A" + unico(), "nome", "Loja"))).texto("id");
         audita("definirArmazemDoTerminal", "terminal_armazem", "DEFINIR", () -> feito(204, pedir("PUT", "/pos/terminais/" + terminal + "/armazem", admin, Map.of("armazem", armazem))));
+        audita("ligarTerminalAoPosto", "terminal_pos", "LIGAR", () -> feito(204, pedir("PUT", "/terminais-pos/" + terminal + "/posto", admin, Map.of("posto", postoDe(admin)))));
+        var caixa = abrirCaixa(terminal);
+        audita("fecharCaixa", "sessao_caixa", "FECHAR", () -> feito(200, pedir("POST", "/caixa/sessoes/" + caixa + "/fecho", admin, Map.of("contado", "0"))));
+        var segunda = abrirCaixa(terminal);
+        audita("cancelarCaixa", "sessao_caixa", "CANCELAR", () -> feito(200, pedir("POST", "/caixa/sessoes/" + segunda + "/cancelamento", admin, Map.of("motivo", "Aberta por engano"))));
+    }
+
+    private String abrirCaixa(String terminal) {
+        return feito(201, pedir("POST", "/caixa/sessoes", admin, Map.of("id", UUID.randomUUID(), "terminal", terminal, "fundoInicial", "0"))).texto("id");
     }
 
     private void documentos() {
@@ -207,9 +223,9 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         provadas.add(operacao);
     }
 
-    /** Uma linha nova no trilho de acessos, que diz quem em cada acção. */
-    private void acesso(String operacao, String accao, Runnable pedido) {
-        var sql = "SELECT count(*) FROM registo_acesso WHERE accao = ? AND utilizador IS NOT NULL";
+    /** Uma linha nova no trilho de acessos, com quem o fez. Sem sessão não há autor: conta a conta visada. */
+    private void acesso(String operacao, String accao, String autor, Runnable pedido) {
+        var sql = "SELECT count(*) FROM registo_acesso WHERE accao = ? AND " + (autor == null ? "utilizador IS NOT NULL AND autor IS NULL" : "autor = '" + UUID.fromString(autor) + "'");
         var antes = contar(sql, accao);
         pedido.run();
         assertThat(contar(sql, accao)).as("%s no trilho de acessos, como %s", operacao, accao).isGreaterThan(antes);

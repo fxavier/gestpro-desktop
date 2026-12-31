@@ -60,7 +60,7 @@ class DeixarDeControlarStockTest extends CenarioDeInventario {
         var contagem = abrirContagem();
         contagens.contar(contagem, UUID.randomUUID(), id(acrescentado), BigDecimal.ZERO, AUTOR);
         for (var p : List.of(daAbertura, acrescentado)) assertThat(controlar(p, false).codigo()).isEqualTo(PRODUTO_COM_STOCK);
-        contagens.cancelar(contagem, "Engano");
+        contagens.cancelar(contagem, "Engano", AUTOR);
         for (var p : List.of(daAbertura, acrescentado)) assertThat(controlar(p, false).estado()).isEqualTo(200);
     }
 

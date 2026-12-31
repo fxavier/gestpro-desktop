@@ -76,8 +76,11 @@ class Saldos implements DividaDeClientes {
 
     record Conta(DoCliente saldos, List<Movimento> itens, int total) {}
 
-    /** Do histórico: um documento, ou uma mudança de situação, que não tem número nem valores. */
-    record Facto(Movimento movimento, String venda, UUID autor, String motivo) {}
+    /**
+     * Do histórico: um documento, ou uma mudança de situação, que não tem número nem valores. Numa compensação, que não
+     * é partida nenhuma, o débito leva o valor compensado e {@code abatida} é o número da fatura.
+     */
+    record Facto(Movimento movimento, String venda, UUID autor, String motivo, String abatida) {}
 
     record Historico(List<Facto> itens, int total) {}
 
@@ -145,14 +148,20 @@ class Saldos implements DividaDeClientes {
     Historico historico(UUID cliente, int pagina) {
         clientes.obter(cliente);
         var situacoes = mudancas.doCliente(cliente).stream().collect(Collectors.toMap(Situacao::id, Function.identity()));
-        var tudo = movimentos(cliente);
+        // Só aqui: na conta-corrente seria um segundo crédito da mesma nota.
+        var tudo = movimentos(cliente).unionAll(select(NOTA_CREDITO.ID, inline("COMPENSACAO"), NOTA_CREDITO.NUMERO, NOTA_CREDITO_LIQUIDACAO.LIQUIDADA_EM, sum(NOTA_CREDITO_LIQUIDACAO.VALOR), inline(NADA))
+            .from(NOTA_CREDITO_LIQUIDACAO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_LIQUIDACAO.NOTA))
+            .where(NOTA_CREDITO.CLIENTE.eq(cliente), NOTA_CREDITO_LIQUIDACAO.FORMA.eq("COMPENSACAO")).groupBy(NOTA_CREDITO.ID, NOTA_CREDITO_LIQUIDACAO.LIQUIDADA_EM));
         for (var s : situacoes.values())
             tudo = tudo.unionAll(select(val(s.id()), val(s.activo() ? "ACTIVACAO" : "DESACTIVACAO"), inline((String) null), val(s.em(), FATURA.DATA_EMISSAO), inline(NADA), inline(NADA)));
         var itens = pagina(tudo, pagina);
         var numeros = vendas.numeros(itens.stream().map(Movimento::documento).toList());
+        var abatidas = bd.select(NOTA_CREDITO.ID, FATURA.NUMERO).from(NOTA_CREDITO).join(FATURA).on(FATURA.ID.eq(NOTA_CREDITO.FATURA))
+            .where(NOTA_CREDITO.ID.in(itens.stream().filter(m -> m.tipo().equals("COMPENSACAO")).map(Movimento::documento).toList())).fetchMap(NOTA_CREDITO.ID, FATURA.NUMERO);
         return new Historico(itens.stream().map(m -> {
             var s = situacoes.get(m.documento());
-            return new Facto(m, numeros.get(m.documento()), s == null ? null : s.autor(), s == null ? null : s.motivo());
+            return new Facto(m, numeros.get(m.documento()), s == null ? null : s.autor(), s == null ? null : s.motivo(),
+                m.tipo().equals("COMPENSACAO") ? abatidas.get(m.documento()) : null);
         }).toList(), bd.fetchCount(tudo));
     }
 

@@ -17,8 +17,7 @@ class DesactivacaoTest extends CenarioDaApi {
         var id = criar(recurso);
         assertThat(pedir("DELETE", "/" + recurso + "/" + id + "/activacao", admin, Map.of("motivo", "  Deixou de trabalhar connosco ")).estado()).isEqualTo(204);
 
-        assertThat(ultimo(id).get("operacao").asString()).isEqualTo("DESACTIVAR");
-        assertThat(ultimo(id).get("depois").get("motivo").asString()).isEqualTo("Deixou de trabalhar connosco");
+        assertThat(desactivacao(id).get("depois").get("motivo").asString()).isEqualTo("Deixou de trabalhar connosco");
     }
 
     /** O ecrã de hoje não manda corpo, e um motivo em branco é nenhum. */
@@ -28,7 +27,7 @@ class DesactivacaoTest extends CenarioDaApi {
         for (Object corpo : new Object[] {null, Map.of(), Map.of("motivo", "  ")}) {
             var id = criar(recurso);
             assertThat(pedir("DELETE", "/" + recurso + "/" + id + "/activacao", admin, corpo).estado()).isEqualTo(204);
-            assertThat(ultimo(id).get("depois").has("motivo")).isFalse();
+            assertThat(desactivacao(id).get("depois").has("motivo")).isFalse();
         }
     }
 
@@ -48,7 +47,8 @@ class DesactivacaoTest extends CenarioDaApi {
         return r.texto("id");
     }
 
-    private JsonNode ultimo(String id) {
-        return pedir("GET", "/auditoria?entidadeId=" + id, admin, null).corpo().get("itens").get(0);
+    /** Pela operação e não pela posição: com o relógio de teste parado, criar e desactivar têm o mesmo instante. */
+    private JsonNode desactivacao(String id) {
+        return pedir("GET", "/auditoria?entidadeId=" + id, admin, null).corpo().get("itens").valueStream().filter(f -> f.get("operacao").asString().equals("DESACTIVAR")).findFirst().orElseThrow();
     }
 }

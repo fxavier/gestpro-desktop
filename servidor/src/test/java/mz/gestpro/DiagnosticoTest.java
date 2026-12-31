@@ -19,7 +19,11 @@ import java.util.zip.ZipInputStream;
 import mz.gestpro.contratos.CodigoErro;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import mz.gestpro.contratos.SeccaoDoDiagnostico;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Import;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -29,6 +33,7 @@ import tools.jackson.databind.json.JsonMapper;
  * alguém escreve, provocam-se erros com elas e procura-se cada uma em todos os ficheiros do zip.
  */
 @TestPropertySource(properties = "teste.contexto=diagnostico")
+@Import(DiagnosticoTest.SeccaoQueRebenta.class)
 class DiagnosticoTest extends CenarioDaApi {
     private static final String PIN = "928374";
     private final List<String> marcas = new ArrayList<>();
@@ -39,6 +44,39 @@ class DiagnosticoTest extends CenarioDaApi {
         super.alterarLicenca(licenca);
         licenca.put("cliente", Map.of("nome", "Zqx Titular da Licenca, Lda", "nuit", "734915268"));
         licenca.put("licencaId", "7a9f0c31-5b2e-4d8a-9c11-aabbccddee01");
+    }
+
+    /** Uma secção que só rebenta ao escrever o JSON. */
+    @TestConfiguration
+    static class SeccaoQueRebenta {
+        public static class Conteudo {
+            public String getValor() {
+                throw new IllegalStateException("Zqx-nao-sai");
+            }
+        }
+
+        @Bean
+        SeccaoDoDiagnostico rebenta() {
+            return new SeccaoDoDiagnostico() {
+                @Override
+                public String ficheiro() {
+                    return "rebenta.json";
+                }
+
+                @Override
+                public Object conteudo() {
+                    return new Conteudo();
+                }
+            };
+        }
+    }
+
+    @Test
+    void umaSeccaoQueNaoSeEscreveNaoDerrubaOPacote() throws Exception {
+        var pacote = pacote(admin);
+        assertThat(json(pacote, "rebenta.json").get("erro").asString()).isNotBlank();
+        assertThat(pacote.get("rebenta.json")).doesNotContain("Zqx-nao-sai");
+        assertThat(json(pacote, "versoes.json").has("erro")).isFalse();
     }
 
     /** O teste que pôs uma pasta no lugar da licença não a deixa aos outros. */
@@ -66,7 +104,7 @@ class DiagnosticoTest extends CenarioDaApi {
 
         // E leva o que o suporte precisa: não está limpo por estar vazio.
         assertThat(pacote.keySet()).containsExactlyInAnyOrder("versoes.json", "base-de-dados.json", "licenca.json", "series.json", "taxas.json", "disco.json",
-            "configuracao.json", "registos.json");
+            "configuracao.json", "registos.json", "rebenta.json");
         var versoes = json(pacote, "versoes.json");
         assertThat(versoes.get("programa").asString()).isEqualTo(pedir("GET", "/saude", null, null).texto("versao"));
         assertThat(versoes.get("java").asString()).startsWith("25");
@@ -109,11 +147,18 @@ class DiagnosticoTest extends CenarioDaApi {
     /** A mensagem escrita nos nossos registos vai no pacote, por isso tem de ser uma constante: os dados vão nos argumentos, que ficam de fora. */
     @Test
     void asNossasMensagensDeRegistoSaoConstantes() throws Exception {
-        var chamada = Pattern.compile("\\b(LOG|REGISTO)\\.(trace|debug|info|warn|error)\\((?!\"(?:[^\"\\\\]|\\\\.)*\"\\s*[,)])");
+        var registador = Pattern.compile("Logger\\s+(\\w+)\\s*=");
+        var registadores = 0;
         try (var fontes = Files.walk(Path.of("src/main/java"))) {
-            for (var fonte : fontes.filter(f -> f.toString().endsWith(".java")).toList())
-                assertThat(chamada.matcher(Files.readString(fonte)).find()).as("%s", fonte).isFalse();
+            for (var fonte : fontes.filter(f -> f.toString().endsWith(".java")).toList()) {
+                var codigo = Files.readString(fonte);
+                for (var nome = registador.matcher(codigo); nome.find(); registadores++) {
+                    var chamada = Pattern.compile("\\b" + nome.group(1) + "\\.(trace|debug|info|warn|error)\\((?!\"(?:[^\"\\\\]|\\\\.)*\"\\s*[,)])");
+                    assertThat(chamada.matcher(codigo).find()).as("%s", fonte).isFalse();
+                }
+            }
         }
+        assertThat(registadores).as("os registadores encontrados").isGreaterThanOrEqualTo(3);
     }
 
     private void encher() {

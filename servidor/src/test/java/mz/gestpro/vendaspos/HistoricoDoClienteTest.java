@@ -57,6 +57,25 @@ class HistoricoDoClienteTest extends CenarioDoPos {
         assertThat(historico.get("itens").get(8).get("autor").asString()).isEqualTo(idDe(admin));
     }
 
+    @Test
+    void aDevolucaoNoPosApareceComAVendaMesmoComOPosDesligado() {
+        var cliente = cliente();
+        var b = balcao("GESTOR", "0");
+        var v = vendida(b, com(venda(b, comStock("5")), "cliente", cliente)).corpo();
+        passa();
+        feito(201, devolver(b.quem(), v.get("id").asString(), devolucao(por("DINHEIRO", "116"))));
+
+        var antes = historico(cliente, 0);
+        assertThat(antes.get("itens").valueStream().map(f -> linhaDoFacto(f, "tipo", "venda"))).contains("NOTA_CREDITO " + v.get("numero").asString(),
+            "DEVOLUCAO " + v.get("numero").asString(), "FATURA_RECIBO " + v.get("numero").asString());
+        feito(204, pedir("DELETE", "/modulos/VENDAS_POS/ligacao", admin, null));
+        try {
+            assertThat(historico(cliente, 0)).isEqualTo(antes);
+        } finally {
+            feito(204, pedir("PUT", "/modulos/VENDAS_POS/ligacao", admin, null));
+        }
+    }
+
     /** Documentos no mesmo instante: a ordem não muda entre pedidos nem perde nada entre páginas. */
     @Test
     void asPaginasNaoRepetemNemPerdemNada() {
@@ -84,8 +103,9 @@ class HistoricoDoClienteTest extends CenarioDoPos {
             "linhas", List.of(Map.of("descricao", "Serviço", "quantidade", "2", "precoUnitario", "100", "taxaIva", "0.16")));
     }
 
+    /** Só um segundo: a base é partilhada, e mais de cinco minutos adiante as classes seguintes viam o relógio recuado. */
     private void passa() {
-        relogio.agora = relogio.agora.plusSeconds(60);
+        relogio.agora = relogio.agora.plusSeconds(1);
     }
 
     private JsonNode historico(String cliente, int pagina) {
