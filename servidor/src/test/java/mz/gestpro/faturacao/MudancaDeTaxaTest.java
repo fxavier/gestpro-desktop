@@ -164,8 +164,7 @@ class MudancaDeTaxaTest extends CenarioComDinheiro {
         assertThat(afectados()).isEqualTo(JsonMapper.shared().valueToTree(Map.of("total", 1, "itens", List.of(Map.of("id", factura.texto("id"), "tipo", "FATURA",
             "numero", factura.texto("numero"), "dataEmissao", "2027-01-14T22:00:00Z", "taxas", List.of(Map.of("usada", "0.16", "emVigor", "0.17")))))));
         assertThat(tudoOQueSeEmitiu()).isEqualTo(antes);
-        // A segunda entrega leva «2.ª via», e só sai se o ficheiro guardado ainda bater com o SHA-256, que é o de antes.
-        assertThat(pedirBytes("/faturas/" + factura.texto("id") + "/pdf", admin).estado()).isEqualTo(200);
+        assertThat(pedirBytes("/faturas/" + factura.texto("id") + "/pdf", admin).estado()).as("o ficheiro ainda tem o SHA-256 guardado").isEqualTo(200);
         assertThat(taxaDe(queijo)).isEqualTo("0.17");
         assertThat(bd.fetchSingle("SELECT depois::text FROM registo_auditoria WHERE entidade = 'pacote_taxas' AND entidade_id = '1'").get(0, String.class))
             .contains("\"documentosAfectados\": 1").contains("\"numero\": 1");
