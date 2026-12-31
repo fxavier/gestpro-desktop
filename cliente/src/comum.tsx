@@ -30,6 +30,8 @@ export function Titulo({ children }: { children: ReactNode }) {
 }
 
 const ROTULOS: Record<string, string> = {
+  numero: 'Número do papel',
+  total: 'Total do papel',
   codigoArranque: 'Código de arranque',
   codigoRecuperacao: 'Código de recuperação',
   nomeUtilizador: 'Nome de utilizador',
@@ -147,6 +149,7 @@ function detalheDe({ codigo, detalhes }: Recusa) {
   if (codigo === 'STOCK_INSUFICIENTE' && detalhes.disponivel && detalhes.pedido) {
     return `${detalhes.nome ? `${detalhes.nome}. ` : ''}Disponível: ${emQuantidade(detalhes.disponivel)}; pedido: ${emQuantidade(detalhes.pedido)}.`;
   }
+  if (codigo === 'TOTAL_DIFERENTE_DO_PAPEL' && detalhes.calculado) return `As linhas somam ${emDinheiro(detalhes.calculado)} MT.`;
   if (codigo === 'DEVOLUCAO_SEM_MEIO' && detalhes.aDevolver) return `A devolver: ${emDinheiro(detalhes.aDevolver)} MT.`;
   return undefined;
 }
@@ -164,6 +167,13 @@ export function Erro({ erro, semFoco }: { erro: unknown; semFoco?: boolean }) {
       <p>{erro instanceof Error && erro.name === 'Aviso' ? erro.message : mensagemDe(erro)}</p>
       {erro instanceof Recusa && erro.codigo === 'SERIES_POR_CONFIRMAR' && <IrParaNumeracao />}
       {erro instanceof Recusa && detalheDe(erro) && <p>{detalheDe(erro)}</p>}
+      {erro instanceof Recusa && erro.codigo === 'PAPEL_JA_REGISTADO' && erro.detalhes.fatura && (
+        <p>
+          <Link to="/facturas/$id" params={{ id: erro.detalhes.fatura }}>
+            Ver essa factura
+          </Link>
+        </p>
+      )}
       {campos.length > 0 && (
         <ul>
           {campos.map(([campo, mensagem]) => (

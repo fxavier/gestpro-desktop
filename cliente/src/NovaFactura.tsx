@@ -335,7 +335,7 @@ function Cliente({ rascunho, erro }: { rascunho: Rascunho; erro?: string }) {
   );
 }
 
-function LinhaDoRascunho({
+export function LinhaDoRascunho({
   numero,
   linha,
   taxas,
