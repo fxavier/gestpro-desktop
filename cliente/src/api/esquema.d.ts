@@ -253,6 +253,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/series/registo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
+         *     POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+         */
+        get: operations["consultarRegistoDeSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/decisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
+         *     ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+         *     NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
+         */
+        post: operations["decidirSeries"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/empresa": {
         parameters: {
             query?: never;
@@ -1891,7 +1932,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "TAXAS_CONTRA_DOCUMENTOS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA";
         /** @description Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre. */
         AvisoDeCredito: {
             utilizado: components["schemas"]["Dinheiro"];
@@ -2196,13 +2237,49 @@ export interface components {
             linhas: components["schemas"]["LinhaDeFatura"][];
             avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
         };
+        RegistoDeSeries: {
+            /** @enum {string} */
+            situacao: "EM_DIA" | "ATRASADO" | "POR_CONFIRMAR";
+            /**
+             * @description Só com POR_CONFIRMAR
+             * @enum {string}
+             */
+            motivo?: "REPOSICAO" | "BASE_ATRASADA" | "REGISTO_EM_FALTA" | "REGISTO_DIVERGENTE";
+            /** Format: date-time */
+            detectadoEm?: string;
+            /**
+             * Format: date-time
+             * @description De quando é a cópia reposta, se se sabe
+             */
+            copiaDe?: string;
+            /** @description Verdadeiro se há o que decidir e o registo prova os últimos números */
+            podeContinuar: boolean;
+            series: {
+                /** @description Prefixo e ano, por exemplo FAT/2027 ou FAT-7F3K/2027 */
+                serie: string;
+                encerrada: boolean;
+                /** @description Último número na base. Falta se a base não conhece a série */
+                base?: number;
+                /** @description Último número no registo. Falta se ele não a conhece */
+                registo?: number;
+            }[];
+        };
+        DecisaoDasSeries: {
+            /** @enum {string} */
+            decisao: "CONTINUAR" | "ENCERRAR";
+        };
         Integridade: {
             verificadas: number;
+            /** @description Números que saíram e que um restauro perdeu, por intervalos. Não são falhas. Falta se não houver. */
+            perdidos?: {
+                desde: string;
+                ate: string;
+            }[];
             /** @description Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md */
             falhas: {
                 numero: string;
                 /** @enum {string} */
-                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "NUMERO_ACIMA_DO_ULTIMO" | "TOTAIS_NAO_BATEM" | "LANCAMENTO_NAO_BATE" | "FATURA_EM_FALTA";
+                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "NUMERO_ACIMA_DO_ULTIMO" | "TOTAIS_NAO_BATEM" | "LANCAMENTO_NAO_BATE" | "FATURA_EM_FALTA" | "LACUNA_NAO_BATE";
             }[];
         };
         /** @description Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4 */
@@ -3565,6 +3642,50 @@ export interface operations {
         requestBody: components["requestBodies"]["FicheiroAssinado"];
         responses: {
             /** @description Aplicado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarRegistoDeSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistoDeSeries"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    decidirSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisaoDasSeries"];
+            };
+        };
+        responses: {
+            /** @description Decidido */
             204: {
                 headers: {
                     [name: string]: unknown;

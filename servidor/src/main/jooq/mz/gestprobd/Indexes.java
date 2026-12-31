@@ -18,6 +18,7 @@ import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
+import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
 import mz.gestprobd.tables.SessaoCaixa;
 import mz.gestprobd.tables.SessaoPos;
@@ -61,6 +62,7 @@ public class Indexes {
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);
     public static final Index REGISTO_AUDITORIA_DATA = Internal.createIndex(DSL.name("registo_auditoria_data"), RegistoAuditoria.REGISTO_AUDITORIA, new OrderField[] { RegistoAuditoria.REGISTO_AUDITORIA.REGISTADO_EM.desc(), RegistoAuditoria.REGISTO_AUDITORIA.ID }, false);
     public static final Index REGISTO_AUDITORIA_ENTIDADE = Internal.createIndex(DSL.name("registo_auditoria_entidade"), RegistoAuditoria.REGISTO_AUDITORIA, new OrderField[] { RegistoAuditoria.REGISTO_AUDITORIA.ENTIDADE, RegistoAuditoria.REGISTO_AUDITORIA.ENTIDADE_ID }, false);
+    public static final Index SERIE_ABERTA = Internal.createIndex(DSL.name("serie_aberta"), SerieDocumento.SERIE_DOCUMENTO, new OrderField[] { SerieDocumento.SERIE_DOCUMENTO.TIPO, SerieDocumento.SERIE_DOCUMENTO.ANO }, true);
     public static final Index SESSAO_UTILIZADOR = Internal.createIndex(DSL.name("sessao_utilizador"), Sessao.SESSAO, new OrderField[] { Sessao.SESSAO.UTILIZADOR }, false);
     public static final Index UM_CAIXA_ABERTO = Internal.createIndex(DSL.name("um_caixa_aberto"), SessaoCaixa.SESSAO_CAIXA, new OrderField[] { SessaoCaixa.SESSAO_CAIXA.TERMINAL }, true);
     public static final Index UMA_ANULACAO = Internal.createIndex(DSL.name("uma_anulacao"), VendaDevolucao.VENDA_DEVOLUCAO, new OrderField[] { VendaDevolucao.VENDA_DEVOLUCAO.VENDA }, true);

@@ -21,6 +21,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.EstadoDeModulo;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.RegistoExterno;
 import mz.gestpro.contratos.UsoDoModulo;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Series;
@@ -74,16 +75,18 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     private final Clock clock;
     private final TerminaisPos terminais;
     private final Series series;
+    private final RegistoExterno registo;
     private final Auditoria auditoria;
     private final ObjectProvider<AoTerminarCaixa> aoTerminar;
     private final EstadoDeModulo estado;
 
-    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar,
+    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, RegistoExterno registo, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar,
             EstadoDeModulo estado) {
         this.bd = bd;
         this.clock = clock;
         this.terminais = terminais;
         this.series = series;
+        this.registo = registo;
         this.auditoria = auditoria;
         this.aoTerminar = aoTerminar;
         this.estado = estado;
@@ -106,6 +109,7 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         if (!existente.isEmpty()) {
             var s = existente.getFirst().dados();
             if (!s.getTerminal().equals(terminal) || !s.getResponsavel().equals(autor.id()) || s.getFundoInicial().compareTo(fundo) != 0) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            registo.confirmarNoFim(); // não numera, mas devolve um número
             return existente.getFirst();
         }
         terminais.exigirLivre(terminal, autor.posto());
