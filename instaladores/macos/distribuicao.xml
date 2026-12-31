@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<installer-gui-script minSpecVersion="2">
+    <title>Servidor GestPro</title>
+    <options customize="never" require-scripts="false" hostArchitectures="@ARQ@"/>
+    <domains enable_anywhere="false" enable_currentUserHome="false" enable_localSystem="true"/>
+    <volume-check><allowed-os-versions><os-version min="13.0"/></allowed-os-versions></volume-check>
+    <welcome file="inicio.txt" mime-type="text/plain" uti="public.utf8-plain-text"/>
+    <conclusion file="fim.txt" mime-type="text/plain" uti="public.utf8-plain-text"/>
+    <choices-outline><line choice="servidor"/></choices-outline>
+    <choice id="servidor" title="Servidor GestPro"><pkg-ref id="mz.gestpro.servidor"/></choice>
+    <pkg-ref id="mz.gestpro.servidor" version="@VERSAO@">servidor.pkg</pkg-ref>
+</installer-gui-script>
