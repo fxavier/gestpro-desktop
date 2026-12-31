@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { camposDe, Campo, ContextoCampos, Erro, Escolha, Espera, mudarEFocar, Titulo } from './comum';
+import { AvisoDeCredito, camposDe, Campo, ContextoCampos, Erro, Escolha, Espera, mudarEFocar, Titulo } from './comum';
 import { useIndisponivel, useTaxas } from './consultas';
 import { useSessao } from './contexto';
 import {
@@ -43,6 +43,7 @@ export function NovaFactura() {
           </Link>
         </p>
       )}
+      {emitida && !rascunho && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
       {emitida && !rascunho && (
         <button type="button" onClick={abrir}>
           Emitir outra

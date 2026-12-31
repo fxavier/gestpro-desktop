@@ -673,3 +673,36 @@ it('o foco segue para o controlo seguinte depois de escolher, mudar e retirar', 
   await utilizador.click(screen.getByRole('button', { name: 'Retirar linha 2' }));
   expect(screen.getByRole('button', { name: 'Juntar linha' })).toHaveFocus();
 });
+
+it('uma factura que passa do limite de crédito avisa, sem impedir', async () => {
+  const simulador = servidor();
+  const avisoDeCredito = { utilizado: '6000.00', limite: '5000.00' };
+  simulador.rotas['POST /faturas'] = (pedido) =>
+    resposta(201, { ...FACTURA, id: (pedido.corpo as Esquemas['PedidoDeFatura']).id, avisoDeCredito });
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  await screen.findByRole('heading', { level: 1, name: `Factura ${FACTURA.numero}` });
+  expect(await screen.findByText(/passa do limite de crédito: deve 6000,00 MT de um limite de 5000,00 MT/)).toBeVisible();
+});
+
+it('uma emissão com as séries por confirmar leva quem pode ao ecrã «Numeração»', async () => {
+  const simulador = servidor([...TUDO, 'core_tenancy:ver']);
+  simulador.rotas['POST /faturas'] = () => recusa('SERIES_POR_CONFIRMAR', 409);
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SERIES_POR_CONFIRMAR);
+  await utilizador.click(screen.getByRole('link', { name: 'Ir para «Numeração»' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Numeração' })).toBeVisible();
+});
+
+it('sem permissão para a ver, a recusa não traz a ligação', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /faturas'] = () => recusa('SERIES_POR_CONFIRMAR', 409);
+  const utilizador = await abrirNova(simulador);
+  await preencherFactura(utilizador);
+  await confirmar(utilizador);
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SERIES_POR_CONFIRMAR);
+  expect(screen.queryByRole('link', { name: /Numeração/ })).not.toBeInTheDocument();
+});

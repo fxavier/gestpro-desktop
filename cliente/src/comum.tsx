@@ -12,8 +12,10 @@ import {
   type SelectHTMLAttributes,
 } from 'react';
 import { flushSync } from 'react-dom';
+import { Link } from '@tanstack/react-router';
+import { useSessao } from './contexto';
 import { emDinheiro, emQuantidade } from './dinheiro';
-import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro } from './servidor';
+import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 /** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
 export function Titulo({ children }: { children: ReactNode }) {
@@ -158,6 +160,7 @@ export function Erro({ erro }: { erro: unknown }) {
   return (
     <div ref={caixa} role="alert" tabIndex={-1} className="erro">
       <p>{erro instanceof Error && erro.name === 'Aviso' ? erro.message : mensagemDe(erro)}</p>
+      {erro instanceof Recusa && erro.codigo === 'SERIES_POR_CONFIRMAR' && <IrParaNumeracao />}
       {erro instanceof Recusa && detalheDe(erro) && <p>{detalheDe(erro)}</p>}
       {campos.length > 0 && (
         <ul>
@@ -169,6 +172,27 @@ export function Erro({ erro }: { erro: unknown }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Só com sessão: as recusas de numeração não aparecem antes dela. */
+function IrParaNumeracao() {
+  const { pode, porPin } = useSessao();
+  if (porPin || !pode('core_tenancy:ver')) return null;
+  return (
+    <p>
+      <Link to="/numeracao">Ir para «Numeração»</Link>
+    </p>
+  );
+}
+
+export function AvisoDeCredito({ aviso }: { aviso?: Esquemas['AvisoDeCredito'] }) {
+  if (!aviso) return null;
+  return (
+    <p role="alert" className="aviso urgente">
+      O cliente passa do limite de crédito: deve {emDinheiro(aviso.utilizado)} MT de um limite de{' '}
+      {emDinheiro(aviso.limite)} MT.
+    </p>
   );
 }
 

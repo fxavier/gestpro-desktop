@@ -53,7 +53,7 @@ it('entra por PIN escolhendo o nome, e a sessão só mostra o que é do POS', as
   const simulador = posto({ ...ADMIN, id: RUI.id, permissoes: [...ADMIN.permissoes, 'caixa:leitura', 'faturacao:ver', 'clientes:ver'] });
   const utilizador = await entrarComPin(simulador);
   expect(await screen.findByRole('button', { name: 'Trocar de operador' })).toBeVisible();
-  expect(screen.queryByRole('link', { name: /Utilizadores|Postos|Clientes|Facturas|Taxas|Empresa|Terminais|palavra-passe|meu PIN|Licença|Faturação/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: /Utilizadores|Numeração|Postos|Clientes|Facturas|Taxas|Empresa|Terminais|palavra-passe|meu PIN|Licença|Faturação/ })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Impressora' })).toBeVisible();
   await utilizador.click(await screen.findByRole('link', { name: 'Sessões de caixa' }));
   await utilizador.click(await screen.findByRole('link', { name: DE_OUTRO.numero }));

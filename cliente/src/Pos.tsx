@@ -2,7 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { useVenda, type Carrinho, type Meio } from './carrinho';
-import { BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao } from './comum';
+import { AvisoDeCredito, BotaoDeGravar, Campo, Confirmar, Dados, Erro, Espera, aviso, mudarEFocar, Titulo, useAccao } from './comum';
 import { useIndisponivel, useTerminais } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import {
@@ -592,12 +592,7 @@ function Concluida() {
           ['Troco (MT)', emDinheiro(troco)],
         ]}
       />
-      {vendida.avisoDeCredito && (
-        <p role="alert" className="aviso urgente">
-          O cliente passa do limite de crédito: deve {emDinheiro(vendida.avisoDeCredito.utilizado)} MT de um limite de{' '}
-          {emDinheiro(vendida.avisoDeCredito.limite)} MT.
-        </p>
-      )}
+      <AvisoDeCredito aviso={vendida.avisoDeCredito} />
       <div className="accoes">
         {/* O talão e a 2.ª via são da pista seguinte: o botão entra aqui. */}
         <button

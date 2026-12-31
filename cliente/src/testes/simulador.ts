@@ -50,6 +50,7 @@ export class Simulador implements LigacaoNativa, Omit<ImpressoraNativa, 'imprimi
     'GET /saude': () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' }),
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
     'GET /sessao/operadores': () => resposta(200, { itens: [] }),
+    'GET /series/registo': () => resposta(200, { situacao: 'EM_DIA', podeContinuar: false, series: [] }),
   };
 
   async listarImpressoras() {
