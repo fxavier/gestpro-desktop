@@ -141,3 +141,8 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Taxas tardias: fechada, PR #51 (0610a4f), CI 13 de 13 em b261340 à tentativa 4 (429 do Maven Central e falta de máquinas macOS; nenhum teste falhou).
 - Contingência (servidor): fechada, PR #52 (065f606), CI 13 de 13 em 43b4a99. A árvore da integração é igual à desse commit; as quatro execuções duplicadas foram canceladas.
 - D8, interface 5: a falha da prova na janela era um defeito nosso. O menu lateral saía de vista em ecrãs compridos (rolagem medida: 626 px). Corrigido em 2793c57 (menu preso por baixo do cabeçalho), vermelho e verde num contentor Ubuntu 24.04. Em revisão; CI 53015816512. Já junto na interface 6 (0e55573, 563 testes).
+- D8, interface 5: fechada, PR #53 (81db264), CI 13 de 13 em 2793c57, execução 53015816512. Revisão da correcção do menu APPROVED.
+- D8, interface 6: 0e55573 no CI, execução 53016257561.
+- D3 (cópias): correcção de A em 09ed04d, suite 1022/0/1; ponta bb527b5 com o menu. Quarta revisão, só do ponto A, a correr.
+- Remates: quatro commits até b93c2d5. Suite 912 com 1 falha do teste novo de paridade, corrigida, sem repetir a suite inteira; o revisor repete-a. Limites: o cheque do Consumidor Final não se anula; um documento com data de um ano passado é recusado se esse ano não teve série desse tipo.
+- Pistas novas, a partir de bb527b5: `fase-2/interface-7` (ecrãs das cópias, «não foi cobrado», campo para encerrar) e `fase-2/instaladores-copias` (`destino`, `repor`, base de prova).
