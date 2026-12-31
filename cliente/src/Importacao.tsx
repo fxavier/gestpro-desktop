@@ -9,6 +9,14 @@ import { Recusa, type Esquemas } from './servidor';
 const MAXIMO = 5 * 1024 * 1024;
 
 const TIPOS = {
+  produtos: {
+    nome: 'Produtos',
+    caminho: '/produtos/importacao',
+    permissao: 'produtos:criar',
+    modulo: undefined,
+    colunas:
+      'codigo, nome, unidade, preco, iva (normal, reduzida ou isenta, ou a percentagem de hoje, como 16). Opcionais: categoria (cria-se se faltar), codigo de barras, stock minimo, controla stock.',
+  },
   clientes: {
     nome: 'Clientes',
     caminho: '/clientes/importacao',
