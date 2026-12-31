@@ -97,7 +97,7 @@ export function pedidoDe(r: Rascunho, tabela: Tabela): Esquemas['PedidoDeFatura'
   };
 }
 
-/** Recusas dadas antes de o servidor procurar o id: não dizem se uma tentativa anterior ficou emitida. */
+/** Recusas que não olham para o id: não dizem se uma tentativa anterior ficou emitida. */
 const NAO_DIZEM: CodigoErro[] = [
   'SESSAO_INVALIDA',
   'SEM_PERMISSAO',
@@ -111,6 +111,8 @@ const NAO_DIZEM: CodigoErro[] = [
   'PIN_ERRADO',
   'PIN_BLOQUEADO',
   'APROVACAO_NECESSARIA',
+  // Ao repetir, também sai do fim de um pedido já gravado, quando o Registo externo não bate certo.
+  'SERIES_POR_CONFIRMAR',
 ];
 
 /**

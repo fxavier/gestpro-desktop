@@ -68,12 +68,15 @@ export function VendaDoPos() {
   });
   const [accao, setAccao] = useState<'anular' | 'devolver'>();
   const [feito, setFeito] = useState('');
+  /** A resposta que desfez a dúvida, recusando: a secção «por confirmar» sai do ecrã e não a pode mostrar. */
+  const [recusada, setRecusada] = useState<unknown>(null);
   // Aqui, e não no formulário: um pedido por confirmar repete-se mesmo que a venda já venha anulada.
   const operacao = useOperacao(caminhoDasDevolucoes(id));
   const porRepetir = operacao.emDuvida ? (operacao.corpo() as Esquemas['NovaDevolucao'] | undefined) : undefined;
   if (!venda) return <Espera erro={error} repetir={refetch} />;
   const escolher = (nova: 'anular' | 'devolver') => {
     setFeito('');
+    setRecusada(null);
     setAccao(nova);
   };
   return (
@@ -116,6 +119,7 @@ export function VendaDoPos() {
           </ul>
         </>
       )}
+      {!porRepetir && <Erro erro={recusada} />}
       {/* Sem a permissão, o servidor pede a aprovação de um supervisor: a acção mostra-se a quem opera o POS. */}
       {!porRepetir && !venda.anulada && oferece('pos:operar') && (
         <>
@@ -138,6 +142,7 @@ export function VendaDoPos() {
           porRepetir={porRepetir}
           anular={porRepetir ? !porRepetir.linhas : accao === 'anular'}
           razao={razao}
+          recusada={setRecusada}
           fechar={() => setAccao(undefined)}
           feito={(texto) => {
             setAccao(undefined);
@@ -160,6 +165,7 @@ function Devolver({
   porRepetir,
   anular,
   razao,
+  recusada,
   feito,
   fechar,
 }: {
@@ -168,6 +174,7 @@ function Devolver({
   porRepetir?: Esquemas['NovaDevolucao'];
   anular: boolean;
   razao?: string;
+  recusada: (erro: unknown) => void;
   feito: (texto: string) => void;
   fechar: () => void;
 }) {
@@ -184,6 +191,7 @@ function Devolver({
   });
   async function enviar(pedido: Esquemas['NovaDevolucao']) {
     setFalha(null);
+    recusada(null);
     try {
       await operacao.fazer(() => aprovar((credencial) => pedir('POST', caminho, pedido, credencial)), pedido);
     } catch (erro) {
@@ -220,7 +228,14 @@ function Devolver({
         <BotaoDeGravar
           razao={razao}
           disabled={repetir.aDecorrer || aPedir}
-          onClick={() => void repetir.executar(() => enviar(porRepetir))}
+          onClick={() =>
+            void repetir.executar(() =>
+              enviar(porRepetir).catch((erro: unknown) => {
+                recusada(erro);
+                throw erro;
+              }),
+            )
+          }
         >
           Repetir o pedido
         </BotaoDeGravar>

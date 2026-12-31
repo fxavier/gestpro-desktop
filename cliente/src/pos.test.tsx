@@ -846,3 +846,84 @@ it('uma venda a crédito que passa do limite avisa, sem impedir', async () => {
   await screen.findByRole('heading', { name: 'Venda concluída' });
   expect(screen.getByRole('alert')).toHaveTextContent('6000,00 MT de um limite de 5000,00 MT');
 });
+
+// Segunda revisão: o que acontece a um pedido em dúvida, e a tecla que acorda o computador.
+const PIN_ANA = () =>
+  resposta<Esquemas['SessaoAberta']>(201, { testemunho: 'por-pin', expiraEm: '2030-01-01T00:00:00Z', utilizador: comPermissoes(TUDO) });
+const DEV = 'POST /pos/vendas/{id}/devolucoes' as const;
+const voltar = async (u: ReturnType<typeof abrir>) => {
+  await u.click(await screen.findByRole('link', { name: 'Vendas do POS' }));
+  await u.click(await screen.findByRole('link', { name: VENDA.numero }));
+  await screen.findByRole('heading', { name: `Venda ${VENDA.numero}` });
+};
+
+it.each([['no mesmo ecrã', false], ['depois de sair e voltar', true]])('repetição recusada diz porquê, %s', async (_n, sair) => {
+  const s = loja(); s.rotas[DEV] = () => recusa('ERRO_INTERNO', 500);
+  const u = await abrirVenda(s); await devolverUm(u);
+  await screen.findByRole('button', { name: 'Repetir o pedido' });
+  if (sair) await voltar(u);
+  s.rotas[DEV] = () => recusa('SALDO_DE_CAIXA_INSUFICIENTE', 409);
+  await u.click(await screen.findByRole('button', { name: 'Repetir o pedido' }));
+  expect(await screen.findByText(MENSAGENS_ERRO.SALDO_DE_CAIXA_INSUFICIENTE)).toBeVisible();
+});
+it('o PIN não fica em nada do que se guarda', async () => {
+  const s = loja(['pos:operar', 'vendas:ver']); s.rotas['GET /sessao/operadores'] = SARA;
+  s.rotas[DEV] = (p) => (p.aprovacao ? recusa('ERRO_INTERNO', 500) : recusa('APROVACAO_NECESSARIA', 403));
+  const guardados: unknown[] = []; const set = Map.prototype.set;
+  const espia = vi.spyOn(Map.prototype, 'set').mockImplementation(function (this: Map<unknown, unknown>, k, v) { if (typeof k === 'string' && k.includes('devolucoes')) guardados.push(v); return set.call(this, k, v); });
+  const u = await abrirVenda(s); await devolverUm(u);
+  await u.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  await screen.findByRole('button', { name: 'Repetir o pedido' });
+  espia.mockRestore();
+  expect(guardados.some((g) => (g as { corpo?: unknown }).corpo)).toBe(true);
+  expect(JSON.stringify(guardados)).not.toContain('2580');
+  // Repetir volta a pedir o supervisor, com o mesmo corpo.
+  await u.click(screen.getByRole('button', { name: 'Repetir o pedido' }));
+  s.rotas[DEV] = (p) => (p.aprovacao ? resposta(201, VENDA) : recusa('APROVACAO_NECESSARIA', 403));
+  await u.type(await screen.findByLabelText('PIN do supervisor'), '9753{Enter}');
+  await screen.findByText('Devolução registada.');
+  expect(new Set(devolucoes(s).map((p) => JSON.stringify(p.corpo))).size).toBe(1);
+});
+it.each(['{F9}', 'rato'])('a acção que acorda o computador não vende: %s', async (como) => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    const s = loja();
+    s.rotas['GET /sessao/operadores'] = () => resposta(200, { itens: [{ id: ADMIN.id, nome: 'Ana Admin' }] });
+    s.rotas['POST /sessao/pin'] = PIN_ANA;
+    const u = abrir(s);
+    await u.click(await screen.findByRole('button', { name: 'Entrar com PIN: Ana Admin' }));
+    await u.type(screen.getByLabelText('PIN'), '2580{Enter}');
+    await u.click(await screen.findByRole('link', { name: 'POS' }));
+    await u.click(await screen.findByRole('button', { name: 'Abrir sessão POS' }));
+    await screen.findByLabelText('Código ou nome do produto (F2)');
+    await ler(COD_AGUA); await screen.findByRole('row', { name: /Água/ });
+    await u.keyboard('{F8}'); expect(concluir()).toBeEnabled();
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    if (como === 'rato') await u.click(concluir()); else await u.keyboard(como);
+    await screen.findByRole('heading', { name: 'Entrar' });
+    expect(vendas(s)).toEqual([]);
+  } finally { vi.useRealTimers(); }
+});
+it('repetição com SERIES_POR_CONFIRMAR não desfaz a dúvida (devolução)', async () => {
+  const s = loja(); s.rotas[DEV] = () => recusa('ERRO_INTERNO', 500);
+  const u = await abrirVenda(s); await devolverUm(u);
+  s.rotas[DEV] = () => recusa('SERIES_POR_CONFIRMAR', 409);
+  await u.click(await screen.findByRole('button', { name: 'Repetir o pedido' }));
+  await screen.findByRole('alert');
+  await voltar(u);
+  s.rotas[DEV] = () => resposta(201, VENDA);
+  await u.click(screen.getByRole('button', { name: 'Repetir o pedido' }));
+  await screen.findByText('Devolução registada.');
+  const ids = devolucoes(s).map((p) => (p.corpo as { id: string }).id);
+  expect(new Set(ids).size).toBe(1);
+});
+it('repetição com SERIES_POR_CONFIRMAR não desfaz a dúvida (venda)', async () => {
+  const s = loja(); s.rotas['POST /pos/vendas'] = () => recusa('ERRO_INTERNO', 500);
+  const u = await abrirPos(s);
+  await ler(COD_AGUA); await screen.findByRole('row', { name: /Água/ });
+  await pessoa().keyboard('{F8}{F9}');
+  s.rotas['POST /pos/vendas'] = () => recusa('SERIES_POR_CONFIRMAR', 409);
+  await u.click(await screen.findByRole('button', { name: 'Repetir a venda' }));
+  await screen.findByRole('alert');
+  expect(screen.queryByRole('button', { name: 'Repetir a venda' })).toBeInTheDocument();
+});
