@@ -340,8 +340,8 @@ try {
     ['revisao-3', ['Núcleo', 'Tesouraria', 'Recursos Humanos'], ['TESOURARIA', 'RH']],
     [
       'revisao-4',
-      ['Núcleo', 'Faturação', 'Inventário', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
-      ['FATURACAO', 'INVENTARIO', 'COMPRAS', 'PRODUCAO'],
+      ['Núcleo', 'Faturação', 'Inventário', 'Caixa', 'Compras', 'Recursos Humanos (só leitura)', 'Produção'],
+      ['FATURACAO', 'INVENTARIO', 'CAIXA', 'COMPRAS', 'PRODUCAO'],
     ],
   ];
   await aplicar('revisao-1');
@@ -492,6 +492,85 @@ try {
     const repetida = await pedir('POST', '/clientes/importacao', { testemunho: directa, corpo: { ...importacao, simular: false } });
     assert.equal(repetida.corpo.codigo, 'IMPORTACAO_REPETIDA');
     passo('Importação: simular, gravar e recusar o mesmo ficheiro');
+
+    const cru = (metodo, caminho, corpo) => pedir(metodo, caminho, { testemunho: directa, corpo });
+    const codigoDe = async (metodo, caminho, corpo) => (await cru(metodo, caminho, corpo)).corpo?.codigo;
+    const saldoEm = async (onde) => (await aceite(directa, 'GET', `/stock/saldos?armazem=${onde.id}`)).itens[0].saldo;
+
+    const saida = { id: randomUUID(), produto: produto.id, armazem: armazem.id, quantidade: '1.5', razao: 'Manual', motivo: 'Uso interno' };
+    await aceite(directa, 'POST', '/stock/saidas', saida);
+    assert.equal((await aceite(directa, 'POST', '/stock/saidas', saida)).saldo, '17.5000');
+    assert.equal(await codigoDe('POST', '/stock/saidas', { ...saida, quantidade: '2' }), 'MOVIMENTO_JA_REGISTADO');
+    assert.equal(await codigoDe('POST', '/stock/saidas', { ...saida, id: randomUUID(), quantidade: '999' }), 'STOCK_INSUFICIENTE');
+    const segundo = await aceite(directa, 'POST', '/armazens', { codigo: 'PROVA2', nome: 'Segundo' });
+    const transferencia = { id: randomUUID(), produto: produto.id, quantidade: '4', origem: armazem.id, destino: segundo.id, motivo: 'Reposição' };
+    await aceite(directa, 'POST', '/stock/transferencias', transferencia);
+    await aceite(directa, 'POST', '/stock/transferencias', transferencia);
+    assert.deepEqual([await saldoEm(armazem), await saldoEm(segundo)], ['13.5000', '4.0000']);
+    await aceite(directa, 'DELETE', `/armazens/${segundo.id}/activacao`);
+    const sobra = { ...saida, id: randomUUID(), armazem: segundo.id, quantidade: '1' };
+    assert.equal((await aceite(directa, 'POST', '/stock/saidas', sobra)).saldo, '3.0000', 'sai do armazém desactivado');
+    passo('Saída e transferência, repetidas sem duplicar, e saída de um armazém desactivado');
+
+    const terminal = await aceite(directa, 'POST', '/terminais-pos', { codigo: 'T1', nome: 'Caixa 1' });
+    await aceite(directa, 'PUT', `/terminais-pos/${terminal.id}/posto`, { posto: emparelhado.corpo.id });
+    const caixa = await aceite(directa, 'POST', '/caixa/sessoes', { id: randomUUID(), terminal: terminal.id, fundoInicial: '100' });
+    assert.deepEqual((await aceite(directa, 'GET', '/caixa/sessoes?estado=ABERTA')).itens.map((s) => s.id), [caixa.id]);
+    const emAberto = async () => (await aceite(directa, 'GET', `/faturas/${segunda.id}`)).emAberto;
+    const emDinheiro = { id: randomUUID(), valor: '200.50', recebidoEm: new Date(), meio: 'DINHEIRO', sessaoCaixa: caixa.id };
+    const recebido = await aceite(directa, 'POST', `/faturas/${segunda.id}/recebimentos`, emDinheiro);
+    await aceite(directa, 'POST', `/faturas/${segunda.id}/recebimentos`, emDinheiro);
+    assert.equal(await emAberto(), '6181.30');
+    const anulacao = { motivo: 'Engano no valor', sessaoCaixa: caixa.id };
+    assert.equal((await aceite(directa, 'POST', `/recebimentos/${recebido.id}/anulacao`, anulacao)).anulado, true);
+    assert.equal(await codigoDe('POST', `/recebimentos/${recebido.id}/anulacao`, anulacao), 'RECEBIMENTO_JA_ANULADO');
+    assert.equal(await emAberto(), '6381.80');
+    passo('Recebimento em dinheiro, repetido sem duplicar, e a sua anulação');
+
+    const porLiquidar = await aceite(directa, 'POST', '/notas-credito', {
+      id: randomUUID(),
+      fatura: segunda.id,
+      motivo: 'Livro devolvido',
+      dataEmissao: new Date(),
+      linhas: [{ ordem: 1, quantidade: '1' }],
+    });
+    const tudo = { ...emDinheiro, id: randomUUID(), valor: await emAberto() };
+    assert.equal(await codigoDe('POST', `/faturas/${segunda.id}/recebimentos`, tudo), 'PAGAMENTO_EXCEDE_SALDO');
+    const cancelamento = { motivo: 'Emitida por engano' };
+    assert.equal((await aceite(directa, 'POST', `/notas-credito/${porLiquidar.id}/cancelamento`, cancelamento)).estado, 'CANCELADA');
+
+    const debito = {
+      id: randomUUID(),
+      cliente: cliente.id,
+      natureza: 'JUROS_MORA',
+      motivo: 'Juros',
+      dataEmissao: new Date(),
+      linhas: [{ descricao: 'Juros', quantidade: '1', precoUnitario: '100', desconto: '0', taxaIva: '0.16' }],
+    };
+    const notaDeDebito = await aceite(directa, 'POST', '/notas-debito', debito);
+    assert.equal((await aceite(directa, 'POST', '/notas-debito', debito)).numero, notaDeDebito.numero);
+    const pelaNota = { ...emDinheiro, id: randomUUID(), valor: notaDeDebito.total, recebidoEm: new Date() };
+    await aceite(directa, 'POST', `/notas-debito/${notaDeDebito.id}/recebimentos`, pelaNota);
+    await aceite(directa, 'POST', `/notas-debito/${notaDeDebito.id}/recebimentos`, pelaNota);
+    assert.equal((await aceite(directa, 'GET', `/notas-debito/${notaDeDebito.id}`)).estado, 'LIQUIDADA');
+    const outra = await aceite(directa, 'POST', '/notas-debito', { ...debito, id: randomUUID(), dataEmissao: new Date() });
+    assert.equal((await aceite(directa, 'POST', `/notas-debito/${outra.id}/cancelamento`, cancelamento)).estado, 'CANCELADA');
+    passo('Nota de débito recebida pelo total, e cancelamentos de notas');
+
+    const fornecedor = { codigo: 'FOR-9', nome: 'Areias', tipo: 'JURIDICA', nuit: '400000037', diasPagamento: 30 };
+    const criado = await aceite(directa, 'POST', '/fornecedores', fornecedor);
+    const alterado = await aceite(directa, 'PUT', `/fornecedores/${criado.id}`, { ...fornecedor, nome: 'Areias, Lda', diasPagamento: 15 });
+    assert.deepEqual([alterado.nome, alterado.diasPagamento], ['Areias, Lda', 15]);
+    await aceite(directa, 'DELETE', `/fornecedores/${criado.id}/activacao`);
+    await aceite(directa, 'PUT', `/fornecedores/${criado.id}/activacao`);
+    assert.equal(await codigoDe('POST', '/fornecedores', { ...fornecedor, nuit: '400000045' }), 'FORNECEDOR_EM_USO');
+    const doCliente = { nome: 'Mercearia da Prova', tipo: 'JURIDICA', nuit: NUIT, diasPagamento: 30 };
+    const limites = [];
+    for (const extra of [{ limiteCredito: '5000.5' }, {}, { limiteCredito: '0' }]) {
+      limites.push((await aceite(directa, 'PUT', `/clientes/${cliente.id}`, { ...doCliente, ...extra })).limiteCredito);
+    }
+    assert.deepEqual(limites, ['5000.50', '5000.50', undefined], 'ausente não muda o limite, «0» tira-o');
+    passo('Fornecedores e limite de crédito');
   }
 
   const recusas = {
