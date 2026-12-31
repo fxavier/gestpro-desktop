@@ -138,3 +138,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D3 (cópias): 13484cd, CI 13 de 13 (52985630225). Terceira revisão: disco lento APPROVED; o desmentido do destino ainda se perdia ao trocar de base ou com o registo local em falta. Decidido: o que o destino mostrou guarda-se também na pasta de dados. Em correcção, com a junção da contingência.
 - Remates da Faturação: `fase-2/remates` («não foi cobrado», hash da nota de débito na paridade, impasses com tudo misturado, contingência na prova ponta a ponta). V21 se precisar.
 - Explorações, só de leitura: Compras em `.scratch/sdlc/fase-4-compras/regras/`; plano da fase 3 em curso. O código das duas espera pela fase 2 em `main`.
+- Taxas tardias: fechada, PR #51 (0610a4f), CI 13 de 13 em b261340 à tentativa 4 (429 do Maven Central e falta de máquinas macOS; nenhum teste falhou).
+- Contingência (servidor): fechada, PR #52 (065f606), CI 13 de 13 em 43b4a99. A árvore da integração é igual à desse commit; as quatro execuções duplicadas foram canceladas.
+- D8, interface 5: a falha da prova na janela era um defeito nosso. O menu lateral saía de vista em ecrãs compridos (rolagem medida: 626 px). Corrigido em 2793c57 (menu preso por baixo do cabeçalho), vermelho e verde num contentor Ubuntu 24.04. Em revisão; CI 53015816512. Já junto na interface 6 (0e55573, 563 testes).
