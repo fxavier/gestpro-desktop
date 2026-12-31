@@ -202,11 +202,74 @@ it('quem só consulta vê o estado e não copia', async () => {
   expect(screen.queryByRole('button', { name: COPIAR })).not.toBeInTheDocument();
 });
 
-it('o Início avisa quando as cópias falham, e só a quem as pode ver', async () => {
-  const utilizador = abrir(servidor({ ultimaTentativa: FALHOU }));
+const AVISO_NO_INICIO = /As cópias de segurança precisam de atenção/;
+
+it.each([
+  ['falharam', { ultimaTentativa: FALHOU }],
+  ['estão atrasadas', { atrasada: true }],
+  ['não têm destino', { situacao: 'SEM_DESTINO', destino: undefined }],
+  ['não passaram no teste', { ultimoTeste: { em: BOA.em, erro: 'TESTE_NAO_ABRE' } }],
+  ['não chegam ao destino', { destino: { pasta: 'E:\\', noDiscoDosDados: false, erro: 'DESTINO_EM_FALTA' } }],
+] as [string, Partial<Estado>][])('o Início avisa quando as cópias %s', async (_caso, estado) => {
+  const utilizador = abrir(servidor(estado));
   await entrar(utilizador);
-  await utilizador.click(await screen.findByRole('link', { name: 'Ver as cópias de segurança' }));
+  expect(await screen.findByText(AVISO_NO_INICIO)).toBeVisible();
+  await utilizador.click(screen.getByRole('link', { name: 'Ver as cópias de segurança' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Cópias de segurança' })).toBeVisible();
+});
+
+it('o Início não avisa do que não é grave', async () => {
+  const simulador = servidor({ destino: { pasta: '/copias', noDiscoDosDados: true } });
+  await entrar(abrir(simulador));
+  await waitFor(() => expect(simulador.pedidos.some((p) => p.caminho === '/copias')).toBe(true));
+  await screen.findByText('Escolha um módulo no menu.');
+  expect(screen.queryByText(AVISO_NO_INICIO)).not.toBeInTheDocument();
+});
+
+const QUARTO_DE_HORA = 15 * 60_000;
+
+it('o Início parado acaba por saber que as cópias deixaram de correr bem', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const simulador = servidor();
+  await entrar(abrir(simulador));
+  await screen.findByText('Escolha um módulo no menu.');
+  passa(simulador, { atrasada: true });
+  await act(() => vi.advanceTimersByTimeAsync(QUARTO_DE_HORA));
+  expect(await screen.findByText(AVISO_NO_INICIO)).toBeVisible();
+});
+
+it('o ecrã parado também, e sem perguntar mais do que de quarto em quarto de hora', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const simulador = servidor();
+  await abrirEcra(simulador);
+  const lidas = () => simulador.pedidos.filter((p) => p.caminho === '/copias').length;
+  const antes = lidas();
+  passa(simulador, { atrasada: true });
+  await act(() => vi.advanceTimersByTimeAsync(QUARTO_DE_HORA - 60_000));
+  expect(lidas()).toBe(antes);
+  await act(() => vi.advanceTimersByTimeAsync(2 * 60_000));
+  expect(avisos()).toHaveTextContent(/não é das últimas 24 horas/);
+  expect(lidas()).toBe(antes + 1);
+});
+
+it('uma cópia que já estava em curso ao abrir o ecrã também se segue até ao fim', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const simulador = servidor({ emCurso: true });
+  await abrirEcra(simulador);
+  expect(screen.getByText(/está em curso/)).toBeVisible();
+  passa(simulador, {});
+  await act(() => vi.advanceTimersByTimeAsync(6000));
+  await waitFor(() => expect(screen.queryByText(/está em curso/)).not.toBeInTheDocument());
+});
+
+it('se a releitura falhar, di-lo e deixa o que se sabia', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  simulador.rotas['POST /copias'] = recusar('COPIA_EM_CURSO');
+  simulador.rotas['GET /copias'] = () => recusa('ERRO_INTERNO', 500);
+  await utilizador.click(botao());
+  expect(await screen.findByText(MENSAGENS_ERRO.ERRO_INTERNO)).toBeVisible();
+  expect(screen.getByText('/media/copias')).toBeVisible();
 });
 
 it('sem permissão não se consulta nem há ecrã', async () => {

@@ -11,6 +11,8 @@ type Estado = Esquemas['EstadoDasCopias'];
 type Tentativa = Esquemas['TentativaDeCopia'];
 
 const CADA_MS = 5_000;
+/** Um ecrã aberto o dia todo não pode ficar parado em «tudo bem». O servidor também só vê as cópias a este ritmo. */
+const PARADO_MS = 15 * 60_000;
 
 /** @param seguir a partir de quando se quer uma leitura nova; enquanto não chega, ou houver uma cópia em curso, repete-se */
 export function useCopias({ activa = true, seguir }: { activa?: boolean; seguir?: number } = {}) {
@@ -20,7 +22,7 @@ export function useCopias({ activa = true, seguir }: { activa?: boolean; seguir?
     queryFn: () => pedir<Estado>('GET', '/copias'),
     enabled: activa,
     refetchInterval: ({ state }) =>
-      seguir !== undefined && (state.data?.emCurso || state.dataUpdatedAt < seguir) ? CADA_MS : false,
+      seguir !== undefined && (state.data?.emCurso || state.dataUpdatedAt < seguir) ? CADA_MS : PARADO_MS,
   });
 }
 
