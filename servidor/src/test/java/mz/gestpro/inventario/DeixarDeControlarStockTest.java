@@ -58,9 +58,9 @@ class DeixarDeControlarStockTest extends CenarioDeInventario {
         var daAbertura = esgotado();
         var acrescentado = criarProduto();
         var contagem = abrirContagem();
-        contagens.contar(contagem, UUID.randomUUID(), id(acrescentado), BigDecimal.ZERO);
+        contagens.contar(contagem, UUID.randomUUID(), id(acrescentado), BigDecimal.ZERO, AUTOR);
         for (var p : List.of(daAbertura, acrescentado)) assertThat(controlar(p, false).codigo()).isEqualTo(PRODUTO_COM_STOCK);
-        contagens.cancelar(contagem, "Engano");
+        contagens.cancelar(contagem, "Engano", AUTOR);
         for (var p : List.of(daAbertura, acrescentado)) assertThat(controlar(p, false).estado()).isEqualTo(200);
     }
 
@@ -81,7 +81,7 @@ class DeixarDeControlarStockTest extends CenarioDeInventario {
     void esperaPorQuemOAcrescentaAUmaContagem() throws Exception {
         var produto = criarProduto();
         var contagem = abrirContagem();
-        assertThat(aMeioDe(() -> contagens.contar(contagem, UUID.randomUUID(), id(produto), BigDecimal.ONE), () -> controlar(produto, false)).codigo()).isEqualTo(PRODUTO_COM_STOCK);
+        assertThat(aMeioDe(() -> contagens.contar(contagem, UUID.randomUUID(), id(produto), BigDecimal.ONE, AUTOR), () -> controlar(produto, false)).codigo()).isEqualTo(PRODUTO_COM_STOCK);
     }
 
     @Test

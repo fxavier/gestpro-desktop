@@ -403,8 +403,10 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarCliente
+      description: O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele.
       x-classe: ESCRITA
       x-permissao: clientes:desativar
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Desactivacao' } } } }
       responses:
         '204': { description: Desactivado }
         default: { $ref: '#/components/responses/Erro' }
@@ -1254,6 +1256,31 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaCorrente' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /clientes/{id}/historico:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarHistoricoDoCliente
+      description: |
+        Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. A linha COMPENSACAO, que a conta-corrente não tem, mostra o que uma nota de crédito abateu a uma factura: não é um segundo crédito, não tem débito nem crédito e não muda nenhum saldo. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:leitura
+      parameters:
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/HistoricoDoCliente' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /diagnostico:
+    get:
+      operationId: descarregarDiagnostico
+      description: |
+        O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      responses:
+        '200': { description: Resultado, content: { application/zip: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /fornecedores:
     get:
       operationId: listarFornecedores
@@ -1303,8 +1330,10 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarFornecedor
+      description: O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele.
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Desactivacao' } } } }
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -2759,6 +2788,10 @@ components:
       properties:
         itens: { type: array, items: { $ref: '#/components/schemas/DocumentoDoMes' } }
         total: { type: integer, description: De todas as páginas }
+    Desactivacao:
+      type: object
+      properties:
+        motivo: { type: string, maxLength: 500 }
     MovimentoDaConta:
       type: object
       required: [documento, tipo, numero, data, debito, credito]
@@ -2769,6 +2802,27 @@ components:
         data: { type: string, format: date-time }
         debito: { $ref: '#/components/schemas/Dinheiro' }
         credito: { $ref: '#/components/schemas/Dinheiro' }
+    FactoDoCliente:
+      type: object
+      required: [id, tipo, data]
+      properties:
+        id: { type: string, format: uuid, description: 'O do documento, ou o do facto na Auditoria' }
+        tipo: { type: string, enum: [FATURA, FATURA_RECIBO, NOTA_CREDITO, NOTA_DEBITO, RECEBIMENTO, ANULACAO, DEVOLUCAO, COMPENSACAO, CANCELAMENTO, ACTIVACAO, DESACTIVACAO] }
+        data: { type: string, format: date-time }
+        numero: { type: string, description: 'Só nos documentos, como o débito e o crédito' }
+        debito: { $ref: '#/components/schemas/Dinheiro' }
+        credito: { $ref: '#/components/schemas/Dinheiro' }
+        venda: { type: string, description: Número da venda do POS de onde veio o documento }
+        motivo: { type: string, description: 'De uma desactivação, se se deu um' }
+        autor: { type: string, format: uuid, description: De uma activação ou desactivação }
+        valor: { allOf: [{ $ref: '#/components/schemas/Dinheiro' }], description: 'Só numa compensação: o que a nota de crédito (numero) abateu' }
+        fatura: { type: string, description: 'Só numa compensação: o número da factura abatida' }
+    HistoricoDoCliente:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/FactoDoCliente' } }
+        total: { type: integer, description: De todas as páginas }
     ContaCorrente:
       type: object
       required: [emAberto, vencido, creditoUtilizado, itens, total]

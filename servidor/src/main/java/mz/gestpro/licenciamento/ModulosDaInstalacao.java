@@ -67,29 +67,29 @@ public class ModulosDaInstalacao implements EstadoDeModulo {
     }
 
     @Transactional
-    public void ligar(Modulo modulo) {
+    public boolean ligar(Modulo modulo) {
         trancar();
         var comDireito = direito.actual().modulos();
         var estados = estados(comDireito);
-        if (estados.get(modulo) == EstadoDoModulo.ACTIVO) return;
+        if (estados.get(modulo) == EstadoDoModulo.ACTIVO) return false;
         if (!comDireito.contains(modulo)) throw new Recusa(CodigoErro.MODULO_SEM_DIREITO);
         if (modulo.dependeDe().stream().anyMatch(d -> estados.get(d) != EstadoDoModulo.ACTIVO)) throw new Recusa(CodigoErro.MODULO_DEPENDENCIA_INACTIVA);
-        bd.deleteFrom(MODULO_DESLIGADO).where(MODULO_DESLIGADO.MODULO.eq(modulo.name())).execute();
+        return bd.deleteFrom(MODULO_DESLIGADO).where(MODULO_DESLIGADO.MODULO.eq(modulo.name())).execute() == 1;
     }
 
     @Transactional
-    public void desligar(Modulo modulo, UUID autor) {
+    public boolean desligar(Modulo modulo, UUID autor) {
         if (modulo == Modulo.NUCLEO) throw new Recusa(CodigoErro.NUCLEO_NAO_SE_DESLIGA);
         trancar();
         // Bastam os dependentes directos: um indirecto só está activo se um directo também estiver.
         var estados = estados();
         if (estados.keySet().stream().anyMatch(m -> m.dependeDe().contains(modulo) && estados.get(m) == EstadoDoModulo.ACTIVO))
             throw new Recusa(CodigoErro.MODULO_COM_DEPENDENTES);
-        bd.insertInto(MODULO_DESLIGADO)
+        return bd.insertInto(MODULO_DESLIGADO)
             .set(MODULO_DESLIGADO.MODULO, modulo.name())
             .set(MODULO_DESLIGADO.DESLIGADO_EM, clock.instant())
             .set(MODULO_DESLIGADO.DESLIGADO_POR, autor)
-            .onConflictDoNothing().execute();
+            .onConflictDoNothing().execute() == 1;
     }
 
     /** Sem isto, desligar um módulo e ligar o seu dependente ao mesmo tempo passariam ambos. */

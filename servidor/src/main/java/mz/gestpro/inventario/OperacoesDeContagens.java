@@ -79,14 +79,14 @@ class OperacoesDeContagens {
 
     @PutMapping("/{id}/itens/{produto}")
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:contagens:registar")
-    Contagens.Item contarItem(@PathVariable UUID id, @PathVariable UUID produto, @Valid @RequestBody ItemContado p) {
-        return contagens.contar(id, p.id(), produto, new BigDecimal(p.quantidade()));
+    Contagens.Item contarItem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @PathVariable UUID produto, @Valid @RequestBody ItemContado p) {
+        return contagens.contar(id, p.id(), produto, new BigDecimal(p.quantidade()), autor.id());
     }
 
     @PutMapping("/{id}/itens/{produto}/justificacao")
     @Operacao(classe = ESCRITA, modulo = INVENTARIO, permissao = "inventario:contagens:justificar")
-    Contagens.Item justificarItem(@PathVariable UUID id, @PathVariable UUID produto, @Valid @RequestBody Justificacao p) {
-        return contagens.justificar(id, produto, p.justificacao());
+    Contagens.Item justificarItem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @PathVariable UUID produto, @Valid @RequestBody Justificacao p) {
+        return contagens.justificar(id, produto, p.justificacao(), autor.id());
     }
 
     @PostMapping("/{id}/reconciliacao")
@@ -97,13 +97,13 @@ class OperacoesDeContagens {
 
     @PostMapping("/{id}/conclusao")
     @Operacao(classe = ENCERRAMENTO, modulo = INVENTARIO, permissao = "inventario:contagens:concluir")
-    Contagens.Contagem concluirContagem(@PathVariable UUID id) {
-        return contagens.concluir(id);
+    Contagens.Contagem concluirContagem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return contagens.concluir(id, autor.id());
     }
 
     @PostMapping("/{id}/cancelamento")
     @Operacao(classe = ENCERRAMENTO, modulo = INVENTARIO, permissao = "inventario:contagens:cancelar")
-    Contagens.Contagem cancelarContagem(@PathVariable UUID id, @Valid @RequestBody Motivo p) {
-        return contagens.cancelar(id, p.motivo());
+    Contagens.Contagem cancelarContagem(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody Motivo p) {
+        return contagens.cancelar(id, p.motivo(), autor.id());
     }
 }

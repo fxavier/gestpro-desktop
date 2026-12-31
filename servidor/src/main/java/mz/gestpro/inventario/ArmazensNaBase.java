@@ -1,5 +1,8 @@
 package mz.gestpro.inventario;
 
+import java.util.Map;
+import java.util.Objects;
+import mz.gestpro.contratos.Auditoria;
 import static mz.gestprobd.Tables.ARMAZEM;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -29,10 +32,13 @@ class ArmazensNaBase implements Armazens, ArmazensActivos, UsoDoModulo {
     private final Clock clock;
     private final DireitoAosModulos direito;
 
-    ArmazensNaBase(DSLContext bd, Clock clock, DireitoAosModulos direito) {
+    private final Auditoria auditoria;
+
+    ArmazensNaBase(DSLContext bd, Clock clock, DireitoAosModulos direito, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
         this.direito = direito;
+        this.auditoria = auditoria;
     }
 
     @Override
@@ -64,7 +70,7 @@ class ArmazensNaBase implements Armazens, ArmazensActivos, UsoDoModulo {
         return new Lista(bd.selectFrom(ARMAZEM).orderBy(ARMAZEM.CODIGO).fetch(ArmazensNaBase::armazem));
     }
 
-    Armazem criar(OperacoesDeArmazens.DadosDoArmazem d) {
+    Armazem criar(OperacoesDeArmazens.DadosDoArmazem d, UUID autor) {
         trancarLimite();
         var a = bd.newRecord(ARMAZEM);
         a.setId(UUID.randomUUID());
@@ -75,27 +81,35 @@ class ArmazensNaBase implements Armazens, ArmazensActivos, UsoDoModulo {
         a.setCriadoEm(clock.instant());
         if (bd.insertInto(ARMAZEM).set(a).onConflictDoNothing().execute() == 0) throw new Recusa(CodigoErro.ARMAZEM_EM_USO);
         exigirDentroDoLimite();
+        auditoria.registar("armazem", a.getId().toString(), "CRIAR", Map.of(), Map.of("codigo", a.getCodigo(), "nome", a.getNome(), "endereco", Objects.toString(a.getEndereco(), "")), autor);
         return armazem(a);
     }
 
-    Armazem alterar(UUID id, OperacoesDeArmazens.DadosDoArmazem d) {
+    Armazem alterar(UUID id, OperacoesDeArmazens.DadosDoArmazem d, UUID autor) {
         var a = registo(id);
         if (!a.getCodigo().equals(d.codigo())) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+        var antes = Map.of("nome", a.getNome(), "endereco", Objects.toString(a.getEndereco(), ""));
         a.setNome(d.nome());
         a.setEndereco(d.endereco());
         a.update();
+        var depois = Map.of("nome", a.getNome(), "endereco", Objects.toString(a.getEndereco(), ""));
+        if (!depois.equals(antes)) auditoria.registar("armazem", id.toString(), "ALTERAR", antes, depois, autor);
         return armazem(a);
     }
 
     /** Quem já está activo não conta outra vez: passa mesmo numa Instalação Excedida. */
-    void activar(UUID id) {
+    void activar(UUID id, UUID autor) {
         trancarLimite();
         exigir(id);
-        if (bd.update(ARMAZEM).set(ARMAZEM.ACTIVO, true).where(ARMAZEM.ID.eq(id), ARMAZEM.ACTIVO.isFalse()).execute() == 1) exigirDentroDoLimite();
+        if (bd.update(ARMAZEM).set(ARMAZEM.ACTIVO, true).where(ARMAZEM.ID.eq(id), ARMAZEM.ACTIVO.isFalse()).execute() == 0) return;
+        exigirDentroDoLimite();
+        auditoria.registar("armazem", id.toString(), "ACTIVAR", Map.of("activo", false), Map.of("activo", true), autor);
     }
 
-    void desactivar(UUID id) {
-        if (bd.update(ARMAZEM).set(ARMAZEM.ACTIVO, false).where(ARMAZEM.ID.eq(id)).execute() == 0) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+    void desactivar(UUID id, UUID autor) {
+        exigir(id);
+        if (bd.update(ARMAZEM).set(ARMAZEM.ACTIVO, false).where(ARMAZEM.ID.eq(id), ARMAZEM.ACTIVO.isTrue()).execute() == 1)
+            auditoria.registar("armazem", id.toString(), "DESACTIVAR", Map.of("activo", true), Map.of("activo", false), autor);
     }
 
     /** Sem isto, dois pedidos simultâneos contavam ambos antes de o outro gravar e passavam os dois. */
