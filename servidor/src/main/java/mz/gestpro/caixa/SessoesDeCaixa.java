@@ -21,6 +21,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.EstadoDeModulo;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.RegistoExterno;
 import mz.gestpro.contratos.UsoDoModulo;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Series;
@@ -74,16 +75,18 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     private final Clock clock;
     private final TerminaisPos terminais;
     private final Series series;
+    private final RegistoExterno registo;
     private final Auditoria auditoria;
     private final ObjectProvider<AoTerminarCaixa> aoTerminar;
     private final EstadoDeModulo estado;
 
-    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar,
+    SessoesDeCaixa(DSLContext bd, Clock clock, TerminaisPos terminais, Series series, RegistoExterno registo, Auditoria auditoria, ObjectProvider<AoTerminarCaixa> aoTerminar,
             EstadoDeModulo estado) {
         this.bd = bd;
         this.clock = clock;
         this.terminais = terminais;
         this.series = series;
+        this.registo = registo;
         this.auditoria = auditoria;
         this.aoTerminar = aoTerminar;
         this.estado = estado;
@@ -106,6 +109,7 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         if (!existente.isEmpty()) {
             var s = existente.getFirst().dados();
             if (!s.getTerminal().equals(terminal) || !s.getResponsavel().equals(autor.id()) || s.getFundoInicial().compareTo(fundo) != 0) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            registo.confirmarNoFim(); // não numera, mas devolve um número
             return existente.getFirst();
         }
         terminais.exigirLivre(terminal, autor.posto());
@@ -139,8 +143,8 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
         // Sem trancar o Terminal: se ele mudar de Posto agora mesmo, este movimento foi feito antes.
         terminais.exigirNoPosto(s.getTerminal(), autor.posto());
         if (!s.getResponsavel().equals(autor.id()) && !autor.permissoes().contains(FECHAR_DE_OUTRO)) throw new Recusa(CodigoErro.SESSAO_CAIXA_DE_OUTRO);
-        if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, valor);
-        else exigirAberta(sessao);
+        if (tipo == Manual.SANGRIA) exigirAbertaComSaldo(sessao, autor.posto(), valor);
+        else exigirAberta(sessao, autor.posto());
         acrescentar(id, sessao, tipo.name(), valor, descricao, null, null, autor.id());
         return consultar(sessao);
     }
@@ -199,6 +203,14 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
 
     @Override
     @Transactional(readOnly = true)
+    public Situacao situacao(UUID sessao) {
+        return bd.select(SESSAO_CAIXA.TERMINAL, TERMINAL_POS.POSTO, SESSAO_CAIXA.ESTADO).from(SESSAO_CAIXA).join(TERMINAL_POS).on(TERMINAL_POS.ID.eq(SESSAO_CAIXA.TERMINAL))
+            .where(SESSAO_CAIXA.ID.eq(sessao)).fetchOptional(r -> new Situacao(r.value1(), r.value2(), r.value3().equals(Estado.ABERTA.name())))
+            .orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public void exigirNoPosto(UUID terminal, UUID posto) {
         terminais.exigirNoPosto(terminal, posto);
     }
@@ -206,16 +218,23 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     /** Sem a transacção de quem chama a tranca soltava-se logo, e o caixa podia fechar antes do movimento. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Aberta exigirAberta(UUID sessao) {
+    public Aberta exigirAberta(UUID sessao, UUID posto) {
+        var s = prender(sessao);
+        terminais.exigirNoPosto(s.getTerminal(), posto);
+        return aberta(s);
+    }
+
+    private SessaoCaixaRecord prender(UUID sessao) {
         estado.exigirActivo(Modulo.CAIXA);
-        return aberta(exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(sessao)).forShare().fetchOne()));
+        return exigirEstadoAberto(bd.selectFrom(SESSAO_CAIXA).where(SESSAO_CAIXA.ID.eq(sessao)).forShare().fetchOne());
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
-    public Aberta exigirAbertaComSaldo(UUID sessao, BigDecimal valor) {
+    public Aberta exigirAbertaComSaldo(UUID sessao, UUID posto, BigDecimal valor) {
         estado.exigirActivo(Modulo.CAIXA);
         var s = trancar(sessao);
+        terminais.exigirNoPosto(s.dados().getTerminal(), posto);
         if (s.esperado().compareTo(valor) < 0) throw new Recusa(CodigoErro.SALDO_DE_CAIXA_INSUFICIENTE);
         return aberta(s.dados());
     }
@@ -224,7 +243,7 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     @Transactional(propagation = Propagation.MANDATORY)
     public void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor) {
         // Quem chamou já a tem trancada, e isto não espera. Se se esqueceu, nem assim o movimento cai num caixa fechado.
-        exigirAberta(sessao);
+        prender(sessao);
         acrescentar(UUID.randomUUID(), sessao, tipo.name(), valor, descricao, documentoTipo, documento, autor);
     }
 

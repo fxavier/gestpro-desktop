@@ -23,6 +23,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import mz.gestpro.faturacao.Vendas.AvisoDeCredito;
 import mz.gestpro.nucleo.Clientes;
 import mz.gestpro.nucleo.DividaDeClientes;
 import mz.gestpro.nucleo.Maputo;
@@ -46,11 +47,12 @@ class Saldos implements DividaDeClientes {
     static final Condition ND_CANCELADA = exists(selectOne().from(NOTA_DEBITO_CANCELAMENTO).where(NOTA_DEBITO_CANCELAMENTO.NOTA.eq(NOTA_DEBITO.ID)));
     static final Condition ND_RECEBIDA = exists(selectOne().from(RECEBIMENTO).where(RECEBIMENTO.NOTA_DEBITO.eq(NOTA_DEBITO.ID), RECEBIMENTO_VIVO));
 
+    /** Na emissão e depois, sem o que se anulou. */
+    private static final Field<BigDecimal> RECEBIDO = FATURA.RECEBIDO_NA_EMISSAO
+        .plus(soma(select(sum(RECEBIMENTO.VALOR)).from(RECEBIMENTO).where(RECEBIMENTO.FATURA.eq(FATURA.ID), RECEBIMENTO_VIVO)));
+
     /** Do total de uma fatura: menos o que se recebeu e não se anulou, menos as notas que se abateram. As por liquidar não contam. */
-    static final Field<BigDecimal> EM_ABERTO = FATURA.TOTAL.minus(FATURA.RECEBIDO_NA_EMISSAO)
-        .minus(soma(select(sum(RECEBIMENTO.VALOR)).from(RECEBIMENTO).where(RECEBIMENTO.FATURA.eq(FATURA.ID), RECEBIMENTO_VIVO)))
-        .minus(soma(select(sum(NOTA_CREDITO_LIQUIDACAO.VALOR)).from(NOTA_CREDITO_LIQUIDACAO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_LIQUIDACAO.NOTA))
-            .where(NOTA_CREDITO.FATURA.eq(FATURA.ID), NOTA_CREDITO_LIQUIDACAO.FORMA.eq("COMPENSACAO"))));
+    static final Field<BigDecimal> EM_ABERTO = FATURA.TOTAL.minus(RECEBIDO).minus(liquidado("COMPENSACAO"));
 
     private static final Field<BigDecimal> POR_LIQUIDAR = soma(select(sum(NOTA_CREDITO.TOTAL)).from(NOTA_CREDITO)
         .where(NOTA_CREDITO.FATURA.eq(FATURA.ID), DSL.not(NC_LIQUIDADA), DSL.not(NC_CANCELADA)));
@@ -82,6 +84,11 @@ class Saldos implements DividaDeClientes {
         return bd.select(EM_ABERTO, POR_LIQUIDAR).from(FATURA).where(FATURA.ID.eq(fatura)).fetchSingle(r -> new DaFatura(r.value1(), r.value2()));
     }
 
+    /** O que se recebeu desta fatura e não voltou ao cliente por uma nota de crédito. */
+    BigDecimal recebidoPorDevolver(UUID fatura) {
+        return bd.select(RECEBIDO.minus(liquidado("DEVOLUCAO"))).from(FATURA).where(FATURA.ID.eq(fatura)).fetchSingle().value1();
+    }
+
     boolean vencida(Instant vencimento, BigDecimal emAberto) {
         return emAberto.signum() > 0 && Maputo.dia(clock.instant()).isAfter(Maputo.dia(vencimento));
     }
@@ -96,13 +103,25 @@ class Saldos implements DividaDeClientes {
             soma(select(sum(NOTA_DEBITO.TOTAL)).from(NOTA_DEBITO).where(NOTA_DEBITO.CLIENTE.eq(cliente), DSL.not(ND_RECEBIDA), DSL.not(ND_CANCELADA))))).fetchSingle().value1();
     }
 
+    /** O que ele deve, sem o que as notas de crédito por liquidar já cobrem. */
+    private BigDecimal creditoUtilizado(UUID cliente) {
+        return emAberto(cliente).subtract(bd.select(coalesce(sum(least(EM_ABERTO, POR_LIQUIDAR)), NADA)).from(FATURA).where(FATURA.CLIENTE.eq(cliente)).fetchSingle().value1());
+    }
+
+    /** Depois de lhe dar crédito. Igual ao limite não avisa, e zero é não ter limite. Nulo se não houver o que avisar. */
+    AvisoDeCredito avisoDeCredito(UUID cliente) {
+        var limite = clientes.obter(cliente).limiteCredito();
+        if (limite.signum() == 0) return null;
+        var utilizado = creditoUtilizado(cliente);
+        return utilizado.compareTo(limite) > 0 ? new AvisoDeCredito(utilizado.setScale(2), limite.setScale(2)) : null;
+    }
+
     /** Cada linha é uma partida na conta do cliente: a soma dos débitos menos os créditos é o que ele deve, menos as notas por liquidar. */
     Conta contaCorrente(UUID cliente, int pagina) {
         var limite = clientes.obter(cliente).limiteCredito();
         var hoje = Maputo.dia(clock.instant()).atStartOfDay(Maputo.FUSO).toInstant();
         var aberto = emAberto(cliente);
-        var faturas = bd.select(coalesce(sum(EM_ABERTO).filterWhere(FATURA.DATA_VENCIMENTO.lt(hoje)), NADA), coalesce(sum(least(EM_ABERTO, POR_LIQUIDAR)), NADA))
-            .from(FATURA).where(FATURA.CLIENTE.eq(cliente)).fetchSingle();
+        var vencido = bd.select(coalesce(sum(EM_ABERTO).filterWhere(FATURA.DATA_VENCIMENTO.lt(hoje)), NADA)).from(FATURA).where(FATURA.CLIENTE.eq(cliente)).fetchSingle().value1();
 
         var zero = inline(NADA);
         var recebimentos = RECEBIMENTO.leftJoin(FATURA).on(FATURA.ID.eq(RECEBIMENTO.FATURA)).leftJoin(NOTA_DEBITO).on(NOTA_DEBITO.ID.eq(RECEBIMENTO.NOTA_DEBITO));
@@ -125,7 +144,13 @@ class Saldos implements DividaDeClientes {
             .asTable("movimento");
         var itens = bd.selectFrom(tudo).orderBy(field("data").desc(), field("documento"), field("tipo")).limit(Faturas.POR_PAGINA).offset((long) pagina * Faturas.POR_PAGINA)
             .fetch(r -> new Movimento(r.value1(), r.value2(), r.value3(), r.value4(), r.value5(), r.value6()));
-        return new Conta(new DoCliente(aberto, faturas.value1(), aberto.subtract(faturas.value2()), limite), itens, bd.fetchCount(tudo));
+        return new Conta(new DoCliente(aberto, vencido, creditoUtilizado(cliente), limite), itens, bd.fetchCount(tudo));
+    }
+
+    /** Das notas de crédito desta fatura, o que se abateu à dívida ({@code COMPENSACAO}) ou se devolveu ({@code DEVOLUCAO}). */
+    private static Field<BigDecimal> liquidado(String forma) {
+        return soma(select(sum(NOTA_CREDITO_LIQUIDACAO.VALOR)).from(NOTA_CREDITO_LIQUIDACAO).join(NOTA_CREDITO).on(NOTA_CREDITO.ID.eq(NOTA_CREDITO_LIQUIDACAO.NOTA))
+            .where(NOTA_CREDITO.FATURA.eq(FATURA.ID), NOTA_CREDITO_LIQUIDACAO.FORMA.eq(forma)));
     }
 
     private static Field<BigDecimal> soma(Select<Record1<BigDecimal>> parcelas) {

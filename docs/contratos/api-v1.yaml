@@ -22,6 +22,7 @@ info:
     Todas exigem o cabeçalho `X-GestPro-Posto`, que a ligação nativa junta, salvo as de `x-sem-posto`: POSTO_NAO_EMPARELHADO.
     Uma sessão aberta por PIN só passa onde houver `x-por-pin`: EXIGE_PALAVRA_PASSE.
     Com `x-aprovavel`, uma permissão que falte a quem pede pode vir de um supervisor, no mesmo pedido, em `X-GestPro-Aprovador` (id) e `X-GestPro-Aprovacao` (PIN): sem ela, APROVACAO_NECESSARIA.
+    Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este traz sempre `falha` nos detalhes, `leitura` ou `gravacao`, porque a saída não é a mesma; com `emitido`, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
@@ -306,6 +307,30 @@ paths:
       requestBody: { $ref: '#/components/requestBodies/FicheiroAssinado' }
       responses:
         '204': { description: Aplicado }
+        default: { $ref: '#/components/responses/Erro' }
+  /series/registo:
+    get:
+      operationId: consultarRegistoDeSeries
+      description: |
+        O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
+        POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:ver
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/RegistoDeSeries' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /series/decisao:
+    post:
+      operationId: decidirSeries
+      description: |
+        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
+        ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+        NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDasSeries' } } } }
+      responses:
+        '204': { description: Decidido }
         default: { $ref: '#/components/responses/Erro' }
   /empresa:
     get:
@@ -1024,7 +1049,7 @@ paths:
       operationId: receberFatura
       description: |
         Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
-        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
         Recusado com PAGAMENTO_EXCEDE_SALDO, ou PAGAMENTO_ANTERIOR_A_EMISSAO (comparam-se dias de Maputo).
       x-modulo: FATURACAO
       x-classe: ESCRITA
@@ -1038,7 +1063,8 @@ paths:
     post:
       operationId: anularRecebimento
       description: |
-        Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO ou SALDO_DE_CAIXA_INSUFICIENTE.
+        Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
+        Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram, mesmo que o dinheiro dele nunca tenha entrado.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:fatura:gerir
@@ -1101,7 +1127,7 @@ paths:
       operationId: liquidarNotaDeCredito
       description: |
         Abate primeiro o que está em aberto na factura e devolve o resto, que nunca passa do que se recebeu. Só pede meio se houver o que devolver: DEVOLUCAO_SEM_MEIO, com aDevolver nos detalhes.
-        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
         Recusado com NOTA_JA_TERMINADA se já estiver liquidada ou cancelada.
       x-modulo: FATURACAO
       x-classe: ESCRITA
@@ -1398,7 +1424,6 @@ paths:
       x-modulo: VENDAS_POS
       x-classe: ESCRITA
       x-permissao: pos:configurar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
       responses:
         '204': { description: Feito }
@@ -1410,7 +1435,6 @@ paths:
       x-modulo: VENDAS_POS
       x-classe: CONSULTA
       x-permissao: pos:operar
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ArmazemDoTerminal' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1423,7 +1447,6 @@ paths:
       x-por-pin: true
       x-classe: ESCRITA
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaSessaoPos' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
@@ -1438,7 +1461,6 @@ paths:
       x-por-pin: true
       x-classe: ENCERRAMENTO
       x-permissao: pos:operar
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/SessaoPos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1451,7 +1473,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: pos:operar
-      x-por-construir: pos
       parameters:
         - { name: terminal, in: query, required: true, schema: { type: string, format: uuid } }
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
@@ -1465,7 +1486,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: vendas:ver
-      x-por-construir: pos
       parameters:
         - { name: pesquisa, in: query, schema: { type: string, maxLength: 100 } }
         - { name: sessaoCaixa, in: query, schema: { type: string, format: uuid } }
@@ -1484,7 +1504,6 @@ paths:
       x-por-pin: true
       x-classe: EMISSAO
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaVenda' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
@@ -1497,7 +1516,6 @@ paths:
       x-por-pin: true
       x-classe: CONSULTA
       x-permissao: vendas:ver
-      x-por-construir: pos
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -1509,13 +1527,13 @@ paths:
         Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
         Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
         Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
-        Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA.
+        Cada meio pede ainda a sua permissão, a quem devolve ou a quem aprova: caixa:operar para o dinheiro, financas:banca:escrita para os outros. Senão, MEIO_PAGAMENTO_SEM_PERMISSAO.
+        Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA. Anular recusa-se com VENDA_COM_NOTA_CREDITO enquanto a factura tiver uma nota de crédito por liquidar.
       x-modulo: VENDAS_POS
       x-por-pin: true
       x-aprovavel: true
       x-classe: EMISSAO
       x-permissao: pos:operar
-      x-por-construir: pos
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaDevolucao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Venda' } } } }
@@ -1753,6 +1771,7 @@ components:
         - MEIO_PAGAMENTO_SEM_PERMISSAO
         - CONTA_BANCARIA_INVALIDA
         - RECEBIMENTO_JA_ANULADO
+        - RECEBIMENTO_JA_DEVOLVIDO
         - NC_EXCEDE_FATURA
         - NOTA_ANTERIOR_A_FATURA
         - DEVOLUCAO_SEM_MEIO
@@ -1773,6 +1792,7 @@ components:
         - CLIENTE_OBRIGATORIO
         - PRODUTO_INACTIVO
         - VENDA_JA_ANULADA
+        - VENDA_COM_NOTA_CREDITO
         - POSTO_NAO_EMPARELHADO
         - CODIGO_EMPARELHAMENTO_INVALIDO
         - LIMITE_DE_POSTOS
@@ -1790,6 +1810,17 @@ components:
         - PACOTE_EM_CONFLITO
         - TAXAS_INCOMPLETAS
         - TAXAS_CONTRA_DOCUMENTOS
+        - SERIES_POR_CONFIRMAR
+        - REGISTO_DE_SERIES_INDISPONIVEL
+        - SEM_PROVA
+    AvisoDeCredito:
+      type: object
+      description: |
+        Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre.
+      required: [utilizado, limite]
+      properties:
+        utilizado: { $ref: '#/components/schemas/Dinheiro' }
+        limite: { $ref: '#/components/schemas/Dinheiro' }
     Saude:
       type: object
       required: [servidor, baseDados, versao]
@@ -2078,12 +2109,41 @@ components:
         hash: { type: string }
         lancamento: { type: string, format: uuid }
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
+        avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
+    RegistoDeSeries:
+      type: object
+      required: [situacao, podeContinuar, series]
+      properties:
+        situacao: { type: string, enum: [EM_DIA, ATRASADO, POR_CONFIRMAR] }
+        motivo: { type: string, enum: [REPOSICAO, BASE_ATRASADA, REGISTO_EM_FALTA, REGISTO_DIVERGENTE], description: Só com POR_CONFIRMAR }
+        detectadoEm: { type: string, format: date-time }
+        copiaDe: { type: string, format: date-time, description: 'De quando é a cópia reposta, se se sabe' }
+        podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir e o registo prova os últimos números' }
+        series:
+          type: array
+          items:
+            type: object
+            required: [serie, encerrada]
+            properties:
+              serie: { type: string, description: 'Prefixo e ano, por exemplo FAT/2027 ou FAT-7F3K/2027' }
+              encerrada: { type: boolean }
+              base: { type: integer, minimum: 0, description: Último número na base. Falta se a base não conhece a série }
+              registo: { type: integer, minimum: 0, description: Último número no registo. Falta se ele não a conhece }
+    DecisaoDasSeries:
+      type: object
+      required: [decisao]
+      properties:
+        decisao: { type: string, enum: [CONTINUAR, ENCERRAR] }
     Integridade:
       type: object
       required: [verificadas, falhas]
       properties:
         verificadas: { type: integer }
-        falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA] } } } }
+        perdidos:
+          description: Números que saíram e que um restauro perdeu, por intervalos. Não são falhas. Falta se não houver.
+          type: array
+          items: { type: object, required: [desde, ate], properties: { desde: { type: string }, ate: { type: string } } }
+        falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE] } } } }
     QuantidadeOuZero: { type: string, pattern: '^[0-9]{1,14}(\.[0-9]{1,4})?$', description: 'Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4' }
     DiferencaDeStock: { type: string, pattern: '^-?[0-9]{1,14}\.[0-9]{4}$' }
     DadosDaCategoria:
@@ -2806,6 +2866,7 @@ components:
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
         pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoFeito' } }
         devolucoes: { type: array, items: { $ref: '#/components/schemas/DevolucaoDeVenda' } }
+        avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
     PagamentoADevolver:
       type: object
       required: [meio, valor]

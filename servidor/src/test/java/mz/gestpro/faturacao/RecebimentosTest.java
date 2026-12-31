@@ -64,6 +64,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         relogio.agora = INICIO.plusSeconds(240);
         var outra = abrirCaixa("115.99");
         recusa(SALDO_DE_CAIXA_INSUFICIENTE, () -> anular(r.texto("id"), "sessaoCaixa", outra));
+        voltarAoCaixa(caixa);
         recusa(SESSAO_CAIXA_FECHADA, () -> anular(r.texto("id")));
         recusa(PEDIDO_INVALIDO, () -> anular(r.texto("id"), "sessaoCaixa", caixa, "motivo", "abc"));
         var anulado = anular(r.texto("id"), "sessaoCaixa", caixa).corpo();
@@ -83,6 +84,25 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(emAberto(fatura)).isEqualTo("116.00");
     }
 
+    /** Senão, o mesmo dinheiro saía duas vezes do caixa. */
+    @Test
+    void umRecebimentoJaDevolvidoPorUmaNotaNaoSeAnula() {
+        var fatura = faturaDe116();
+        var parte = recebido(fatura, recebimento("16")).texto("id");
+        var resto = recebido(fatura, porBanco("100", "TRANSFERENCIA", banco)).texto("id");
+        var n = creditada(nota(fatura, "linhas", List.of(aCreditar(0, "0.5")))).texto("id");
+        assertThat(liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).estado()).isEqualTo(200);
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(resto));
+        assertThat(anular(parte, "sessaoCaixa", caixa).estado()).as("ainda ficam 100 recebidos para 58 devolvidos").isEqualTo(200);
+        assertThat(emAberto(fatura)).isEqualTo("16.00");
+        recusa(RECEBIMENTO_JA_DEVOLVIDO, () -> anular(resto));
+
+        // Uma nota de débito não tem notas de crédito: o que se recebeu dela nunca se devolveu.
+        var debito = debitada(debito("fatura", fatura)).texto("id");
+        var juros = receberDebito(debito, recebimento("116")).texto("id");
+        assertThat(anular(juros, "sessaoCaixa", caixa).estado()).isEqualTo(200);
+    }
+
     @Test
     void repetirDevolveOMesmoEComOutrosDadosRecusa() throws Exception {
         var fatura = faturaDe116();
@@ -92,6 +112,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         for (var outro : List.<Map<String, Object>>of(com(pedido, "valor", "11"), com(pedido, "observacoes", null), com(pedido, "sessaoCaixa", abrirCaixa("0")), com(pedido, "recebidoEm", INICIO.plusMillis(1)),
             com(porBanco("10", "CHEQUE", banco), "id", pedido.get("id"))))
             recusa(OPERACAO_JA_REGISTADA, () -> receber(fatura, outro));
+        voltarAoCaixa(caixa);
         var outra = faturaDe116();
         recusa(OPERACAO_JA_REGISTADA, () -> receber(outra, pedido));
         var simultaneo = recebimento("20");
@@ -142,8 +163,8 @@ class RecebimentosTest extends CenarioComDinheiro {
     @Test
     void semCaixaInstaladoODinheiroERecusado() {
         var semGaveta = new Meios(new DefaultListableBeanFactory().getBeanProvider(Gaveta.class), contasBancarias);
-        assertThatThrownBy(() -> semGaveta.exigirAberta(caixa)).hasMessage(SESSAO_CAIXA_FECHADA.name());
-        assertThatThrownBy(() -> semGaveta.exigirAbertaComSaldo(caixa, d("1"))).hasMessage(SESSAO_CAIXA_FECHADA.name());
+        assertThatThrownBy(() -> semGaveta.exigirAberta(caixa, autor)).hasMessage(SESSAO_CAIXA_FECHADA.name());
+        assertThatThrownBy(() -> semGaveta.exigirAbertaComSaldo(caixa, autor, d("1"))).hasMessage(SESSAO_CAIXA_FECHADA.name());
         assertThatThrownBy(() -> semGaveta.registar(caixa, Gaveta.Movimento.VENDA, d("1"), "x", "x", caixa, autor)).hasMessage(SESSAO_CAIXA_FECHADA.name());
     }
 
@@ -166,6 +187,7 @@ class RecebimentosTest extends CenarioComDinheiro {
         recusa(DEVOLUCAO_SEM_MEIO, () -> liquidar(n, Map.of()));
         var pobre = abrirCaixa("65.99");
         recusa(SALDO_DE_CAIXA_INSUFICIENTE, () -> liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", pobre)));
+        voltarAoCaixa(caixa);
         recusa(PEDIDO_INVALIDO, () -> liquidar(n, Map.of("meio", "CARTAO")));
         var liquidada = liquidar(n, Map.of("meio", "DINHEIRO", "sessaoCaixa", caixa)).corpo();
         assertThat(campos(liquidada, "estado")).containsExactly("LIQUIDADA");

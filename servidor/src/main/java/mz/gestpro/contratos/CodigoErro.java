@@ -80,6 +80,7 @@ public enum CodigoErro {
     MEIO_PAGAMENTO_SEM_PERMISSAO(403, "Não tem permissão para este meio de pagamento."),
     CONTA_BANCARIA_INVALIDA(422, "Escolha uma conta bancária activa e adequada ao meio de pagamento."),
     RECEBIMENTO_JA_ANULADO(409, "Este recebimento já foi anulado."),
+    RECEBIMENTO_JA_DEVOLVIDO(409, "O dinheiro deste recebimento já foi devolvido por uma nota de crédito."),
     NC_EXCEDE_FATURA(409, "A nota de crédito passa do que ainda se pode creditar nesta factura."),
     NOTA_ANTERIOR_A_FATURA(422, "A nota não pode ter data anterior à da factura."),
     DEVOLUCAO_SEM_MEIO(422, "Há dinheiro a devolver: indique como."),
@@ -100,6 +101,7 @@ public enum CodigoErro {
     CLIENTE_OBRIGATORIO(422, "Uma venda a crédito precisa de cliente."),
     PRODUTO_INACTIVO(409, "O produto está desactivado."),
     VENDA_JA_ANULADA(409, "Esta venda já foi anulada."),
+    VENDA_COM_NOTA_CREDITO(409, "A factura desta venda tem uma nota de crédito por liquidar. Liquide-a ou cancele-a primeiro."),
     POSTO_NAO_EMPARELHADO(401, "Este computador não está emparelhado com o servidor."),
     CODIGO_EMPARELHAMENTO_INVALIDO(403, "O código de emparelhamento está errado, já foi usado ou passou do prazo."),
     LIMITE_DE_POSTOS(409, "A Licença não permite mais Postos activos."),
@@ -116,7 +118,10 @@ public enum CodigoErro {
     PACOTE_ANTERIOR(409, "Este pacote de taxas é mais antigo do que o que está em uso."),
     PACOTE_EM_CONFLITO(409, "Já se importou outro pacote de taxas com este número. Contacte o suporte."),
     TAXAS_INCOMPLETAS(422, "Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte."),
-    TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.");
+    TAXAS_CONTRA_DOCUMENTOS(409, "Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte."),
+    SERIES_POR_CONFIRMAR(409, "A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir."),
+    REGISTO_DE_SERIES_INDISPONIVEL(503, "O servidor não consegue ler ou gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete."),
+    SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.");
 
     private final int estadoHttp;
     private final String mensagem;

@@ -100,6 +100,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   MEIO_PAGAMENTO_SEM_PERMISSAO: 'Não tem permissão para este meio de pagamento.',
   CONTA_BANCARIA_INVALIDA: 'Escolha uma conta bancária activa e adequada ao meio de pagamento.',
   RECEBIMENTO_JA_ANULADO: 'Este recebimento já foi anulado.',
+  RECEBIMENTO_JA_DEVOLVIDO: 'O dinheiro deste recebimento já foi devolvido por uma nota de crédito.',
   NC_EXCEDE_FATURA: 'A nota de crédito passa do que ainda se pode creditar nesta factura.',
   NOTA_ANTERIOR_A_FATURA: 'A nota não pode ter data anterior à da factura.',
   DEVOLUCAO_SEM_MEIO: 'Há dinheiro a devolver: indique como.',
@@ -120,6 +121,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   CLIENTE_OBRIGATORIO: 'Uma venda a crédito precisa de cliente.',
   PRODUTO_INACTIVO: 'O produto está desactivado.',
   VENDA_JA_ANULADA: 'Esta venda já foi anulada.',
+  VENDA_COM_NOTA_CREDITO: 'A factura desta venda tem uma nota de crédito por liquidar. Liquide-a ou cancele-a primeiro.',
   POSTO_NAO_EMPARELHADO: 'Este computador não está emparelhado com o servidor.',
   CODIGO_EMPARELHAMENTO_INVALIDO: 'O código de emparelhamento está errado, já foi usado ou passou do prazo.',
   LIMITE_DE_POSTOS: 'A Licença não permite mais Postos activos.',
@@ -137,6 +139,10 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PACOTE_EM_CONFLITO: 'Já se importou outro pacote de taxas com este número. Contacte o suporte.',
   TAXAS_INCOMPLETAS: 'Falta a este pacote uma taxa que já existe nesta Instalação. Contacte o suporte.',
   TAXAS_CONTRA_DOCUMENTOS: 'Há documentos emitidos com uma taxa que este pacote deixa de reconhecer nesse dia. Nada mudou. Contacte o suporte.',
+  SERIES_POR_CONFIRMAR: 'A base de dados não bate certo com o Registo externo de séries. O administrador tem de decidir as séries antes de se emitir.',
+  REGISTO_DE_SERIES_INDISPONIVEL:
+    'O servidor não consegue gravar o Registo externo de séries. Veja se o disco do servidor tem espaço e repita o pedido: o que já ficou gravado não se repete.',
+  SEM_PROVA: 'O registo deste servidor não prova os últimos números. As séries têm de ser encerradas.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
@@ -172,8 +178,12 @@ export function codigoDaFalha(erro: unknown): CodigoFalhaLigacao | undefined {
     : undefined;
 }
 
+export const REGISTO_ILEGIVEL =
+  'O servidor não consegue ler o ficheiro do Registo externo de séries, e sem ele não emite. Não apague o ficheiro: é a prova dos últimos números. Veja se a conta do serviço o pode ler e repita o pedido; se continuar, contacte o suporte.';
+
 export function mensagemDe(erro: unknown): string {
   if (erro instanceof Recusa) {
+    if (erro.codigo === 'REGISTO_DE_SERIES_INDISPONIVEL' && erro.detalhes.falha === 'leitura') return REGISTO_ILEGIVEL;
     return erro.codigo && erro.codigo in MENSAGENS_ERRO
       ? MENSAGENS_ERRO[erro.codigo]
       : `O servidor recusou o pedido (estado ${erro.estado}).`;

@@ -1,5 +1,7 @@
 package mz.gestpro.api;
 
+import mz.gestpro.contratos.Operacao;
+import mz.gestpro.contratos.RegistoExterno;
 import org.springframework.stereotype.Component;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcRegistrations;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -16,8 +18,11 @@ import org.springframework.web.servlet.mvc.method.annotation.ServletInvocableHan
 class Transaccoes implements WebMvcRegistrations {
     private final TransactionTemplate transaccao;
 
-    Transaccoes(PlatformTransactionManager gestor) {
+    private final RegistoExterno registo;
+
+    Transaccoes(PlatformTransactionManager gestor, RegistoExterno registo) {
         this.transaccao = new TransactionTemplate(gestor);
+        this.registo = registo;
     }
 
     @Override
@@ -32,13 +37,18 @@ class Transaccoes implements WebMvcRegistrations {
     }
 
     private class EmTransaccao extends ServletInvocableHandlerMethod {
+        private final boolean emite;
+
         EmTransaccao(HandlerMethod metodo) {
             super(metodo);
+            this.emite = PontoUnico.operacao(metodo).filter(o -> o.classe() == Operacao.Classe.EMISSAO).isPresent();
         }
 
         @Override
         protected Object doInvoke(Object... argumentos) {
+            registo.iniciar();
             return transaccao.execute(t -> {
+                if (emite) registo.confirmarNoFim();
                 try {
                     return super.doInvoke(argumentos);
                 } catch (RuntimeException e) {

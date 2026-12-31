@@ -94,3 +94,14 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - D2: segunda revisão CHANGES NEEDED. Provado: num computador novo que já arrancou uma vez, o registo vazio passava por prova e repetia números. Decisão: identificador ao acaso na base e no ficheiro. A corrigir.
 - `importarProdutos`: fechado, PR #39. Suite 698/0/1.
 - D8, interface 1: fechada, PR #40. Cliente 298 com a importação de produtos junta. Por ver na janela real.
+- D8: `fase-2/interface-2` (Postos, Terminais e caixa, PIN e aprovação, POS, impressora), em curso desde 047b670. CI da integração a correr: 52878440276.
+- D2: f95006d, 738 testes, 0 falhas, 1 saltado; cliente 218. Identificador de história na base e no ficheiro. Em terceira revisão, com uma suspeita minha por confirmar: o teste de 50 numerações em simultâneo foi baixado para 10, e pode ser falta de ligações (cada pedido segura uma e pede outra), e não o disco.
+- Integração 047b670, execução 52878440276: 10 de 11 verdes; «Cliente · macOS Apple Silicon» sem máquina, repetido.
+- Integração 047b670: verde nos 11 trabalhos à tentativa 3 (as duas anteriores sem máquina Apple Silicon): https://github.com/fxavier/gestpro-desktop/actions/runs/52878440276
+- D2: terceira revisão APPROVED. A suspeita das duas ligações não se confirma (máximo 1 por fio, 24 rondas). Tratados os quatro pontos opcionais: o PDF exige o mesmo documento no registo e não só o número (vermelho visto: 200 em vez de 409), 50 fios repostos, duas sementes, dois limites escritos. Integração junta, suite a correr.
+- POS: segunda revisão APPROVED (8162b05). Limite aceite e escrito: `RECEBIMENTO_JA_DEVOLVIDO` também recusa um cheque ou transferência que nunca entrou, se já se devolveu dinheiro; falta um motivo «não foi cobrado» (por fazer). Integração junta; o ecrã só oferece os caixas do próprio Posto; passo do POS na prova ponta a ponta, a correr.
+- D8, interface 2: 949cb30, 356 testes do cliente, `SO_API=1` verde nas áreas 1 a 3; POS só contra o simulador. Em revisão independente.
+- D2: fechado, PR #41 (merge 3a122bf). Suite 744 com 1 falha de teste (ordem de um mapa), corrigida e a classe repetida verde. CI: execução 52886306208, a correr.
+- POS: prova ponta a ponta verde nos 20 passos, com venda e anulação no servidor verdadeiro. Integração com o registo de séries junta ao ramo; suite a correr.
+- D8, interface 2: revisão CHANGES NEEDED (949cb30). Anular e devolver sem valores falhava contra o servidor; uma leitura partida podia concluir uma venda; faltava a contagem cega (Q-6). Em correcção.
+- D3 (cópias e restauro, servidor): `fase-2/copias`, em curso desde 3a122bf, com autorização para a V18. Scripts dos instaladores e período provisório (D7) ficam para depois.
