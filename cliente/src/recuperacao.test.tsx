@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it, vi } from 'vitest';
 import { ERROS_DE_COPIA } from './Copias';
@@ -110,6 +110,45 @@ it.each([
   expect(fecharAvisa()).toBe(true);
   await act(async () => lenta.entregar(resposta(201, { codigoRecuperacao: NOVO })));
   expect(await screen.findByText(NOVO)).toBeVisible();
+});
+
+const INTERROMPIDO = /fechou antes de se confirmar que o último Código/;
+const fecharNoX = cleanup; // nada avisa o programa: nem um clique no X nem uma falha de energia
+
+it.each([
+  ['com o código no ecrã', true],
+  ['com o pedido a caminho', false],
+])('fechar o programa %s fica dito na vez seguinte, até se guardar outro', async (_caso, chegou) => {
+  const simulador = servidor();
+  if (!chegou) simulador.rotas['POST /recuperacao/codigo'] = () => new Promise<never>(() => {});
+  let utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  await (chegou ? screen.findByText(NOVO) : waitFor(() => expect(gerados(simulador)).toHaveLength(1)));
+  fecharNoX();
+  simulador.rotas['POST /recuperacao/codigo'] = () => resposta(201, { codigoRecuperacao: NOVO });
+  utilizador = abrir(simulador);
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: 'Gerar outro código' }));
+  await screen.findByRole('button', { name: 'Gerar um código novo' });
+  await trocar(utilizador);
+  await screen.findByText(NOVO);
+  await guardarNoPapel(utilizador);
+  fecharNoX();
+  abrir(simulador);
+  await screen.findByRole('heading', { name: 'Entrar' });
+  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+});
+
+it('uma recusa certa não deixa a marca para a vez seguinte', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao/codigo'] = recusar('CREDENCIAIS_INVALIDAS', 401);
+  await trocar(await abrirEcra(simulador));
+  await screen.findByRole('alert');
+  fecharNoX();
+  abrir(simulador);
+  await screen.findByRole('heading', { name: 'Entrar' });
+  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
 });
 
 it('uma recusa certa solta a saída', async () => {

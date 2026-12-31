@@ -19,6 +19,11 @@ function useAvisoAoFechar(activo: boolean) {
   }, [activo]);
 }
 
+/** Só diz que há um código por confirmar, nunca qual: fica em disco porque nada trava o X da janela nem uma falha de energia. */
+const MARCA = 'codigo-por-guardar';
+const INTERROMPIDO =
+  'O programa fechou antes de se confirmar que o último Código de recuperação ficou guardado. Gere outro. Não deite fora os que tiver escritos: abrem as cópias já feitas.';
+
 /**
  * O código que se está a gerar ou que ainda ninguém guardou. Vive fora da sessão, e só em memória: o servidor já o mudou,
  * e uma sessão que acabe entretanto levava o único sítio onde ele se vê.
@@ -28,18 +33,22 @@ export function useCodigoPorGuardar() {
   const [aGerar, setAGerar] = useState(false);
   const [quisSair, setQuisSair] = useState(false);
   /** Um pedido que não se sabe se mudou o código. Só outro código a resolve. */
-  const [duvida, setDuvida] = useState<unknown>(null);
+  const [duvida, setDuvida] = useState<unknown>(() => localStorage.getItem(MARCA) && aviso(INTERROMPIDO));
   const avisarDaSaida = useCallback(() => setQuisSair(true), []);
   useAvisoAoFechar(aGerar);
 
   async function gerar(pedido: () => Promise<Codigo>) {
     setQuisSair(false);
     setAGerar(true);
+    localStorage.setItem(MARCA, 'sim');
     try {
       setCodigo((await pedido()).codigoRecuperacao);
       setDuvida(null);
     } catch (falha) {
-      if (!ficaEmDuvida(falha, false)) throw explicar(falha);
+      if (!ficaEmDuvida(falha, false)) {
+        if (!duvida) localStorage.removeItem(MARCA);
+        throw explicar(falha);
+      }
       setDuvida(
         aviso(
           `Não se sabe se o código mudou. ${mensagemDe(falha)} Não deite fora o antigo, que abre as cópias já feitas, e gere outro: se o código actual for recusado, é porque mudou, e então diga que não o tem.`,
@@ -87,6 +96,7 @@ export function CodigoSemSessao({ recado }: { recado: string | null }) {
 export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: () => void }) {
   const [guardado, setGuardado] = useState(false);
   useAvisoAoFechar(true);
+  useEffect(() => localStorage.setItem(MARCA, 'sim'), []);
   return (
     <>
       <Titulo>Guarde o Código de recuperação</Titulo>
@@ -100,7 +110,14 @@ export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: (
         <input type="checkbox" checked={guardado} onChange={(e) => setGuardado(e.target.checked)} />
         Já guardei o Código de recuperação
       </label>
-      <button type="button" disabled={!guardado} onClick={continuar}>
+      <button
+        type="button"
+        disabled={!guardado}
+        onClick={() => {
+          localStorage.removeItem(MARCA);
+          continuar();
+        }}
+      >
         Continuar
       </button>
     </>
