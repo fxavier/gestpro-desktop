@@ -6,13 +6,14 @@ import { useIndisponivel, useModulos, useOferece } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
 import { useEmissao } from './emissao';
+import { EntradaDaContingencia } from './Contingencia';
 import { BotaoPdf, Talao } from './Impressao';
 import { dia, diaEHora } from './maputo';
 import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
 import { NovaNotaDeDebito } from './NotasDeDebito';
 import { Paginas } from './Paginas';
 import { Recebimentos, useRecebimentos } from './Recebimentos';
-import type { Esquemas } from './servidor';
+import { CONSUMIDOR_FINAL, type Esquemas } from './servidor';
 
 export function Facturas() {
   const { pode } = useSessao();
@@ -31,6 +32,7 @@ export function Facturas() {
           </BotaoDeGravar>
         </>
       )}
+      <EntradaDaContingencia />
       <Paginas<Esquemas['ResumoDeFatura']>
         caminho="/faturas"
         tabela={(facturas) => (
@@ -54,6 +56,7 @@ export function Facturas() {
                       {f.numero}
                     </Link>
                     {f.tipo === 'FATURA_RECIBO' && <small> (factura-recibo)</small>}
+                    {f.contingencia && <small> (Contingência)</small>}
                   </th>
                   <td>{f.clienteNome}</td>
                   <td>{dia(f.dataEmissao)}</td>
@@ -103,8 +106,15 @@ export function Factura() {
       {emitida?.id === f.id && <p role="status">Factura {f.numero} emitida.</p>}
       {/* Só a resposta à emissão traz o aviso: uma consulta já não. */}
       {emitida?.id === f.id && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
-      <Talao key={f.id} caminho={`/faturas/${f.id}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
-      <BotaoPdf caminho={`/faturas/${f.id}`} />
+      {/* A do papel não tem talão nem PDF nossos: seriam um segundo original. */}
+      {f.contingencia ? (
+        <p className="aviso">Contingência: factura passada em papel numa paragem; o documento é o papel.</p>
+      ) : (
+        <>
+          <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: não o repita." comPdf />
+          <BotaoPdf caminho={`/faturas/${f.id}`} />
+        </>
+      )}
       <dl>
         {dados.map(
           ([termo, valor]) =>
@@ -153,7 +163,7 @@ function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
             Emitir nota de crédito
           </BotaoDeGravar>
         )}
-        {isFetched && oferece('faturacao:nd:emitir') && (
+        {isFetched && oferece('faturacao:nd:emitir') && fatura.cliente !== CONSUMIDOR_FINAL && (
           <BotaoDeGravar className="secundario" razao={razao} onClick={() => setAEmitir('debito')}>
             Emitir nota de débito
           </BotaoDeGravar>

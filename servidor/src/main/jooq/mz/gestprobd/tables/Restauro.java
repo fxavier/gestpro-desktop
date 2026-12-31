@@ -91,6 +91,11 @@ public class Restauro extends TableImpl<RestauroRecord> {
      */
     public final TableField<RestauroRecord, Instant> DECIDIDO_EM = createField(DSL.name("decidido_em"), SQLDataType.INSTANT, this, "");
 
+    /**
+     * The column <code>restauro.desmentido_em</code>.
+     */
+    public final TableField<RestauroRecord, Instant> DESMENTIDO_EM = createField(DSL.name("desmentido_em"), SQLDataType.INSTANT, this, "");
+
     private Restauro(Name alias, Table<RestauroRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }

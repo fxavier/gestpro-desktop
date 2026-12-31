@@ -103,7 +103,7 @@ class DiagnosticoTest extends CenarioDaApi {
         }
 
         // E leva o que o suporte precisa: não está limpo por estar vazio.
-        assertThat(pacote.keySet()).containsExactlyInAnyOrder("versoes.json", "base-de-dados.json", "licenca.json", "series.json", "taxas.json", "disco.json",
+        assertThat(pacote.keySet()).containsExactlyInAnyOrder("versoes.json", "base-de-dados.json", "licenca.json", "series.json", "taxas.json", "disco.json", "copias.json",
             "configuracao.json", "registos.json", "rebenta.json");
         var versoes = json(pacote, "versoes.json");
         assertThat(versoes.get("programa").asString()).isEqualTo(pedir("GET", "/saude", null, null).texto("versao"));
@@ -117,6 +117,7 @@ class DiagnosticoTest extends CenarioDaApi {
         assertThat(licenca.get("situacao").asString()).isEqualTo("LEITURA");
         assertThat(licenca.get("modulos")).hasSize(15);
         assertThat(json(pacote, "series.json").get("series")).isNotEmpty();
+        assertThat(json(pacote, "copias.json").get("situacao").asString()).isEqualTo("SEM_DESTINO");
         assertThat(json(pacote, "taxas.json").get("idadeEmDias").asInt()).isNotNegative();
         assertThat(json(pacote, "disco.json").get("livreEmBytes").asLong()).isPositive();
         assertThat(json(pacote, "configuracao.json").get("server.port")).isNotNull();

@@ -25,6 +25,6 @@ class DiagnosticoSemLicencaTest extends CenarioDaApi {
             for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry(), seccoes++)
                 assertThat(JsonMapper.shared().readTree(zip.readAllBytes()).has("erro")).as(e.getName()).isFalse();
         }
-        assertThat(seccoes).isEqualTo(8);
+        assertThat(seccoes).isEqualTo(9);
     }
 }

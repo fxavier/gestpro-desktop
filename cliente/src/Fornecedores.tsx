@@ -8,6 +8,7 @@ export function Fornecedores() {
     <Registos<Esquemas['Fornecedor']>
       titulo="Fornecedores"
       singular="fornecedor"
+      comMotivo
       caminho="/fornecedores"
       permissoes={{ criar: 'fornecedores:criar', editar: 'fornecedores:editar', activacao: 'fornecedores:arquivar' }}
       colunas={[

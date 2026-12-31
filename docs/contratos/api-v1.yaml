@@ -111,6 +111,7 @@ paths:
       description: |
         Um Código de recuperação novo, que anula o anterior: para quem o perdeu, ou não chegou a vê-lo porque a resposta se perdeu.
         Pede a palavra-passe outra vez, e uma errada conta para o bloqueio: CREDENCIAIS_INVALIDAS.
+        Com `codigoActual`, a chave das cópias de segurança mantém-se, e o código novo abre também as antigas que estejam ao lado de uma posterior; se estiver errado, CODIGO_RECUPERACAO_INVALIDO, sem mudar nada. Sem ele nasce outra chave: as cópias já feitas só abrem com o código da altura.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
       x-transaccao: propria
@@ -121,9 +122,80 @@ paths:
             schema:
               type: object
               required: [palavraPasse]
-              properties: { palavraPasse: { $ref: '#/components/schemas/PalavraPasse' } }
+              properties:
+                palavraPasse: { $ref: '#/components/schemas/PalavraPasse' }
+                codigoActual: { type: string, description: 'O Código de recuperação que ainda vale, se se souber' }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/CodigoRecuperacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /recuperacao/codigo/confirmacao:
+    post:
+      operationId: confirmarCodigo
+      description: |
+        Experimenta um Código de recuperação contra a chave que vai na cópia mais recente do destino. Não muda nada.
+        COPIAS_SEM_DESTINO; ou DESTINO_DAS_COPIAS_INDISPONIVEL, com `erro` nos detalhes: um dos de EstadoDasCopias, ou SEM_COPIAS.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [codigoRecuperacao]
+              properties: { codigoRecuperacao: { type: string } }
+      responses:
+        '200':
+          description: Resultado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [abre]
+                properties: { abre: { type: boolean } }
+        default: { $ref: '#/components/responses/Erro' }
+  /copias:
+    get:
+      operationId: consultarCopias
+      description: |
+        O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro.
+        Um destino que não responda em poucos segundos aparece com DESTINO_INACESSIVEL.
+      x-classe: CONSULTA
+      x-permissao: core_tenancy:ver
+      x-transaccao: propria
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/EstadoDasCopias' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: copiarAgora
+      description: |
+        Começa uma cópia e responde logo: o fim vê-se em consultarCopias, quando `emCurso` passa a falso.
+        COPIAS_SEM_DESTINO, COPIAS_SEM_CODIGO e COPIAS_SEM_ESCOLHA dizem o que falta preparar; COPIA_EM_CURSO, também durante um teste; DESTINO_DAS_COPIAS_INDISPONIVEL, com `erro` nos detalhes.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      responses:
+        '202': { description: Começou }
+        default: { $ref: '#/components/responses/Erro' }
+  /copias/chave-do-fornecedor:
+    put:
+      operationId: escolherChaveDoFornecedor
+      description: |
+        Se nós também podemos abrir as cópias, para quem perca o Código de recuperação. Não há resposta por omissão, e sem ela não se fazem cópias.
+        Vale das cópias seguintes em diante: as já feitas não mudam.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [autorizar]
+              properties: { autorizar: { type: boolean } }
+      responses:
+        '204': { description: Guardado }
         default: { $ref: '#/components/responses/Erro' }
   /sessao:
     post:
@@ -314,8 +386,10 @@ paths:
       description: |
         O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
         POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+        `destino` é o que diz a cópia do registo no destino das cópias de segurança. Não prova nada, mas desmente: se estiver à frente do registo, é REGISTO_DIVERGENTE e só se pode encerrar.
       x-classe: CONSULTA
       x-permissao: core_tenancy:ver
+      x-transaccao: propria
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/RegistoDeSeries' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -323,11 +397,12 @@ paths:
     post:
       operationId: decidirSeries
       description: |
-        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos.
+        CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. Também SEM_PROVA se o destino das cópias já mostrou, desde que há o que decidir, que o registo está atrasado: tirar a pen ou pôr outra não o desfaz. DESTINO_DAS_COPIAS_INDISPONIVEL se ele não responder: repete-se, ou encerra-se.
         ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
         NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje: encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
+      x-transaccao: propria
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDasSeries' } } } }
       responses:
         '204': { description: Decidido }
@@ -1291,7 +1366,7 @@ paths:
     get:
       operationId: descarregarDiagnostico
       description: |
-        O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença.
+        O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, cópias de segurança, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença.
       x-classe: CONSULTA
       x-permissao: core_tenancy:configurar
       x-transaccao: propria
@@ -1997,6 +2072,11 @@ components:
         - PAPEL_JA_REGISTADO
         - TOTAL_DIFERENTE_DO_PAPEL
         - FATURA_SEM_PDF
+        - COPIAS_SEM_DESTINO
+        - COPIAS_SEM_CODIGO
+        - COPIAS_SEM_ESCOLHA
+        - COPIA_EM_CURSO
+        - DESTINO_DAS_COPIAS_INDISPONIVEL
     AvisoDeCredito:
       type: object
       description: |
@@ -2250,7 +2330,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         numero: { type: string, maxLength: 30, description: 'O do papel. Letras, algarismos (pelo menos um), espaços, ponto, traço e barra, sem a forma dos nossos números (FAT/2026/000001)' }
-        cliente: { type: string, format: uuid }
+        cliente: { type: string, format: uuid, description: 'O do Consumidor Final é sempre 00000000-0000-4000-8000-000000000999' }
         dataEmissao: { type: string, format: date }
         dataVencimento: { type: string, format: date }
         observacoes: { type: string, maxLength: 1000 }
@@ -2318,7 +2398,8 @@ components:
         motivo: { type: string, enum: [REPOSICAO, BASE_ATRASADA, REGISTO_EM_FALTA, REGISTO_DIVERGENTE], description: Só com POR_CONFIRMAR }
         detectadoEm: { type: string, format: date-time }
         copiaDe: { type: string, format: date-time, description: 'De quando é a cópia reposta, se se sabe' }
-        podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir e o registo prova os últimos números' }
+        destinoIlegivel: { type: boolean, description: 'Só vem se for verdadeiro: a cópia do registo no destino está lá e não se percebe o que diz' }
+        podeContinuar: { type: boolean, description: 'Verdadeiro se há o que decidir, o registo prova os últimos números e o destino das cópias nunca o desmentiu e responde' }
         series:
           type: array
           items:
@@ -2329,6 +2410,41 @@ components:
               encerrada: { type: boolean }
               base: { type: integer, minimum: 0, description: Último número na base. Falta se a base não conhece a série }
               registo: { type: integer, minimum: 0, description: Último número no registo. Falta se ele não a conhece }
+              destino: { type: integer, minimum: 0, description: 'Último número na cópia do registo no destino. Falta se lá não estiver, ou se não se consegue ler' }
+    ErroDeCopia:
+      type: string
+      description: |
+        Os que começam por TESTE são do teste do restauro. Nunca vem a saída dos programas, que pode trazer dados.
+        DESTINO_EM_FALTA: a pasta não tem o ficheiro que a marca, porque a pen saiu ou nunca se preparou. FICHEIRO_GRANDE_DEMAIS: o disco está em FAT32. TESTE_SEM_BASE_DE_PROVA: falta a base que o instalador cria.
+        TESTE_NAO_ABRE, TESTE_NAO_REPOE, TESTE_NAO_BATE_CERTO e COPIA_NAO_CONFERE: a cópia não serve. TESTE_DOCUMENTO_ESTRAGADO: um PDF no destino estragou-se, e a cópia seguinte volta a escrevê-lo.
+      enum: [DESTINO_EM_FALTA, DESTINO_DE_OUTRA_INSTALACAO, DESTINO_CHEIO, FICHEIRO_GRANDE_DEMAIS, DESTINO_INACESSIVEL, POSTGRES_EM_FALTA, PG_DUMP_FALHOU, COPIA_NAO_CONFERE, ERRO_INTERNO, TESTE_SEM_BASE_DE_PROVA, TESTE_SEM_ESPACO, TESTE_NAO_ABRE, TESTE_NAO_REPOE, TESTE_NAO_BATE_CERTO, TESTE_DOCUMENTO_ESTRAGADO]
+    TentativaDeCopia:
+      type: object
+      required: [em]
+      properties:
+        em: { type: string, format: date-time }
+        pasta: { type: string, description: 'O nome dela no destino, por exemplo 2027-01-15T090000Z' }
+        documentosEmFalta: { type: integer, minimum: 0, description: PDF que a base refere e que o servidor já não tem. Só numa cópia que correu bem }
+        erro: { $ref: '#/components/schemas/ErroDeCopia' }
+    EstadoDasCopias:
+      type: object
+      required: [situacao, emCurso, atrasada, haChaveDoFornecedor]
+      properties:
+        situacao: { type: string, enum: [ACTIVAS, SEM_DESTINO, SEM_CODIGO, SEM_ESCOLHA], description: 'SEM_CODIGO: a Instalação é de antes das cópias, e é preciso gerarCodigoDeRecuperacao' }
+        emCurso: { type: boolean, description: Uma cópia ou um teste }
+        atrasada: { type: boolean, description: 'Estão activas, e a última que correu bem tem mais de 24 horas ou não existe' }
+        destino:
+          type: object
+          required: [pasta, noDiscoDosDados]
+          properties:
+            pasta: { type: string }
+            noDiscoDosDados: { type: boolean, description: 'Se esse disco avariar, perdem-se os dados e as cópias' }
+            erro: { $ref: '#/components/schemas/ErroDeCopia' }
+        haChaveDoFornecedor: { type: boolean, description: Falso se esta versão do programa ainda não a traz. A escolha faz-se na mesma }
+        chaveDoFornecedor: { type: boolean, description: A escolha do cliente. Falta enquanto não a fizer }
+        ultimaCopia: { $ref: '#/components/schemas/TentativaDeCopia' }
+        ultimaTentativa: { $ref: '#/components/schemas/TentativaDeCopia' }
+        ultimoTeste: { $ref: '#/components/schemas/TentativaDeCopia' }
     DecisaoDasSeries:
       type: object
       required: [decisao]

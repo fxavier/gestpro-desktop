@@ -4,6 +4,9 @@ import type { CodigoFalhaLigacao } from './ligacao/contrato';
 export type Esquemas = components['schemas'];
 export type CodigoErro = Esquemas['CodigoErro'];
 
+/** O mesmo em todas as instalações. Ninguém lhe pode cobrar: o servidor recusa notas de débito e anular o que pagou. */
+export const CONSUMIDOR_FINAL = '00000000-0000-4000-8000-000000000999';
+
 /** O servidor respondeu e recusou. */
 export class Recusa extends Error {
   constructor(
@@ -145,10 +148,17 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PAPEL_JA_REGISTADO: 'Já há uma factura registada com este número de papel.',
   TOTAL_DIFERENTE_DO_PAPEL: 'As linhas não somam o total do papel. Confira as quantidades, os preços e as taxas.',
   FATURA_SEM_PDF: 'Esta factura foi passada em papel: o documento é o papel, e não há outro para imprimir.',
+  COPIAS_SEM_DESTINO: 'Falta indicar no servidor onde se guardam as cópias de segurança.',
+  COPIAS_SEM_CODIGO: 'Gere um Código de recuperação novo: é com ele que se abrem as cópias de segurança.',
+  COPIAS_SEM_ESCOLHA: 'Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código.',
+  COPIA_EM_CURSO: 'Já está a ser feita uma cópia de segurança.',
+  DESTINO_DAS_COPIAS_INDISPONIVEL: 'O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
   DOCUMENTO_NAO_ABERTO: 'O documento foi recebido, mas não se conseguiu abri-lo neste computador. Confirme que há um programa para ler PDF.',
+  DOCUMENTO_NAO_GUARDADO:
+    'O ficheiro foi recebido, mas não se conseguiu gravá-lo na pasta das Transferências deste computador. Confirme que a pasta existe e que há espaço no disco.',
   SEM_LIGACAO: 'Ainda não se indicou o servidor.',
   LIGACAO_INVALIDA:
     'O endereço tem de começar por «https://», sem caminho, e a impressão digital tem 64 algarismos hexadecimais.',

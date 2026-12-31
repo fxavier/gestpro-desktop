@@ -7,7 +7,7 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /** Códigos para copiar à mão: grupos de quatro caracteres sem 0, 1, I nem O. Cada carácter vale 5 bits. */
-final class Codigo {
+public final class Codigo {
     private static final String ALFABETO = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
     private static final SecureRandom ACASO = new SecureRandom();
 
@@ -27,7 +27,7 @@ final class Codigo {
     }
 
     /** O que se compara: quem escreve pode trocar maiúsculas, espaços e hífenes. */
-    static String normalizar(String codigo) {
+    public static String normalizar(String codigo) {
         return codigo == null ? "" : codigo.replaceAll("[\\s-]", "").toUpperCase(Locale.ROOT);
     }
 }

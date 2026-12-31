@@ -123,7 +123,12 @@ public enum CodigoErro {
     SEM_PROVA(409, "O registo deste servidor não prova os últimos números. As séries têm de ser encerradas."),
     PAPEL_JA_REGISTADO(409, "Já há uma factura registada com este número de papel."),
     TOTAL_DIFERENTE_DO_PAPEL(422, "As linhas não somam o total do papel. Confira as quantidades, os preços e as taxas."),
-    FATURA_SEM_PDF(409, "Esta factura foi passada em papel: o documento é o papel, e não há outro para imprimir.");
+    FATURA_SEM_PDF(409, "Esta factura foi passada em papel: o documento é o papel, e não há outro para imprimir."),
+    COPIAS_SEM_DESTINO(409, "Falta indicar no servidor onde se guardam as cópias de segurança."),
+    COPIAS_SEM_CODIGO(409, "Gere um Código de recuperação novo: é com ele que se abrem as cópias de segurança."),
+    COPIAS_SEM_ESCOLHA(409, "Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código."),
+    COPIA_EM_CURSO(409, "Já está a ser feita uma cópia de segurança."),
+    DESTINO_DAS_COPIAS_INDISPONIVEL(409, "O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.");
 
     private final int estadoHttp;
     private final String mensagem;

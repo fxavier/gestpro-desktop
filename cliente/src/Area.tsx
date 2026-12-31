@@ -16,6 +16,7 @@ import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
 import { Clientes } from './Clientes';
+import { Contingencia } from './Contingencia';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
 import { Espera, Titulo } from './comum';
@@ -28,6 +29,7 @@ import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Factura, Facturas } from './Facturas';
 import { Fornecedores } from './Fornecedores';
+import { Historico } from './Historico';
 import { ImpressoraDoPosto } from './Impressora';
 import { Importacao } from './Importacao';
 import { Licenca } from './Licenca';
@@ -97,6 +99,7 @@ function criarRouter() {
       rota('/produtos', Produtos),
       rota('/facturas', Facturas),
       rota('/facturas/nova', NovaFactura),
+      rota('/facturas/contingencia', Contingencia),
       rota('/facturas/$id', Factura),
       rota('/notas-credito', NotasDeCredito),
       rota('/notas-credito/$id', NotaDeCredito),
@@ -107,6 +110,7 @@ function criarRouter() {
       rota('/importacao', Importacao),
       rota('/auditoria', Auditoria),
       rota('/clientes/$id/conta-corrente', ContaCorrente),
+      rota('/clientes/$id/historico', Historico),
       rota('/fornecedores', Fornecedores),
       rota('/contas-bancarias', ContasBancarias),
       rota('/stock', Stock),

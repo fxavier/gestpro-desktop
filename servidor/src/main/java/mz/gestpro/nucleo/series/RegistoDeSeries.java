@@ -7,12 +7,16 @@ import static mz.gestprobd.Tables.SERIE_LACUNA;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
@@ -24,8 +28,10 @@ import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.RegistoExterno;
+import mz.gestpro.nucleo.CopiaDoRegisto;
 import mz.gestpro.nucleo.HashesDosDocumentos;
 import mz.gestpro.nucleo.HashesDosDocumentos.Hashes;
+import mz.gestpro.nucleo.RegistoParaCopiar;
 import mz.gestpro.nucleo.Series.Tipo;
 import mz.gestprobd.tables.records.RestauroRecord;
 import mz.gestprobd.tables.records.SerieDocumentoRecord;
@@ -49,8 +55,9 @@ import tools.jackson.databind.json.JsonMapper;
  * a ligação que o pedido já tem: esperar por uma tranca ou por outra ligação parava todos os Postos.
  */
 @Component
-class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
+class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitializingSingleton {
     static final String FICHEIRO = "series/registo.json";
+    static final String MOSTRADO = "series/mostrado.json";
     private static final long ESPACO_MINIMO = 200L << 20;
     private static final int VERSAO = 1;
     private static final Set<Tipo> SEM_CADEIA = EnumSet.of(Tipo.VENDA, Tipo.SESSAO_CAIXA, Tipo.CONTAGEM_STOCK);
@@ -62,6 +69,15 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
 
     /** @param historia ao acaso; a mesma da base, ou o ficheiro é de outra história */
     record Ficheiro(Integer versao, String instalacao, UUID historia, SortedMap<String, Entrada> series) {}
+
+    /** Embrulhado: quem ponha este ficheiro no lugar do registo local não ganha uma prova. */
+    record NoDestino(Instant copiadoEm, Ficheiro registo) {}
+
+    /**
+     * O que o destino mostrou à frente do registo local, um por história. Fica na pasta de dados porque a base se troca. Nunca
+     * se apaga: compara-se com o que há, e deixa de contar por si.
+     */
+    record Mostrado(Integer versao, String instalacao, List<Ficheiro> registos) {}
 
     /** @param data dia de Maputo do último documento */
     @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -90,16 +106,19 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     private final Ficheiros ficheiros;
     private final IdentidadeDaInstalacao instalacao;
     private final HashesDosDocumentos hashes;
+    private final CopiaDoRegisto copia;
     private final TransactionTemplate transaccao;
     private volatile boolean iniciado;
     private volatile Recusa porqueNaoIniciou = indisponivel("gravacao");
 
-    RegistoDeSeries(DSLContext bd, Clock clock, Ficheiros ficheiros, IdentidadeDaInstalacao instalacao, HashesDosDocumentos hashes, PlatformTransactionManager gestor) {
+    RegistoDeSeries(DSLContext bd, Clock clock, Ficheiros ficheiros, IdentidadeDaInstalacao instalacao, HashesDosDocumentos hashes, CopiaDoRegisto copia,
+            PlatformTransactionManager gestor) {
         this.bd = bd;
         this.clock = clock;
         this.ficheiros = ficheiros;
         this.instalacao = instalacao;
         this.hashes = hashes;
+        this.copia = copia;
         this.transaccao = new TransactionTemplate(gestor);
     }
 
@@ -113,7 +132,9 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     public void iniciar() {
         if (iniciado) return;
         try {
-            transaccao.executeWithoutResult(t -> aoArrancar());
+            // Antes do registo local (ao contrário, parecia à frente dele) e sem uma ligação à base presa: pode demorar.
+            var destino = doDestino().ficheiro();
+            transaccao.executeWithoutResult(t -> aoArrancar(destino));
             iniciado = true;
         } catch (Recusa e) {
             porqueNaoIniciou = e;
@@ -126,16 +147,18 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
      * uma prova. O ficheiro grava-se antes do COMMIT da história: um corte entre os dois deixa um ficheiro igual à base, e
      * ela fica com a história dele. Qualquer outro ficheiro, com a base ainda sem história, é de outra.
      */
-    synchronized void aoArrancar() {
-        if (porDecidir().isPresent()) return;
-        if (historia() == null) {
+    synchronized void aoArrancar(Ficheiro destino) {
+        // Se o destino tem um registo, esta não é a primeira execução: a base é de antes dele.
+        if (porDecidir().isEmpty() && historia() == null && (existe() || destino == null)) {
             if (!existe()) gravar(UUID.randomUUID(), null, base(), Set.of());
             var feito = ler();
             if (feito != null && feito.series().equals(juntar(null, base(), Set.of()))) guardarHistoria(feito.historia());
         }
+        anotarDesmentido(destino);
+        if (porDecidir().isPresent()) return;
         var ficheiro = ler();
         var base = base();
-        var motivo = ficheiro == null ? Motivo.REGISTO_EM_FALTA : motivo(ficheiro, base);
+        var motivo = ficheiro == null ? Motivo.REGISTO_EM_FALTA : motivo(ficheiro, base, destino);
         if (motivo != null) {
             LOG.warn("As séries e o Registo externo não batem certo: {}. Nada se numera até o administrador decidir.", motivo);
             detectado(motivo);
@@ -161,12 +184,90 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
      * Ao encerrar sem prova. O ficheiro só a recebe depois do COMMIT ({@link #refazer}): até lá, ou se houver um corte, os
      * dois não combinam, e isso nunca é prova.
      */
-    void novaHistoria() {
+    void novaHistoria(Ficheiro destino) {
+        // Ficam conhecidas, e deixadas para trás: senão, a cópia no destino voltava a parecer mais recente do que esta base.
+        var vistas = new ArrayList<>(mostrados());
+        if (destino != null) vistas.add(destino);
+        for (var v : vistas) if (!conhece(v.historia())) guardarHistoria(v.historia());
         guardarHistoria(UUID.randomUUID());
     }
 
     void detectado(Motivo motivo) {
-        bd.insertInto(RESTAURO).set(RESTAURO.ID, UUID.randomUUID()).set(RESTAURO.MOTIVO, motivo.name()).set(RESTAURO.DETECTADO_EM, clock.instant()).execute();
+        // Outro pedido pode ter dado por isso ao mesmo tempo.
+        bd.insertInto(RESTAURO).set(RESTAURO.ID, UUID.randomUUID()).set(RESTAURO.MOTIVO, motivo.name()).set(RESTAURO.DETECTADO_EM, clock.instant()).onConflictDoNothing().execute();
+    }
+
+    /**
+     * Fica escrito que o destino está à frente do registo local, para isso valer mesmo que a pen se tire, se troque ou se
+     * estrague a seguir. Primeiro na pasta de dados e depois na base, que se pode trocar. Com uma transacção que só faça
+     * isto: a recusa que se segue desfazia-o. Sem registo local guarda-se sempre, porque pode voltar um antigo; só desmente se
+     * a base também estiver atrás.
+     */
+    private synchronized void anotarDesmentido(Ficheiro destino) {
+        var local = ler();
+        var aFrente = aFrente(destino, local);
+        if (destino != null && (aFrente || local == null)) guardarMostrado(destino);
+        if (!aFrente && !desmentido(local, base())) return;
+        if (porDecidir().isEmpty()) {
+            LOG.warn("O Registo externo de séries está atrás do que o destino mostrou, ou o que ele mostrou (series/mostrado.json) não se percebe. Nada se numera até o administrador decidir.");
+            detectado(local == null ? Motivo.REGISTO_EM_FALTA : Motivo.REGISTO_DIVERGENTE);
+        }
+        bd.update(RESTAURO).set(RESTAURO.DESMENTIDO_EM, clock.instant()).where(RESTAURO.DECIDIDO_EM.isNull(), RESTAURO.DESMENTIDO_EM.isNull()).execute();
+    }
+
+    /**
+     * O que o destino já mostrou. Um ficheiro que não se perceba conta como uma história que ninguém conhece: desmente até se
+     * encerrar, e a decisão deixa-a conhecida. O nome dela sai do que lá está, para ser sempre a mesma.
+     */
+    List<Ficheiro> mostrados() {
+        var octetos = octetos(MOSTRADO);
+        if (octetos.isEmpty()) return List.of();
+        try {
+            var m = JSON.readValue(octetos.get(), Mostrado.class);
+            if (m != null && Integer.valueOf(VERSAO).equals(m.versao()) && instalacao.id().equals(m.instalacao()) && m.registos() != null
+                && m.registos().stream().allMatch(f -> f != null && vale(f))) return m.registos();
+        } catch (RuntimeException e) {
+            // Quem desmente avisa: aqui passa-se a cada número, também depois de encerrar.
+        }
+        return List.of(new Ficheiro(VERSAO, instalacao.id(), UUID.nameUUIDFromBytes(octetos.get()), new TreeMap<>()));
+    }
+
+    /** Por série fica o número maior: uma pen mais antiga não apaga o que outra mostrou. */
+    private void guardarMostrado(Ficheiro destino) {
+        var antes = mostrados();
+        var series = new TreeMap<>(destino.series());
+        var registos = new ArrayList<Ficheiro>();
+        for (var m : antes) {
+            if (!m.historia().equals(destino.historia())) registos.add(m);
+            else m.series().forEach((chave, e) -> series.merge(chave, e, (novo, velho) -> novo.ultimo() > velho.ultimo() ? novo : velho));
+        }
+        var junto = new Ficheiro(VERSAO, instalacao.id(), destino.historia(), series);
+        if (antes.contains(junto)) return;
+        registos.add(junto);
+        escrever(MOSTRADO, new Mostrado(VERSAO, instalacao.id(), registos));
+    }
+
+    private boolean desmentido(Ficheiro local, Map<String, SerieDocumentoRecord> base) {
+        return mostrados().stream().anyMatch(m -> desmente(m, local, base));
+    }
+
+    /**
+     * Se, com o que há agora na base e no registo, se podia voltar a dar um número que o destino mostrou. Uma série encerrada
+     * já não dá números, e uma história que se deixou para trás já não tem séries abertas.
+     */
+    private boolean desmente(Ficheiro mostrado, Ficheiro local, Map<String, SerieDocumentoRecord> base) {
+        if (!mostrado.historia().equals(historia())) return !conhece(mostrado.historia());
+        var registo = local != null && local.historia().equals(mostrado.historia()) ? local.series() : Map.<String, Entrada>of();
+        return mostrado.series().entrySet().stream().anyMatch(par -> {
+            var m = par.getValue();
+            var s = base.get(par.getKey());
+            var e = registo.get(par.getKey());
+            if (s != null && encerrada(s)) return false;
+            if (s == null && e == null || Math.max(s == null ? 0 : ultimo(s), e == null ? 0 : e.ultimo()) < m.ultimo()) return true;
+            // O número está lá. Se for de outro documento, saiu duas vezes; a meio de uma lacuna não se sabe.
+            var este = s != null && ultimo(s) >= m.ultimo() ? hashes(s, m.ultimo()) : e != null && e.ultimo().equals(m.ultimo()) ? new Hashes(e.hash(), e.hashCompleto()) : null;
+            return m.hash() != null && este != null && !este.equals(new Hashes(m.hash(), m.hashCompleto()));
+        });
     }
 
     /**
@@ -226,7 +327,7 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         exigirIniciado();
         var ficheiro = ler();
         var base = base();
-        if (motivo(ficheiro, base) != null || porDecidir().isPresent()) throw new Recusa(CodigoErro.SERIES_POR_CONFIRMAR);
+        if (motivo(ficheiro, base) != null || porDecidir().isPresent() || desmentido(ficheiro, base)) throw new Recusa(CodigoErro.SERIES_POR_CONFIRMAR);
         gravar(ficheiro.historia(), ficheiro, base, porGravar);
     }
 
@@ -262,6 +363,69 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
         var e = ficheiro == null ? null : ficheiro.series().get(chave(serie));
         if (e == null || e.ultimo() < sequencia) return false;
         return e.ultimo() > sequencia || e.hash() == null || new Hashes(e.hash(), e.hashCompleto()).equals(hashes(serie, sequencia));
+    }
+
+    /** Como {@link #motivo(Ficheiro, Map)}, com o que está no destino das cópias: à frente do local, foi este que recuou. */
+    Motivo motivo(Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base, Ficheiro destino) {
+        var motivo = motivo(ficheiro, base);
+        return (motivo == null || motivo == Motivo.BASE_ATRASADA) && aFrente(destino, ficheiro) ? Motivo.REGISTO_DIVERGENTE : motivo;
+    }
+
+    /**
+     * Numa Instalação sã nunca acontece: o destino só recebe o que já está no registo local. O de uma história que esta base
+     * já deixou para trás não conta; o de uma que ela não conhece quer dizer que ela é de antes.
+     */
+    private boolean aFrente(Ficheiro destino, Ficheiro local) {
+        if (destino == null || local == null) return false;
+        if (!destino.historia().equals(historia())) return !conhece(destino.historia());
+        return destino.series().entrySet().stream().anyMatch(d -> {
+            var l = local.series().get(d.getKey());
+            return l == null || l.ultimo() < d.getValue().ultimo() || l.ultimo().equals(d.getValue().ultimo()) && !Objects.equals(l.hash(), d.getValue().hash());
+        });
+    }
+
+    private boolean conhece(UUID historia) {
+        return bd.fetchExists(REGISTO_EXTERNO, REGISTO_EXTERNO.HISTORIA.eq(historia));
+    }
+
+    /** @param ficheiro nulo se não houver, ou não prestar: do destino nada depende para vender */
+    record Destino(CopiaDoRegisto.Estado estado, Ficheiro ficheiro) {}
+
+    /** Lê-se sempre antes do registo local e fora de qualquer transacção: o disco pode não responder. */
+    private Destino doDestino() {
+        var lido = copia.ler();
+        var ficheiro = noDestino(lido.octetos());
+        return new Destino(lido.octetos().isPresent() && ficheiro == null ? CopiaDoRegisto.Estado.ILEGIVEL : lido.estado(), ficheiro);
+    }
+
+    /** O mesmo, e se ele desmentir o registo local fica escrito. */
+    Destino ouvirODestino() {
+        var destino = doDestino();
+        if (iniciado) transaccao.executeWithoutResult(t -> anotarDesmentido(destino.ficheiro()));
+        return destino;
+    }
+
+    private Ficheiro noDestino(Optional<byte[]> octetos) {
+        try {
+            return octetos.map(b -> JSON.readValue(b, NoDestino.class)).map(NoDestino::registo).filter(this::vale).orElse(null);
+        } catch (RuntimeException e) {
+            LOG.warn("A cópia do Registo externo de séries não se lê: {}", e.getClass().getName());
+            return null;
+        }
+    }
+
+    @Override
+    public Optional<byte[]> paraODestino(Optional<byte[]> octetos) {
+        if (!iniciado) return Optional.empty();
+        return transaccao.execute(t -> copiar(noDestino(octetos)));
+    }
+
+    /** Enquanto houver o que decidir, o destino fica como está: pode ser o único a saber até onde se emitiu. */
+    private synchronized Optional<byte[]> copiar(Ficheiro destino) {
+        anotarDesmentido(destino);
+        var local = ler();
+        if (local == null || porDecidir().isPresent()) return Optional.empty();
+        return local.equals(destino) ? Optional.empty() : Optional.of(JSON.writeValueAsBytes(new NoDestino(clock.instant(), local)));
     }
 
     /** Nulo se bate certo ou se o registo está só atrasado. */
@@ -303,13 +467,13 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     }
 
     private boolean existe() {
-        return octetos().isPresent();
+        return octetos(FICHEIRO).isPresent();
     }
 
     /** Um erro de leitura passa; não é um registo em falta, que obriga a encerrar séries. */
-    private Optional<byte[]> octetos() {
+    private Optional<byte[]> octetos(String ficheiro) {
         try {
-            return ficheiros.ler(FICHEIRO);
+            return ficheiros.ler(ficheiro);
         } catch (RuntimeException e) {
             throw indisponivel("leitura", e);
         }
@@ -317,15 +481,19 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
 
     /** Nulo se faltar, não for um registo válido ou for de outra Instalação: vale o mesmo que não haver. */
     Ficheiro ler() {
-        var octetos = octetos();
+        var octetos = octetos(FICHEIRO);
         try {
             var f = octetos.map(b -> JSON.readValue(b, Ficheiro.class)).orElse(null);
-            if (f == null || !Integer.valueOf(VERSAO).equals(f.versao()) || !instalacao.id().equals(f.instalacao()) || f.historia() == null || f.series() == null) return null;
-            return f.series().entrySet().stream().allMatch(s -> valida(Nome.de(s.getKey()), s.getValue())) ? f : null;
+            return f != null && vale(f) ? f : null;
         } catch (RuntimeException e) {
             LOG.warn("O Registo externo de séries não se lê: {}", e.getClass().getName());
             return null;
         }
+    }
+
+    private boolean vale(Ficheiro f) {
+        return Integer.valueOf(VERSAO).equals(f.versao()) && instalacao.id().equals(f.instalacao()) && f.historia() != null && f.series() != null
+            && f.series().entrySet().stream().allMatch(s -> valida(Nome.de(s.getKey()), s.getValue()));
     }
 
     /** Sem data ou sem hash não se dava pela outra história. Uma série encerrada já não dá números: pode ter-lhe faltado o último documento. */
@@ -339,8 +507,13 @@ class RegistoDeSeries implements RegistoExterno, SmartInitializingSingleton {
     private void gravar(UUID historia, Ficheiro ficheiro, Map<String, SerieDocumentoRecord> base, Set<UUID> porGravar) {
         var novo = new Ficheiro(VERSAO, instalacao.id(), historia, juntar(ficheiro, base, porGravar));
         if (novo.equals(ficheiro)) return;
+        escrever(FICHEIRO, novo);
+        copia.mudou();
+    }
+
+    private void escrever(String ficheiro, Object conteudo) {
         try {
-            ficheiros.gravar(FICHEIRO, JSON.writeValueAsBytes(novo));
+            ficheiros.gravar(ficheiro, JSON.writeValueAsBytes(conteudo));
         } catch (RuntimeException e) {
             throw indisponivel("gravacao", e);
         }

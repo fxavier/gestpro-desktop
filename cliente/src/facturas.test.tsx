@@ -1009,3 +1009,51 @@ it('emitir uma factura não imprime o talão sozinho', async () => {
   await talao();
   expect(impressoes(simulador)).toEqual([]);
 });
+
+it('o talão que falha avisa na zona fixa, fora da área, até se fechar ou sair bem', async () => {
+  const simulador = comImpressora();
+  const utilizador = await abrirDetalhe(simulador);
+  const botao = await talao();
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  await utilizador.click(botao);
+  const alerta = await screen.findByRole('alert');
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+  expect(screen.getByRole('banner')).toContainElement(alerta);
+  expect(alerta).toHaveTextContent(`Talão da factura ${FACTURA.numero}: ${MENSAGENS_LIGACAO.SEM_PAPEL}`);
+  expect(botao).toHaveFocus();
+
+  // Continua depois de sair do documento, e outra falha anuncia-se de novo sem se duplicar.
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_LIGACAO.SEM_PAPEL);
+  await utilizador.click(screen.getByRole('link', { name: 'Facturas' }));
+  await utilizador.click(await screen.findByRole('link', { name: FACTURA.numero }));
+  const antes = screen.getByRole('alert');
+  await utilizador.click(await talao());
+  await waitFor(() => expect(screen.getByRole('alert')).not.toBe(antes));
+  expect(screen.getAllByRole('alert')).toHaveLength(1);
+
+  simulador.falhaAoImprimir = null;
+  await utilizador.click(await talao());
+  await screen.findByText('Talão impresso.');
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('quando não se sabe se o talão da factura saiu, o aviso não afirma que não saiu', async () => {
+  const simulador = comImpressora();
+  const utilizador = await abrirDetalhe(simulador);
+  simulador.imprimir = () => Promise.reject(new Error('caiu a meio'));
+  await utilizador.click(await talao());
+  const alerta = await screen.findByRole('alert');
+  expect(alerta).toHaveTextContent(`Talão da factura ${FACTURA.numero}: pode ter saído, veja o papel.`);
+  expect(alerta).toHaveTextContent('O documento está emitido: não o repita.');
+  expect(alerta).not.toHaveTextContent('não saiu');
+});
+
+it('o aviso do talão fecha-se à mão', async () => {
+  const simulador = comImpressora();
+  const utilizador = await abrirDetalhe(simulador);
+  simulador.falhaAoImprimir = 'SEM_PAPEL';
+  await utilizador.click(await talao());
+  await utilizador.click(await screen.findByRole('button', { name: 'Fechar o aviso' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});

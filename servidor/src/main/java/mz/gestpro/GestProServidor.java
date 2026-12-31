@@ -8,6 +8,7 @@ import org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoCon
 @SpringBootApplication(exclude = UserDetailsServiceAutoConfiguration.class)
 public class GestProServidor {
     public static void main(String[] args) {
+        if (args.length > 0 && Ferramenta.COMANDOS.contains(args[0])) System.exit(Ferramenta.correr(args));
         SpringApplication.run(GestProServidor.class, args);
     }
 }

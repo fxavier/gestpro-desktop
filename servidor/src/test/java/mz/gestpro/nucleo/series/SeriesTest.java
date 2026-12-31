@@ -45,7 +45,7 @@ class SeriesTest {
         });
         // Sem séries nem registo, como numa Instalação nova: de outro modo as séries apagadas eram uma base que recuou.
         ficheiros.apagar(RegistoDeSeries.FICHEIRO);
-        new TransactionTemplate(gestor).executeWithoutResult(t -> registo.aoArrancar());
+        new TransactionTemplate(gestor).executeWithoutResult(t -> registo.aoArrancar(null));
         ano = Maputo.dia(clock.instant()).getYear();
     }
 
