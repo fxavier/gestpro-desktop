@@ -360,6 +360,7 @@ export interface paths {
         get?: never;
         put: operations["activarCliente"];
         post?: never;
+        /** @description O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele. */
         delete: operations["desactivarCliente"];
         options?: never;
         head?: never;
@@ -1466,6 +1467,7 @@ export interface paths {
         get?: never;
         put: operations["activarFornecedor"];
         post?: never;
+        /** @description O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele. */
         delete: operations["desactivarFornecedor"];
         options?: never;
         head?: never;
@@ -2810,6 +2812,9 @@ export interface components {
             /** @description De todas as páginas */
             total: number;
         };
+        Desactivacao: {
+            motivo?: string;
+        };
         MovimentoDaConta: {
             /** Format: uuid */
             documento: string;
@@ -3871,7 +3876,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Desactivacao"];
+            };
+        };
         responses: {
             /** @description Desactivado */
             204: {
@@ -5687,7 +5696,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Desactivacao"];
+            };
+        };
         responses: {
             /** @description Feito */
             204: {

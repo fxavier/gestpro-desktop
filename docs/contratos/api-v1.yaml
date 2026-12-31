@@ -403,8 +403,10 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarCliente
+      description: O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele.
       x-classe: ESCRITA
       x-permissao: clientes:desativar
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Desactivacao' } } } }
       responses:
         '204': { description: Desactivado }
         default: { $ref: '#/components/responses/Erro' }
@@ -1303,8 +1305,10 @@ paths:
         default: { $ref: '#/components/responses/Erro' }
     delete:
       operationId: desactivarFornecedor
+      description: O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele.
       x-classe: ESCRITA
       x-permissao: fornecedores:arquivar
+      requestBody: { required: false, content: { application/json: { schema: { $ref: '#/components/schemas/Desactivacao' } } } }
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
@@ -2633,6 +2637,10 @@ components:
       properties:
         itens: { type: array, items: { $ref: '#/components/schemas/DocumentoDoMes' } }
         total: { type: integer, description: De todas as páginas }
+    Desactivacao:
+      type: object
+      properties:
+        motivo: { type: string, maxLength: 500 }
     MovimentoDaConta:
       type: object
       required: [documento, tipo, numero, data, debito, credito]
