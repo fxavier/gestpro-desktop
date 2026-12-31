@@ -1,12 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import { useState } from 'react';
 import { BotaoDeGravar, Erro, Espera, Titulo, useAccao } from './comum';
-import { useIndisponivel, useModulos } from './consultas';
+import { useIndisponivel, useModulos, useOferece } from './consultas';
 import { useAbrirPdf, usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
 import { useEmissao } from './emissao';
 import { dia, diaEHora } from './maputo';
+import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
+import { NovaNotaDeDebito } from './NotasDeDebito';
 import { Paginas } from './Paginas';
+import { Recebimentos } from './Recebimentos';
 import type { Esquemas } from './servidor';
 
 export function Facturas() {
@@ -37,6 +41,7 @@ export function Facturas() {
                 <th scope="col">Emissão</th>
                 <th scope="col">Vencimento</th>
                 <th scope="col">Total (MT)</th>
+                <th scope="col">Em aberto (MT)</th>
                 <th scope="col">Situação</th>
               </tr>
             </thead>
@@ -47,11 +52,13 @@ export function Facturas() {
                     <Link to="/facturas/$id" params={{ id: f.id }}>
                       {f.numero}
                     </Link>
+                    {f.tipo === 'FATURA_RECIBO' && <small> (factura-recibo)</small>}
                   </th>
                   <td>{f.clienteNome}</td>
                   <td>{dia(f.dataEmissao)}</td>
                   <td>{dia(f.dataVencimento)}</td>
                   <td className="numero">{emDinheiro(f.total)}</td>
+                  <td className="numero">{emDinheiro(f.emAberto)}</td>
                   <td>{f.vencida && <strong>Vencida</strong>}</td>
                 </tr>
               ))}
@@ -87,10 +94,13 @@ export function Factura() {
     ['Subtotal', f.subtotal],
     ['IVA', f.ivaTotal],
     ['Total', f.total],
+    ['Em aberto', f.emAberto],
   ];
   return (
     <>
-      <Titulo key={f.id}>Factura {f.numero}</Titulo>
+      <Titulo key={f.id}>
+        {f.tipo === 'FATURA_RECIBO' ? 'Factura-recibo' : 'Factura'} {f.numero}
+      </Titulo>
       {emitida?.id === f.id && <p role="status">Factura {f.numero} emitida.</p>}
       <Erro erro={erro} />
       <button type="button" disabled={aDecorrer} onClick={() => void executar(() => abrirPdf(`/faturas/${f.id}/pdf`))}>
@@ -107,37 +117,7 @@ export function Factura() {
             ),
         )}
       </dl>
-      <div className="tabela">
-        <table aria-label="Linhas">
-          <thead>
-            <tr>
-              {['Descrição', 'Quantidade', 'Preço (MT)', 'Desconto', 'IVA', 'Subtotal', 'Valor do IVA', 'Total'].map((nome) => (
-                <th key={nome} scope="col">
-                  {nome}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {f.linhas.map((linha, i) => (
-              // As linhas de um documento emitido não mudam nem se reordenam.
-              <tr key={i}>
-                <th scope="row">
-                  {linha.descricao}
-                  {linha.motivoIsencao && <small> ({linha.motivoIsencao})</small>}
-                </th>
-                <td className="numero">{emQuantidade(linha.quantidade)}</td>
-                <td className="numero">{emDinheiro(linha.precoUnitario)}</td>
-                <td className="numero">{emDinheiro(linha.desconto)}</td>
-                <td className="numero">{emPercentagem(linha.taxaIva)}</td>
-                <td className="numero">{emDinheiro(linha.subtotal)}</td>
-                <td className="numero">{emDinheiro(linha.iva)}</td>
-                <td className="numero">{emDinheiro(linha.total)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <LinhasDoDocumento linhas={f.linhas} />
       <dl>
         {totais.map(([termo, valor]) => (
           <div key={termo}>
@@ -150,6 +130,75 @@ export function Factura() {
           <dd className="hash">{f.hash}</dd>
         </div>
       </dl>
+      <Recebimentos key={`r ${f.id}`} fatura={f} />
+      <NotasDaFactura key={`n ${f.id}`} fatura={f} />
     </>
+  );
+}
+
+/** As notas de crédito desta factura, e a emissão de notas sobre ela. */
+function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
+  const { pode } = useSessao();
+  const oferece = useOferece('FATURACAO');
+  const razao = useIndisponivel('emitir');
+  const [aEmitir, setAEmitir] = useState<'credito' | 'debito'>();
+  if (!pode('faturacao:leitura')) return null;
+  return (
+    <section aria-label="Notas">
+      <h2>Notas de crédito desta factura</h2>
+      <ListaDeNotasDeCredito caminho={`/notas-credito?fatura=${fatura.id}`} pesquisavel={false} />
+      {razao && (oferece('faturacao:nc:emitir') || oferece('faturacao:nd:emitir')) && <p className="aviso">{razao}</p>}
+      <div className="accoes">
+        {oferece('faturacao:nc:emitir') && (
+          <BotaoDeGravar razao={razao} onClick={() => setAEmitir('credito')}>
+            Emitir nota de crédito
+          </BotaoDeGravar>
+        )}
+        {oferece('faturacao:nd:emitir') && (
+          <BotaoDeGravar className="secundario" razao={razao} onClick={() => setAEmitir('debito')}>
+            Emitir nota de débito
+          </BotaoDeGravar>
+        )}
+      </div>
+      {aEmitir === 'credito' && <NovaNotaDeCredito fatura={fatura} fechar={() => setAEmitir(undefined)} />}
+      {aEmitir === 'debito' && <NovaNotaDeDebito fatura={fatura} fechar={() => setAEmitir(undefined)} />}
+    </section>
+  );
+}
+
+/** As linhas de um documento emitido: factura ou nota. */
+export function LinhasDoDocumento({ linhas }: { linhas: Esquemas['LinhaDeFatura'][] }) {
+  return (
+    <div className="tabela">
+      <table aria-label="Linhas">
+        <thead>
+          <tr>
+            {['Descrição', 'Quantidade', 'Preço (MT)', 'Desconto', 'IVA', 'Subtotal', 'Valor do IVA', 'Total'].map((nome) => (
+              <th key={nome} scope="col">
+                {nome}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((linha, i) => (
+            // As linhas de um documento emitido não mudam nem se reordenam.
+            <tr key={i}>
+              <th scope="row">
+                {linha.descricao}
+                {linha.motivoIsencao && <small> ({linha.motivoIsencao})</small>}
+              </th>
+              <td className="numero">{emQuantidade(linha.quantidade)}</td>
+              <td className="numero">{emDinheiro(linha.precoUnitario)}</td>
+              <td className="numero">{emDinheiro(linha.desconto)}</td>
+              <td className="numero">{emPercentagem(linha.taxaIva)}</td>
+              <td className="numero">{emDinheiro(linha.subtotal)}</td>
+              <td className="numero">{emDinheiro(linha.iva)}</td>
+              <td className="numero">{emDinheiro(linha.total)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

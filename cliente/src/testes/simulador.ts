@@ -58,7 +58,7 @@ export class Simulador implements LigacaoNativa {
     if (this.falha) throw { codigo: this.falha };
     for (const [rota, tratar] of Object.entries(this.rotas) as [Rota, Tratar<Rota>][]) {
       const [metodo, caminho = ''] = rota.split(' ');
-      const padrao = new RegExp(`^${caminho.replace(/\{\w+\}/, '([^/]+)')}$`);
+      const padrao = new RegExp(`^${caminho.replace(/\{\w+\}/g, '([^/]+)')}$`);
       const encontrado = padrao.exec(pedido.caminho.split('?')[0] ?? '');
       if (metodo === pedido.metodo && encontrado) return tratar(pedido, encontrado[1] ?? '');
     }

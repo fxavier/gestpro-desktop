@@ -53,7 +53,7 @@ public final class ServidorDeProva {
             List.of("FATURACAO"),
             List.of("FATURACAO", "INVENTARIO", "CAIXA", "VENDAS_POS"),
             List.of("TESOURARIA", "RH"),
-            List.of("FATURACAO", "INVENTARIO", "COMPRAS", "PRODUCAO"));
+            List.of("FATURACAO", "INVENTARIO", "CAIXA", "COMPRAS", "PRODUCAO"));
         for (int i = 0; i < conjuntos.size(); i++) escrever(pasta, "revisao-" + (i + 1), emissor.licenca(esta, i + 1, agora, fim, modulos(conjuntos.get(i))));
         escrever(pasta, "revisao-5", emissor.licenca(esta, 5, agora, agora.plus(Duration.ofDays(400)), modulos(conjuntos.get(3))));
 
