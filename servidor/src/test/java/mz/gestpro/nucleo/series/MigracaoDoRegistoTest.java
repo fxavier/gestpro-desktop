@@ -46,12 +46,12 @@ class MigracaoDoRegistoTest extends CenarioDeReposicao {
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
     }
 
-    /** O contrário da V17, para ela correr sobre documentos verdadeiros. */
+    /** O contrário da V17 e do que veio depois, para ela correr sobre documentos verdadeiros. */
     private void voltarAV16() throws Exception {
         naBase(b -> {
-            for (var sql : List.of("DROP TABLE serie_lacuna, restauro, registo_externo", "DROP FUNCTION decidir_restauro_uma_vez", "DROP INDEX serie_aberta",
+            for (var sql : List.of("DROP TABLE copia, copia_config, chave_das_copias", "DROP TABLE serie_lacuna, restauro, registo_externo", "DROP FUNCTION decidir_restauro_uma_vez", "DROP INDEX serie_aberta",
                 "ALTER TABLE serie_documento DROP ultimo_hash, DROP ultimo_hash_completo, DROP encerrada_em, DROP encerrada_por, ADD CONSTRAINT serie_documento_tipo_ano_key UNIQUE (tipo, ano)",
-                "DELETE FROM flyway_schema_history WHERE version = '17'")) b.execute(sql);
+                "DELETE FROM flyway_schema_history WHERE version IN ('17', '18')")) b.execute(sql);
             return null;
         });
         Files.delete(ficheiroDoRegisto());

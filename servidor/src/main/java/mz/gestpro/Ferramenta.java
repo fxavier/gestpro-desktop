@@ -22,6 +22,8 @@ import mz.gestpro.arranque.InstalacaoParada;
 import mz.gestpro.copias.Ligacao;
 import mz.gestpro.copias.Restauro;
 import mz.gestpro.faturacao.PdfsGuardados;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * O que o {@code gestpro-instalacao} manda fazer com o servidor parado: {@code java -jar servidor.jar repor|destino <pasta>}.
@@ -45,6 +47,8 @@ final class Ferramenta {
     }
 
     static int correr(String[] argumentos) {
+        // Quem lê isto é quem está a repor: só o que ela escreve, e os avisos.
+        ((ch.qos.logback.classic.Logger) LoggerFactory.getLogger(Logger.ROOT_LOGGER_NAME)).setLevel(ch.qos.logback.classic.Level.WARN);
         var saida = new PrintStream(System.out, true, StandardCharsets.UTF_8);
         return correr(Arrays.asList(argumentos), System.getenv(), System.in, saida, Clock.systemUTC());
     }

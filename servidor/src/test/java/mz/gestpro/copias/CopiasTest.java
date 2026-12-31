@@ -1,6 +1,7 @@
 package mz.gestpro.copias;
 
 import static mz.gestpro.contratos.CodigoErro.CODIGO_RECUPERACAO_INVALIDO;
+import static mz.gestpro.contratos.CodigoErro.COPIAS_SEM_CODIGO;
 import static mz.gestpro.contratos.CodigoErro.COPIAS_SEM_ESCOLHA;
 import static mz.gestpro.contratos.CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL;
 import static mz.gestpro.contratos.CodigoErro.INSTALACAO_EM_LEITURA;
@@ -333,6 +334,22 @@ class CopiasTest extends CenarioDeCopias {
         assertThat(estado().get("situacao").asString()).isEqualTo("ACTIVAS");
         assertThat(estado().get("chaveDoFornecedor").asBoolean()).isFalse();
         assertThat(estado().get("atrasada").asBoolean()).as("activas, e ainda sem nenhuma").isTrue();
+    }
+
+    /** O código que o cliente guardou é de antes das cópias, e o servidor só tem o resumo dele: não o pode usar para proteger uma chave. */
+    @Test
+    void umaInstalacaoDeAntesDasCopiasPedeUmCodigoNovo() {
+        assertThat(ferramenta("", "destino", destino.toString()).codigo()).isZero();
+        parar();
+        naBase(b -> {
+            b.execute("DROP TABLE copia, copia_config, chave_das_copias");
+            return b.execute("DELETE FROM flyway_schema_history WHERE version = '18'");
+        });
+        arrancar();
+        assertThat(estado().get("situacao").asString()).isEqualTo("SEM_CODIGO");
+        assertThat(pedir("POST", "/copias", admin, null).codigo()).isEqualTo(COPIAS_SEM_CODIGO);
+        assertThat(gerar(Map.of("palavraPasse", PALAVRA_PASSE, "codigoActual", codigoDeRecuperacao())).estado()).isEqualTo(201);
+        assertThat(estado().get("situacao").asString()).isEqualTo("SEM_ESCOLHA");
     }
 
     @Test
