@@ -56,6 +56,7 @@ export class Simulador implements LigacaoNativa, ImpressoraNativa {
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
     'GET /sessao/operadores': () => resposta(200, { itens: [] }),
     'GET /series/registo': () => resposta(200, { situacao: 'EM_DIA', podeContinuar: false, series: [] }),
+    'GET /copias': () => resposta(200, { situacao: 'ACTIVAS', emCurso: false, atrasada: false, haChaveDoFornecedor: false }),
   };
 
   async listarImpressoras() {
