@@ -1,5 +1,7 @@
 package mz.gestpro.identidade;
 
+import java.util.Map;
+import mz.gestpro.contratos.Auditoria;
 import static mz.gestprobd.Tables.CODIGO_EMPARELHAMENTO;
 import static mz.gestprobd.Tables.POSTO;
 import static mz.gestprobd.Tables.SESSAO;
@@ -52,13 +54,15 @@ public class Postos implements PostosActivos {
     private final DSLContext bd;
     private final Clock relogio;
     private final DireitoAosModulos direito;
+    private final Auditoria auditoria;
     private int recusados;
     private Instant ultimoAviso = Instant.MIN;
 
-    Postos(DSLContext bd, Clock relogio, DireitoAosModulos direito) {
+    Postos(DSLContext bd, Clock relogio, DireitoAosModulos direito, Auditoria auditoria) {
         this.bd = bd;
         this.relogio = relogio;
         this.direito = direito;
+        this.auditoria = auditoria;
     }
 
     /** 256 bits em base64url: um segredo fraco deixava adivinhar um Posto. */
@@ -96,6 +100,8 @@ public class Postos implements PostosActivos {
             .set(CODIGO_EMPARELHAMENTO.CRIADO_POR, autor)
             .set(CODIGO_EMPARELHAMENTO.EXPIRA_EM, agora.plus(VALIDADE_DO_CODIGO))
             .execute();
+        // Sem o código. A entidade é quem o pediu: cada um tem no máximo um.
+        auditoria.registar("codigo_emparelhamento", autor.toString(), "GERAR", Map.of(), Map.of("expiraEm", agora.plus(VALIDADE_DO_CODIGO).toString()), autor);
         return new CodigoEmitido(codigo, agora.plus(VALIDADE_DO_CODIGO));
     }
 
@@ -120,7 +126,9 @@ public class Postos implements PostosActivos {
             throw new Recusa(CodigoErro.CODIGO_EMPARELHAMENTO_INVALIDO);
         }
         if (cheio()) throw new Recusa(CodigoErro.LIMITE_DE_POSTOS);
-        return inserir(segredo, limpo, autor);
+        var posto = inserir(segredo, limpo, autor);
+        auditoria.registar("posto", posto.id().toString(), "EMPARELHAR", Map.of(), Map.of("nome", limpo), autor);
+        return posto;
     }
 
     /**
@@ -172,14 +180,15 @@ public class Postos implements PostosActivos {
     public void desactivar(UUID proprio, UUID autor, UUID id) {
         if (id.equals(proprio)) throw new Recusa(CodigoErro.POSTO_EM_USO);
         if (!bd.fetchExists(POSTO, POSTO.ID.eq(id))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
-        desactivar(id, autor);
+        if (desactivar(id, autor)) auditoria.registar("posto", id.toString(), "DESACTIVAR", Map.of("activo", true), Map.of("activo", false), autor);
     }
 
-    private void desactivar(UUID id, UUID autor) {
+    private boolean desactivar(UUID id, UUID autor) {
         // Por esta ordem: quem estiver a abrir uma sessão neste Posto tem a sua linha trancada.
-        bd.update(POSTO).set(POSTO.DESACTIVADO_EM, agora()).set(POSTO.DESACTIVADO_POR, autor)
+        var desactivados = bd.update(POSTO).set(POSTO.DESACTIVADO_EM, agora()).set(POSTO.DESACTIVADO_POR, autor)
             .where(POSTO.ID.eq(id), POSTO.DESACTIVADO_EM.isNull()).execute();
         bd.deleteFrom(SESSAO).where(SESSAO.POSTO.eq(id)).execute();
+        return desactivados == 1;
     }
 
     private Posto inserir(String segredo, String nome, UUID autorizadoPor) {
