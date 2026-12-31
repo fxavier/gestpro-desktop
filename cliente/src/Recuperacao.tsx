@@ -1,15 +1,92 @@
 import { useBlocker } from '@tanstack/react-router';
-import { useState } from 'react';
-import { aviso, Campo, Espera, Formulario, Titulo } from './comum';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { aviso, Campo, Erro, Espera, Formulario, Titulo } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { erroDoDestino, useCopias } from './Copias';
 import { ficaEmDuvida } from './emissao';
 import { recusaDoCampo } from './formularios';
 import { mensagemDe, MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 
+type Codigo = Esquemas['CodigoRecuperacao'];
+
+/** Fechar ou recarregar a janela pede confirmação. O histórico em memória do router não o faz. */
+function useAvisoAoFechar(activo: boolean) {
+  useEffect(() => {
+    if (!activo) return;
+    const avisar = (evento: Event) => evento.preventDefault();
+    window.addEventListener('beforeunload', avisar);
+    return () => window.removeEventListener('beforeunload', avisar);
+  }, [activo]);
+}
+
+/**
+ * O código que se está a gerar ou que ainda ninguém guardou. Vive fora da sessão, e só em memória: o servidor já o mudou,
+ * e uma sessão que acabe entretanto levava o único sítio onde ele se vê.
+ */
+export function useCodigoPorGuardar() {
+  const [codigo, setCodigo] = useState<string>();
+  const [aGerar, setAGerar] = useState(false);
+  const [quisSair, setQuisSair] = useState(false);
+  /** Um pedido que não se sabe se mudou o código. Só outro código a resolve. */
+  const [duvida, setDuvida] = useState<unknown>(null);
+  const avisarDaSaida = useCallback(() => setQuisSair(true), []);
+  useAvisoAoFechar(aGerar);
+
+  async function gerar(pedido: () => Promise<Codigo>) {
+    setQuisSair(false);
+    setAGerar(true);
+    try {
+      setCodigo((await pedido()).codigoRecuperacao);
+      setDuvida(null);
+    } catch (falha) {
+      if (!ficaEmDuvida(falha, false)) throw explicar(falha);
+      setDuvida(
+        aviso(
+          `Não se sabe se o código mudou. ${mensagemDe(falha)} Não deite fora o antigo, que abre as cópias já feitas, e gere outro: se o código actual for recusado, é porque mudou, e então diga que não o tem.`,
+        ),
+      );
+    } finally {
+      setAGerar(false);
+    }
+  }
+
+  return {
+    codigo,
+    /** Não se sai daqui: há um código a caminho ou por guardar. */
+    preso: aGerar || codigo !== undefined,
+    quisSair,
+    duvida,
+    gerar,
+    avisarDaSaida,
+    guardado: () => setCodigo(undefined),
+  };
+}
+
+export const ContextoCodigo = createContext<ReturnType<typeof useCodigoPorGuardar> | null>(null);
+
+export function useCodigo() {
+  const codigo = useContext(ContextoCodigo);
+  if (!codigo) throw new Error('Falta o ContextoCodigo');
+  return codigo;
+}
+
+const A_CAMINHO = 'O código novo vem a caminho. Espere por ele: só se mostra uma vez.';
+
+/** A sessão acabou com um código a caminho ou por guardar: só depois dele se volta a entrar. */
+export function CodigoSemSessao({ recado }: { recado: string | null }) {
+  const { codigo, guardado } = useCodigo();
+  return (
+    <main className="cartao">
+      {recado && <p role="status">{recado}</p>}
+      {codigo ? <CodigoNovo codigo={codigo} continuar={guardado} /> : <p role="status">{A_CAMINHO}</p>}
+    </main>
+  );
+}
+
 /** Mostrado uma só vez: quem o usa guarda-o apenas no seu estado, e esquece-o ao continuar. */
 export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: () => void }) {
   const [guardado, setGuardado] = useState(false);
+  useAvisoAoFechar(true);
   return (
     <>
       <Titulo>Guarde o Código de recuperação</Titulo>
@@ -30,47 +107,43 @@ export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: (
   );
 }
 
-/** Dentro da sessão há um menu ao lado: um clique nele levava o código, e não há outra forma de o ver. */
-function CodigoPorGuardar(props: { codigo: string; continuar: () => void }) {
-  const [quisSair, setQuisSair] = useState(false);
-  useBlocker({
-    shouldBlockFn: () => {
-      setQuisSair(true);
-      return true;
-    },
-    enableBeforeUnload: false,
-  });
-  return (
-    <>
-      {quisSair && (
-        <p role="alert" className="aviso urgente">
-          Antes de sair deste ecrã, guarde o código, marque que já o guardou e escolha «Continuar».
-        </p>
-      )}
-      <CodigoNovo {...props} />
-    </>
-  );
-}
-
 export function Recuperacao() {
   const { pode } = useSessao();
   const { data, error, refetch } = useCopias();
-  const [codigo, setCodigo] = useState<string>();
+  const { codigo, preso, quisSair, duvida, avisarDaSaida, guardado } = useCodigo();
   const [trocado, setTrocado] = useState(false);
+  useBlocker({
+    shouldBlockFn: () => {
+      avisarDaSaida();
+      return true;
+    },
+    enableBeforeUnload: false,
+    disabled: !preso,
+  });
+  const avisoDeSaida = preso && quisSair && (
+    <p role="alert" className="aviso urgente">
+      {codigo ? 'Antes de sair, guarde o código, marque que já o guardou e escolha «Continuar».' : A_CAMINHO}
+    </p>
+  );
   if (codigo) {
     return (
-      <CodigoPorGuardar
-        codigo={codigo}
-        continuar={() => {
-          setCodigo(undefined);
-          setTrocado(true);
-        }}
-      />
+      <>
+        {avisoDeSaida}
+        <CodigoNovo
+          codigo={codigo}
+          continuar={() => {
+            guardado();
+            setTrocado(true);
+          }}
+        />
+      </>
     );
   }
   return (
     <>
       <Titulo>Código de recuperação</Titulo>
+      {avisoDeSaida}
+      <Erro erro={duvida} />
       {trocado && (
         <p role="status" className="aviso">
           O código novo está a valer. Faça agora uma cópia de segurança e depois experimente aqui o que escreveu no
@@ -88,7 +161,7 @@ export function Recuperacao() {
       ) : (
         <>
           <Experimentar />
-          <Gerar primeiro={data.situacao === 'SEM_CODIGO'} mostrar={setCodigo} />
+          <Gerar primeiro={data.situacao === 'SEM_CODIGO'} />
           <ChaveDoFornecedor estado={data} reler={refetch} />
         </>
       )}
@@ -133,8 +206,9 @@ function Experimentar() {
   );
 }
 
-function Gerar({ primeiro, mostrar }: { primeiro: boolean; mostrar: (codigo: string) => void }) {
+function Gerar({ primeiro }: { primeiro: boolean }) {
   const pedir = usePedir();
+  const { gerar } = useCodigo();
   const [conhece, setConhece] = useState(true);
   const comActual = conhece && !primeiro;
   return (
@@ -150,16 +224,12 @@ function Gerar({ primeiro, mostrar }: { primeiro: boolean; mostrar: (codigo: str
         enviar={async (dados) => {
           const codigoActual = comActual ? dados('codigoActual').trim() : '';
           if (comActual && !codigoActual) throw recusaDoCampo('codigoActual', 'Escreva o código actual, ou diga que não o tem.');
-          let novo;
-          try {
-            novo = await pedir<Esquemas['CodigoRecuperacao']>('POST', '/recuperacao/codigo', {
+          await gerar(() =>
+            pedir<Codigo>('POST', '/recuperacao/codigo', {
               palavraPasse: dados('palavraPasse'),
               ...(codigoActual && { codigoActual }),
-            });
-          } catch (falha) {
-            throw explicar(falha);
-          }
-          mostrar(novo.codigoRecuperacao);
+            }),
+          );
         }}
       >
         {!primeiro && (
@@ -195,11 +265,6 @@ function Gerar({ primeiro, mostrar }: { primeiro: boolean; mostrar: (codigo: str
 }
 
 function explicar(falha: unknown) {
-  if (ficaEmDuvida(falha, false)) {
-    return aviso(
-      `Não se sabe se o código mudou. ${mensagemDe(falha)} Não deite fora o antigo, que abre as cópias já feitas, e gere outro: se o código actual for recusado, é porque mudou, e então diga que não o tem.`,
-    );
-  }
   if (!(falha instanceof Recusa)) return falha;
   if (falha.codigo === 'CREDENCIAIS_INVALIDAS') return recusaDoCampo('palavraPasse', 'A palavra-passe está errada.');
   if (falha.codigo === 'CODIGO_RECUPERACAO_INVALIDO') return recusaDoCampo('codigoActual', MENSAGENS_ERRO.CODIGO_RECUPERACAO_INVALIDO);

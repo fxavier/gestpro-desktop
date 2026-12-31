@@ -1,11 +1,11 @@
-import { screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
 import { ERROS_DE_COPIA } from './Copias';
 import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes } from './testes/dados';
-import { recusa, resposta, Simulador } from './testes/simulador';
+import { adiada, recusa, resposta, Simulador } from './testes/simulador';
 
 const NOVO = 'ABCD-EFGH-JKLM-NPQR-STUV-WXYZ';
 const ANTIGO = '2345-6789-ABCD-EFGH-JKLM-NPQR';
@@ -77,12 +77,117 @@ it('com o código novo no ecrã, o menu não o deixa perder', async () => {
   await trocar(utilizador);
   await screen.findByText(NOVO);
   await utilizador.click(screen.getByRole('link', { name: 'Início' }));
-  expect(await screen.findByRole('alert')).toHaveTextContent('Antes de sair deste ecrã');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Antes de sair');
   expect(screen.getByText(NOVO)).toBeVisible();
   await utilizador.click(screen.getByLabelText('Já guardei o Código de recuperação'));
   await utilizador.click(screen.getByRole('button', { name: 'Continuar' }));
   await utilizador.click(screen.getByRole('link', { name: 'Início' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+});
+
+const sair = (utilizador: UserEvent) => utilizador.click(screen.getByRole('button', { name: 'Sair' }));
+/** Verdadeiro se fechar ou recarregar a janela pede confirmação. */
+const fecharAvisa = () => !fireEvent(window, new Event('beforeunload', { cancelable: true }));
+
+async function guardarNoPapel(utilizador: UserEvent) {
+  await utilizador.click(screen.getByLabelText('Já guardei o Código de recuperação'));
+  await utilizador.click(screen.getByRole('button', { name: 'Continuar' }));
+}
+
+it.each([
+  ['o menu', (u: UserEvent) => u.click(screen.getByRole('link', { name: 'Início' }))],
+  ['«Sair»', sair],
+])('com o pedido a caminho, %s não deixa o código novo para trás', async (_caso, irEmbora) => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /recuperacao/codigo'] = () => lenta.promessa;
+  const utilizador = await abrirEcra(simulador);
+  expect(fecharAvisa()).toBe(false);
+  await trocar(utilizador);
+  await irEmbora(utilizador);
+  expect(await screen.findByRole('alert')).toHaveTextContent('O código novo vem a caminho');
+  expect(fecharAvisa()).toBe(true);
+  await act(async () => lenta.entregar(resposta(201, { codigoRecuperacao: NOVO })));
+  expect(await screen.findByText(NOVO)).toBeVisible();
+});
+
+it('uma recusa certa solta a saída', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /recuperacao/codigo'] = recusar('CREDENCIAIS_INVALIDAS', 401);
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  await screen.findByRole('alert');
+  expect(fecharAvisa()).toBe(false);
+  await sair(utilizador);
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+  expect(screen.queryByText(/Não se sabe se o código mudou/)).not.toBeInTheDocument();
+});
+
+it('com o código no ecrã, «Sair» e fechar a janela avisam até ele estar guardado', async () => {
+  const utilizador = await abrirEcra(servidor());
+  await trocar(utilizador);
+  await screen.findByText(NOVO);
+  expect(fecharAvisa()).toBe(true);
+  await sair(utilizador);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Antes de sair');
+  expect(screen.getByText(NOVO)).toBeVisible();
+  await guardarNoPapel(utilizador);
+  expect(fecharAvisa()).toBe(false);
+  await sair(utilizador);
+  expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+});
+
+it('se a sessão cair com o código à vista, ele fica até se guardar, e só depois se pede a entrada', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  await screen.findByText(NOVO);
+  simulador.rotas['GET /copias'] = () => recusa('SESSAO_INVALIDA', 401);
+  await act(async () => void fireEvent(window, new Event('visibilitychange')));
+  expect(await screen.findByText(MENSAGENS_ERRO.SESSAO_INVALIDA)).toBeVisible();
+  expect(screen.getByText(NOVO)).toBeVisible();
+  expect(fecharAvisa()).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument();
+  await guardarNoPapel(utilizador);
+  expect(await screen.findByRole('button', { name: 'Entrar' })).toBeVisible();
+  expect(screen.queryByText(NOVO)).not.toBeInTheDocument();
+});
+
+it('se a sessão cair com o pedido a caminho, espera-se pelo código e mostra-se', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /recuperacao/codigo'] = () => lenta.promessa;
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  simulador.rotas['GET /copias'] = () => recusa('SESSAO_INVALIDA', 401);
+  await act(async () => void fireEvent(window, new Event('visibilitychange')));
+  expect(await screen.findByText(/^O código novo vem a caminho/)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument();
+  await act(async () => lenta.entregar(resposta(201, { codigoRecuperacao: NOVO })));
+  expect(await screen.findByText(NOVO)).toBeVisible();
+});
+
+it('a dúvida sobre o código não se perde ao mudar de ecrã nem ao sair, e acaba com o código seguinte', async () => {
+  const simulador = servidor();
+  const DUVIDA = /Não se sabe se o código mudou.*gere outro/;
+  simulador.rotas['POST /recuperacao/codigo'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  await screen.findByText(DUVIDA);
+  await utilizador.click(screen.getByRole('link', { name: 'Início' }));
+  await screen.findByRole('heading', { level: 1, name: 'Início' });
+  expect(await screen.findByText(DUVIDA)).toBeVisible();
+  await sair(utilizador);
+  await screen.findByRole('heading', { name: 'Entrar' });
+  expect(screen.getByText(DUVIDA)).toBeVisible();
+  await entrar(utilizador);
+  simulador.rotas['POST /recuperacao/codigo'] = () => resposta(201, { codigoRecuperacao: NOVO });
+  await utilizador.click(await screen.findByRole('link', { name: 'Gerar outro código' }));
+  await screen.findByRole('button', { name: 'Gerar um código novo' });
+  await trocar(utilizador);
+  await screen.findByText(NOVO);
+  await guardarNoPapel(utilizador);
+  expect(screen.queryByText(DUVIDA)).not.toBeInTheDocument();
 });
 
 it('o código não fica guardado em lado nenhum do cliente', async () => {

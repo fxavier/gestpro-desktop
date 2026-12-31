@@ -7,6 +7,7 @@ import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoImpulsos, ContextoTaloes, criarTaloes } from './Impressao';
 import { ContextoOperacoes } from './operacao';
+import { CodigoSemSessao, ContextoCodigo, useCodigoPorGuardar } from './Recuperacao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 import pacote from '../package.json?raw';
@@ -180,9 +181,11 @@ export function Ligado({
     },
     [enviar, terminarSessao],
   );
+  const porGuardar = useCodigoPorGuardar();
+  const { preso, avisarDaSaida } = porGuardar;
   const contextoSessao = useMemo(
-    () => sessao && { utilizador: sessao.utilizador, porPin: sessao.porPin, sair: () => sair(null) },
-    [sessao, sair],
+    () => sessao && { utilizador: sessao.utilizador, porPin: sessao.porPin, sair: () => (preso ? avisarDaSaida() : sair(null)) },
+    [sessao, sair, preso, avisarDaSaida],
   );
 
   // O servidor acaba uma sessão por PIN aos 15 minutos parada; o ecrã fecha-se antes.
@@ -246,10 +249,13 @@ export function Ligado({
                 <ContextoPedir value={pedir as Pedir}>
                   <ContextoDiagnostico value={guardarDiagnostico}>
                     <ContextoAbrirPdf value={abrirPdf}>
+                     <ContextoCodigo value={porGuardar}>
                       {sessao && contextoSessao ? (
                         <ContextoSessao value={contextoSessao}>
                           <Area />
                         </ContextoSessao>
+                      ) : preso ? (
+                        <CodigoSemSessao recado={recado} />
                       ) : (
                         <Acesso
                           recado={recado}
@@ -263,6 +269,7 @@ export function Ligado({
                           }}
                         />
                       )}
+                     </ContextoCodigo>
                     </ContextoAbrirPdf>
                   </ContextoDiagnostico>
                 </ContextoPedir>

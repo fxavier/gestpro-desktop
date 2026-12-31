@@ -19,7 +19,7 @@ import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
-import { Espera, Titulo } from './comum';
+import { Erro, Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
 import { avisosDasCopias, Copias, useCopias } from './Copias';
@@ -43,7 +43,7 @@ import { MeuPin } from './Pin';
 import { Pos } from './Pos';
 import { Postos } from './Postos';
 import { Produtos } from './Produtos';
-import { Recuperacao } from './Recuperacao';
+import { Recuperacao, useCodigo } from './Recuperacao';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
@@ -298,12 +298,21 @@ function MenuDeAreas() {
 
 function Inicio() {
   const { pode, porPin } = useSessao();
+  const { duvida } = useCodigo();
   const consulta = !porPin && pode('core_tenancy:ver');
   const registo = useRegisto(consulta).data;
   const copias = useCopias({ activa: consulta }).data;
   return (
     <>
       <Titulo>Início</Titulo>
+      {!!duvida && !porPin && pode('core_tenancy:configurar') && (
+        <>
+          <Erro erro={duvida} semFoco />
+          <p>
+            <Link to="/copias/codigo">Gerar outro código</Link>
+          </p>
+        </>
+      )}
       {registo?.situacao === 'POR_CONFIRMAR' && (
         <p className="aviso urgente">
           A numeração está por confirmar: não se emite nem se numera nada até se decidir.{' '}
