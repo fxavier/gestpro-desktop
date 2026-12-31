@@ -7,6 +7,7 @@ import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.MethodOrderer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.TestMethodOrder;
@@ -80,7 +81,11 @@ class NotasEmLeituraTest extends CenarioComDinheiro {
         pedidos.forEach((caminho, corpo) -> assertThat(pedir("POST", caminho, admin, corpo).codigo()).as(caminho).isEqualTo(INSTALACAO_EM_LEITURA));
         assertThat(retrato()).isEqualTo(antes);
         for (var c : consultas) assertThat(pedir("GET", c, admin, null).estado()).as(c).isEqualTo(200);
-        assertThat(pedirBytes(consultas.get(2) + "/pdf", admin).estado()).isEqualTo(200);
-        assertThat(pedirBytes(consultas.get(4) + "/pdf", admin).estado()).isEqualTo(200);
+        for (var nota : List.of(consultas.get(2), consultas.get(4))) {
+            assertThat(pedirBytes(nota + "/pdf", admin).estado()).isEqualTo(200);
+            var talao = pedir("POST", nota + "/impressoes", admin, Map.of("id", UUID.randomUUID(), "colunas", 42, "paginaDeCodigo", Map.of("nome", "IBM860", "numero", 3)));
+            assertThat(talao.estado()).as("%s", talao.corpo()).isEqualTo(201);
+            assertThat(talao.corpo().get("segundaVia").asBoolean()).as("o PDF já saiu").isTrue();
+        }
     }
 }

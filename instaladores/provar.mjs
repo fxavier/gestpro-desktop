@@ -79,7 +79,19 @@ function factura({ cliente, produto }) {
 }
 
 const entrar = async () => (await aceite('POST', '/sessao', { corpo: conta })).testemunho;
-const soma = (octetos) => createHash('sha256').update(octetos).digest('hex');
+
+/**
+ * Uma entrega do PDF. O servidor confere o ficheiro guardado com o SHA-256 que tem na base antes de o entregar, e recusa se faltar ou
+ * tiver mudado. Só a primeira vai sem «2.ª via»: por isso o número de entregas também prova que o registo delas sobreviveu.
+ */
+async function entregar(testemunho, factura) {
+  const entregas = () => aceite('GET', `/faturas/${factura.id}/impressoes`, { testemunho });
+  assert.equal((await entregas()).total, factura.entregas, 'Perdeu-se o registo das entregas');
+  const pdf = await aceite('GET', `/faturas/${factura.id}/pdf`, { testemunho });
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  factura.entregas += 1;
+  assert.deepEqual((await entregas()).itens.map((i) => i.segundaVia), Array.from({ length: factura.entregas }, (_, i) => i > 0));
+}
 
 if (accao === 'chave') {
   const { publicKey, privateKey } = generateKeyPairSync('ed25519');
@@ -99,9 +111,8 @@ if (accao === 'chave') {
   const emitida = await aceite('POST', '/faturas', { testemunho, corpo: factura(estado) });
   assert.match(emitida.numero, /\/000001$/);
   assert.equal(emitida.total, '5631.80');
-  const pdf = await aceite('GET', `/faturas/${emitida.id}/pdf`, { testemunho });
-  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
-  estado.facturas.push({ id: emitida.id, pdf: soma(pdf) });
+  estado.facturas.push({ id: emitida.id, entregas: 0 });
+  await entregar(testemunho, estado.facturas.at(-1));
   writeFileSync(ficheiro, JSON.stringify(estado));
   console.log(`✓ Administrador, licença, factura ${emitida.numero} e PDF`);
 } else if (accao === 'depois') {
@@ -109,12 +120,13 @@ if (accao === 'chave') {
   const estado = JSON.parse(readFileSync(ficheiro, 'utf8'));
   const testemunho = await entrar();
   assert.equal((await aceite('GET', '/instalacao', { testemunho })).id, estado.instalacao);
-  for (const { id, pdf } of estado.facturas) assert.equal(soma(await aceite('GET', `/faturas/${id}/pdf`, { testemunho })), pdf);
+  for (const f of estado.facturas) await entregar(testemunho, f);
   const emitida = await aceite('POST', '/faturas', { testemunho, corpo: factura(estado) });
   assert.ok(emitida.numero.endsWith(`/${String(estado.facturas.length + 1).padStart(6, '0')}`), emitida.numero);
   const verificacao = await aceite('GET', '/faturas/integridade', { testemunho });
   assert.deepEqual(verificacao, { verificadas: estado.facturas.length + 1, falhas: [] });
-  estado.facturas.push({ id: emitida.id, pdf: soma(await aceite('GET', `/faturas/${emitida.id}/pdf`, { testemunho })) });
+  estado.facturas.push({ id: emitida.id, entregas: 0 });
+  await entregar(testemunho, estado.facturas.at(-1));
   writeFileSync(ficheiro, JSON.stringify(estado));
   console.log(`✓ Os mesmos dados, e a factura seguinte: ${emitida.numero}`);
 } else throw new Error(`Acção desconhecida: ${accao}`);

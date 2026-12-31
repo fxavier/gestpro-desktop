@@ -2,6 +2,7 @@ package mz.gestpro.faturacao;
 
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
+import static mz.gestpro.contratos.Operacao.Classe.MANUTENCAO;
 import static mz.gestpro.faturacao.Campos.*;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -115,9 +116,9 @@ class OperacoesDeFaturacao {
     }
 
     @GetMapping("/{id}/pdf")
-    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:ver", transaccaoPropria = true)
-    ResponseEntity<byte[]> descarregarFatura(@PathVariable UUID id) {
-        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.obter(Especie.FATURA, id));
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.FATURACAO, permissao = "faturacao:ver", transaccaoPropria = true)
+    ResponseEntity<byte[]> descarregarFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id) {
+        return ResponseEntity.ok().contentType(MediaType.APPLICATION_PDF).body(pdfs.entregar(Especie.FATURA, id, autor));
     }
 
     private Resumo resumo(FaturaRecord f, BigDecimal emAberto) {

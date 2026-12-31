@@ -76,7 +76,9 @@ class DonosDasTabelasTest {
         entry("venda_devolucao", "vendaspos"),
         entry("fatura", "faturacao"),
         entry("fatura_linha", "faturacao"),
-        entry("fatura_pdf", "faturacao"));
+        entry("fatura_pdf", "faturacao"),
+        entry("impressao", "faturacao"),
+        entry("impressao_resultado", "faturacao"));
 
     @Test
     void todasAsTabelasTemDono() {

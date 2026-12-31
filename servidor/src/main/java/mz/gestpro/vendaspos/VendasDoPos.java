@@ -22,6 +22,7 @@ import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.faturacao.PagamentosDaVenda;
 import mz.gestpro.faturacao.Vendas;
 import mz.gestpro.faturacao.Vendas.LinhaACreditar;
 import mz.gestpro.faturacao.Vendas.Meio;
@@ -41,7 +42,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-class VendasDoPos {
+class VendasDoPos implements PagamentosDaVenda {
     static final int POR_PAGINA = 50;
 
     /** @param valor sem o troco */
@@ -233,6 +234,13 @@ class VendasDoPos {
         if (faltam.isEmpty()) return Optional.empty();
         return Optional.of(autor.aprovador().filter(a -> a.permissoes().containsAll(faltam)).map(UtilizadorAutenticado.Aprovador::id)
             .orElseThrow(() -> new Recusa(CodigoErro.MEIO_PAGAMENTO_SEM_PERMISSAO)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Pago> daFatura(UUID fatura) {
+        return bd.select(VENDA_PAGAMENTO.MEIO, VENDA_PAGAMENTO.VALOR, VENDA_PAGAMENTO.TROCO).from(VENDA_PAGAMENTO).join(VENDA).on(VENDA.ID.eq(VENDA_PAGAMENTO.VENDA))
+            .where(VENDA.FATURA.eq(fatura)).orderBy(VENDA_PAGAMENTO.ORDEM).fetch(r -> new Pago(Meio.valueOf(r.value1()), r.value2(), r.value3()));
     }
 
     private Venda completa(VendaRecord v) {
