@@ -51,7 +51,8 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   // Só depois de tudo: enquanto se grava, o botão da linha está indisponível e não recebe o foco.
   const [mudado, setMudado] = useState<{ id: string }>();
   useEffect(() => {
-    if (mudado) document.querySelector<HTMLElement>(`[data-situacao="${mudado.id}"]`)?.focus();
+    // Quem entretanto já escreve noutro sítio fica lá.
+    if (mudado && document.activeElement === document.body) document.querySelector<HTMLElement>(`[data-situacao="${mudado.id}"]`)?.focus();
   }, [mudado]);
   async function mudarSituacao(registo: T, porque?: string) {
     let feito = false;

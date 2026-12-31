@@ -346,7 +346,7 @@ export function AvisosDaImpressora() {
   return avisos.map(({ caminho, venda, documento, erro, incerto, vez }) => (
     <p key={vez} role="alert" className="aviso urgente">
       {documento ? (
-        `Talão da ${documento.nome}: ${mensagemDe(erro)} ${documento.garantia}`
+        `Talão da ${documento.nome}: ${incerto ? 'pode ter saído, veja o papel. ' : ''}${mensagemDe(erro)} ${documento.garantia}`
       ) : !venda ? (
         `A gaveta não abriu. ${mensagemDe(erro)} A operação ficou registada: não a repita.`
       ) : (

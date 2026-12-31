@@ -222,6 +222,27 @@ it('activar outro registo não fecha a caixa do motivo nem perde o texto', async
   expect(screen.getByLabelText('Motivo (opcional)')).toHaveValue('Fechou');
 });
 
+it('quem já escreve o motivo não perde o foco quando a activação de outro acaba', async () => {
+  const simulador = servidor();
+  const EVA = { ...JOSE, id: 'aaaaaaaa-0000-0000-0000-000000000002', nome: 'Eva, Lda', activo: false };
+  simulador.rotas['GET /clientes'] = () => resposta(200, { itens: [JOSE, EVA], total: 2 });
+  let acabar = () => {};
+  simulador.rotas['PUT /clientes/{id}/activacao'] = () =>
+    new Promise((ok) => {
+      acabar = () => ok(resposta(204));
+    });
+  const utilizador = await abrirEm(simulador, 'Clientes');
+  await utilizador.click(await screen.findByRole('button', { name: `Desactivar ${JOSE.nome}` }));
+  const activar = () => screen.getByRole('button', { name: `Activar ${EVA.nome}` });
+  await utilizador.click(activar());
+  await utilizador.type(screen.getByLabelText('Motivo (opcional)'), 'Fechou');
+  expect(activar()).toBeDisabled();
+  acabar();
+  await waitFor(() => expect(activar()).toBeEnabled());
+  await utilizador.keyboard(' a obra');
+  expect(screen.getByLabelText('Motivo (opcional)')).toHaveValue('Fechou a obra');
+});
+
 it.each([
   [[...TUDO, 'admin:ver_utilizadores'], true],
   [TUDO, false],

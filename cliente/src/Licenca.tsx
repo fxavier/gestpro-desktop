@@ -110,7 +110,7 @@ function GuardarDiagnostico() {
       <p>
         Um ficheiro zip para enviar ao suporte, com um ficheiro por assunto: versões, base de dados, Licença e módulos,
         séries, taxas, disco, configuração e os registos recentes do servidor, só desde o arranque. Não leva dados
-        pessoais nem segredos: só contagens e versões, nunca o conteúdo da base de dados.
+        pessoais nem segredos, nem clientes, produtos ou documentos: das séries vai só o último número de cada uma.
       </p>
       <Erro erro={erro} />
       {/* Sem `disabled`, que tirava o foco. */}

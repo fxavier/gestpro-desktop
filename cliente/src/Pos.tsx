@@ -630,7 +630,7 @@ export function TalaoDaVenda({ venda, seguir }: { venda: Esquemas['Venda']; segu
       <Talao
         key={venda.fatura}
         caminho={`/faturas/${venda.fatura}`}
-        garantia="A venda está feita: não a repita. Só o talão é que não saiu."
+        garantia="A venda está feita: não a repita."
         comPdf
         venda={venda}
         seguir={seguir}

@@ -103,7 +103,7 @@ export function Factura() {
       {emitida?.id === f.id && <p role="status">Factura {f.numero} emitida.</p>}
       {/* Só a resposta à emissão traz o aviso: uma consulta já não. */}
       {emitida?.id === f.id && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
-      <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: só o talão é que não saiu." comPdf />
+      <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: não o repita." comPdf />
       <BotaoPdf caminho={`/faturas/${f.id}`} />
       <dl>
         {dados.map(
