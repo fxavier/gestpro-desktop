@@ -73,9 +73,48 @@ esvaziar_nos_dados() {
   [ -z "$(nos_dados "$1")" ]
 }
 
+sem_restos() {
+  ps "if (Get-ChildItem 'C:\ProgramData\GestPro' -Filter 'ferramenta-*') { throw 'Ficou a pasta da ferramenta.' }
+      if (Get-ScheduledTask 'GestPro*' -ErrorAction SilentlyContinue) { throw 'Ficou a tarefa.' }
+      if (Test-Path '$base\em-curso') { throw 'Ficou o trinco.' }
+      if (Get-CimInstance Win32_Process -Filter \"Name='java.exe' or Name='cmd.exe'\" | Where-Object CommandLine -like '*GestPro\ferramenta-*') { throw 'A ferramenta ainda corre.' }"
+}
+# interromper <ctrl-c|matar> <cópia, para «ps»>: uma reposição, parada quando a ferramenta já corre.
+interromper() {
+  ps "Add-Type -Namespace Prova -Name Consola -MemberDefinition '
+        [DllImport(\"kernel32.dll\")] public static extern bool FreeConsole();
+        [DllImport(\"kernel32.dll\")] public static extern bool AttachConsole(uint p);
+        [DllImport(\"kernel32.dll\")] public static extern bool SetConsoleCtrlHandler(IntPtr h, bool ignorar);
+        [DllImport(\"kernel32.dll\")] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);'
+      # Quem lança isto pode ignorar o Ctrl-C, e os filhos herdavam-no.
+      [Prova.Consola]::SetConsoleCtrlHandler([IntPtr]::Zero, \$false) | Out-Null
+      \$p = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"{0}\" repor \"{1}\"' -f '$script', '$2')
+      \$null = \$p.Handle
+      \$java = \$null
+      foreach (\$i in 1..600) {
+        \$java = Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object CommandLine -like '*GestPro\ferramenta-*'
+        if (\$java -or \$p.HasExited) { break }; Start-Sleep -Milliseconds 200
+      }
+      if (-not \$java) { throw 'A ferramenta não chegou a correr: a prova não vale.' }
+      \$segredos = Get-ChildItem 'C:\ProgramData\GestPro\ferramenta-*\ferramenta.properties'
+      if (-not \$segredos) { throw 'Não há ficheiro com as palavras-passe: a prova não vale.' }
+      if ('$1' -eq 'matar') {
+        Stop-Process \$p -Force; \$p.WaitForExit(); Start-Sleep 1
+        if (Test-Path \$segredos.FullName) { throw 'O ficheiro com as palavras-passe ficou.' }
+        exit 0
+      }
+      [Prova.Consola]::FreeConsole() | Out-Null
+      if (-not [Prova.Consola]::AttachConsole(\$p.Id)) { throw 'Não se chega à consola: a prova não vale.' }
+      [Prova.Consola]::SetConsoleCtrlHandler([IntPtr]::Zero, \$true) | Out-Null
+      [Prova.Consola]::GenerateConsoleCtrlEvent(0, 0) | Out-Null
+      if (-not \$p.WaitForExit(300000)) { throw 'O Ctrl-C não parou a reposição.' }"
+}
+
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
 copias() {
-  local pasta='C:\Cópias de segurança\GestPro' copia series
+  # O nome tem os sinais que o cmd, o PowerShell e a configuração tratam à parte; «ps» quer a plica a dobrar.
+  local pasta="C:\\Cópias de segurança\\Loja & Filhos d'Ouro 100% %TEMP%" copia copia_ps series
+  local pasta_ps=${pasta//\'/\'\'}
   termina_com 1 'caminho completo' destino copias
   termina_com 1 'pasta dentro do disco' destino 'C:\'
   ps "New-Item -ItemType Directory 'C:\alheia', 'C:\de-outra' | Out-Null; Set-Content 'C:\alheia\carta.txt' x; Set-Content 'C:\de-outra\gestpro-destino.txt' outra"
@@ -88,19 +127,40 @@ copias() {
 
   termina_com 0 'no mesmo disco dos dados' destino "$pasta"
   sobre_o_estado destino "$pasta"
-  ps "\$l = 'GESTPRO_COPIAS=C:\\\\C\u00f3pias de seguran\u00e7a\\\\GestPro'
+  ps "\$l = 'GESTPRO_COPIAS=C:\\\\C\u00f3pias de seguran\u00e7a\\\\Loja & Filhos d''Ouro 100% %TEMP%'
       foreach (\$f in '$base\servidor.properties', 'C:\ProgramData\GestPro\servidor.properties') { if ((Get-Content \$f) -cnotcontains \$l) { throw \"\$f não tem o destino.\" } }
-      \$quem = (Get-Acl 'C:\Cópias de segurança\GestPro').Access.IdentityReference.Value | Sort-Object -Unique
+      \$quem = (Get-Acl '$pasta_ps').Access.IdentityReference.Value | Sort-Object -Unique
       if (\$quem.Count -ne 3) { throw \"Outras contas entram no destino: \$quem\" }"
-  passo 'Destino numa pasta com espaços e acentos, fechada às outras contas'
+  passo 'Destino numa pasta com espaços, acentos e outros sinais, fechada às outras contas'
 
   sobre_o_estado copiar
   copia=$pasta\\$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
   sobre_o_estado depois
-  ps "Copy-Item -Recurse -LiteralPath '$copia' '$pasta\estragada'; Add-Content '$pasta\estragada\base.cms' x"
+  copia_ps=${copia//\'/\'\'}
+  ps "Copy-Item -Recurse -LiteralPath '$copia_ps' '$pasta_ps\estragada'; Add-Content '$pasta_ps\estragada\base.cms' x"
   termina_com 3 'Escolha outra' repor "$pasta\\estragada"
   sobre_o_estado depois
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
+
+  # Numa consola em UTF-8, o que a ferramenta diz chega com os acentos certos.
+  ps "[Console]::OutputEncoding = New-Object Text.UTF8Encoding \$false; & '$script' repor '$pasta_ps\estragada'; if (\$LASTEXITCODE -ne 3) { throw \"Saiu com \$LASTEXITCODE\" }; exit 0" >"$RUNNER_TEMP/acentos.txt"
+  grep -qF 'Esta pasta não é uma cópia completa, ou está estragada.' "$RUNNER_TEMP/acentos.txt" || { cat "$RUNNER_TEMP/acentos.txt" >&2; return 1; }
+  passo 'Os textos da ferramenta chegam com os acentos certos'
+
+  ps "\$f = [IO.File]::Open('$base\em-curso', 'OpenOrCreate', 'Write', 'None')
+      \$ErrorActionPreference = 'Continue' # com «Stop», o que o outro escreve nos erros parava isto
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$script' destino 'C:\outra' 2>&1 | Out-Null
+      if (\$LASTEXITCODE -ne 1 -or (Test-Path 'C:\outra')) { Write-Host 'Aceitou duas operações ao mesmo tempo.'; exit 1 }; exit 0"
+  interromper ctrl-c "$copia_ps"
+  sem_restos
+  esperar_estado GestProServidor Running
+  sobre_o_estado depois
+  passo 'Ctrl-C a meio de uma reposição: nada fica, e o servidor volta com os mesmos dados'
+  interromper matar "$copia_ps"
+  termina_com 3 'Escolha outra' repor "$pasta\\estragada"
+  sem_restos
+  sobre_o_estado depois
+  passo 'Script morto a meio: o ficheiro com as palavras-passe vai com ele, e a vez seguinte limpa o resto'
 
   series=$(nos_dados series)
   [ -n "$series" ]
@@ -123,10 +183,18 @@ copias() {
   # Como noutro computador: sem a chave desta máquina, só o Código de recuperação a abre.
   esvaziar_nos_dados copias
   termina_com 5 'Repita com o' repor "$copia"
-  GESTPRO_CODIGO_DE_RECUPERACAO=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado") \
-    termina_com 0 'fica a valer' repor "$copia" -SemSalvaguarda
+  local codigo
+  codigo=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")
+  [ -n "$codigo" ]
+  GESTPRO_CODIGO_DE_RECUPERACAO=$codigo termina_com 0 'fica a valer' repor "$copia" -SemSalvaguarda
+  if grep -aqF -- "$codigo" "$RUNNER_TEMP/dito.txt"; then echo 'O Código aparece no que se mostra.' >&2; return 1; fi
+  CODIGO=$codigo ps "
+    \$onde = @(foreach (\$r in 'System', 'Application', 'Security', 'Windows PowerShell', 'Microsoft-Windows-PowerShell/Operational', 'Microsoft-Windows-TaskScheduler/Operational') {
+      Get-WinEvent -FilterHashtable @{LogName=\$r; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object { \$_.ToXml().Contains(\$env:CODIGO) } | ForEach-Object { \"\$r \$(\$_.Id)\" } })
+    \$onde += @(Get-ChildItem 'C:\ProgramData\GestPro\logs' -File | Select-String -SimpleMatch -List \$env:CODIGO | ForEach-Object Path)
+    if (\$onde) { throw \"O Código ficou registado: \$onde\" }"
   sobre_o_estado reposta
-  ps "if ((Get-ChildItem 'C:\ProgramData\GestPro' -Filter 'ferramenta-*') -or (Get-ScheduledTask 'GestPro*' -ErrorAction SilentlyContinue)) { throw 'Ficou a tarefa ou o ficheiro com as palavras-passe.' }"
+  sem_restos
   passo 'Cópia reposta com o Código de recuperação, e nada fica da ferramenta'
 
   # Uma pen em exFAT, que não tem permissões.

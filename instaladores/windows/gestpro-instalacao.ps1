@@ -24,6 +24,7 @@ $Servico = Join-Path $PSScriptRoot 'gestpro-servico.ps1'
 # A pasta do servidor, onde a conta dele escreve e mais ninguém, fora os administradores.
 $PastaServidor = Join-Path $env:ProgramData 'GestPro'
 $Porto = 8443
+$Tarefa = 'GestPro - copias'
 
 function Nova-Senha {
     $octetos = New-Object byte[] 24
@@ -71,6 +72,7 @@ function Por-Config([string]$Nome, [string]$Valor) {
 function Porto-DaBase { [regex]::Match((Da-Config 'GESTPRO_BD_URL'), ':(\d+)/').Groups[1].Value }
 
 function Parar-Tudo {
+    Limpar-Ferramenta # antes da base, que ela pode estar a usar
     if (Get-Service $Nome -ErrorAction SilentlyContinue) { & $Servico parar }
     if (Get-Service $ServicoBD -ErrorAction SilentlyContinue) { Stop-Service $ServicoBD -Force }
 }
@@ -134,52 +136,80 @@ function Registar-Base {
     Start-Service $ServicoBD
 }
 
-# O que uma ferramenta interrompida deixou, com a palavra-passe do administrador da base dentro.
+# Uma acção de cada vez neste computador. O ficheiro fecha-se com este processo, acabe ele como acabar.
+function Trancar {
+    if (-not (Test-Path -LiteralPath $PastaBD)) { return }
+    try { $script:tranca = [IO.FileStream]::new("$PastaBD\em-curso", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
+    catch [IO.IOException] { throw 'Já está outra operação do GestPro a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' }
+}
+
+# A ferramenta que esteja a correr e o que ela deixa. Também o de outra vez, se fecharam a janela a meio.
 function Limpar-Ferramenta {
-    if (Test-Path -LiteralPath $PastaServidor) {
-        Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    $todos = @(Get-CimInstance Win32_Process)
+    $fila = @($todos | Where-Object { 'cmd.exe', 'java.exe' -contains $_.Name -and $_.CommandLine -like "*$PastaServidor\ferramenta-*" })
+    # Os programas do PostgreSQL que ela lançou não acabam com a tarefa.
+    while ($fila) {
+        $fila | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        $fila = @(foreach ($pai in $fila) { $todos | Where-Object { $_.ParentProcessId -eq $pai.ProcessId -and $_.CreationDate -ge $pai.CreationDate } })
+    }
+    Unregister-ScheduledTask -TaskName $Tarefa -Confirm:$false -ErrorAction SilentlyContinue
+    # Um ficheiro ainda pode estar aberto por instantes.
+    foreach ($vez in 1..10) {
+        $restos = @(Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force -ErrorAction SilentlyContinue)
+        if (-not $restos) { return }
+        $restos | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+        Start-Sleep 1
     }
 }
 
-# A ferramenta das cópias, com a conta do serviço. Ninguém entra com ela: só uma tarefa agendada a consegue usar.
+# A ferramenta das cópias, com a conta do serviço. Ninguém entra com ela, e o Windows não a dá a um segundo serviço:
+# corre numa tarefa agendada registada com LogonType ServiceAccount. Pedir a conta só ao arrancar (RunEx) dá 0xC0000142.
 # As palavras-passe e o código vão num ficheiro que só ela e os administradores lêem. Devolve o código de saída.
-function Correr-Ferramenta([string]$Comando, [string]$Codigo) {
+function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo) {
     Limpar-Ferramenta
-    $tarefa = 'GestPro - copias'
     $tmp = Join-Path $PastaServidor "ferramenta-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory $tmp | Out-Null
-    $corrida = $null
+    $segredos = $null
     try {
         $linhas = @("GESTPRO_DADOS=$(Propriedade "$PastaServidor\dados")", 'GESTPRO_BD_ADMIN_UTILIZADOR=postgres',
             "GESTPRO_BD_ADMIN_PALAVRA_PASSE=$(Get-Content -LiteralPath $SenhaAdmin)")
         if ($Codigo) { $linhas += "GESTPRO_CODIGO_DE_RECUPERACAO=$(Propriedade $Codigo)" }
-        Escrever "$tmp\ferramenta.properties" $linhas
+        # O Windows apaga-o quando este processo o larga, mesmo que o matem.
+        $segredos = [IO.FileStream]::new("$tmp\ferramenta.properties", [IO.FileMode]::CreateNew, [IO.FileAccess]::Write,
+            [IO.FileShare]'Read, Delete', 4096, [IO.FileOptions]::DeleteOnClose)
+        $octetos = [Text.Encoding]::ASCII.GetBytes($linhas -join "`r`n")
+        $segredos.Write($octetos, 0, $octetos.Length)
+        $segredos.Flush()
 
-        $java = "`"$Pacote\java\bin\java.exe`" -jar `"$(Split-Path $Pacote)\servico\servidor.jar`" $Comando" +
-            " `"--configuracao=$PastaServidor\servidor.properties`" `"--configuracao=$tmp\ferramenta.properties`""
-        # O código de saída vai para um ficheiro, que só aparece no fim. A tarefa tem uma consola que ninguém vê: sem o «< nul»,
-        # a ferramenta ficava lá à espera do Código para sempre.
-        $argumentos = "/d /s /c `"$java < nul > `"$tmp\saida.txt`" 2>&1 & > `"$tmp\codigo.txt`" call echo %^errorlevel%`""
-        $executar = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument $argumentos -WorkingDirectory "$env:SystemRoot\System32"
-        # Também num portátil a bateria, sem prazo e sem ficar atrás dos outros programas.
-        $opcoes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 4
-        Register-ScheduledTask -TaskName $tarefa -Action $executar -Settings $opcoes -Force | Out-Null
-        $agenda = New-Object -ComObject 'Schedule.Service'
-        $agenda.Connect()
-        $corrida = $agenda.GetFolder('\').GetTask($tarefa).RunEx($null, 0, 0, "NT SERVICE\$Nome")
+        # Os argumentos vão num ficheiro do próprio java: pelo cmd, um «%» ou um «&» no nome da pasta mudava-os.
+        $argumentos = @('-jar', "$(Split-Path $Pacote)\servico\servidor.jar") + $Comando +
+            "--configuracao=$PastaServidor\servidor.properties", "--configuracao=$tmp\ferramenta.properties"
+        [IO.File]::WriteAllLines("$tmp\argumentos.txt", [string[]]($argumentos | ForEach-Object { '"' + $_.Replace('\', '\\') + '"' }), [Text.Encoding]::Default)
+        # Sem o «<nul», a ferramenta ficava à espera do Código para sempre, numa consola que ninguém vê.
+        Set-Content -LiteralPath "$tmp\correr.cmd" -Encoding ascii @(
+            "@`"$Pacote\java\bin\java.exe`" `"@%~dp0argumentos.txt`" <nul >`"%~dp0saida.txt`" 2>&1",
+            '@>"%~dp0codigo.txt" echo %errorlevel%')
+
+        $executar = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument "/d /c `"$tmp\correr.cmd`"" -WorkingDirectory "$env:SystemRoot\System32"
+        $conta = New-ScheduledTaskPrincipal -UserId "NT SERVICE\$Nome" -LogonType ServiceAccount
+        # Também num portátil a bateria, e sem ficar atrás dos outros programas.
+        $opcoes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit $Prazo -Priority 4
+        Register-ScheduledTask -TaskName $Tarefa -Action $executar -Principal $conta -Settings $opcoes -Force | Out-Null
+        Start-ScheduledTask -TaskName $Tarefa
 
         $parada = 0
         $saida = $null
-        while ($parada -lt 15) {
+        $relogio = [Diagnostics.Stopwatch]::StartNew()
+        while ($parada -lt 15 -and $relogio.Elapsed -lt $Prazo) {
             Start-Sleep 1
             $saida = if (Test-Path -LiteralPath "$tmp\codigo.txt") { "$(Get-Content -LiteralPath "$tmp\codigo.txt")".Trim() }
             if ($saida) { break }
-            # 2: à espera de vez; 4: a correr.
-            if (2, 4 -contains $agenda.GetFolder('\').GetTask($tarefa).State) { $parada = 0 } else { $parada++ }
+            if ('Queued', 'Running' -contains (Get-ScheduledTask -TaskName $Tarefa).State) { $parada = 0 } else { $parada++ }
         }
         if (Test-Path -LiteralPath "$tmp\saida.txt") { Get-Content -LiteralPath "$tmp\saida.txt" -Encoding utf8 | Write-Host }
         if (-not $saida) {
-            Write-Host ('A ferramenta das cópias não chegou a correr ou foi interrompida (tarefa: 0x{0:x}).' -f $agenda.GetFolder('\').GetTask($tarefa).LastTaskResult)
+            if ($relogio.Elapsed -ge $Prazo) { Write-Host "A ferramenta das cópias passou do limite de $($Prazo.TotalMinutes) minutos e foi interrompida." }
+            else { Write-Host ('A ferramenta das cópias não chegou a correr ou foi interrompida (tarefa: 0x{0:x}).' -f (Get-ScheduledTaskInfo -TaskName $Tarefa).LastTaskResult) }
             return 8
         }
         $n = [int]$saida
@@ -187,14 +217,8 @@ function Correr-Ferramenta([string]$Comando, [string]$Codigo) {
         return 8 # a JVM não arrancou, por exemplo
     }
     finally {
-        if ($corrida -and -not $saida) { try { $corrida.Stop() } catch { } } # já podia ter acabado
-        Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
-        # O ficheiro ainda pode estar aberto por instantes, e tem a palavra-passe.
-        foreach ($vez in 1..10) {
-            Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-            if (-not (Test-Path -LiteralPath $tmp)) { break }
-            Start-Sleep 1
-        }
+        if ($segredos) { $segredos.Dispose() }
+        Limpar-Ferramenta
     }
 }
 
@@ -207,10 +231,10 @@ function Exigir-Instalado {
 function Caminho-Completo {
     if ($Pasta -notmatch '^[A-Za-z]:\\') { throw 'Escreva o caminho completo da pasta, com a letra do disco. As pastas de rede não servem. Nada foi alterado.' }
     $completo = [IO.Path]::GetFullPath($Pasta).TrimEnd('\')
-    # O programa recebe o nome na página de códigos do Windows; o cmd e a configuração dão outro sentido a estes sinais.
+    # O programa recebe o nome na página de códigos do Windows; a configuração dá outro sentido ao «$».
     $ansi = [Text.Encoding]::Default
-    if ($completo -match '[%$"]' -or $ansi.GetString($ansi.GetBytes($completo)) -cne $completo) {
-        throw 'O nome da pasta tem sinais que não se podem usar aqui («%», «$» ou letras de outra língua). Nada foi alterado.'
+    if ($completo -match '[$"]' -or $ansi.GetString($ansi.GetBytes($completo)) -cne $completo) {
+        throw 'O nome da pasta tem sinais que não se podem usar aqui («$» ou letras de outra língua). Nada foi alterado.'
     }
     $disco = New-Object IO.DriveInfo ($completo.Substring(0, 1))
     if ($disco.DriveType -eq 'Network') { throw 'As pastas de rede não servem: a conta do serviço não as vê. Nada foi alterado.' }
@@ -249,7 +273,7 @@ function Escolher-Destino {
         exit 10
     }
 
-    $codigo = Correr-Ferramenta "destino `"$destino`""
+    $codigo = Correr-Ferramenta 'destino', $destino -Prazo '00:10:00'
     if ($codigo -ne 0) {
         if ($nova -and -not (Get-ChildItem -LiteralPath $destino -Force)) { Remove-Item -LiteralPath $destino }
         Write-Host 'O destino não mudou.'
@@ -301,22 +325,24 @@ function Repor-Copia {
     }
     catch { throw 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.' }
 
-    $comando = "repor `"$copia`""
-    if ($SemSalvaguarda) { $comando += ' --sem-salvaguarda' }
-    if ($SoDocumentos) { $comando += ' --so-documentos' }
+    $comando = @('repor', $copia)
+    if ($SemSalvaguarda) { $comando += '--sem-salvaguarda' }
+    if ($SoDocumentos) { $comando += '--so-documentos' }
+    # Uma base grande num disco lento demora horas. Isto só apanha o que nunca mais acaba.
+    $prazo = [timespan]'12:00:00'
     $codigo = 8
     # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
     try {
         & $Servico parar
         Write-Host 'A repor. Pode demorar vários minutos.'
-        $codigo = Correr-Ferramenta $comando $env:GESTPRO_CODIGO_DE_RECUPERACAO
+        $codigo = Correr-Ferramenta $comando $env:GESTPRO_CODIGO_DE_RECUPERACAO $prazo
         # A tarefa não tem terminal: é aqui que se pergunta.
         $semNinguem = [Console]::IsInputRedirected -or [Environment]::GetCommandLineArgs() -contains '-NonInteractive'
         foreach ($vez in 1..3) {
             if ($codigo -ne 5 -or $semNinguem) { break }
             $escrito = Read-Host 'Código de recuperação (Enter para desistir)'
             if (-not $escrito) { break }
-            $codigo = Correr-Ferramenta $comando $escrito
+            $codigo = Correr-Ferramenta $comando $escrito $prazo
         }
         Write-Host ''
         switch ($codigo) {
@@ -353,6 +379,7 @@ switch ($Accao) {
     'instalar' {
         $nova = Get-Content -LiteralPath (Join-Path $Pacote 'versao.txt')
         Preparar-Pasta
+        Trancar
         # Só falta numa primeira instalação que não chegou ao fim. Ilegível, não se adivinha.
         $anterior = $null
         if (Test-Path -LiteralPath $VersaoInstalada) {
@@ -394,7 +421,6 @@ SELECT 'CREATE DATABASE gestpro_prova OWNER gestpro' WHERE NOT EXISTS (SELECT FR
 REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC;
 "@
         Por-Config 'GESTPRO_POSTGRES_BIN' $Bin
-        Limpar-Ferramenta
         Escrever $VersaoInstalada $nova
 
         & $Servico instalar -Jar "$Pacote\servidor.jar" -Java "$Pacote\java\bin\java.exe" -Config $Config -WinSW "$Pacote\WinSW.exe"
@@ -408,17 +434,25 @@ REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC;
         if ($LASTEXITCODE -ne 0) { throw 'O servidor não arrancou.' }
         'O servidor GestPro está instalado e a responder.'
     }
-    'parar' { Parar-Tudo }
+    'parar' {
+        Trancar
+        Parar-Tudo
+    }
     'destino' {
         Exigir-Instalado
+        Trancar
+        Limpar-Ferramenta # a de uma janela que se fechou a meio
         Escolher-Destino
     }
     'repor' {
         Exigir-Instalado
+        Trancar
+        Limpar-Ferramenta # a de uma janela que se fechou a meio
         Repor-Copia
     }
     'remover' {
         # Os dados ficam em ProgramData: nunca se apagam sozinhos.
+        Trancar
         Parar-Tudo
         & $Servico remover
         if (Get-Service $ServicoBD -ErrorAction SilentlyContinue) { Executar "$Bin\pg_ctl.exe" unregister -N $ServicoBD | Out-Null }
