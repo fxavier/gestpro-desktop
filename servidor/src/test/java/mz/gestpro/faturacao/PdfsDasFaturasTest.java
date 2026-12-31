@@ -101,7 +101,10 @@ class PdfsDasFaturasTest extends CenarioDeFaturacao {
 
     private static String textoDe(byte[] pdf) {
         try (var d = Loader.loadPDF(pdf)) {
-            return new PDFTextStripper().getText(d);
+            var texto = new PDFTextStripper();
+            texto.setLineSeparator("\n"); // por omissão é o do sistema
+            texto.setPageEnd("\n");
+            return texto.getText(d);
         } catch (java.io.IOException e) {
             throw new java.io.UncheckedIOException(e);
         }

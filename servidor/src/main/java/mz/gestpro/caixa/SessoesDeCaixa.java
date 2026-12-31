@@ -26,6 +26,7 @@ import mz.gestpro.contratos.RegistoExterno;
 import mz.gestpro.contratos.UsoDoModulo;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Series;
+import mz.gestpro.nucleo.Talao;
 import mz.gestprobd.tables.records.MovimentoCaixaRecord;
 import mz.gestprobd.tables.records.SessaoCaixaRecord;
 import org.jooq.Condition;
@@ -34,7 +35,6 @@ import org.jooq.Field;
 import org.jooq.impl.DSL;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -197,10 +197,11 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
             .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(), bd.fetchCount(MOVIMENTO_CAIXA, filtro));
     }
 
-    /** Numa só fotografia: com o caixa aberto, uma venda a meio dava somas que não batiam com o esperado. */
-    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    /** Só depois de terminado: a contagem é cega, e com o caixa aberto o papel mostrava o esperado a quem vai contar. */
+    @Transactional(readOnly = true)
     ResumoDeCaixa.Dados resumir(UUID id) {
         var s = consultar(id);
+        if (s.dados().getEstado().equals(Estado.ABERTA.name())) throw new Recusa(CodigoErro.TERMINAL_COM_CAIXA_ABERTO);
         var terminal = bd.fetchSingle(TERMINAL_POS, TERMINAL_POS.ID.eq(s.dados().getTerminal()));
         var somas = bd.select(MOVIMENTO_CAIXA.TIPO, count(), sum(MOVIMENTO_CAIXA.VALOR)).from(MOVIMENTO_CAIXA).where(MOVIMENTO_CAIXA.SESSAO.eq(id)).groupBy(MOVIMENTO_CAIXA.TIPO)
             .fetch(r -> new ResumoDeCaixa.Soma(r.value1(), r.value2(), ResumoDeCaixa.comSinal(r.value1(), r.value3())));
@@ -266,6 +267,12 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
     @Transactional(readOnly = true)
     public boolean recebeuNaVenda(UUID documento) {
         return bd.fetchExists(MOVIMENTO_CAIXA, MOVIMENTO_CAIXA.DOCUMENTO_ID.eq(documento), MOVIMENTO_CAIXA.TIPO.eq(Movimento.VENDA.name()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] impulso(UUID sessao) {
+        return bd.fetchExists(SESSAO_CAIXA, SESSAO_CAIXA.ID.eq(sessao), SESSAO_CAIXA.ESTADO.eq(Estado.ABERTA.name())) ? Talao.soGaveta() : null;
     }
 
     /** O gancho corre antes da tranca, porque uma venda tranca primeiro a sessão POS. Por isso o estado se lê de novo depois. */

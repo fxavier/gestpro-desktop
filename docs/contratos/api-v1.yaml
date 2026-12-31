@@ -556,7 +556,7 @@ paths:
     get:
       operationId: descarregarFatura
       description: |
-        O PDF guardado. Se ainda não existir, gera-o e guarda-o. Cada entrega fica no registo de impressões, porque quem tem o ficheiro o pode imprimir: se já houve outra impressão ou entrega deste documento que não se saiba ter falhado, vem com «2.ª via» no alto de cada folha, escrita numa cópia. O guardado não muda. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam.
+        O PDF guardado. Se ainda não existir, gera-o e guarda-o. Cada entrega fica no registo de impressões, porque quem tem o ficheiro o pode imprimir: se já houve outra impressão ou entrega deste documento que não se saiba ter falhado, vem com «2.ª via» no alto de cada folha, escrita numa cópia. O guardado não muda. Um HEAD dá NAO_ENCONTRADO, para não gastar uma entrega. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam.
       x-classe: MANUTENCAO
       x-transaccao: propria
       x-modulo: FATURACAO
@@ -1674,6 +1674,7 @@ paths:
       description: |
         O talão da factura ou da Factura-Recibo, que é o próprio documento fiscal, em octetos ESC/POS para o comando nativo `imprimir`. Regista a impressão antes de a entregar.
         Leva «2.ª via» se já houve outra impressão, ou entrega do PDF, que não se saiba ter falhado. Só a primeira via de uma venda com numerário abre a gaveta.
+        Numa venda do POS mostra cada meio de pagamento com o que o cliente entregou, o troco e o que fica em dívida.
         O `id` é do Posto. Repetir o pedido depois de uma falha de rede devolve os mesmos octetos. Dá OPERACAO_JA_REGISTADA com outros dados, de outra pessoa ou de outro Posto, e também depois de se dizer o resultado: para imprimir outra vez usa-se outro `id`.
         Recusado com FATURA_ALTERADA e SERIE_INCOMPLETA, como o PDF, e com REGISTO_DE_SERIES_INDISPONIVEL se o número ainda não estiver no Registo externo: nada fica registado.
       x-modulo: FATURACAO
@@ -1741,7 +1742,8 @@ paths:
     put:
       operationId: registarResultado
       description: |
-        O que aconteceu a uma impressão, ou a uma entrega do PDF. Cada uma tem um só resultado: repetir o mesmo não faz nada, outro dá OPERACAO_JA_REGISTADA.
+        O que aconteceu a uma impressão. Só o Posto que a pediu o diz; de outro dá NAO_ENCONTRADO. Cada uma tem um só resultado: repetir o mesmo não faz nada, outro dá OPERACAO_JA_REGISTADA.
+        Um PDF entregue conta sempre: com FALHOU dá PEDIDO_INVALIDO.
         Só com FALHOU a impressão deixa de contar para a «2.ª via». Por isso, numa impressora que não confirma, só se envia quando o operador diz que não saiu ou segue em frente.
       x-modulo: FATURACAO
       x-por-pin: true
@@ -1767,10 +1769,9 @@ paths:
     post:
       operationId: imprimirResumoDeCaixa
       description: |
-        O resumo do fecho em octetos ESC/POS. Com o caixa ainda aberto sai como provisório. Não é um documento fiscal: não se regista nem leva «2.ª via», e não abre a gaveta.
+        O resumo de um caixa já fechado ou cancelado, em octetos ESC/POS. Com ele aberto dá TERMINAL_COM_CAIXA_ABERTO, porque a contagem é cega e o papel mostrava o esperado. Não é um documento fiscal: não se regista nem leva «2.ª via», e não abre a gaveta.
       x-modulo: CAIXA
       x-por-pin: true
-      x-transaccao: propria
       x-classe: CONSULTA
       x-permissao: caixa:leitura
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConfiguracaoDaImpressora' } } } }
@@ -2532,7 +2533,7 @@ components:
         diferenca: { $ref: '#/components/schemas/Saldo' }
         observacoes: { type: string }
         motivoCancelamento: { type: string }
-        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou' }
     PaginaSessoesDeCaixa:
       type: object
       required: [itens, total]
@@ -2583,6 +2584,7 @@ components:
         autor: { type: string, format: uuid }
         anulado: { type: boolean }
         motivoAnulacao: { type: string }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a um recebimento em numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou' }
     Recebimentos:
       type: object
       required: [itens]
@@ -2990,6 +2992,7 @@ components:
         pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoFeito' } }
         devolucoes: { type: array, items: { $ref: '#/components/schemas/DevolucaoDeVenda' } }
         avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou' }
     PagamentoADevolver:
       type: object
       required: [meio, valor]

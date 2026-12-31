@@ -12,7 +12,7 @@ import mz.gestpro.nucleo.Talao;
 import mz.gestprobd.tables.records.MovimentoCaixaRecord;
 import mz.gestprobd.tables.records.TerminalPosRecord;
 
-/** O fecho em papel, para quem entrega o dinheiro assinar. Não é um documento fiscal. */
+/** Um caixa já terminado, em papel, para quem entrega o dinheiro assinar. Não é um documento fiscal. */
 final class ResumoDeCaixa {
     /** A soma de cada tipo, já com o sinal com que conta para o esperado. */
     record Soma(String tipo, int quantos, BigDecimal valor) {}
@@ -36,22 +36,15 @@ final class ResumoDeCaixa {
     static byte[] compor(Dados d, String impressoPor, Talao.Impressora impressora) {
         var t = new Talao(impressora);
         var s = d.sessao().dados();
-        var estado = Estado.valueOf(s.getEstado());
+        var fechada = s.getEstado().equals(Estado.FECHADA.name());
 
-        t.destacado(() -> {
-            t.centrado("Resumo de caixa");
-            if (estado == Estado.ABERTA) t.centrado("PROVISÓRIO");
-        });
+        t.destacado(() -> t.centrado("Resumo de caixa"));
         t.separador();
         t.texto("Sessão " + s.getNumero());
         t.texto("Terminal " + d.terminal().getCodigo() + " - " + d.terminal().getNome());
-        t.texto("Estado: " + switch (estado) {
-            case ABERTA -> "Aberta";
-            case FECHADA -> "Fechada";
-            case CANCELADA -> "Cancelada";
-        });
+        t.texto("Estado: " + (fechada ? "Fechada" : "Cancelada"));
         t.texto("Aberta em " + Formatos.momento(s.getAbertaEm()));
-        if (estado != Estado.ABERTA) t.texto((estado == Estado.FECHADA ? "Fechada em " : "Cancelada em ") + Formatos.momento(s.getTerminadaEm()));
+        t.texto((fechada ? "Fechada em " : "Cancelada em ") + Formatos.momento(s.getTerminadaEm()));
         if (s.getMotivoCancelamento() != null) t.texto("Motivo: " + s.getMotivoCancelamento());
         t.separador();
 
@@ -59,7 +52,7 @@ final class ResumoDeCaixa {
         NOMES.forEach((tipo, nome) -> d.somas().stream().filter(x -> x.tipo().equals(tipo)).forEach(x -> t.par(nome + " (" + x.quantos() + ")", numero(x.valor()))));
         t.separador();
         t.par("Esperado", numero(d.sessao().esperado()));
-        if (estado == Estado.FECHADA) {
+        if (fechada) {
             t.par("Contado", numero(s.getContado()));
             t.destacado(() -> t.par("DIFERENÇA", numero(s.getDiferenca())));
         }

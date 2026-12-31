@@ -35,11 +35,18 @@ class DevolverTest extends CenarioDoPos {
         assertThat(movimentosDeCaixa(gestor.caixa())).containsExactly("DEVOLUCAO 300.00 Anulação da venda " + a.texto("numero") + " (NC " + nota + ")");
         assertThat(esperado(gestor.caixa())).isEqualTo("200.00");
         assertThat(esperado(b.caixa())).as("o caixa da venda não muda").isEqualTo("1300.00");
-        assertThat(feito(200, pedir("GET", "/pos/vendas/" + v, b.quem(), null)).corpo()).isEqualTo(a.corpo());
+        assertThat(feito(200, pedir("GET", "/pos/vendas/" + v, b.quem(), null)).corpo()).isEqualTo(semGaveta(a));
 
         recusa(VENDA_JA_ANULADA, () -> devolver(gestor.quem(), v, devolucao()));
         recusa(VENDA_JA_ANULADA, () -> devolver(gestor.quem(), v, parte(0, "1", por("CARTAO", "116"))));
         assertThat(valor(String.class, "SELECT operacao || ' ' || (depois ->> 'motivo') FROM registo_auditoria WHERE entidade = 'venda' AND entidade_id = '" + v + "'")).isEqualTo("ANULAR " + MOTIVO);
+    }
+
+    /** O impulso da gaveta só vem na resposta a quem devolveu. */
+    private static tools.jackson.databind.JsonNode semGaveta(R r) {
+        var corpo = (tools.jackson.databind.node.ObjectNode) r.corpo().deepCopy();
+        assertThat(corpo.remove("abrirGaveta")).isNotNull();
+        return corpo;
     }
 
     @Test

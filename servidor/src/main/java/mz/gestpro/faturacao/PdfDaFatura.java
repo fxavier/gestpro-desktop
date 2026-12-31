@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.stream.Stream;
+import mz.gestpro.nucleo.Formatos;
 
 /** O documento que o cliente recebe. Mostra o que ficou gravado na emissão; não volta a fazer contas. */
 final class PdfDaFatura {
@@ -119,7 +120,7 @@ final class PdfDaFatura {
                 papel.texto(texto, MARGEM + 3, y, largura, PEQUENA, SUAVE, false);
                 y -= entrelinha(PEQUENA);
             }
-            celulas(COLUNAS, 1, numero(l.quantidade()), numero(l.precoUnitario()), numero(l.desconto()), percentagem(l.taxaIva()), numero(l.subtotal()), numero(l.iva()), numero(l.total()));
+            celulas(COLUNAS, 1, Formatos.quantidade(l.quantidade()), numero(l.precoUnitario()), numero(l.desconto()), percentagem(l.taxaIva()), numero(l.subtotal()), numero(l.iva()), numero(l.total()));
             fimDaLinha(altura);
         }
     }

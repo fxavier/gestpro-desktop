@@ -3,6 +3,9 @@ package mz.gestpro.faturacao;
 import static mz.gestpro.nucleo.Formatos.numero;
 
 import java.math.BigDecimal;
+import java.util.List;
+import mz.gestpro.faturacao.PagamentosDaVenda.Pago;
+import mz.gestpro.faturacao.Vendas.Meio;
 import mz.gestpro.nucleo.Formatos;
 import mz.gestpro.nucleo.Talao;
 
@@ -15,7 +18,7 @@ final class TalaoFiscal {
 
     private TalaoFiscal() {}
 
-    static byte[] compor(Documento<?> d, boolean segundaVia, boolean abrirGaveta, Talao.Impressora impressora) {
+    static byte[] compor(Documento<?> d, boolean segundaVia, boolean abrirGaveta, List<Pago> pagamentos, Talao.Impressora impressora) {
         var t = new Talao(impressora);
         var fatura = d.especie() == Especie.FATURA;
 
@@ -59,7 +62,8 @@ final class TalaoFiscal {
         t.par("Subtotal (incidência)", dinheiro(d.valor("subtotal")));
         t.par("IVA", dinheiro(d.valor("iva_total")));
         t.destacado(() -> t.par("TOTAL", dinheiro(d.valor("total"))));
-        if (fatura && d.valor("recebido_na_emissao").signum() > 0) t.par("Recebido", dinheiro(d.valor("recebido_na_emissao")));
+        if (!pagamentos.isEmpty()) pagamentos(t, pagamentos);
+        else if (fatura && d.valor("recebido_na_emissao").signum() > 0) t.par("Recebido", dinheiro(d.valor("recebido_na_emissao")));
         t.separador();
 
         if (fatura && d.texto("observacoes") != null) for (var paragrafo : ("Observações: " + d.texto("observacoes")).split("\\R")) t.texto(paragrafo);
@@ -68,6 +72,25 @@ final class TalaoFiscal {
         t.espaco();
         d.mencoes().forEach(t::texto);
         return t.terminar(abrirGaveta);
+    }
+
+    /** Como o gespro, o recebido é o que o cliente entregou, com o troco. A dívida fica no fim. */
+    private static void pagamentos(Talao t, List<Pago> pagamentos) {
+        for (var p : pagamentos) {
+            if (p.meio() == Meio.CREDITO) continue;
+            t.par("Recebido (" + switch (p.meio()) {
+                case DINHEIRO -> "Dinheiro";
+                case CARTAO -> "Cartão";
+                case TRANSFERENCIA -> "Transferência";
+                case CHEQUE -> "Cheque";
+                case MPESA -> "M-Pesa";
+                case EMOLA -> "e-Mola";
+                case CREDITO -> throw new IllegalStateException();
+            } + ")", dinheiro(p.valor().add(p.troco())));
+            if (p.troco().signum() > 0) t.par("Troco", dinheiro(p.troco()));
+        }
+        var divida = Documento.somar(pagamentos.stream().filter(p -> p.meio() == Meio.CREDITO).toList(), Pago::valor);
+        if (divida.signum() > 0) t.par("Em dívida", dinheiro(divida));
     }
 
     private static String dinheiro(BigDecimal valor) {

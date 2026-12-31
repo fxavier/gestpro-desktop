@@ -62,7 +62,7 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
         var queijo = comStock("50", "nome", "Queijo flamengo fatiado à unidade, embalagem económica", "precoVenda", "1250.75");
         var livro = comStock("50", "nome", "Livro escolar da 5.ª classe", "precoVenda", "350", "categoriaIva", "ISENTA");
         var total = "963.04";
-        return vendida(b, venda(b, List.of(linha(arroz, "2"), linha(queijo, "0.335"), linha(livro, "0.7")), Map.of("meio", "DINHEIRO", "valor", total))).texto("fatura");
+        return vendida(b, venda(b, List.of(linha(arroz, "2"), linha(queijo, "0.335"), linha(livro, "0.7")), Map.of("meio", "DINHEIRO", "valor", total, "recebido", "1000"))).texto("fatura");
     }
 
     private String fatura(String cliente, Object linhas, Object... mudancas) {
@@ -81,10 +81,14 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
         var debito = "/notas-debito/" + feito(201, pedir("POST", "/notas-debito", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "fatura", fatura, "natureza", "JUROS_MORA", "motivo", "Atraso de 30 dias",
             "dataEmissao", INICIO, "linhas", List.of(Map.of("descricao", "Juros de mora", "quantidade", "1", "precoUnitario", "120", "desconto", "0", "taxaIva", "0.16"))))).texto("id");
 
+        var avulsa = "/notas-debito/" + feito(201, pedir("POST", "/notas-debito", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", "Portes",
+            "dataEmissao", INICIO, "linhas", List.of(Map.of("descricao", "Portes", "quantidade", "1", "precoUnitario", "50", "desconto", "0", "taxaIva", "0.16"))))).texto("id");
+
         for (int colunas : List.of(32, 42, 48)) {
             for (var pagina : PAGINAS.keySet()) comparar("factura-recibo", primeiraVia(recibo, colunas, pagina), colunas, pagina);
             comparar("factura", primeiraVia("/faturas/" + fatura, colunas, "windows-1252"), colunas, "windows-1252");
             comparar("nota-de-credito", primeiraVia(credito, colunas, "windows-1252"), colunas, "windows-1252");
+            comparar("nota-de-debito-sem-factura", primeiraVia(avulsa, colunas, "windows-1252"), colunas, "windows-1252");
             comparar("nota-de-debito", primeiraVia(debito, colunas, "windows-1252"), colunas, "windows-1252");
         }
         var configuracao = Map.of("colunas", 42, "paginaDeCodigo", Map.of("nome", "windows-1252", "numero", 16));
@@ -107,7 +111,7 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
         var palavras = palavras(talao.corrido());
         var junto = String.join("", talao.linhas()).replaceAll("\\s", "");
         // Os títulos das colunas não existem num talão. A quantidade sai com as casas que tem, e um desconto de zero não sai.
-        var soDaFolha = List.of("Linhas", "Descrição", "Qtd", "Preço", "Desc", "Taxa", "Incidência", "Valor", "Total", "DOCUMENTO", "ADQUIRENTE", "MOTIVO", "OBSERVAÇÕES", "HASH", "DE", "INTEGRIDADE", "0,00", "0,34", "1/1", "2.ª", "via", "·");
+        var soDaFolha = List.of("Linhas", "Descrição", "Qtd", "Preço", "Desc", "Taxa", "Incidência", "Valor", "Total", "DOCUMENTO", "ADQUIRENTE", "MOTIVO", "OBSERVAÇÕES", "HASH", "DE", "INTEGRIDADE", "0,00", "1/1", "2.ª", "via", "·");
         assertThat(palavras(pdf)).as(documento).filteredOn(p -> !soDaFolha.contains(p)).isNotEmpty().allSatisfy(p -> assertThat(palavras.contains(p) || junto.contains(p)).as(p).isTrue());
         var hash = pdf.lines().filter(l -> l.strip().matches("[0-9a-f]{64}")).findFirst().orElseThrow().strip();
         assertThat(junto).as("o mesmo hash").contains(hash);

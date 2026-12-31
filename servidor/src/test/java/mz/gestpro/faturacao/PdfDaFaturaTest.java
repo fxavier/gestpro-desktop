@@ -110,10 +110,13 @@ class PdfDaFaturaTest {
             .append("DOCUMENTO").append("Data de emissão:").append(diaEmMaputo(p)).append("Vencimento:").append(texto(d, "dataVencimento"))
             .append("Moeda:").append(texto(d, "moeda")).append("Regime IVA:").append(texto(e, "regimeIva"))
             .append("Linhas").append("Descrição Qtd. Preço Desc. IVA Incid. Valor IVA Total");
-        for (var l : d.get("linhas")) {
+        for (int i = 0; i < d.get("linhas").size(); i++) {
+            var l = d.get("linhas").get(i);
             s.append(texto(l, "descricao"));
             if (!l.get("motivoIsencao").isNull()) s.append("Motivo de isenção:").append(texto(l, "motivoIsencao"));
-            for (var campo : List.of("quantidade", "precoUnitario", "desconto", "taxaIvaPercent", "incidencia", "iva", "total")) s.append(texto(l, campo));
+            // Diferença esperada: o gespro arredonda a quantidade a duas casas, e a conta deixava de bater.
+            s.append(Formatos.quantidade(new BigDecimal(texto(p.get("linhas").get(i), "quantidade"))));
+            for (var campo : List.of("precoUnitario", "desconto", "taxaIvaPercent", "incidencia", "iva", "total")) s.append(texto(l, campo));
         }
         s.append("Resumo de IVA").append("Taxa Incidência Valor IVA");
         for (var r : d.get("resumoIva")) s.append(texto(r, "taxaPercent")).append(texto(r, "incidencia")).append(texto(r, "iva"));

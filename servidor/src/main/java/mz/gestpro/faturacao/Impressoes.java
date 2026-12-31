@@ -45,12 +45,14 @@ class Impressoes {
     private final Clock clock;
     private final Documentos documentos;
     private final ObjectProvider<Gaveta> gaveta;
+    private final ObjectProvider<PagamentosDaVenda> pagamentos;
 
-    Impressoes(DSLContext bd, Clock clock, Documentos documentos, ObjectProvider<Gaveta> gaveta) {
+    Impressoes(DSLContext bd, Clock clock, Documentos documentos, ObjectProvider<Gaveta> gaveta, ObjectProvider<PagamentosDaVenda> pagamentos) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.gaveta = gaveta;
+        this.pagamentos = pagamentos;
     }
 
     /** O talão, com o registo gravado na mesma transacção: se ela falhar, não há octetos nem registo. */
@@ -62,7 +64,8 @@ class Impressoes {
         i.setPaginaDeCodigo(impressora.paginaDeCodigo().nome());
         i.setNumeroDaPagina(impressora.paginaDeCodigo().numero());
         var segundaVia = registar(i);
-        return new Pedida(id, segundaVia, TalaoFiscal.compor(d, segundaVia, !segundaVia && trouxeDinheiro(especie, documento), impressora));
+        var pagos = especie != Especie.FATURA ? List.<PagamentosDaVenda.Pago>of() : pagamentos.stream().flatMap(p -> p.daFatura(documento).stream()).toList();
+        return new Pedida(id, segundaVia, TalaoFiscal.compor(d, segundaVia, !segundaVia && trouxeDinheiro(especie, documento), pagos, impressora));
     }
 
     /**
@@ -75,7 +78,10 @@ class Impressoes {
     }
 
     void concluir(UUID id, Resultado resultado, String motivo, UtilizadorAutenticado autor) {
-        if (!bd.fetchExists(IMPRESSAO, IMPRESSAO.ID.eq(id))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        // Só no Posto que a pediu: é lá que está a impressora, e quem viu o que saiu.
+        var i = bd.fetchOptional(IMPRESSAO, IMPRESSAO.ID.eq(id), IMPRESSAO.POSTO.eq(autor.posto())).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        // Um PDF entregue já o tem quem o recebeu: a seguinte tem de ir marcada.
+        if (resultado == Resultado.FALHOU && i.getFormato().equals(Formato.A4.name())) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         var r = bd.newRecord(IMPRESSAO_RESULTADO);
         r.setImpressao(id);
         r.setResultado(resultado.name());

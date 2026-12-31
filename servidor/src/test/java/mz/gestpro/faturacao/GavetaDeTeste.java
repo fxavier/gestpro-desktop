@@ -42,4 +42,9 @@ class GavetaDeTeste implements Gaveta {
     public boolean recebeuNaVenda(UUID documento) {
         return caixas.recebeuNaVenda(documento);
     }
+
+    @Override
+    public byte[] impulso(UUID sessao) {
+        return caixas.impulso(sessao);
+    }
 }

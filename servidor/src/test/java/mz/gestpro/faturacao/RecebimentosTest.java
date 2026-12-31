@@ -217,6 +217,24 @@ class RecebimentosTest extends CenarioComDinheiro {
     }
 
     @Test
+    void receberEmNumerarioAbreAGavetaEnquantoOCaixaEstiverAberto() {
+        var impulso = java.util.Base64.getEncoder().encodeToString(mz.gestpro.nucleo.Talao.soGaveta());
+        var fatura = faturaDe116();
+        var nota = debitada(debito()).texto("id");
+        var daFatura = recebimento("10");
+        var daNota = recebimento("116");
+        for (int vez = 0; vez < 2; vez++) {
+            assertThat(recebido(fatura, daFatura).texto("abrirGaveta")).isEqualTo(impulso);
+            assertThat(receberDebito(nota, daNota).texto("abrirGaveta")).isEqualTo(impulso);
+        }
+        assertThat(recebido(fatura, porBanco("5", "MPESA", carteira)).corpo().has("abrirGaveta")).isFalse();
+        assertThat(pedir("GET", "/faturas/" + fatura + "/recebimentos", admin, null).corpo().toString()).doesNotContain("abrirGaveta");
+        fecharCaixa(caixa);
+        assertThat(recebido(fatura, daFatura).corpo().has("abrirGaveta")).as("repetido depois do fecho").isFalse();
+        assertThat(receberDebito(nota, daNota).corpo().has("abrirGaveta")).isFalse();
+    }
+
+    @Test
     void aNotaDeDebitoRecebeSeInteiraEUmaSoVez() {
         var n = debitada(debito()).corpo();
         var id = n.get("id").asString();
@@ -233,7 +251,9 @@ class RecebimentosTest extends CenarioComDinheiro {
         assertThat(lancamento(r.texto("lancamento"))).containsExactly("CX PAGAMENTO Recebimento Recebimento da nota de débito " + n.get("numero").asString(), "111 DEBITO 116.00", "411 CREDITO 116.00");
         var lida = pedir("GET", "/notas-debito/" + id, admin, null).corpo();
         assertThat(lida.get("estado").asString()).isEqualTo("LIQUIDADA");
-        assertThat(lida.get("recebimento")).isEqualTo(r.corpo());
+        var semGaveta = (tools.jackson.databind.node.ObjectNode) r.corpo().deepCopy();
+        assertThat(semGaveta.remove("abrirGaveta")).as("só a resposta ao recebimento abre a gaveta").isNotNull();
+        assertThat(lida.get("recebimento")).isEqualTo(semGaveta);
         recusa(NOTA_JA_TERMINADA, () -> receberDebito(id, recebimento("116")));
         recusa(NOTA_JA_TERMINADA, () -> pedir("POST", "/notas-debito/" + id + "/cancelamento", admin, Map.of("motivo", "Emitida por engano")));
 

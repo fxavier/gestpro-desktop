@@ -30,4 +30,12 @@ public interface Gaveta {
 
     /** Se este documento, ao emitir-se, trouxe dinheiro para um caixa. Só leitura: responde também com o Caixa em Leitura ou desligado. */
     boolean recebeuNaVenda(UUID documento);
+
+    /**
+     * O que o Posto manda à impressora para a gaveta abrir, na resposta de quem lá mexeu em numerário. Também ao repetir o pedido,
+     * mas só com o caixa ainda aberto.
+     *
+     * @return nulo se não é para abrir
+     */
+    byte[] impulso(UUID sessao);
 }

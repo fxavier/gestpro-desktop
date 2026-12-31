@@ -48,11 +48,16 @@ class OperacoesDeRecebimentos {
     record AnulacaoDeRecebimento(@NotNull(message = FALTA) @Size(min = 5, max = 500, message = DE_5_A_500) String motivo, UUID sessaoCaixa) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Recebimento(UUID id, String valor, Instant recebidoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String observacoes, UUID lancamento, UUID autor, boolean anulado, String motivoAnulacao) {
+    record Recebimento(UUID id, String valor, Instant recebidoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String observacoes, UUID lancamento, UUID autor, boolean anulado, String motivoAnulacao,
+            byte[] abrirGaveta) {
         static Recebimento de(Recebimentos.Recebido recebido) {
+            return de(recebido, null);
+        }
+
+        static Recebimento de(Recebimentos.Recebido recebido, byte[] abrirGaveta) {
             var r = recebido.recebimento();
             return new Recebimento(r.getId(), r.getValor().toPlainString(), r.getRecebidoEm(), r.getMeio(), r.getContaBancaria(), r.getSessaoCaixa(), r.getObservacoes(), r.getLancamento(), r.getAutor(),
-                recebido.motivoDaAnulacao() != null, recebido.motivoDaAnulacao());
+                recebido.motivoDaAnulacao() != null, recebido.motivoDaAnulacao(), abrirGaveta);
         }
     }
 
@@ -65,10 +70,12 @@ class OperacoesDeRecebimentos {
 
     private final Recebimentos recebimentos;
     private final Saldos saldos;
+    private final Meios meios;
 
-    OperacoesDeRecebimentos(Recebimentos recebimentos, Saldos saldos) {
+    OperacoesDeRecebimentos(Recebimentos recebimentos, Saldos saldos, Meios meios) {
         this.recebimentos = recebimentos;
         this.saldos = saldos;
+        this.meios = meios;
     }
 
     /** O cartão e o crédito são só do POS. */
@@ -87,14 +94,18 @@ class OperacoesDeRecebimentos {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:pagar")
     Recebimento receberFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoRecebimento p) {
-        return Recebimento.de(recebimentos.receberFatura(id, p.pedido(), autor));
+        return feito(recebimentos.receberFatura(id, p.pedido(), autor));
     }
 
     @PostMapping("/notas-debito/{id}/recebimentos")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:nd:liquidar")
     Recebimento receberNotaDeDebito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoRecebimento p) {
-        return Recebimento.de(recebimentos.receberNotaDeDebito(id, p.pedido(), autor));
+        return feito(recebimentos.receberNotaDeDebito(id, p.pedido(), autor));
+    }
+
+    private Recebimento feito(Recebimentos.Recebido recebido) {
+        return Recebimento.de(recebido, meios.impulso(recebido.recebimento().getSessaoCaixa()));
     }
 
     @PostMapping("/recebimentos/{id}/anulacao")

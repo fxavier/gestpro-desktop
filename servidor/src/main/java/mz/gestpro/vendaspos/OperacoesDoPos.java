@@ -19,6 +19,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import mz.gestpro.caixa.Caixas;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
@@ -111,7 +112,7 @@ class OperacoesDoPos {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Venda(UUID id, String numero, UUID fatura, String faturaNumero, String faturaTipo, UUID sessaoPos, UUID operador, Instant vendidaEm, UUID cliente, String clienteNome,
         String subtotal, String ivaTotal, String total, boolean anulada, List<Linha> linhas, List<PagamentoFeito> pagamentos, List<DevolucaoDeVenda> devolucoes,
-        AvisoDeCredito avisoDeCredito) {}
+        AvisoDeCredito avisoDeCredito, byte[] abrirGaveta) {}
 
     record AvisoDeCredito(String utilizado, String limite) {}
 
@@ -119,12 +120,14 @@ class OperacoesDoPos {
     private final VendasDoPos vendas;
     private final Produtos produtos;
     private final Stock stock;
+    private final Caixas caixas;
 
-    OperacoesDoPos(SessoesPos sessoes, VendasDoPos vendas, Produtos produtos, Stock stock) {
+    OperacoesDoPos(SessoesPos sessoes, VendasDoPos vendas, Produtos produtos, Stock stock, Caixas caixas) {
         this.sessoes = sessoes;
         this.vendas = vendas;
         this.produtos = produtos;
         this.stock = stock;
+        this.caixas = caixas;
     }
 
     @PutMapping("/terminais/{id}/armazem")
@@ -191,9 +194,12 @@ class OperacoesDoPos {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = EMISSAO, modulo = VENDAS_POS, permissao = "pos:operar", porPin = true, aprovavel = true)
     Venda devolverVenda(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovaDevolucao p) {
-        return venda(vendas.devolver(id, new VendasDoPos.Devolucao(p.id(), p.motivo(),
+        var v = vendas.devolver(id, new VendasDoPos.Devolucao(p.id(), p.motivo(),
             p.linhas() == null ? List.of() : p.linhas().stream().map(l -> new LinhaACreditar(l.ordem(), quantidade(l.quantidade()))).toList(),
-            p.devolucao().stream().map(d -> new Vendas.Pagamento(Meio.valueOf(d.meio()), dinheiro(d.valor()))).toList()), autor));
+            p.devolucao().stream().map(d -> new Vendas.Pagamento(Meio.valueOf(d.meio()), dinheiro(d.valor()))).toList()), autor);
+        // Só esta devolução: outra da mesma venda pode ter saído de outro caixa, ou não ter sido em numerário.
+        var caixa = v.devolucoes().stream().map(VendasDoPos.DevolucaoFeita::dados).filter(d -> d.getId().equals(p.id())).findFirst().orElseThrow().getSessaoCaixa();
+        return venda(v, caixa == null ? null : caixas.impulso(caixa));
     }
 
     /** O troco é o que se recebeu a mais, e só o dinheiro o dá. */
@@ -246,6 +252,10 @@ class OperacoesDoPos {
     }
 
     private static Venda venda(VendasDoPos.Venda venda) {
+        return venda(venda, null);
+    }
+
+    private static Venda venda(VendasDoPos.Venda venda, byte[] abrirGaveta) {
         var v = venda.dados();
         var f = venda.fatura();
         var aviso = venda.avisoDeCredito();
@@ -254,6 +264,6 @@ class OperacoesDoPos {
             venda.pagamentos().stream().map(p -> new PagamentoFeito(p.meio(), p.valor().toPlainString(), p.troco().toPlainString(), p.referencia())).toList(),
             venda.devolucoes().stream().map(d -> new DevolucaoDeVenda(d.dados().getId(), d.dados().getAnulacao(), d.nota().numero(), d.dados().getMotivo(), d.dados().getAutor(),
                 d.dados().getAprovadaPor(), instante(d.dados().getFeitaEm()), d.nota().total().toPlainString())).toList(),
-            aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()));
+            aviso == null ? null : new AvisoDeCredito(aviso.utilizado().toPlainString(), aviso.limite().toPlainString()), abrirGaveta);
     }
 }

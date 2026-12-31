@@ -2,6 +2,7 @@ package mz.gestpro.caixa;
 
 import static mz.gestpro.contratos.CodigoErro.NAO_ENCONTRADO;
 import static mz.gestpro.contratos.CodigoErro.PEDIDO_INVALIDO;
+import static mz.gestpro.contratos.CodigoErro.TERMINAL_COM_CAIXA_ABERTO;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.Base64;
@@ -42,24 +43,28 @@ class ResumoDeCaixaTest extends CenarioDeCaixa {
             assertThat(papel.linhas()).contains(par("Fundo inicial", "1000,00", n), par("Vendas (2)", "400,00", n), par("Devoluções (1)", "-20,00", n), par("Sangrias (1)", "-300,00", n),
                 par("Reforços (1)", "15 000,00", n), par("Esperado", "16 080,00", n), par("Contado", "16 075,00", n), par("DIFERENÇA", "-5,00", n));
             assertThat(papel.corrido()).contains("Resumo de caixa", "Sessão " + consultar(c).texto("numero"), "Terminal T", "Balcão", "Estado: Fechada", "Aberta em 15/01/2027", "Fechada em 15/01/2027",
-                "Sangria: Depósito no banco", "Reforço: Trocos", "Observações: Faltaram cinco meticais.", "Impresso por", "Assinatura").doesNotContain("PROVISÓRIO", "Recebimentos");
+                "Sangria: Depósito no banco", "Reforço: Trocos", "Observações: Faltaram cinco meticais.", "Impresso por", "Assinatura").doesNotContain("Recebimentos");
             assertThat(papel.maiorLinha()).isEqualTo(n);
             assertThat(papel.gaveta()).isZero();
             assertThat(papel.cortes()).isEqualTo(1);
         }
     }
 
+    /** A contagem é cega: quem conta não pode ler antes o esperado. */
     @Test
-    void comOCaixaAbertoDizQueEProvisorioENaoInventaUmaContagem() {
+    void comOCaixaAbertoNaoHaResumo() {
         var c = aberto(admin, "100");
-        assertThat(papel(c, 42).corrido()).contains("PROVISÓRIO", "Estado: Aberta", "Esperado").doesNotContain("Contado", "DIFERENÇA", "Fechada em");
+        var antes = gravado();
+        assertThat(resumo(c, 42).codigo()).isEqualTo(TERMINAL_COM_CAIXA_ABERTO);
+        assertThat(gravado()).isEqualTo(antes);
         feito(200, cancelar(admin, c));
-        assertThat(papel(c, 42).corrido()).contains("Estado: Cancelada", "Cancelada em", "Motivo: Terminal errado").doesNotContain("PROVISÓRIO", "Contado");
+        assertThat(papel(c, 42).corrido()).contains("Estado: Cancelada", "Cancelada em", "Motivo: Terminal errado").doesNotContain("Contado");
     }
 
     @Test
     void pedirOResumoNaoGravaNada() {
         var c = aberto(admin, "100");
+        feito(200, fechar(admin, c, "100"));
         var antes = gravado();
         papel(c, 32);
         assertThat(gravado()).isEqualTo(antes);
@@ -67,16 +72,32 @@ class ResumoDeCaixaTest extends CenarioDeCaixa {
         assertThat(resumo(c, 33).codigo()).isEqualTo(PEDIDO_INVALIDO);
     }
 
+    /** Só o que entrou por uma venda: o documento de uma devolução ou de um recebimento não abre a gaveta com o talão. */
+    @Test
+    void soUmaVendaTrouxeDinheiroComODocumento() {
+        var c = UUID.fromString(aberto(admin, "100"));
+        for (var tipo : Gaveta.Movimento.values()) {
+            var documento = UUID.randomUUID();
+            emTransaccao(() -> {
+                caixas.exigirAbertaComSaldo(c, postoDoCaixa(c), java.math.BigDecimal.ONE);
+                caixas.registar(c, tipo, java.math.BigDecimal.ONE, "Documento de teste", "Fatura", documento, UUID.randomUUID());
+            });
+            assertThat(caixas.recebeuNaVenda(documento)).as("%s", tipo).isEqualTo(tipo == Gaveta.Movimento.VENDA);
+        }
+    }
+
     @Test
     void sangriaEReforcoTrazemOImpulsoDaGavetaTambemAoRepetir() {
         var c = aberto(admin, "100");
         var soAGaveta = Base64.getEncoder().encodeToString(new byte[] {0x1b, '@', 0x1b, 'p', 0, 25, (byte) 250});
-        for (var rota : List.of("/sangrias", "/reforcos")) {
-            var pedido = movimento("10");
+        var pedidos = Map.of("/sangrias", movimento("10"), "/reforcos", movimento("10"));
+        for (var rota : pedidos.keySet()) {
+            var pedido = pedidos.get(rota);
             for (int vez = 0; vez < 2; vez++) assertThat(feito(201, mover(admin, c, rota, pedido)).texto("abrirGaveta")).as(rota).isEqualTo(soAGaveta);
         }
         assertThat(sangrar(c, movimento("5000")).corpo().has("abrirGaveta")).as("recusada, não abre").isFalse();
         assertThat(consultar(c).corpo().has("abrirGaveta")).isFalse();
         assertThat(feito(200, fechar(admin, c, "100")).corpo().has("abrirGaveta")).isFalse();
+        pedidos.forEach((rota, pedido) -> assertThat(feito(201, mover(admin, c, rota, pedido)).corpo().has("abrirGaveta")).as("repetida depois do fecho").isFalse());
     }
 }

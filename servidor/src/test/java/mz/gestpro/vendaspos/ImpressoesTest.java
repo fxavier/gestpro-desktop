@@ -152,13 +152,15 @@ class ImpressoesTest extends CenarioDoPos {
     void oRegistoDizQuemPediuDeOndeEQuemDisseQueFalhou() {
         var f = fatura();
         var quem = entrarComo("OPERADOR");
+        var dono = idDe(quem);
         var p = pedido();
         feito(201, imprimir(quem, f, p));
-        feito(204, pedir("PUT", "/impressoes/" + p.get("id") + "/resultado", admin, Map.of("resultado", "FALHOU", "motivo", "SEM_PAPEL")));
+        var colega = entrarNoPostoDe(quem);
+        feito(204, pedir("PUT", "/impressoes/" + p.get("id") + "/resultado", colega, Map.of("resultado", "FALHOU", "motivo", "SEM_PAPEL")));
         feito(201, imprimir(admin, f, pedido()));
         var r = feito(200, pedir("GET", f + "/impressoes", admin, null));
         assertThat(lista(r, "itens", "formato", "segundaVia", "pedidaPor", "posto", "resultado", "motivo", "registadoPor")).containsExactlyInAnyOrder(
-            List.of("TALAO", "false", idDe(quem), postoDe(quem), "FALHOU", "SEM_PAPEL", idDe(admin)),
+            List.of("TALAO", "false", dono, postoDe(colega), "FALHOU", "SEM_PAPEL", idDe(colega)),
             java.util.Arrays.asList("TALAO", "false", idDe(admin), postoDe(admin), null, null, null));
         assertThat(pedir("GET", "/faturas/" + UUID.randomUUID() + "/impressoes", admin, null).codigo()).isEqualTo(NAO_ENCONTRADO);
     }
@@ -187,7 +189,7 @@ class ImpressoesTest extends CenarioDoPos {
         var emDinheiro = "/faturas/" + vendida(b, venda(b, p)).texto("fatura");
         var perdida = pedido();
         assertThat(TalaoLido.de(feito(201, imprimir(b.quem(), emDinheiro, perdida)).texto("conteudo"), PAGINA).gaveta()).isEqualTo(1);
-        feito(204, resultado(perdida.get("id"), "FALHOU"));
+        feito(204, pedir("PUT", "/impressoes/" + perdida.get("id") + "/resultado", b.quem(), Map.of("resultado", "FALHOU")));
         assertThat(impresso(b.quem(), emDinheiro).gaveta()).as("a primeira falhou, esta é a primeira via").isEqualTo(1);
         assertThat(impresso(b.quem(), emDinheiro).gaveta()).as("2.ª via").isZero();
 
@@ -223,7 +225,7 @@ class ImpressoesTest extends CenarioDoPos {
     }
 
     @Test
-    void semPermissaoNaoSeImprimeNemSeDizOResultado() {
+    void semSessaoNaoSeImprimeNemSeDizOResultado() {
         var f = fatura();
         var p = pedido();
         feito(201, imprimir(admin, f, p));
@@ -242,7 +244,7 @@ class ImpressoesTest extends CenarioDoPos {
         var antes = retrato();
         var p = pedido();
         feito(201, imprimir(b.quem(), "/faturas/" + venda.texto("fatura"), p));
-        feito(204, resultado(p.get("id"), "FALHOU"));
+        feito(204, pedir("PUT", "/impressoes/" + p.get("id") + "/resultado", b.quem(), Map.of("resultado", "FALHOU")));
         assertThat(imprimir(b.quem(), "/faturas/" + venda.texto("fatura"), com(pedido(), "colunas", 7)).estado()).isEqualTo(400);
         var depois = retrato();
         assertThat(depois.keySet()).allSatisfy(t -> {
@@ -252,12 +254,129 @@ class ImpressoesTest extends CenarioDoPos {
         assertThat(esperado(b.caixa())).isEqualTo("1116.00");
     }
 
+    /** Outra pessoa, no mesmo computador: a sessão anterior acaba. */
+    private String entrarNoPostoDe(String quem) {
+        var nome = "u" + unico();
+        feito(201, pedir("POST", "/utilizadores", admin, Map.of("nomeUtilizador", nome, "nome", "Colega", "palavraPasse", PALAVRA_PASSE, "papeis", List.of("OPERADOR"))));
+        return entrar(nome, PostosDeTeste.da(quem, dados));
+    }
+
+    /** Só quem está à frente da impressora viu se o papel saiu. */
+    @Test
+    void deOutroPostoNemSeDizOResultadoNemSeRepeteOPedido() {
+        var nome = "u" + unico();
+        feito(201, pedir("POST", "/utilizadores", admin, Map.of("nomeUtilizador", nome, "nome", "Uma Pessoa", "palavraPasse", PALAVRA_PASSE, "papeis", List.of("OPERADOR"))));
+        var f = fatura();
+        var p = pedido();
+        feito(201, imprimir(entrar(nome), f, p));
+        var noutroPosto = entrar(nome);
+        recusa(OPERACAO_JA_REGISTADA, () -> imprimir(noutroPosto, f, p));
+        recusa(NAO_ENCONTRADO, () -> pedir("PUT", "/impressoes/" + p.get("id") + "/resultado", noutroPosto, Map.of("resultado", "FALHOU")));
+    }
+
+    /** O Spring atende um HEAD com o método do GET: gastava-se o original sem ninguém o receber. */
+    @Test
+    void umHeadNaoGastaOOriginal() {
+        for (var documento : List.of(fatura(), notaDeCredito(fatura()), notaDeDebito())) {
+            var antes = retrato();
+            assertThat(pedirDe(PostosDeTeste.da(admin, dados), "HEAD", documento + "/pdf", admin, null).estado()).isEqualTo(404);
+            assertThat(retrato()).isEqualTo(antes);
+            assertThat(textoDoPdf(documento)).doesNotContain(MARCA);
+        }
+        assertThat(pedirDe(PostosDeTeste.da(admin, dados), "HEAD", "/faturas", admin, null).estado()).as("numa consulta não faz mal").isEqualTo(200);
+    }
+
+    /** Quem recebeu o PDF tem-no: dizer que falhou punha outro original a circular. */
+    @Test
+    void umPdfEntregueContaSempre() {
+        var f = fatura();
+        assertThat(textoDoPdf(f)).doesNotContain(MARCA);
+        var id = lista(feito(200, pedir("GET", f + "/impressoes", admin, null)), "itens", "id").getFirst().getFirst();
+        recusa(PEDIDO_INVALIDO, () -> resultado(id, "FALHOU"));
+        assertThat(textoDoPdf(f)).contains(MARCA);
+        assertThat(marcada(imprimir(admin, f, pedido()))).isTrue();
+    }
+
+    @Test
+    void aQuantidadeEAMesmaNoPdfENoTalao() {
+        var b = balcao();
+        var f = "/faturas/" + vendida(b, venda(b, List.of(linha(comStock("9", "precoVenda", "1250.75"), "0.335")), por("DINHEIRO", "486.04"))).texto("fatura");
+        assertThat(impresso(f).corrido()).contains("0,335 x 1250,75");
+        assertThat(textoDoPdf(f)).contains("0,335").doesNotContain("0,34");
+    }
+
+    /** Como o gespro: o que o cliente entregou e o troco que levou. O troco só o POS o sabe. */
+    @Test
+    void oTalaoDaVendaMostraCadaMeioOTrocoEOQueFicaEmDivida() {
+        var b = balcao();
+        var p = comStock("50");
+        var emDinheiro = impresso("/faturas/" + vendida(b, venda(b, List.of(linha(p, "1")), com(por("DINHEIRO", "116"), "recebido", "200"))).texto("fatura"));
+        assertThat(emDinheiro.linhas()).contains(par("Recebido (Dinheiro)", "MZN 200,00"), par("Troco", "MZN 84,00"));
+        assertThat(emDinheiro.corrido()).doesNotContain("Em dívida");
+
+        var certo = impresso("/faturas/" + vendida(b, venda(b, p)).texto("fatura"));
+        assertThat(certo.linhas()).contains(par("Recebido (Dinheiro)", "MZN 116,00"));
+        assertThat(certo.corrido()).doesNotContain("Troco");
+
+        var repartida = com(venda(b, List.of(linha(p, "1")), por("CARTAO", "10"), por("MPESA", "20"), por("EMOLA", "5"), por("TRANSFERENCIA", "1"), com(por("DINHEIRO", "30"), "recebido", "50"), por("CREDITO", "50")), "cliente", cliente());
+        var papel = impresso("/faturas/" + vendida(b, repartida).texto("fatura"));
+        assertThat(papel.linhas()).containsSubsequence(par("Recebido (Cartão)", "MZN 10,00"), par("Recebido (M-Pesa)", "MZN 20,00"), par("Recebido (e-Mola)", "MZN 5,00"), par("Recebido (Transferência)", "MZN 1,00"),
+            par("Recebido (Dinheiro)", "MZN 50,00"), par("Troco", "MZN 20,00"), par("Em dívida", "MZN 50,00"));
+        assertThat(impresso(fatura()).corrido()).as("fora do POS").doesNotContain("Recebido", "Troco", "Em dívida");
+    }
+
+    private static String par(String nome, String valor) {
+        return nome + " ".repeat(42 - nome.length() - valor.length()) + valor;
+    }
+
+    /** O dinheiro sai da gaveta: abre com a resposta, também ao repetir, enquanto o caixa estiver aberto. */
+    @Test
+    void devolverOuAnularEmNumerarioAbreAGaveta() {
+        var b = balcao("ADMIN", "0");
+        var p = comStock("50");
+        var parcial = vendida(b, venda(b, List.of(linha(p, "2")), por("DINHEIRO", "232"))).texto("id");
+        assertThat(feito(201, devolver(b.quem(), parcial, parte(0, "1", por("DINHEIRO", "116")))).texto("abrirGaveta")).isEqualTo(IMPULSO);
+        var anulacao = devolucao(por("DINHEIRO", "116"));
+        for (int vez = 0; vez < 2; vez++) assertThat(feito(201, devolver(b.quem(), parcial, anulacao)).texto("abrirGaveta")).isEqualTo(IMPULSO);
+        assertThat(feito(200, pedir("GET", "/pos/vendas/" + parcial, b.quem(), null)).corpo().has("abrirGaveta")).as("consultar não abre").isFalse();
+
+        var aCartao = vendida(b, venda(b, List.of(linha(p, "1")), por("CARTAO", "116")));
+        assertThat(aCartao.corpo().has("abrirGaveta")).isFalse();
+        assertThat(feito(201, devolver(b.quem(), aCartao.texto("id"), devolucao(por("CARTAO", "116")))).corpo().has("abrirGaveta")).as("a cartão").isFalse();
+
+        feito(200, fecharCaixa(b, "0"));
+        assertThat(feito(201, devolver(b.quem(), parcial, anulacao)).corpo().has("abrirGaveta")).as("repetida depois do fecho").isFalse();
+    }
+
+    static final String IMPULSO = java.util.Base64.getEncoder().encodeToString(mz.gestpro.nucleo.Talao.soGaveta());
+
+    @Test
+    void aListaDasImpressoesTemPaginas() {
+        var f = fatura();
+        for (int i = 0; i < 52; i++) feito(201, imprimir(admin, f, pedido()));
+        var primeira = lista(feito(200, pedir("GET", f + "/impressoes", admin, null)), "itens", "id");
+        var segunda = feito(200, pedir("GET", f + "/impressoes?pagina=1", admin, null));
+        assertThat(primeira).hasSize(50);
+        assertThat(lista(segunda, "itens", "id")).hasSize(2).doesNotContainAnyElementsOf(primeira);
+        assertThat(segunda.corpo().get("total").asInt()).isEqualTo(52);
+    }
+
+    private String textoDoPdf(String documento) {
+        var r = pedirBytes(documento + "/pdf", admin);
+        assertThat(r.estado()).isEqualTo(200);
+        try (var d = org.apache.pdfbox.Loader.loadPDF(r.corpo())) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(d);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
     @Test
     void oRegistoSoAceitaAcrescimos() {
         var p = pedido();
         feito(201, imprimir(admin, fatura(), p));
         feito(204, resultado(p.get("id"), "IMPRESSA"));
-        for (var sql : List.of("UPDATE impressao SET segunda_via = NOT segunda_via", "DELETE FROM impressao", "UPDATE impressao_resultado SET resultado = 'FALHOU'", "DELETE FROM impressao_resultado"))
+        for (var sql : List.of("UPDATE impressao SET segunda_via = NOT segunda_via", "DELETE FROM impressao", "UPDATE impressao_resultado SET resultado = 'FALHOU'", "DELETE FROM impressao_resultado", "TRUNCATE impressao_resultado"))
             org.assertj.core.api.Assertions.assertThatThrownBy(() -> bd.execute(sql)).as(sql).isInstanceOf(org.jooq.exception.DataAccessException.class);
     }
 }

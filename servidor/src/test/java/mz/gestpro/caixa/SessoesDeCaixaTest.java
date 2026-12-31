@@ -305,9 +305,7 @@ class SessoesDeCaixaTest extends CenarioDeCaixa {
 
         // A resposta perdeu-se e o Posto só repete depois do fecho.
         var fechado = feito(200, fechar(admin, id, "65"));
-        var repetida = (tools.jackson.databind.node.ObjectNode) feito(201, sangrar(id, sangria)).corpo();
-        assertThat(repetida.remove("abrirGaveta")).as("só a mais, o impulso da gaveta").isNotNull();
-        assertThat(repetida).isEqualTo(fechado.corpo());
+        assertThat(feito(201, sangrar(id, sangria)).corpo()).isEqualTo(fechado.corpo());
         assertThat(feito(201, abrir(admin, pedido)).corpo()).isEqualTo(fechado.corpo());
         assertThat(movimentos(id)).hasSize(4);
     }
