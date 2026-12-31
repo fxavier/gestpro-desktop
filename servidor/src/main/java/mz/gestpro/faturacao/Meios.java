@@ -61,9 +61,9 @@ class Meios {
     }
 
     /** Como {@link Gaveta#impulso}. Nulo também sem Caixa. */
-    byte[] impulso(UUID sessao) {
+    byte[] impulso(UUID sessao, UUID posto) {
         var g = gaveta.getIfAvailable();
-        return g == null || sessao == null ? null : g.impulso(sessao);
+        return g == null || sessao == null ? null : g.impulso(sessao, posto);
     }
 
     private Gaveta gaveta(UUID sessao) {

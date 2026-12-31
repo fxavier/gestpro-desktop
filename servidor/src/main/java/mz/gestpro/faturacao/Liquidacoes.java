@@ -51,8 +51,11 @@ class Liquidacoes {
         this.lancamentos = lancamentos;
     }
 
-    /** @param por só se usa se houver o que devolver; {@code null} se não se escolheu */
-    void liquidar(UUID nota, Escolha por, UtilizadorAutenticado autor) {
+    /**
+     * @param por só se usa se houver o que devolver; {@code null} se não se escolheu
+     * @return a sessão de caixa de onde saiu dinheiro; {@code null} se não saiu de nenhuma
+     */
+    UUID liquidar(UUID nota, Escolha por, UtilizadorAutenticado autor) {
         var n = notas.trancar(nota);
         if (notas.estado(nota) != Estado.EMITIDA) throw new Recusa(CodigoErro.NOTA_JA_TERMINADA);
         var agora = agora();
@@ -65,6 +68,7 @@ class Liquidacoes {
             if (por.meio() == Meio.DINHEIRO) meios.exigirAbertaComSaldo(por.sessaoCaixa(), autor.posto(), aDevolver);
         }
         gravar(n, saidas, "Devolução da nota de crédito " + n.getNumero(), "Devolução da nota de crédito " + n.getNumero(), agora, autor.id());
+        return saidas.isEmpty() ? null : por.sessaoCaixa();
     }
 
     /** Com a fatura trancada. O que uma nota deste valor deixa por devolver depois de abatida a dívida. */

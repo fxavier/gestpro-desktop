@@ -2687,7 +2687,7 @@ export interface components {
             diferenca?: components["schemas"]["Saldo"];
             observacoes?: string;
             motivoCancelamento?: string;
-            /** @description Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou */
+            /** @description Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
             abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         PaginaSessoesDeCaixa: {
@@ -2748,7 +2748,7 @@ export interface components {
             autor: string;
             anulado: boolean;
             motivoAnulacao?: string;
-            /** @description Só na resposta a um recebimento em numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou */
+            /** @description Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
             abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         Recebimentos: {
@@ -2824,6 +2824,8 @@ export interface components {
             lancamento: string;
             linhas: components["schemas"]["LinhaDeFatura"][];
             liquidacoes: components["schemas"]["LiquidacaoFeita"][];
+            /** @description Só na resposta a uma liquidação que devolveu numerário: envia-se à impressora, que abre a gaveta sem gastar papel */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         LiquidacaoDeNota: {
             /** @enum {string} */
@@ -3179,7 +3181,7 @@ export interface components {
             pagamentos: components["schemas"]["PagamentoFeito"][];
             devolucoes: components["schemas"]["DevolucaoDeVenda"][];
             avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
-            /** @description Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou */
+            /** @description Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
             abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
         PagamentoADevolver: {

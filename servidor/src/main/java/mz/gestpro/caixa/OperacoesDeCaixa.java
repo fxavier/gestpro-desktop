@@ -111,14 +111,14 @@ class OperacoesDeCaixa {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:reforco", porPin = true)
     Sessao reforcarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MovimentoManual p) {
-        return sessao(sessoes.mover(p.id(), id, Manual.REFORCO, dinheiro(p.valor()), p.motivo(), autor), sessoes.impulso(id));
+        return sessao(sessoes.mover(p.id(), id, Manual.REFORCO, dinheiro(p.valor()), p.motivo(), autor), sessoes.impulso(id, autor.posto()));
     }
 
     @PostMapping("/{id}/sangrias")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = CAIXA, permissao = "caixa:sangria", porPin = true)
     Sessao sangrarCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MovimentoManual p) {
-        return sessao(sessoes.mover(p.id(), id, Manual.SANGRIA, dinheiro(p.valor()), p.motivo(), autor), sessoes.impulso(id));
+        return sessao(sessoes.mover(p.id(), id, Manual.SANGRIA, dinheiro(p.valor()), p.motivo(), autor), sessoes.impulso(id, autor.posto()));
     }
 
     @PostMapping("/{id}/fecho")

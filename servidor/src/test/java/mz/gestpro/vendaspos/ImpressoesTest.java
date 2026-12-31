@@ -307,12 +307,12 @@ class ImpressoesTest extends CenarioDoPos {
 
     /** Como o gespro: o que o cliente entregou e o troco que levou. O troco só o POS o sabe. */
     @Test
-    void oTalaoDaVendaMostraCadaMeioOTrocoEOQueFicaEmDivida() {
+    void oTalaoDaVendaMostraCadaMeioOTrocoEOQueFicouACredito() {
         var b = balcao();
         var p = comStock("50");
         var emDinheiro = impresso("/faturas/" + vendida(b, venda(b, List.of(linha(p, "1")), com(por("DINHEIRO", "116"), "recebido", "200"))).texto("fatura"));
         assertThat(emDinheiro.linhas()).contains(par("Recebido (Dinheiro)", "MZN 200,00"), par("Troco", "MZN 84,00"));
-        assertThat(emDinheiro.corrido()).doesNotContain("Em dívida");
+        assertThat(emDinheiro.corrido()).doesNotContain("A crédito");
 
         var certo = impresso("/faturas/" + vendida(b, venda(b, p)).texto("fatura"));
         assertThat(certo.linhas()).contains(par("Recebido (Dinheiro)", "MZN 116,00"));
@@ -321,8 +321,8 @@ class ImpressoesTest extends CenarioDoPos {
         var repartida = com(venda(b, List.of(linha(p, "1")), por("CARTAO", "10"), por("MPESA", "20"), por("EMOLA", "5"), por("TRANSFERENCIA", "1"), com(por("DINHEIRO", "30"), "recebido", "50"), por("CREDITO", "50")), "cliente", cliente());
         var papel = impresso("/faturas/" + vendida(b, repartida).texto("fatura"));
         assertThat(papel.linhas()).containsSubsequence(par("Recebido (Cartão)", "MZN 10,00"), par("Recebido (M-Pesa)", "MZN 20,00"), par("Recebido (e-Mola)", "MZN 5,00"), par("Recebido (Transferência)", "MZN 1,00"),
-            par("Recebido (Dinheiro)", "MZN 50,00"), par("Troco", "MZN 20,00"), par("Em dívida", "MZN 50,00"));
-        assertThat(impresso(fatura()).corrido()).as("fora do POS").doesNotContain("Recebido", "Troco", "Em dívida");
+            par("Recebido (Dinheiro)", "MZN 50,00"), par("Troco", "MZN 20,00"), par("A crédito", "MZN 50,00"));
+        assertThat(impresso(fatura()).corrido()).as("fora do POS").doesNotContain("Recebido", "Troco", "A crédito");
     }
 
     private static String par(String nome, String valor) {
@@ -332,13 +332,15 @@ class ImpressoesTest extends CenarioDoPos {
     /** O dinheiro sai da gaveta: abre com a resposta, também ao repetir, enquanto o caixa estiver aberto. */
     @Test
     void devolverOuAnularEmNumerarioAbreAGaveta() {
-        var b = balcao("ADMIN", "0");
+        var b = balcaoDe(admin, "0");
         var p = comStock("50");
         var parcial = vendida(b, venda(b, List.of(linha(p, "2")), por("DINHEIRO", "232"))).texto("id");
         assertThat(feito(201, devolver(b.quem(), parcial, parte(0, "1", por("DINHEIRO", "116")))).texto("abrirGaveta")).isEqualTo(IMPULSO);
         var anulacao = devolucao(por("DINHEIRO", "116"));
         for (int vez = 0; vez < 2; vez++) assertThat(feito(201, devolver(b.quem(), parcial, anulacao)).texto("abrirGaveta")).isEqualTo(IMPULSO);
         assertThat(feito(200, pedir("GET", "/pos/vendas/" + parcial, b.quem(), null)).corpo().has("abrirGaveta")).as("consultar não abre").isFalse();
+        var noutroPosto = entrar("admin", emparelhar());
+        assertThat(feito(201, devolver(noutroPosto, parcial, anulacao)).corpo().has("abrirGaveta")).as("repetida de outro Posto: a gaveta não é a dele").isFalse();
 
         var aCartao = vendida(b, venda(b, List.of(linha(p, "1")), por("CARTAO", "116")));
         assertThat(aCartao.corpo().has("abrirGaveta")).isFalse();

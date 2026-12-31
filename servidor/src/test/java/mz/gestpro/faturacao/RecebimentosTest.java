@@ -229,9 +229,52 @@ class RecebimentosTest extends CenarioComDinheiro {
         }
         assertThat(recebido(fatura, porBanco("5", "MPESA", carteira)).corpo().has("abrirGaveta")).isFalse();
         assertThat(pedir("GET", "/faturas/" + fatura + "/recebimentos", admin, null).corpo().toString()).doesNotContain("abrirGaveta");
+        var noutroPosto = entrar("admin", emparelhar());
+        for (var repetido : List.of(pedir("POST", "/faturas/" + fatura + "/recebimentos", noutroPosto, daFatura), pedir("POST", "/notas-debito/" + nota + "/recebimentos", noutroPosto, daNota))) {
+            assertThat(repetido.estado()).as("%s", repetido.corpo()).isEqualTo(201);
+            assertThat(repetido.corpo().has("abrirGaveta")).as("repetido de outro Posto: a gaveta não é a dele").isFalse();
+        }
+        assertThat(recebido(fatura, daFatura).texto("abrirGaveta")).isEqualTo(impulso);
         fecharCaixa(caixa);
         assertThat(recebido(fatura, daFatura).corpo().has("abrirGaveta")).as("repetido depois do fecho").isFalse();
         assertThat(receberDebito(nota, daNota).corpo().has("abrirGaveta")).isFalse();
+    }
+
+    /** As duas recusam-se ao repetir, por isso a gaveta abre uma vez só. */
+    @Test
+    void anularOuLiquidarEmNumerarioAbreAGaveta() {
+        var impulso = java.util.Base64.getEncoder().encodeToString(mz.gestpro.nucleo.Talao.soGaveta());
+        var fatura = faturaDe116();
+        var debito = debitada(debito()).texto("id");
+        var recebimentos = List.of(recebido(fatura, recebimento("10")).texto("id"), receberDebito(debito, recebimento("116")).texto("id"));
+        // Sai de um caixa aberto agora; aquele onde o dinheiro entrou já fechou.
+        fecharCaixa(caixa);
+        var outra = abrirCaixa("1000");
+        for (var r : recebimentos) {
+            var feita = anular(r, "sessaoCaixa", outra);
+            assertThat(feita.estado()).as("%s", feita.corpo()).isEqualTo(200);
+            assertThat(feita.texto("abrirGaveta")).isEqualTo(impulso);
+            assertThat(anular(r, "sessaoCaixa", outra).corpo().has("abrirGaveta")).as("recusada, não abre").isFalse();
+        }
+        var movel = recebido(fatura, porBanco("5", "MPESA", carteira)).texto("id");
+        var peloBanco = anular(movel);
+        assertThat(peloBanco.estado()).isEqualTo(200);
+        assertThat(peloBanco.corpo().has("abrirGaveta")).as("pelo banco").isFalse();
+
+        var emNumerario = Map.<String, Object>of("meio", "DINHEIRO", "sessaoCaixa", outra);
+        var soAbate = liquidar(creditada(nota(faturaDe116())).texto("id"), emNumerario);
+        assertThat(soAbate.texto("estado")).isEqualTo("LIQUIDADA");
+        assertThat(soAbate.corpo().has("abrirGaveta")).as("só abateu à dívida: não saiu dinheiro").isFalse();
+
+        recebido(fatura, porBanco("116", "MPESA", carteira));
+        var devolvida = creditada(nota(fatura, "linhas", List.of(aCreditar(0, "0.5")))).texto("id");
+        assertThat(liquidar(devolvida, emNumerario).texto("abrirGaveta")).isEqualTo(impulso);
+        assertThat(pedir("GET", "/notas-credito/" + devolvida, admin, null).corpo().has("abrirGaveta")).as("consultar não abre").isFalse();
+        assertThat(liquidar(devolvida, emNumerario).corpo().has("abrirGaveta")).as("recusada, não abre").isFalse();
+        var devolvidaPeloBanco = creditada(nota(fatura, "linhas", List.of(aCreditar(0, "0.5")))).texto("id");
+        var feita = liquidar(devolvidaPeloBanco, Map.of("meio", "TRANSFERENCIA", "contaBancaria", banco));
+        assertThat(feita.texto("estado")).isEqualTo("LIQUIDADA");
+        assertThat(feita.corpo().has("abrirGaveta")).as("pelo banco").isFalse();
     }
 
     @Test

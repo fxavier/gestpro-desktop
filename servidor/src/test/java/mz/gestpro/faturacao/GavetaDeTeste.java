@@ -44,7 +44,7 @@ class GavetaDeTeste implements Gaveta {
     }
 
     @Override
-    public byte[] impulso(UUID sessao) {
-        return caixas.impulso(sessao);
+    public byte[] impulso(UUID sessao, UUID posto) {
+        return caixas.impulso(sessao, posto);
     }
 }

@@ -1,0 +1,40 @@
+[início][gaveta][página 16][negrito]                 Exemplo, Lda.
+[normal]                NUIT: 400000000
+      Av. 24 de Julho, 100, Maputo, Maputo
+     +258 84 000 0000 · loja@exemplo.co.mz
+------------------------------------------------
+[negrito]Factura
+Nº FAT/2027/000002
+[normal]Data de emissão: 15/01/2027
+Vencimento: 14/02/2027
+Moeda: MZN
+Regime IVA: NORMAL
+------------------------------------------------
+Adquirente: Mercearia São João & Irmãos
+NUIT: 400000011
+Rua da Resistência, 12, Matola
+------------------------------------------------
+[negrito]Azeite 1 L
+[normal]1,00 x 100,00
+Incid. 100,00 + IVA 16% 16,00             116,00
+------------------------------------------------
+Resumo de IVA
+16% sobre 100,00                           16,00
+------------------------------------------------
+Subtotal (incidência)                 MZN 100,00
+IVA                                    MZN 16,00
+[negrito]TOTAL                                 MZN 116,00
+[normal]Recebido (Cartão)                      MZN 10,00
+Recebido (Dinheiro)                   MZN 100,00
+Troco                                  MZN 44,00
+A crédito                              MZN 50,00
+------------------------------------------------
+Hash de integridade
+aafa15af1f2d479ac704c02ccf3dcd18ff1eadb40c9f5c40
+d8c4764399286fed
+
+IVA incluído às taxas indicadas (16%).
+Documento processado por programa informático.
+Documento emitido nos termos do Código do IVA
+(Moçambique).
+[corte]

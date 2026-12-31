@@ -271,8 +271,10 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
 
     @Override
     @Transactional(readOnly = true)
-    public byte[] impulso(UUID sessao) {
-        return bd.fetchExists(SESSAO_CAIXA, SESSAO_CAIXA.ID.eq(sessao), SESSAO_CAIXA.ESTADO.eq(Estado.ABERTA.name())) ? Talao.soGaveta() : null;
+    public byte[] impulso(UUID sessao, UUID posto) {
+        var aFrente = bd.fetchExists(bd.selectOne().from(SESSAO_CAIXA).join(TERMINAL_POS).on(TERMINAL_POS.ID.eq(SESSAO_CAIXA.TERMINAL))
+            .where(SESSAO_CAIXA.ID.eq(sessao), SESSAO_CAIXA.ESTADO.eq(Estado.ABERTA.name()), TERMINAL_POS.POSTO.eq(posto)));
+        return aFrente ? Talao.soGaveta() : null;
     }
 
     /** O gancho corre antes da tranca, porque uma venda tranca primeiro a sessão POS. Por isso o estado se lê de novo depois. */

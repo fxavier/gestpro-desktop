@@ -199,7 +199,7 @@ class OperacoesDoPos {
             p.devolucao().stream().map(d -> new Vendas.Pagamento(Meio.valueOf(d.meio()), dinheiro(d.valor()))).toList()), autor);
         // Só esta devolução: outra da mesma venda pode ter saído de outro caixa, ou não ter sido em numerário.
         var caixa = v.devolucoes().stream().map(VendasDoPos.DevolucaoFeita::dados).filter(d -> d.getId().equals(p.id())).findFirst().orElseThrow().getSessaoCaixa();
-        return venda(v, caixa == null ? null : caixas.impulso(caixa));
+        return venda(v, caixa == null ? null : caixas.impulso(caixa, autor.posto()));
     }
 
     /** O troco é o que se recebeu a mais, e só o dinheiro o dá. */

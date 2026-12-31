@@ -95,6 +95,11 @@ class ResumoDeCaixaTest extends CenarioDeCaixa {
             var pedido = pedidos.get(rota);
             for (int vez = 0; vez < 2; vez++) assertThat(feito(201, mover(admin, c, rota, pedido)).texto("abrirGaveta")).as(rota).isEqualTo(soAGaveta);
         }
+        var noutroPosto = entrar("admin", emparelhar());
+        pedidos.forEach((rota, pedido) -> {
+            assertThat(feito(201, pedir("POST", "/caixa/sessoes/" + c + rota, noutroPosto, pedido)).corpo().has("abrirGaveta")).as("repetida de outro Posto: a gaveta não é a dele").isFalse();
+            assertThat(feito(201, pedir("POST", "/caixa/sessoes/" + c + rota, admin, pedido)).texto("abrirGaveta")).isEqualTo(soAGaveta);
+        });
         assertThat(sangrar(c, movimento("5000")).corpo().has("abrirGaveta")).as("recusada, não abre").isFalse();
         assertThat(consultar(c).corpo().has("abrirGaveta")).isFalse();
         assertThat(feito(200, fechar(admin, c, "100")).corpo().has("abrirGaveta")).isFalse();

@@ -33,9 +33,9 @@ public interface Gaveta {
 
     /**
      * O que o Posto manda à impressora para a gaveta abrir, na resposta de quem lá mexeu em numerário. Também ao repetir o pedido,
-     * mas só com o caixa ainda aberto.
+     * mas só com o caixa ainda aberto e a partir do Posto do Terminal dele: noutro, abria a gaveta errada.
      *
      * @return nulo se não é para abrir
      */
-    byte[] impulso(UUID sessao);
+    byte[] impulso(UUID sessao, UUID posto);
 }

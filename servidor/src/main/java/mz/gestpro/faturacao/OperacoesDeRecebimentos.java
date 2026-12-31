@@ -94,24 +94,24 @@ class OperacoesDeRecebimentos {
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:pagar")
     Recebimento receberFatura(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoRecebimento p) {
-        return feito(recebimentos.receberFatura(id, p.pedido(), autor));
+        return feito(recebimentos.receberFatura(id, p.pedido(), autor), autor);
     }
 
     @PostMapping("/notas-debito/{id}/recebimentos")
     @ResponseStatus(HttpStatus.CREATED)
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:nd:liquidar")
     Recebimento receberNotaDeDebito(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoRecebimento p) {
-        return feito(recebimentos.receberNotaDeDebito(id, p.pedido(), autor));
+        return feito(recebimentos.receberNotaDeDebito(id, p.pedido(), autor), autor);
     }
 
-    private Recebimento feito(Recebimentos.Recebido recebido) {
-        return Recebimento.de(recebido, meios.impulso(recebido.recebimento().getSessaoCaixa()));
+    private Recebimento feito(Recebimentos.Recebido recebido, UtilizadorAutenticado autor) {
+        return Recebimento.de(recebido, meios.impulso(recebido.recebimento().getSessaoCaixa(), autor.posto()));
     }
 
     @PostMapping("/recebimentos/{id}/anulacao")
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:gerir")
     Recebimento anularRecebimento(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody AnulacaoDeRecebimento p) {
-        return Recebimento.de(recebimentos.anular(id, obrigatorio(p.motivo()), p.sessaoCaixa(), autor));
+        return Recebimento.de(recebimentos.anular(id, obrigatorio(p.motivo()), p.sessaoCaixa(), autor), meios.impulso(p.sessaoCaixa(), autor.posto()));
     }
 
     @GetMapping("/clientes/{id}/conta-corrente")

@@ -84,7 +84,12 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
         var avulsa = "/notas-debito/" + feito(201, pedir("POST", "/notas-debito", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", "Portes",
             "dataEmissao", INICIO, "linhas", List.of(Map.of("descricao", "Portes", "quantidade", "1", "precoUnitario", "50", "desconto", "0", "taxaIva", "0.16"))))).texto("id");
 
+        var b = balcao();
+        var mista = "/faturas/" + vendida(b, com(venda(b, List.of(linha(comStock("5", "nome", "Azeite 1 L"), "1")), por("CARTAO", "10"), com(por("DINHEIRO", "56"), "recebido", "100"), por("CREDITO", "50")),
+            "cliente", cliente)).texto("fatura");
+
         for (int colunas : List.of(32, 42, 48)) {
+            comparar("venda-mista", primeiraVia(mista, colunas, "windows-1252"), colunas, "windows-1252");
             for (var pagina : PAGINAS.keySet()) comparar("factura-recibo", primeiraVia(recibo, colunas, pagina), colunas, pagina);
             comparar("factura", primeiraVia("/faturas/" + fatura, colunas, "windows-1252"), colunas, "windows-1252");
             comparar("nota-de-credito", primeiraVia(credito, colunas, "windows-1252"), colunas, "windows-1252");
@@ -99,10 +104,14 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
         }
 
         for (var documento : List.of(recibo, "/faturas/" + fatura, credito, debito)) levaTudoOQueOPdfLeva(documento);
+        // A única diferença (servidor.md): o PDF diz o líquido, 66,00, e o talão o entregue e o troco, 10,00 + 100,00 - 44,00.
+        levaTudoOQueOPdfLeva(mista, "66,00");
+        assertThat(TalaoLido.de(primeiraOuSegunda(mista), "windows-1252").linhas()).filteredOn(l -> l.matches("(Recebido|Troco|A crédito).*")).extracting(l -> l.replaceAll(" +", " "))
+            .containsExactly("Recebido (Cartão) MZN 10,00", "Recebido (Dinheiro) MZN 100,00", "Troco MZN 44,00", "A crédito MZN 50,00");
     }
 
     /** O talão é o documento fiscal: cada palavra e cada valor do PDF está também nele. */
-    private void levaTudoOQueOPdfLeva(String documento) throws Exception {
+    private void levaTudoOQueOPdfLeva(String documento, String... soNoPdf) throws Exception {
         String pdf;
         try (var d = Loader.loadPDF(pedirBytes(documento + "/pdf", admin).corpo())) {
             pdf = Normalizer.normalize(new PDFTextStripper().getText(d), Normalizer.Form.NFC);
@@ -112,7 +121,11 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
         var junto = String.join("", talao.linhas()).replaceAll("\\s", "");
         // Os títulos das colunas não existem num talão. A quantidade sai com as casas que tem, e um desconto de zero não sai.
         var soDaFolha = List.of("Linhas", "Descrição", "Qtd", "Preço", "Desc", "Taxa", "Incidência", "Valor", "Total", "DOCUMENTO", "ADQUIRENTE", "MOTIVO", "OBSERVAÇÕES", "HASH", "DE", "INTEGRIDADE", "0,00", "1/1", "2.ª", "via", "·");
-        assertThat(palavras(pdf)).as(documento).filteredOn(p -> !soDaFolha.contains(p)).isNotEmpty().allSatisfy(p -> assertThat(palavras.contains(p) || junto.contains(p)).as(p).isTrue());
+        for (var p : soNoPdf) {
+            assertThat(palavras(pdf)).as(documento).contains(p);
+            assertThat(palavras).as(documento).doesNotContain(p);
+        }
+        assertThat(palavras(pdf)).as(documento).filteredOn(p -> !soDaFolha.contains(p) && !List.of(soNoPdf).contains(p)).isNotEmpty().allSatisfy(p -> assertThat(palavras.contains(p) || junto.contains(p)).as(p).isTrue());
         var hash = pdf.lines().filter(l -> l.strip().matches("[0-9a-f]{64}")).findFirst().orElseThrow().strip();
         assertThat(junto).as("o mesmo hash").contains(hash);
     }

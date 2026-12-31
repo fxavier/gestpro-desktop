@@ -74,7 +74,7 @@ final class TalaoFiscal {
         return t.terminar(abrirGaveta);
     }
 
-    /** Como o gespro, o recebido é o que o cliente entregou, com o troco. A dívida fica no fim. */
+    /** Como o gespro, o recebido é o que o cliente entregou, com o troco. «A crédito» é o que ficou assim ao emitir, e não a dívida de hoje. */
     private static void pagamentos(Talao t, List<Pago> pagamentos) {
         for (var p : pagamentos) {
             if (p.meio() == Meio.CREDITO) continue;
@@ -89,8 +89,8 @@ final class TalaoFiscal {
             } + ")", dinheiro(p.valor().add(p.troco())));
             if (p.troco().signum() > 0) t.par("Troco", dinheiro(p.troco()));
         }
-        var divida = Documento.somar(pagamentos.stream().filter(p -> p.meio() == Meio.CREDITO).toList(), Pago::valor);
-        if (divida.signum() > 0) t.par("Em dívida", dinheiro(divida));
+        var aCredito = Documento.somar(pagamentos.stream().filter(p -> p.meio() == Meio.CREDITO).toList(), Pago::valor);
+        if (aCredito.signum() > 0) t.par("A crédito", dinheiro(aCredito));
     }
 
     private static String dinheiro(BigDecimal valor) {

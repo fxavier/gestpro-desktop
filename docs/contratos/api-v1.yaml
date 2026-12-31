@@ -2533,7 +2533,7 @@ components:
         diferenca: { $ref: '#/components/schemas/Saldo' }
         observacoes: { type: string }
         motivoCancelamento: { type: string }
-        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto' }
     PaginaSessoesDeCaixa:
       type: object
       required: [itens, total]
@@ -2584,7 +2584,7 @@ components:
         autor: { type: string, format: uuid }
         anulado: { type: boolean }
         motivoAnulacao: { type: string }
-        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a um recebimento em numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto' }
     Recebimentos:
       type: object
       required: [itens]
@@ -2657,6 +2657,7 @@ components:
         lancamento: { type: string, format: uuid }
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeFatura' } }
         liquidacoes: { type: array, items: { $ref: '#/components/schemas/LiquidacaoFeita' } }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma liquidação que devolveu numerário: envia-se à impressora, que abre a gaveta sem gastar papel' }
     LiquidacaoDeNota:
       type: object
       properties:
@@ -2992,7 +2993,7 @@ components:
         pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoFeito' } }
         devolucoes: { type: array, items: { $ref: '#/components/schemas/DevolucaoDeVenda' } }
         avisoDeCredito: { $ref: '#/components/schemas/AvisoDeCredito' }
-        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto' }
     PagamentoADevolver:
       type: object
       required: [meio, valor]
