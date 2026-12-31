@@ -13,10 +13,20 @@ script="$programa\\pacote\\instalacao\\gestpro-instalacao.ps1"
 base='C:\ProgramData\GestPro Base de Dados'
 estado="$RUNNER_TEMP\\estado.json"
 
-ps() { powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "\$ErrorActionPreference='Stop'; $1" | tr -d '\r'; }
-instalacao() { powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" "$1" </dev/null | tr -d '\r'; }
+# Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
+exec </dev/null
+ultimo='o princípio'
+passo() { ultimo=$1; echo "✓ $1 ($SECONDS s)"; }
+# limite <segundos> <comando...>
+limite() {
+  local saida=0
+  timeout -k 10 "$@" || saida=$?
+  case $saida in 124 | 137) echo "PASSOU O LIMITE de $1 s, no passo a seguir a «$ultimo»: ${*:2}" | cut -c1-400 >&2 ;; esac
+  return $saida
+}
+ps() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "\$ErrorActionPreference='Stop'; $1" | tr -d '\r'; }
+instalacao() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" "$@" </dev/null | tr -d '\r'; }
 correr() { ps "exit (Start-Process -FilePath '$1' -ArgumentList '/S ${2:-}' -Wait -PassThru).ExitCode"; }
-passo() { echo "✓ $1 ($SECONDS s)"; }
 
 # Só o agente do CI continua a falar com o exterior.
 cortar_rede() {
@@ -31,6 +41,7 @@ fim() {
   codigo=$?
   repor_rede || true
   if [ "$codigo" != 0 ]; then
+    echo "Falhou no passo a seguir a «$ultimo» ($SECONDS s)." >&2
     # O instalador em silêncio não mostra a razão: repete-se o passo dele à vista, e mostram-se os registos.
     instalacao instalar || true
     ps "Get-ChildItem 'C:\ProgramData\GestPro\logs', '$base\dados\log' -ErrorAction SilentlyContinue | ForEach-Object { \$_.FullName; Get-Content \$_.FullName -Tail 40 }" || true
@@ -39,6 +50,97 @@ fim() {
   exit "$codigo"
 }
 trap fim EXIT
+
+# termina_com <saída> <texto, sem acentos> <argumentos de gestpro-instalacao>
+termina_com() {
+  local saida=0
+  instalacao "${@:3}" >"$RUNNER_TEMP/dito.txt" 2>&1 || saida=$?
+  # O PowerShell parte as mensagens de erro em linhas, e escreve os acentos na página de códigos da consola.
+  if [ "$saida" != "$1" ] || ! tr -d '\r\n' <"$RUNNER_TEMP/dito.txt" | grep -aqF -- "$2"; then
+    cat "$RUNNER_TEMP/dito.txt" >&2
+    echo "Saiu com $saida, e esperava-se $1 e «$2»." >&2
+    return 1
+  fi
+}
+sobre_o_estado() { limite 400 node instaladores/provar.mjs "$1" "$impressao" "$estado" "${@:2}"; }
+# O que há numa pasta dos dados, que só o serviço lê: o /B passa por cima das permissões.
+nos_dados() {
+  ps "\$t = Join-Path \$env:TEMP ([IO.Path]::GetRandomFileName()); robocopy 'C:\ProgramData\GestPro\dados\\$1' \$t /E /B /R:0 /W:0 | Out-Null
+      Get-ChildItem \$t -Recurse -File -ErrorAction SilentlyContinue | ForEach-Object { \$_.Name + ' ' + (Get-FileHash \$_.FullName).Hash }; exit 0"
+}
+esvaziar_nos_dados() {
+  ps "\$v = (New-Item -ItemType Directory -Force \"\$env:TEMP\gestpro-vazia\").FullName; robocopy \$v 'C:\ProgramData\GestPro\dados\\$1' /MIR /B /R:0 /W:0 | Out-Null; exit 0"
+  [ -z "$(nos_dados "$1")" ]
+}
+
+# Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
+copias() {
+  local pasta='C:\Cópias de segurança\GestPro' copia series
+  termina_com 1 'caminho completo' destino copias
+  termina_com 1 'pasta dentro do disco' destino 'C:\'
+  ps "New-Item -ItemType Directory 'C:\alheia', 'C:\de-outra' | Out-Null; Set-Content 'C:\alheia\carta.txt' x; Set-Content 'C:\de-outra\gestpro-destino.txt' outra"
+  termina_com 10 'outras coisas' destino 'C:\alheia'
+  termina_com 10 'pias de outra Instala' destino 'C:\de-outra'
+  ps "if ((icacls 'C:\alheia') -match 'GestProServidor') { throw 'Mudou as permissões de uma pasta alheia.' }
+      if (Select-String -Quiet GESTPRO_COPIAS '$base\servidor.properties') { throw 'Um destino recusado ficou na configuração.' }"
+  sobre_o_estado depois
+  passo 'Destinos que não servem recusados, sem mudar permissões nem configuração'
+
+  termina_com 0 'no mesmo disco dos dados' destino "$pasta"
+  sobre_o_estado destino "$pasta"
+  ps "\$l = 'GESTPRO_COPIAS=C:\\\\C\u00f3pias de seguran\u00e7a\\\\GestPro'
+      foreach (\$f in '$base\servidor.properties', 'C:\ProgramData\GestPro\servidor.properties') { if ((Get-Content \$f) -cnotcontains \$l) { throw \"\$f não tem o destino.\" } }
+      \$quem = (Get-Acl 'C:\Cópias de segurança\GestPro').Access.IdentityReference.Value | Sort-Object -Unique
+      if (\$quem.Count -ne 3) { throw \"Outras contas entram no destino: \$quem\" }"
+  passo 'Destino numa pasta com espaços e acentos, fechada às outras contas'
+
+  sobre_o_estado copiar
+  copia=$pasta\\$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
+  sobre_o_estado depois
+  ps "Copy-Item -Recurse -LiteralPath '$copia' '$pasta\estragada'; Add-Content '$pasta\estragada\base.cms' x"
+  termina_com 3 'Escolha outra' repor "$pasta\\estragada"
+  sobre_o_estado depois
+  passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
+
+  series=$(nos_dados series)
+  [ -n "$series" ]
+  termina_com 0 'gestpro_antes_' repor "$copia"
+  [ "$(nos_dados series)" = "$series" ]
+  [ -n "$(nos_dados salvaguardas)" ]
+  # O que se diz para apagar o que ficou é mesmo assim que se apaga.
+  tr -d '\r' <"$RUNNER_TEMP/dito.txt" | grep -aE '^  (\$env:PGPASSWORD|robocopy) ' >"$RUNNER_TEMP/restos.ps1"
+  [ "$(wc -l <"$RUNNER_TEMP/restos.ps1")" -eq 2 ]
+  ps "$(cat "$RUNNER_TEMP/restos.ps1")
+      if (\$LASTEXITCODE -ge 8) { throw \"robocopy \$LASTEXITCODE\" }; exit 0" >"$RUNNER_TEMP/apagou.txt"
+  grep -q 'DROP DATABASE' "$RUNNER_TEMP/apagou.txt"
+  [ -z "$(nos_dados salvaguardas)" ]
+  [ -n "$(nos_dados faturas)" ]
+  esvaziar_nos_dados faturas
+  termina_com 0 'outra vez a responder' repor "$copia" -SoDocumentos
+  sobre_o_estado reposta
+  passo 'Cópia reposta: os dados voltaram, as séries não se tocaram e nada se emitiu até se decidir'
+
+  # Como noutro computador: sem a chave desta máquina, só o Código de recuperação a abre.
+  esvaziar_nos_dados copias
+  termina_com 5 'Repita com o' repor "$copia"
+  GESTPRO_CODIGO_DE_RECUPERACAO=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado") \
+    termina_com 0 'fica a valer' repor "$copia" -SemSalvaguarda
+  sobre_o_estado reposta
+  ps "if ((Get-ChildItem 'C:\ProgramData\GestPro' -Filter 'ferramenta-*') -or (Get-ScheduledTask 'GestPro*' -ErrorAction SilentlyContinue)) { throw 'Ficou a tarefa ou o ficheiro com as palavras-passe.' }"
+  passo 'Cópia reposta com o Código de recuperação, e nada fica da ferramenta'
+
+  # Uma pen em exFAT, que não tem permissões.
+  printf 'create vdisk file="%s\\pen.vhd" maximum=300\nattach vdisk\ncreate partition primary\nformat fs=exfat quick\nassign letter=P\n' "$RUNNER_TEMP" >"$RUNNER_TEMP/por.txt"
+  printf 'select vdisk file="%s\\pen.vhd"\ndetach vdisk\n' "$RUNNER_TEMP" >"$RUNNER_TEMP/tirar.txt"
+  limite 120 diskpart /s "$RUNNER_TEMP\\por.txt" >/dev/null
+  termina_com 0 'P:\GestPro' destino 'P:\GestPro'
+  sobre_o_estado destino 'P:\GestPro'
+  limite 120 diskpart /s "$RUNNER_TEMP\\tirar.txt" >/dev/null
+  sobre_o_estado sem-pen
+  termina_com 0 'mesmo disco dos dados' destino "$pasta"
+  sobre_o_estado destino "$pasta"
+  passo 'Destino numa pen em exFAT, que sai, e de volta à pasta'
+}
 
 acesso() { instalacao acesso | sed -n "s/^  $1: *//p"; }
 esperar_estado() { ps "(Get-Service '$1').WaitForStatus('$2', '00:01:00')"; }
@@ -84,7 +186,7 @@ passo 'Outra conta não lê as palavras-passe nem os dados, nem altera o program
 
 impressao=$(acesso 'Impressão digital')
 [[ $impressao =~ ^[0-9a-f]{64}$ ]]
-node instaladores/provar.mjs primeira "$impressao" "$(acesso 'Código de arranque')" "$estado"
+limite 400 node instaladores/provar.mjs primeira "$impressao" "$(acesso 'Código de arranque')" "$estado"
 
 # O servidor arranca primeiro e falha sem a base: tem de voltar sozinho quando ela voltar.
 ps "Stop-Service GestProServidor, GestProBaseDados; Start-Service GestProServidor; Start-Sleep 15
@@ -95,9 +197,11 @@ ps "Stop-Service GestProServidor, GestProBaseDados; Start-Service GestProServido
     throw 'O servidor não voltou depois da base.'"
 esperar_estado GestProServidor Running
 "$programa\\pacote\\java\\bin\\java.exe" -version 2>/dev/null
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$programa\\pacote\\instalacao\\gestpro-servico.ps1" arrancar
-node instaladores/provar.mjs depois "$impressao" "$estado"
+limite 900 powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$programa\\pacote\\instalacao\\gestpro-servico.ps1" arrancar
+limite 400 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Depois de reiniciar os dois serviços'
+
+copias
 
 # Como ficou quem instalou a primeira versão deste instalador.
 ps "sc.exe config GestProServidor depend= GestProBaseDados | Out-Null
@@ -105,7 +209,7 @@ ps "sc.exe config GestProServidor depend= GestProBaseDados | Out-Null
 correr "$(cygpath -w "$servidor")"
 ps "if ((Get-Service GestProServidor).ServicesDependedOn) { throw 'O servidor continua a depender da base.' }"
 [ "$(acesso 'Impressão digital')" = "$impressao" ]
-node instaladores/provar.mjs depois "$impressao" "$estado"
+limite 400 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Reinstalado por cima, com os serviços a correr'
 
 # Como se os dados viessem de uma versão anterior: guarda-se uma cópia antes de migrar.
@@ -115,13 +219,13 @@ ps "\$c = @(Get-ChildItem '$base\\copias-de-actualizacao\\0.0.1-*.dump')
     if (\$c.Count -ne 1) { throw 'Falta a cópia.' }
     \$l = & '$programa\\pacote\\pgsql\\bin\\pg_restore.exe' --list \$c[0].FullName
     if (-not (\$l -match 'TABLE DATA public fatura ')) { throw 'A cópia não tem as facturas.' }"
-node instaladores/provar.mjs depois "$impressao" "$estado"
+limite 400 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Actualização com cópia dos dados'
 
 # Como se viessem de uma versão mais recente: recusa-se, e o que está a correr continua.
 ps "Set-Content '$base\\versao.txt' '99.0.0' -NoNewline"
 if instalacao instalar 2>"$RUNNER_TEMP/recusa.txt" >&2; then echo 'Instalou uma versão antiga por cima de dados novos.' >&2; exit 1; fi
-node instaladores/provar.mjs depois "$impressao" "$estado"
+limite 400 node instaladores/provar.mjs depois "$impressao" "$estado"
 tr -d '\r\n' <"$RUNNER_TEMP/recusa.txt" | grep -q '99\.0\.0'
 # Um ficheiro estragado não passa por primeira instalação.
 ps "Set-Content '$base\\versao.txt' ''"
@@ -145,7 +249,7 @@ instalacao instalar
 ps "if (Test-Path '$base\\novo') { throw 'Ficaram os restos.' }
     if (Select-String -Quiet ':28432/' '$base\\servidor.properties') { throw 'Não mudou de porto.' }"
 kill "$ocupa" || true
-node instaladores/provar.mjs depois "$impressao" "$estado"
+limite 400 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Instalação interrompida completada, noutro porto, com os mesmos dados'
 
 # O desinstalador copia-se para uma pasta temporária e volta logo: espera-se pelo fim do trabalho.
@@ -158,7 +262,7 @@ ps "Start-Process '$programa\\uninstall.exe' -ArgumentList '/S' -Wait
 passo 'Removido, com os dados no sítio'
 
 correr "$(cygpath -w "$servidor")"
-node instaladores/provar.mjs depois "$impressao" "$estado"
+limite 400 node instaladores/provar.mjs depois "$impressao" "$estado"
 passo 'Voltou a instalar-se, com os mesmos dados'
 
 correr "$(cygpath -w "$posto")"

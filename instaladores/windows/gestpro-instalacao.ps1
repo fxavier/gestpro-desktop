@@ -1,7 +1,13 @@
 ﻿# O que o instalador do Servidor faz depois de copiar os ficheiros. Corre como administrador, no PowerShell 5.1.
 #   gestpro-instalacao.ps1 instalar | parar | remover | acesso
+#   gestpro-instalacao.ps1 destino <pasta>
+#   gestpro-instalacao.ps1 repor <pasta da cópia> [-SemSalvaguarda | -SoDocumentos]
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
-param([Parameter(Mandatory)][ValidateSet('instalar', 'parar', 'remover', 'acesso')][string]$Accao)
+param(
+    [Parameter(Mandatory, Position = 0)][ValidateSet('instalar', 'parar', 'remover', 'acesso', 'destino', 'repor')][string]$Accao,
+    [Parameter(Position = 1)][string]$Pasta,
+    [switch]$SemSalvaguarda, [switch]$SoDocumentos
+)
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'comum.ps1')
 
@@ -15,6 +21,8 @@ $Config = Join-Path $PastaBD 'servidor.properties'
 $SenhaAdmin = Join-Path $PastaBD 'administrador-da-base.txt'
 $VersaoInstalada = Join-Path $PastaBD 'versao.txt'
 $Servico = Join-Path $PSScriptRoot 'gestpro-servico.ps1'
+# A pasta do servidor, onde a conta dele escreve e mais ninguém, fora os administradores.
+$PastaServidor = Join-Path $env:ProgramData 'GestPro'
 $Porto = 8443
 
 function Nova-Senha {
@@ -45,6 +53,19 @@ function Escrever([string]$Destino, [string[]]$Linhas) {
 
 function Da-Config([string]$Nome) {
     (Get-Content -LiteralPath $Config | Where-Object { $_ -like "$Nome=*" }) -replace '^[^=]*=', ''
+}
+
+# O servidor lê o ficheiro em ISO-8859-1, com a «\» especial: o que não é ASCII vai em \uXXXX.
+function Propriedade([string]$Valor) {
+    -join ($Valor.ToCharArray() | ForEach-Object {
+            $n = [int]$_
+            if ($n -eq 92) { '\\' } elseif ($n -lt 32 -or $n -gt 126) { '\u{0:x4}' -f $n } else { [string]$_ }
+        })
+}
+
+function Por-Config([string]$Nome, [string]$Valor) {
+    $outras = @(Get-Content -LiteralPath $Config | Where-Object { $_ -notlike "$Nome=*" })
+    Escrever $Config ($outras + "$Nome=$(Propriedade $Valor)")
 }
 
 function Porto-DaBase { [regex]::Match((Da-Config 'GESTPRO_BD_URL'), ':(\d+)/').Groups[1].Value }
@@ -113,6 +134,213 @@ function Registar-Base {
     Start-Service $ServicoBD
 }
 
+# O que uma ferramenta interrompida deixou, com a palavra-passe do administrador da base dentro.
+function Limpar-Ferramenta {
+    if (Test-Path -LiteralPath $PastaServidor) {
+        Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# A ferramenta das cópias, com a conta do serviço. Ninguém entra com ela: só uma tarefa agendada a consegue usar.
+# As palavras-passe e o código vão num ficheiro que só ela e os administradores lêem. Devolve o código de saída.
+function Correr-Ferramenta([string]$Comando, [string]$Codigo) {
+    Limpar-Ferramenta
+    $tarefa = 'GestPro - copias'
+    $tmp = Join-Path $PastaServidor "ferramenta-$([guid]::NewGuid().ToString('N'))"
+    New-Item -ItemType Directory $tmp | Out-Null
+    $corrida = $null
+    try {
+        $linhas = @("GESTPRO_DADOS=$(Propriedade "$PastaServidor\dados")", 'GESTPRO_BD_ADMIN_UTILIZADOR=postgres',
+            "GESTPRO_BD_ADMIN_PALAVRA_PASSE=$(Get-Content -LiteralPath $SenhaAdmin)")
+        if ($Codigo) { $linhas += "GESTPRO_CODIGO_DE_RECUPERACAO=$(Propriedade $Codigo)" }
+        Escrever "$tmp\ferramenta.properties" $linhas
+
+        $java = "`"$Pacote\java\bin\java.exe`" -jar `"$(Split-Path $Pacote)\servico\servidor.jar`" $Comando" +
+            " `"--configuracao=$PastaServidor\servidor.properties`" `"--configuracao=$tmp\ferramenta.properties`""
+        # O código de saída vai para um ficheiro, que só aparece no fim. A tarefa tem uma consola que ninguém vê: sem o «< nul»,
+        # a ferramenta ficava lá à espera do Código para sempre.
+        $argumentos = "/d /s /c `"$java < nul > `"$tmp\saida.txt`" 2>&1 & > `"$tmp\codigo.txt`" call echo %^errorlevel%`""
+        $executar = New-ScheduledTaskAction -Execute "$env:SystemRoot\System32\cmd.exe" -Argument $argumentos -WorkingDirectory "$env:SystemRoot\System32"
+        # Também num portátil a bateria, sem prazo e sem ficar atrás dos outros programas.
+        $opcoes = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) -Priority 4
+        Register-ScheduledTask -TaskName $tarefa -Action $executar -Settings $opcoes -Force | Out-Null
+        $agenda = New-Object -ComObject 'Schedule.Service'
+        $agenda.Connect()
+        $corrida = $agenda.GetFolder('\').GetTask($tarefa).RunEx($null, 0, 0, "NT SERVICE\$Nome")
+
+        $parada = 0
+        $saida = $null
+        while ($parada -lt 15) {
+            Start-Sleep 1
+            $saida = if (Test-Path -LiteralPath "$tmp\codigo.txt") { "$(Get-Content -LiteralPath "$tmp\codigo.txt")".Trim() }
+            if ($saida) { break }
+            # 2: à espera de vez; 4: a correr.
+            if (2, 4 -contains $agenda.GetFolder('\').GetTask($tarefa).State) { $parada = 0 } else { $parada++ }
+        }
+        if (Test-Path -LiteralPath "$tmp\saida.txt") { Get-Content -LiteralPath "$tmp\saida.txt" -Encoding utf8 | Write-Host }
+        if (-not $saida) {
+            Write-Host ('A ferramenta das cópias não chegou a correr ou foi interrompida (tarefa: 0x{0:x}).' -f $agenda.GetFolder('\').GetTask($tarefa).LastTaskResult)
+            return 8
+        }
+        $n = [int]$saida
+        if ($n -eq 0 -or (2..11 -contains $n)) { return $n }
+        return 8 # a JVM não arrancou, por exemplo
+    }
+    finally {
+        if ($corrida -and -not $saida) { try { $corrida.Stop() } catch { } } # já podia ter acabado
+        Unregister-ScheduledTask -TaskName $tarefa -Confirm:$false -ErrorAction SilentlyContinue
+        # O ficheiro ainda pode estar aberto por instantes, e tem a palavra-passe.
+        foreach ($vez in 1..10) {
+            Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+            if (-not (Test-Path -LiteralPath $tmp)) { break }
+            Start-Sleep 1
+        }
+    }
+}
+
+function Exigir-Instalado {
+    if (-not (Get-Service $Nome -ErrorAction SilentlyContinue) -or -not (Test-Path -LiteralPath $VersaoInstalada)) {
+        throw 'O servidor GestPro não está instalado neste computador, ou a instalação não chegou ao fim.'
+    }
+}
+
+function Caminho-Completo {
+    if ($Pasta -notmatch '^[A-Za-z]:\\') { throw 'Escreva o caminho completo da pasta, com a letra do disco. As pastas de rede não servem. Nada foi alterado.' }
+    $completo = [IO.Path]::GetFullPath($Pasta).TrimEnd('\')
+    # O programa recebe o nome na página de códigos do Windows; o cmd e a configuração dão outro sentido a estes sinais.
+    $ansi = [Text.Encoding]::Default
+    if ($completo -match '[%$"]' -or $ansi.GetString($ansi.GetBytes($completo)) -cne $completo) {
+        throw 'O nome da pasta tem sinais que não se podem usar aqui («%», «$» ou letras de outra língua). Nada foi alterado.'
+    }
+    $disco = New-Object IO.DriveInfo ($completo.Substring(0, 1))
+    if ($disco.DriveType -eq 'Network') { throw 'As pastas de rede não servem: a conta do serviço não as vê. Nada foi alterado.' }
+    if (-not $disco.IsReady) { throw "O disco $($disco.Name) não está ligado. Nada foi alterado." }
+    $completo
+}
+
+function Escolher-Destino {
+    $destino = Caminho-Completo
+    if ($destino.Length -eq 2) { throw "Escolha uma pasta dentro do disco, por exemplo ${destino}\GestPro. Nada foi alterado." }
+    foreach ($nossa in $PastaServidor, $PastaBD, (Split-Path $Pacote)) {
+        if ("$destino\" -like "$nossa\*") { throw 'O destino não pode ficar dentro das pastas do GestPro. Nada foi alterado.' }
+    }
+    $nova = -not (Test-Path -LiteralPath $destino)
+    if (-not $nova -and -not (Test-Path -LiteralPath $destino -PathType Container)) { throw "«$destino» não é uma pasta. Nada foi alterado." }
+    $sid = '*' + [regex]::Match((sc.exe showsid $Nome | Out-String), 'S-1-5-80-[\d-]+').Value
+    try {
+        if ($nova) { New-Item -ItemType Directory $destino | Out-Null }
+        # Em FAT32 e exFAT não há permissões: qualquer conta lá escreve.
+        if ('NTFS', 'ReFS' -contains (New-Object IO.DriveInfo ($destino.Substring(0, 1))).DriveFormat) {
+            if ($nova) {
+                Executar icacls $destino /inheritance:r /grant:r "${Sistema}:(OI)(CI)F" "${Administradores}:(OI)(CI)F" "${sid}:(OI)(CI)M" /q | Out-Null
+            }
+            elseif ((Test-Path -LiteralPath "$destino\gestpro-destino.txt") -or -not (Get-ChildItem -LiteralPath $destino -Force | Select-Object -First 1)) {
+                Executar icacls $destino /grant "${sid}:(OI)(CI)M" /q | Out-Null
+            }
+            else {
+                # As permissões passavam para tudo o que lá está, que é de alguém.
+                Write-Host "«$destino» já tem outras coisas. Escolha uma pasta nova ou vazia. O destino não mudou."
+                exit 10
+            }
+        }
+    }
+    catch {
+        Write-Host "Não se consegue preparar «$destino»: $($_.Exception.Message) O disco pode estar só para leitura. O destino não mudou."
+        exit 10
+    }
+
+    $codigo = Correr-Ferramenta "destino `"$destino`""
+    if ($codigo -ne 0) {
+        if ($nova -and -not (Get-ChildItem -LiteralPath $destino -Force)) { Remove-Item -LiteralPath $destino }
+        Write-Host 'O destino não mudou.'
+        exit $codigo
+    }
+
+    Por-Config 'GESTPRO_COPIAS' $destino
+    & $Servico configurar -Config $Config
+    $voltou = $false
+    try {
+        & $Servico parar
+        & $Servico arrancar
+        $voltou = $LASTEXITCODE -eq 0
+    }
+    finally { if (-not $voltou) { Start-Service $Nome -ErrorAction SilentlyContinue } } # mesmo que alguém interrompa isto
+    if (-not $voltou) { throw 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.' }
+    foreach ($segundo in 1..20) {
+        if (Test-Path -LiteralPath "$destino\registo-series.json") { exit 0 }
+        Start-Sleep 1
+    }
+    Write-Host "AVISO: o serviço ainda não escreveu em «$destino». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta."
+    exit 0
+}
+
+# O que as reposições deixam e nunca se apaga sozinho.
+function Dizer-Restos {
+    $bases = @(Na-Base 'psql' @('-X', '-At', '-d', 'postgres', '-c', "SELECT datname FROM pg_database WHERE datname LIKE 'gestpro\_antes\_%' ORDER BY 1") | Where-Object { $_ })
+    if (-not $bases) { return }
+    Write-Host ''
+    Write-Host 'As bases de dados anteriores e as salvaguardas ocupam espaço e nunca se apagam sozinhas.'
+    Write-Host 'Depois de confirmar que está tudo bem, apague-as assim, no PowerShell como administrador:'
+    foreach ($b in $bases) {
+        Write-Host "  `$env:PGPASSWORD = Get-Content '$SenhaAdmin'; & '$Bin\psql.exe' -h 127.0.0.1 -p $(Porto-DaBase) -U postgres -c 'DROP DATABASE $b'; `$env:PGPASSWORD = `$null"
+    }
+    # A pasta de dados é só do serviço: o /B passa por cima das permissões, e copiar uma pasta vazia apaga o que lá está.
+    Write-Host "  robocopy (New-Item -ItemType Directory -Force `"`$env:TEMP\gestpro-vazia`").FullName '$PastaServidor\dados\salvaguardas' /MIR /B /R:0 /W:0"
+}
+
+function Repor-Copia {
+    if ($SemSalvaguarda -and $SoDocumentos) { throw 'Use só uma das opções: -SemSalvaguarda ou -SoDocumentos.' }
+    $copia = Caminho-Completo
+    # Uma de «salvaguardas» só o serviço a vê: quem a confere é a ferramenta.
+    if ("$copia\" -notlike "$PastaServidor\dados\*" -and -not (Test-Path -LiteralPath "$copia\manifesto.json")) {
+        throw "«$copia» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+    }
+    try {
+        Start-Service $ServicoBD
+        (Get-Service $ServicoBD).WaitForStatus('Running', '00:02:00')
+    }
+    catch { throw 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.' }
+
+    $comando = "repor `"$copia`""
+    if ($SemSalvaguarda) { $comando += ' --sem-salvaguarda' }
+    if ($SoDocumentos) { $comando += ' --so-documentos' }
+    $codigo = 8
+    # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
+    try {
+        & $Servico parar
+        Write-Host 'A repor. Pode demorar vários minutos.'
+        $codigo = Correr-Ferramenta $comando $env:GESTPRO_CODIGO_DE_RECUPERACAO
+        # A tarefa não tem terminal: é aqui que se pergunta.
+        $semNinguem = [Console]::IsInputRedirected -or [Environment]::GetCommandLineArgs() -contains '-NonInteractive'
+        foreach ($vez in 1..3) {
+            if ($codigo -ne 5 -or $semNinguem) { break }
+            $escrito = Read-Host 'Código de recuperação (Enter para desistir)'
+            if (-not $escrito) { break }
+            $codigo = Correr-Ferramenta $comando $escrito
+        }
+        Write-Host ''
+        switch ($codigo) {
+            2 { Write-Host 'Falta configuração. Repita a instalação do Servidor e tente outra vez.' }
+            3 { Write-Host "Escolha outra cópia. Se esta está bem, a conta do serviço pode não a conseguir ler: copie a pasta das cópias inteira para uma nova em C:\, e repita." }
+            4 { Write-Host 'Instale primeiro a versão mais recente do GestPro, e repita.' }
+            5 { Write-Host 'Repita com o Código de recuperação que valia quando se fez a cópia.' }
+            6 { Write-Host 'Feche outros programas que estejam a usar a base de dados, e repita.' }
+            7 { Write-Host 'Se a base de dados actual está estragada, repita com -SemSalvaguarda: mesmo assim ela fica guardada, com outro nome.' }
+            8 { Write-Host 'A reposição não chegou ao fim. Pode repeti-la. Se voltar a falhar, contacte o suporte do GestPro.' }
+            9 { Write-Host 'A base de dados está reposta. Quando resolver o que impediu os PDF, repita só para eles, com -SoDocumentos.' }
+            11 { Write-Host 'Liberte espaço no disco dos dados, e repita.' }
+        }
+        if (0, 7, 9, 11 -contains $codigo) { try { Dizer-Restos } catch { Write-Host 'Não se conseguiu ver o que ficou de reposições anteriores.' } }
+    }
+    finally {
+        & $Servico arrancar
+        $voltou = $LASTEXITCODE -eq 0
+    }
+    if (-not $voltou) { throw "O servidor não arrancou depois da reposição (saída $codigo). A razão está acima." }
+    Write-Host 'O servidor GestPro está outra vez a responder.'
+    exit $codigo
+}
+
 $eu = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
 if (-not $eu.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
     if ($Accao -ne 'acesso') { throw 'Execute como administrador.' }
@@ -162,7 +390,11 @@ SELECT 'CREATE ROLE gestpro LOGIN' WHERE NOT EXISTS (SELECT FROM pg_roles WHERE 
 ALTER ROLE gestpro PASSWORD '$senha';
 SELECT 'CREATE DATABASE gestpro OWNER gestpro' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gestpro')\gexec
 REVOKE ALL ON DATABASE gestpro FROM PUBLIC;
+SELECT 'CREATE DATABASE gestpro_prova OWNER gestpro' WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'gestpro_prova')\gexec
+REVOKE ALL ON DATABASE gestpro_prova FROM PUBLIC;
 "@
+        Por-Config 'GESTPRO_POSTGRES_BIN' $Bin
+        Limpar-Ferramenta
         Escrever $VersaoInstalada $nova
 
         & $Servico instalar -Jar "$Pacote\servidor.jar" -Java "$Pacote\java\bin\java.exe" -Config $Config -WinSW "$Pacote\WinSW.exe"
@@ -177,6 +409,14 @@ REVOKE ALL ON DATABASE gestpro FROM PUBLIC;
         'O servidor GestPro está instalado e a responder.'
     }
     'parar' { Parar-Tudo }
+    'destino' {
+        Exigir-Instalado
+        Escolher-Destino
+    }
+    'repor' {
+        Exigir-Instalado
+        Repor-Copia
+    }
     'remover' {
         # Os dados ficam em ProgramData: nunca se apagam sozinhos.
         Parar-Tudo
