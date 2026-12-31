@@ -1,11 +1,12 @@
 # Contrato entre a interface e a ligação nativa
 
-Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os comandos em `cliente/src/ligacao/tauri.ts`; os dois só mudam na thread principal. A interface recebe uma `LigacaoNativa` e nos testes usa outra, sobre o servidor simulado. O Rust regista quatro comandos Tauri com os mesmos campos:
+Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os comandos em `cliente/src/ligacao/tauri.ts`; os dois só mudam na thread principal. A interface recebe uma `LigacaoNativa` e nos testes usa outra, sobre o servidor simulado. O Rust regista cinco comandos Tauri com os mesmos campos:
 
 | Comando | Argumentos | Resultado |
 | --- | --- | --- |
 | `pedir` | `{ pedido: Pedido }` | `Resposta` |
 | `abrir_pdf` | `{ caminho: string, testemunho: string }` | `Resposta` |
+| `guardar_diagnostico` | `{ testemunho: string }` | `Resposta` |
 | `obter_ligacao` | — | `Ligacao` ou `null` |
 | `definir_ligacao` | `{ ligacao: Ligacao }` | nada |
 
@@ -20,11 +21,16 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 | `RESPOSTA_INVALIDA` | O corpo passa de 10 MB ou não é JSON |
 | `PEDIDO_RECUSADO` | O caminho sai de `/api/v1` ou o método não é permitido |
 | `DOCUMENTO_NAO_ABERTO` | O PDF chegou, mas não se conseguiu gravar ou abrir |
+| `DOCUMENTO_NAO_GUARDADO` | O diagnóstico chegou, mas não há pasta de Transferências ou não se conseguiu gravar lá |
 | `LIGACAO_NAO_GUARDADA` | O certificado foi confirmado, mas não se conseguiu gravar a ligação no disco. A anterior, se havia, continua |
 
 ## Abrir um PDF
 
 `abrir_pdf` faz um `GET` com as mesmas regras de `pedir`. Se a resposta for 200 com `application/pdf`, grava-a na pasta `documentos` da cache da aplicação, com um nome que não diz nada do documento, e abre-a no programa de PDF do sistema; devolve `{ estado: 200, corpo: null }`. Uma recusa do servidor volta como em `pedir`, com o corpo JSON. Um 200 de outro tipo é `RESPOSTA_INVALIDA`. A pasta `documentos` é esvaziada quando a aplicação arranca, porque tem dados de clientes. A janela não ganha acesso a ficheiros nem a processos.
+
+## Guardar o diagnóstico
+
+`guardar_diagnostico` faz `GET /diagnostico` com as mesmas regras de `pedir`; o caminho é fixo no Rust, e a interface não escolhe o que se descarrega nem onde. Se a resposta for 200 com `application/zip`, grava-a na pasta das Transferências num ficheiro novo, `gestpro-diagnostico-<segundos desde 1970>.zip`, sem nunca substituir um que exista, e devolve `{ estado: 200, corpo: { ficheiro: "<caminho completo>" } }`. Não o abre. Uma escrita que falhe a meio apaga o que criou. Uma recusa do servidor volta como em `pedir`; um 200 de outro tipo é `RESPOSTA_INVALIDA`. O pacote não tem dados pessoais (ver `servidor.md`, «Diagnóstico»), e por isso fica onde o utilizador o encontra para o enviar.
 
 ## Regras
 
@@ -41,7 +47,7 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 - É o Rust que cria o segredo do Posto: 32 bytes aleatórios do sistema, em base64url sem `=` (43 caracteres). Cria-o e guarda-o **antes** do primeiro pedido a um servidor, num ficheiro que só a conta do utilizador lê, na pasta local da aplicação (em Windows, a que não segue um perfil de domínio), e **nunca o entrega à interface**. O servidor só o aceita no Emparelhamento, no primeiro administrador e na recuperação, e guarda o SHA-256. Assim, uma resposta perdida não tranca ninguém: o Posto já tem o segredo.
 - Se não o conseguir guardar, a promessa falha com `POSTO_NAO_GUARDADO` e **o pedido não sai**: nenhum código se gasta.
 - `definir_ligacao` com a mesma impressão digital mantém o segredo; com outra, cria um novo. O segredo nunca se substitui por o servidor responder `POSTO_NAO_EMPARELHADO`: podia haver um Emparelhamento a caminho.
-- Depois disso junta-o a todos os pedidos, incluindo `abrir_pdf`, em `X-GestPro-Posto`.
+- Depois disso junta-o a todos os pedidos, incluindo `abrir_pdf` e `guardar_diagnostico`, em `X-GestPro-Posto`.
 - `Pedido` ganha `aprovacao?: { utilizador: string; pin: string }`, que o Rust passa aos cabeçalhos `X-GestPro-Aprovador` e `X-GestPro-Aprovacao`. Não a guarda nem a regista.
 - A interface não consegue dar cabeçalhos: só estes existem.
 

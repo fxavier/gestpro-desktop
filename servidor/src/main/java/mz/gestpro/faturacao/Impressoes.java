@@ -65,7 +65,7 @@ class Impressoes {
         i.setNumeroDaPagina(impressora.paginaDeCodigo().numero());
         var segundaVia = registar(i);
         var pagos = especie != Especie.FATURA ? List.<PagamentosDaVenda.Pago>of() : pagamentos.stream().flatMap(p -> p.daFatura(documento).stream()).toList();
-        return new Pedida(id, segundaVia, TalaoFiscal.compor(d, segundaVia, !segundaVia && trouxeDinheiro(especie, documento), pagos, impressora));
+        return new Pedida(id, segundaVia, TalaoFiscal.compor(d, segundaVia, !segundaVia && trouxeDinheiro(especie, documento, autor.posto()), pagos, impressora));
     }
 
     /**
@@ -139,8 +139,8 @@ class Impressoes {
     }
 
     /** A Faturação vende-se sem o Caixa: sem ele, nenhum documento traz numerário. */
-    private boolean trouxeDinheiro(Especie especie, UUID documento) {
+    private boolean trouxeDinheiro(Especie especie, UUID documento, UUID posto) {
         var g = gaveta.getIfAvailable();
-        return especie == Especie.FATURA && g != null && g.recebeuNaVenda(documento);
+        return especie == Especie.FATURA && g != null && g.recebeuNaVenda(documento, posto);
     }
 }

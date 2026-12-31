@@ -1,15 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, Titulo, useAccao } from './comum';
+import { BotaoDeGravar, Campo, Dados, Espera, Formulario, Titulo } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
-import { useAbrirPdf, usePedir } from './contexto';
+import { usePedir } from './contexto';
 import { emDinheiro, emQuantidade, estimar, somar, type Valores } from './dinheiro';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { LinhasDoDocumento } from './Facturas';
 import { recusaDoCampo } from './formularios';
 import { dia, diaEHora, doCampo, paraCampo } from './maputo';
 import { CamposDoMeio, MEIOS, meioDoPedido } from './Meios';
+import { BotaoPdf, Talao, useGaveta } from './Impressao';
 import { decimalDe, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
 import { Recusa, type Esquemas } from './servidor';
@@ -170,10 +171,9 @@ export function NotaDeCredito() {
   const { id } = useParams({ strict: false }) as { id: string };
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const abrirPdf = useAbrirPdf();
+  const abrirGaveta = useGaveta();
   const oferece = useOferece('FATURACAO');
   const razao = useIndisponivel('gravar', 'FATURACAO');
-  const { aDecorrer, erro, executar } = useAccao();
   const [acto, setActo] = useState<'liquidar' | 'cancelar'>();
   const [feito, setFeito] = useState('');
   const { data: n, error, refetch } = useQuery({
@@ -191,11 +191,8 @@ export function NotaDeCredito() {
     <>
       <Titulo key={n.id}>Nota de crédito {n.numero}</Titulo>
       {feito && <p role="status">{feito}</p>}
-      <Erro erro={erro} />
-      {razao && <p className="aviso">{razao}</p>}
-      <button type="button" disabled={aDecorrer} onClick={() => void executar(() => abrirPdf(`/notas-credito/${n.id}/pdf`))}>
-        Abrir PDF
-      </button>
+      <Talao key={n.id} caminho={`/notas-credito/${n.id}`} nome={`nota de crédito ${n.numero}`} garantia="O documento está emitido: não o repita." comPdf />
+      <BotaoPdf caminho={`/notas-credito/${n.id}`} />
       <Dados
         linhas={[
           [
@@ -247,6 +244,7 @@ export function NotaDeCredito() {
           )}
         </div>
       )}
+      {razao && <p className="aviso">{razao}</p>}
       {porTratar && acto === 'liquidar' && (
         <Formulario
           key="liquidar"
@@ -254,12 +252,19 @@ export function NotaDeCredito() {
           indisponivel={razao}
           desistir={{ botao: 'Fechar', aoDesistir: () => setActo(undefined) }}
           enviar={async (dados) => {
-            await pedir('POST', `/notas-credito/${n.id}/liquidacao`, dados('meio') ? meioDoPedido(dados) : {});
+            const liquidada = await pedir<Esquemas['NotaDeCredito']>(
+              'POST',
+              `/notas-credito/${n.id}/liquidacao`,
+              dados('meio') ? meioDoPedido(dados) : {},
+            );
+            abrirGaveta(liquidada.abrirGaveta, `liquidação ${n.id}`);
             await terminar('Nota de crédito liquidada.');
           }}
         >
           <p>Abate primeiro o que está em aberto na factura. Só o que sobrar se devolve, e é preciso dizer como.</p>
-          <ADevolver fatura={n.fatura} total={n.total} />
+          <div className="lugar-do-valor">
+            <ADevolver fatura={n.fatura} total={n.total} />
+          </div>
           <CamposDoMeio semMeio="Sem devolução (só abate na factura)" />
         </Formulario>
       )}

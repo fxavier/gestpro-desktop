@@ -1,16 +1,17 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { AvisoDeCredito, BotaoDeGravar, Erro, Espera, Titulo, useAccao } from './comum';
+import { AvisoDeCredito, BotaoDeGravar, Espera, Titulo } from './comum';
 import { useIndisponivel, useModulos, useOferece } from './consultas';
-import { useAbrirPdf, usePedir, useSessao } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
 import { useEmissao } from './emissao';
+import { BotaoPdf, Talao } from './Impressao';
 import { dia, diaEHora } from './maputo';
 import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
 import { NovaNotaDeDebito } from './NotasDeDebito';
 import { Paginas } from './Paginas';
-import { Recebimentos } from './Recebimentos';
+import { Recebimentos, useRecebimentos } from './Recebimentos';
 import type { Esquemas } from './servidor';
 
 export function Facturas() {
@@ -73,9 +74,7 @@ export function Facturas() {
 export function Factura() {
   const { id } = useParams({ strict: false }) as { id: string };
   const pedir = usePedir();
-  const abrirPdf = useAbrirPdf();
   const { emitida } = useEmissao();
-  const { aDecorrer, erro, executar } = useAccao();
   const { data: f, error, refetch } = useQuery({
     queryKey: ['fatura', id],
     queryFn: () => pedir<Esquemas['Fatura']>('GET', `/faturas/${id}`),
@@ -104,10 +103,8 @@ export function Factura() {
       {emitida?.id === f.id && <p role="status">Factura {f.numero} emitida.</p>}
       {/* Só a resposta à emissão traz o aviso: uma consulta já não. */}
       {emitida?.id === f.id && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
-      <Erro erro={erro} />
-      <button type="button" disabled={aDecorrer} onClick={() => void executar(() => abrirPdf(`/faturas/${f.id}/pdf`))}>
-        Abrir PDF
-      </button>
+      <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: não o repita." comPdf />
+      <BotaoPdf caminho={`/faturas/${f.id}`} />
       <dl>
         {dados.map(
           ([termo, valor]) =>
@@ -144,19 +141,19 @@ function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
   const oferece = useOferece('FATURACAO');
   const razao = useIndisponivel('emitir');
   const [aEmitir, setAEmitir] = useState<'credito' | 'debito'>();
+  // Os recebimentos ficam por cima: os botões esperam por eles, para não descerem debaixo do cursor.
+  const { isFetched } = useRecebimentos(fatura.id);
   if (!pode('faturacao:leitura')) return null;
   return (
     <section aria-label="Notas">
       <h2>Notas de crédito desta factura</h2>
-      <ListaDeNotasDeCredito caminho={`/notas-credito?fatura=${fatura.id}`} pesquisavel={false} />
-      {razao && (oferece('faturacao:nc:emitir') || oferece('faturacao:nd:emitir')) && <p className="aviso">{razao}</p>}
       <div className="accoes">
-        {oferece('faturacao:nc:emitir') && (
+        {isFetched && oferece('faturacao:nc:emitir') && (
           <BotaoDeGravar razao={razao} onClick={() => setAEmitir('credito')}>
             Emitir nota de crédito
           </BotaoDeGravar>
         )}
-        {oferece('faturacao:nd:emitir') && (
+        {isFetched && oferece('faturacao:nd:emitir') && (
           <BotaoDeGravar className="secundario" razao={razao} onClick={() => setAEmitir('debito')}>
             Emitir nota de débito
           </BotaoDeGravar>
@@ -164,6 +161,8 @@ function NotasDaFactura({ fatura }: { fatura: Esquemas['Fatura'] }) {
       </div>
       {aEmitir === 'credito' && <NovaNotaDeCredito fatura={fatura} fechar={() => setAEmitir(undefined)} />}
       {aEmitir === 'debito' && <NovaNotaDeDebito fatura={fatura} fechar={() => setAEmitir(undefined)} />}
+      {razao && (oferece('faturacao:nc:emitir') || oferece('faturacao:nd:emitir')) && <p className="aviso">{razao}</p>}
+      <ListaDeNotasDeCredito caminho={`/notas-credito?fatura=${fatura.id}`} pesquisavel={false} />
     </section>
   );
 }

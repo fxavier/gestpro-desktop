@@ -111,6 +111,65 @@ class RestauroTest extends CenarioDeCopias {
         copia();
     }
 
+    /** Não têm série: voltam com a sua cadeia, e nem a prova dos números nem a decisão têm que ver com elas. */
+    @ParameterizedTest
+    @ValueSource(strings = {"CONTINUAR", "ENCERRAR"})
+    void asDeContingenciaVoltamInteirasEADecisaoNaoLhesToca(String decisao) {
+        emitir(2);
+        registarPapel("A 1");
+        registarPapel("A 2");
+        var contingencia = deContingencia();
+        var regras = regras();
+        assertThat(contingencia).contains("A 1", "A 2");
+        assertThat(regras).contains("contingencia", "fatura_contingencia", "so_acrescimos");
+        var copia = copia();
+        emitir(1);
+        registarPapel("A 3"); // depois da cópia
+        var r = repor(copia, "");
+        assertThat(r.codigo()).as(r.texto()).isZero();
+        assertThat(r.texto()).contains("facturas passadas em papel", "registe-as outra vez");
+        assertThat(deContingencia()).as("todas as colunas, com os hashes").isEqualTo(contingencia);
+        assertThat(regras()).isEqualTo(regras);
+
+        voltar();
+        var lidas = pedir("GET", "/faturas", admin, null).corpo().toString();
+        assertThat(lidas).contains("\"A 1\"", "\"contingencia\":true").doesNotContain("\"A 3\"");
+        assertThat(integridade().get("falhas")).isEmpty();
+        assertThat(situacao().get("motivo").asString()).as("a A 3 que falta não é divergência").isEqualTo("REPOSICAO");
+        assertThat(situacao().get("podeContinuar").asBoolean()).isTrue();
+        assertThat(emitir(fatura()).codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        registarPapel("A 3"); // a mesma, do papel, ainda com as séries por decidir
+        contingencia = deContingencia();
+
+        assertThat(decidir(decisao).estado()).isEqualTo(204);
+        assertThat(deContingencia()).isEqualTo(contingencia);
+        registarPapel("A 4");
+        assertThat(numero(fatura())).matches(decisao.equals("CONTINUAR") ? "FAT/2027/000004" : "FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
+        assertThat(integridade().get("falhas")).isEmpty();
+        parar();
+        voltar();
+        assertThat(situacao().has("motivo")).as("o registo não as conhece, e nada fica por decidir").isFalse();
+        assertThat(new String(ler(ficheiroDoRegisto()), java.nio.charset.StandardCharsets.UTF_8)).doesNotContain("A 4", "CONTINGENCIA");
+        assertThatThrownBy(() -> naBase(b -> b.execute("UPDATE fatura SET observacoes = 'x' WHERE serie IS NULL"))).isInstanceOf(org.jooq.exception.DataAccessException.class);
+        copia();
+    }
+
+    private void registarPapel(String numero) {
+        var r = pedir("POST", "/faturas/contingencia", admin, Map.of("id", java.util.UUID.randomUUID(), "numero", numero, "cliente", cliente, "dataEmissao", "2027-01-10", "dataVencimento", "2027-02-09", "total", "116",
+            "linhas", List.of(Map.of("descricao", "Cimento 50 kg", "quantidade", "1", "precoUnitario", "100", "taxaIva", "0.16"))));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+    }
+
+    private String deContingencia() {
+        return naBase(b -> b.fetch("SELECT to_jsonb(f)::text, (SELECT jsonb_agg(to_jsonb(l) ORDER BY to_jsonb(l)::text)::text FROM fatura_linha l WHERE l.fatura = f.id) FROM fatura f WHERE serie IS NULL ORDER BY sequencia").formatCSV());
+    }
+
+    /** Restrições, índices e gatilhos de todas as tabelas. Sem parênteses: o PostgreSQL tira os que sobram ao voltar a ler a mesma regra. */
+    private String regras() {
+        return (gatilhos() + naBase(b -> b.fetch("SELECT conrelid::regclass::text, conname, convalidated, pg_get_constraintdef(oid) FROM pg_constraint WHERE connamespace = 'public'::regnamespace ORDER BY 1, 2").formatCSV()
+            + b.fetch("SELECT indexname, indexdef FROM pg_indexes WHERE schemaname = 'public' ORDER BY 1").formatCSV())).replaceAll("[()]", "");
+    }
+
     private String impressoes() {
         return naBase(b -> b.fetch("SELECT i.*, r.resultado, r.registado_por FROM impressao i LEFT JOIN impressao_resultado r ON r.impressao = i.id ORDER BY i.id").formatCSV());
     }

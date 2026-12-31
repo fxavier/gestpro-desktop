@@ -33,10 +33,15 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
 
     /** Sempre a primeira via: diz-se que falhou, e a seguinte volta a ser a primeira. */
     private byte[] primeiraVia(String documento, int colunas, String pagina) {
+        return primeiraVia(admin, documento, colunas, pagina);
+    }
+
+    /** De outro Posto que não o do Terminal da venda, o talão não leva a gaveta. */
+    private byte[] primeiraVia(String quem, String documento, int colunas, String pagina) {
         var id = UUID.randomUUID();
-        var r = feito(201, pedir("POST", documento + "/impressoes", admin, Map.of("id", id, "colunas", colunas, "paginaDeCodigo", Map.of("nome", pagina, "numero", PAGINAS.get(pagina)))));
+        var r = feito(201, pedir("POST", documento + "/impressoes", quem, Map.of("id", id, "colunas", colunas, "paginaDeCodigo", Map.of("nome", pagina, "numero", PAGINAS.get(pagina)))));
         assertThat(r.corpo().get("segundaVia").asBoolean()).isFalse();
-        feito(204, pedir("PUT", "/impressoes/" + id + "/resultado", admin, Map.of("resultado", "FALHOU")));
+        feito(204, pedir("PUT", "/impressoes/" + id + "/resultado", quem, Map.of("resultado", "FALHOU")));
         return Base64.getDecoder().decode(r.texto("conteudo"));
     }
 
@@ -89,7 +94,7 @@ class TaloesDeReferenciaTest extends CenarioDoPos {
             "cliente", cliente)).texto("fatura");
 
         for (int colunas : List.of(32, 42, 48)) {
-            comparar("venda-mista", primeiraVia(mista, colunas, "windows-1252"), colunas, "windows-1252");
+            comparar("venda-mista", primeiraVia(b.quem(), mista, colunas, "windows-1252"), colunas, "windows-1252");
             for (var pagina : PAGINAS.keySet()) comparar("factura-recibo", primeiraVia(recibo, colunas, pagina), colunas, pagina);
             comparar("factura", primeiraVia("/faturas/" + fatura, colunas, "windows-1252"), colunas, "windows-1252");
             comparar("nota-de-credito", primeiraVia(credito, colunas, "windows-1252"), colunas, "windows-1252");

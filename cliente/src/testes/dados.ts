@@ -88,3 +88,9 @@ export const FACTURA: Esquemas['Fatura'] = {
     },
   ],
 };
+
+export const IMPRESSORA = {
+  ligacao: { tipo: 'REDE' as const, endereco: '192.168.1.50', porta: 9100 },
+  colunas: 42 as const,
+  paginaDeCodigo: { nome: 'IBM860' as const, numero: 3 },
+};

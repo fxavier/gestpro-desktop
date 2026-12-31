@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use gestpro_cliente::documentos::Documentos;
+use gestpro_cliente::documentos::{Documentos, guardar_diagnostico};
 use gestpro_cliente::ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Servidor};
 use serde_json::{Value, json};
 use servidor::{Comportamento, ServidorDeTeste, impressao, json as resposta, nova_chave};
@@ -468,6 +468,7 @@ fn os_limites_e_as_falhas_sao_os_do_contrato() {
         (Falha::DocumentoNaoAberto, "DOCUMENTO_NAO_ABERTO"),
         (Falha::LigacaoNaoGuardada, "LIGACAO_NAO_GUARDADA"),
         (Falha::PostoNaoGuardado, "POSTO_NAO_GUARDADO"),
+        (Falha::DocumentoNaoGuardado, "DOCUMENTO_NAO_GUARDADO"),
     ] {
         assert_eq!(
             serde_json::to_value(falha).expect("json"),
@@ -582,12 +583,6 @@ async fn se_nao_conseguir_guardar_a_mudanca_de_endereco_fica_a_anterior() {
 
 #[tokio::test]
 async fn um_pdf_chega_inteiro_e_o_resto_nao_passa_por_pdf() {
-    let com_tipo = |estado: &str, tipo: &str, corpo: &str| {
-        em_bruto(&format!(
-            "HTTP/1.1 {estado}\r\nContent-Type: {tipo}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}",
-            corpo.len()
-        ))
-    };
     let casos = [
         (
             com_tipo("200 OK", "application/pdf", "%PDF-1.7"),
@@ -595,6 +590,10 @@ async fn um_pdf_chega_inteiro_e_o_resto_nao_passa_por_pdf() {
         ),
         (
             com_tipo("200 OK", "application/json", "{}"),
+            Err(Falha::RespostaInvalida),
+        ),
+        (
+            com_tipo("200 OK", "application/zip", "PK"),
             Err(Falha::RespostaInvalida),
         ),
         (
@@ -608,10 +607,14 @@ async fn um_pdf_chega_inteiro_e_o_resto_nao_passa_por_pdf() {
         let servidor = Servidor::abrir(&pasta.0, Limites::CONTRATO);
         servidor.definir(teste.ligacao()).await.expect("ligação");
         let obtido = servidor
-            .pedir_pdf("/faturas/1/pdf".to_owned(), "segredo".to_owned())
+            .pedir_ficheiro(
+                "/faturas/1/pdf".to_owned(),
+                "segredo".to_owned(),
+                "application/pdf",
+            )
             .await
             .map(|d| match d {
-                Documento::Pdf(bytes) => Some(String::from_utf8(bytes).expect("texto")),
+                Documento::Ficheiro(bytes) => Some(String::from_utf8(bytes).expect("texto")),
                 Documento::Recusado(r) => {
                     assert_eq!(r.estado, 404);
                     None
@@ -639,6 +642,126 @@ fn os_documentos_recebidos_desaparecem_no_arranque_seguinte() {
     assert!(!um.exists() && !dois.exists());
 }
 
+fn com_tipo(estado: &str, tipo: &str, corpo: &str) -> Comportamento {
+    em_bruto(&format!(
+        "HTTP/1.1 {estado}\r\nContent-Type: {tipo}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{corpo}",
+        corpo.len()
+    ))
+}
+
+const ZIP: &str = "PK\u{3}\u{4}o-pacote-inteiro";
+
+/// Pede o diagnóstico a um servidor que responde assim, para a pasta dada.
+async fn diagnostico(
+    comportamento: Comportamento,
+    pasta: Option<PathBuf>,
+) -> (Result<Value, Falha>, String) {
+    let teste = ServidorDeTeste::novo(comportamento).await;
+    let propria = Pasta::nova();
+    let cliente = Servidor::abrir(&propria.0, LIMITES);
+    cliente.definir(teste.ligacao()).await.expect("ligação");
+    let obtido = guardar_diagnostico(&cliente, pasta, "segredo".to_owned())
+        .await
+        .map(|r| serde_json::to_value(r).expect("json"));
+    (obtido, teste.recebido())
+}
+
+fn transferencias() -> Pasta {
+    let pasta = Pasta::nova();
+    std::fs::create_dir_all(&pasta.0).expect("pasta");
+    pasta
+}
+
+fn ficheiros(pasta: &Pasta) -> Vec<PathBuf> {
+    std::fs::read_dir(&pasta.0)
+        .expect("ler")
+        .map(|f| f.expect("entrada").path())
+        .collect()
+}
+
+#[tokio::test]
+async fn o_diagnostico_fica_inteiro_num_ficheiro_novo() {
+    let pasta = transferencias();
+    let (obtido, recebido) = diagnostico(
+        com_tipo("200 OK", "application/zip", ZIP),
+        Some(pasta.0.clone()),
+    )
+    .await;
+    let [ficheiro] = &ficheiros(&pasta)[..] else {
+        panic!("um ficheiro");
+    };
+    assert_eq!(
+        obtido,
+        Ok(json!({ "estado": 200, "corpo": { "ficheiro": ficheiro.to_str().expect("texto") } }))
+    );
+    assert_eq!(std::fs::read(ficheiro).expect("ler"), ZIP.as_bytes());
+    let nome = ficheiro.file_name().expect("nome").to_string_lossy();
+    let segundos = nome
+        .strip_prefix("gestpro-diagnostico-")
+        .and_then(|n| n.strip_suffix(".zip"))
+        .expect("nome do contrato");
+    assert!(segundos.parse::<u64>().is_ok());
+    assert!(recebido.contains("GET /api/v1/diagnostico HTTP/1.1\r\n"));
+    assert!(recebido.contains("authorization: Bearer segredo\r\n"));
+}
+
+#[tokio::test]
+async fn a_recusa_do_diagnostico_volta_como_veio_e_nada_se_grava() {
+    let pasta = transferencias();
+    let (obtido, _) = diagnostico(
+        com_tipo("403 Forbidden", "application/problem+json", "{}"),
+        Some(pasta.0.clone()),
+    )
+    .await;
+    assert_eq!(obtido, Ok(json!({ "estado": 403, "corpo": {} })));
+    assert!(ficheiros(&pasta).is_empty());
+}
+
+#[tokio::test]
+async fn outro_tipo_nao_passa_por_diagnostico() {
+    for tipo in ["application/pdf", "application/json"] {
+        let pasta = transferencias();
+        let (obtido, _) = diagnostico(com_tipo("200 OK", tipo, "{}"), Some(pasta.0.clone())).await;
+        assert_eq!(obtido, Err(Falha::RespostaInvalida));
+        assert!(ficheiros(&pasta).is_empty());
+    }
+}
+
+#[tokio::test]
+async fn um_ficheiro_que_ja_existe_nao_e_tocado() {
+    let pasta = transferencias();
+    let agora = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("relógio")
+        .as_secs();
+    // O nome leva o segundo: ocupam-se os dos próximos, para o pedido cair num deles.
+    for segundo in agora..agora + 60 {
+        let ficheiro = pasta.0.join(format!("gestpro-diagnostico-{segundo}.zip"));
+        std::fs::write(ficheiro, b"antigo").expect("gravar");
+    }
+    let (obtido, _) = diagnostico(
+        com_tipo("200 OK", "application/zip", ZIP),
+        Some(pasta.0.clone()),
+    )
+    .await;
+    assert_eq!(obtido, Err(Falha::DocumentoNaoGuardado));
+    let todos = ficheiros(&pasta);
+    assert_eq!(todos.len(), 60);
+    for ficheiro in todos {
+        assert_eq!(std::fs::read(ficheiro).expect("ler"), b"antigo");
+    }
+}
+
+#[tokio::test]
+async fn sem_pasta_onde_gravar_diz_o_codigo_novo() {
+    let inexistente = Pasta::nova();
+    for pasta in [None, Some(inexistente.0.clone())] {
+        let (obtido, _) = diagnostico(com_tipo("200 OK", "application/zip", ZIP), pasta).await;
+        assert_eq!(obtido, Err(Falha::DocumentoNaoGuardado));
+    }
+    assert!(!inexistente.0.exists());
+}
+
 /// O segredo do Posto de cada pedido que chegou, por ordem. Um pedido sem ele falha o teste.
 fn segredos(servidor: &ServidorDeTeste) -> Vec<String> {
     let recebido = servidor.recebido();
@@ -664,7 +787,8 @@ async fn o_segredo_do_posto_vai_em_todos_os_pedidos_e_nunca_chega_a_interface() 
     let cliente = Servidor::abrir(&pasta.0, LIMITES);
     cliente.definir(servidor.ligacao()).await.expect("ligação");
     let entregue = cliente.pedir(emparelhar()).await.expect("resposta");
-    let pdf = cliente.pedir_pdf("/faturas/1/pdf".to_owned(), "abc".to_owned());
+    let (caminho, testemunho) = ("/faturas/1/pdf".to_owned(), "abc".to_owned());
+    let pdf = cliente.pedir_ficheiro(caminho, testemunho, "application/pdf");
     pdf.await.expect("resposta");
     let reaberto = Servidor::abrir(&pasta.0, LIMITES);
     reaberto.pedir(consulta()).await.expect("resposta");

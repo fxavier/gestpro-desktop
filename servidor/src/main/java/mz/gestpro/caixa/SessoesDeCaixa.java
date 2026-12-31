@@ -265,8 +265,10 @@ class SessoesDeCaixa implements Caixas, UsoDoModulo {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean recebeuNaVenda(UUID documento) {
-        return bd.fetchExists(MOVIMENTO_CAIXA, MOVIMENTO_CAIXA.DOCUMENTO_ID.eq(documento), MOVIMENTO_CAIXA.TIPO.eq(Movimento.VENDA.name()));
+    public boolean recebeuNaVenda(UUID documento, UUID posto) {
+        return bd.fetchExists(bd.selectOne().from(MOVIMENTO_CAIXA).join(SESSAO_CAIXA).on(SESSAO_CAIXA.ID.eq(MOVIMENTO_CAIXA.SESSAO))
+            .join(TERMINAL_POS).on(TERMINAL_POS.ID.eq(SESSAO_CAIXA.TERMINAL))
+            .where(MOVIMENTO_CAIXA.DOCUMENTO_ID.eq(documento), MOVIMENTO_CAIXA.TIPO.eq(Movimento.VENDA.name()), TERMINAL_POS.POSTO.eq(posto)));
     }
 
     @Override

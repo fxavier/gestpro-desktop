@@ -115,6 +115,7 @@ final class Ferramenta {
             saida.println("Gere outro na janela do GestPro, e guarde-o.");
         } else saida.println("O Código de recuperação que usou é o que fica a valer.");
         saida.println("Se tinha importado um pacote de taxas depois desta cópia, importe-o outra vez.");
+        saida.println("Se registou facturas passadas em papel depois desta cópia, registe-as outra vez a partir do papel.");
         return documentos(r.documentosEmFalta());
     }
 

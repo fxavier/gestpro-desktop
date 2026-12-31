@@ -28,8 +28,11 @@ public interface Gaveta {
     /** Só depois de um dos métodos anteriores, na mesma transacção. O valor é positivo; o sentido vem do tipo. */
     void registar(UUID sessao, Movimento tipo, BigDecimal valor, String descricao, String documentoTipo, UUID documento, UUID autor);
 
-    /** Se este documento, ao emitir-se, trouxe dinheiro para um caixa. Só leitura: responde também com o Caixa em Leitura ou desligado. */
-    boolean recebeuNaVenda(UUID documento);
+    /**
+     * Se este documento, ao emitir-se, trouxe dinheiro para o caixa de um Terminal ligado a este Posto. Não olha para o estado
+     * da sessão, para o mesmo pedido repetido dar os mesmos octetos. Só leitura: responde também com o Caixa em Leitura ou desligado.
+     */
+    boolean recebeuNaVenda(UUID documento, UUID posto);
 
     /**
      * O que o Posto manda à impressora para a gaveta abrir, na resposta de quem lá mexeu em numerário. Também ao repetir o pedido,

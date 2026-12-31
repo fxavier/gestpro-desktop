@@ -74,6 +74,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Linhas da nota de crédito | Livres, só o total conta | Cada uma credita uma linha da fatura; a última leva o que sobra, sem passar um cêntimo |
 | Data de uma nota de crédito ou de débito | Pode ser anterior à da fatura | `NOTA_ANTERIOR_A_FATURA` |
 | Data futura em faturas, notas e recebimentos | Aceite nas faturas; nas notas e recebimentos não se comparou | `PEDIDO_INVALIDO`: uma só data futura fechava a série a tudo o que viesse antes |
+| Facturas passadas em papel numa paragem | Não há | Registam-se com o número e a data do papel, sem gastar números nossos (provisório, questão C7). Permissão nova `faturacao:contingencia:registar`: ADMIN, GESTOR e FINANCEIRO |
 | Ano sem série, com data futura | `SERIE_NAO_ENCONTRADA` | `PEDIDO_INVALIDO` |
 | Receber com uma nota de crédito por liquidar | Até ao que está em aberto | Até ao que está em aberto menos as notas por liquidar |
 | Nota de débito ou fatura a crédito ao Consumidor Final | Só o POS recusa | `CLIENTE_TECNICO` |

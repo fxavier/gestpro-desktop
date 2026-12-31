@@ -1,9 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
+import { BotaoDeGravar, Campo, Dados, Escolha, Espera, Formulario, Titulo } from './comum';
 import { useIndisponivel, useOferece, useTaxas } from './consultas';
-import { useAbrirPdf, usePedir, useSessao } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, estimar, somar, taxaZero, type Valores } from './dinheiro';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { Escolher } from './Escolher';
@@ -12,6 +12,7 @@ import { opcionais, recusaDoCampo } from './formularios';
 import { dia, diaEHora, doCampo, paraCampo } from './maputo';
 import { NovoRecebimento } from './Meios';
 import { ESTADOS_DE_NOTA } from './NotasDeCredito';
+import { BotaoPdf, Talao } from './Impressao';
 import { decimalDe, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
 import { taxaNoDia, taxasNoDia } from './iva';
@@ -273,10 +274,8 @@ export function NotaDeDebito() {
   const { id } = useParams({ strict: false }) as { id: string };
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const abrirPdf = useAbrirPdf();
   const oferece = useOferece('FATURACAO');
   const razao = useIndisponivel('gravar', 'FATURACAO');
-  const { aDecorrer, erro, executar } = useAccao();
   const [acto, setActo] = useState<'receber' | 'cancelar'>();
   const [feito, setFeito] = useState('');
   const { data: n, error, refetch } = useQuery({
@@ -289,11 +288,8 @@ export function NotaDeDebito() {
     <>
       <Titulo key={n.id}>Nota de débito {n.numero}</Titulo>
       {feito && <p role="status">{feito}</p>}
-      <Erro erro={erro} />
-      {razao && <p className="aviso">{razao}</p>}
-      <button type="button" disabled={aDecorrer} onClick={() => void executar(() => abrirPdf(`/notas-debito/${n.id}/pdf`))}>
-        Abrir PDF
-      </button>
+      <Talao key={n.id} caminho={`/notas-debito/${n.id}`} nome={`nota de débito ${n.numero}`} garantia="O documento está emitido: não o repita." comPdf />
+      <BotaoPdf caminho={`/notas-debito/${n.id}`} />
       <Dados
         linhas={[
           [
@@ -337,6 +333,7 @@ export function NotaDeDebito() {
           )}
         </div>
       )}
+      {razao && <p className="aviso">{razao}</p>}
       {porTratar && acto === 'receber' && (
         <NovoRecebimento
           caminho={`/notas-debito/${n.id}/recebimentos`}

@@ -224,6 +224,8 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var cliente = feito(201, pedir("POST", "/clientes", admin, Map.of("nome", "Devedor", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30))).texto("id");
         var fatura = feito(201, pedir("POST", "/faturas", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "dataEmissao", relogio.agora, "dataVencimento", relogio.agora,
             "linhas", List.of(Map.of("descricao", "Serviço", "quantidade", "2", "precoUnitario", "100", "taxaIva", "0.16"))))).texto("id");
+        audita("registarFaturaDeContingencia", "fatura", "REGISTAR_CONTINGENCIA", () -> feito(201, pedir("POST", "/faturas/contingencia", admin, Map.of("id", UUID.randomUUID(), "numero", "A/" + unico(), "cliente", cliente,
+            "dataEmissao", "2027-01-10", "dataVencimento", "2027-01-10", "total", "116", "linhas", List.of(Map.of("descricao", "Serviço", "quantidade", "1", "precoUnitario", "100", "taxaIva", "0.16"))))));
         var banco = feito(201, pedir("POST", "/contas-bancarias", admin, Map.of("nome", "Banco " + unico(), "tipo", "BANCO", "conta", "121"))).texto("id");
         var recebimento = feito(201, pedir("POST", "/faturas/" + fatura + "/recebimentos", admin,
             Map.of("id", UUID.randomUUID(), "valor", "10", "recebidoEm", relogio.agora, "meio", "TRANSFERENCIA", "contaBancaria", banco))).texto("id");

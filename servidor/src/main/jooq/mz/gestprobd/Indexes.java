@@ -44,6 +44,7 @@ public class Indexes {
 
     public static final Index FALHA_ENTRADA_ULTIMA_EM = Internal.createIndex(DSL.name("falha_entrada_ultima_em"), FalhaEntrada.FALHA_ENTRADA, new OrderField[] { FalhaEntrada.FALHA_ENTRADA.ULTIMA_EM }, false);
     public static final Index FATURA_CLIENTE = Internal.createIndex(DSL.name("fatura_cliente"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.CLIENTE }, false);
+    public static final Index FATURA_CONTINGENCIA = Internal.createIndex(DSL.name("fatura_contingencia"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.SEQUENCIA }, true);
     public static final Index FATURA_DATA = Internal.createIndex(DSL.name("fatura_data"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.DATA_EMISSAO.desc(), Fatura.FATURA.ID }, false);
     public static final Index IMPRESSAO_DOCUMENTO = Internal.createIndex(DSL.name("impressao_documento"), Impressao.IMPRESSAO, new OrderField[] { Impressao.IMPRESSAO.DOCUMENTO_TIPO, Impressao.IMPRESSAO.DOCUMENTO_ID }, false);
     public static final Index LANCAMENTO_DATA = Internal.createIndex(DSL.name("lancamento_data"), Lancamento.LANCAMENTO, new OrderField[] { Lancamento.LANCAMENTO.DATA }, false);

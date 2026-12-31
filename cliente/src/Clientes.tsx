@@ -23,6 +23,7 @@ export function Clientes() {
     <Registos<Esquemas['Cliente']>
       titulo="Clientes"
       singular="cliente"
+      comMotivo
       caminho="/clientes"
       permissoes={{ criar: 'clientes:criar', editar: 'clientes:editar', activacao: 'clientes:desativar' }}
       colunas={[
@@ -38,6 +39,9 @@ export function Clientes() {
               <>
                 <Link to="/clientes/$id/conta-corrente" params={{ id: c.id }} aria-label={`Conta-corrente de ${c.nome}`}>
                   Conta-corrente
+                </Link>{' '}
+                <Link to="/clientes/$id/historico" params={{ id: c.id }} aria-label={`Histórico de ${c.nome}`}>
+                  Histórico
                 </Link>{' '}
               </>
             )

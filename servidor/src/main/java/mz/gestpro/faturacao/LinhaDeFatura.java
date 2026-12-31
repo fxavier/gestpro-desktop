@@ -3,8 +3,11 @@ package mz.gestpro.faturacao;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.HashMap;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import org.jooq.Record;
@@ -28,6 +31,14 @@ public record LinhaDeFatura(UUID produto, String descricao, BigDecimal quantidad
         var iva = subtotal.multiply(taxaIva).setScale(2, RoundingMode.HALF_UP);
         return new LinhaDeFatura(produto, descricao, quantidade.setScale(4), precoUnitario.setScale(2), desconto.setScale(2), taxaIva.setScale(6),
             isenta ? motivoIsencao : null, subtotal, iva, subtotal.add(iva));
+    }
+
+    static Set<BigDecimal> taxas(List<LinhaDeFatura> linhas) {
+        return linhas.stream().map(LinhaDeFatura::taxaIva).collect(Collectors.toSet());
+    }
+
+    LinhaDeFatura comIva(BigDecimal outro) {
+        return new LinhaDeFatura(produto, descricao, quantidade, precoUnitario, desconto, taxaIva, motivoIsencao, subtotal, outro, subtotal.add(outro));
     }
 
     static LinhaDeFatura de(Record r) {
