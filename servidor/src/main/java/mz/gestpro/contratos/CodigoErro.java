@@ -128,7 +128,9 @@ public enum CodigoErro {
     COPIAS_SEM_CODIGO(409, "Gere um Código de recuperação novo: é com ele que se abrem as cópias de segurança."),
     COPIAS_SEM_ESCOLHA(409, "Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código."),
     COPIA_EM_CURSO(409, "Já está a ser feita uma cópia de segurança."),
-    DESTINO_DAS_COPIAS_INDISPONIVEL(409, "O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.");
+    DESTINO_DAS_COPIAS_INDISPONIVEL(409, "O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor."),
+    PERIODO_PROVISORIO_INDISPONIVEL(409, "Não há um Período provisório para iniciar. Só existe num computador novo, depois de repor uma cópia que traga a Licença do anterior ainda dentro da Tolerância."),
+    PERIODO_PROVISORIO_JA_USADO(409, "O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação.");
 
     private final int estadoHttp;
     private final String mensagem;

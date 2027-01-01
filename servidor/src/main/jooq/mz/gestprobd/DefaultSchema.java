@@ -48,6 +48,7 @@ import mz.gestprobd.tables.PacoteTaxas;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.PeriodoProvisorio;
 import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Pin;
 import mz.gestprobd.tables.Posto;
@@ -301,6 +302,11 @@ public class DefaultSchema extends SchemaImpl {
     public final Partida PARTIDA = Partida.PARTIDA;
 
     /**
+     * The table <code>periodo_provisorio</code>.
+     */
+    public final PeriodoProvisorio PERIODO_PROVISORIO = PeriodoProvisorio.PERIODO_PROVISORIO;
+
+    /**
      * The table <code>permissao</code>.
      */
     public final Permissao PERMISSAO = Permissao.PERMISSAO;
@@ -494,6 +500,7 @@ public class DefaultSchema extends SchemaImpl {
             Papel.PAPEL,
             PapelPermissao.PAPEL_PERMISSAO,
             Partida.PARTIDA,
+            PeriodoProvisorio.PERIODO_PROVISORIO,
             Permissao.PERMISSAO,
             Pin.PIN,
             Posto.POSTO,

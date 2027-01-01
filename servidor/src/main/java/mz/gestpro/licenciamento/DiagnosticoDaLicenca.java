@@ -27,6 +27,7 @@ class DiagnosticoDaLicenca implements SeccaoDoDiagnostico {
         conteudo.put("situacao", i.situacao());
         conteudo.put("relogioRecuado", i.relogioRecuado());
         i.motivo().ifPresent(m -> conteudo.put("motivo", m));
+        i.provisorio().ifPresent(p -> conteudo.put("periodoProvisorio", p));
         i.licenca().ifPresent(l -> {
             conteudo.put("revisao", l.revisao());
             conteudo.put("validaAte", l.validaAte());

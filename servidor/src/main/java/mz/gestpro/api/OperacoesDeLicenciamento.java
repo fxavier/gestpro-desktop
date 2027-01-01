@@ -25,6 +25,7 @@ import mz.gestpro.licenciamento.EstadoDoModulo;
 import mz.gestpro.licenciamento.InformacaoDaLicenca;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Motivo;
+import mz.gestpro.licenciamento.InformacaoDaLicenca.Provisorio;
 import mz.gestpro.licenciamento.LicencaDaInstalacao;
 import mz.gestpro.licenciamento.ModulosDaInstalacao;
 import mz.gestpro.licenciamento.RelogioDaInstalacao;
@@ -32,6 +33,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -50,7 +52,7 @@ class OperacoesDeLicenciamento {
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Licenca(Situacao situacao, boolean relogioRecuado, boolean excedida, Motivo motivo, Integer revisao, String cliente,
-        Instant validaAte, Instant toleranciaAte, Integer diasRestantes, Limites limites) {}
+        Instant validaAte, Instant toleranciaAte, Integer diasRestantes, Limites limites, Provisorio periodoProvisorio) {}
 
     private final LicencaDaInstalacao licenca;
     private final ModulosDaInstalacao modulos;
@@ -117,6 +119,16 @@ class OperacoesDeLicenciamento {
         return paraFora(importada);
     }
 
+    @PostMapping("/licenca/periodo-provisorio")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = MANUTENCAO, modulo = Modulo.NUCLEO, permissao = "core_tenancy:configurar")
+    Licenca iniciarPeriodoProvisorio(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor) {
+        var i = licenca.iniciarPeriodoProvisorio(autor.id());
+        var revisao = i.licenca().orElseThrow().revisao();
+        auditoria.registar("periodo_provisorio", String.valueOf(revisao), "INICIAR", Map.of(), Map.of("revisao", revisao, "ate", i.provisorio().orElseThrow().ate().toString()), autor.id());
+        return paraFora(i);
+    }
+
     @PutMapping("/licenca/desbloqueio")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operacao(classe = MANUTENCAO, modulo = Modulo.NUCLEO, permissao = "core_tenancy:configurar")
@@ -127,13 +139,14 @@ class OperacoesDeLicenciamento {
 
     private Licenca paraFora(InformacaoDaLicenca i) {
         var dias = i.diasRestantes().isPresent() ? i.diasRestantes().getAsInt() : null;
+        var provisorio = i.provisorio().orElse(null);
         if (i.licenca().isEmpty())
-            return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null);
+            return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null, provisorio);
         var l = i.licenca().get();
         var excedida = i.situacao() != Situacao.LEITURA
             && (acima(utilizadores.contar(), l.limites().utilizadores()) || acima(postos.contar(), l.limites().postos())
                 || acima(armazens.contar(), l.limites().armazens()));
-        return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites());
+        return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites(), provisorio);
     }
 
     private static boolean acima(int activos, Integer limite) {

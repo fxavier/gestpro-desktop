@@ -45,8 +45,9 @@ class FolhaDeTesteTest extends CenarioDaApi {
     @Test
     void naoGravaNadaENaoPrecisaDePermissoes() {
         var leitor = entrarComo("LEITURA");
+        int antes = bd.fetchCount(mz.gestprobd.Tables.IMPRESSAO); // as classes partilham a base
         assertThat(folha(leitor, 42, "IBM860", 3).estado()).isEqualTo(200);
-        assertThat(bd.fetchCount(mz.gestprobd.Tables.IMPRESSAO)).isZero();
+        assertThat(bd.fetchCount(mz.gestprobd.Tables.IMPRESSAO)).isEqualTo(antes);
         assertThat(folha(null, 42, "IBM860", 3).codigo()).isEqualTo(SESSAO_INVALIDA);
         assertThat(folha(leitor, 41, "IBM860", 3).codigo()).isEqualTo(PEDIDO_INVALIDO);
         assertThat(folha(leitor, 42, "IBM437", 0).codigo()).isEqualTo(PEDIDO_INVALIDO);
