@@ -36,6 +36,8 @@ if LC_ALL=C grep -nE '\$[A-Za-z_][A-Za-z_0-9]*[^ -~]' "$aqui"/*.sh "$aqui"/../..
 
 fim() {
   codigo=$?
+  kill "$guarda" 2>/dev/null || true
+  if [ -e "$temp/presa.txt" ]; then codigo=1; fi
   if [ -n "$ocupa" ]; then kill "$ocupa" 2>/dev/null || true; fi
   if [ "$codigo" != 0 ]; then
     echo "Falhou no passo a seguir a «${ultimo}» ($SECONDS s)." >&2
@@ -55,6 +57,15 @@ trap fim EXIT
 parou=
 set -E
 trap 'parou="linha $LINENO: $BASH_COMMAND"' ERR
+# Já ficou presa uma vez num comando sem limite, e o CI cancelou-a sem se saber qual. O normal são 13 minutos.
+rm -f "$temp/presa.txt"
+(
+  sleep "${GUARDA:-1800}" >/dev/null 2>&1
+  echo 'A prova ficou presa. O que corria:' | tee "$temp/presa.txt" >&2
+  ps -axww -o pid,ppid,user,stat,etime,command | grep -v '/System/\|/usr/libexec/' | cut -c1-300 >&2
+  kill $$ # só se faz quando acabar o comando preso
+  sudo pkill -9 -P $$
+) & guarda=$!
 
 # O agente do CI corre com esta conta e continua a falar com o exterior; o DNS é de outra. O resto não abre ligações.
 cortar_rede() {
