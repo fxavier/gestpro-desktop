@@ -1,12 +1,13 @@
 ﻿# O que o instalador do Servidor faz depois de copiar os ficheiros. Corre como administrador, no PowerShell 5.1.
-#   gestpro-instalacao.ps1 instalar | parar | remover | acesso
+#   gestpro-instalacao.ps1 instalar [-Espera <segundos>] | parar | remover | acesso
 #   gestpro-instalacao.ps1 destino <pasta>
 #   gestpro-instalacao.ps1 repor <pasta da cópia> [-SemSalvaguarda | -SoDocumentos]
+# Com -Espera, é o instalador que já trocou os programas: recusar logo deixava tudo parado, por isso espera pelo trinco.
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
 param(
     [Parameter(Mandatory, Position = 0)][ValidateSet('instalar', 'parar', 'remover', 'acesso', 'destino', 'repor')][string]$Accao,
     [Parameter(Position = 1)][string]$Pasta,
-    [switch]$SemSalvaguarda, [switch]$SoDocumentos
+    [switch]$SemSalvaguarda, [switch]$SoDocumentos, [int]$Espera
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'comum.ps1')
@@ -140,17 +141,22 @@ function Registar-Base {
 
 # Uma acção de cada vez neste computador. O ficheiro fecha-se com este processo, acabe ele como acabar. Está na pasta da base,
 # onde só entram o sistema e os administradores: outra conta que o pudesse abrir impedia qualquer instalação.
-function Trancar([int]$Espera = 0, [string]$Recusa = 'Espere que acabe e repita. Nada foi alterado.') {
+function Trancar {
     if (-not (Test-Path -LiteralPath $PastaBD)) { return }
     Exigir-Confianca (Get-Item -LiteralPath $PastaBD -Force)
     $relogio = [Diagnostics.Stopwatch]::StartNew()
+    $avisou = $false
     while ($true) {
         try {
             $script:tranca = [IO.FileStream]::new("$PastaBD\em-curso", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
             return
         }
         catch [IO.IOException] {
-            if ($relogio.Elapsed.TotalSeconds -ge $Espera) { throw "Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. $Recusa" }
+            if (-not $Espera) { throw 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' }
+            if ($relogio.Elapsed.TotalSeconds -ge $Espera) {
+                throw 'Os ficheiros do GestPro já foram trocados, mas a outra operação não acabou a tempo e a instalação ficou a meio: o servidor pode estar parado. Os dados não se perderam. Quando ela acabar, volte a abrir o instalador.'
+            }
+            if (-not $avisou) { Write-Host "Há outra operação a decorrer: espera-se que acabe, no máximo $Espera segundos."; $avisou = $true }
         }
         Start-Sleep 1
     }
@@ -447,8 +453,7 @@ switch ($Accao) {
     'instalar' {
         $nova = Get-Content -LiteralPath (Join-Path $Pacote 'versao.txt')
         Preparar-Pasta
-        # O instalador já trocou os programas quando chega aqui: vale a pena esperar um pouco.
-        Trancar 60 'A instalação não chegou ao fim. Quando a outra operação acabar, repita-a: os dados não se perdem.'
+        Trancar
         # Só falta numa primeira instalação que não chegou ao fim. Ilegível, não se adivinha.
         $anterior = $null
         if (Test-Path -LiteralPath $VersaoInstalada) {

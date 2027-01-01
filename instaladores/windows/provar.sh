@@ -193,11 +193,21 @@ copias() {
       \$ErrorActionPreference = 'Continue' # com «Stop», o que o outro escreve nos erros parava isto
       foreach (\$a in @('destino', 'C:\outra'), @('repor', '$copia_ps'), @('instalar'), @('parar')) {
         \$dito = (powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$script' @a 2>&1 | Out-String) -replace '\s', ''
-        # A instalação pode já ter trocado os programas: não pode dizer que nada mudou.
-        if (\$LASTEXITCODE -ne 1 -or -not \$dito.Contains('mudan') -or \$dito.Contains('Nadafoialterado') -eq (\$a[0] -eq 'instalar')) { Write-Host \"\$a saiu com \${LASTEXITCODE}: \$dito\"; exit 1 }
+        if (\$LASTEXITCODE -ne 1 -or -not \$dito.Contains('mudan') -or -not \$dito.Contains('Nadafoialterado')) { Write-Host \"\$a saiu com \${LASTEXITCODE}: \$dito\"; exit 1 }
       }
       if ((Test-Path 'C:\outra') -or (Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\").ProcessId -ne \$antes) { Write-Host 'O segundo mexeu em alguma coisa.'; exit 1 }
       exit 0"
+  # O passo do instalador depois de trocar os programas espera pelo trinco, e se desistir não diz que nada mudou.
+  grep -q 'instalar -Espera 300"' instaladores/windows/servidor.nsh
+  ps "\$f = [IO.File]::Open('$base\em-curso', 'OpenOrCreate', 'Write', 'None')
+      \$ErrorActionPreference = 'Continue'
+      \$dito = (powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$script' instalar -Espera 2 2>&1 | Out-String) -replace '\s', ''
+      if (\$LASTEXITCODE -ne 1 -or -not \$dito.Contains('foramtrocados') -or \$dito.Contains('Nadafoialterado')) { Write-Host \"\${LASTEXITCODE}: \$dito\"; exit 1 }; exit 0"
+  ps "\$f = [IO.File]::Open('$base\em-curso', 'OpenOrCreate', 'Write', 'None'); Set-Content '$RUNNER_TEMP\preso.txt' x; Start-Sleep 20" & local preso=$!
+  ps "foreach (\$i in 1..100) { if (Test-Path '$RUNNER_TEMP\preso.txt') { exit 0 }; Start-Sleep -Milliseconds 200 }; throw 'Ninguém prendeu o trinco.'"
+  termina_com 0 'espera-se que acabe' instalar -Espera 300
+  wait "$preso"
+  sobre_o_estado depois
   passo 'Duas operações ao mesmo tempo: a segunda recusa, diz porquê e não mexe em nada'
   interromper ctrl-c "$copia_ps"
   sem_restos
