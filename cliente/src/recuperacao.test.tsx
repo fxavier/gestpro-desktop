@@ -112,7 +112,7 @@ it.each([
   expect(await screen.findByText(NOVO)).toBeVisible();
 });
 
-const INTERROMPIDO = /fechou antes de se confirmar que o último Código/;
+const INTERROMPIDO = /^Não se confirmou que o último Código de recuperação ficou guardado/;
 async function semAviso(simulador: Simulador) {
   await entrar(abrir(simulador));
   await screen.findByRole('heading', { level: 1, name: 'Início' });
