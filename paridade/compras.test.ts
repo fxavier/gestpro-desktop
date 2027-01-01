@@ -26,10 +26,12 @@ it('corre o cenário', async () => {
   const { contas, ...resto } = cenario.esperadoFim;
   expect(fim).toMatchObject(resto);
   expect(fim.saldosDosMovimentos).toEqual(fim.saldos);
-  for (const m of fim.balancetes) {
+  fim.balancetes.forEach((m: any, i: number) => {
     const comMovimento = m.contas.filter((x: any) => x.debitos !== '0.00' || x.creditos !== '0.00');
-    expect(Object.fromEntries(comMovimento.map((x: any) => [x.codigo, [x.debitos, x.creditos]]))).toEqual(contas);
-  }
+    expect(Object.fromEntries(comMovimento.map((x: any) => [x.codigo, [x.debitos, x.creditos]]))).toEqual(contas[i]);
+  });
+  // O que o cenário diz que o Java vai ter de outra maneira é mesmo o que o gespro tem.
+  for (const x of cenario.diferencasFim) expect((fim as any)[x.onde[0]][x.onde[1]], x.onde.join(' ')).toBe(x.gespro);
 
   const texto = JSON.stringify({ commit: '4362766', passos, fim }, null, 1) + '\n';
   expect(texto).not.toMatch(/"c[a-z0-9]{24}|cparidade\d/); // nunca sai um id

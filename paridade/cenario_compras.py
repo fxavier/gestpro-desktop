@@ -1,6 +1,7 @@
 # Escreve o cenário fixo de Compras. Correr só quando se quer mudar os casos: python3 paridade/cenario_compras.py
 # «esperado» são as contas feitas à mão a partir das regras: compras.test.ts confirma-as contra o gespro antes de gravar a referência.
 # «diferenca» marca um passo em que o Java se afasta de propósito: o teste Java trata-o à parte.
+# «diferencasFim» diz os valores finais que por isso também diferem, aqui e no gespro.
 # «rasto» é o que uma operação recusada deixa para trás, quando deixa; sem ele, uma recusa não pode mudar nada.
 import datetime, json, pathlib
 
@@ -16,10 +17,10 @@ cenario = {
     "terminais": {"T1": {"nome": "Balcão 1"}},
     "categorias": {"Geral": None},
     "produtos": {k: {"nome": DESCRICAO[k], "categoria": "Geral", "precoVenda": "120.00", "taxaIva": str(TAXA[k])} for k in ("A", "B")},
-    "armazens": {"L1": {"nome": "Depósito"}, "LX": {"nome": "Encerrado", "ativa": False}},
+    "armazens": {"L1": {"nome": "Depósito"}, "L2": {"nome": "Loja"}, "LX": {"nome": "Encerrado", "ativa": False}},
     "clientes": {},
-    "fornecedores": {k: {"nome": n, "nuit": nuit, "email": f"{k.lower()}@fornecedor.example", "diasPagamento": 30}
-                     for k, n, nuit in (("F1", "Cimentos do Sul, Lda", "400000101"), ("F2", "Materiais & Filhos", "400000102"), ("F3", "Não convidado, Lda", "400000103"))},
+    "fornecedores": {k: {"nome": n, "nuit": nuit, "email": f"{k.lower()}@fornecedor.example", "diasPagamento": dias}
+                     for k, n, nuit, dias in (("F1", "Cimentos do Sul, Lda", "400000101", 45), ("F2", "Materiais & Filhos", "400000102", 30), ("F3", "Não convidado, Lda", "400000103", 30))},
     "contasBancarias": {"BANCO": {"banco": "BCI", "agencia": "Sede", "numeroConta": "0001", "tipoConta": "CORRENTE", "conta": "121"},
                         "CARTEIRA": {"banco": "Vodacom", "agencia": "M-Pesa", "numeroConta": "840000000", "tipoConta": "CARTEIRA_MOVEL", "conta": "122"}},
     "passos": [],
@@ -54,10 +55,10 @@ def divida(numero, base, iva, total, taxa, vencimento, **k):
                              "tipoAquisicao": None, "numeroDocumento": None, "contaGasto": None}],
             "lancamentos": [{"diario": "CP", "origem": "COMPRA", "valorTotal": total, "partidas": [D("211", base), *([] if iva == "0.00" else [D("44311", iva)]), C("421", total)]}], **k}
 def totais(subtotal, desconto, iva, total, **k): return {"pedidos": [{"subtotal": subtotal, "desconto": desconto, "iva": iva, "total": total, **k}]}
-def movido(k, quantidade): return {"produto": k, "quantidade": quantidade, "de": None, "para": "L1", "documentoTipo": "RecebimentoCompra"}
+def movido(k, quantidade, para="L1"): return {"produto": k, "quantidade": quantidade, "de": None, "para": para, "documentoTipo": "RecebimentoCompra"}
 
 VENCIMENTO = "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor"
-PRECO = "o pedido leva o preço da resposta adjudicada; o gespro usa o estimado na requisição"
+PRECO = "o pedido leva as linhas e os preços da cotação adjudicada; o gespro usa os da requisição"
 JUSTIFICACAO = "Material para a obra da Matola"
 
 # ── 1. Requisições e circuito ────────────────────────────────────────────────
@@ -66,6 +67,7 @@ requisitar("requisição sem circuito", "R1", item("A", 5, 90), esperado={"requi
 c("justificação curta de mais", "criarRequisicao", id="NADA", justificativa="Obra", itens=[item("A", 1, 90)], esperado=recusa("VALIDACAO"))
 c("submeter sem circuito aprova logo", "submeterRequisicao", requisicao="R1", esperado={"requisicoes": [{"estado": "APROVADA"}]})
 c("submeter outra vez", "submeterRequisicao", requisicao="R1", esperado=recusa("TRANSICAO_INVALIDA"))
+c("cancelar uma aprovada", "cancelarRequisicao", requisicao="R1", motivo="Obra adiada", esperado={"requisicoes": [{"estado": "CANCELADA", "observacoes": "Obra adiada"}]})
 # Até 1000,00 decide o nível 1; acima, o nível 1 e depois o 2.
 NIVEIS = [nivel(1, 0, 100000, "QUALQUER_UM", "Chefe A", "Chefe B"), nivel(2, 1000.01, 100000, "TODOS", "Director", "Financeiro")]
 c("criar o circuito de requisições", "criarCircuito", id="CIRCUITO", nomeCircuito="Compras", tipo="REQUISICAO_COMPRA", niveis=NIVEIS)
@@ -143,7 +145,7 @@ c("P3: em trânsito", "pedidoEmTransito", pedido="P3")
 c("cancelar um pedido em trânsito", "cancelarPedido", pedido="P3", motivo="Tarde de mais", esperado=recusa("TRANSICAO_INVALIDA"))
 em("2026-05-05T08:00:00")
 # 3/10 de 950,00 = 285,00 e 33,33: base 318,33; IVA 285,00 × 16% = 45,60. Taxas misturadas: sem taxa.
-receber("primeira recepção: uma rejeitada", "P3", rec("A", 3, 1), rec("B", 1), guia="GR-101", diferenca=VENCIMENTO,
+receber("primeira recepção: uma rejeitada", "P3", rec("A", 3, 1), rec("B", 1), guia="GR-101", observacoes="Chegou com chuva", diferenca=VENCIMENTO,
         esperado=divida(1, "318.33", "45.60", "363.93", None, "2026-05-15T08:00:00.000Z", recepcoes=[{"estado": "COM_DIVERGENCIA"}], saldos={"A em L1": "3.00", "B em L1": "1.00"}, movimentosStock=[movido("A", "3.00"), movido("B", "1.00")],
                         pedidos=[{"estado": "RECEBIDO_PARCIAL", "linhas": [{"recebida": "3.0000"}, {"recebida": "1.0000"}, {"recebida": "0.0000"}]}]))
 receber("mais do que falta", "P3", rec("A", 7, 1), esperado=recusa("QUANTIDADE_EXCEDIDA"))
@@ -156,8 +158,9 @@ receber("segunda recepção", "P3", rec("A", 3), diferenca=VENCIMENTO,
         esperado=divida(2, "285.00", "45.60", "330.60", "0.160000", "2026-05-16T08:00:00.000Z", recepcoes=[{"estado": "COMPLETO"}], saldos={"A em L1": "6.00"}))
 em("2026-05-07T08:00:00")
 # O que falta: 1549,99 − 603,33 = 946,66; 232,00 − 91,20 = 140,80. As três somam 363,93 + 330,60 + 1087,46 = 1781,99.
-receber("terceira recepção: fecha no total do pedido", "P3", rec("A", 4), rec("B", 2), rec("S", 1), diferenca=VENCIMENTO,
-        esperado=divida(3, "946.66", "140.80", "1087.46", None, "2026-05-17T08:00:00.000Z", saldos={"A em L1": "10.00", "B em L1": "3.00"}, movimentosStock=[movido("A", "4.00"), movido("B", "2.00")],
+# O cimento vem em duas linhas do mesmo item, 2 + 2: dois movimentos, uma só dívida.
+receber("terceira recepção: fecha no total do pedido", "P3", rec("A", 2), rec("A", 2), rec("B", 2), rec("S", 1), diferenca=VENCIMENTO,
+        esperado=divida(3, "946.66", "140.80", "1087.46", None, "2026-05-17T08:00:00.000Z", saldos={"A em L1": "10.00", "B em L1": "3.00"}, movimentosStock=[movido("A", "2.00"), movido("A", "2.00"), movido("B", "2.00")],
                         pedidos=[{"estado": "RECEBIDO_TOTAL", "linhas": [{"recebida": "10.0000"}, {"recebida": "3.0000"}, {"recebida": "1.0000"}]}]))
 receber("receber um pedido completo", "P3", rec("A", 1), esperado=recusa("ESTADO_INVALIDO"))
 
@@ -197,7 +200,7 @@ FACTURA = dict(valor=1160, base=1000, taxa=0.16, iva=160, tipoAquisicao="OUTROS_
 manual("conta a pagar com IVA dedutível, na data do documento", "C1", **FACTURA, documento="FT 2026/77", dataDocumento="2026-05-08T00:00:00.000Z",
        esperado={"contasPagar": [{"numero": "CP/2026/000010", "valorOriginal": "1160.00", "baseIva": "1000.00", "valorIva": "160.00", "tipoAquisicao": "OUTROS_BENS_SERVICOS", "nuitFornecedor": "400000102", "contaGasto": "63221"}],
                  "lancamentos": [{"data": "2026-05-08T00:00:00.000Z", "valorTotal": "1160.00", "partidas": [D("63221", "1000.00"), D("44323", "160.00"), C("421", "1160.00")]}]})
-manual("conta a pagar sem IVA", "C2", valor=300, descricao="Táxi", conta="63223",
+manual("conta a pagar sem IVA", "C2", valor=300, descricao="Táxi", observacoes="Recibo entregue em mão", conta="63223",
        esperado={"contasPagar": [{"numero": "CP/2026/000011", "valorOriginal": "300.00", "baseIva": None, "valorIva": None, "taxaIva": None}], "lancamentos": [{"partidas": [D("63223", "300.00"), C("421", "300.00")]}]})
 manual("IVA dedutível sem o número do documento", "NADA", **FACTURA, esperado=recusa("DOCUMENTO_FORNECEDOR_INCOMPLETO"))
 manual("sem conta de gasto", "NADA", valor=10, conta=None, esperado=recusa("CONTA_CONTABIL_OBRIGATORIA"))
@@ -208,6 +211,15 @@ c("cancelar a dívida de uma recepção", "cancelarContaPagar", contaPagar="CP/2
 c("cancelar: o lançamento contrário", "cancelarContaPagar", contaPagar="C1", motivo="Factura trocada",
   esperado={"contasPagar": [{"estado": "CANCELADA"}], "lancamentos": [{"estado": "ESTORNADO"}, {"tipo": "ESTORNO", "data": "2026-05-11T08:40:00.000Z", "valorTotal": "1160.00", "partidas": [C("63221", "1000.00"), C("44323", "160.00"), D("421", "1160.00")]}]})
 c("cancelar outra vez", "cancelarContaPagar", contaPagar="C1", motivo="Factura trocada", esperado=recusa("TRANSICAO_INVALIDA"))
+manual("base e IVA que não somam o total, com tipo", "NADA", **{**FACTURA, "iva": 150}, documento="FT 2026/78", esperado=recusa("PARTIDAS_DESEQUILIBRADAS"))
+manual("mercadoria com documento: IVA dedutível de inventários", "C3", fornecedor="F1", descricao="Cimento comprado ao balcão", conta="211", valor=580, base=500, taxa=0.16, iva=80, tipoAquisicao="INVENTARIOS", documento="FT 2026/12",
+       esperado={"contasPagar": [{"numero": "CP/2026/000012", "tipoAquisicao": "INVENTARIOS"}], "lancamentos": [{"partidas": [D("211", "500.00"), D("44321", "80.00"), C("421", "580.00")]}]})
+manual("documento isento: uma partida a zero", "C4", descricao="Transporte de pessoal", conta="63223", valor=200, base=200, taxa=0, iva=0, tipoAquisicao="OUTROS_BENS_SERVICOS", documento="FT 2026/13", diferenca="aqui uma partida a zero não se lança",
+       esperado={"contasPagar": [{"numero": "CP/2026/000013", "valorIva": "0.00"}], "lancamentos": [{"partidas": [D("63223", "200.00"), D("44323", "0.00"), C("421", "200.00")]}]})
+manual("conta que vence a 31 de Maio", "C5", descricao="Renda do estaleiro", conta="63232", valor=400, vencimento="2026-05-31T00:00:00.000Z",
+       esperado={"contasPagar": [{"numero": "CP/2026/000014", "dataVencimento": "2026-05-31T00:00:00.000Z"}], "lancamentos": [{"partidas": [D("63232", "400.00"), C("421", "400.00")]}]})
+manual("conta que se cancela no mês seguinte", "C6", valor=232, base=200, taxa=0.16, iva=32, tipoAquisicao="OUTROS_BENS_SERVICOS", documento="FT 2026/79",
+       esperado={"contasPagar": [{"numero": "CP/2026/000015"}], "lancamentos": [{"periodo": "2026-05", "partidas": [D("63221", "200.00"), D("44323", "32.00"), C("421", "232.00")]}]})
 
 # ── 7. Pagamentos ────────────────────────────────────────────────────────────
 em("2026-05-12T08:00:00")
@@ -216,7 +228,7 @@ def pago(numero, valor, diario, credito, estado, soma, resta, **k):
     return {"pagamentos": [{"numero": f"PAG/2026/{numero:06}", "valor": valor, "estado": "CONCLUIDO"}], "contasPagar": [{"estado": estado, "valorPago": soma, "valorRestante": resta}],
             "lancamentos": [{"diario": diario, "origem": "PAGAMENTO", "valorTotal": valor, "partidas": [D("421", valor), C(credito, valor)]}], **k}
 CP1 = "CP/2026/000001"
-pagar("parte por transferência", CP1, 163.93, TRF, contaBancaria="BANCO", referencia="TRF-1", esperado=pago(1, "163.93", "BN", "121", "PARCIALMENTE_PAGA", "163.93", "200.00"))
+pagar("parte por transferência", CP1, 163.93, TRF, contaBancaria="BANCO", referencia="TRF-1", observacoes="Primeira prestação", esperado=pago(1, "163.93", "BN", "121", "PARCIALMENTE_PAGA", "163.93", "200.00"))
 pagar("um cêntimo a mais do que falta", CP1, 200.01, TRF, contaBancaria="BANCO", esperado=recusa("PAGAMENTO_EXCEDIDO"))
 pagar("M-Pesa por uma conta à ordem", CP1, 200, MPE, contaBancaria="BANCO", esperado=recusa("CONTA_BANCARIA_INCOMPATIVEL"))
 pagar("cheque sem conta bancária", CP1, 200, CHQ, esperado=recusa("VALIDACAO"))
@@ -231,7 +243,7 @@ c("pagar uma conta cancelada", "pagar", utilizador="Financeiro", contaPagar="C1"
 c("fechar o caixa certo: 500,00 − 300,00", "fecharCaixa", utilizador="Financeiro", caixa="CX1", contado=200, esperado={"caixas": [{"estado": "FECHADA", "diferenca": "0.00"}]})
 
 # ── 8. Onde o Java se afasta ─────────────────────────────────────────────────
-# No fim e sem tocar em dinheiro nem em stock: os saldos e balancetes finais comparam-se sem excepções.
+# Aqui o Java também grava, com os mesmos números de documento: nada muda no razão nem no stock.
 em("2026-05-13T08:00:00")
 c("cotação cuja validade vai passar", "criarCotacao", id="Q3", validade=VALIDADE, itens=[item("A", 1)], fornecedores=["F1"])
 c("enviar a que vai expirar", "enviarCotacao", cotacao="Q3")
@@ -243,7 +255,32 @@ c("o nível 1 decide", "decidir", utilizador="Chefe A", requisicao="R6", nivel=1
 c("o nível 1 decide outra vez", "decidir", utilizador="Chefe B", requisicao="R6", nivel=1, decisao="APROVADO", diferenca=REPETIDA)
 c("o Director aprova", "decidir", utilizador="Director", requisicao="R6", nivel=2, decisao="APROVADO", diferenca=REPETIDA)
 c("o Financeiro aprova e não chega", "decidir", utilizador="Financeiro", requisicao="R6", nivel=2, decisao="APROVADO", diferenca=REPETIDA, esperado={"requisicoes": [{"numero": "REQ/2026/000006"}]})
-c("cancelar em aprovação", "cancelarRequisicao", requisicao="R6", motivo="Obra suspensa", diferenca="aqui uma requisição em aprovação pode cancelar-se", esperado=recusa("TRANSICAO_INVALIDA"))
+def submeter_e_aprovar(id):
+    c(f"{id}: submeter", "submeterRequisicao", requisicao=id)
+    c(f"{id}: aprovar", "decidir", utilizador="Chefe A", requisicao=id, nivel=1, decisao="APROVADO", esperado={"requisicoes": [{"estado": "APROVADA"}]})
+def cotar(id, requisicao, itens, fornecedor, respostas):
+    """Uma cotação a um só fornecedor, até à adjudicação."""
+    c(f"{id}: cotação", "criarCotacao", id=id, requisicao=requisicao, validade="2026-07-31T00:00:00.000Z", itens=itens, fornecedores=[fornecedor])
+    c(f"{id}: enviar", "enviarCotacao", cotacao=id)
+    c(f"{id}: resposta", "responderCotacao", cotacao=id, fornecedor=fornecedor, prazo=7, respostas=respostas)
+    c(f"{id}: adjudicar", "adjudicar", cotacao=id, fornecedor=fornecedor)
+requisitar("requisição só submetida", "R10", item("A", 1, 95))
+c("submeter a que se quer cancelar", "submeterRequisicao", requisicao="R10", esperado={"requisicoes": [{"estado": "EM_APROVACAO"}]})
+c("cancelar em aprovação", "cancelarRequisicao", requisicao="R10", motivo="Obra suspensa", diferenca="aqui uma requisição em aprovação pode cancelar-se", esperado=recusa("TRANSICAO_INVALIDA"))
+# Requisição: 5 × 95,00 + 5 × 30,00 = 625,00; IVA só do cimento, 76,00; 701,00.
+# Cotação: 6 × 90,00 + 6 × 33,33 = 540,00 + 199,98 = 739,98; aqui o pedido seria 739,98 + 86,40 = 826,38.
+requisitar("requisição com um isento", "R11", item("A", 5, 95), item("B", 5, 30), esperado={"requisicoes": [{"total": "625.00"}]})
+submeter_e_aprovar("R11")
+cotar("Q4", "R11", [item("A", 6), item("B", 6)], "F2", [pr("A", 90), pr("B", 33.33)])
+# 2 × 95,00 = 190,00, ao preço e na quantidade da requisição.
+requisitar("requisição para uma cotação solta", "R12", item("A", 2, 95))
+submeter_e_aprovar("R12")
+cotar("Q5", None, [item("A", 2)], "F1", [pr("A", 95)])
+requisitar("segunda requisição para a mesma cotação", "R13", item("A", 3, 95))
+submeter_e_aprovar("R13")
+requisitar("requisição cotada só em parte", "R14", item("A", 5, 95), item("S", 1, 50), esperado={"requisicoes": [{"total": "525.00"}]})
+submeter_e_aprovar("R14")
+cotar("Q6", "R14", [item("A", 5), item("S", 1)], "F2", [pr("A", 90)])
 # 1,5 × 10,01 = 15,015 → 15,02 em cada linha, mas o total soma antes de arredondar: 30,03.
 requisitar("o total não é a soma das linhas", "R7", item("A", 1.5, 10.01), item("S", 1.5, 10.01), observacoes="Entregar na obra", diferenca="aqui o total é a soma das linhas arredondadas",
            esperado={"requisicoes": [{"total": "30.03", "itens": [{"subtotal": "15.02"}, {"subtotal": "15.02"}]}]})
@@ -261,24 +298,58 @@ pedir("pedido com circuito activo", "P8", linha("A", 1, 100))
 SEM_CIRCUITO = "aqui enviar o pedido abre a aprovação, e sem ela não se confirma"
 c("enviar não pede aprovação", "enviarPedido", pedido="P8", diferenca=SEM_CIRCUITO, esperado={"pedidos": [{"numero": "PC/2026/000008", "estado": "ENVIADO"}]})
 c("confirmar sem aprovação", "confirmarPedido", pedido="P8", diferenca=SEM_CIRCUITO, esperado={"pedidos": [{"estado": "CONFIRMADO"}]})
+c("desactivar o circuito de pedidos", "desactivarCircuito", circuito="CPEDIDOS", esperado={"circuitos": [{"nome": "Pedidos", "activo": False}]})
+c("converter, com quantidades cotadas diferentes das pedidas", "converter", id="P9", requisicao="R11", cotacao="Q4", diferenca=PRECO, esperado=totais("625.00", "0.00", "76.00", "701.00", numero="PC/2026/000009", linhas=[{"quantidade": "5.0000", "taxaIva": "0.160000"}, {"quantidade": "5.0000", "taxaIva": "0.000000"}]))
+c("converter com uma cotação sem requisição", "converter", id="P10", requisicao="R12", cotacao="Q5", esperado=totais("190.00", "0.00", "30.40", "220.40", numero="PC/2026/000010"))
 em("2026-05-25T08:00:00")
 c("adjudicar cinco dias depois da validade", "adjudicar", cotacao="Q3", fornecedor="F1", diferenca="aqui uma cotação fora de prazo está vencida e recusa-se", esperado={"cotacoes": [{"estado": "ADJUDICADA"}]})
+em("2026-06-15T08:00:00")
+# Ninguém no gespro marca as contas como vencidas: passados 15 dias, continua ABERTA e o pagamento deixa-a PARCIALMENTE_PAGA.
+pagar("parte de uma conta já vencida", "C5", 150, TRF, contaBancaria="BANCO", diferenca="aqui a situação calcula-se: continua vencida", esperado=pago(4, "150.00", "BN", "121", "PARCIALMENTE_PAGA", "150.00", "250.00"))
+c("cancelar no mês seguinte: o lançamento contrário é de hoje", "cancelarContaPagar", contaPagar="C6", motivo="Factura trocada",
+  esperado={"contasPagar": [{"estado": "CANCELADA"}], "lancamentos": [{"estado": "ESTORNADO"}, {"tipo": "ESTORNO", "periodo": "2026-06", "data": "2026-06-15T08:05:00.000Z", "partidas": [C("63221", "200.00"), C("44323", "32.00"), D("421", "232.00")]}]})
+
+# ── 9. O que o Java recusa ───────────────────────────────────────────────────
+# No fim, para não mudar os números dos outros passos, e em Julho, depois dos balancetes. O que isto muda nos valores finais está em «diferencasFim».
+em("2026-07-01T08:00:00")
+pedir("pedido para dois armazéns", "P11", linha("A", 2, 10), esperado=totais("20.00", "0.00", "3.20", "23.20", numero="PC/2026/000011"))
+expedir("P11")
+# A dívida é a do pedido inteiro: 20,00 + 3,20.
+DOIS = divida(17, "20.00", "3.20", "23.20", "0.160000", "2026-07-12T08:00:00.000Z", saldos={"A em L1": "21.25", "A em L2": "1.00"}, movimentosStock=[movido("A", "1.00"), movido("A", "1.00", "L2")])
+# Sem tipo de aquisição, base 1000,00 + IVA 150,00 ≠ 1160,00 grava-se, e tudo vai para o gasto.
+manual("base e IVA que não somam o total, sem tipo", "C7", valor=1160, base=1000, taxa=0.16, iva=150, vencimento="2026-07-31T00:00:00.000Z", diferenca="aqui base e IVA têm de somar o total",
+       esperado={"contasPagar": [{"numero": "CP/2026/000016", "valorOriginal": "1160.00", "baseIva": "1000.00", "valorIva": "150.00"}], "lancamentos": [{"partidas": [D("63221", "1160.00"), C("421", "1160.00")]}]})
+# 5 × 95,00 + 50,00 = 525,00; IVA 84,00. O vencedor só deu preço ao cimento.
+c("converter com uma linha sem preço do vencedor", "converter", id="P12", requisicao="R14", cotacao="Q6", diferenca="aqui recusa-se se o vencedor não deu preço a todas as linhas", esperado=totais("525.00", "0.00", "84.00", "609.00", numero="PC/2026/000012"))
+c("converter a mesma cotação com outra requisição", "converter", id="P13", requisicao="R13", cotacao="Q5", diferenca="aqui uma cotação só se converte uma vez", esperado=totais("285.00", "0.00", "45.60", "330.60", numero="PC/2026/000013"))
 # 100,00 − 150,00 = −50,00; IVA −8,00
-pedir("desconto maior do que a linha", "P9", linha("A", 1, 100, 150), diferenca="aqui recusa-se", esperado=totais("100.00", "150.00", "-8.00", "-58.00"))
+pedir("desconto maior do que a linha", "P14", linha("A", 1, 100, 150), diferenca="aqui recusa-se", esperado=totais("100.00", "150.00", "-8.00", "-58.00"))
 # 3 × 33,335 = 100,005 → 100,01; IVA 16,0008; total 116,0058. A base guarda o preço a 33,34, que daria 100,02.
-pedir("preço com três casas", "P10", linha("A", 3, 33.335), diferenca="aqui recusam-se as casas a mais", esperado=totais("100.01", "0.00", "16.00", "116.01", linhas=[{"precoUnitario": "33.34"}]))
-pedir("pedido a um fornecedor que não existe: o número perde-se", "NADA", linha("A", 1, 100), fornecedor="F9", diferenca="aqui a numeração não tem falhas", esperado=recusa("ERRO_INTERNO"), rasto={"series": {"PC/2026": 12}})
+pedir("preço com três casas", "P15", linha("A", 3, 33.335), diferenca="aqui recusam-se as casas a mais", esperado=totais("100.01", "0.00", "16.00", "116.01", linhas=[{"precoUnitario": "33.34"}]))
+pedir("pedido a um fornecedor que não existe: o número perde-se", "NADA", linha("A", 1, 100), fornecedor="F9", diferenca="aqui a numeração não tem falhas", esperado=recusa("ERRO_INTERNO"), rasto={"series": {"PC/2026": 17}})
+em("2026-07-02T08:00:00")
+receber("dois armazéns na mesma recepção", "P11", rec("A", 1), rec("A", 1, armazem="L2"), diferenca="aqui há um só armazém por recepção", esperado=DOIS)
 
 # ── O fim, à mão ─────────────────────────────────────────────────────────────
-# 211: 1549,99 + 98,99 + 12,71 + 40,00 = 1701,69. 44311: 232,00 + 15,84 + 2,03 + 6,40 = 256,27.
-# 421 a crédito: 1781,99 + 114,83 + 14,74 + 46,40 + 1160,00 + 300,00 = 3417,96; a débito: 1160,00 + 363,93 + 300,00 = 1823,93.
-# A em L1: 10 + 3 + 1,25 + 2 + 4 = 20,25; B: 3.
+# Maio. 211: 1549,99 + 98,99 + 12,71 + 40,00 + 500,00 = 2201,69. 44311: 232,00 + 15,84 + 2,03 + 6,40 = 256,27. 44323: 160,00 + 32,00 a débito.
+# 421 a crédito: 1781,99 + 114,83 + 14,74 + 46,40 + 1160,00 + 300,00 + 580,00 + 200,00 + 400,00 + 232,00 = 4829,96; a débito: 1160,00 + 363,93 + 300,00 = 1823,93.
+# Junho: 150,00 pagos e a conta de 232,00 estornada.
+MAIO = {"111": ["0.00", "300.00"], "121": ["0.00", "163.93"], "122": ["0.00", "200.00"], "211": ["2201.69", "0.00"], "421": ["1823.93", "4829.96"], "44311": ["256.27", "0.00"], "44321": ["80.00", "0.00"],
+        "44323": ["192.00", "160.00"], "63221": ["1200.00", "1000.00"], "63223": ["500.00", "0.00"], "63232": ["400.00", "0.00"]}
+JUNHO = {"121": ["0.00", "150.00"], "421": ["382.00", "0.00"], "44323": ["0.00", "32.00"], "63221": ["0.00", "200.00"]}
+ATE_JUNHO = {**MAIO, "121": ["0.00", "313.93"], "421": ["2205.93", "4829.96"], "44323": ["192.00", "192.00"], "63221": ["1200.00", "1200.00"]}
+cenario["balancetes"] = [["2026-05-01", "2026-05-31"], ["2026-06-01", "2026-06-30"], ["2026-01-01", "2026-06-30"]]
+# A em L1: 10 + 3 + 1,25 + 2 + 4 + 1 = 21,25; em L2: 1; B: 3.
 cenario["esperadoFim"] = {
-    "saldos": {"A em L1": "20.25", "B em L1": "3.00"},
-    "series": {"CP/2026": 12, "PAG/2026": 4, "PC/2026": 12, "REQ/2026": 10, "RFQ/2026": 5, "CXS/2026": 2},
-    "contas": {"111": ["0.00", "300.00"], "121": ["0.00", "163.93"], "122": ["0.00", "200.00"], "211": ["1701.69", "0.00"], "421": ["1823.93", "3417.96"],
-               "44311": ["256.27", "0.00"], "44323": ["160.00", "160.00"], "63221": ["1000.00", "1000.00"], "63223": ["300.00", "0.00"]},
+    "saldos": {"A em L1": "21.25", "A em L2": "1.00", "B em L1": "3.00"},
+    "series": {"CP/2026": 18, "PAG/2026": 5, "PC/2026": 17, "REQ/2026": 15, "RFQ/2026": 8, "CXS/2026": 2},
+    "contas": [MAIO, JUNHO, ATE_JUNHO],
 }
-cenario["balancetes"] = [["2026-05-01", "2026-05-31"], ["2026-01-01", "2026-12-31"]]
+cenario["diferencasFim"] = [
+    {"onde": ["series", "PC/2026"], "gespro": 17, "aqui": 12, "razao": "aqui recusam-se os cinco últimos pedidos, e uma recusa não gasta número"},
+    {"onde": ["series", "CP/2026"], "gespro": 18, "aqui": 16, "razao": "aqui não se gravam a conta que não soma nem a recepção em dois armazéns"},
+    *({"onde": [onde, chave], "gespro": gespro, "aqui": aqui, "razao": "aqui não se grava a recepção em dois armazéns"}
+      for onde in ("saldos", "saldosDosMovimentos") for chave, gespro, aqui in (("A em L1", "21.25", "20.25"), ("A em L2", "1.00", None))),
+]
 destino = pathlib.Path(__file__).parent.parent / "servidor/src/test/resources/paridade/compras-cenario.json"
 destino.write_text(json.dumps(cenario, ensure_ascii=False, indent=1) + "\n")

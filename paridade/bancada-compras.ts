@@ -37,7 +37,7 @@ export async function montarCompras(c: Reg) {
   // Nome do cenário → id, só do que esta bancada cria; e id → nome ou número, para nunca sair um id.
   const ids = new Map<string, string>();
   const nomes = new Map<string, string>();
-  const id = (nome?: string) => (nome === undefined ? undefined : (ids.get(nome) ?? INEXISTENTE));
+  const id = (nome?: string | null) => (nome == null ? undefined : (ids.get(nome) ?? INEXISTENTE));
   const nomeDe = (x: string | null) => (x == null ? null : (nomes.get(x) ?? b.nomeDe(x)));
 
   await b.no(ctx(c.utilizadores[0]), async () => {
@@ -126,7 +126,7 @@ export async function montarCompras(c: Reg) {
         aprovacoes: aprovacoes(x),
       })),
       recepcoes: mapa(recepcoes, (x) => ({
-        recepcao: nomeDe(x.id), estado: x.status, data: iso(x.data), guia: x.numeroDocumento, responsavel: nomeDe(x.responsavelId), responsavelNome: x.responsavelNome,
+        recepcao: nomeDe(x.id), estado: x.status, data: iso(x.data), guia: x.numeroDocumento, responsavel: nomeDe(x.responsavelId), responsavelNome: x.responsavelNome, observacoes: x.observacoes,
         itens: inseridos(x.itens).map((i) => ({
           descricao: descricoes.get(i.itemPedidoCompraId), recebida: d(i.quantidadeRecebida, 4), aceite: d(i.quantidadeAceita, 4), rejeitada: d(i.quantidadeRejeitada, 4),
           motivoRejeicao: i.motivoRejeicao,
@@ -136,18 +136,18 @@ export async function montarCompras(c: Reg) {
         numero: x.numero, estado: x.status, fornecedor: nomeDe(x.fornecedorId), pedido: nomeDe(x.pedidoCompraId), recepcao: nomeDe(x.recebimentoCompraId), descricao: x.descricao,
         dataEmissao: iso(x.dataEmissao), dataVencimento: iso(x.dataVencimento), valorOriginal: d(x.valorOriginal), valorPago: d(x.valorPago), valorRestante: d(x.valorRestante),
         contaGasto: x.contaContabilId && contas.get(x.contaContabilId), nuitFornecedor: x.nuitFornecedor, numeroDocumento: x.numeroDocumento, dataDocumento: iso(x.dataDocumento),
-        baseIva: d(x.baseIva), taxaIva: d(x.taxaIva, 6), valorIva: d(x.valorIva), tipoAquisicao: x.tipoAquisicao, motivoCancelamento: x.motivoCancelamento,
+        baseIva: d(x.baseIva), taxaIva: d(x.taxaIva, 6), valorIva: d(x.valorIva), tipoAquisicao: x.tipoAquisicao, tipoDocumento: x.tipoDocumento, observacoes: x.observacoes, motivoCancelamento: x.motivoCancelamento,
         lancamento: nomeDe(x.lancamentoId),
       })),
       pagamentos: mapa(pagamentos, (x) => ({
-        numero: x.numero, estado: x.status, contaPagar: nomeDe(x.contaPagarId), data: iso(x.dataPagamento), valor: d(x.valor), forma: x.formaPagamento, referencia: x.referencia,
+        numero: x.numero, estado: x.status, contaPagar: nomeDe(x.contaPagarId), data: iso(x.dataPagamento), valor: d(x.valor), forma: x.formaPagamento, referencia: x.referencia, observacoes: x.observacoes,
         lancamento: nomeDe(x.lancamentoId),
       })),
       lancamentos: mapa(lancamentos, (x) => ({
         lancamento: nomeDe(x.id), diario: x.diario.codigo, numero: x.numero, periodo: x.periodoFiscal, data: iso(x.data), tipo: x.tipo, estado: x.status, origem: x.origem,
         documentoTipo: x.documentoOrigemTipo, documento: nomeDe(x.documentoOrigemId), estorna: nomeDe(x.lancamentoEstornoId), historico: x.historico, observacoes: x.observacoes,
         valorTotal: d(x.valorTotal),
-        partidas: inseridos(x.partidas).map((p) => ({ conta: contas.get(p.contaId), tipo: p.tipo, valor: d(p.valor) })),
+        partidas: inseridos(x.partidas).map((p) => ({ conta: contas.get(p.contaId), tipo: p.tipo, valor: d(p.valor), historico: p.historico })),
       })),
       caixas: mapa(caixas, (x) => ({
         numero: x.numero, responsavel: nomeDe(x.responsavelId), estado: x.status, fundoInicial: d(x.fundoInicial), contado: d(x.fundoFinal), totalEntradas: d(x.totalEntradas),
@@ -198,6 +198,7 @@ export async function montarCompras(c: Reg) {
   const op: Record<string, (p: Reg, ctx: any, hora: string) => Promise<any>> = {
     criarCircuito: async (p, x) => ids.set(p.id, (await compras.criarConfiguracaoWorkflow(circuito(p), x)).id),
     editarCircuito: async (p, x) => compras.actualizarConfiguracaoWorkflow(id(p.circuito), circuito(p), x),
+    desactivarCircuito: async (p, x) => compras.desactivarConfiguracaoWorkflow(id(p.circuito), x),
     criarRequisicao: async (p, x, hora) => {
       const r = v.CreateRequisicaoCompraSchema.parse({ data: hora, departamento: 'Obras', justificativa: p.justificativa, observacoes: p.observacoes, itens: itens(p.itens) });
       ids.set(p.id, (await compras.criarRequisicao(r, x)).id);
@@ -244,7 +245,7 @@ export async function montarCompras(c: Reg) {
     receber: async (p, x, hora) => {
       const doItem = await idsDosItens('itemPedidoCompra', { pedidoCompraId: id(p.pedido) });
       await compras.registarRecebimento(v.CreateRecebimentoCompraSchema.parse({
-        pedidoCompraId: id(p.pedido), data: hora, numeroDocumento: p.guia,
+        pedidoCompraId: id(p.pedido), data: hora, numeroDocumento: p.guia, observacoes: p.observacoes,
         itens: p.linhas.map((l: Reg) => ({
           itemPedidoCompraId: doItem(l.descricao), localizacaoDestinoId: b.id('armazem', l.armazem), quantidadeRecebida: l.recebida, quantidadeAceita: l.aceite,
           quantidadeRejeitada: l.rejeitada, motivoRejeicao: l.motivo,
@@ -255,13 +256,13 @@ export async function montarCompras(c: Reg) {
       const r = v.CreateContaPagarSchema.parse({
         fornecedorId: id(p.fornecedor), pedidoCompraId: id(p.pedido), descricao: p.descricao, valorOriginal: p.valor, dataEmissao: hora, dataVencimento: p.vencimento,
         contaContabilId: p.conta ? idDaConta.get(p.conta) : undefined, numeroDocumento: p.documento, dataDocumento: p.dataDocumento, baseIva: p.base, taxaIva: p.taxa,
-        valorIva: p.iva, tipoAquisicao: p.tipoAquisicao,
+        valorIva: p.iva, tipoAquisicao: p.tipoAquisicao, observacoes: p.observacoes,
       });
       ids.set(p.id, (await dividas.criar(r, x)).id);
     },
     cancelarContaPagar: async (p, x) => dividas.cancelar(id(p.contaPagar), motivo(p.motivo), x),
     pagar: async (p, x, hora) => dividas.registarPagamento(v.CreatePagamentoSchema.parse({
-      contaPagarId: id(p.contaPagar), dataPagamento: hora, valor: p.valor, formaPagamento: p.forma, contaBancariaId: id(p.contaBancaria), referencia: p.referencia,
+      contaPagarId: id(p.contaPagar), dataPagamento: hora, valor: p.valor, formaPagamento: p.forma, contaBancariaId: id(p.contaBancaria), referencia: p.referencia, observacoes: p.observacoes,
     }), x),
   };
 
