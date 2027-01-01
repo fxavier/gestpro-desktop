@@ -13,7 +13,7 @@ jobs:
       - shell: bash
         run: |
           export MSYS_NO_PATHCONV=1
-          powershell.exe -NoProfile -Command 'New-Item -ItemType Directory C:\d\salv | Out-Null; Set-Content C:\d\salv\manifesto.json x; icacls C:\d /inheritance:r /grant:r "NT SERVICE\Spooler:(OI)(CI)F" | Out-Null; icacls C:\d\salv /reset /T | Out-Null; icacls C:\d /setowner "NT SERVICE\Spooler" /T'
+          powershell.exe -NoProfile -Command 'New-Item -ItemType Directory C:\d\salv | Out-Null; Set-Content C:\d\salv\manifesto.json x; icacls C:\d /setowner "NT SERVICE\Spooler" /T /q; icacls C:\d /inheritance:r /grant:r "NT SERVICE\Spooler:(OI)(CI)F" /q; exit 0'
           cat >t.ps1 <<'F'
           $ErrorActionPreference = 'Stop'
           "args: $($args -join '|')"
@@ -23,7 +23,8 @@ jobs:
           F
           echo '== pelo bash'; powershell.exe -NoProfile -ExecutionPolicy Bypass -File t.ps1 || echo "saiu $?"
           echo '== sem os privilegios'; powershell.exe -NoProfile -ExecutionPolicy Bypass -File instaladores/windows/sem-privilegios.ps1 t.ps1 repor "C:\Loja & Filhos d'Ouro 100% %TEMP%" -SoDocumentos </dev/null || echo "saiu $?"
-      - shell: powershell
+      - if: always()
+        shell: powershell
         run: |
           '== consola sem bash'
           whoami /priv | Select-String 'SeBackup|SeRestore'
