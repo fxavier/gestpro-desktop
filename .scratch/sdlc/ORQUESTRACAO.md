@@ -29,7 +29,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 | Retirar `rh:payroll:read` a OPERADOR e LEITURA (V4:1147 e 1258: confirmado) | — | na primeira migração da fase 3 (aceite) |
 | Custo no movimento de stock: o CHECK da V10 só o aceita no stock inicial | — | com os contratos de Compras |
 | Notas para a fase 5 em `package-info.java`, `Ficheiros.java` e `servidor.md` | — | com os contratos da fase 3; sem urgência |
-| `irps` e `inss` no pacote de taxas | — | rascunho pedido à frente R (`reconhecimento/taxas-rh-proposta.md`); passo-o a `taxas-v1.md` depois de revisto, e o Licenciador tem de o aplicar |
+| `irps` e `inss` no pacote de taxas (`reconhecimento/taxas-rh-proposta.md`, 7d6582e, revista em duas voltas) | — | D1 a D5 pela recomendação: versão 1 alargada, forma verificada já, correcção com o mesmo `desde`, lista vazia mantém. Mudanças do servidor com os contratos da fase 3, **antes do primeiro pacote de produção**. O texto de `taxas-v1.md` só fecha depois das respostas 5 a 7 do contabilista; até lá, os pacotes saem só com o IVA |
 
 ## Ferramentas
 - Tranca: `pesado.sh`, com `lockf` (a antiga, na pasta temporária da outra sessão, já não se usa). Exclusão, prazo e libertação provados. Medidas em `.claude/worktrees/.ferramentas/medidas.log`; ferramentas do PostgreSQL 18 na mesma pasta.
@@ -45,5 +45,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 - Compras 6 e 10: linhas sem produto ficam na conta 211, como no gespro; perguntar ao contabilista antes da primeira recepção de um serviço. 11: uma cotação, um pedido. 12: só decide o nível corrente. 13: IVA a 5% não se deduz. 14: recusar 11, 12, 42 e 443 como conta a debitar. 15: as séries de Compras podem nascer no ano anterior.
 
 ## À espera do utilizador
+- Ao contabilista, para fechar o formato das taxas (perguntas 5 a 7): mínimo ou máximo de base no INSS, taxas de INSS por tipo de trabalhador ou sector, outras tabelas de IRPS. As 13 estão na secção 5 da proposta.
+- Ao Licenciador: secção 4 da proposta, a entregar pelo utilizador.
 - Ao contabilista: serviços em 711 ou 72 (afecta a primeira versão); base de IRPS e INSS; lançamentos dos activos.
 - Formato e autorização da AT; certificado do Windows; chaves de produção; cliente piloto e contabilista; Windows 10 e 11, impressora, gaveta, leitor e dois Postos reais.
