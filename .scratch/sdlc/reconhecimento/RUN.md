@@ -12,8 +12,8 @@ Aceitação: o orquestrador confirma no código uma amostra das afirmações que
 | 4 | Tickets | pronto (0,25) | SLA, numeração, transições, primeira resposta | b290f82 |
 | 5 | Projectos | pronto (0,45; 0,55 com riscos e qualidade) | horas, orçamento, utilizado, ADR sem código | 941c0b6 |
 | 6 | Produção | pronto (0,5; 0,65 com quantidade boa e custo) | explosão, reserva, conclusão, cancelamento, CHECK da V10 | 5171c66 |
-| 7 | Activos | pronto (0,6) | quotas, teto, abate, contas da V6 | este |
-| 8 | Transporte | a correr | | |
-| 9 | Analytics | por fazer | | |
+| 7 | Activos | pronto (0,6) | quotas, teto, abate, contas da V6 | 8b69fdf |
+| 8 | Transporte | pronto (0,65) | abastecimento, bloqueio por documentos, ocupação, entregas | este |
+| 9 | Analytics | a correr | | |
 | 10 | fase-5-suposicoes.md | por fazer | | |
 | 11 | comparacao.md | por fazer | | |
