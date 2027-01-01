@@ -211,7 +211,12 @@ function Devolver({
     recusada(null);
     try {
       const { abrirGaveta: impulso } = await operacao.fazer(
-        () => aprovar((credencial) => pedir<Venda>('POST', caminho, pedido, credencial), (recusa) => oQueSeAprova(pedido, recusa)),
+        () =>
+          aprovar(
+            // O valor é o que quem aprova teve à vista: se já for outro, o servidor recusa.
+            (credencial, vista) => pedir<Venda>('POST', caminho, vista ? { ...pedido, totalAprovado: vista.detalhes.total } : pedido, credencial),
+            (recusa) => oQueSeAprova(pedido, recusa),
+          ),
         pedido,
       );
       abrirGaveta(impulso, pedido.id);

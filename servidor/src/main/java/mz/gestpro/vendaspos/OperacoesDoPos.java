@@ -81,7 +81,8 @@ class OperacoesDoPos {
     record NovaDevolucao(@NotNull(message = FALTA) UUID id,
         @NotNull(message = FALTA) @Pattern(regexp = CARACTER + "{5,500}", message = "Entre 5 e 500 caracteres, sem o carácter nulo.") String motivo,
         @Size(min = 1, max = 200, message = "Entre 1 e 200 linhas, ou nenhum campo para anular tudo.") List<@NotNull(message = FALTA) @Valid LinhaDevolvida> linhas,
-        @NotNull(message = FALTA) @Size(max = 5, message = "No máximo 5 meios.") List<@NotNull(message = FALTA) @Valid PagamentoADevolver> devolucao) {
+        @NotNull(message = FALTA) @Size(max = 5, message = "No máximo 5 meios.") List<@NotNull(message = FALTA) @Valid PagamentoADevolver> devolucao,
+        @Pattern(regexp = "[0-9]{1,16}(\\.[0-9]{1,2})?", message = DUAS_CASAS) String totalAprovado) {
 
         NovaDevolucao {
             motivo = aparar(motivo);
@@ -196,7 +197,8 @@ class OperacoesDoPos {
     Venda devolverVenda(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovaDevolucao p) {
         var v = vendas.devolver(id, new VendasDoPos.Devolucao(p.id(), p.motivo(),
             p.linhas() == null ? List.of() : p.linhas().stream().map(l -> new LinhaACreditar(l.ordem(), quantidade(l.quantidade()))).toList(),
-            p.devolucao().stream().map(d -> new Vendas.Pagamento(Meio.valueOf(d.meio()), dinheiro(d.valor()))).toList()), autor);
+            p.devolucao().stream().map(d -> new Vendas.Pagamento(Meio.valueOf(d.meio()), dinheiro(d.valor()))).toList(),
+            p.totalAprovado() == null ? null : dinheiro(p.totalAprovado())), autor);
         // Só esta devolução: outra da mesma venda pode ter saído de outro caixa, ou não ter sido em numerário.
         var caixa = v.devolucoes().stream().map(VendasDoPos.DevolucaoFeita::dados).filter(d -> d.getId().equals(p.id())).findFirst().orElseThrow().getSessaoCaixa();
         return venda(v, caixa == null ? null : caixas.impulso(caixa, autor.posto()));

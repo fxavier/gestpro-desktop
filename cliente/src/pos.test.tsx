@@ -438,8 +438,8 @@ it('anula uma venda com a aprovação do supervisor, devolvendo pelos meios orig
   await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
   expect(await screen.findByText('Venda anulada.')).toBeVisible();
   const [primeiro, segundo] = simulador.pedidos.filter((p) => p.caminho === '/pos/vendas/v1/devolucoes');
-  expect(segundo?.corpo).toEqual(primeiro?.corpo);
-  expect(segundo?.corpo).toEqual({ id: expect.any(String), motivo: 'Engano no artigo', devolucao: [{ meio: 'DINHEIRO', valor: '1126.36' }] });
+  expect(primeiro?.corpo).toEqual({ id: expect.any(String), motivo: 'Engano no artigo', devolucao: [{ meio: 'DINHEIRO', valor: '1126.36' }] });
+  expect(segundo?.corpo).toEqual({ ...(primeiro?.corpo as object), totalAprovado: '1126.36' });
   expect(segundo?.aprovacao).toEqual({ utilizador: 'sup', pin: '2580' });
 });
 
@@ -596,19 +596,27 @@ it('devolver parte pede uma só aprovação, já com o valor à vista', async ()
 it('sem dinheiro a devolver também se vê o que se aprova; se o valor mudar, o PIN pede-se outra vez', async () => {
   const simulador = loja(['pos:operar', 'vendas:ver']);
   simulador.rotas['GET /sessao/operadores'] = SARA;
-  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) => faltaAprovar(pedido.aprovacao ? '563.18' : '1126.36');
+  // Como o servidor: o valor aprovado tem de ser o de agora, e um PIN errado não diz valor nenhum.
+  let agora = '1126.36';
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) => {
+    if (pedido.aprovacao?.pin === '1111') return recusa('PIN_ERRADO', 401);
+    const { totalAprovado } = pedido.corpo as Esquemas['NovaDevolucao'];
+    return pedido.aprovacao && totalAprovado === agora ? resposta(201, { ...A_CREDITO, anulada: true }) : faltaAprovar(agora);
+  };
   const utilizador = await abrirVenda(simulador, A_CREDITO);
   await anular(utilizador);
   const dialogo = await screen.findByRole('dialog');
   expect(dialogo).toHaveAccessibleDescription(`Anulação da venda ${VENDA.numero}: nota de crédito de 1126,36 MT. Não há dinheiro a devolver.`);
+  agora = '563.18';
   await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
   expect(await screen.findByRole('alert')).toHaveTextContent('O valor mudou entretanto');
   expect(dialogo).toHaveAccessibleDescription(/nota de crédito de 563,18 MT/);
   expect(screen.getByLabelText('PIN do supervisor')).toHaveValue('');
-  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
-    pedido.aprovacao?.pin === '9753' ? resposta(201, { ...A_CREDITO, anulada: true }) : recusa('ERRO_INTERNO', 500);
+  await utilizador.type(screen.getByLabelText('PIN do supervisor'), '1111{Enter}');
+  await screen.findByText(MENSAGENS_ERRO.PIN_ERRADO);
   await utilizador.type(screen.getByLabelText('PIN do supervisor'), '9753{Enter}');
   expect(await screen.findByText('Venda anulada.')).toBeVisible();
+  expect(devolucoes(simulador).map((p) => (p.corpo as Esquemas['NovaDevolucao']).totalAprovado)).toEqual([undefined, '1126.36', '563.18', '563.18']);
 });
 
 it('sair do ecrã com a aprovação a caminho não dá a operação por recusada', async () => {
@@ -922,12 +930,13 @@ it('o PIN não fica em nada do que se guarda', async () => {
   espia.mockRestore();
   expect(guardados.some((g) => (g as { corpo?: unknown }).corpo)).toBe(true);
   expect(JSON.stringify(guardados)).not.toContain('2580');
-  // Repetir volta a pedir o supervisor, com o mesmo corpo.
+  expect(JSON.stringify(guardados)).not.toContain('totalAprovado');
+  // Repetir volta a pedir o supervisor, com os mesmos dados; só o valor aprovado é de cada aprovação.
   await u.click(screen.getByRole('button', { name: 'Repetir o pedido' }));
   s.rotas[DEV] = (p) => (p.aprovacao ? resposta(201, VENDA) : faltaAprovar());
   await u.type(await screen.findByLabelText('PIN do supervisor'), '9753{Enter}');
   await screen.findByText('Devolução registada.');
-  expect(new Set(devolucoes(s).map((p) => JSON.stringify(p.corpo))).size).toBe(1);
+  expect(new Set(devolucoes(s).map((p) => JSON.stringify({ ...(p.corpo as object), totalAprovado: undefined }))).size).toBe(1);
 });
 it.each(['{F9}', 'rato'])('a acção que acorda o computador não vende: %s', async (como) => {
   vi.useFakeTimers({ shouldAdvanceTime: true });

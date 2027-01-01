@@ -9,9 +9,7 @@ import static org.jooq.impl.DSL.exists;
 import static org.jooq.impl.DSL.selectOne;
 
 import java.math.BigDecimal;
-import java.util.Collections;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -62,8 +60,11 @@ class VendasDoPos implements PagamentosDaVenda {
         }
     }
 
-    /** @param linhas vazias: tudo o que resta, ou seja, anular */
-    record Devolucao(UUID id, String motivo, List<LinhaACreditar> linhas, List<Vendas.Pagamento> devolvido) {}
+    /**
+     * @param linhas        vazias: tudo o que resta, ou seja, anular
+     * @param totalAprovado o valor da nota que viu quem aprovou; nulo se ninguém o viu. É da aprovação e não da devolução: repetir o pedido sem ele não é outra
+     */
+    record Devolucao(UUID id, String motivo, List<LinhaACreditar> linhas, List<Vendas.Pagamento> devolvido, BigDecimal totalAprovado) {}
 
     record DevolucaoFeita(VendaDevolucaoRecord dados, Vendas.Creditada nota) {}
 
@@ -80,17 +81,6 @@ class VendasDoPos implements PagamentosDaVenda {
     record Pagina(List<Resumo> itens, int total) {}
 
     private static final Condition ANULADA = exists(selectOne().from(VENDA_DEVOLUCAO).where(VENDA_DEVOLUCAO.VENDA.eq(VENDA.ID), VENDA_DEVOLUCAO.ANULACAO.isTrue()));
-
-    /**
-     * O valor que se mostrou a quem aprova, por devolução recusada à espera de aprovação.
-     * ponytail: em memória e só as últimas mil; reiniciar entre a recusa e o PIN perde a comparação. Com mais de um servidor, o valor tem de vir no pedido.
-     */
-    private final Map<UUID, BigDecimal> porAprovar = Collections.synchronizedMap(new LinkedHashMap<>() {
-        @Override
-        protected boolean removeEldestEntry(Map.Entry<UUID, BigDecimal> maisAntiga) {
-            return size() > 1000;
-        }
-    });
 
     private final DSLContext bd;
     private final SessoesPos sessoes;
@@ -238,20 +228,19 @@ class VendasDoPos implements PagamentosDaVenda {
 
     /**
      * As da operação e as dos meios. Quem não as tem fica a saber o valor da nota, para o mostrar a quem aprova; e uma
-     * aprovação não serve para outro valor, se entretanto entrou outra devolução.
+     * aprovação só serve para o valor que se viu, que outra devolução pode ter mudado entretanto.
      *
      * @return quem aprovou; nulo se não foi preciso
      */
-    private UUID exigirPermissoes(Devolucao p, BigDecimal total, UtilizadorAutenticado autor) {
+    private static UUID exigirPermissoes(Devolucao p, BigDecimal total, UtilizadorAutenticado autor) {
         try {
             var daOperacao = autor.exigir(p.linhas().isEmpty() ? "vendas:cancelar" : "vendas:devolucoes:processar");
             var dosMeios = exigirMeios(p.devolvido(), autor);
             var aprovador = daOperacao.or(() -> dosMeios).orElse(null);
-            var mostrado = porAprovar.get(p.id());
-            if (aprovador != null && mostrado != null && mostrado.compareTo(total) != 0) throw new Recusa(CodigoErro.APROVACAO_NECESSARIA);
+            var visto = p.totalAprovado();
+            if (visto == null ? aprovador != null : visto.compareTo(total) != 0) throw new Recusa(CodigoErro.APROVACAO_NECESSARIA);
             return aprovador;
         } catch (Recusa falta) {
-            porAprovar.put(p.id(), total);
             throw new Recusa(falta.codigo(), Map.of("total", total.toPlainString()));
         }
     }

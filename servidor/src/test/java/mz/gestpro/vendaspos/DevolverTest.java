@@ -200,14 +200,14 @@ class DevolverTest extends CenarioDoPos {
         recusa(NC_EXCEDE_FATURA, () -> devolverComAprovacao(porPin, v, acima, gestor, PIN));
         recusa(NC_EXCEDE_FATURA, () -> devolver(porPin, v, acima));
 
-        var parcial = feito(201, devolverComAprovacao(porPin, v, parte(0, "1", por("DINHEIRO", "116")), gestor, PIN));
+        var parcial = feito(201, devolverComAprovacao(porPin, v, com(parte(0, "1", por("DINHEIRO", "116")), "totalAprovado", "116.00"), gestor, PIN));
         var total = devolucao(por("DINHEIRO", "116"));
-        var a = feito(201, devolverComAprovacao(porPin, v, total, gestor, PIN));
+        var a = feito(201, devolverComAprovacao(porPin, v, com(total, "totalAprovado", "116.00"), gestor, PIN));
         assertThat(lista(parcial, "devolucoes", "autor", "aprovadaPor")).containsExactly(List.of(operador, idDe(gestor)));
         assertThat(lista(a, "devolucoes", "autor", "aprovadaPor")).containsOnly(List.of(operador, idDe(gestor)));
         assertThat(valor(String.class, "SELECT autor || ' ' || (depois ->> 'aprovadaPor') FROM registo_auditoria WHERE entidade = 'venda' AND entidade_id = '" + v + "'"))
             .isEqualTo(operador + " " + idDe(gestor));
-        assertThat(feito(201, devolver(porPin, v, total)).corpo()).as("repetir não precisa de nova aprovação").isEqualTo(a.corpo());
+        assertThat(feito(201, devolver(porPin, v, total)).corpo()).as("repetir não precisa de nova aprovação nem do valor").isEqualTo(a.corpo());
         assertThat(esperado(caixa)).as("sai do caixa do operador").isEqualTo("100.00");
         feito(200, fecharCaixa(b, "100"));
     }
@@ -223,15 +223,32 @@ class DevolverTest extends CenarioDoPos {
         var anular = devolucao();
         assertThat(detalhe(recusa(APROVACAO_NECESSARIA, () -> devolver(b.quem(), aCredito, anular)), "total")).isEqualTo("348.00");
         feito(201, devolver(gestor.quem(), aCredito, parte(0, "1")));
-        assertThat(detalhe(recusa(APROVACAO_NECESSARIA, () -> devolverComAprovacao(b.quem(), aCredito, anular, gestor.quem(), PIN)), "total")).isEqualTo("232.00");
-        var feita = feito(201, devolverComAprovacao(b.quem(), aCredito, anular, gestor.quem(), PIN));
+        assertThat(detalhe(recusa(APROVACAO_NECESSARIA, () -> devolverComAprovacao(b.quem(), aCredito, com(anular, "totalAprovado", "348.00"), gestor.quem(), PIN)), "total")).isEqualTo("232.00");
+        var feita = feito(201, devolverComAprovacao(b.quem(), aCredito, com(anular, "totalAprovado", "232.00"), gestor.quem(), PIN));
         assertThat(lista(feita, "devolucoes", "anulacao", "total", "aprovadaPor")).containsExactly(Arrays.asList("false", "116.00", null), List.of("true", "232.00", idDe(gestor.quem())));
 
         var aPronto = vendida(b, venda(b, List.of(linha(p, "3")), por("DINHEIRO", "348"))).texto("id");
         var tudo = devolucao(por("DINHEIRO", "348"));
         recusa(APROVACAO_NECESSARIA, () -> devolver(b.quem(), aPronto, tudo));
         feito(201, devolver(gestor.quem(), aPronto, parte(0, "1", por("DINHEIRO", "116"))));
-        assertThat(detalhe(recusa(PAGAMENTOS_NAO_BATEM_TOTAL, () -> devolverComAprovacao(b.quem(), aPronto, tudo, gestor.quem(), PIN)), "aDevolver")).isEqualTo("232.00");
+        assertThat(detalhe(recusa(PAGAMENTOS_NAO_BATEM_TOTAL, () -> devolverComAprovacao(b.quem(), aPronto, com(tudo, "totalAprovado", "348.00"), gestor.quem(), PIN)), "aDevolver")).isEqualTo("232.00");
+    }
+
+    @Test
+    void quemAprovaDizOValorQueViuEQuemTemAPermissaoSoNaoPodeDizerOutro() {
+        var b = balcao();
+        var gestor = comPin("GESTOR");
+        var v = vendida(b, com(venda(b, List.of(linha(comStock("10"), "2")), por("CREDITO", "232")), "cliente", cliente())).texto("id");
+        var uma = parte(0, "1");
+        for (var visto : Arrays.asList(null, "115.99", "116.01", "232", "0"))
+            assertThat(detalhe(recusa(APROVACAO_NECESSARIA, () -> devolverComAprovacao(b.quem(), v, com(uma, "totalAprovado", visto), gestor, PIN)), "total")).as("%s", visto).isEqualTo("116.00");
+        recusa(APROVACAO_NECESSARIA, () -> devolver(b.quem(), v, com(uma, "totalAprovado", "116.00")));
+        for (var mal : List.of("", "116,00", "116.001", "-116", "1.16e2")) recusa(PEDIDO_INVALIDO, () -> devolverComAprovacao(b.quem(), v, com(uma, "totalAprovado", mal), gestor, PIN));
+        feito(201, devolverComAprovacao(b.quem(), v, com(uma, "totalAprovado", "116"), gestor, PIN));
+
+        var outra = parte(0, "1");
+        assertThat(detalhe(recusa(APROVACAO_NECESSARIA, () -> devolver(gestor, v, com(outra, "totalAprovado", "232.00"))), "total")).isEqualTo("116.00");
+        feito(201, devolver(gestor, v, com(outra, "totalAprovado", "116.0")));
     }
 
     private static String detalhe(R r, String nome) {

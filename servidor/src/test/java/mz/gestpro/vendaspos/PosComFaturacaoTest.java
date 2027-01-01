@@ -224,7 +224,7 @@ class PosComFaturacaoTest extends CenarioDoPos {
     }
 
     private static VendasDoPos.Devolucao umaPor(Meio meio) {
-        return new VendasDoPos.Devolucao(UUID.randomUUID(), MOTIVO, List.of(new Vendas.LinhaACreditar(0, new BigDecimal("1.0000"))), List.of(new Vendas.Pagamento(meio, new BigDecimal("116.00"))));
+        return new VendasDoPos.Devolucao(UUID.randomUUID(), MOTIVO, List.of(new Vendas.LinhaACreditar(0, new BigDecimal("1.0000"))), List.of(new Vendas.Pagamento(meio, new BigDecimal("116.00"))), new BigDecimal("116.00"));
     }
 
     private UtilizadorAutenticado autor(Balcao b, String permissaoDoMeio, Optional<Aprovador> aprovador) {

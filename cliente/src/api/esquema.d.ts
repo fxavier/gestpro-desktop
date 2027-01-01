@@ -1899,7 +1899,7 @@ export interface paths {
          *     Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
          *     Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
          *     Cada meio pede ainda a sua permissão, a quem devolve ou a quem aprova: caixa:operar para o dinheiro, financas:banca:escrita para os outros. Senão, MEIO_PAGAMENTO_SEM_PERMISSAO.
-         *     A aprovação só se pede depois de o valor estar certo: APROVACAO_NECESSARIA e MEIO_PAGAMENTO_SEM_PERMISSAO trazem `total` nos detalhes, o da nota de crédito, para quem aprova o ver. Se entretanto mudar, a aprovação não serve: volta a APROVACAO_NECESSARIA, com o valor novo.
+         *     A aprovação só se pede depois de o valor estar certo: APROVACAO_NECESSARIA e MEIO_PAGAMENTO_SEM_PERMISSAO trazem `total` nos detalhes, o da nota de crédito, para quem aprova o ver. O pedido aprovado devolve-o em `totalAprovado`: se faltar, ou já não for o total da nota, a aprovação não serve e volta a APROVACAO_NECESSARIA, com o valor certo. Quem tem a permissão não precisa de o mandar, mas se mandar outro valor recusa-se da mesma maneira.
          *     Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA. Anular recusa-se com VENDA_COM_NOTA_CREDITO enquanto a factura tiver uma nota de crédito por liquidar.
          */
         post: operations["devolverVenda"];
@@ -3499,6 +3499,8 @@ export interface components {
             motivo: string;
             linhas?: components["schemas"]["LinhaACreditar"][];
             devolucao: components["schemas"]["PagamentoADevolver"][];
+            /** @description O valor da nota de crédito que viu quem aprovou. Obrigatório se for precisa a aprovação de outra pessoa. Não conta para saber se um pedido repetido é igual */
+            totalAprovado?: string;
         };
         Posto: {
             /** Format: uuid */

@@ -246,7 +246,10 @@ class PosParidadeTest extends CenarioDoPos {
             feito(201, abrirSessao(quem, ids.get("T1")));
         }
         var devolver = pagamentosDe.getOrDefault(texto(p, "venda"), pagamentosDe.get("posto-1-0005")).valueStream().filter(x -> !texto(x, "tipo").equals("CREDITO")).map(x -> por(texto(x, "tipo"), texto(x, "valor"))).toArray();
-        return devolverComAprovacao(quem, venda, com(devolucao(devolver), "motivo", texto(p, "motivo")), gestor, PIN);
+        var pedido = com(devolucao(devolver), "motivo", texto(p, "motivo"));
+        // O valor que o supervisor aprova é o que o servidor diz a quem não pode.
+        var total = devolver(quem, venda, pedido).corpo().path("detalhes").path("total").asString(null);
+        return devolverComAprovacao(quem, venda, com(pedido, "totalAprovado", total), gestor, PIN);
     }
 
     @Override

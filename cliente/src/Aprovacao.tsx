@@ -12,8 +12,11 @@ const PEDE_APROVACAO = ['APROVACAO_NECESSARIA', 'MEIO_PAGAMENTO_SEM_PERMISSAO'];
 /** Recusas que se resolvem sem sair do diálogo. */
 const TENTAR_DE_NOVO = ['PIN_ERRADO', 'PIN_BLOQUEADO', ...PEDE_APROVACAO];
 
+/** Na repetição vem também a recusa que quem aprova tem à vista. */
+type Fazer<T> = (credencial?: Credencial, vista?: Recusa) => Promise<T>;
+
 interface Pendente {
-  fazer: (credencial?: Credencial) => Promise<unknown>;
+  fazer: Fazer<unknown>;
   feito: (resultado: unknown) => void;
   falhou: (erro: unknown) => void;
   recusa: Recusa;
@@ -28,7 +31,7 @@ interface Pendente {
 export function useAprovacao() {
   const [pendente, setPendente] = useState<Pendente>();
 
-  async function aprovar<T>(fazer: (credencial?: Credencial) => Promise<T>, oQue?: Pendente['oQue']): Promise<T> {
+  async function aprovar<T>(fazer: Fazer<T>, oQue?: Pendente['oQue']): Promise<T> {
     try {
       return await fazer();
     } catch (erro) {
@@ -50,7 +53,8 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
   const pedir = usePedir();
   const { utilizador } = useSessao();
   const titulo = useId();
-  const [oQue, setOQue] = useState(() => pendente.oQue?.(pendente.recusa));
+  const [vista, setVista] = useState(pendente.recusa);
+  const oQue = pendente.oQue?.(vista);
   const { data, error, refetch } = useQuery({
     queryKey: ['operadores'],
     queryFn: () => pedir<Esquemas['Operadores']>('GET', '/sessao/operadores'),
@@ -99,14 +103,14 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
     setAAprovar(true);
     setErro(null);
     try {
-      pendente.feito(await pendente.fazer(credencial));
+      pendente.feito(await pendente.fazer(credencial, vista));
       fechar();
     } catch (falha) {
       if (falha instanceof Recusa && falha.codigo && TENTAR_DE_NOVO.includes(falha.codigo)) {
         // Só estas recusas trazem o valor: o PIN errado deixa à vista o que já lá estava.
-        const agora = falha.codigo && PEDE_APROVACAO.includes(falha.codigo) ? pendente.oQue?.(falha) : oQue;
-        setOQue(agora);
-        setErro(agora === oQue ? falha : aviso('O valor mudou entretanto. Confirme-o e escreva o PIN outra vez.'));
+        const agora = PEDE_APROVACAO.includes(falha.codigo) ? falha : vista;
+        setVista(agora);
+        setErro(pendente.oQue?.(agora) === oQue ? falha : aviso('O valor mudou entretanto. Confirme-o e escreva o PIN outra vez.'));
         pin.current?.focus();
       } else {
         pendente.falhou(falha);
