@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar } from './testes/apoio';
 import { comPermissoes, LICENCA_EM_LEITURA, TAXAS } from './testes/dados';
-import { OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
+import { adiada, OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
 
 const FICHEIRO = 'Importar taxas (ficheiro .taxas)';
 const ANTIGAS = /há mais de 12 meses/;
@@ -57,6 +57,19 @@ it.each([
   expect(screen.queryAllByText(ANTIGAS)).toHaveLength(avisa ? 1 : 0);
   // Avisa sem bloquear.
   expect(screen.getByLabelText(FICHEIRO)).toBeEnabled();
+});
+
+it('a importação só aparece com a tabela, e também se ela falhar', async () => {
+  const simulador = comTaxas();
+  const tabela = adiada();
+  simulador.rotas['GET /taxas'] = () => tabela.promessa;
+  const utilizador = abrir(simulador);
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: 'Taxas' }));
+  await screen.findByRole('heading', { level: 1, name: 'Taxas' });
+  expect(screen.queryByLabelText(FICHEIRO)).not.toBeInTheDocument();
+  tabela.entregar(recusa('ERRO_INTERNO', 500));
+  expect(await screen.findByLabelText(FICHEIRO)).toBeEnabled();
 });
 
 it('importa um pacote, mesmo em Leitura, e mostra logo as taxas novas', async () => {
