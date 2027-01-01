@@ -103,6 +103,8 @@ final class Ferramenta {
             new PdfsGuardados(), clock);
 
         if (soDocumentos) return documentos(restauro.reporSoDocumentos(pasta, codigo()));
+        // Os scripts procuram o fim desta frase: se isto parar antes de acabar, os dados já não são os antigos.
+        restauro.aoTrocar(() -> saida.println("A base de dados da cópia já está no lugar. Faltam os documentos."));
         var r = restauro.repor(pasta, !opcoes.contains("--sem-salvaguarda"), codigo());
         saida.println("A cópia de " + r.copiaDe() + " está reposta.");
         if (r.anterior() != null) saida.println("A base de dados que havia ficou guardada com o nome «" + r.anterior() + "».");
