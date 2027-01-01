@@ -24,14 +24,14 @@ Com o serviço parado, migra-se uma cópia, não a original:
 
 1. `CREATE DATABASE gestpro_nova OWNER gestpro TEMPLATE gestpro`, e `REVOKE ALL … FROM PUBLIC`. Exige que ninguém esteja ligado a `gestpro`. Uma `gestpro_nova` que já exista é de uma tentativa a meio: apaga-se.
 2. Migra-se `gestpro_nova` por `nucleo.Origem.migrar`, que recusa dados do outro tipo de pacote (teste ou normal). Nunca pelo Flyway directamente.
-3. Trocam-se os nomes numa só transacção, como em `copias/Restauro.java`: `gestpro` → `gestpro_antes_<versao>`, `gestpro_nova` → `gestpro`.
+3. Trocam-se os nomes numa só transacção, como em `copias/Restauro.java`: `gestpro` → `gestpro_antes_<versao>` (a versão `de`), `gestpro_nova` → `gestpro`.
 4. `gestpro_antes_<versao>` apaga-se na actualização seguinte que chegue a `ACEITE`. Enquanto existir, `gestpro-instalacao` diz que existe e quanto ocupa.
 
 Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o próprio PostgreSQL ficar estragado.
 
 ### A marca
 
-`<pasta da base de dados>/actualizacao.json`. Escreve-se para `.novo`, com `sync` do ficheiro e da pasta, e muda-se o nome. Só administradores escrevem; a conta do serviço lê. Uma marca ilegível: o servidor não arranca e `retomar` pára e diz o que fazer; nunca se adivinha.
+`<pasta da base de dados>/actualizacao.json`. Escreve-se para `.novo`, com `sync` do ficheiro e da pasta, e muda-se o nome. Só administradores escrevem; a conta do serviço lê. Uma marca ilegível: o servidor não arranca e `retomar` pára e diz o que fazer; nunca se adivinha. Até `ACEITE`, quem retoma é a versão `de`: a marca usa sempre um `formato` que ela conheça.
 
 ```json
 { "formato": 1, "id": "<uuid>", "de": "1.0.0", "para": "1.1.0", "estado": "COPIADA", "em": "2027-02-01T10:00:00Z",
@@ -51,7 +51,7 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 | `A_REPOR` | a voltar atrás | continua a repor |
 | `REPOSTA` | a antiga está no ar, com o motivo em `erro` | nada |
 
-- **Repor é sempre:** parar; repor os nomes das bases; pôr os dois serviços a apontar para a antiga; devolver o arranque automático; gravar `REPOSTA`; arrancar. A marca vem antes de arrancar porque uma versão que a conheça recusa arrancar em `A_REPOR`. Um corte antes dela repete tudo; depois dela, a antiga arranca sozinha.
+- **Repor é sempre:** parar; repor os nomes das bases; pôr os dois serviços a apontar para a antiga; devolver a configuração guardada em `COPIADA` (senão `GESTPRO_POSTGRES_BIN` ficava na nova, e as cópias paravam quando ela se apagasse); devolver o arranque automático; gravar `REPOSTA`; arrancar. A marca vem antes de arrancar porque uma versão que a conheça recusa arrancar em `A_REPOR`. Um corte antes dela repete tudo; depois dela, a antiga arranca sozinha.
 - **Avançar é sempre**, já com `ACEITE` gravado: apontar os dois serviços para a nova; devolver o arranque automático; completar `versao.txt`; arrancar. Também se repete.
 - Como `EM_PROVA` se grava antes da troca, quem repõe não supõe: vê que bases existem. `gestpro_antes_<versao>` existe ⇔ a troca fez-se.
 - `versao.txt` só muda depois de `ACEITE`; `retomar` completa-o se faltar.

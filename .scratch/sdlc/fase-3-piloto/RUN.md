@@ -6,12 +6,12 @@ Decisões 4.1 a 4.4: aceites pelo utilizador (`../ORQUESTRACAO.md`). O contabili
 
 | Pista | Ramo e worktree | Último commit | Agente | Estado |
 | --- | --- | --- | --- | --- |
-| 1 Contratos | `contratos/` em planos | 3d94317 | orq-fase3 | escritos; por rever |
-| 2 Apuramento | pista/fase3/apuramento, fase3-apuramento | 88391f7 | ac977408383c5044a (opus) | 46 testes; CI leve 53170679960 verde; em 1.ª revisão |
-| 3 Paridade do fecho | pista/fase3/paridade-fecho, fase3-paridade-fecho | 9d527b9 | a0e57ebed8decc933 (opus) | corrigida; CI leve 53171904867 verde; por rever a 2.ª volta (revisor a61a48c8b1bf99d0f) |
-| 4 Ensaio do actualizador | pista/fase3/ensaio-actualizador, fase3-ensaio-actualizador | c8e5489 | ab19a44b411ce1870 (opus) | **fechado**: `ensaio-actualizador.md`; o plugin serve; nunca se integra |
-| 5 Carga | pista/fase3/carga, fase3-carga (base 0a05f08) | 0a05f08 | sonnet | lançado |
-| 6 Guias | pista/fase3/guias, fase3-guias | 1ae8569 (com 0a05f08) | a7c4117f0376edfc0 (sonnet) | 13ac071 feito; por rever |
+| 1 Contratos | `contratos/` em planos | ver git log | orq-fase3 | **aprovados** à 3.ª volta (a349defd38063815a) |
+| 2 Apuramento | pista/fase3/apuramento, fase3-apuramento | 11e5271 | ac977408383c5044a (opus) | 48 testes; CI leve 53187017560; correcção por confirmar pelo revisor a208f54438a57e262 |
+| 3 Paridade do fecho | pista/fase3/paridade-fecho, fase3-paridade-fecho | 9d527b9 | a0e57ebed8decc933 (opus) | **aprovada** à 2.ª volta; CI leve 53171904867 verde |
+| 4 Ensaio do actualizador | pista/fase3/ensaio-actualizador, fase3-ensaio-actualizador | c8e5489 | ab19a44b411ce1870 (opus) | **fechado**: `ensaio-actualizador.md`; nunca se integra |
+| 5 Carga | pista/fase3/carga, fase3-carga (base 0a05f08) | b405cea | a32dc16ad9f599f32 (sonnet) | corrigida; CI leve 53189406668; por rever a 2.ª volta (ab787f04a710daff8) |
+| 6 Guias | pista/fase3/guias, fase3-guias (base 0a05f08) | 4bedc92 | a7c4117f0376edfc0 (sonnet) | corrigidos; CI leve 53188683598; por rever a 2.ª volta (a6424ce2cd02f4b32) |
 
 ## Achados que mudam o plano
 - **R21 e R22 contradizem-se.** No gespro um mês só de devoluções apura zero e o IVA a favor fica esquecido na 44331 (96,00 na bancada). A função salda todas as contas seja qual for o sinal: Fevereiro −96,00, Março 80,00 em vez de 176,00. Diferença deliberada, a validar pelo contabilista.
