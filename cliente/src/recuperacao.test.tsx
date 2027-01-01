@@ -295,6 +295,33 @@ it('se a sessão cair com o pedido a caminho, espera-se pelo código e mostra-se
   expect(await screen.findByText(NOVO)).toBeVisible();
 });
 
+it('indicar outro servidor com o pedido a caminho avisa antes de o código se perder, e outra vez ao voltar', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /recuperacao/codigo'] = () => lenta.promessa;
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  simulador.falha = 'SERVIDOR_INACESSIVEL';
+  await act(async () => void fireEvent(window, new Event('visibilitychange')));
+  await utilizador.click(await screen.findByRole('button', { name: 'Indicar outro servidor' }));
+  expect(screen.getByText(/^Se ligar de novo, perde/)).toHaveTextContent('Código de recuperação que esteja no ecrã ou a caminho');
+  const ligar = async (impressao: string) => {
+    await preencher(utilizador, { 'Endereço do servidor': 'https://10.0.0.2:8443', 'Impressão digital do certificado': impressao });
+    await utilizador.click(screen.getByRole('button', { name: 'Ligar' }));
+    await entrar(utilizador);
+    await screen.findByRole('heading', { level: 1, name: 'Início' });
+  };
+  await ligar('b'.repeat(64));
+  await act(async () => lenta.entregar(resposta(201, { codigoRecuperacao: NOVO })));
+  expect(screen.queryByText(NOVO)).not.toBeInTheDocument();
+  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  simulador.falha = 'SERVIDOR_INACESSIVEL';
+  await utilizador.click(screen.getByRole('link', { name: 'Cópias de segurança' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Indicar outro servidor' }));
+  await ligar('a'.repeat(64));
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+});
+
 it('a dúvida sobre o código não se perde ao mudar de ecrã nem ao sair, e acaba com o código seguinte', async () => {
   const simulador = servidor();
   const DUVIDA = /Não se sabe se o código mudou.*gere outro/;
