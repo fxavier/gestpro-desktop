@@ -46,9 +46,27 @@ Nota: o computador do Servidor recebe os outros Postos pela porta 8443. No Windo
 
 ## 2. Instalar um Posto
 
-Em cada computador onde vai trabalhar, que não seja o Servidor, instale o GestPro **Posto**. Os avisos do computador são os mesmos do ponto 1.
+Faça isto em cada computador onde vai trabalhar, **menos no do Servidor** (esse já tem tudo). O Posto e o Servidor têm de ter a mesma versão.
 
-O Posto e o Servidor têm de ter a mesma versão.
+**Windows**
+
+1. Abra o ficheiro do instalador do GestPro **Posto**.
+2. Se o Windows avisar, carregue em «Mais informações» e depois em «Executar assim mesmo».
+3. Aceite o pedido de administrador e siga os passos até ao fim.
+
+**Ubuntu**
+
+1. Extraia a pasta do Posto para a sua versão do Ubuntu.
+2. Abra um terminal nessa pasta.
+3. Escreva `sudo ./instalar.sh` e dê a palavra-passe do computador.
+
+**macOS**
+
+1. Abra o ficheiro `.dmg` certo para o computador (processador Apple ou Intel). Se não souber, pergunte ao apoio.
+2. Arraste o GestPro para a pasta Aplicações.
+3. Abra-o. Se o macOS recusar, autorize em Definições > Privacidade e segurança.
+
+Depois, ligue o Posto ao Servidor (ponto 5).
 
 ## 3. Primeira entrada
 
@@ -140,8 +158,8 @@ Depois de repor uma cópia noutro computador, peça uma Licença nova. Enquanto 
 **PIN** (só para o balcão, só em Postos emparelhados):
 
 1. Entre com a palavra-passe e abra «O meu PIN».
-2. Escreva a «Palavra-passe actual», o «Novo PIN» (4 a 6 algarismos, sem repetidos nem sequências) e «Repetir o PIN». Carregue em «Definir o PIN».
-3. Da próxima vez: em «Com PIN», escolha o seu nome e carregue em «Entrar com o PIN».
+2. Escreva a «Palavra-passe actual», o «Novo PIN» (4 a 6 algarismos; não se aceitam todos iguais, como 0000, nem sequências, como 1234) e «Repetir o PIN». Carregue em «Definir o PIN».
+3. Da próxima vez: em «Com PIN», escolha o seu nome, escreva o «PIN» e carregue em «Entrar com o PIN».
 4. Para passar a outra pessoa, carregue em «Trocar de operador».
 
 Com o PIN, o ecrã bloqueia após 10 minutos sem uso. Após 5 PIN errados, o PIN bloqueia: entre com a palavra-passe. Após 10 palavras-passe erradas, a conta bloqueia 15 minutos.
@@ -171,7 +189,7 @@ A gaveta liga-se à impressora e abre numa venda a dinheiro.
 4. Se for preciso, escolha o cliente em «Pesquisar cliente».
 5. Em «Pagamento», escreva «Dinheiro entregue (F4)» ou o valor em «Cartão», «M-Pesa», «e-Mola» ou «Transferência». O ecrã mostra o troco.
 6. Carregue em «Concluir a venda (F9)».
-7. Imprima com «Imprimir talão» e comece outra com «Nova venda».
+7. O talão sai sozinho. Carregue em «Nova venda». Só use «Imprimir talão outra vez» se precisar de outro: sai marcado «2.ª via».
 
 Atalhos: F2 código, F4 dinheiro, F8 valor certo, F9 ou Enter concluir, Esc voltar.
 
@@ -189,8 +207,8 @@ A venda «A crédito» precisa de um cliente escolhido e não está disponível 
 
 ### Fechar o caixa
 
-1. No fim do turno, no «POS», carregue em «Fechar a sessão POS» e confirme com «Fechar a sessão».
-2. Em «Sessões de caixa», abra o caixa e carregue em «Fechar o caixa».
+1. No fim do turno, no «POS», carregue em «Fechar a sessão POS». Se houver artigos por vender, o GestPro pede confirmação: «Fechar a sessão».
+2. Em «Sessões de caixa», carregue em «Ver o caixa aberto» e depois em «Fechar o caixa».
 3. Conte o dinheiro e escreva em «Dinheiro contado (MT)». O ecrã só mostra o esperado depois.
 4. Carregue em «Confirmar o fecho».
 5. Veja a «Diferença» (falta ou sobra dinheiro) e carregue em «Imprimir o resumo».
@@ -238,20 +256,24 @@ Para ver o documento: «Abrir PDF». Cada abertura fica registada, e as seguinte
 
 O GestPro copia de 4 em 4 horas, com o Servidor ligado, e testa o restauro de 7 em 7 dias.
 
-**Configurar (uma vez)**
+**Configurar (uma vez)**, por esta ordem:
 
 1. Ligue um disco externo ou uma pen **ao computador do Servidor**. Não use uma pasta da rede.
 2. Escolha o destino das cópias. Isto faz-se com um comando no computador do Servidor. **Peça ajuda ao apoio** para este passo.
 3. Abra «Cópias de segurança» e confirme o «Destino».
-4. No ecrã «Código de recuperação», escreva o seu código em «Experimentar o código que guardou» e carregue em «Experimentar».
-5. Responda a «Podemos nós também abrir as cópias?» e carregue em «Guardar a escolha». Nesta versão, mesmo que autorize, ainda não conseguimos abrir as suas cópias.
-6. Carregue em «Copiar agora» e confirme «Cópia feita».
+4. Carregue em «Código de recuperação e a nossa chave». Em «Podemos nós também abrir as cópias?», responda e carregue em «Guardar a escolha». Sem resposta, não se fazem cópias. Nesta versão, mesmo que autorize, ainda não conseguimos abrir as suas cópias.
+5. Volte a «Cópias de segurança», carregue em «Copiar agora» e confirme «Cópia feita».
+6. Só agora experimente o código: abra outra vez «Código de recuperação e a nossa chave», escreva-o em «Experimentar o código que guardou» e carregue em «Experimentar».
 
 **Todas as semanas**, abra «Cópias de segurança» e veja «Última cópia boa» e os avisos. Se houver um aviso no «Início», trate-o no mesmo dia.
 
-- Guarde uma cópia fora da loja: um segundo disco que leva consigo.
+**Um disco ou dois?** O GestPro escreve num só destino de cada vez.
+
+- **Com um só disco:** deixe-o sempre ligado ao Servidor. Não o leve para casa: as cópias param. Protege de uma avaria, mas não de um roubo ou incêndio.
+- **Com dois discos:** um fica ligado, o outro fica fora da loja. O segundo também tem de ser preparado com o comando do destino, antes de servir. Combine as trocas com o apoio, que pode ter de repetir o comando. Depois de cada troca, carregue em «Copiar agora».
 - Uma cópia no mesmo disco dos dados não protege de uma avaria.
-- Se perder o Código de recuperação, gere outro com «Gerar um código novo», enquanto o Servidor funciona.
+
+Se perder o Código de recuperação, gere outro com «Gerar um código novo», enquanto o Servidor funciona. **Não deite fora o código antigo**, se o tiver: as cópias antigas podem precisar dele.
 
 **Repor uma cópia** é trabalho para o apoio. Não tente sozinho.
 
@@ -303,21 +325,25 @@ Se o «Início» disser «A numeração está por confirmar», não se emite nad
 
 **Mudar o Servidor:** chame o apoio. Em resumo:
 
-1. Faça uma cópia com «Copiar agora».
-2. Confirme que tem o Código de recuperação.
-3. Instale o Servidor no computador novo e reponha a cópia com o apoio.
-4. Peça uma Licença nova.
-5. Decida a numeração com o apoio.
-6. Escolha outra vez o destino das cópias.
-7. Emparelhe **todos** os Postos outra vez (em baixo).
+1. **Pare de vender e de registar.** O que fizer depois da última cópia não passa para o computador novo. Se precisar de vender, use facturas em papel (ponto 14).
+2. Se o Servidor antigo ainda trabalha, faça uma última cópia com «Copiar agora» e confirme «Cópia feita».
+3. **Desligue o Servidor antigo e não o volte a ligar à rede.** Os Postos continuam ligados a ele: perdiam-se vendas e ficavam dois servidores a emitir documentos.
+4. Confirme que tem o Código de recuperação.
+5. Instale o Servidor no computador novo e reponha a cópia com o apoio.
+6. Peça uma Licença nova.
+7. Decida a numeração com o apoio.
+8. Escolha outra vez o destino das cópias.
+9. Emparelhe **todos** os Postos outra vez (em baixo).
+
+Se o Servidor antigo avariou, o que se vendeu depois da cópia que vai repor **não está nela**. Guarde os talões e os papéis e trate disso com o apoio.
 
 **Os Postos depois de mudar de Servidor.** O computador novo tem uma «Impressão digital» nova. Os Postos antigos vêm na cópia, mas já não servem.
 
 1. No Servidor novo, ligue a janela com os dados de acesso novos.
-2. Escolha «Repor o acesso do administrador», com o Código de recuperação. Este computador fica emparelhado.
+2. Escolha «Repor o acesso do administrador». Escreva o «Código de recuperação», o «Nome de utilizador» de um administrador e uma «Nova palavra-passe» (duas vezes). Carregue em «Repor o acesso». Este computador fica emparelhado.
 3. **Escreva o Código de recuperação novo** que aparece. Guarde também o antigo, para as cópias já feitas.
 4. Em «Postos», use «Desactivar» nos Postos antigos e gere um código para cada computador.
-5. Em cada Posto, use «Mudar de servidor» ou «Indicar a ligação de novo», escreva o endereço e a impressão digital novos e emparelhe (ponto 5).
+5. Em cada Posto, carregue em «Indicar outro servidor» (aparece com «Servidor indisponível»; no ecrã de entrada é «Mudar de servidor»). Se aparecer «Perigo: certificado do servidor inesperado», o botão é «Indicar a ligação de novo». Escreva o endereço e a impressão digital novos e emparelhe (ponto 5).
 6. Em «Postos», ligue outra vez cada Terminal POS ao seu computador.
 
 Não apague nada no computador antigo antes de confirmar que o novo funciona.
@@ -341,7 +367,7 @@ O disco do Servidor não pode ficar cheio. Com menos de 200 MB livres, o GestPro
 
 1. Aponte a mensagem **exacta** do ecrã, ou tire uma fotografia.
 2. Aponte o que estava a fazer e a hora.
-3. Abra «Licença» e carregue em «Guardar o diagnóstico». O ficheiro fica na pasta das transferências. Envie-o ao apoio.
+3. Um administrador entra com o nome de utilizador e a palavra-passe (com o PIN não dá), abre «Licença» e carrega em «Guardar o diagnóstico». O ficheiro fica na pasta das transferências. Envie-o ao apoio.
 
 O ficheiro não leva clientes, produtos, documentos nem palavras-passe. Não há acesso remoto: ninguém entra no seu computador à distância.
 
@@ -351,20 +377,27 @@ Contacto do apoio: ______________________
 
 ## 18. Actualizar
 
-1. Faça uma cópia com «Copiar agora».
-2. Use só o instalador que nós enviarmos.
-3. **Primeiro o Servidor, depois os Postos.** No Windows, corra o instalador novo por cima.
-4. Se um Posto disser «Versão diferente do servidor», actualize-o.
+Antes: faça uma cópia com «Copiar agora», feche o GestPro nos computadores e use só os ficheiros que nós enviarmos. **Primeiro o Servidor, depois cada Posto.** Não remova a versão que está instalada: instale por cima.
 
-Nunca instale uma versão mais antiga.
+| Computador | Servidor | Posto |
+|---|---|---|
+| Windows | Abra o instalador novo do Servidor e siga os passos. | Abra o instalador novo do Posto e siga os passos. |
+| Ubuntu | Extraia a pasta nova, abra um terminal nela e escreva `sudo ./instalar.sh`. | O mesmo, com a pasta nova do Posto. |
+| macOS | Abra o `.pkg` novo e siga os passos. | Abra o `.dmg` novo, arraste o GestPro para Aplicações e substitua o antigo. |
+
+No fim, abra cada Posto. Se disser «Versão diferente do servidor», falta actualizar esse Posto. Nunca instale uma versão mais antiga.
 
 ## 19. Fechar o mês
 
 Nesta versão não há um fecho do mês. Pode:
 
-1. Abrir «Documentos do mês» e escolher o «Mês» para conferir os documentos emitidos, no ecrã.
+1. Abrir «Documentos do mês», escolher o «Mês» e carregar em «Guardar para o contabilista (CSV)». Não é o ficheiro oficial da AT.
 2. Abrir «Balancete» para ver os saldos.
 3. Continuar a entregar à AT o que entrega hoje, a partir do seu sistema actual.
+
+## 20. Levar os seus dados
+
+Um administrador, com palavra-passe, pode abrir «Exportar os dados» e carregar em «Exportar tudo». Funciona também em Leitura. O ficheiro **não é uma cópia de segurança**, não está cifrado e tem dados pessoais: guarde-o num sítio seguro.
 
 ## Ainda não disponível nesta versão
 

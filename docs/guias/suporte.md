@@ -38,7 +38,7 @@ Ao passar o caso, envie: a mensagem exacta, o diagnóstico, o que foi feito, a q
 
 ## Pacote de diagnóstico
 
-1. O cliente entra como administrador, abre «Licença» e carrega em «Guardar o diagnóstico».
+1. O cliente entra como administrador **com nome de utilizador e palavra-passe** (com PIN não aparece), abre «Licença» e carrega em «Guardar o diagnóstico».
 2. Aparece «Ficheiro guardado em …» (pasta das transferências). Nome: `gestpro-diagnostico-AAAAMMDD-HHMM.zip`.
 3. O cliente envia-o.
 
@@ -177,20 +177,26 @@ Regras do destino: pasta nova ou vazia, disco local ou pen (não rede), fora das
 
 Antes:
 
-1. Confirme com o cliente que repor **substitui os dados actuais** e que o feito depois da cópia se perde.
+1. Confirme com o cliente que repor **substitui os dados actuais** e que o feito depois da cópia **não está nela e perde-se**.
+   - Mande **parar de vender e de registar** (se for preciso, facturas em papel).
+   - Se o Servidor antigo ainda trabalhar, mande fazer uma última cópia com «Copiar agora».
+   - Ao mudar de computador: **desligar o Servidor antigo e não o voltar a ligar à rede**. Os Postos continuam presos a ele: perdiam-se vendas e dois servidores emitiam.
 2. Escolha a pasta com data que tem `manifesto.json` e `base.cms`.
 3. Tenha o Código de recuperação (pedido noutro computador: «Código de recuperação:»). O cliente escreve-o.
 4. Em computador novo: instalar o Servidor, arrancar uma vez, depois repor. Se existir, copie `registo.json` do computador antigo para a pasta `series` dos dados, só com a equipa técnica.
 
 Durante: **não fechar a janela**. Se se fechar, repetir o mesmo comando.
 
-Fim: «O servidor GestPro está outra vez a responder.»
+Fim: veja o **código de saída**. «O servidor GestPro está outra vez a responder.» **não é sinal de êxito**: também aparece depois de uma falha. Correu bem só com código 0 (a ferramenta diz que a cópia «está reposta»).
+
+Ler o código, logo a seguir ao comando, na mesma janela: Windows (PowerShell) `$LASTEXITCODE`; Ubuntu e macOS `echo $?`.
 
 | Código de saída | Significado | O que fazer |
 |---|---|---|
 | 0 | Correu bem | Seguir «Depois». |
+| 1 | Recusado antes de começar, ou o servidor não voltou a arrancar | Ler a mensagem, que diz qual. Se não arrancou, escalar. |
 | 2 | Argumentos ou configuração em falta | Rever o comando. |
-| 3 | Cópia incompleta, danificada ou alterada | Experimentar a cópia anterior; escalar. |
+| 3 | Cópia incompleta (falta `base.cms`), danificada ou alterada | Experimentar a cópia anterior; escalar. |
 | 4 | Cópia de versão mais nova | Actualizar o Servidor primeiro. |
 | 5 | Código de recuperação errado | Confirmar o papel. |
 | 6 | Servidor ainda a correr ou outro restauro | Esperar e repetir. |
@@ -217,9 +223,9 @@ Depois:
 **Computador novo:** a impressão digital é nova e cada Posto cria um segredo novo. O emparelhamento que vem na cópia já não serve a ninguém.
 
 1. No Servidor novo, ligar a janela com os «Dados de acesso» novos.
-2. «Repor o acesso do administrador» com o Código de recuperação: emparelha essa janela sem código. **Muda a palavra-passe e o Código de recuperação.** O cliente escreve o novo e guarda o antigo para as cópias já feitas. Com o limite de Postos cheio, substitui o Posto usado há mais tempo.
+2. «Repor o acesso do administrador» com o Código de recuperação: emparelha essa janela sem código. Pede o «Código de recuperação», o «Nome de utilizador» de um administrador activo e uma «Nova palavra-passe». **Muda essa palavra-passe e o Código de recuperação.** O cliente escreve o novo e guarda o antigo para as cópias já feitas. Com o limite de Postos cheio, substitui o Posto usado há mais tempo.
 3. Em «Postos», «Desactivar» os antigos: continuam a contar para o limite.
-4. Em cada computador: «Mudar de servidor» ou «Indicar a ligação de novo», endereço e impressão digital novos, «Emparelhar».
+4. Em cada computador: «Indicar outro servidor» (ecrã «Servidor indisponível») ou «Mudar de servidor» (ecrã de entrada); só com o aviso de certificado é «Indicar a ligação de novo». Depois, endereço e impressão digital novos e «Emparelhar».
 5. Ligar outra vez cada Terminal POS.
 
 ## Decidir a numeração
