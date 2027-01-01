@@ -13,11 +13,13 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 
 | Pista | Worktree | Ramo e commit | Agente | Revisão | CI | Por gravar |
 | --- | --- | --- | --- | --- | --- | --- |
-| Robustez: L1, L2, mensagens e saída 12 de `repor`, espera pelos registos do Windows, contratos | fase2-robustez | pista/fase2/robustez, ac71c4e (já com 0a05f08) | a36bc87d83e342689 | código APPROVED à 2.ª volta em a94a36b (a26662a723979aae3); faltam os quatro textos de ac71c4e | leve 53179616062 a correr | nada |
-| Recuperação: o código novo não se perde em nenhum ecrã, frase do mês | fase2-recuperacao | pista/fase2/recuperacao, 1629b69 (já com 0a05f08) | adfed6f8420d8e29e | 2.ª volta a correr (a9c3ab68cee7e5196) | leve 53179598748 a correr | nada |
+| Robustez: L1, L2, mensagens e saída 12 de `repor`, espera pelos registos do Windows, contratos | fase2-robustez | pista/fase2/robustez, ac71c4e (já com 0a05f08) | a36bc87d83e342689 | código APPROVED à 2.ª volta em a94a36b (a26662a723979aae3); textos APPROVED em ac71c4e | leve 53179616062 a correr | nada |
+| Recuperação: o código novo não se perde em nenhum ecrã, frase do mês | fase2-recuperacao | pista/fase2/recuperacao, ad2033d (já com 0a05f08) | adfed6f8420d8e29e | APPROVED à 3.ª volta (a9c3ab68cee7e5196) | leve 53184017562 a correr | nada |
 | Janela: passos da exportação e dos ecrãs novos (216dc97, feitos); ecrãs que fogem ao clique | fase2-janela | pista/fase2/janela-estavel, 216dc97 | a90b680245c9f832b | por fazer | — | em curso |
 
-**Próximo passo:** acabar a janela e a sua revisão; juntar as três pistas num só ramo `fase-2/fecho`, com um PR e uma matriz completa (é ela que prova `provar.sh` em Windows); `entrega.md`; auditoria independente (G6).
+**PR #65** (`fase-2/fecho`, worktree `fase2-fecho`, rascunho): ab8ed49 junta robustez e recuperação (1629b69); matriz 53183009252 a correr, para provar cedo `provar.sh` em Windows.
+
+**Próximo passo:** acabar a janela e a sua revisão; juntar ad2033d e a janela ao `fase-2/fecho`; matriz completa no commit final e junção à integração; `entrega.md`; auditoria independente (G6).
 
 - **Revisões fechadas:** #63, fef9734 e 5a85af8 APPROVED (a978140a5d2ec8bec); exportação APPROVED em 65e8447 (a87098bb11efb3f70).
 - **Contratos:** os quatro textos de `servidor.md` e `instalacao.md` foram autorizados pelo coordenador só para a robustez.
@@ -123,7 +125,7 @@ Tomadas por recomendação nossa, ao abrigo da regra acima:
 | A | acertos: leitor no POS, datas em Maputo | fase-2/acertos | fechado (#63) |
 | X | exportação integral, CSV do mês, CI leve | fase-2/exportacao | fechado (#61) |
 | R | robustez | pista/fase2/robustez | APPROVED, no #65 |
-| RC | recuperação | pista/fase2/recuperacao | 2.ª revisão a correr, no #65 |
+| RC | recuperação | pista/fase2/recuperacao | APPROVED à 3.ª volta em ad2033d |
 | JE | janela estável e passos novos | pista/fase2/janela-estavel | em curso |
 | AT | ficheiro mensal da AT (critério 9) | — | pendente, bloqueado pela AT, aceite pelo utilizador |
 | G6 | auditoria independente | — | depois do #65 |
