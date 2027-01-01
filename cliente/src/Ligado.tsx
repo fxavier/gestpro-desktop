@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Acesso, type SessaoAberta } from './Acesso';
 import { Area } from './Area';
-import { ContextoAbrirPdf, ContextoDiagnostico, ContextoPedir, ContextoSessao, type Pedir } from './contexto';
+import { ContextoAbrirPdf, ContextoDescargas, ContextoPedir, ContextoSessao, type Descargas, type Pedir } from './contexto';
 import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoImpulsos, ContextoTaloes, criarTaloes } from './Impressao';
@@ -128,10 +128,16 @@ export function Ligado({
     },
     [nativa, tratar],
   );
-  const guardarDiagnostico = useCallback(async () => {
-    const usado = testemunho.current;
-    const { ficheiro } = await tratar<{ ficheiro: string }>(usado, 'GET', () => nativa.guardarDiagnostico(usado ?? ''));
-    return ficheiro;
+  const descargas = useMemo((): Descargas => {
+    const guardar = async (pedido: (testemunho: string) => Promise<Resposta>) => {
+      const usado = testemunho.current;
+      return (await tratar<{ ficheiro: string }>(usado, 'GET', () => pedido(usado ?? ''))).ficheiro;
+    };
+    return {
+      diagnostico: () => guardar((t) => nativa.guardarDiagnostico(t)),
+      exportacao: () => guardar((t) => nativa.guardarExportacao(t)),
+      documentosDoMes: (mes) => guardar((t) => nativa.guardarDocumentosDoMes(mes, t)),
+    };
   }, [nativa, tratar]);
   const pedir = useCallback(
     <T,>(...pedido: Parameters<Pedir>) => enviar<T>(testemunho.current, ...pedido),
@@ -247,7 +253,7 @@ export function Ligado({
               <ContextoTaloes value={taloes}>
               <QueryClientProvider client={consultas}>
                 <ContextoPedir value={pedir as Pedir}>
-                  <ContextoDiagnostico value={guardarDiagnostico}>
+                  <ContextoDescargas value={descargas}>
                     <ContextoAbrirPdf value={abrirPdf}>
                      <ContextoCodigo value={porGuardar}>
                       {sessao && contextoSessao ? (
@@ -271,7 +277,7 @@ export function Ligado({
                       )}
                      </ContextoCodigo>
                     </ContextoAbrirPdf>
-                  </ContextoDiagnostico>
+                  </ContextoDescargas>
                 </ContextoPedir>
               </QueryClientProvider>
               </ContextoTaloes>

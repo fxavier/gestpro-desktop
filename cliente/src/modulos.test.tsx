@@ -53,7 +53,7 @@ it('um módulo abre uma página própria, que avisa quando está em leitura', as
   await menu();
   await utilizador.click(screen.getByRole('link', { name: 'Faturação (só leitura)' }));
   expect(await screen.findByRole('heading', { name: 'Faturação' })).toHaveFocus();
-  expect(screen.getByText(/pode consultar e exportar, mas não gravar/)).toBeVisible();
+  expect(screen.getByText(/pode consultar, mas não gravar/)).toBeVisible();
 });
 
 it('a lista de módulos mostra os quatro estados e permite ligar e desligar', async () => {

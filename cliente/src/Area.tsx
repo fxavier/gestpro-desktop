@@ -28,6 +28,7 @@ import { useModulos, useOferece } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
+import { Exportacao, OndeExportar, ProvedorDaExportacao, usePodeExportar } from './Exportacao';
 import { Factura, Facturas } from './Facturas';
 import { Fornecedores } from './Fornecedores';
 import { Historico } from './Historico';
@@ -66,7 +67,9 @@ export function Area() {
     <ContextoSessao value={{ ...inicial, utilizador }}>
       <ProvedorDeEmissao>
         <ProvedorDeVenda>
-          <RouterProvider router={router} />
+          <ProvedorDaExportacao>
+            <RouterProvider router={router} />
+          </ProvedorDaExportacao>
         </ProvedorDeVenda>
       </ProvedorDeEmissao>
     </ContextoSessao>
@@ -88,6 +91,7 @@ function criarRouter() {
       rota('/numeracao', Numeracao),
       rota('/copias', Copias),
       rota('/copias/codigo', Recuperacao),
+      rota('/exportacao', Exportacao),
       rota('/impressora', ImpressoraDoPosto),
       rota('/terminais', Terminais),
       rota('/caixa', Caixa),
@@ -129,6 +133,7 @@ function criarRouter() {
 
 function Moldura() {
   const { utilizador, sair, pode, porPin } = useSessao();
+  const podeExportar = usePodeExportar();
   const consultas = useQueryClient();
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   // Sem a lista, o que chega depois empurrava as ligações e um clique rápido caía na vizinha. Uma falha também conta.
@@ -185,6 +190,11 @@ function Moldura() {
                     {pode('core_tenancy:ver') && (
                       <li>
                         <Link to="/copias">Cópias de segurança</Link>
+                      </li>
+                    )}
+                    {podeExportar && (
+                      <li>
+                        <Link to="/exportacao">Exportar os dados</Link>
                       </li>
                     )}
                     {pode('admin:ver_utilizadores') && (
@@ -355,7 +365,7 @@ function PaginaDoModulo() {
     <>
       <Titulo key={modulo.codigo}>{modulo.nome}</Titulo>
       {modulo.estado === 'LEITURA' && (
-        <p className="aviso">Módulo em Leitura: pode consultar e exportar, mas não gravar.</p>
+        <p className="aviso">Módulo em Leitura: pode consultar, mas não gravar. <OndeExportar /></p>
       )}
       {modulo.codigo === 'FATURACAO' ? (
         <p>

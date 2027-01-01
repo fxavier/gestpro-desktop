@@ -3,7 +3,7 @@ import { useId, useState, type ChangeEvent } from 'react';
 import { data as formatar, jaTerminou, PORQUE_LEITURA } from './Avisos';
 import { Confirmar, Erro, Espera, mudarEFocar, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
-import { useGuardarDiagnostico, usePedir, useSessao } from './contexto';
+import { useDescargas, usePedir, useSessao } from './contexto';
 import { Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
@@ -174,7 +174,7 @@ export function Diagnostico() {
 }
 
 function GuardarDiagnostico() {
-  const guardar = useGuardarDiagnostico();
+  const { diagnostico: guardar } = useDescargas();
   const { aDecorrer, erro, executar } = useAccao();
   const [ficheiro, setFicheiro] = useState('');
   return (

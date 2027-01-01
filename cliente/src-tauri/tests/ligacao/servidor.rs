@@ -3,6 +3,7 @@
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use gestpro_cliente::ligacao::Ligacao;
 use rcgen::{CertificateParams, KeyPair, PKCS_ECDSA_P256_SHA256, PublicKeyData};
@@ -28,6 +29,8 @@ pub enum Comportamento {
     Responde(Vec<u8>),
     /// Devolve os cabeçalhos e nunca pára de enviar o corpo.
     SemFim,
+    /// Devolve cada bloco depois de esperar este tempo.
+    AosPoucos(Vec<Vec<u8>>, Duration),
     /// Recebe o pedido e nunca responde.
     Cala,
     /// Recebe o pedido e fecha sem responder, como a rede que cai depois do COMMIT. À entrada responde.
@@ -131,6 +134,13 @@ impl ServidorDeTeste {
                         Comportamento::SemFim => {
                             let _ = tls.write_all(b"HTTP/1.1 200 OK\r\n\r\n").await;
                             while tls.write_all(&[b' '; 1024]).await.is_ok() {}
+                        }
+                        Comportamento::AosPoucos(blocos, espera) => {
+                            for bloco in blocos {
+                                tokio::time::sleep(espera).await;
+                                let _ = tls.write_all(&bloco).await;
+                            }
+                            let _ = tls.shutdown().await;
                         }
                         Comportamento::CortaMenosASessao => {
                             if pedido.starts_with(b"POST /api/v1/sessao ") {
