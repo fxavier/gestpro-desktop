@@ -305,8 +305,12 @@ copias() {
   [ -z "$(nos_dados salvaguardas)" ]
   [ -n "$(nos_dados faturas)" ]
   # Um PDF que não cabe na memória pára a ferramenta depois da troca.
+  local pdf
+  pdf=$(primeira_factura).pdf
+  nos_dados faturas | grep -q "^$pdf "
   ps "New-Item -ItemType Directory 'C:\grande' | Out-Null
-      fsutil file createnew 'C:\grande\$(primeira_factura).pdf' 3221225472 | Out-Null
+      fsutil file createnew 'C:\grande\\$pdf' 3221225472 | Out-Null
+      if (\$LASTEXITCODE) { throw 'fsutil' }
       robocopy 'C:\grande' 'C:\ProgramData\GestPro\dados\faturas' /B /R:0 /W:0 | Out-Null
       if (\$LASTEXITCODE -ge 8) { throw \"robocopy \$LASTEXITCODE\" }; Remove-Item -Recurse 'C:\grande'; exit 0"
   termina_com 8 'parou antes de acabar os documentos' repor "$copia" -SemSalvaguarda
