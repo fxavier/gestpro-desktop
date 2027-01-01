@@ -1,0 +1,173 @@
+# Mutações fixas das regras de dinheiro, stock e numeração da fase 2. Como correr: correr.py.
+# `original` tem de existir exactamente uma vez no ficheiro (a contar de servidor/src/main/java/mz/gestpro).
+# `testes` são as classes que a devem apanhar, escolhidas antes de correr. Duas alargaram-se depois de a mutação sobreviver:
+# a D4 tinha um teste do limite exacto numa classe que faltava na lista; a D2 não tem nenhum, e corre com mais cinco que vendem no POS. Falta um caso como
+# 0,5 × 0,31 a 16%: o IVA certo é 0,03 (sobre 0,16) e com a D2 dá 0,02 (sobre 0,155).
+
+# ---------------------------------------------------------------- dinheiro
+[[mutacao]]
+id = "D1"
+regra = "O subtotal da linha arredonda meio cêntimo para cima"
+ficheiro = "faturacao/LinhaDeFatura.java"
+original = '''var subtotal = base.setScale(2, RoundingMode.HALF_UP);'''
+trocado = '''var subtotal = base.setScale(2, RoundingMode.HALF_EVEN);'''
+testes = ["faturacao.FaturasTest", "faturacao.FaturaParidadeTest", "faturacao.NotasTest"]
+
+[[mutacao]]
+id = "D2"
+regra = "No POS, o IVA incide sobre o subtotal já arredondado"
+ficheiro = "faturacao/VendasNaBase.java"
+original = '''var iva = subtotal.multiply(p.taxaIva())'''
+trocado = '''var iva = cheio.multiply(CEM.subtract(desconto(l))).divide(CEM).multiply(p.taxaIva())'''
+testes = ["faturacao.VendasTest", "vendaspos.PosParidadeTest", "vendaspos.VenderTest", "vendaspos.DevolverTest", "vendaspos.PosComFaturacaoTest", "vendaspos.TaloesDeReferenciaTest", "faturacao.MudancaDeTaxaTest"]
+
+[[mutacao]]
+id = "D3"
+regra = "Só o numerário dá troco: noutro meio não se aceita valor recebido"
+ficheiro = "vendaspos/OperacoesDoPos.java"
+original = '''if (troco.signum() < 0 || p.recebido() != null && meio != Meio.DINHEIRO) throw'''
+trocado = '''if (troco.signum() < 0) throw'''
+testes = ["vendaspos.VenderTest"]
+
+[[mutacao]]
+id = "D4"
+regra = "Dever exactamente o limite de crédito não avisa; só acima"
+ficheiro = "faturacao/Saldos.java"
+original = '''utilizado.compareTo(limite) > 0 ?'''
+trocado = '''utilizado.compareTo(limite) >= 0 ?'''
+testes = ["vendaspos.PosComFaturacaoTest", "faturacao.RecebimentosTest", "faturacao.VendasTest", "vendaspos.VenderTest"]
+
+[[mutacao]]
+id = "D5"
+regra = "A nota de crédito abate primeiro à dívida e só devolve o resto"
+ficheiro = "faturacao/Liquidacoes.java"
+original = '''return total.subtract(saldos.daFatura(fatura).emAberto().max(BigDecimal.ZERO)).max(BigDecimal.ZERO).setScale(2);'''
+trocado = '''return total.setScale(2);'''
+testes = ["faturacao.RecebimentosTest", "faturacao.VendasTest", "vendaspos.DevolverTest"]
+
+[[mutacao]]
+id = "D6"
+regra = "A nota que esgota a quantidade leva o que sobra do valor, ao cêntimo"
+ficheiro = "faturacao/NotasDeCredito.java"
+original = '''if (q.compareTo(resta) < 0) {'''
+trocado = '''if (q.compareTo(resta) <= 0) {'''
+testes = ["faturacao.NotasTest", "vendaspos.DevolverTest"]
+
+[[mutacao]]
+id = "D7"
+regra = "O esperado em caixa conta os recebimentos"
+ficheiro = "caixa/SessoesDeCaixa.java"
+original = '''Movimento.VENDA.name(), Movimento.RECEBIMENTO.name(), Manual.REFORCO.name()),'''
+trocado = '''Movimento.VENDA.name(), Manual.REFORCO.name()),'''
+testes = ["caixa.SessoesDeCaixaTest", "caixa.CaixaParidadeTest"]
+
+[[mutacao]]
+id = "D8"
+regra = "Quem tira dinheiro tranca o caixa antes de ver se chega"
+ficheiro = "caixa/SessoesDeCaixa.java"
+original = '''        var s = trancar(sessao);
+        terminais.exigirNoPosto('''
+trocado = '''        var s = consultar(sessao);
+        exigirEstadoAberto(s.dados());
+        terminais.exigirNoPosto('''
+testes = ["caixa.CaixaConcorrenciaTest"]
+
+[[mutacao]]
+id = "D9"
+regra = "Num lançamento, os débitos são iguais aos créditos"
+ficheiro = "nucleo/contabilidade/LancamentosNaBase.java"
+original = '''exigir(debitos.compareTo(somar(partidas, Lado.CREDITO)) == 0,'''
+trocado = '''exigir(debitos.compareTo(somar(partidas, Lado.CREDITO)) >= 0,'''
+testes = ["nucleo.contabilidade.LancamentosTest"]
+
+# ---------------------------------------------------------------- stock
+[[mutacao]]
+id = "S1"
+regra = "A venda baixa a quantidade com as quatro casas, sem a arredondar"
+ficheiro = "inventario/StockNaBase.java"
+original = '''new Movimento(Tipo.SAIDA, l.produto(), armazem, l.quantidade(), Razao.Venda, null)'''
+trocado = '''new Movimento(Tipo.SAIDA, l.produto(), armazem, l.quantidade().setScale(2, java.math.RoundingMode.HALF_UP), Razao.Venda, null)'''
+testes = ["inventario.StockDaVendaTest", "vendaspos.VenderTest", "vendaspos.PosParidadeTest"]
+
+[[mutacao]]
+id = "S2"
+regra = "Sem stock que chegue, a saída recusa-se"
+ficheiro = "inventario/StockNaBase.java"
+original = '''        if (noSaldo(m).execute() == 0) throw semStock(m);'''
+trocado = '''        noSaldo(m).execute();'''
+testes = ["inventario.StockTest", "inventario.StockDaVendaTest", "vendaspos.VenderTest"]
+
+[[mutacao]]
+id = "S3"
+regra = "Anular uma venda repõe o stock"
+ficheiro = "vendaspos/VendasDoPos.java"
+original = '''        stock.reporDaVenda('''
+trocado = '''        if (!anulacao) stock.reporDaVenda('''
+testes = ["vendaspos.DevolverTest", "vendaspos.PosConcorrenciaTest"]
+
+[[mutacao]]
+id = "S4"
+regra = "Nunca se repõe mais do que a venda baixou"
+ficheiro = "inventario/StockNaBase.java"
+original = '''BigDecimal::subtract).signum() < 0)'''
+trocado = '''BigDecimal::subtract).signum() < -1)'''
+testes = ["inventario.StockDaVendaTest"]
+
+[[mutacao]]
+id = "S5"
+regra = "Contar tranca o saldo: espera pela venda que está a meio"
+ficheiro = "inventario/Contagens.java"
+original = '''        stock.trancarSaldos(Set.of(c.getArmazem()), Set.of(produto));
+'''
+trocado = ''''''
+testes = ["inventario.ContagensTest"]
+
+# ---------------------------------------------------------------- numeração
+[[mutacao]]
+id = "N1"
+regra = "Um número que já saiu na série não se volta a dar"
+ficheiro = "faturacao/Documentos.java"
+original = '''SEQUENCIA.ge(numero.sequencia()))) throw'''
+trocado = '''SEQUENCIA.gt(numero.sequencia()))) throw'''
+testes = ["nucleo.series.RestauroDasSeriesTest", "faturacao.FaturasTest"]
+
+[[mutacao]]
+id = "N2"
+regra = "A série fica trancada até ao fim da transacção"
+ficheiro = "nucleo/series/SeriesNaBase.java"
+original = '''SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).forUpdate().fetchOptional();'''
+trocado = '''SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).fetchOptional();'''
+testes = ["nucleo.series.SeriesTest", "faturacao.FaturasTest"]
+
+[[mutacao]]
+id = "N3"
+regra = "A série recusa datas anteriores à do último documento, nem que seja um dia"
+ficheiro = "nucleo/series/SeriesNaBase.java"
+original = '''dia.isBefore(serie.getUltimaData()))'''
+trocado = '''dia.isBefore(serie.getUltimaData().minusDays(1)))'''
+testes = ["nucleo.series.SeriesTest", "faturacao.FaturasTest"]
+
+[[mutacao]]
+id = "N4"
+regra = "Depois de uma reposição, sem prova do registo a série não continua: só se encerra"
+ficheiro = "nucleo/series/DecisaoDasSeries.java"
+original = '''if (decisao == Decisao.CONTINUAR && !provado) throw'''
+trocado = '''if (decisao == Decisao.CONTINUAR && motivo == null && !provado) throw'''
+testes = ["nucleo.series.RestauroDasSeriesTest"]
+
+[[mutacao]]
+id = "N5"
+regra = "O mesmo pedido de venda ao mesmo tempo dá uma só venda, e os dois recebem-na"
+ficheiro = "vendaspos/VendasDoPos.java"
+original = '''        trancar(p.id());
+        var feita = bd.fetchOptional(VENDA,'''
+trocado = '''        var feita = bd.fetchOptional(VENDA,'''
+testes = ["vendaspos.VenderTest"]
+
+[[mutacao]]
+id = "N6"
+regra = "Na dúvida sobre a primeira impressão, a seguinte é 2.ª via"
+ficheiro = "faturacao/Impressoes.java"
+original = '''notExists(selectOne().from(IMPRESSAO_RESULTADO).where(IMPRESSAO_RESULTADO.IMPRESSAO.eq(IMPRESSAO.ID), IMPRESSAO_RESULTADO.RESULTADO.eq(Resultado.FALHOU.name())))'''
+trocado = '''org.jooq.impl.DSL.exists(selectOne().from(IMPRESSAO_RESULTADO).where(IMPRESSAO_RESULTADO.IMPRESSAO.eq(IMPRESSAO.ID), IMPRESSAO_RESULTADO.RESULTADO.eq(Resultado.IMPRESSA.name())))'''
+testes = ["vendaspos.ImpressoesTest"]
