@@ -578,6 +578,22 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Balancete' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/contas/{codigo}/lancamentos:
+    get:
+      operationId: listarLancamentosDaConta
+      description: |
+        O que se lançou numa conta entre dois dias de Maputo, inclusive, do mais antigo para o mais recente, 50 por página. Os débitos e os créditos somam os do balancete do mesmo período.
+        NAO_ENCONTRADO se a conta não existir.
+      x-classe: CONSULTA
+      x-permissao: financas:ver
+      parameters:
+        - { name: codigo, in: path, required: true, schema: { type: string } }
+        - { name: de, in: query, required: true, schema: { type: string, format: date } }
+        - { name: ate, in: query, required: true, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaLancamentosDaConta' } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /contabilidade/lancamentos/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
@@ -645,6 +661,17 @@ paths:
       x-permissao: faturacao:leitura
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Integridade' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /faturas/integridade/ultima:
+    get:
+      operationId: consultarUltimaVerificacao
+      description: |
+        A última verificação de integridade, pedida ou feita sozinha pelo servidor (uma vez por noite; ver servidor.md). Sem `feitaEm`, ainda não houve nenhuma nesta base. Com `feitaEm` e sem `resultado`, começou e não chegou ao fim.
+      x-classe: CONSULTA
+      x-modulo: FATURACAO
+      x-permissao: faturacao:leitura
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/UltimaVerificacao' } } } }
         default: { $ref: '#/components/responses/Erro' }
   /faturas/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -2352,6 +2379,25 @@ components:
         historico: { type: string }
         valorTotal: { $ref: '#/components/schemas/Dinheiro' }
         partidas: { type: array, items: { $ref: '#/components/schemas/Partida' } }
+    PaginaLancamentosDaConta:
+      type: object
+      required: [itens, total]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/LancamentoDaConta' } }
+        total: { type: integer, description: De todas as páginas }
+    LancamentoDaConta:
+      type: object
+      description: Uma partida desta conta. Um lançamento com duas aparece duas vezes
+      required: [lancamento, data, diario, periodo, numero, historico, lado, valor]
+      properties:
+        lancamento: { type: string, format: uuid }
+        data: { type: string, format: date-time }
+        diario: { type: string }
+        periodo: { type: string, pattern: '^[0-9]{4}-[0-9]{2}$' }
+        numero: { type: string, description: Seis algarismos }
+        historico: { type: string, description: O da partida }
+        lado: { type: string, enum: [DEBITO, CREDITO] }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
     PedidoDeLinha:
       type: object
       required: [descricao, quantidade, precoUnitario, taxaIva]
@@ -2517,6 +2563,12 @@ components:
         falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE] } } } }
     QuantidadeOuZero: { type: string, pattern: '^[0-9]{1,14}(\.[0-9]{1,4})?$', description: 'Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4' }
     DiferencaDeStock: { type: string, pattern: '^-?[0-9]{1,14}\.[0-9]{4}$' }
+    UltimaVerificacao:
+      type: object
+      properties:
+        feitaEm: { type: string, format: date-time, description: Quando começou }
+        automatica: { type: boolean, description: Falso se alguém a pediu }
+        resultado: { $ref: '#/components/schemas/Integridade' }
     DadosDaCategoria:
       type: object
       required: [nome]

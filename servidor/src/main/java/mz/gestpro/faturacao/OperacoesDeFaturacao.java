@@ -108,15 +108,15 @@ class OperacoesDeFaturacao {
 
     private final Faturas faturas;
     private final Contingencia contingencia;
-    private final Integridade integridade;
+    private final Verificacoes verificacoes;
     private final PdfsDasFaturas pdfs;
     private final Saldos saldos;
     private final Meios meios;
 
-    OperacoesDeFaturacao(Faturas faturas, Contingencia contingencia, Integridade integridade, PdfsDasFaturas pdfs, Saldos saldos, Meios meios) {
+    OperacoesDeFaturacao(Faturas faturas, Contingencia contingencia, Verificacoes verificacoes, PdfsDasFaturas pdfs, Saldos saldos, Meios meios) {
         this.faturas = faturas;
         this.contingencia = contingencia;
-        this.integridade = integridade;
+        this.verificacoes = verificacoes;
         this.pdfs = pdfs;
         this.saldos = saldos;
         this.meios = meios;
@@ -156,7 +156,13 @@ class OperacoesDeFaturacao {
     @GetMapping("/integridade")
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura", transaccaoPropria = true)
     Integridade.Resultado verificarFaturas() {
-        return integridade.verificar(Integridade.LOTE);
+        return verificacoes.verificar();
+    }
+
+    @GetMapping("/integridade/ultima")
+    @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:leitura")
+    Verificacoes.Ultima consultarUltimaVerificacao() {
+        return verificacoes.ultima();
     }
 
     @GetMapping("/{id}")

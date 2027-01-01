@@ -53,6 +53,7 @@ export function Ligado({
 }) {
   const [bloqueio, setBloqueio] = useState<Bloqueio | null>(null);
   const [verificado, setVerificado] = useState(false);
+  const [deTeste, setDeTeste] = useState(false);
   // Com o alarme do certificado no ecrã, só uma acção do utilizador o tira.
   const alarme = useRef(false);
   const alarmes = useRef(0);
@@ -153,6 +154,8 @@ export function Ligado({
         const saude = corpo as Partial<Esquemas['Saude']> | null;
         // O utilizador tentou de novo, o certificado está certo e não houve alarme entretanto.
         if (pedidoPeloUtilizador && alarmes.current === antes) alarme.current = false;
+        // Quem o diz é o servidor: é a ele que se instala a chave de teste, e qualquer Posto se pode ligar a ele.
+        if (saude?.versao) setDeTeste(saude.versao.endsWith('-teste'));
         if (saude?.baseDados === 'INDISPONIVEL') bloquear({ tipo: 'baseDados' });
         else if (!saude?.versao) bloquear({ tipo: 'ligacao', codigo: 'RESPOSTA_INVALIDA' });
         else if (maiorMenor(saude.versao) !== maiorMenor(VERSAO_DO_POSTO)) {
@@ -235,6 +238,11 @@ export function Ligado({
 
   return (
     <>
+      {deTeste && (
+        <p className="faixa-de-teste">
+          <strong>Pacote de teste.</strong> O que aqui se emite não tem valor fiscal.
+        </p>
+      )}
       {bloqueio && (
         <EcraBloqueio
           bloqueio={bloqueio}

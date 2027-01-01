@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { Link } from '@tanstack/react-router';
 import { Campo, Escolha, Espera } from './comum';
 import { useTaxas } from './consultas';
 import { usePedir } from './contexto';
@@ -22,6 +23,11 @@ export function Produtos() {
       <Registos<Esquemas['Produto']>
         titulo="Produtos"
         singular="produto"
+        nota={
+          <p>
+            <Link to="/categorias">Ver as categorias</Link>
+          </p>
+        }
         caminho="/produtos"
         permissoes={{ criar: 'produtos:criar', editar: 'produtos:editar', activacao: 'produtos:editar' }}
         colunas={[

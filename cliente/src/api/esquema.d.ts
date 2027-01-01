@@ -548,6 +548,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contabilidade/contas/{codigo}/lancamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O que se lançou numa conta entre dois dias de Maputo, inclusive, do mais antigo para o mais recente, 50 por página. Os débitos e os créditos somam os do balancete do mesmo período.
+         *     NAO_ENCONTRADO se a conta não existir.
+         */
+        get: operations["listarLancamentosDaConta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contabilidade/lancamentos/{id}": {
         parameters: {
             query?: never;
@@ -624,6 +644,23 @@ export interface paths {
         };
         /** @description Recalcula a cadeia de hashes de todas as séries, e a das facturas de contingência, e confere cada fatura com o seu lançamento. Uma de contingência que falte no meio da cadeia aparece como CONTINGENCIA/0/ e a ordem em que se registou. */
         get: operations["verificarFaturas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/integridade/ultima": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A última verificação de integridade, pedida ou feita sozinha pelo servidor (uma vez por noite; ver servidor.md). Sem `feitaEm`, ainda não houve nenhuma nesta base. Com `feitaEm` e sem `resultado`, começou e não chegou ao fim. */
+        get: operations["consultarUltimaVerificacao"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2497,6 +2534,27 @@ export interface components {
             valorTotal: components["schemas"]["Dinheiro"];
             partidas: components["schemas"]["Partida"][];
         };
+        PaginaLancamentosDaConta: {
+            itens: components["schemas"]["LancamentoDaConta"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        /** @description Uma partida desta conta. Um lançamento com duas aparece duas vezes */
+        LancamentoDaConta: {
+            /** Format: uuid */
+            lancamento: string;
+            /** Format: date-time */
+            data: string;
+            diario: string;
+            periodo: string;
+            /** @description Seis algarismos */
+            numero: string;
+            /** @description O da partida */
+            historico: string;
+            /** @enum {string} */
+            lado: "DEBITO" | "CREDITO";
+            valor: components["schemas"]["Dinheiro"];
+        };
         PedidoDeLinha: {
             /** Format: uuid */
             produto?: string;
@@ -2707,6 +2765,16 @@ export interface components {
         /** @description Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4 */
         QuantidadeOuZero: string;
         DiferencaDeStock: string;
+        UltimaVerificacao: {
+            /**
+             * Format: date-time
+             * @description Quando começou
+             */
+            feitaEm?: string;
+            /** @description Falso se alguém a pediu */
+            automatica?: boolean;
+            resultado?: components["schemas"]["Integridade"];
+        };
         DadosDaCategoria: {
             nome: string;
             descricao?: string;
@@ -4755,6 +4823,33 @@ export interface operations {
             default: components["responses"]["Erro"];
         };
     };
+    listarLancamentosDaConta: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaLancamentosDaConta"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
     consultarLancamento: {
         parameters: {
             query?: never;
@@ -4869,6 +4964,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Integridade"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarUltimaVerificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UltimaVerificacao"];
                 };
             };
             default: components["responses"]["Erro"];

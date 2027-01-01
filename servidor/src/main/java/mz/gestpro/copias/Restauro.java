@@ -23,6 +23,8 @@ import mz.gestpro.contratos.LicencasConhecidas.Conhecida;
 import mz.gestpro.copias.ErroDeCopia.Falha;
 import mz.gestpro.identidade.AcessosRepostos;
 import mz.gestpro.identidade.Codigo;
+import mz.gestpro.nucleo.Origem;
+import mz.gestpro.nucleo.Pacote;
 import mz.gestpro.nucleo.Reposicoes;
 import org.flywaydb.core.Flyway;
 import org.jooq.DSLContext;
@@ -37,7 +39,7 @@ import org.slf4j.LoggerFactory;
 public final class Restauro {
     /** Com que saída acaba a ferramenta. Os números são um contrato com os scripts (docs/contratos/instalacao.md). */
     public enum Motivo {
-        COPIA_RECUSADA(3), VERSAO_MAIS_RECENTE(4), CODIGO_ERRADO(5), SERVIDOR_A_CORRER(6), SEM_SALVAGUARDA(7), FALHOU(8), DESTINO_RECUSADO(10), SEM_ESPACO(11);
+        COPIA_RECUSADA(3), VERSAO_MAIS_RECENTE(4), CODIGO_ERRADO(5), SERVIDOR_A_CORRER(6), SEM_SALVAGUARDA(7), FALHOU(8), DESTINO_RECUSADO(10), SEM_ESPACO(11), OUTRO_TIPO(12);
 
         public final int saida;
 
@@ -91,6 +93,7 @@ public final class Restauro {
     private final DocumentosGuardados documentos;
     private final LicencasConhecidas licencas;
     private final Clock clock;
+    private final Pacote pacote;
     private final ProgramasDoPostgres programas;
     private final Consumer<Passo> aoComecar;
     private Runnable aoTrocar = () -> {};
@@ -101,11 +104,11 @@ public final class Restauro {
      */
     public Restauro(Ligacao base, Ligacao administracao, Path dados, Ficheiros ficheiros, String instalacao, String postgres, DocumentosGuardados documentos,
             LicencasConhecidas licencas, Clock clock) {
-        this(base, administracao, dados, ficheiros, instalacao, new ProgramasDoPostgres(postgres), documentos, licencas, clock, p -> {});
+        this(base, administracao, dados, ficheiros, instalacao, new ProgramasDoPostgres(postgres), documentos, licencas, clock, Pacote.doJar(), p -> {});
     }
 
     Restauro(Ligacao base, Ligacao administracao, Path dados, Ficheiros ficheiros, String instalacao, ProgramasDoPostgres programas, DocumentosGuardados documentos,
-            LicencasConhecidas licencas, Clock clock, Consumer<Passo> aoComecar) {
+            LicencasConhecidas licencas, Clock clock, Pacote pacote, Consumer<Passo> aoComecar) {
         this.base = base;
         this.administracao = administracao.comBase("postgres");
         this.dados = dados;
@@ -114,6 +117,7 @@ public final class Restauro {
         this.documentos = documentos;
         this.licencas = licencas;
         this.clock = clock;
+        this.pacote = pacote;
         this.programas = programas;
         this.aoComecar = aoComecar;
     }
@@ -232,6 +236,8 @@ public final class Restauro {
         var agora = clock.instant();
         var haBase = existe(bd, nome);
 
+        if (haBase) exigirMesmoTipo();
+
         var desmentido = haBase ? desmentido() : null;
         exigirEspaco(copia, haBase && salvaguardar ? ((Number) bd.fetchValue("SELECT pg_database_size(?)", nome)).longValue() : 0);
 
@@ -264,7 +270,12 @@ public final class Restauro {
                 // O manifesto pode mentir; a tabela das migrações é a que manda.
                 if (Copiador.esquema(Ligacao.sobre(ligacao)) > Programa.esquema()) throw maisRecente();
             }
-            Flyway.configure().dataSource(nova.url(), nova.utilizador(), nova.palavraPasse()).load().migrate();
+            try {
+                Origem.migrar(Flyway.configure().dataSource(nova.url(), nova.utilizador(), nova.palavraPasse()).load(), pacote);
+            } catch (Origem.Outra e) {
+                throw new Parado(Motivo.OUTRO_TIPO, (e.dadosDeTeste ? "Esta cópia é de dados de teste, e este é o GestPro normal: não a repõe."
+                    : "Esta cópia é de dados verdadeiros, e este é um pacote de teste: não a repõe.") + " Nada foi alterado. Escolha outra cópia, ou instale o pacote do mesmo tipo.");
+            }
 
             aoComecar.accept(Passo.MARCAR);
             AcessosRepostos.PorRever porRever;
@@ -379,6 +390,18 @@ public final class Restauro {
         } catch (IOException | SQLException | Cifra.NaoAbre | RuntimeException e) {
             LOG.warn("A Licença que vinha na cópia não se guardou: {}", e.getClass().getName());
             return LicencaAnterior.EM_FALTA;
+        }
+    }
+
+    /** A pasta de dados é a da base que lá está, e o registo de séries dela dá números que não são os da cópia. */
+    private void exigirMesmoTipo() throws Parado {
+        try (var ligacao = base.abrir()) {
+            Origem.conferir(Ligacao.sobre(ligacao), pacote);
+        } catch (Origem.Outra e) {
+            throw new Parado(Motivo.OUTRO_TIPO, (e.dadosDeTeste ? "Este é o GestPro normal, e os dados deste computador são de teste. Apague-os primeiro."
+                : "Este é um pacote de teste, e os dados deste computador são verdadeiros. Volte a instalar o GestPro normal.") + " Nada foi alterado.");
+        } catch (SQLException | RuntimeException e) {
+            LOG.warn("Não se conseguiu ver se os dados que há são de teste: {}", e.getClass().getName());
         }
     }
 

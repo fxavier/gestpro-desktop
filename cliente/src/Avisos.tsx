@@ -1,10 +1,11 @@
 import { useContext, useSyncExternalStore } from 'react';
 import { useLicenca } from './consultas';
+import { dia } from './maputo';
 import { mensagemDe, RELOGIO_CERTO, type Esquemas } from './servidor';
 import { useSessao } from './contexto';
 import { AvisosDaImpressora, ContextoTaloes } from './Impressao';
 
-export const data = (instante?: string) => (instante ? new Date(instante).toLocaleDateString('pt-PT') : '—');
+export const data = (instante?: string) => (instante ? dia(instante) : '—');
 
 export const PORQUE_LEITURA: Record<NonNullable<Esquemas['Licenca']['motivo']>, string> = {
   SEM_FICHEIRO: 'Ainda não há Licença.',

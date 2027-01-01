@@ -1,6 +1,6 @@
 import { screen, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { MENSAGENS_ERRO, mensagemDe, Recusa, REGISTO_ILEGIVEL, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar } from './testes/apoio';
 import { LICENCA_VALIDA, modulos, OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
@@ -289,6 +289,28 @@ it('com o ecrã parado, passa a Leitura quando o Período provisório acaba', as
   await within(regiao).findByText(/falta 1 dia/);
   expect(await within(regiao).findByText('Instalação em Leitura.', {}, { timeout: 4000 })).toBeVisible();
   expect(regiao).toHaveTextContent('O Período provisório terminou.');
+});
+
+it('as datas e as horas são as de Maputo, seja qual for o fuso do Posto', async () => {
+  vi.stubEnv('TZ', 'Pacific/Honolulu');
+  try {
+    expect(new Date('2099-07-15T22:30:00Z').getHours()).toBe(12);
+    await abrirLicenca(
+      comLicenca({
+        situacao: 'TOLERANCIA',
+        diasRestantes: 1,
+        validaAte: '2099-07-15T22:30:00Z',
+        toleranciaAte: '2099-07-30T22:30:00Z',
+        periodoProvisorio: { porIniciar: false, ate: '2099-01-22T22:30:00Z' },
+      }),
+    );
+    expect(await screen.findByRole('region', { name: 'Período provisório' })).toHaveTextContent('23/01/2099, às 00:30');
+    expect(valorDe('Válida até')).toHaveTextContent('16/07/2099');
+    expect(valorDe('Fim da Tolerância')).toHaveTextContent('31/07/2099');
+    expect(screen.getByRole('region', { name: 'Avisos' })).toHaveTextContent('A Licença terminou a 16/07/2099.');
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });
 
 it('sem Período provisório não se fala dele', async () => {

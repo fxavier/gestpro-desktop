@@ -14,14 +14,15 @@ import mz.gestpro.nucleo.Talao;
  * Só muda a quantidade, que aqui mostra as casas que tiver: 0,335 kg não pode sair como 0,34.
  */
 final class TalaoFiscal {
-    static final String SEGUNDA_VIA = "2.ª via";
+    static final String SEGUNDA_VIA = "2.ª via", DE_TESTE = "PACOTE DE TESTE, SEM VALOR FISCAL";
 
     private TalaoFiscal() {}
 
-    static byte[] compor(Documento<?> d, boolean segundaVia, boolean abrirGaveta, List<Pago> pagamentos, Talao.Impressora impressora) {
+    static byte[] compor(Documento<?> d, boolean deTeste, boolean segundaVia, boolean abrirGaveta, List<Pago> pagamentos, Talao.Impressora impressora) {
         var t = new Talao(impressora);
         var fatura = d.especie() == Especie.FATURA;
 
+        if (deTeste) t.destacado(() -> t.centrado(DE_TESTE));
         if (segundaVia) t.destacado(() -> t.centrado(SEGUNDA_VIA));
         t.destacado(() -> t.centrado(d.texto("emitente_nome")));
         t.centrado("NUIT: " + d.texto("emitente_nuit"));

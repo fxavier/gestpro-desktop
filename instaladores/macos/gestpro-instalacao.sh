@@ -393,6 +393,7 @@ repor() {
     7) echo 'Se a base de dados actual está estragada, repita com --sem-salvaguarda: mesmo assim ela fica guardada, com outro nome.' ;;
     9) echo "A base de dados está reposta, mas falta o que vem escrito acima (PDF, a Licença do computador anterior, ou ambos). Quando resolver o que o impediu, repita só para isso, com a mesma cópia: sudo '$0' repor '$pasta' --so-documentos" ;;
     11) echo 'Liberte espaço no disco dos dados, e repita.' ;;
+    12) echo 'Repetir não resolve: os dados de um pacote de teste e os verdadeiros nunca se misturam. Faça o que vem escrito acima.' ;;
     *)
       # A ferramenta di-lo logo que troca as bases.
       if grep -qF 'Faltam os documentos.' "$dito"; then

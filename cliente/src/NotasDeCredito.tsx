@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { BotaoDeGravar, Campo, Dados, Espera, Formulario, Titulo } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
+import { VerLancamento } from './Contabilidade';
 import { usePedir } from './contexto';
 import { emDinheiro, emQuantidade, estimar, somar, type Valores } from './dinheiro';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
@@ -13,6 +14,7 @@ import { CamposDoMeio, MEIOS, meioDoPedido } from './Meios';
 import { BotaoPdf, Talao, useGaveta } from './Impressao';
 import { decimalDe, useOperacao } from './operacao';
 import { Paginas } from './Paginas';
+import { RegistoDeImpressoes } from './RegistoDeImpressoes';
 import { Recusa, type Esquemas } from './servidor';
 
 export const ESTADOS_DE_NOTA: Record<Esquemas['NotaDeCredito']['estado'], string> = {
@@ -193,6 +195,7 @@ export function NotaDeCredito() {
       {feito && <p role="status">{feito}</p>}
       <Talao key={n.id} caminho={`/notas-credito/${n.id}`} nome={`nota de crédito ${n.numero}`} garantia="O documento está emitido: não o repita." comPdf />
       <BotaoPdf caminho={`/notas-credito/${n.id}`} />
+      <RegistoDeImpressoes key={`i ${n.id}`} caminho={`/notas-credito/${n.id}`} />
       <Dados
         linhas={[
           [
@@ -217,6 +220,7 @@ export function NotaDeCredito() {
           ['Hash', <span key="h" className="hash">{n.hash}</span>],
         ]}
       />
+      <VerLancamento id={n.lancamento} />
       {n.liquidacoes.length > 0 && (
         <>
           <h2>Liquidação</h2>

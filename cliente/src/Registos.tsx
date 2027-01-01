@@ -20,6 +20,7 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   novo = 'Novo',
   acoes,
   comMotivo,
+  nota,
 }: {
   titulo: string;
   singular: string;
@@ -36,6 +37,8 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   acoes?: (registo: T) => ReactNode;
   /** O contrato aceita um motivo, opcional, ao desactivar. */
   comMotivo?: boolean;
+  /** O que se diz por cima da lista. */
+  nota?: ReactNode;
 }) {
   const pedir = usePedir();
   const consultas = useQueryClient();
@@ -73,6 +76,7 @@ export function Registos<T extends { id: string; nome: string; activo?: boolean;
   return (
     <>
       <Titulo>{titulo}</Titulo>
+      {nota}
       <Erro erro={erro} />
       {razao && <p className="aviso">{razao}</p>}
       <Paginas<T>

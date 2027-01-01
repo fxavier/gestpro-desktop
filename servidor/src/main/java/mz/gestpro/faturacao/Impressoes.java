@@ -13,6 +13,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Gaveta;
+import mz.gestpro.nucleo.Pacote;
 import mz.gestpro.nucleo.Talao.Impressora;
 import mz.gestprobd.tables.records.ImpressaoRecord;
 import mz.gestprobd.tables.records.ImpressaoResultadoRecord;
@@ -46,13 +47,15 @@ class Impressoes {
     private final Documentos documentos;
     private final ObjectProvider<Gaveta> gaveta;
     private final ObjectProvider<PagamentosDaVenda> pagamentos;
+    private final boolean deTeste;
 
-    Impressoes(DSLContext bd, Clock clock, Documentos documentos, ObjectProvider<Gaveta> gaveta, ObjectProvider<PagamentosDaVenda> pagamentos) {
+    Impressoes(DSLContext bd, Clock clock, Documentos documentos, ObjectProvider<Gaveta> gaveta, ObjectProvider<PagamentosDaVenda> pagamentos, Pacote pacote) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.gaveta = gaveta;
         this.pagamentos = pagamentos;
+        this.deTeste = pacote.deTeste();
     }
 
     /** O talão, com o registo gravado na mesma transacção: se ela falhar, não há octetos nem registo. */
@@ -65,7 +68,7 @@ class Impressoes {
         i.setNumeroDaPagina(impressora.paginaDeCodigo().numero());
         var segundaVia = registar(i);
         var pagos = especie != Especie.FATURA ? List.<PagamentosDaVenda.Pago>of() : pagamentos.stream().flatMap(p -> p.daFatura(documento).stream()).toList();
-        return new Pedida(id, segundaVia, TalaoFiscal.compor(d, segundaVia, !segundaVia && trouxeDinheiro(especie, documento, autor.posto()), pagos, impressora));
+        return new Pedida(id, segundaVia, TalaoFiscal.compor(d, deTeste, segundaVia, !segundaVia && trouxeDinheiro(especie, documento, autor.posto()), pagos, impressora));
     }
 
     /**

@@ -1,0 +1,84 @@
+package mz.gestpro.copias;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.nio.file.Path;
+import mz.gestpro.arranque.InstalacaoParada;
+import mz.gestpro.faturacao.PdfsGuardados;
+import mz.gestpro.licenciamento.LicencasNaBase;
+import mz.gestpro.nucleo.Pacote;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.support.GenericApplicationContext;
+
+/** Uma cópia de dados de teste não se repõe com um pacote normal, nem uma verdadeira com um de teste. */
+class CopiaDeOutroTipoTest extends CenarioDeCopias {
+    private boolean deTeste;
+
+    @Override
+    protected void pecas(GenericApplicationContext servidor) {
+        super.pecas(servidor);
+        servidor.registerBean("pacoteDoTeste", Pacote.class, () -> new Pacote(deTeste), d -> d.setPrimary(true));
+    }
+
+    @BeforeEach
+    void comCopias() {
+        activarCopias();
+    }
+
+    /** O servidor do cenário nasceu normal. */
+    private void nascerDeTeste() {
+        deTeste = true;
+        destino = pasta.resolve("destino-de-teste");
+        nascer();
+        activarCopias();
+    }
+
+    private Restauro.Resultado repor(Path copia, boolean pacoteDeTeste, String codigo) throws Restauro.Parado {
+        var i = InstalacaoParada.abrir(Path.of(dados));
+        var servidor = new Ligacao(ambiente().get("GESTPRO_BD_URL"), CONTA, SENHA_DA_CONTA);
+        var admin = new Ligacao(servidor.url(), ambiente().get("GESTPRO_BD_ADMIN_UTILIZADOR"), ambiente().get("GESTPRO_BD_ADMIN_PALAVRA_PASSE"));
+        return new Restauro(servidor, admin, i.dados(), i.ficheiros(), i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), new LicencasNaBase(), relogio,
+            new Pacote(pacoteDeTeste), p -> {}).repor(copia, true, () -> codigo);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void numComputadorNovoRecusaSeAntesDeTrocarAsBases(boolean copiaDeTeste) throws Exception {
+        if (copiaDeTeste) nascerDeTeste();
+        var copia = copia();
+        var codigo = codigoDeRecuperacao();
+        deTeste = !copiaDeTeste;
+        computadorNovo();
+        assertThatThrownBy(() -> repor(copia, !copiaDeTeste, codigo)).isInstanceOfSatisfying(Restauro.Parado.class, e -> {
+            assertThat(e.motivo).isEqualTo(Restauro.Motivo.OUTRO_TIPO);
+            assertThat(e).hasMessageContaining("Nada foi alterado").hasMessageContaining(copiaDeTeste ? "Esta cópia é de dados de teste" : "Esta cópia é de dados verdadeiros");
+        });
+        assertThat(basesComecadasPor(base)).containsExactly(base);
+        assertThat(contar("utilizador")).as("a que havia, vazia").isZero();
+        arrancar();
+        parar();
+
+        deTeste = copiaDeTeste;
+        computadorNovo();
+        assertThat(repor(copia, copiaDeTeste, codigo).anterior()).as("com o pacote certo repõe-se").isNotNull();
+        arrancar();
+        assertThat(entrar("admin")).isNotBlank();
+    }
+
+    /** Senão, o registo de séries dos dados de teste provava números que as séries verdadeiras nunca deram. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void porCimaDeDadosDoOutroTipoNemSeComeca(boolean dadosDeTeste) {
+        if (dadosDeTeste) nascerDeTeste();
+        var copia = copia();
+        parar();
+        assertThatThrownBy(() -> repor(copia, !dadosDeTeste, "")).isInstanceOfSatisfying(Restauro.Parado.class, e -> assertThat(e.motivo).isEqualTo(Restauro.Motivo.OUTRO_TIPO))
+            .hasMessageContaining("os dados deste computador são " + (dadosDeTeste ? "de teste" : "verdadeiros")).hasMessageContaining("Nada foi alterado");
+        assertThat(Path.of(dados, "salvaguardas")).doesNotExist();
+        assertThat(basesComecadasPor(base)).containsExactly(base);
+        if (dadosDeTeste) assertThat(ferramenta("", "repor", copia.toString()).codigo()).as("e a ferramenta usa a marca do .jar").isEqualTo(12);
+    }
+}
