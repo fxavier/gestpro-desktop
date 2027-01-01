@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ERROS_DE_COPIA } from './Copias';
 import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
@@ -112,7 +112,7 @@ it.each([
   expect(await screen.findByText(NOVO)).toBeVisible();
 });
 
-const INTERROMPIDO = /fechou antes de se confirmar que o último Código/;
+const INTERROMPIDO = /^Não se confirmou que o último Código de recuperação ficou guardado/;
 async function semAviso(simulador: Simulador) {
   await entrar(abrir(simulador));
   await screen.findByRole('heading', { level: 1, name: 'Início' });
@@ -245,7 +245,7 @@ it('uma recusa certa solta a saída', async () => {
   const utilizador = await abrirEcra(simulador);
   await trocar(utilizador);
   await screen.findByRole('alert');
-  expect(fecharAvisa()).toBe(false);
+  await waitFor(() => expect(fecharAvisa()).toBe(false)); // o React só solta a janela depois de desenhar o erro
   await sair(utilizador);
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
   expect(screen.queryByText(/Não se sabe se o código mudou/)).not.toBeInTheDocument();
@@ -295,6 +295,50 @@ it('se a sessão cair com o pedido a caminho, espera-se pelo código e mostra-se
   expect(await screen.findByText(NOVO)).toBeVisible();
 });
 
+it('indicar outro servidor com o pedido a caminho avisa antes de o código se perder, e outra vez ao voltar', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /recuperacao/codigo'] = () => lenta.promessa;
+  const utilizador = await abrirEcra(simulador);
+  await trocar(utilizador);
+  simulador.falha = 'SERVIDOR_INACESSIVEL';
+  await act(async () => void fireEvent(window, new Event('visibilitychange')));
+  await utilizador.click(await screen.findByRole('button', { name: 'Indicar outro servidor' }));
+  expect(screen.getByText(/^Se ligar de novo, perde/)).toHaveTextContent('Código de recuperação que esteja no ecrã ou a caminho');
+  const ligar = async (impressao: string) => {
+    await preencher(utilizador, { 'Endereço do servidor': 'https://10.0.0.2:8443', 'Impressão digital do certificado': impressao });
+    await utilizador.click(screen.getByRole('button', { name: 'Ligar' }));
+    await entrar(utilizador);
+    await screen.findByRole('heading', { level: 1, name: 'Início' });
+  };
+  await ligar('b'.repeat(64));
+  await act(async () => lenta.entregar(resposta(201, { codigoRecuperacao: NOVO })));
+  expect(screen.queryByText(NOVO)).not.toBeInTheDocument();
+  expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  const copias = await screen.findByRole('link', { name: 'Cópias de segurança' });
+  simulador.falha = 'SERVIDOR_INACESSIVEL';
+  await utilizador.click(copias);
+  await utilizador.click(await screen.findByRole('button', { name: 'Indicar outro servidor' }));
+  await ligar('a'.repeat(64));
+  expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+});
+
+it('mal se diz a dúvida, o menu já deixa sair', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /recuperacao/codigo'] = () => lenta.promessa;
+  await trocar(await abrirEcra(simulador));
+  // Carrega assim que a dúvida entra no ecrã, antes dos efeitos que o React deixa para depois.
+  const aEspreita = new MutationObserver(() => {
+    if (!screen.queryByText(/Não se sabe se o código mudou/)) return;
+    aEspreita.disconnect();
+    screen.getByRole('link', { name: 'Início' }).click();
+  });
+  aEspreita.observe(document.body, { childList: true, subtree: true });
+  lenta.falhar({ codigo: 'RESPOSTA_INVALIDA' });
+  expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
+});
+
 it('a dúvida sobre o código não se perde ao mudar de ecrã nem ao sair, e acaba com o código seguinte', async () => {
   const simulador = servidor();
   const DUVIDA = /Não se sabe se o código mudou.*gere outro/;
@@ -339,7 +383,7 @@ it('sem o código actual é preciso dizê-lo, e explica-se o que se perde', asyn
   const utilizador = await abrirEcra(simulador);
   await preencher(utilizador, { 'A sua palavra-passe': PASSE });
   await gerar(utilizador);
-  expect(await screen.findByLabelText('Código actual')).toBeInvalid();
+  await waitFor(() => expect(screen.getByLabelText('Código actual')).toBeInvalid());
   expect(gerados(simulador)).toEqual([]);
   await utilizador.click(screen.getByLabelText('Não tenho o código actual'));
   expect(screen.queryByLabelText('Código actual')).not.toBeInTheDocument();
@@ -455,4 +499,105 @@ it('uma escolha que o servidor não guardou não se dá por feita', async () => 
   await utilizador.click(screen.getByRole('button', { name: 'Guardar a escolha' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SEM_PERMISSAO);
   expect(screen.queryByText(/^Escolha guardada/)).not.toBeInTheDocument();
+});
+
+/** Antes da sessão também se recebe um código: ao repor o acesso e ao criar o primeiro administrador. */
+describe.each([
+  {
+    onde: 'ao repor o acesso',
+    rota: 'POST /recuperacao',
+    botao: 'Repor o acesso',
+    campos: {
+      'Código de recuperação': ANTIGO,
+      'Nome de utilizador': 'ana',
+      'Nova palavra-passe': 'palavra-secreta-2',
+      'Repetir a palavra-passe': 'palavra-secreta-2',
+    } as Record<string, string>,
+    recusado: 'CODIGO_RECUPERACAO_INVALIDO',
+  },
+  {
+    onde: 'ao criar o primeiro administrador',
+    rota: 'POST /arranque/administrador',
+    botao: 'Criar administrador',
+    campos: {
+      'Código de arranque': 'ABCD-EFGH-JKLM-NPQR',
+      'Nome de utilizador': 'ana',
+      Nome: 'Ana Admin',
+      'Palavra-passe': 'palavra-secreta-1',
+      'Repetir a palavra-passe': 'palavra-secreta-1',
+    } as Record<string, string>,
+    recusado: 'CODIGO_ARRANQUE_INVALIDO',
+  },
+] as const)('$onde', ({ rota, botao, campos, recusado }) => {
+  const repor = rota === 'POST /recuperacao';
+  async function enviar(simulador: Simulador) {
+    simulador.rotas['GET /arranque'] = () => resposta(200, { faltaAdministrador: !repor });
+    const utilizador = abrir(simulador);
+    if (repor) await utilizador.click(await screen.findByRole('button', { name: 'Repor o acesso do administrador' }));
+    await preencher(utilizador, campos);
+    await utilizador.click(screen.getByRole('button', { name: botao }));
+    return utilizador;
+  }
+  /** Como da vez seguinte: o administrador já existe. */
+  async function voltarAEntrar(simulador: Simulador) {
+    fecharNoX();
+    simulador.rotas['GET /arranque'] = () => resposta(200, { faltaAdministrador: false });
+    await entrar(abrir(simulador));
+    await screen.findByRole('heading', { level: 1, name: 'Início' });
+  }
+
+  it('com o pedido a caminho, fechar pede confirmação, diz-se que se espere e o código chega ao ecrã', async () => {
+    const simulador = servidor();
+    const lenta = adiada();
+    simulador.rotas[rota] = () => lenta.promessa;
+    const utilizador = await enviar(simulador);
+    expect(fecharAvisa()).toBe(true);
+    expect(screen.getByText(/^O código novo vem a caminho/)).toBeVisible();
+    if (repor) {
+      await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+      expect(screen.queryByRole('button', { name: 'Entrar' })).not.toBeInTheDocument();
+    }
+    await act(async () => lenta.entregar(resposta(repor ? 200 : 201, { codigoRecuperacao: NOVO })));
+    expect(await screen.findByText(NOVO)).toBeVisible();
+    await guardarNoPapel(utilizador);
+    expect(await screen.findByRole('button', { name: 'Entrar' })).toBeVisible();
+    await voltarAEntrar(simulador);
+    expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  });
+
+  it('fechar no X com o pedido a caminho fica dito na vez seguinte', async () => {
+    const simulador = servidor();
+    simulador.rotas[rota] = () => new Promise<never>(() => {});
+    await enviar(simulador);
+    await voltarAEntrar(simulador);
+    expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+  });
+
+  it('uma recusa certa diz-se no formulário, que fica como estava, e não deixa marca', async () => {
+    const simulador = servidor();
+    simulador.rotas[rota] = recusar(recusado, 403);
+    await enviar(simulador);
+    expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO[recusado]);
+    expect(screen.getByLabelText('Nome de utilizador')).toHaveValue('ana');
+    await waitFor(() => expect(fecharAvisa()).toBe(false));
+    await voltarAEntrar(simulador);
+    expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  });
+
+  it('uma resposta perdida diz-se logo, e depois a quem entrar', async () => {
+    const simulador = servidor();
+    simulador.rotas[rota] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+    const utilizador = await enviar(simulador);
+    expect(await screen.findByRole('alert')).toHaveTextContent(repor ? 'Não se sabe se o acesso foi reposto' : 'Não se sabe se o administrador ficou criado');
+    if (repor) await utilizador.click(screen.getByRole('button', { name: 'Voltar' }));
+    else {
+      simulador.rotas[rota] = recusar('ARRANQUE_JA_FEITO', 409);
+      await utilizador.click(screen.getByRole('button', { name: botao }));
+    }
+    await screen.findByRole('button', { name: 'Entrar' });
+    await entrar(utilizador);
+    expect(await screen.findByText(/Não se sabe se o código mudou.*gere outro/)).toBeVisible();
+    await voltarAEntrar(simulador);
+    expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+  });
 });
