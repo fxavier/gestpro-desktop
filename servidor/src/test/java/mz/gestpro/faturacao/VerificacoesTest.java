@@ -15,7 +15,9 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import mz.gestpro.contratos.Ficheiros;
+import org.jooq.SQLDialect;
 import org.jooq.impl.DSL;
+import org.jooq.impl.NoConnectionProvider;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -311,6 +313,20 @@ class VerificacoesTest extends CenarioDeFaturacao {
         } finally {
             semDisco.stop();
         }
+    }
+
+    /** O disco aceitava-o: o que se sabia ontem continua a ser verdade. */
+    @Test
+    void umaFalhaDaBaseNaoApagaOResultadoAnterior() {
+        verificacoes.verSeEAltura();
+        var semBase = new Verificacoes(DSL.using(new NoConnectionProvider(), SQLDialect.POSTGRES), relogio, new DeFaz(), ficheiros, NUNCA);
+        semBase.start();
+        try {
+            semBase.verificar();
+        } finally {
+            semBase.stop();
+        }
+        assertThat(feitaEmNoDisco()).isEqualTo(INICIO.toString());
     }
 
     private String feitaEmNoDisco() {
