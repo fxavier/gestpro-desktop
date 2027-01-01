@@ -1,9 +1,10 @@
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { Aplicacao } from './Aplicacao';
 import type { CodigoFalhaLigacao } from './ligacao/contrato';
 import { MENSAGENS_ERRO, MENSAGENS_LIGACAO } from './servidor';
+import { abrir, comSessao, entrar } from './testes/apoio';
 import { recusa, resposta, Simulador } from './testes/simulador';
 
 const impressao = 'b'.repeat(64);
@@ -99,6 +100,41 @@ it('não opera com um servidor de outra versão', async () => {
   simulador.rotas['GET /saude'] = () => ({ estado: 200, corpo: { servidor: 'OK', baseDados: 'OK', versao: '0.2.0' } });
   render(<Aplicacao ligacao={simulador} />);
   expect(await screen.findByRole('alertdialog', { name: 'Versão diferente do servidor' })).toHaveTextContent('0.2.0');
+});
+
+describe('o servidor de um pacote de teste', () => {
+  const AVISO = /não tem valor fiscal/;
+  function deTeste() {
+    const simulador = new Simulador();
+    simulador.rotas['GET /saude'] = () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0-teste' });
+    return simulador;
+  }
+
+  it('continua a dizer-se de teste depois de entrar e com a operação parada', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const simulador = deTeste();
+      comSessao(simulador);
+      await entrar(abrir(simulador));
+      expect(screen.getByText(AVISO)).toBeVisible();
+      simulador.falha = 'SERVIDOR_INACESSIVEL';
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByRole('alertdialog', { name: 'Servidor indisponível' })).toBeVisible();
+      expect(screen.getByText(AVISO)).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('avisa logo no ecrã de entrada, e o outro servidor não avisa', async () => {
+    const { unmount } = render(<Aplicacao ligacao={deTeste()} />);
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+    expect(screen.getByText(AVISO)).toBeVisible();
+    unmount();
+    render(<Aplicacao ligacao={new Simulador()} />);
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+    expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+  });
 });
 
 it('dá pela queda e pelo regresso do servidor sem o utilizador fazer nada', async () => {
