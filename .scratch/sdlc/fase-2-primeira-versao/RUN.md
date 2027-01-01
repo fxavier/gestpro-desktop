@@ -207,3 +207,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - **Janela fase 2: fechada**, PR #60 (d526bf5), CI 13 de 13 em d10534a, execução 53130066657. Árvore igual ao commit provado.
 - Exportação: integração com a janela junta em 13828e5, CI 53136897342 (substitui 53134388183, que só tinha falhado na intermitência do POS).
 - Ecrãs em falta: correcções em e7c79ae (V23 `origem`; servidor 1084/0/1, cliente 701). Segunda revisão a correr. Em paralelo o autor junta a integração e ensina a saída 12 de `repor` aos três instaladores. Ao juntar com a exportação, `ExportacaoDasTabelasTest` vai pedir decisão sobre a tabela `origem`.
+- Acertos: a intermitência do leitor no POS é **do teste** (o user-event guarda uma cópia do campo que não vê a limpeza do programa), corrigida em 87b5ac8; datas da Licença em Maputo em f3a299f. `recuperacao.test.tsx` falhou uma vez sob carga, por diagnosticar.
