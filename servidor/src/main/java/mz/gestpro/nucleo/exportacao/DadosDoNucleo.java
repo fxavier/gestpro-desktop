@@ -9,6 +9,7 @@ import static mz.gestprobd.Tables.EMPRESA;
 import static mz.gestprobd.Tables.FORNECEDOR;
 import static mz.gestprobd.Tables.IMPORTACAO;
 import static mz.gestprobd.Tables.LANCAMENTO;
+import static mz.gestprobd.Tables.ORIGEM;
 import static mz.gestprobd.Tables.PACOTE_TAXAS;
 import static mz.gestprobd.Tables.PARTIDA;
 import static mz.gestprobd.Tables.PRODUTO;
@@ -42,6 +43,7 @@ class DadosDoNucleo implements DadosExportaveis {
         return List.of(
             new Ficheiro("empresa", EMPRESA, "A empresa. O nome e o NUIT vêm da Licença",
                 List.of(val(t.map(Titular::nome).orElse(null), String.class).as("nome"), val(t.map(Titular::nuit).orElse(null), String.class).as("nuit")), Map.of(EMPRESA.UNICA, "não diz nada")),
+            new Ficheiro("origem", ORIGEM, "Se estes dados são de teste, sem valor fiscal, ou verdadeiros").sem(Map.of(ORIGEM.UNICA, "não diz nada")),
             new Ficheiro("clientes", CLIENTE, "Clientes. Com um limite de crédito de 0,00 não há limite"),
             new Ficheiro("fornecedores", FORNECEDOR, "Fornecedores"),
             new Ficheiro("produtos", PRODUTO, "Produtos"),
