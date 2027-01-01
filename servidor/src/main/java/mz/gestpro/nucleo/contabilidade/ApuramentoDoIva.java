@@ -23,6 +23,7 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
     BigDecimal creditoAnterior, BigDecimal saldo) {
 
     private static final String APURAMENTO = "4435", A_PAGAR = "4437", A_RECUPERAR = "4438";
+    private static final String HISTORICO = "Apuramento do IVA";
     private static final BigDecimal TOLERANCIA = new BigDecimal("0.01");
 
     /** O que o mês lançou numa conta do IVA, fora o próprio apuramento. */
@@ -92,7 +93,7 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
 
     /** Positivo a débito, negativo a crédito; zero não gera partida. */
     private static void lancar(List<Partida> partidas, String conta, BigDecimal valor) {
-        if (valor.signum() != 0) partidas.add(new Partida(conta, valor.signum() > 0 ? Lado.DEBITO : Lado.CREDITO, valor.abs(), null));
+        if (valor.signum() != 0) partidas.add(new Partida(conta, valor.signum() > 0 ? Lado.DEBITO : Lado.CREDITO, valor.abs(), HISTORICO));
     }
 
     private static BigDecimal dinheiro(BigDecimal valor) {

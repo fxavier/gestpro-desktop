@@ -99,6 +99,14 @@ class ApuramentoDoIvaTest {
         assertThat(totais(a)).isEqualTo("-80.00 -10.00 2.00 20.00 -88.00");
     }
 
+    /** O plano aceita lançamentos nas contas-mãe; o gespro não as lê. */
+    @Test
+    void saldaA4432EA4433SemSubconta() {
+        var a = apurar("4433 C 100; 4432 D 30", "0");
+        assertThat(partidas(a)).isEqualTo(partes("4433 D 100.00; 4432 C 30.00; 4435 C 70.00; 4435 D 70.00; 4437 C 70.00"));
+        assertThat(totais(a)).isEqualTo("100.00 30.00 0.00 0.00 70.00");
+    }
+
     @Test
     void propriedadesComSaldosAoAcaso() {
         var acaso = new Random(20270101);
@@ -116,6 +124,7 @@ class ApuramentoDoIvaTest {
             contas.put("4438", credito);
             var equilibrio = BigDecimal.ZERO;
             for (var p : a.partidas()) {
+                assertThat(p.historico()).as("histórico: %s", p).isNotBlank();
                 assertThat(p.valor()).as("%s: %s", mes, p).isPositive();
                 assertThat(p.valor().scale()).as("%s: %s", mes, p).isLessThanOrEqualTo(2);
                 var comSinal = p.lado() == Lado.DEBITO ? p.valor() : p.valor().negate();
@@ -169,7 +178,7 @@ class ApuramentoDoIvaTest {
     @CsvSource({
         ", 0.16, 160, ", "1000, , 160, ", "1000, 0.160000, 160, ", "1000.0625, 0.160000, 160.00, ", "1000, 0.16, 165.00, 5.00", "1000, 0.16, 155.00, 5.00",
         "2050.30, 0.1600, 328.00, 0.05", "1100.00, 0.1600, 176.00, ",
-        "1000, 0.16, 160.01, ", "1000, 0.16, 160.02, 0.02", "0, 0.16, 5.00, 5.00",
+        "1000, 0.16, 160.01, ", "1000, 0.16, 160.02, 0.02", "100.03, 0.16, 15.99, ", "0, 0.16, 5.00, 5.00",
         "0.50, 0.05, 0.01, 0.02", "-0.50, 0.05, -0.01, 0.02", "-600, 0.16, -96.00, "})
     void divergencia(BigDecimal base, BigDecimal taxa, BigDecimal imposto, BigDecimal esperada) {
         assertThat(ApuramentoDoIva.divergencia(base, taxa, imposto)).isEqualTo(esperada);
