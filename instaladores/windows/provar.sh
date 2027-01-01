@@ -12,6 +12,7 @@ programa='C:\Program Files\GestPro Servidor'
 script="$programa\\pacote\\instalacao\\gestpro-instalacao.ps1"
 base='C:\ProgramData\GestPro Base de Dados'
 estado="$RUNNER_TEMP\\estado.json"
+normal=$(cygpath -w "$PWD/instaladores/windows/sem-privilegios.ps1") # como numa consola de administrador, e não com os poderes que o bash dá
 
 # Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
 exec </dev/null
@@ -25,8 +26,8 @@ limite() {
   return $saida
 }
 ps() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "\$ErrorActionPreference='Stop'; $1" | tr -d '\r'; }
-instalacao() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" "$@" </dev/null | tr -d '\r'; }
-correr() { ps "exit (Start-Process -FilePath '$1' -ArgumentList '/S ${2:-}' -Wait -PassThru).ExitCode"; }
+instalacao() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$normal" "$script" "$@" </dev/null | tr -d '\r'; }
+correr() { ps "& '$normal'; exit (Start-Process -FilePath '$1' -ArgumentList '/S ${2:-}' -Wait -PassThru).ExitCode"; }
 
 # Só o agente do CI continua a falar com o exterior, e o que vigia a máquina por ele: calado um quarto de hora, o GitHub
 # dava-a por perdida, e o trabalho ficava preso até ao limite, sem registo.
