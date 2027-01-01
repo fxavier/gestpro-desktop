@@ -17,7 +17,7 @@ Exploras **um** módulo do gespro e escreves **um** relatório de regras. Só le
 6. **Dependências**: o que lê e escreve noutros módulos, obrigatório e opcional; que interface faria falta e quem a publica.
 7. **Defeitos do gespro**: tabela com prova, consequência e recomendação. Procura de propósito: código sem chamador, colunas lidas sem escritor, cálculo em vírgula flutuante, falta de tranca, verificações só na interface.
 8. **O que já existe no Java** e o que falta ao Núcleo e aos outros módulos.
-9. **Proposta**: tabelas, operações HTTP (C/E/M), ordem das trancas, cenário de paridade com valores calculados à mão.
+9. **Proposta**: tabelas, operações HTTP (C = consulta, E = escrita, M = emissão, só quando numera um documento ou lança), ordem das trancas, cenário de paridade com valores calculados à mão.
 10. **Dúvidas**: cada uma com recomendação, o que muda e **custo de desfazer**. No fim, «Difícil de desfazer» e «Riscos».
 11. **Estimativa relativa a Compras** (Compras = 1,0), com a conta: linhas de serviço a portar, tabelas, operações, ecrãs, lançamentos, peças novas no Núcleo. Compras: 1620 linhas de serviço + 660 de contas a pagar, ~17 tabelas, ~30 operações, 7 grupos de ecrãs.
 12. **Lido e suposto**: que ficheiros leste inteiros, quais só pesquisaste, quais não abriste. Toda a suposição leva «(suposição)» também no sítio onde aparece.
