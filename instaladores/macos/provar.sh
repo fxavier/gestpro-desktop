@@ -228,9 +228,17 @@ copias() {
   [ $((SECONDS - comecou)) -ge 60 ] || falhar 'A base não demorou: a prova não vale.'
   sudo tee "$arranque" <"$temp/base-de-dados.sh" >/dev/null
   [ "$(as_series)" = "$series" ]
+  # O que havia antes de repor volta-se a pôr, com o mesmo comando.
+  local salvaguarda
+  salvaguarda=$(sudo ls "$dados/salvaguardas")
+  [ "$(wc -w <<<"$salvaguarda" | tr -d ' ')" = 1 ]
+  termina_com 0 'outra vez a responder' instalacao repor "$dados/salvaguardas/$salvaguarda" --sem-salvaguarda
+  sobre_o_estado salvaguarda
+  passo 'A salvaguarda repõe-se, e volta tudo o que havia'
+  termina_com 0 'gestpro_antes_' instalacao repor "$copia"
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
   sed -n 's/^  sudo /sudo /p' "$temp/dito.txt" >"$temp/restos.sh"
-  [ "$(wc -l <"$temp/restos.sh" | tr -d ' ')" = 2 ]
+  [ "$(wc -l <"$temp/restos.sh" | tr -d ' ')" = 4 ] # três bases e as salvaguardas
   bash -e "$temp/restos.sh" >/dev/null
   if sudo test -e "$dados/salvaguardas"; then falhar 'As salvaguardas não se apagaram.'; fi
   pdf=$(sudo find "$dados/faturas" -name '*.pdf' | head -n 1)

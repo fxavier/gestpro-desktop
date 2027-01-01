@@ -5,6 +5,7 @@
 //   provar.mjs destino <impressão> <estado> <pasta>    o servidor vê o destino das cópias; daí em diante, «depois» também o confere
 //   provar.mjs sem-pen <impressão> <estado> [erro]     o destino saiu, e o servidor di-lo
 //   provar.mjs copiar <impressão> <estado>             uma cópia que ele próprio repôs na base de prova
+//   provar.mjs salvaguarda <impressão> <estado>        voltou tudo o que havia antes de repor, e as séries esperam decisão
 //   provar.mjs reposta <impressão> <estado>            a base voltou à cópia e nada se emite até se decidirem as séries
 import assert from 'node:assert/strict';
 import { createHash, createPrivateKey, generateKeyPairSync, randomUUID, sign } from 'node:crypto';
@@ -187,6 +188,16 @@ if (accao === 'chave') {
     assert.equal(ultimoTeste.erro, undefined, ultimoTeste.erro);
     estado.copia = { nome: ultimaTentativa.pasta, facturas: structuredClone(estado.facturas) };
     console.log(`✓ Cópia ${ultimaTentativa.pasta}, reposta na base de prova`);
+  } else if (accao === 'salvaguarda') {
+    assert.ok(estado.facturas.length > estado.copia.facturas.length, 'Nada mudou depois da cópia: a prova não vale');
+    assert.equal((await aceite('GET', '/series/registo', { testemunho })).situacao, 'POR_CONFIRMAR');
+    for (const f of estado.facturas) {
+      assert.equal((await aceite('GET', `/faturas/${f.id}`, { testemunho })).id, f.id);
+      assert.equal((await aceite('GET', `/faturas/${f.id}/impressoes`, { testemunho })).total, f.entregas, 'Perdeu-se o registo das entregas');
+    }
+    const { verificadas, falhas } = await aceite('GET', '/faturas/integridade', { testemunho });
+    assert.deepEqual({ verificadas, falhas }, { verificadas: estado.facturas.length, falhas: [] });
+    console.log(`✓ A salvaguarda devolveu as ${verificadas} facturas que havia antes de repor`);
   } else if (accao === 'reposta') {
     const { copia } = estado;
     const perdida = estado.facturas.at(-1).id;

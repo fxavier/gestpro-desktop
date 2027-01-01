@@ -168,9 +168,16 @@ copias() {
   series=$(sh_em 'cd /var/lib/gestpro/dados/series; sha256sum *; stat -c "%n %U %a" *')
   termina_com 0 'gestpro_antes_' em $SCRIPT repor "$copia"
   [ "$(sh_em 'cd /var/lib/gestpro/dados/series; sha256sum *; stat -c "%n %U %a" *')" = "$series" ]
+  # O que havia antes de repor volta-se a pôr, com o mesmo comando.
+  dito=$(em ls /var/lib/gestpro/dados/salvaguardas)
+  [ "$(wc -w <<<"$dito")" -eq 1 ]
+  termina_com 0 'outra vez a responder' em $SCRIPT repor "/var/lib/gestpro/dados/salvaguardas/$dito" --sem-salvaguarda
+  sobre_o_estado salvaguarda
+  passo 'A salvaguarda repõe-se, e volta tudo o que havia'
+  termina_com 0 'gestpro_antes_' em $SCRIPT repor "$copia"
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
   sed -n 's/^  sudo //p' "$RUNNER_TEMP/dito-$versao.txt" >"$RUNNER_TEMP/restos-$versao.txt"
-  [ "$(wc -l <"$RUNNER_TEMP/restos-$versao.txt")" -eq 2 ]
+  [ "$(wc -l <"$RUNNER_TEMP/restos-$versao.txt")" -eq 4 ] # três bases e as salvaguardas
   em bash -e <"$RUNNER_TEMP/restos-$versao.txt" >/dev/null
   sh_em "if test -e /var/lib/gestpro/dados/salvaguardas; then exit 1; fi"
   sh_em 'set -- /var/lib/gestpro/dados/faturas/*.pdf; test -f "$1"; rm "$1"'

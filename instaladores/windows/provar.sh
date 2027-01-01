@@ -227,10 +227,19 @@ copias() {
   [ -n "$series" ]
   termina_com 0 'gestpro_antes_' repor "$copia"
   [ "$(nos_dados series)" = "$series" ]
-  [ -n "$(nos_dados salvaguardas)" ]
+  # O que havia antes de repor volta-se a pôr, com o mesmo comando.
+  local salvaguarda
+  salvaguarda=$(ps "robocopy 'C:\ProgramData\GestPro\dados\salvaguardas' 'C:\nada' /L /S /B /FP /NDL /NJH /NJS /NP /R:0 /W:0 |
+      Where-Object { \$_.Trim() -like '*manifesto.json' } | ForEach-Object { \$_.Split([char]92)[-2] }; exit 0")
+  [ "$(wc -w <<<"$salvaguarda")" -eq 1 ]
+  salvaguarda="C:\\ProgramData\\GestPro\\dados\\salvaguardas\\$salvaguarda"
+  termina_com 0 'outra vez a responder' repor "$salvaguarda" -SemSalvaguarda
+  sobre_o_estado salvaguarda
+  passo 'A salvaguarda repõe-se, e volta tudo o que havia'
+  termina_com 0 'gestpro_antes_' repor "$copia"
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
   tr -d '\r' <"$RUNNER_TEMP/dito.txt" | grep -aE '^  (\$env:PGPASSWORD|robocopy) ' >"$RUNNER_TEMP/restos.ps1"
-  [ "$(wc -l <"$RUNNER_TEMP/restos.ps1")" -eq 2 ]
+  [ "$(wc -l <"$RUNNER_TEMP/restos.ps1")" -eq 4 ] # três bases e as salvaguardas
   ps "$(grep -a 'DROP DATABASE' "$RUNNER_TEMP/restos.ps1")
       exit \$LASTEXITCODE" | grep -q 'DROP DATABASE'
   # Sem bases guardadas, as salvaguardas dizem-se na mesma, também quando a reposição falha.
