@@ -11,8 +11,12 @@ export const PORQUE_LEITURA: Record<NonNullable<Esquemas['Licenca']['motivo']>, 
   FICHEIRO_RECUSADO: 'O ficheiro da Licença foi recusado.',
 };
 
+/** Em Leitura com o fim ainda por chegar, é o relógio do servidor que o pára: dizer que terminou numa data futura confundia. */
+export const jaTerminou = ({ ate }: { ate: string }) => Date.parse(ate) <= Date.now();
+
 function porqueLeitura({ motivo, periodoProvisorio }: Esquemas['Licenca']) {
-  if (periodoProvisorio && !periodoProvisorio.porIniciar) return 'O Período provisório terminou.';
+  if (periodoProvisorio && !periodoProvisorio.porIniciar)
+    return jaTerminou(periodoProvisorio) ? 'O Período provisório terminou.' : 'O Período provisório não está a decorrer.';
   return motivo ? PORQUE_LEITURA[motivo] : 'A Licença terminou e a Tolerância passou.';
 }
 

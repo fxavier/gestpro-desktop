@@ -13,6 +13,7 @@ import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -22,16 +23,23 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import java.util.zip.ZipInputStream;
 import mz.gestpro.PostosDeTeste;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.licenciamento.Emissor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * O Período provisório (ADR 0002), sempre pelo caminho verdadeiro: uma cópia feita pela API, reposta pela ferramenta noutra
  * pasta de dados, com outra chave de Instalação.
  */
+@ExtendWith(OutputCaptureExtension.class)
 class PeriodoProvisorioTest extends CenarioDeCopias {
     private static final String CAMINHO = "/licenca/periodo-provisorio";
     private static final Duration DIA = Duration.ofDays(1);
@@ -61,12 +69,36 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
     }
 
     private void repor(Path qual) {
-        parar();
-        var r = ferramenta(codigo + "\n", "repor", qual.toString());
+        var r = ferramentaRepor(qual);
         assertThat(r.codigo()).as(r.texto()).isZero();
-        assertThat(r.texto()).contains("Período provisório");
+        voltar();
+    }
+
+    private void voltar() {
         arrancar();
         admin = entrar("admin");
+    }
+
+    private Saida ferramentaRepor(Path qual, String... opcoes) {
+        parar();
+        return semParar(qual, opcoes);
+    }
+
+    private Saida semParar(Path qual, String... opcoes) {
+        var argumentos = new java.util.ArrayList<>(List.of("repor", qual.toString()));
+        argumentos.addAll(List.of(opcoes));
+        return ferramenta(codigo + "\n", argumentos.toArray(String[]::new));
+    }
+
+    /** A cópia seguinte do computador antigo, já com esta Revisão. */
+    private Path copiaComRevisao(int revisao) {
+        var ficheiro = emissor.licenca(antiga, revisao, relogio.agora, INICIO.plus(DIA.multipliedBy(200)), this::alterarLicenca);
+        assertThat(pedir("PUT", "/licenca", admin, Map.of("ficheiro", ficheiro)).estado()).isEqualTo(200);
+        return copia();
+    }
+
+    private Path anterior() {
+        return Path.of(dados, "licenca", "anterior.lic");
     }
 
     private void prontoAIniciar() {
@@ -330,7 +362,12 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
 
     @Test
     void reporNoMesmoComputadorNaoDaPeriodo() {
-        repor(copia);
+        var r = ferramentaRepor(copia);
+        assertThat(r.codigo()).isZero();
+        assertThat(r.texto()).as("nada se promete").doesNotContain("Período provisório");
+        assertThat(anterior()).as("a desta Instalação não é de outra").doesNotExist();
+        assertThat(semParar(copia, "--so-documentos")).isEqualTo(new Saida(0, ""));
+        voltar();
         assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
         assertThat(situacaoDaLicenca()).isEqualTo("VALIDA");
         assertThat(licenca().corpo().has("periodoProvisorio")).isFalse();
@@ -419,12 +456,131 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
         assertThat(iniciar().codigo()).isEqualTo(PERIODO_PROVISORIO_JA_USADO);
     }
 
+    @Test
+    void soOsDocumentosDeOutraCopiaNaoTocamNaLicencaDeUmPeriodoADecorrer() throws Exception {
+        var segunda = copiaComRevisao(2);
+        computadorNovo();
+        repor(segunda);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        iniciado();
+        var certa = Files.readString(anterior());
+
+        var r = semParar(copia, "--so-documentos");
+        assertThat(r.codigo()).as(r.texto()).isZero();
+        assertThat(r.texto()).contains("A Licença desta cópia não é a última que esta base conhece do computador anterior").contains("ficou a que havia");
+        assertThat(Files.readString(anterior())).isEqualTo(certa);
+        assertThat(situacaoDaLicenca()).isEqualTo("PROVISORIA");
+        numero(fatura());
+
+        // Sem nenhuma, a errada continua a não servir, e isso não é um sucesso.
+        Files.delete(anterior());
+        r = semParar(copia, "--so-documentos");
+        assertThat(r.codigo()).as(r.texto()).isEqualTo(9);
+        assertThat(r.texto()).contains("Falta a Licença do computador anterior");
+        assertThat(anterior()).doesNotExist();
+        assertThat(semParar(segunda, "--so-documentos").codigo()).isZero();
+        assertThat(Files.readString(anterior())).isEqualTo(certa);
+        assertThat(situacaoDaLicenca()).isEqualTo("PROVISORIA");
+    }
+
+    @Test
+    void seALicencaNaoSeGravarDizSeERepeteSeSoParaEla() throws Exception {
+        computadorNovo();
+        var pastaDaLicenca = Path.of(dados, "licenca");
+        Files.deleteIfExists(pastaDaLicenca);
+        Files.writeString(pastaDaLicenca, "um ficheiro no lugar da pasta");
+        var r = ferramentaRepor(copia);
+        assertThat(r.codigo()).as(r.texto()).isEqualTo(9);
+        assertThat(r.texto()).contains("está reposta", "Falta a Licença do computador anterior", "--so-documentos").doesNotContain("pode iniciar");
+        assertThat(contar("fatura")).as("a base ficou reposta").isEqualTo(2);
+        r = semParar(copia, "--so-documentos");
+        assertThat(r.codigo()).as(r.texto()).isEqualTo(9);
+        assertThat(r.texto()).contains("Falta a Licença do computador anterior");
+
+        Files.delete(pastaDaLicenca);
+        r = semParar(copia, "--so-documentos");
+        assertThat(r.codigo()).as(r.texto()).isZero();
+        assertThat(r.texto()).contains("pode iniciar");
+        voltar();
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        iniciado();
+        numero(fatura());
+    }
+
+    @Test
+    void reporDepoisUmaCopiaComRevisaoMaisRecenteTrocaALicenca() {
+        var segunda = copiaComRevisao(2);
+        mudarDeComputador();
+        passar(Duration.ofMinutes(1)); // cada salvaguarda tem a sua data
+        repor(segunda);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        iniciado();
+        assertThat(licenca().corpo().get("revisao").asInt()).isEqualTo(2);
+    }
+
+    /** Do primeiro para o segundo, que teve Licença sua, e para o terceiro: vale a do segundo. */
+    @Test
+    void aoTerceiroComputadorValeALicencaDoSegundo() throws Exception {
+        prontoAIniciar();
+        importarADestaInstalacao();
+        var segundo = instalacao.id();
+        parar();
+        destino = pasta.resolve("destino-novo");
+        voltar();
+        activarCopias();
+        var doSegundo = copia();
+        apagarAsOutrasBases(); // no fim só se apagam as do último computador
+        computadorNovo();
+        repor(doSegundo);
+        var certa = Files.readString(anterior());
+        assertThat(semParar(copia, "--so-documentos").texto()).contains("ficou a que havia");
+        assertThat(Files.readString(anterior())).isEqualTo(certa);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        iniciado();
+        String doPeriodo = naBase(b -> b.fetchOne("SELECT instalacao_anterior FROM periodo_provisorio").get(0, String.class));
+        assertThat(doPeriodo).isEqualTo(segundo);
+    }
+
+    @Test
+    void oDiagnosticoEOsRegistosDizemPorqueNaoHaPeriodo(CapturedOutput registos) throws Exception {
+        prontoAIniciar();
+        assertThat(diagnosticoDaLicenca().get("periodoProvisorio").get("porIniciar").asBoolean()).isTrue();
+        var fim = iniciado();
+        assertThat(diagnosticoDaLicenca().get("situacao").asString()).isEqualTo("PROVISORIA");
+        assertThat(Instant.parse(diagnosticoDaLicenca().get("periodoProvisorio").get("ate").asString())).isEqualTo(fim);
+
+        var boa = ler(anterior());
+        var outra = emissor.licenca(antiga, 1, INICIO, INICIO.plus(DIA.multipliedBy(3000)), c -> {});
+        escrever(anterior(), outra.getBytes(StandardCharsets.UTF_8));
+        licenca();
+        licenca();
+        assertThat(registos.getOut()).containsOnlyOnce("não dá Período provisório: REVISAO_EM_CONFLITO").doesNotContain(outra, "Exemplo, Lda.");
+        assertThat(diagnosticoDaLicenca().has("periodoProvisorio")).isFalse();
+
+        Files.delete(anterior());
+        Files.createDirectory(anterior());
+        licenca();
+        licenca();
+        assertThat(registos.getOut()).containsOnlyOnce("não dá Período provisório: não se consegue ler");
+        Files.delete(anterior());
+        escrever(anterior(), boa);
+        assertThat(situacaoDaLicenca()).isEqualTo("PROVISORIA");
+    }
+
+    private JsonNode diagnosticoDaLicenca() throws Exception {
+        admin = entrar("admin");
+        try (var zip = new ZipInputStream(new ByteArrayInputStream(pedirBytes("/diagnostico", admin).corpo()))) {
+            for (var e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) if (e.getName().equals("licenca.json")) return JsonMapper.shared().readTree(zip.readAllBytes());
+        }
+        throw new AssertionError("falta licenca.json");
+    }
+
     /**
      * LIMITE conhecido, escrito em docs/contratos/servidor.md: repor outra vez uma cópia de antes do período apaga a marca de que
-     * se usou, e dá mais sete dias. O que trava é o fim da Tolerância da Licença. Se se decidir impedir isto, este teste muda.
+     * se usou, e dá mais sete dias. Com o relógio certo, o fim da Tolerância da Licença trava-o. Se se decidir impedir isto, este teste muda.
      */
     @Test
-    void reporOutraVezAMesmaCopiaDaOutroPeriodoMasNuncaDepoisDaTolerancia() {
+    void reporOutraVezAMesmaCopiaDaOutroPeriodoAteAoFimDaToleranciaSeORelogioEstiverCerto() {
         prontoAIniciar();
         iniciado();
         passar(DIA.multipliedBy(8));
@@ -439,5 +595,24 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
         repor(copia);
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
         assertThat(iniciar().codigo()).isEqualTo(PERIODO_PROVISORIO_INDISPONIVEL);
+    }
+
+    /**
+     * LIMITE conhecido, aceite para o piloto: o último instante visto também está na base, e recua com ela. Com o relógio atrasado,
+     * nem o fim da Tolerância trava. Fica para a fase 3; nessa altura este teste muda.
+     */
+    @Test
+    void comORelogioAtrasadoUmaNovaReposicaoPassaPorCimaDoFimDaTolerancia() {
+        prontoAIniciar();
+        iniciado();
+        relogio.agora = FIM_DA_TOLERANCIA.plus(DIA);
+        assertThat(situacaoDaLicenca()).isEqualTo("LEITURA");
+        relogio.agora = INICIO.plus(DIA.multipliedBy(30));
+        assertThat(situacaoDaLicenca()).as("na mesma base, atrasar não serve").isEqualTo("LEITURA");
+
+        repor(copia);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        iniciado();
+        numero(fatura());
     }
 }

@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ChangeEvent } from 'react';
-import { data as formatar, PORQUE_LEITURA } from './Avisos';
-import { Confirmar, Erro, Espera, Titulo, useAccao } from './comum';
+import { data as formatar, jaTerminou, PORQUE_LEITURA } from './Avisos';
+import { Confirmar, Erro, Espera, mudarEFocar, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
 import { useGuardarDiagnostico, usePedir, useSessao } from './contexto';
 import { Recusa, type CodigoErro, type Esquemas } from './servidor';
@@ -103,6 +103,7 @@ function PeriodoProvisorio() {
   const consultas = useQueryClient();
   const { aDecorrer, erro, executar } = useAccao();
   const [aConfirmar, setAConfirmar] = useState(false);
+  const [iniciado, setIniciado] = useState(false);
   const titulo = useId();
   const periodo = licenca?.periodoProvisorio;
   if (!periodo) return null;
@@ -111,12 +112,19 @@ function PeriodoProvisorio() {
   const iniciar = () =>
     executar(async () => {
       setAConfirmar(false);
-      await pedir('POST', '/licenca/periodo-provisorio');
-      await consultas.invalidateQueries();
+      try {
+        await pedir('POST', '/licenca/periodo-provisorio');
+        // O botão desaparece: sem isto o foco perdia-se.
+        mudarEFocar(() => setIniciado(true), '[data-foco="periodo"]');
+      } finally {
+        // Também depois de uma recusa: outro administrador pode tê-lo iniciado.
+        await consultas.invalidateQueries();
+      }
     });
   return (
-    <section aria-labelledby={titulo}>
+    <section aria-labelledby={titulo} data-foco="periodo" tabIndex={-1}>
       <h2 id={titulo}>Período provisório</h2>
+      {iniciado && <p role="status">Período provisório iniciado.</p>}
       {periodo.porIniciar ? (
         <p>
           Este computador é novo e a Licença que veio na cópia é do anterior. Enquanto a nova não chega, pode trabalhar até
@@ -125,8 +133,13 @@ function PeriodoProvisorio() {
         </p>
       ) : licenca.situacao === 'PROVISORIA' ? (
         <p>Trabalha com a Licença do computador anterior. O período termina a {fim}, e então a Instalação passa a Leitura.</p>
-      ) : (
+      ) : jaTerminou(periodo) ? (
         <p>O período terminou a {fim} e não se repete.</p>
+      ) : (
+        <p>
+          O período não está a decorrer, embora o fim dele seja a {fim}. Veja se o relógio do servidor está certo e, se
+          estiver, contacte o suporte.
+        </p>
       )}
       <p>
         Peça já a Licença desta Instalação: envie-nos os dados do «Pedido de licença», que está neste ecrã e leva o id deste

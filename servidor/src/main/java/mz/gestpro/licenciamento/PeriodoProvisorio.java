@@ -21,8 +21,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * Num computador novo, com uma cópia reposta, trabalhar uns dias com a Licença do anterior (ADR 0002). Só a ferramenta de
- * restauro grava o ficheiro, e ele só vale com a base que o conhece: a Revisão aplicada na outra Instalação tem o mesmo resumo.
+ * Num computador novo, com uma cópia reposta, trabalhar uns dias com a Licença do anterior (ADR 0002). É a ferramenta de restauro
+ * que grava o ficheiro, mas quem administra o computador também o pode pôr lá. O que se garante é que foi assinado por nós e que a
+ * base já aplicou uma Licença dessa Instalação: a mesma, se a Revisão for igual; uma Revisão maior também serve.
  */
 @Service
 class PeriodoProvisorio {
@@ -52,10 +53,11 @@ class PeriodoProvisorio {
         }
     }
 
-    /** @param licenca nula se foi recusada */
-    private record Lida(byte[] conteudo, Licenca licenca) {}
+    /** Ou há licença ou há a causa da recusa. */
+    private record Lida(byte[] conteudo, Licenca licenca, String causa) {}
 
     private volatile Lida ultima;
+    private volatile String ultimaRecusa;
     private final VerificadorDeFicheiros verificador;
     private final RelogioDaInstalacao relogio;
     private final IdentidadeDaInstalacao instalacao;
@@ -78,11 +80,26 @@ class PeriodoProvisorio {
     /** Vazio assim que uma Licença desta Instalação tenha sido aplicada, mesmo que o ficheiro dela se perca ou ela expire. */
     Optional<Anterior> anterior() {
         if (RevisaoAplicada.maior(bd, instalacao.id()).isPresent()) return Optional.empty();
-        return daCopia()
-            .filter(l -> RevisaoAplicada.maior(bd, l.instalacao()).filter(m -> m.recusa(l).isEmpty()).isPresent())
-            .map(l -> new Anterior(l, bd.select(PERIODO_PROVISORIO.INICIADO_EM).from(PERIODO_PROVISORIO)
+        return daCopia().filter(this::conhecida).map(l -> new Anterior(l, bd.select(PERIODO_PROVISORIO.INICIADO_EM).from(PERIODO_PROVISORIO)
                 .where(PERIODO_PROVISORIO.INSTALACAO_ANTERIOR.eq(l.instalacao()), PERIODO_PROVISORIO.REVISAO.eq(l.revisao()))
                 .fetchOne(PERIODO_PROVISORIO.INICIADO_EM)));
+    }
+
+    /** Regras 8 e 9, na Instalação dela. */
+    private boolean conhecida(Licenca l) {
+        var maior = RevisaoAplicada.maior(bd, l.instalacao());
+        if (maior.isEmpty()) return recusada("a base não conhece a Instalação dela");
+        var recusa = maior.get().recusa(l);
+        if (recusa.isPresent()) return recusada(recusa.get().name());
+        ultimaRecusa = null;
+        return true;
+    }
+
+    /** Corre a cada pedido: só vai aos registos quando a causa muda. Nunca leva o que a Licença diz. */
+    private boolean recusada(String causa) {
+        if (!causa.equals(ultimaRecusa)) REGISTO.warn("A Licença que veio na cópia não dá Período provisório: {}", causa);
+        ultimaRecusa = causa;
+        return false;
     }
 
     /** Só dentro de uma transacção. */
@@ -106,20 +123,21 @@ class PeriodoProvisorio {
             var conteudo = ficheiros.ler(FICHEIRO);
             if (conteudo.isEmpty()) return Optional.empty();
             var lida = ultima;
-            if (lida == null || !Arrays.equals(lida.conteudo(), conteudo.get())) ultima = lida = new Lida(conteudo.get(), verificar(conteudo.get()));
+            if (lida == null || !Arrays.equals(lida.conteudo(), conteudo.get())) ultima = lida = verificar(conteudo.get());
+            if (lida.causa() != null) recusada(lida.causa());
             return Optional.ofNullable(lida.licenca());
         } catch (RuntimeException e) {
             // Não impede a consulta dos documentos: vale como não haver.
+            recusada("não se consegue ler (" + e.getClass().getSimpleName() + ")");
             return Optional.empty();
         }
     }
 
-    private Licenca verificar(byte[] conteudo) {
+    private Lida verificar(byte[] conteudo) {
         try {
-            return verificador.licencaDaCopia(new String(conteudo, StandardCharsets.UTF_8));
+            return new Lida(conteudo, verificador.licencaDaCopia(new String(conteudo, StandardCharsets.UTF_8)), null);
         } catch (Recusa e) {
-            REGISTO.warn("A Licença que veio na cópia foi recusada: {}. Não dá Período provisório.", e.codigo());
-            return null;
+            return new Lida(conteudo, null, e.codigo().name());
         }
     }
 }

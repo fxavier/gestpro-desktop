@@ -97,7 +97,7 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 | `destino <pasta>` | marca a pasta. Pode repetir-se |
 | `repor <pasta>` | repõe a cópia: a pasta com data, ou uma de `<dados>/salvaguardas/` |
 | `repor <pasta> --sem-salvaguarda` | o mesmo, se a base actual estiver tão estragada que não se consiga copiar. Mesmo assim ela fica, com outro nome |
-| `repor <pasta> --so-documentos` | só os PDF que faltem, depois de uma saída 9 |
+| `repor <pasta> --so-documentos` | só os PDF que faltem e a Licença do computador anterior, depois de uma saída 9. Com a mesma cópia que se repôs |
 
 As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=<ficheiro>`, no formato de `servidor.properties`. **Nenhuma palavra-passe nem o código vão na linha de comandos.**
 
@@ -119,7 +119,7 @@ As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=
 | 6 | o servidor ainda está a correr, ou há outra reposição |
 | 7 | não se conseguiu guardar a base actual |
 | 8 | falhou a meio |
-| 9 | **a base ficou reposta**, mas faltam PDF. A lista vem escrita |
+| 9 | **a base ficou reposta**, mas faltam PDF, ou a Licença do computador anterior, ou ambos. Vem escrito o quê |
 | 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
 | 11 | falta espaço no disco dos dados. Vem escrito quanto é preciso |
 

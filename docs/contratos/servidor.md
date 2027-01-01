@@ -10,6 +10,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
 | `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias |
+| `LicencasConhecidas` | licenciamento | cópias, na ferramenta de restauro: se a Licença de uma cópia é a que a base conhece |
 | `DocumentosGuardados` | faturação | cópias: os PDF que uma base refere, com o SHA-256 |
 | `identidade.AoMudarCodigoDeRecuperacao` | cópias | identidade, na transacção que muda o código |
 | `nucleo.CopiaDoRegisto` | cópias | núcleo, para ler o registo que está no destino e avisar que o local mudou |
@@ -77,8 +78,8 @@ O ficheiro grava-se dentro da transacção que regista a Revisão, e os dois pod
 
 Num computador novo, com a cópia reposta, a Licença é da Instalação anterior e fica tudo em Leitura. Depois de decidir as séries, o administrador pode pedir 7 × 24 h de trabalho com os módulos e limites dela (ADR 0002, `iniciarPeriodoProvisorio`). As regras estão em `licenciamento.PeriodoProvisorio`.
 
-- **De onde vem a Licença:** a ferramenta de restauro tira-a da cópia e grava-a em `licenca/anterior.lic`, sem a verificar e sem tocar em `licenca.lic`. Se falhar, a base fica reposta na mesma e sai um aviso; repete-se com `--so-documentos`. Sem este ficheiro não há período: é ele que diz que houve uma reposição.
-- **O que se verifica:** tudo o que se verifica numa Licença, menos a Instalação. As regras 8 e 9 aplicam-se à Instalação anterior, e a base tem de conhecer alguma Revisão dela. Verifica-se em cada consulta, também a meio do período.
+- **De onde vem a Licença:** a ferramenta de restauro tira-a da cópia e grava-a em `licenca/anterior.lic`, sem lhe verificar a assinatura e sem tocar em `licenca.lic`. A que for desta Instalação não se guarda. Se falhar, a base fica reposta na mesma, a ferramenta di-lo e sai com 9; repete-se com `--so-documentos`. Este só guarda a maior Revisão da última Instalação anterior que a base conhece, com o mesmo resumo: outra cópia não tira a Licença a um período a decorrer. Sem este ficheiro não há período, mas ele não garante que houve uma reposição: quem administra o computador pode pô-lo lá à mão.
+- **O que se verifica:** tudo o que se verifica numa Licença, menos a Instalação. As regras 8 e 9 aplicam-se à Instalação anterior, e a base tem de conhecer alguma Revisão dela: uma maior do que a conhecida serve. Verifica-se em cada consulta, também a meio do período, e a causa de uma recusa fica nos registos.
 - **Situação `PROVISORIA`:** calcula-se de `periodo_provisorio.iniciado_em`, e nunca se grava. Acaba ao fim de 7 × 24 h ou no fim da Tolerância dessa Licença, o que vier primeiro. O tempo é o maior entre o relógio e o último instante visto, também no início. Um relógio atrasado continua a impedir a emissão.
 - **Uma vez por Instalação anterior e Revisão** (`PERIODO_PROVISORIO_JA_USADO`). `periodo_provisorio` só aceita acréscimos.
 - **Termina** assim que se aplica uma Licença desta Instalação, e não volta, mesmo que ela expire ou o ficheiro se perca.
@@ -87,9 +88,10 @@ Num computador novo, com a cópia reposta, a Licença é da Instalação anterio
 
 **Limites que ficam:**
 
-- **Repor outra vez uma cópia de antes do período dá mais sete dias**, porque a marca de que se usou está na base que se troca. Exige administrar o servidor, perde tudo o que se gravou desde a cópia, obriga a encerrar as séries outra vez e nunca passa do fim da Tolerância. Também se consegue com a mesma cópia em vários computadores. O ADR aceita uma cópia indevida durante uma semana, não várias; `PeriodoProvisorioTest` prova o que acontece hoje.
+- **Repor outra vez uma cópia de antes do período dá mais sete dias**, porque a marca de que se usou está na base que se troca. Exige administrar o servidor, perde tudo o que se gravou desde a cópia, obriga a encerrar as séries outra vez e, com o relógio certo, não passa do fim da Tolerância. **Com o relógio atrasado passa**: o último instante visto também está na base e recua com ela. Aceite para o piloto; fecha-se na fase 3. Também se consegue com a mesma cópia em vários computadores. O ADR aceita uma cópia indevida durante uma semana, não várias; `PeriodoProvisorioTest` prova o que acontece hoje.
 - Se o servidor antigo continuar a trabalhar, há dois a emitir. Os números não se repetem: o novo abre séries com outro nome.
 - Um desbloqueio que ponha o último instante visto antes do início suspende o período até se voltar a esse instante. Só o fazemos nós.
+- Uma Revisão nova do computador antigo, posta à mão em `anterior.lic`, dá outro período: é outra Revisão, assinada por nós.
 - Uma cópia feita durante o período não leva a Licença, porque a desta Instalação ainda não existe: reposta num terceiro computador, não dá período.
 
 ## Núcleo e módulos vendidos

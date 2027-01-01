@@ -21,7 +21,10 @@ import java.util.function.Supplier;
 import mz.gestpro.arranque.InstalacaoParada;
 import mz.gestpro.copias.Ligacao;
 import mz.gestpro.copias.Restauro;
+import mz.gestpro.copias.Restauro.ForaDaBase;
+import mz.gestpro.copias.Restauro.LicencaAnterior;
 import mz.gestpro.faturacao.PdfsGuardados;
+import mz.gestpro.licenciamento.LicencasNaBase;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -32,7 +35,7 @@ import org.slf4j.LoggerFactory;
 final class Ferramenta {
     static final Set<String> COMANDOS = Set.of("repor", "destino");
     private static final int USO = 2;
-    private static final int FALTAM_DOCUMENTOS = 9;
+    private static final int FALTA_ALGO = 9;
 
     private final Function<String, String> variavel;
     private final InputStream entrada;
@@ -100,14 +103,14 @@ final class Ferramenta {
         var admin = soDocumentos ? base : new Ligacao(url, exigir("GESTPRO_BD_ADMIN_UTILIZADOR"), exigir("GESTPRO_BD_ADMIN_PALAVRA_PASSE"));
         var postgres = variavel.apply("GESTPRO_POSTGRES_BIN");
         var restauro = new Restauro(base, admin, instalacao.dados(), instalacao.ficheiros(), instalacao.identidade().id(), postgres == null ? "" : postgres,
-            new PdfsGuardados(), clock);
+            new PdfsGuardados(), new LicencasNaBase(), clock);
 
-        if (soDocumentos) return documentos(restauro.reporSoDocumentos(pasta, codigo()));
+        if (soDocumentos) return foraDaBase(restauro.reporSoDocumentos(pasta, codigo()));
         var r = restauro.repor(pasta, !opcoes.contains("--sem-salvaguarda"), codigo());
         saida.println("A cópia de " + r.copiaDe() + " está reposta.");
         if (r.anterior() != null) saida.println("A base de dados que havia ficou guardada com o nome «" + r.anterior() + "».");
         saida.println("Falta o administrador decidir as séries na janela do GestPro: até lá, nada se emite.");
-        saida.println("Se este computador é novo, peça uma Licença com o id que está no ecrã da Licença. Depois de decidir as séries, pode iniciar lá o Período provisório, que são 7 dias de trabalho enquanto ela não chega.");
+        if (r.foraDaBase().licenca() != LicencaAnterior.DESTA_INSTALACAO) saida.println("Se este computador é novo, peça uma Licença com o id que está no ecrã da Licença.");
         saida.println("Reveja quem tem acesso, porque a cópia pode ter trazido de volta quem já não o devia ter.");
         saida.println("  Postos activos:       " + String.join(", ", r.porRever().postos()));
         saida.println("  Utilizadores activos: " + String.join(", ", r.porRever().utilizadores()));
@@ -117,14 +120,25 @@ final class Ferramenta {
         } else saida.println("O Código de recuperação que usou é o que fica a valer.");
         saida.println("Se tinha importado um pacote de taxas depois desta cópia, importe-o outra vez.");
         saida.println("Se registou facturas passadas em papel depois desta cópia, registe-as outra vez a partir do papel.");
-        return documentos(r.documentosEmFalta());
+        return foraDaBase(r.foraDaBase());
     }
 
-    private int documentos(List<String> emFalta) {
-        if (emFalta.isEmpty()) return 0;
-        saida.println("Não se conseguiram repor " + emFalta.size() + " PDF:");
-        emFalta.forEach(d -> saida.println("  " + d));
-        return FALTAM_DOCUMENTOS;
+    private int foraDaBase(ForaDaBase f) {
+        switch (f.licenca()) {
+            case GUARDADA -> saida.println("A Licença do computador anterior está guardada. Depois de decidir as séries, pode iniciar o Período provisório no ecrã da Licença, se ainda não o fez: até 7 dias de trabalho, uma só vez, enquanto a nova não chega.");
+            case MANTIDA -> saida.println("A Licença desta cópia não é a última que esta base conhece do computador anterior: ficou a que havia.");
+            case EM_FALTA -> {
+                saida.println("Falta a Licença do computador anterior: a desta cópia não se guardou. Sem ela não há Período provisório, e fica tudo em Leitura até chegar a nova.");
+                saida.println("Resolva o que o impediu (espaço no disco, permissões da pasta de dados) e repita com --so-documentos e a mesma cópia que repôs.");
+            }
+            case NAO_VINHA, DESTA_INSTALACAO -> {}
+        }
+        var emFalta = f.documentosEmFalta();
+        if (!emFalta.isEmpty()) {
+            saida.println("Não se conseguiram repor " + emFalta.size() + " PDF:");
+            emFalta.forEach(d -> saida.println("  " + d));
+        }
+        return emFalta.isEmpty() && f.licenca() != LicencaAnterior.EM_FALTA ? 0 : FALTA_ALGO;
     }
 
     /** Do ambiente ou do ficheiro de configuração, para quem não pode escrever; senão pergunta-se. Nunca é um argumento. */

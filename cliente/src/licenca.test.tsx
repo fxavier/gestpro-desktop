@@ -214,6 +214,9 @@ it('num computador novo explica o Período provisório e inicia-o, depois de con
   await utilizador.click(await screen.findByRole('button', { name: 'Iniciar agora' }));
   expect(await screen.findByText('Período provisório', { selector: 'dd' })).toBeVisible();
   expect(valorDe('Dias restantes')).toHaveTextContent('7');
+  expect(within(seccao).getByRole('status')).toHaveTextContent('Período provisório iniciado.');
+  // O botão que se carregou já não existe: o foco fica na secção, e não se perde.
+  expect(seccao).toHaveFocus();
   expect(seccao).toHaveTextContent(/termina a 22\/01\/2027/);
   expect(within(seccao).queryByRole('button')).not.toBeInTheDocument();
   const notas = screen.getByRole('region', { name: 'Avisos' });
@@ -234,6 +237,32 @@ it.each(['SERIES_POR_CONFIRMAR', 'PERIODO_PROVISORIO_JA_USADO'] satisfies Codigo
   },
 );
 
+it('se outro administrador já o iniciou, mostra a recusa e como ficou, sem o botão', async () => {
+  const simulador = comLicenca(POR_INICIAR);
+  simulador.rotas[PERIODO] = () => {
+    simulador.rotas['GET /licenca'] = () => resposta(200, { ...LICENCA_VALIDA, ...PROVISORIA });
+    return recusa('PERIODO_PROVISORIO_JA_USADO', 409);
+  };
+  const utilizador = await abrirLicenca(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: 'Iniciar o Período provisório' }));
+  await utilizador.click(await screen.findByRole('button', { name: 'Iniciar agora' }));
+  expect(await screen.findByText('Período provisório', { selector: 'dd' })).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_PROVISORIO_JA_USADO);
+  expect(screen.getByRole('alert')).toHaveFocus();
+  expect(screen.queryByRole('button', { name: 'Iniciar o Período provisório' })).not.toBeInTheDocument();
+  expect(screen.queryByText('Período provisório iniciado.')).not.toBeInTheDocument();
+});
+
+it('parado pelo relógio, com o fim ainda por chegar, não diz que terminou', async () => {
+  await abrirLicenca(comLicenca({ ...POR_INICIAR, periodoProvisorio: { porIniciar: false, ate: '2099-01-22T09:00:00Z' } }));
+  const seccao = await screen.findByRole('region', { name: 'Período provisório' });
+  expect(seccao).toHaveTextContent('O período não está a decorrer');
+  expect(seccao).toHaveTextContent('22/01/2099');
+  expect(seccao).toHaveTextContent('relógio do servidor');
+  expect(seccao).not.toHaveTextContent('terminou');
+  expect(screen.getByRole('region', { name: 'Avisos' })).not.toHaveTextContent('O Período provisório terminou.');
+});
+
 it('sem permissão, ou sem período por iniciar, não há botão', async () => {
   await abrirLicenca(comLicenca(POR_INICIAR, OPERADOR));
   expect(await screen.findByRole('region', { name: 'Período provisório' })).toHaveTextContent('administrador');
@@ -241,9 +270,9 @@ it('sem permissão, ou sem período por iniciar, não há botão', async () => {
 });
 
 it('acabado o Período provisório, diz porque está em Leitura e o que fazer', async () => {
-  const simulador = comLicenca({ ...POR_INICIAR, periodoProvisorio: { porIniciar: false, ate: '2027-01-22T09:00:00Z' } });
+  const simulador = comLicenca({ ...POR_INICIAR, periodoProvisorio: { porIniciar: false, ate: '2026-01-22T09:00:00Z' } });
   await abrirLicenca(simulador);
-  expect(await screen.findByRole('region', { name: 'Período provisório' })).toHaveTextContent(/terminou a 22\/01\/2027/);
+  expect(await screen.findByRole('region', { name: 'Período provisório' })).toHaveTextContent(/terminou a 22\/01\/2026/);
   expect(screen.getByRole('region', { name: 'Avisos' })).toHaveTextContent('O Período provisório terminou.');
   expect(screen.queryByRole('button', { name: 'Iniciar o Período provisório' })).not.toBeInTheDocument();
 });

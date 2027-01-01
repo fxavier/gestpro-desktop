@@ -18,6 +18,8 @@ import java.util.function.Consumer;
 import java.util.function.Supplier;
 import mz.gestpro.contratos.DocumentosGuardados;
 import mz.gestpro.contratos.Ficheiros;
+import mz.gestpro.contratos.LicencasConhecidas;
+import mz.gestpro.contratos.LicencasConhecidas.Conhecida;
 import mz.gestpro.copias.ErroDeCopia.Falha;
 import mz.gestpro.identidade.AcessosRepostos;
 import mz.gestpro.identidade.Codigo;
@@ -59,9 +61,18 @@ public final class Restauro {
      * @param anterior          o nome com que ficou a base que se trocou. Nulo se não havia
      * @param codigoDaCopia     falso se se usou o Código de recuperação, e é esse que fica a valer. Verdadeiro se a chave desta
      *                          máquina chegou: volta a valer o da data da cópia
-     * @param documentosEmFalta os PDF que a base refere e que não se conseguiram repor
+     * @param foraDaBase        os PDF que a base refere e que não se conseguiram repor, e a Licença
      */
-    public record Resultado(String anterior, Instant copiaDe, boolean codigoDaCopia, List<String> documentosEmFalta, AcessosRepostos.PorRever porRever) {}
+    public record Resultado(String anterior, Instant copiaDe, boolean codigoDaCopia, ForaDaBase foraDaBase, AcessosRepostos.PorRever porRever) {}
+
+    /** O que se repõe na pasta de dados, e o que dela ficou por repor. */
+    public record ForaDaBase(List<String> documentosEmFalta, LicencaAnterior licenca) {}
+
+    /**
+     * A Licença que vinha na cópia. {@code DESTA_INSTALACAO}: não se guarda, porque não é de outro computador. {@code MANTIDA}: não era
+     * a que a base conhece, e ficou a que havia. {@code EM_FALTA}: não se guardou, e não há nenhuma.
+     */
+    public enum LicencaAnterior { GUARDADA, NAO_VINHA, DESTA_INSTALACAO, MANTIDA, EM_FALTA }
 
     /** @param codigo o Código de recuperação que a abriu, normalizado. Nulo se foi a chave desta máquina */
     private record Chave(PrivateKey privada, String codigo) {}
@@ -78,6 +89,7 @@ public final class Restauro {
     private final Ficheiros ficheiros;
     private final String instalacao;
     private final DocumentosGuardados documentos;
+    private final LicencasConhecidas licencas;
     private final Clock clock;
     private final ProgramasDoPostgres programas;
     private final Consumer<Passo> aoComecar;
@@ -86,18 +98,20 @@ public final class Restauro {
      * @param base          a do servidor, com a conta do servidor: é com ela que se repõe
      * @param administracao com o administrador do PostgreSQL. Só cria, troca de nome e apaga bases; nunca toca no que vem da cópia
      */
-    public Restauro(Ligacao base, Ligacao administracao, Path dados, Ficheiros ficheiros, String instalacao, String postgres, DocumentosGuardados documentos, Clock clock) {
-        this(base, administracao, dados, ficheiros, instalacao, new ProgramasDoPostgres(postgres), documentos, clock, p -> {});
+    public Restauro(Ligacao base, Ligacao administracao, Path dados, Ficheiros ficheiros, String instalacao, String postgres, DocumentosGuardados documentos,
+            LicencasConhecidas licencas, Clock clock) {
+        this(base, administracao, dados, ficheiros, instalacao, new ProgramasDoPostgres(postgres), documentos, licencas, clock, p -> {});
     }
 
     Restauro(Ligacao base, Ligacao administracao, Path dados, Ficheiros ficheiros, String instalacao, ProgramasDoPostgres programas, DocumentosGuardados documentos,
-            Clock clock, Consumer<Passo> aoComecar) {
+            LicencasConhecidas licencas, Clock clock, Consumer<Passo> aoComecar) {
         this.base = base;
         this.administracao = administracao.comBase("postgres");
         this.dados = dados;
         this.ficheiros = ficheiros;
         this.instalacao = instalacao;
         this.documentos = documentos;
+        this.licencas = licencas;
         this.clock = clock;
         this.programas = programas;
         this.aoComecar = aoComecar;
@@ -277,7 +291,8 @@ public final class Restauro {
                 LOG.warn("Perdeu-se a ligação à base depois da troca, que ficou feita.");
             }
             trocada = true;
-            return new Resultado(anterior, copia.manifesto().feitaEm(), chave.codigo() == null, reporDocumentos(copia, chave.privada(), referidos), porRever);
+            return new Resultado(anterior, copia.manifesto().feitaEm(), chave.codigo() == null,
+                new ForaDaBase(reporDocumentos(copia, chave.privada(), referidos), reporLicenca(copia, chave.privada(), true)), porRever);
         } finally {
             if (!trocada)
                 try (var outra = administracao.abrir()) {
@@ -303,16 +318,16 @@ public final class Restauro {
     }
 
     /**
-     * Só os PDF, para uma base já reposta: serve quando o disco se encheu a meio deles.
+     * Só os PDF e a Licença, para uma base já reposta: serve quando o disco se encheu a meio deles.
      *
-     * @return os que continuam em falta
+     * @return o que continua em falta
      */
-    public List<String> reporSoDocumentos(Path pasta, Supplier<String> pedirCodigo) throws Parado {
+    public ForaDaBase reporSoDocumentos(Path pasta, Supplier<String> pedirCodigo) throws Parado {
         try {
             var copia = abrir(pasta);
             var chave = chave(copia, pedirCodigo);
             try (var ligacao = base.abrir()) {
-                return reporDocumentos(copia, chave.privada(), documentos.em(Ligacao.sobre(ligacao)));
+                return new ForaDaBase(reporDocumentos(copia, chave.privada(), documentos.em(Ligacao.sobre(ligacao))), reporLicenca(copia, chave.privada(), false));
             }
         } catch (IOException | SQLException e) {
             throw new Parado(Motivo.FALHOU, "Não se conseguiram repor os documentos (" + e.getClass().getSimpleName() + ").");
@@ -321,7 +336,6 @@ public final class Restauro {
 
     /** Já com a base trocada: nada aqui pode falhar por inteiro. Os que sobram não se apagam, são a prova dos documentos perdidos. */
     private List<String> reporDocumentos(CopiaGuardada copia, PrivateKey chave, List<DocumentosGuardados.Documento> referidos) {
-        reporLicenca(copia, chave);
         var emFalta = new ArrayList<String>();
         for (var d : referidos) {
             try {
@@ -342,13 +356,22 @@ public final class Restauro {
     /**
      * Ao lado da desta Instalação, sem lhe tocar: num computador novo é a de outra, e só serve para o Período provisório. Quem a
      * verifica é o servidor.
+     *
+     * @param daBaseReposta se a base é a desta mesma cópia. Se não, pode estar um período a decorrer com outra Licença: só se guarda a
+     *                      que a base conhece
      */
-    private void reporLicenca(CopiaGuardada copia, PrivateKey chave) {
-        try {
+    private LicencaAnterior reporLicenca(CopiaGuardada copia, PrivateKey chave, boolean daBaseReposta) {
+        try (var ligacao = base.abrir()) {
             var licenca = copia.licenca(chave);
-            if (licenca.isPresent()) ficheiros.gravar(LICENCA_ANTERIOR, licenca.get());
-        } catch (IOException | Cifra.NaoAbre | RuntimeException e) {
-            LOG.warn("A Licença que vinha na cópia não se guardou, e sem ela não há Período provisório. Repita com --so-documentos. ({})", e.getClass().getName());
+            if (licenca.isEmpty()) return LicencaAnterior.NAO_VINHA;
+            var qual = licencas.qual(Ligacao.sobre(ligacao), instalacao, licenca.get());
+            if (qual == Conhecida.DESTA_INSTALACAO) return LicencaAnterior.DESTA_INSTALACAO;
+            if (qual == Conhecida.OUTRA && !daBaseReposta) return ficheiros.ler(LICENCA_ANTERIOR).isPresent() ? LicencaAnterior.MANTIDA : LicencaAnterior.EM_FALTA;
+            ficheiros.gravar(LICENCA_ANTERIOR, licenca.get());
+            return LicencaAnterior.GUARDADA;
+        } catch (IOException | SQLException | Cifra.NaoAbre | RuntimeException e) {
+            LOG.warn("A Licença que vinha na cópia não se guardou: {}", e.getClass().getName());
+            return LicencaAnterior.EM_FALTA;
         }
     }
 
