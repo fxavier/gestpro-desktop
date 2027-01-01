@@ -70,7 +70,7 @@ public final class Restauro {
 
     /**
      * A Licença que vinha na cópia. {@code DESTA_INSTALACAO}: não se guarda, porque não é de outro computador. {@code MANTIDA}: não era
-     * a que a base conhece, e ficou a que havia. {@code EM_FALTA}: não se guardou, e não há nenhuma.
+     * a que a base conhece, e ficou a que havia. {@code EM_FALTA}: não se guardou.
      */
     public enum LicencaAnterior { GUARDADA, NAO_VINHA, DESTA_INSTALACAO, MANTIDA, EM_FALTA }
 

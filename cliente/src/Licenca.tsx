@@ -137,8 +137,8 @@ function PeriodoProvisorio() {
         <p>O período terminou a {fim} e não se repete.</p>
       ) : (
         <p>
-          O período não está a decorrer, embora o fim dele seja a {fim}. Veja se o relógio do servidor está certo e, se
-          estiver, contacte o suporte.
+          O período não está a decorrer, embora o fim dele seja a {fim}. Veja se estão certos o relógio do servidor e o
+          deste computador e, se estiverem, contacte o suporte.
         </p>
       )}
       <p>

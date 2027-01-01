@@ -125,10 +125,10 @@ final class Ferramenta {
 
     private int foraDaBase(ForaDaBase f) {
         switch (f.licenca()) {
-            case GUARDADA -> saida.println("A Licença do computador anterior está guardada. Depois de decidir as séries, pode iniciar o Período provisório no ecrã da Licença, se ainda não o fez: até 7 dias de trabalho, uma só vez, enquanto a nova não chega.");
+            case GUARDADA -> saida.println("A Licença do computador anterior está guardada. Se a nova ainda não chegou, decida as séries e veja no ecrã da Licença se há um Período provisório por iniciar: até 7 dias de trabalho, uma só vez.");
             case MANTIDA -> saida.println("A Licença desta cópia não é a última que esta base conhece do computador anterior: ficou a que havia.");
             case EM_FALTA -> {
-                saida.println("Falta a Licença do computador anterior: a desta cópia não se guardou. Sem ela não há Período provisório, e fica tudo em Leitura até chegar a nova.");
+                saida.println("Falta a Licença do computador anterior: a desta cópia não se guardou. Sem ela não se inicia o Período provisório, e fica tudo em Leitura até chegar a nova. Um que já esteja a decorrer continua.");
                 saida.println("Resolva o que o impediu (espaço no disco, permissões da pasta de dados) e repita com --so-documentos e a mesma cópia que repôs.");
             }
             case NAO_VINHA, DESTA_INSTALACAO -> {}
