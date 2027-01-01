@@ -38,11 +38,15 @@ class CopiaDeOutroTipoTest extends CenarioDeCopias {
     }
 
     private Restauro.Resultado repor(Path copia, boolean pacoteDeTeste, String codigo) throws Restauro.Parado {
+        return repor(copia, pacoteDeTeste, true, codigo);
+    }
+
+    private Restauro.Resultado repor(Path copia, boolean pacoteDeTeste, boolean salvaguardar, String codigo) throws Restauro.Parado {
         var i = InstalacaoParada.abrir(Path.of(dados));
         var servidor = new Ligacao(ambiente().get("GESTPRO_BD_URL"), CONTA, SENHA_DA_CONTA);
         var admin = new Ligacao(servidor.url(), ambiente().get("GESTPRO_BD_ADMIN_UTILIZADOR"), ambiente().get("GESTPRO_BD_ADMIN_PALAVRA_PASSE"));
         return new Restauro(servidor, admin, i.dados(), i.ficheiros(), i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), new LicencasNaBase(), relogio,
-            new Pacote(pacoteDeTeste), p -> {}).repor(copia, true, () -> codigo);
+            new Pacote(pacoteDeTeste), p -> {}).repor(copia, salvaguardar, () -> codigo);
     }
 
     @ParameterizedTest
@@ -120,6 +124,36 @@ class CopiaDeOutroTipoTest extends CenarioDeCopias {
         computadorNovo();
         comoAntesDaV23();
         assertThat(repor(copia, true, codigo).anterior()).isNotNull();
+        arrancar();
+        assertThat(entrar("admin")).isNotBlank();
+    }
+
+    private void semSeDeixarLer() {
+        naBase(b -> b.execute("REVOKE ALL ON origem FROM " + CONTA));
+    }
+
+    /** Senão, a base de teste ficava com o registo de séries dos dados verdadeiros. */
+    @Test
+    void umPacoteDeTesteNaoTrocaUmaBaseQueNaoConsegueLer() {
+        nascerDeTeste();
+        var copia = copia();
+        var codigo = codigoDeRecuperacao();
+        deTeste = false;
+        nascer();
+        parar();
+        semSeDeixarLer();
+        assertThatThrownBy(() -> repor(copia, true, false, codigo)).isInstanceOfSatisfying(Restauro.Parado.class, e -> assertThat(e.motivo).isEqualTo(Restauro.Motivo.OUTRO_TIPO))
+            .hasMessageContaining("não se consegue ver se os dados deste computador são verdadeiros").hasMessageContaining("Nada foi alterado");
+        assertThat(basesComecadasPor(base)).containsExactly(base);
+    }
+
+    /** É para isso que se repõe. */
+    @Test
+    void umPacoteNormalRepoePorCimaDeUmaBaseQueNaoConsegueLer() throws Exception {
+        var copia = copia();
+        parar();
+        semSeDeixarLer();
+        assertThat(repor(copia, false, false, "").anterior()).isNotNull();
         arrancar();
         assertThat(entrar("admin")).isNotBlank();
     }

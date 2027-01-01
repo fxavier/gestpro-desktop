@@ -403,6 +403,8 @@ public final class Restauro {
                 : "Este é um pacote de teste, e os dados deste computador são verdadeiros. Volte a instalar o GestPro normal.") + " Nada foi alterado.");
         } catch (SQLException | RuntimeException e) {
             LOG.warn("Não se conseguiu ver se os dados que há são de teste: {}", e.getClass().getName());
+            // O normal continua: é para repor uma base estragada que ele serve, e a cópia ainda se confere.
+            if (pacote.deTeste()) throw new Parado(Motivo.OUTRO_TIPO, "Este é um pacote de teste, e não se consegue ver se os dados deste computador são verdadeiros. Nada foi alterado. Se forem, volte a instalar o GestPro normal.");
         }
     }
 
