@@ -13,6 +13,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import mz.gestpro.contratos.Ficheiros;
 import org.jooq.SQLDialect;
@@ -327,6 +328,30 @@ class VerificacoesTest extends CenarioDeFaturacao {
             semBase.stop();
         }
         assertThat(feitaEmNoDisco()).isEqualTo(INICIO.toString());
+    }
+
+    /** Parar o servidor interrompe a gravação. Não é o disco a recusá-la. */
+    @Test
+    void pararAMeioDaGravacaoNaoApagaOResultadoAnterior() throws Exception {
+        verificacoes.verSeEAltura();
+        relogio.agora = Instant.parse("2027-01-19T09:00:00Z"); // quatro dias depois
+        var parada = new CountDownLatch(1);
+        var qual = new AtomicReference<Verificacoes>();
+        var cortada = outras(new DeFaz(), new SemDisco(() -> {
+            qual.get().stop();
+            parada.countDown();
+            return false;
+        }, true), Duration.ofMillis(60));
+        qual.set(cortada);
+        try {
+            cortada.start();
+            assertThat(parada.await(10, TimeUnit.SECONDS)).isTrue();
+            synchronized (cortada) { // só se entra depois de acabar de guardar
+                assertThat(feitaEmNoDisco()).isEqualTo(INICIO.toString());
+            }
+        } finally {
+            relogio.agora = INICIO;
+        }
     }
 
     private String feitaEmNoDisco() {
