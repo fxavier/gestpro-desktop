@@ -10,7 +10,7 @@ Decisões 4.1 a 4.4: aceites pelo utilizador (`../ORQUESTRACAO.md`). O contabili
 | 2 Apuramento | pista/fase3/apuramento, fase3-apuramento (base a645dd4) | 11e5271 | ac977408383c5044a (opus) | **aprovado** à 2.ª volta (a208f54438a57e262); CI leve 53187017560 verde |
 | 3 Paridade do fecho | pista/fase3/paridade-fecho, fase3-paridade-fecho (base a645dd4) | 9d527b9 | a0e57ebed8decc933 (opus) | **aprovada** à 2.ª volta (a61a48c8b1bf99d0f); CI leve 53171904867 verde |
 | 4 Ensaio do actualizador | pista/fase3/ensaio-actualizador, fase3-ensaio-actualizador | c8e5489 | ab19a44b411ce1870 (opus) | **fechado**: `ensaio-actualizador.md`; nunca se integra |
-| 5 Carga | pista/fase3/carga, fase3-carga (base 0a05f08) | 1c87ee7 | a32dc16ad9f599f32 (sonnet) | **aprovada** depois de 3 devoluções (ab787f04a710daff8); CI leve 53194711533 a correr |
+| 5 Carga | pista/fase3/carga, fase3-carga (base 0a05f08) | 1c87ee7 | a32dc16ad9f599f32 (sonnet) | **aprovada** depois de 3 devoluções (ab787f04a710daff8); CI leve 53194711533 verde |
 | 6 Guias | pista/fase3/guias, fase3-guias (base 0a05f08) | 4bedc92 | a7c4117f0376edfc0 (sonnet) | **aprovados** à 2.ª volta (a6424ce2cd02f4b32); CI leve 53188683598 verde |
 
 Pedidos para as zonas em série, quando a fase 2 fechar:
