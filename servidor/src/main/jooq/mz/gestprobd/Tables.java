@@ -41,6 +41,7 @@ import mz.gestprobd.tables.NotaDebito;
 import mz.gestprobd.tables.NotaDebitoCancelamento;
 import mz.gestprobd.tables.NotaDebitoLinha;
 import mz.gestprobd.tables.NotaDebitoPdf;
+import mz.gestprobd.tables.Origem;
 import mz.gestprobd.tables.PacoteTaxas;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
@@ -264,6 +265,11 @@ public class Tables {
      * The table <code>nota_debito_pdf</code>.
      */
     public static final NotaDebitoPdf NOTA_DEBITO_PDF = NotaDebitoPdf.NOTA_DEBITO_PDF;
+
+    /**
+     * The table <code>origem</code>.
+     */
+    public static final Origem ORIGEM = Origem.ORIGEM;
 
     /**
      * The table <code>pacote_taxas</code>.

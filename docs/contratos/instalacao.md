@@ -122,6 +122,7 @@ As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=
 | 9 | **a base ficou reposta**, mas faltam PDF, ou a Licença do computador anterior, ou ambos. Vem escrito o quê |
 | 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
 | 11 | falta espaço no disco dos dados. Vem escrito quanto é preciso |
+| 12 | a cópia, ou a base que lá está, é de um pacote do outro tipo: de teste num normal, ou ao contrário |
 
 Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer (a JVM que não arranca, por exemplo) trata-se como 8.
 
@@ -138,7 +139,13 @@ Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer 
 
 Para experimentar num computador o que os pacotes normais ainda não deixam, porque não aceitam nenhuma Licença. `GESTPRO_CHAVES_PUBLICAS=<ficheiro> instaladores/preparar.sh` faz um pacote que aceita as Licenças assinadas pelas chaves desse ficheiro. Sem a variável, nada muda. O ficheiro é `{"<kid>": "<chave pública em base64>"}`; recusa-se se não for isso, se tiver uma chave privada ou uma de produção. As chaves só entram na cópia do servidor que vai no pacote, nunca na árvore de fontes.
 
-**Como se distingue:** faixa amarela sempre à vista na janela, versão com `-teste`, aviso ao arrancar e no diagnóstico, «SEM VALOR FISCAL» em cada PDF e talão de documento fiscal, `PACOTE-DE-TESTE.txt` na pasta do pacote e «TESTE» no nome dos ficheiros que se entregam. O nome do programa, as pastas e o número da versão são os normais, e por isso **ocupa o lugar do GestPro verdadeiro**: não o instale num computador que já o tenha. Um por cima do outro não apaga dados, mas a Licença deixa de valer, e os documentos emitidos em teste ficam nas séries e na contabilidade. O Posto é igual nos dois: a faixa vem do servidor a que se liga.
+**Como se distingue:** faixa amarela sempre à vista na janela, versão com `-teste`, aviso ao arrancar e no diagnóstico, «SEM VALOR FISCAL» em cada PDF e talão de documento fiscal, `PACOTE-DE-TESTE.txt` na pasta do pacote e «TESTE» no nome dos ficheiros que se entregam. O nome do programa, as pastas e o número da versão são os normais, e por isso **ocupa o lugar do GestPro verdadeiro**: não o instale num computador que já o tenha. O Posto é igual nos dois: a faixa vem do servidor a que se liga.
+
+**Um por cima do outro não funciona, e não estraga nada.** Cada base fica para sempre com o tipo do pacote que a criou, e o servidor do outro tipo não arranca com ela (ver `servidor.md`). A instalação acaba com «O servidor não arrancou.», e antes disso vêm as últimas linhas dos registos, que dizem porquê e o que fazer: em Windows, nos pormenores do instalador; em Ubuntu, no terminal; em macOS, em Janela > Registo do instalador, e em `/Library/Logs/GestPro`. Para sair daí:
+
+- **Os dados são verdadeiros e instalou-se o pacote de teste:** volta a instalar-se o pacote normal, da mesma versão ou mais recente. Continua tudo como estava.
+- **Os dados são de teste e quer começar-se a usar a sério:** remove-se o GestPro, apagam-se também os dados de teste, os do servidor e os da base (as pastas estão nas tabelas de cima), e instala-se o normal. Os dados de teste não se aproveitam.
+- **Os dados são de teste e quer continuar-se a experimentar:** volta a instalar-se o pacote de teste.
 
 **Quem tem o Licenciador**, no computador dele:
 

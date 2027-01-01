@@ -13,12 +13,12 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Gaveta;
+import mz.gestpro.nucleo.Pacote;
 import mz.gestpro.nucleo.Talao.Impressora;
 import mz.gestprobd.tables.records.ImpressaoRecord;
 import mz.gestprobd.tables.records.ImpressaoResultadoRecord;
 import org.jooq.DSLContext;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,13 +49,13 @@ class Impressoes {
     private final ObjectProvider<PagamentosDaVenda> pagamentos;
     private final boolean deTeste;
 
-    Impressoes(DSLContext bd, Clock clock, Documentos documentos, ObjectProvider<Gaveta> gaveta, ObjectProvider<PagamentosDaVenda> pagamentos, BuildProperties build) {
+    Impressoes(DSLContext bd, Clock clock, Documentos documentos, ObjectProvider<Gaveta> gaveta, ObjectProvider<PagamentosDaVenda> pagamentos, Pacote pacote) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.gaveta = gaveta;
         this.pagamentos = pagamentos;
-        this.deTeste = "true".equals(build.get("teste"));
+        this.deTeste = pacote.deTeste();
     }
 
     /** O talão, com o registo gravado na mesma transacção: se ela falhar, não há octetos nem registo. */

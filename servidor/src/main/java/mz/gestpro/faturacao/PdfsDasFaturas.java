@@ -15,11 +15,11 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.Pacote;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.boot.info.BuildProperties;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -40,14 +40,14 @@ class PdfsDasFaturas {
     private final boolean deTeste;
     private final Semaphore vez = new Semaphore(2);
 
-    PdfsDasFaturas(DSLContext bd, Clock clock, Documentos documentos, Ficheiros ficheiros, Impressoes impressoes, PlatformTransactionManager gestor, BuildProperties build) {
+    PdfsDasFaturas(DSLContext bd, Clock clock, Documentos documentos, Ficheiros ficheiros, Impressoes impressoes, PlatformTransactionManager gestor, Pacote pacote) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.ficheiros = ficheiros;
         this.impressoes = impressoes;
         this.transaccao = new TransactionTemplate(gestor);
-        this.deTeste = "true".equals(build.get("teste"));
+        this.deTeste = pacote.deTeste();
     }
 
     /** O ficheiro guardado, na primeira vez. Nas seguintes, e sempre num pacote de teste, uma cópia marcada: o que está guardado não muda. */

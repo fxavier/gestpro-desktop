@@ -2,6 +2,7 @@ package mz.gestpro.arranque;
 
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
+import mz.gestpro.nucleo.Pacote;
 import org.jooq.DSLContext;
 import org.jooq.exception.DataAccessException;
 import org.springframework.boot.info.BuildProperties;
@@ -18,14 +19,14 @@ class SaudeController {
     private final DSLContext bd;
     private final String versao;
 
-    SaudeController(DSLContext bd, BuildProperties build) {
+    SaudeController(DSLContext bd, BuildProperties build, Pacote pacote) {
         this.bd = bd;
-        this.versao = versao(build);
+        this.versao = versao(build, pacote);
     }
 
     /** A que se mostra. A janela conhece um pacote de teste por aqui. */
-    static String versao(BuildProperties build) {
-        return build.getVersion() + ("true".equals(build.get("teste")) ? "-teste" : "");
+    static String versao(BuildProperties build, Pacote pacote) {
+        return build.getVersion() + (pacote.deTeste() ? "-teste" : "");
     }
 
     @GetMapping("/api/v1/saude")

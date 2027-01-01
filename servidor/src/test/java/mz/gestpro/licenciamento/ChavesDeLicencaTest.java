@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import mz.gestpro.nucleo.Pacote;
 import org.junit.jupiter.api.Test;
 
 class ChavesDeLicencaTest {
@@ -18,6 +19,12 @@ class ChavesDeLicencaTest {
     @Test
     void soUmPacoteDeTesteConfiaNasChavesDeTeste() {
         assertThat(ChavesDeLicenca.embebidas(true).porKid()).containsOnlyKeys("dos-testes-1");
+    }
+
+    @Test
+    void asDoServidorSaoAsDoPacoteQueEstaInstalado() {
+        assertThat(new ConfiguracaoDoLicenciamento().chavesDeLicenca(new Pacote(true)).porKid()).containsOnlyKeys("dos-testes-1");
+        assertThat(new ConfiguracaoDoLicenciamento().chavesDeLicenca(new Pacote(false)).porKid()).isEmpty();
     }
 
     @Test

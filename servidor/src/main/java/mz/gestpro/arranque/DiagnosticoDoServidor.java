@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.function.Supplier;
 import mz.gestpro.contratos.SeccaoDoDiagnostico;
+import mz.gestpro.nucleo.Pacote;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,9 +29,9 @@ class DiagnosticoDoServidor {
         "spring.datasource.hikari.connection-timeout", "spring.datasource.hikari.maximum-pool-size", "spring.lifecycle.timeout-per-shutdown-phase", "logging.level.root");
 
     @Bean
-    SeccaoDoDiagnostico versoesNoDiagnostico(BuildProperties build, Clock clock) {
+    SeccaoDoDiagnostico versoesNoDiagnostico(BuildProperties build, Pacote pacote, Clock clock) {
         var arrancado = clock.instant();
-        return seccao("versoes.json", () -> Map.of("programa", SaudeController.versao(build), "java", Runtime.version().toString(), "fornecedorDoJava", System.getProperty("java.vendor"),
+        return seccao("versoes.json", () -> Map.of("programa", SaudeController.versao(build, pacote), "java", Runtime.version().toString(), "fornecedorDoJava", System.getProperty("java.vendor"),
             "sistema", System.getProperty("os.name") + " " + System.getProperty("os.version") + " " + System.getProperty("os.arch"),
             "processadores", Runtime.getRuntime().availableProcessors(), "memoriaMaximaEmBytes", Runtime.getRuntime().maxMemory(), "arrancadoEm", arrancado, "agora", clock.instant()));
     }
