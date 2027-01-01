@@ -235,7 +235,7 @@ class ImpressoesTest extends CenarioDoPos {
 
         var supervisor = comPin("GESTOR");
         var devolucao = devolucao(por("DINHEIRO", "116"));
-        feito(201, devolverComAprovacao(porPin, venda.texto("id"), devolucao, supervisor, PIN));
+        feito(201, devolverComAprovacao(porPin, venda.texto("id"), com(devolucao, "totalAprovado", "116.00"), supervisor, PIN));
         assertThat(impresso(porPin, "/notas-credito/" + devolucao.get("id")).corrido()).contains("Nota de crédito", "Refere-se à factura " + venda.texto("faturaNumero"));
         assertThat(pedir("GET", "/faturas/" + venda.texto("fatura") + "/impressoes", porPin, null).codigo()).isEqualTo(EXIGE_PALAVRA_PASSE);
     }

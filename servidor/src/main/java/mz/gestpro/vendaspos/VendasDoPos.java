@@ -60,8 +60,11 @@ class VendasDoPos implements PagamentosDaVenda {
         }
     }
 
-    /** @param linhas vazias: tudo o que resta, ou seja, anular */
-    record Devolucao(UUID id, String motivo, List<LinhaACreditar> linhas, List<Vendas.Pagamento> devolvido) {}
+    /**
+     * @param linhas        vazias: tudo o que resta, ou seja, anular
+     * @param totalAprovado o valor da nota que viu quem aprovou; nulo se ninguém o viu. É da aprovação e não da devolução: repetir o pedido sem ele não é outra
+     */
+    record Devolucao(UUID id, String motivo, List<LinhaACreditar> linhas, List<Vendas.Pagamento> devolvido, BigDecimal totalAprovado) {}
 
     record DevolucaoFeita(VendaDevolucaoRecord dados, Vendas.Creditada nota) {}
 
@@ -160,14 +163,13 @@ class VendasDoPos implements PagamentosDaVenda {
             return completa(v);
         }
         var anulacao = p.linhas().isEmpty();
-        var daOperacao = autor.exigir(anulacao ? "vendas:cancelar" : "vendas:devolucoes:processar");
-        var dosMeios = exigirMeios(p.devolvido(), autor);
-        var aprovador = daOperacao.or(() -> dosMeios).orElse(null);
         if (bd.fetchExists(VENDA, VENDA.ID.eq(venda), ANULADA)) throw new Recusa(CodigoErro.VENDA_JA_ANULADA);
 
         var credito = faturacao.prepararCredito(p.id(), v.getFatura(), p.linhas(), p.motivo(), autor);
         if (somar(p.devolvido()).compareTo(credito.aDevolver()) != 0)
             throw new Recusa(CodigoErro.PAGAMENTOS_NAO_BATEM_TOTAL, Map.of("aDevolver", credito.aDevolver().toPlainString()));
+        // Só agora, com o valor certo: quem aprova aprova-o uma vez e a vê-lo. E antes das trancas do caixa, para não o prender à toa.
+        var aprovador = exigirPermissoes(p, credito.total(), autor);
         var dinheiro = somar(p.devolvido().stream().filter(d -> d.meio() == Meio.DINHEIRO).toList());
         UUID caixa = null;
         if (dinheiro.signum() > 0) {
@@ -222,6 +224,25 @@ class VendasDoPos implements PagamentosDaVenda {
 
     private VendaRecord obter(UUID id) {
         return bd.fetchOptional(VENDA, VENDA.ID.eq(id)).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    /**
+     * As da operação e as dos meios. Quem não as tem fica a saber o valor da nota, para o mostrar a quem aprova; e uma
+     * aprovação só serve para o valor que se viu, que outra devolução pode ter mudado entretanto.
+     *
+     * @return quem aprovou; nulo se não foi preciso
+     */
+    private static UUID exigirPermissoes(Devolucao p, BigDecimal total, UtilizadorAutenticado autor) {
+        try {
+            var daOperacao = autor.exigir(p.linhas().isEmpty() ? "vendas:cancelar" : "vendas:devolucoes:processar");
+            var dosMeios = exigirMeios(p.devolvido(), autor);
+            var aprovador = daOperacao.or(() -> dosMeios).orElse(null);
+            var visto = p.totalAprovado();
+            if (visto == null ? aprovador != null : visto.compareTo(total) != 0) throw new Recusa(CodigoErro.APROVACAO_NECESSARIA);
+            return aprovador;
+        } catch (Recusa falta) {
+            throw new Recusa(falta.codigo(), Map.of("total", total.toPlainString()));
+        }
     }
 
     /**
