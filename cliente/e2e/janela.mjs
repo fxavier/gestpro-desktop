@@ -907,6 +907,11 @@ try {
 
   rmSync(path.join(dados, 'licenca/licenca.lic'));
   await semLicencaNaApi();
+  if (!soApi) {
+    // Sem Licença o menu encolhe mesmo, e é certo: espera-se pelo novo antes de carregar noutra ligação dele.
+    await ligacao('Lista de módulos');
+    await verMenu(['Núcleo', ...['Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Recursos Humanos'].map((m) => `${m} (só leitura)`)]);
+  }
   await semLicencaNaJanela();
   await aplicar('revisao-5');
   await confirmar(directa, 'POST', '/teste/FATURACAO', null);
