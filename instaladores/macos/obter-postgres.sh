@@ -41,7 +41,7 @@ while IFS= read -r f; do
     case $lib in
       /usr/lib/* | /System/*) ;;
       @rpath/* | @loader_path/*) [ -f "lib/$(basename "$lib")" ] || [ -f "lib/postgresql/$(basename "$lib")" ] || { echo "Falta $lib, de $f" >&2; exit 1; } ;;
-      *) echo "«$f» precisa de $lib, que não vem no pacote." >&2; exit 1 ;;
+      *) echo "«${f}» precisa de $lib, que não vem no pacote." >&2; exit 1 ;;
     esac
   done < <(otool -L "$f" | awk 'NR > 1 {print $1}')
 done < <(find bin lib -type f)

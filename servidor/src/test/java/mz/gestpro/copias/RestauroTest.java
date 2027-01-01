@@ -471,6 +471,26 @@ class RestauroTest extends CenarioDeCopias {
         assertThat(r.codigo()).as(r.texto()).isZero();
     }
 
+    /** Se ela parar nos documentos, quem a chamou tem de saber que a base já é a da cópia. Um ficheiro destes não cabe na memória. */
+    @Test
+    void dizQueABaseJaFoiTrocadaAntesDeComecarOsDocumentos() throws Exception {
+        var ids = cinco();
+        var copia = copia();
+        emitir(1);
+        parar();
+        try (var grande = new java.io.RandomAccessFile(pdf(ids.get(2)).toFile(), "rw")) {
+            grande.setLength(3L << 30);
+        }
+        var texto = new java.io.ByteArrayOutputStream();
+        assertThatThrownBy(() -> ferramenta(List.of("repor", copia.toString()), ambiente(), "", new java.io.PrintStream(texto, true, java.nio.charset.StandardCharsets.UTF_8), relogio))
+            .isInstanceOf(OutOfMemoryError.class);
+        assertThat(texto.toString(java.nio.charset.StandardCharsets.UTF_8)).contains("já está no lugar. Faltam os documentos.").doesNotContain("está reposta");
+        assertThat(contar("fatura")).isEqualTo(5);
+        Files.delete(pdf(ids.get(2)));
+        assertThat(repor(copia, "", "--so-documentos").codigo()).isZero();
+        assertThat(pdf(ids.get(2))).exists();
+    }
+
     /** Já com a base trocada: diz o que falta, e volta-se a tentar só isso. */
     @Test
     void osPdfQueFaltemDizemSeEReporSeDepois() throws Exception {

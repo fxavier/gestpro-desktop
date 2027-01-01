@@ -1687,6 +1687,7 @@ paths:
         Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
         Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
         Cada meio pede ainda a sua permissão, a quem devolve ou a quem aprova: caixa:operar para o dinheiro, financas:banca:escrita para os outros. Senão, MEIO_PAGAMENTO_SEM_PERMISSAO.
+        A aprovação só se pede depois de o valor estar certo: APROVACAO_NECESSARIA e MEIO_PAGAMENTO_SEM_PERMISSAO trazem `total` nos detalhes, o da nota de crédito, para quem aprova o ver. O pedido aprovado devolve-o em `totalAprovado`: se faltar, ou já não for o total da nota, a aprovação não serve e volta a APROVACAO_NECESSARIA, com o valor certo. Quem tem a permissão não precisa de o mandar, mas se mandar outro valor recusa-se da mesma maneira.
         Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA. Anular recusa-se com VENDA_COM_NOTA_CREDITO enquanto a factura tiver uma nota de crédito por liquidar.
       x-modulo: VENDAS_POS
       x-por-pin: true
@@ -3307,6 +3308,7 @@ components:
         motivo: { type: string, minLength: 5, maxLength: 500 }
         linhas: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/LinhaACreditar' } }
         devolucao: { type: array, maxItems: 5, items: { $ref: '#/components/schemas/PagamentoADevolver' } }
+        totalAprovado: { type: string, pattern: '^[0-9]{1,16}(\.[0-9]{1,2})?$', description: 'O valor da nota de crédito que viu quem aprovou. Obrigatório se for precisa a aprovação de outra pessoa. Não conta para saber se um pedido repetido é igual' }
     Posto:
       type: object
       required: [id, nome, emparelhadoEm, ultimoUsoEm, activo, esteProprio]
