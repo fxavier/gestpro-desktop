@@ -47,6 +47,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
   - **Fase 3** (`fase-3-piloto/plano.md`, secção 4): 1. piloto com Licença `DEMONSTRACAO`, séries `ENS-`, marca «sem valor fiscal» e base nova para produção; 2. Postos Ubuntu em `.deb`, pelo plugin, com a pasta offline como recurso; 3. fecho sem custo das vendas, com aviso gravado, e só o IVA das vendas; 4. metas da carga da secção 4.4.
   - **Compras** (`fase-4-compras/regras/compras.md`, secção 7): as nove recomendações. A 9 é confirmar com o contabilista: continua por confirmar.
 - 2027-01-01, «sim, fecha a fase 2 sem o ficheiro da AT»: o critério 9 fica **pendente, bloqueado pela AT**, e não impede o fecho. Não dispensa os outros critérios, a matriz verde nem o G6, e não autoriza o merge do PR #45.
+- 2027-01-01, «Depois de terminar commit, abre PR e faz merge e pull para local main branch»: autoriza o merge do PR #45 em `main` e o `pull` da `main` local, **só quando a fase 2 terminar** (pistas integradas e revistas, 13 em 13 no commit final, auditoria aprovada, descrição nova). Quem o faz é só o coordenador. Merge normal, sem force push, sem apagar ramos. Não abrange outros merges para `main`.
 - 2027-01-01, «aceito a Tesouraria e as três recomendações»: o módulo a seguir a Compras é a **Tesouraria** (só arranca depois de Compras); uma conta do razão por banco ou carteira; retirar `rh:payroll:read` a OPERADOR e LEITURA; fixar já as linhas de `irps` e `inss` no pacote de taxas.
 
 ## Por recomendação nossa (F4, a mostrar ao utilizador)
