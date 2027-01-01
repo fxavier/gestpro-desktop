@@ -15,7 +15,7 @@ const AFECTADOS = '/taxas/documentos-afectados';
 /** O pacote de taxas em uso: de quando é, o que diz, e como se troca. */
 export function Taxas() {
   const { pode } = useSessao();
-  const { chegaram } = useTaxas(); // ou falharam: antes disso, a tabela empurrava a importação
+  const { chegaram } = useTaxas(); // ou falharam: antes disso, a tabela empurrava o que fica por baixo
   return (
     <>
       <Titulo>Taxas</Titulo>
@@ -33,7 +33,7 @@ export function Taxas() {
           ]}
         />
       )}
-      {pode('core_tenancy:ver') && <Afectados />}
+      {chegaram && pode('core_tenancy:ver') && <Afectados />}
     </>
   );
 }
