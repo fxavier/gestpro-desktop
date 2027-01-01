@@ -17,10 +17,11 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | Recuperação: o código novo não se perde em nenhum ecrã, frase do mês | fase2-recuperacao | pista/fase2/recuperacao, ad2033d (já com 0a05f08) | adfed6f8420d8e29e | APPROVED à 3.ª volta (a9c3ab68cee7e5196) | leve 53184017562 a correr | nada |
 | Janela: passos da exportação e dos ecrãs novos; ecrãs que fugiam ao clique | fase2-janela | pista/fase2/janela-estavel, 03cfb31 (com robustez e ad2033d) | a90b680245c9f832b | APPROVED à 2.ª volta (a6d16f65e318aabf3) | 5 corridas seguidas verdes no contentor | nada |
 
-**PR #65** (`fase-2/fecho`, worktree `fase2-fecho`): 03cfb31, as três pistas juntas; matriz final a correr. Antes, ab8ed49 (robustez e recuperação) deu 13 em 13 na execução 53183009252, com a prova nova em Windows.
+**PR #65** (`fase-2/fecho`, worktree `fase2-fecho`): **9b8dea8**, as três pistas e um commit só de testes. Revisões todas APPROVED. 03cfb31 deu 13 em 13 (53190884929); a matriz de 9b8dea8 é a **53198876330**, a correr.
 
-**Próximo passo:** com os 13 verdes, juntar o #65 à integração; preencher `entrega.md`; auditoria independente (G6).
+**Próximo passo:** com a 53198876330 a 13 verdes, juntar o #65 à integração; esperar pela matriz que o PR #45 corre nesse commit; preencher `@COMMIT@`, `@INT@` e `@CI@` em `entrega.md` e na descrição do #45; pedir ao auditor (ab7e0402af9c050d3) o parecer final sobre esse commit; mandar tudo ao coordenador numa só mensagem. O merge do #45 é só dele.
 
+- **G6:** APROVADO COM CORRECÇÕES À ENTREGA sobre 03cfb31 (ab7e0402af9c050d3); correcções aplicadas. Mutações: 20, com programa em `mutacoes/` (8fa6ec7); a que sobreviveu (IVA do POS) tem teste em 9b8dea8. `paridade/gerar.sh`: «Referência confirmada» em 03cfb31.
 - **Revisões fechadas:** #63, fef9734 e 5a85af8 APPROVED (a978140a5d2ec8bec); exportação APPROVED em 65e8447 (a87098bb11efb3f70).
 - **Contratos:** os quatro textos de `servidor.md` e `instalacao.md` foram autorizados pelo coordenador só para a robustez.
 - **`recuperacao.test.tsx`, falha única de «Sair»: causa não demonstrada.** O foco tardio do título ficou excluído (750 sementes com atrasos). Não excluído: o processo parado mais de 10 s. Pelo caminho acharam-se e corrigiram-se dois casos frágeis do teste e dois defeitos do programa: o menu preso por um instante depois da dúvida, e o código novo que se perdia em `Acesso.tsx`.
@@ -128,7 +129,7 @@ Tomadas por recomendação nossa, ao abrigo da regra acima:
 | RC | recuperação | pista/fase2/recuperacao | APPROVED à 3.ª volta em ad2033d |
 | JE | janela estável e passos novos | pista/fase2/janela-estavel | APPROVED, no #65 |
 | AT | ficheiro mensal da AT (critério 9) | — | pendente, bloqueado pela AT, aceite pelo utilizador |
-| G6 | auditoria independente | — | depois do #65 |
+| G6 | auditoria independente | — | aprovada com correcções; falta o parecer sobre o commit final |
 
 ## Registo
 - 2026-12-30: o utilizador aceitou as recomendações para caixa e POS («aceito as tuas recomendações para o caixa e POS. E depois implementa a fase 2»): Q-1 a Q-11 de `regras/caixa-e-pos.md`. Q-1: o caixa é do terminal, com um responsável que o abre e fecha, e cada operador vende nele com a sua sessão POS.

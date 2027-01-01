@@ -11,7 +11,7 @@ Começou por uma auditoria independente a 721697a, só de leitura, em 2027-01-01
 | O quê | Commit | Prova de CI |
 | --- | --- | --- |
 | Exportação, ecrãs em falta, V23 e CI leve | 65e8447, a mesma árvore da integração 0a05f08 | 53167946826: 13 trabalhos em 13 |
-| Fecho: robustez, recuperação e janela | 03cfb31 (PR #65) | 53190884929: a correr. Antes, ab8ed49 (robustez e recuperação) deu 13 em 13 na 53183009252 |
+| Fecho: robustez, recuperação e janela | @COMMIT@ (PR #65) | @CI@ |
 
 O CI corre o servidor e o cliente em Windows Server 2025, Ubuntu 24.04, macOS 15 Apple Silicon e macOS 15 Intel, a ponta a ponta com a janela verdadeira em Ubuntu, e os quatro instaladores. Uma matriz só corre com um PR aberto: um ramo sem execução não está verde.
 
@@ -24,7 +24,7 @@ Os testes do servidor estão em `servidor/src/test/java/mz/gestpro/`. Os caminho
 | 1 | Venda numa só transacção | **Provado** | `vendaspos/AtomicidadeTest.umaAvariaEmQualquerPassoDaVendaNaoDeixaNada` e `.umaAvariaEmQualquerPassoDaAnulacaoOuDaDevolucaoNaoDeixaNada` | Nada |
 | 2 | Vários Postos ao mesmo tempo | **Provado em parte** | `vendaspos/PosConcorrenciaTest.variosPostosAoMesmoTempoSemImpassesESemPerderNada` (19 fios, 4 balcões); `StockDaVendaTest`, `SeriesTest`, `FaturasTest` | Os Postos do teste são simulados numa só máquina. Nunca houve uma venda com Postos reais de sistemas diferentes, que é o critério de saída da análise |
 | 3 | Repetir o pedido não duplica | **Provado** | `vendaspos/VenderTest.oMesmoPedidoAoMesmoTempoDaUmaSoVenda`; `FaturasTest`; `cliente/e2e/janela.mjs`, passo «Venda ao balcão e a sua anulação, repetidas sem duplicar» (API, 4 sistemas) | Nada |
-| 4 | Paridade com o gespro | **Provado** | `PosParidadeTest` (71 de 72 passos), `StockParidadeTest` (68 de 72), `CaixaParidadeTest`, `FaturaParidadeTest`, `HashDaFaturaParidadeTest`, `LancamentosParidadeTest` | Os passos saltados são diferenças previstas ou estão noutro teste. A referência guardada não se regenera no CI: confirma-se à mão com `paridade/gerar.sh` |
+| 4 | Paridade com o gespro | **Provado** | `PosParidadeTest` (71 de 72 passos), `StockParidadeTest` (68 de 72), `CaixaParidadeTest`, `FaturaParidadeTest`, `HashDaFaturaParidadeTest`, `LancamentosParidadeTest` | Os passos saltados são diferenças previstas ou estão noutro teste. A referência guardada confirma-se à mão: `paridade/gerar.sh` deu «Referência confirmada» em 03cfb31 (fatura, stock e pos) |
 | 5 | Postos: emparelhar, limitar, desactivar | **Provado** | `api/PostosTest` (incl. `desactivarUmPostoTerminaASuaSessaoELibertaONome`), `api/LimiteDePostosTest`, `PostosSemLicencaTest`; Rust `cliente/src-tauri/tests/ligacao/main.rs`; ponta a ponta pela API e na janela (`cliente/e2e/loja.mjs`) | Nada |
 | 6 | PIN e aprovação do supervisor | **Provado** | `api/PinTest` (bloqueio à 5.ª falha, mesmo com 20 tentativas ao mesmo tempo); `vendaspos/DevolverTest.porPinVendeSeEUmSupervisorAprovaAAnulacaoFicandoOsDois`; ponta a ponta pela API e na janela | Nada |
 | 7 | Talão, gaveta e leitor | **Provado em parte** | `vendaspos/ImpressoesTest` (incl. `aImpressoraFalharNaoTocaNaVenda` e `aPrimeiraSaiSemMarcaEAsSeguintesComEla`), `TaloesDeReferenciaTest`, `nucleo/TalaoTest`; Rust `tests/impressora/rede.rs` e `fila_windows.rs` | Todo o equipamento: papel, corte, acentos, gaveta e leitor. A rede usa uma impressora falsa. Em macOS não se provou uma fila verdadeira |
@@ -42,16 +42,16 @@ Nota ao critério 1: se o ficheiro externo das séries não se conseguir gravar 
 | Impasses, com operações em ordem cruzada | **Provado** | `vendaspos/PosConcorrenciaTest` | Nada |
 | Avaria depois de cada passo da venda | **Provado** | `vendaspos/AtomicidadeTest`, com retrato de todas as tabelas antes e depois | Nada |
 | Reposição com o registo em dia | **Provado** | `RestauroDasSeriesTest` (o n.º 9 segue o 8); `copias/RestauroTest` | Nada |
-| Reposição com o registo atrasado | **Provado em parte** | `RestauroDasSeriesTest.umRegistoAntigoPostoAMaoNaoProva`: continuar é recusado | Este teste não emite depois de encerrar; a emissão a seguir está provada no caso sem registo |
+| Reposição com o registo atrasado | **Provado** | `RestauroDasSeriesTest.umRegistoAntigoPostoAMaoNaoProva` e `.encerrarNuncaFalhaPeloEstadoDasSeries`, que encerra, emite numa série nova e confere a integridade | Nada |
 | Reposição sem registo | **Provado** | `RestauroDasSeriesTest` (sem repetidos, mesmo repondo duas vezes); `RestauroTest.numComputadorNovoAbreComOCodigoESoEncerrarPassa` | Nada |
 | Cópias e códigos de recuperação | **Provado** | `copias/CopiasTest.abreComOCodigoEComOOpensslEContinuaAAbrirDepoisDeOTrocar`, `CifraTest`, `RestauroTest` | Nada |
 | Leitura: fecha caixa, copia, não vende | **Provado** | `caixa/CaixaEmLeituraTest`, `vendaspos/PosELicencaTest`, `CopiasTest.emLeituraCopiaSeDecideSeEGeraSeCodigo` | Nada |
 | Leitura: exporta | **Provado** | `vendaspos/ExportacaoELicencaTest`, `ExportacaoTest` | Nada |
 | Leitura: produz o ficheiro da AT | **Pendente** | Nenhuma | Critério 9 |
 | Dependências entre módulos | **Provado em parte** | `vendaspos/PosELicencaTest`, `NotasEmLeituraTest.comOModuloDesligadoNadaResponde` | Fora da Licença, o POS passa a Leitura e consulta-se. **Desligado à mão, a consulta também é recusada** até se voltar a ligar: segue a análise, mas contraria a letra do prompt. Desligar um módulo de que o POS depende é recusado |
-| Mutações apanhadas pelos testes | **Não verificável** | Só contagens no RUN.md | Não há script, relatório nem ferramenta no repositório que permita repeti-las |
+| Mutações apanhadas pelos testes | **Provado** | `mutacoes/` ao lado deste ficheiro: 20 mutações de dinheiro, stock e numeração, com o programa que as repete. 19 apanhadas em 03cfb31; a outra (IVA do POS sobre o valor por arredondar) é apanhada por um caso novo de `VendasTest` | Nada. Só correu em macOS Intel |
 | Estado que só os testes sabem criar | **Sem problemas** | Revi os testes que escrevem por SQL: são adulterações propositadas, gatilhos ou migrações | Nada |
-| Ecrãs contra o servidor verdadeiro | **Provado em Ubuntu** | `cliente/e2e/loja.mjs`: um dia de loja na janela verdadeira, com Postos, PIN, caixa, POS, devolução, cheque, notas, contingência, cópias, CSV do mês, exportação, integridade, categorias, balancete e impressões | O CI não guia a janela em Windows nem em macOS. «Numeração» depois de uma reposição e o ecrã da impressora não passam pela janela |
+| Ecrãs contra o servidor verdadeiro | **Provado em Ubuntu** | `cliente/e2e/loja.mjs`: um dia de loja na janela verdadeira, com Postos, PIN, caixa, POS, devolução, cheque, notas, contingência, cópias, CSV do mês, exportação, integridade, categorias, balancete e impressões (estes seis últimos, desde 03cfb31) | O CI não guia a janela em Windows nem em macOS. «Numeração» depois de uma reposição e o ecrã da impressora não passam pela janela |
 
 ## 3. Guião de testes manuais
 
@@ -59,12 +59,12 @@ Nota ao critério 1: se o ficheiro externo das séries não se conseguir gravar 
 
 Quem preparar o teste tem de entregar primeiro:
 
-1. **Pacotes de teste com uma chave de Licença de teste.** Fazem-se com o workflow «Pacotes de teste» (`.github/workflows/pacotes-de-teste.yml`), que só se pode lançar depois de estar em `main`. Os documentos que emitem dizem que não têm valor fiscal.
+1. **Pacotes de teste com uma chave de Licença de teste.** Fazem-se com o workflow «Pacotes de teste» (`.github/workflows/pacotes-de-teste.yml`), que só se pode lançar depois de estar em `main` e **nunca correu**: todo o guião depende dele. Os documentos que emitem dizem que não têm valor fiscal.
 2. **Uma Licença de teste** com Facturação, Inventário, Caixa e POS, para pelo menos 3 Postos, feita depois de receber o Pedido de licença do passo B3. Para a parte H são precisas mais duas, com números de revisão sempre a subir: uma terminada há mais de 15 dias e, a seguir, uma válida.
 
 Os instaladores não são assinados: os avisos do sistema são esperados.
 
-**Equipamento:** um computador para o Servidor; dois para Postos, com sistemas diferentes entre si; uma impressora de talões ESC/POS de rede e outra USB; uma gaveta ligada à impressora; um leitor de códigos USB que envie Enter no fim; duas pens; uma rede local.
+**Equipamento:** um computador para o Servidor e outro, sem o GestPro, para os passos G5 e G7; dois para Postos, com sistemas diferentes entre si; uma impressora de talões ESC/POS de rede e outra USB; uma gaveta ligada à impressora; um leitor de códigos USB que envie Enter no fim; duas pens; uma rede local.
 
 **Repetir por sistema:** partes A, B e G com o Servidor em Windows 10, Windows 11, Ubuntu 24.04, Ubuntu 26.04 e macOS Apple Silicon. Num Mac Intel só se instala o Posto. Partes E e F num Posto de cada sistema.
 
@@ -157,9 +157,9 @@ Comandos, num terminal do **Servidor** com permissões de administrador. Trocar 
 | G2 | Cópias de segurança > «Código de recuperação e a nossa chave»: gerar o código, guardá-lo em papel, voltar a escrevê-lo em «Experimentar o código que guardou», e responder a «Podemos nós também abrir as cópias?» | O código é aceite e a escolha fica guardada |
 | G3 | «Copiar agora» | A cópia termina e aparece na pen uma pasta com data e hora |
 | G4 | **Registo em dia:** emitir mais 3 facturas, anotar o último número e correr `repor` com a cópia de G3, sem apagar mais nada | As 3 facturas desaparecem. Numeração pede uma decisão e permite «Continuar»; a factura seguinte leva o número a seguir ao anotado |
-| G5 | **Computador novo:** instalar o Servidor noutro computador e repor lá, com o Código de recuperação, uma pen cuja cópia foi **copiada à parte antes** de mais facturas | Só se pode «Encerrar as séries e abrir outras». A factura seguinte sai numa série nova; nenhum número se repete |
+| G5 | **Computador novo:** instalar o Servidor noutro computador e repor lá, com o Código de recuperação, uma pen cuja cópia foi **copiada à parte antes** de mais facturas. Ligar a janela com o endereço e a impressão digital novos. Em Numeração, encerrar; depois, em Licença, «Iniciar o Período provisório» e «Iniciar agora» (ou importar uma Licença para esta Instalação) | Só se pode «Encerrar as séries e abrir outras». Antes disso não se emite. Depois, a factura sai numa série nova; nenhum número se repete |
 | G6 | Tirar a pen e «Copiar agora» | Diz que falhou e porquê; continua a poder vender-se |
-| G7 | Tentar repor com o código errado | Recusado, e os dados actuais ficam iguais |
+| G7 | **No computador novo, antes de G5**, tentar repor com o código errado. No Servidor original o código não chega a ser pedido: a chave dele abre a cópia | Recusado (saída 5), e nada muda |
 
 Em Windows, não fechar a janela a meio de `repor`: o servidor fica parado.
 
@@ -174,7 +174,7 @@ Em Windows, não fechar a janela a meio de `repor`: o servidor fica parado.
 
 ## 4. Diferenças face ao gespro
 
-A lista completa, com um teste por diferença, está em `docs/contratos/paridade.md`. As que interessam ao negócio:
+A lista completa, com um teste por diferença, menos as marcadas com †, está em `docs/contratos/paridade.md`. As que interessam ao negócio:
 
 **Impostos e documentos**
 - A taxa de 5% é aceite; o gespro recusa-a.
@@ -214,6 +214,8 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 | Contabilista | Custo das vendas; contas para sangrias e diferenças de caixa; contas das notas de débito; dedução a 5%; documentos afectados por taxas tardias | Contas fiáveis no piloto |
 | Dono do produto | Chaves de produção de Licenças, taxas e recuperação (os três ficheiros estão vazios) e o Licenciador (#5) | Qualquer instalação com Licença, incluindo o teste manual |
 | Dono do produto | Certificados de assinatura de Windows e macOS | Distribuição sem avisos |
+| Contabilista | Um documento cancelado noutro mês leva `efeito` 0 no mês em que foi emitido? | CSV do mês |
+| Dono do produto | libiconv e libintl (LGPL) no PostgreSQL de macOS: compilar sem elas? | Vender em macOS |
 | Jurista | Cláusula sobre a nossa chave que abre cópias do cliente (ADR 0003) | Oferecer essa opção |
 | Dono do produto | Equipamento e pessoas para o guião da parte 3 | Critérios 2 e 7 |
 | Dono do produto | Cliente-piloto | Fase 3 |
@@ -228,6 +230,7 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 - Não se emite com data de um ano passado que não tenha série.
 
 **Contas**
+- Só há armazéns, sem localizações dentro deles.
 - Não há custo das vendas nem fecho de períodos: **os resultados aparecem maiores do que são**. O cliente-piloto e o contabilista têm de o saber.
 - Sangrias, reforços e diferenças de caixa não geram lançamentos.
 
@@ -260,17 +263,17 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 
 2. **Nunca se vendeu com Postos reais de sistemas diferentes** (critério 2, e critério de saída na análise). Guião, partes D e F.
 3. **Nunca se usou uma impressora, uma gaveta ou um leitor reais** (critério 7). Guião, parte E. Na prova, o leitor é um teclado simulado e a impressora de rede é falsa.
-4. **Windows 10 e 11 nunca foram provados.** O CI usa Windows Server 2025. Windows em português também está por provar (#13).
+4. **Windows 10 e 11 nunca foram provados.** O CI usa Windows Server 2025. Windows em português, e pens FAT32 e exFAT, também estão por provar (#13).
 
 ### A decidir antes do piloto
 
 5. **Desligar um módulo esconde também o que já foi gravado**, até se voltar a ligar. Contraria a letra do prompt; coincide com a análise.
-6. **Pontos da #15 em aberto:** a recuperação de acesso não limita tentativas; não há limite de ligações por endereço; o número de verificações de palavra-passe em simultâneo é fixo.
+6. **Pontos da #15 em aberto:** a recuperação de acesso não limita tentativas; não há limite de ligações por endereço; o número de verificações de palavra-passe em simultâneo é fixo; HTTP malformado não tem tratamento próprio; o problema relatado ao mudar de servidor não se reproduziu.
 
 ### Menores
 
-7. As mutações só estão contadas no RUN.md e não se conseguem repetir.
-8. `paridade/gerar.sh` não corre no CI.
+7. Na «Impressora», «Ver o estado outra vez» e «Imprimir folha de teste», e no Início as ligações dos avisos, podem mudar de sítio enquanto o que está por cima carrega. Lido no código, não medido: é o defeito já corrigido em Postos, Licença, Taxas e Cópias.
+8. `paridade/gerar.sh` não corre no CI: corre-se à mão.
 9. Em macOS não se provou uma fila de impressão verdadeira.
 10. `recuperacao.test.tsx` falhou uma vez, sob carga, num caso de «Sair». A causa não se demonstrou e não voltou a acontecer.
 11. Nenhum `provar.sh` passa pela saída 12 de `repor`: está provada na ferramenta e só lida nos scripts.
@@ -279,12 +282,11 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 
 ### Fechadas desde a primeira auditoria
 
-Exportação de dados (#61); comandos de cópia e reposição nos instaladores (#58); ecrãs contra o servidor verdadeiro (#60 e #65); integridade, categorias, balancete e registo de impressões em ecrã (#62); pacotes de teste (#62); CI no código final.
+Exportação de dados (#61); comandos de cópia e reposição nos instaladores (#58); ecrãs contra o servidor verdadeiro (#60 e #65); integridade, categorias, balancete e registo de impressões em ecrã (#62); CI no código final. O workflow dos pacotes de teste (#62) está escrito, mas nunca correu.
 
 ## O que não foi possível verificar
 
 - **Equipamento, Windows 10 e 11, e o aspecto dos talões e PDF em papel.**
-- **Referência de paridade:** confirma-se à mão com `GESPRO=../gespro paridade/gerar.sh`. Não se repetiu neste fecho.
-- **Mutações e medições de desempenho:** só constam do RUN.md.
+- **Medições de desempenho:** só constam do RUN.md.
 - **O repositório do Licenciador:** não se abriu.
 - **O guião da parte 3:** os nomes de menus, botões e comandos foram lidos no código; ninguém o seguiu do princípio ao fim.
