@@ -4,6 +4,7 @@
 package mz.gestprobd.tables;
 
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Arrays;
 import java.util.Collection;
@@ -96,6 +97,16 @@ public class RecebimentoAnulacao extends TableImpl<RecebimentoAnulacaoRecord> {
      * The column <code>recebimento_anulacao.nao_cobrado</code>.
      */
     public final TableField<RecebimentoAnulacaoRecord, Boolean> NAO_COBRADO = createField(DSL.name("nao_cobrado"), SQLDataType.BOOLEAN.nullable(false).defaultValue(DSL.field(DSL.raw("false"), SQLDataType.BOOLEAN)), this, "");
+
+    /**
+     * The column <code>recebimento_anulacao.ficou_recebido</code>.
+     */
+    public final TableField<RecebimentoAnulacaoRecord, BigDecimal> FICOU_RECEBIDO = createField(DSL.name("ficou_recebido"), SQLDataType.NUMERIC(18, 2), this, "");
+
+    /**
+     * The column <code>recebimento_anulacao.ficou_devolvido</code>.
+     */
+    public final TableField<RecebimentoAnulacaoRecord, BigDecimal> FICOU_DEVOLVIDO = createField(DSL.name("ficou_devolvido"), SQLDataType.NUMERIC(18, 2), this, "");
 
     private RecebimentoAnulacao(Name alias, Table<RecebimentoAnulacaoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -206,6 +217,7 @@ public class RecebimentoAnulacao extends TableImpl<RecebimentoAnulacaoRecord> {
     @Override
     public List<Check<RecebimentoAnulacaoRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("nao_cobrado_como_ficou"), "(((num_nonnulls(ficou_recebido, ficou_devolvido) = ANY (ARRAY[0, 2])) AND (nao_cobrado OR (ficou_recebido IS NULL))))", true),
             Internal.createCheck(this, DSL.name("nao_cobrado_sem_caixa"), "(((NOT nao_cobrado) OR (sessao_caixa IS NULL)))", true)
         );
     }

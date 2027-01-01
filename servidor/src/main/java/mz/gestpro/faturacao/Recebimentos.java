@@ -160,7 +160,7 @@ class Recebimentos {
         meios.exigirPermissao(meio, autor);
         if (naoCobrado && meio != Meio.CHEQUE && meio != Meio.TRANSFERENCIA) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         // Com a fatura trancada. O que uma nota já devolveu por conta de um cheque sem cobertura volta a ser dívida do cliente. De uma nota de débito nunca se devolve nada: só se anula o recebimento, e uma vez.
-        if (!naoCobrado && r.getFatura() != null && saldos.recebidoPorDevolver(r.getFatura()).compareTo(r.getValor()) < 0) throw new Recusa(CodigoErro.RECEBIMENTO_JA_DEVOLVIDO);
+        if (!naoCobrado && r.getFatura() != null && !saldos.podeAnular(r.getFatura(), r.getValor())) throw new Recusa(CodigoErro.RECEBIMENTO_JA_DEVOLVIDO);
         if (emDinheiro) meios.exigirAbertaComSaldo(sessaoCaixa, autor.posto(), r.getValor());
         else if (sessaoCaixa != null) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
 
@@ -173,6 +173,11 @@ class Recebimentos {
         a.setLancamento(lancamentos.estornar(r.getLancamento(), agora, autor.id()));
         a.setAutor(autor.id());
         a.setAnuladoEm(agora);
+        if (naoCobrado && r.getFatura() != null) {
+            var antes = saldos.entradas(r.getFatura());
+            a.setFicouRecebido(antes.recebido().subtract(r.getValor()));
+            a.setFicouDevolvido(antes.devolvido());
+        }
         a.insert();
         var numero = r.getFatura() != null ? bd.fetchValue(FATURA.NUMERO, FATURA.ID.eq(r.getFatura())) : bd.fetchValue(NOTA_DEBITO.NUMERO, NOTA_DEBITO.ID.eq(r.getNotaDebito()));
         if (emDinheiro) meios.registar(sessaoCaixa, Movimento.DEVOLUCAO, r.getValor(), "Anulação do recebimento de " + numero, DOCUMENTO, id, autor.id());
