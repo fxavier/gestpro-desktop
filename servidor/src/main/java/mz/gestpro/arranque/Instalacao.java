@@ -33,7 +33,9 @@ class Instalacao {
 
     @Bean
     Ficheiros ficheiros(PastaDeDados dados) {
-        return new FicheirosNaPasta(dados.caminho());
+        var ficheiros = new FicheirosNaPasta(dados.caminho());
+        ficheiros.limparTemporarios();
+        return ficheiros;
     }
 
     @Bean

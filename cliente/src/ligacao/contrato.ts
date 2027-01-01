@@ -58,6 +58,10 @@ export interface LigacaoNativa {
   abrirPdf(caminho: string, testemunho: string): Promise<Resposta>;
   /** Grava o pacote do suporte nas Transferências: com 200, `corpo` é `{ ficheiro }`, o caminho completo. */
   guardarDiagnostico(testemunho: string): Promise<Resposta>;
+  /** O mesmo com todos os dados da empresa. Pode demorar horas; a promessa só acaba com o ficheiro inteiro. */
+  guardarExportacao(testemunho: string): Promise<Resposta>;
+  /** O mesmo com o CSV dos documentos de um mês, AAAA-MM. */
+  guardarDocumentosDoMes(mes: string, testemunho: string): Promise<Resposta>;
   obterLigacao(): Promise<Ligacao | null>;
   /** Só guarda depois de falar com o servidor e confirmar o certificado. */
   definirLigacao(ligacao: Ligacao): Promise<void>;

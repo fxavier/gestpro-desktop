@@ -49,11 +49,18 @@ export function useAbrirPdf() {
   return abrirPdf;
 }
 
-/** Grava nas Transferências do Posto o pacote do suporte e devolve o caminho do ficheiro. */
-export const ContextoDiagnostico = createContext<(() => Promise<string>) | null>(null);
+/** O que se grava nas Transferências do Posto. Cada uma devolve o caminho do ficheiro. */
+export interface Descargas {
+  diagnostico: () => Promise<string>;
+  exportacao: () => Promise<string>;
+  /** `mes` é AAAA-MM. */
+  documentosDoMes: (mes: string) => Promise<string>;
+}
 
-export function useGuardarDiagnostico() {
-  const guardar = useContext(ContextoDiagnostico);
-  if (!guardar) throw new Error('Falta o ContextoDiagnostico');
-  return guardar;
+export const ContextoDescargas = createContext<Descargas | null>(null);
+
+export function useDescargas() {
+  const descargas = useContext(ContextoDescargas);
+  if (!descargas) throw new Error('Falta o ContextoDescargas');
+  return descargas;
 }

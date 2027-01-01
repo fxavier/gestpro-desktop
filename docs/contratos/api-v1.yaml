@@ -1372,6 +1372,20 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/DocumentosDoMes' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /faturacao/documentos-do-mes/csv:
+    get:
+      operationId: exportarDocumentosDoMes
+      description: |
+        Os mesmos documentos num CSV para o contabilista, uma linha por documento e as colunas `base_` e `iva_` de cada taxa que o mês tenha. Não é o ficheiro oficial da AT. Os valores são os do documento, sempre positivos; a coluna `efeito` (1, -1 numa nota de crédito, 0 num cancelado) diz por quanto se multiplicam para somar o mês. Um de cada vez por utilizador: EXPORTACAO_EM_CURSO. O formato está em `exportacao.md`.
+      x-modulo: FATURACAO
+      x-classe: CONSULTA
+      x-permissao: faturacao:exportar
+      x-transaccao: propria
+      parameters:
+        - { name: mes, in: query, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }
+      responses:
+        '200': { description: Resultado, content: { text/csv: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /clientes/{id}/conta-corrente:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
@@ -1406,6 +1420,19 @@ paths:
       description: |
         O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, cópias de segurança, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença.
       x-classe: CONSULTA
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      responses:
+        '200': { description: Resultado, content: { application/zip: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /exportacao:
+    get:
+      operationId: exportarTudo
+      description: |
+        Tudo o que é do cliente, num zip: um CSV por tabela, os PDF fiscais guardados, um LEIA-ME e um manifesto com o SHA-256 de cada ficheiro. O formato está em `exportacao.md`.
+        Funciona em Leitura, sem Licença, com o relógio recuado e seja qual for o estado dos módulos. Tem dados pessoais, e não serve para repor: para isso há as cópias.
+        É MANUTENCAO porque fica na auditoria. Uma de cada vez: EXPORTACAO_EM_CURSO. O corpo não traz o tamanho, e uma falha a meio corta a ligação: um corpo que não acabe como deve ser não presta.
+      x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
       x-transaccao: propria
       responses:
@@ -2118,6 +2145,7 @@ components:
         - DESTINO_DAS_COPIAS_INDISPONIVEL
         - PERIODO_PROVISORIO_INDISPONIVEL
         - PERIODO_PROVISORIO_JA_USADO
+        - EXPORTACAO_EM_CURSO
     AvisoDeCredito:
       type: object
       description: |
