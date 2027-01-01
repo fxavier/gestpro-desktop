@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # Só o PR corre a matriz completa num ramo de fase: com as duas entradas, cada push corria duas vezes.
+  # Os ramos pista/** correm só o Servidor e o Cliente em Ubuntu.
   push:
-    branches: ['fase-*/**', main]
+    branches: ['pista/**', main]
   pull_request:
 
 permissions:
@@ -24,11 +26,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix: &alvos
-        include:
-          - { alvo: Windows, runner: windows-2025 }
-          - { alvo: Ubuntu, runner: ubuntu-24.04 }
-          - { alvo: macOS Apple Silicon, runner: macos-15 }
-          - { alvo: macOS Intel, runner: macos-15-intel }
+        include: >-
+          ${{ fromJSON(startsWith(github.ref, 'refs/heads/pista/')
+          && '[{"alvo":"Ubuntu","runner":"ubuntu-24.04"}]'
+          || '[{"alvo":"Windows","runner":"windows-2025"},{"alvo":"Ubuntu","runner":"ubuntu-24.04"},{"alvo":"macOS Apple Silicon","runner":"macos-15"},{"alvo":"macOS Intel","runner":"macos-15-intel"}]') }}
     env:
       PG_DIR: ${{ github.workspace }}/.pg
     steps:
@@ -116,6 +117,7 @@ jobs:
 
   ponta-a-ponta:
     name: Ponta a ponta · Ubuntu
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -146,6 +148,7 @@ jobs:
 
   instalador-windows:
     name: Instalador · Windows
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -182,6 +185,7 @@ jobs:
 
   instalador-ubuntu:
     name: Instalador · Ubuntu
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -236,6 +240,7 @@ jobs:
 
   instalador-macos:
     name: Instalador · ${{ matrix.alvo }}
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:

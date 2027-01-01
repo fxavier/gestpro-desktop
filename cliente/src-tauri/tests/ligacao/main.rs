@@ -4,7 +4,9 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::{Duration, Instant};
 
-use gestpro_cliente::documentos::{Documentos, guardar_diagnostico};
+use gestpro_cliente::documentos::{
+    Documentos, guardar_diagnostico, guardar_documentos_do_mes, guardar_exportacao,
+};
 use gestpro_cliente::ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Servidor};
 use serde_json::{Value, json};
 use servidor::{Comportamento, ServidorDeTeste, impressao, json as resposta, nova_chave};
@@ -760,6 +762,193 @@ async fn sem_pasta_onde_gravar_diz_o_codigo_novo() {
         assert_eq!(obtido, Err(Falha::DocumentoNaoGuardado));
     }
     assert!(!inexistente.0.exists());
+}
+
+async fn exportar(
+    limites: Limites,
+    comportamento: Comportamento,
+    pasta: &Pasta,
+) -> Result<Value, Falha> {
+    let teste = ServidorDeTeste::novo(comportamento).await;
+    let propria = Pasta::nova();
+    let cliente = Servidor::abrir(&propria.0, limites);
+    cliente.definir(teste.ligacao()).await.expect("ligação");
+    let pedido = guardar_exportacao(&cliente, Some(pasta.0.clone()), "segredo".to_owned());
+    let resposta = tokio::time::timeout(Duration::from_secs(20), pedido)
+        .await
+        .expect("o cliente tem de desistir sozinho")?;
+    assert!(
+        teste
+            .recebido()
+            .contains("GET /api/v1/exportacao HTTP/1.1\r\n")
+    );
+    Ok(serde_json::to_value(resposta).expect("json"))
+}
+
+/// Muito maior do que o limite das outras respostas, e em pedaços, como o servidor a envia.
+#[tokio::test]
+async fn a_exportacao_passa_do_limite_das_respostas_e_fica_inteira() {
+    let pasta = transferencias();
+    let pedaco = "x".repeat(0x1_0000);
+    let mut resposta = String::from(
+        "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nTransfer-Encoding: chunked\r\n\r\n",
+    );
+    for _ in 0..50 {
+        resposta.push_str(&format!("10000\r\n{pedaco}\r\n"));
+    }
+    resposta.push_str("0\r\n\r\n");
+    let obtido = exportar(LIMITES, em_bruto(&resposta), &pasta).await;
+    let [ficheiro] = &ficheiros(&pasta)[..] else {
+        panic!("um ficheiro");
+    };
+    assert_eq!(
+        obtido,
+        Ok(json!({ "estado": 200, "corpo": { "ficheiro": ficheiro.to_str().expect("texto") } }))
+    );
+    assert_eq!(
+        std::fs::read(ficheiro).expect("ler"),
+        pedaco.repeat(50).as_bytes()
+    );
+    let nome = ficheiro.file_name().expect("nome").to_string_lossy();
+    assert!(nome.starts_with("gestpro-exportacao-") && nome.ends_with(".zip"));
+    // Tem dados pessoais.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let modo = std::fs::metadata(ficheiro).expect("ficheiro").permissions();
+        assert_eq!(modo.mode() & 0o777, 0o600);
+    }
+}
+
+/// O servidor corta a ligação quando falha a meio. Um pacote cortado não pode parecer bom.
+#[tokio::test]
+async fn uma_exportacao_cortada_nao_deixa_nada() {
+    let inicio = "HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\n";
+    for corpo in [
+        "Transfer-Encoding: chunked\r\n\r\n4\r\nPK\u{3}\u{4}\r\n",
+        "Content-Length: 100\r\n\r\nPK\u{3}\u{4}",
+    ] {
+        let pasta = transferencias();
+        let obtido = exportar(LIMITES, em_bruto(&format!("{inicio}{corpo}")), &pasta).await;
+        assert_eq!(obtido, Err(Falha::ServidorInacessivel));
+        assert!(ficheiros(&pasta).is_empty());
+    }
+}
+
+/// Pode demorar horas, desde que não pare: o limite é o do silêncio, e não o do pedido inteiro.
+#[tokio::test]
+async fn a_exportacao_so_desiste_se_o_servidor_se_calar() {
+    let limites = Limites {
+        pedido: Duration::from_secs(2),
+        ..LIMITES
+    };
+    let inicio = b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: 8\r\n\r\n";
+    let mut blocos = vec![inicio.to_vec()];
+    blocos.extend((0..8).map(|_| b"x".to_vec()));
+    let pasta = transferencias();
+    let devagar = Comportamento::AosPoucos(blocos.clone(), Duration::from_millis(400));
+    assert!(exportar(limites, devagar, &pasta).await.is_ok());
+    assert_eq!(ficheiros(&pasta).len(), 1);
+
+    let pasta = transferencias();
+    blocos.truncate(2);
+    blocos.push(b"x".to_vec());
+    let calado = Comportamento::AosPoucos(blocos, Duration::from_millis(3000));
+    assert_eq!(
+        exportar(limites, calado, &pasta).await,
+        Err(Falha::ServidorInacessivel)
+    );
+    assert!(ficheiros(&pasta).is_empty());
+}
+
+/// Um servidor bloqueado, ou um cabo que se soltou: ninguém fecha a ligação, e é o cliente que tem de desistir.
+#[tokio::test]
+async fn a_exportacao_desiste_de_um_servidor_calado_com_a_ligacao_aberta() {
+    let limites = Limites {
+        pedido: Duration::from_secs(1),
+        ..LIMITES
+    };
+    let inicio = b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: 8\r\n\r\nPK";
+    let pasta = transferencias();
+    let calado = Comportamento::CalaAMeio(inicio.to_vec());
+    let obtido =
+        tokio::time::timeout(Duration::from_secs(10), exportar(limites, calado, &pasta)).await;
+    assert_eq!(
+        obtido.expect("desiste a tempo"),
+        Err(Falha::ServidorInacessivel)
+    );
+    assert!(ficheiros(&pasta).is_empty());
+}
+
+/// Quem abrir a pasta a meio tem de ver que ainda não está inteiro.
+#[tokio::test]
+async fn a_meio_o_ficheiro_chama_se_parte() {
+    let inicio = b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: 2\r\n\r\nP";
+    let pasta = transferencias();
+    let blocos = vec![inicio.to_vec(), b"K".to_vec()];
+    let devagar = Comportamento::AosPoucos(blocos, Duration::from_millis(1000));
+    let a_meio = async {
+        loop {
+            if let [um] = &ficheiros(&pasta)[..] {
+                break um.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let (obtido, a_meio) = tokio::join!(exportar(LIMITES, devagar, &pasta), a_meio);
+    assert!(obtido.is_ok());
+    let [inteiro] = &ficheiros(&pasta)[..] else {
+        panic!("um ficheiro");
+    };
+    assert!(inteiro.to_string_lossy().ends_with(".zip"));
+    assert_eq!(
+        a_meio.to_string_lossy(),
+        format!("{}.parte", inteiro.display())
+    );
+}
+
+#[tokio::test]
+async fn os_documentos_do_mes_pedem_so_um_mes() {
+    let teste = ServidorDeTeste::novo(com_tipo("200 OK", "text/csv;charset=UTF-8", "a;b")).await;
+    let propria = Pasta::nova();
+    let cliente = Servidor::abrir(&propria.0, LIMITES);
+    cliente.definir(teste.ligacao()).await.expect("ligação");
+    let pasta = transferencias();
+    for mau in [
+        "",
+        "2027-1",
+        "2027-01&a=b",
+        "2027/01",
+        "abcd-ef",
+        "２027-01",
+    ] {
+        let obtido = guardar_documentos_do_mes(
+            &cliente,
+            Some(pasta.0.clone()),
+            "segredo".to_owned(),
+            mau.to_owned(),
+        );
+        assert_eq!(obtido.await.err(), Some(Falha::PedidoRecusado), "{mau}");
+    }
+    assert!(!teste.recebido().contains("documentos-do-mes"));
+    guardar_documentos_do_mes(
+        &cliente,
+        Some(pasta.0.clone()),
+        "segredo".to_owned(),
+        "2027-01".to_owned(),
+    )
+    .await
+    .expect("resposta");
+    assert!(
+        teste
+            .recebido()
+            .contains("GET /api/v1/faturacao/documentos-do-mes/csv?mes=2027-01 HTTP/1.1\r\n")
+    );
+    let [ficheiro] = &ficheiros(&pasta)[..] else {
+        panic!("um ficheiro");
+    };
+    let nome = ficheiro.file_name().expect("nome").to_string_lossy();
+    assert!(nome.starts_with("gestpro-documentos-2027-01-nao-oficial-") && nome.ends_with(".csv"));
 }
 
 /// O segredo do Posto de cada pedido que chegou, por ordem. Um pedido sem ele falha o teste.
