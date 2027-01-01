@@ -1,6 +1,7 @@
 #!/bin/bash
 # Daemon launchd do servidor GestPro. Corre como root.
 #   gestpro-servico.sh instalar <servidor.jar> <java> <servidor.properties>
+#   gestpro-servico.sh configurar <servidor.properties>
 #   gestpro-servico.sh arrancar | parar | estado | impressao | codigo | remover
 # O serviço executa o <java> indicado: depois de resolvidas as ligações, ele e as pastas acima têm de ser de root.
 # A palavra-passe da base de dados vai no ficheiro de configuração, nunca na linha de comandos nem no plist.
@@ -62,6 +63,8 @@ esperar_arranque() {
 
 parar() { parar_daemon $NOME 45; }
 
+configurar() { install -m 640 -o root -g "$CONTA" "$1" "$BASE/servidor.properties"; }
+
 case "${1:-}" in
   instalar)
     jar=$2 java=$(readlink -f "$3") config=$4
@@ -79,12 +82,13 @@ case "${1:-}" in
     # O launchd escreve nele com a conta do servidor, que aqui não pode criar ficheiros.
     [ -e "$ARRANQUE" ] || install -m 640 -o "$CONTA" -g "$CONTA" /dev/null "$ARRANQUE"
     install -m 644 -o root -g wheel "$jar" "$PROGRAMA/servidor.jar"
-    install -m 640 -o root -g "$CONTA" "$config" "$BASE/servidor.properties"
+    configurar "$config"
     sed "s|@JAVA@|$java|" "$AQUI/$NOME.plist" >"$PLIST"
     chown root:wheel "$PLIST"
     chmod 644 "$PLIST"
     install -m 644 -o root -g wheel "$AQUI/$NOME.newsyslog.conf" "$RODAR"
     ;;
+  configurar) configurar "$2" ;; # vale no arranque seguinte
   arrancar)
     launchctl enable "system/$NOME"
     antes=$(tamanho "$REGISTO") antes_arranque=$(tamanho "$ARRANQUE")
@@ -114,5 +118,5 @@ case "${1:-}" in
     rm -f "$PLIST" "$RODAR"
     rm -rf "$PROGRAMA"
     ;;
-  *) echo "Uso: $0 instalar <jar> <java> <configuração> | arrancar | parar | estado | impressao | codigo | remover" >&2; exit 2 ;;
+  *) echo "Uso: $0 instalar <jar> <java> <configuração> | configurar <configuração> | arrancar | parar | estado | impressao | codigo | remover" >&2; exit 2 ;;
 esac

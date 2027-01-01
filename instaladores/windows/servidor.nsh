@@ -25,7 +25,7 @@
 
 !macro NSIS_HOOK_POSTINSTALL
   DetailPrint "A preparar a base de dados e o servidor..."
-  !insertmacro GESTPRO_INSTALACAO instalar
+  !insertmacro GESTPRO_INSTALACAO "instalar -Espera 300"
   ${If} $0 != 0
     SetDetailsView show
     MessageBox MB_ICONSTOP "O servidor GestPro não ficou instalado. A razão está nos pormenores. Pode repetir a instalação: os dados não se perdem." /SD IDOK
