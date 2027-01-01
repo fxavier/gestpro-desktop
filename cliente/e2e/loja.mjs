@@ -596,7 +596,11 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
   assert.ok(readFileSync(path.join(pacote, `documentos/facturas/${resumo.numero.replaceAll('/', '-')}.pdf`)).equals(primeiraVia), 'O PDF exportado não é o da primeira via');
   const { versao } = await api('GET', '/saude');
   assert.deepEqual(exportado('origem'), [{ teste: versao.endsWith('-teste') ? 'sim' : 'não' }]);
-  const segredos = [palavraPasse, codigoDeRecuperacao, novo, `"${PIN_DA_ANA}"`, `"${PIN_DO_RUI}"`, '$argon2', 'PRIVATE KEY'];
+  const emUso = prova.segredosEmUso();
+  assert.ok(emUso.every((s) => s?.length > 20) && new Set(emUso).size === 3, 'Faltam segredos para procurar');
+  // O servidor trabalha os códigos sem hífenes.
+  const codigos = [codigoDeRecuperacao, novo].flatMap((c) => [c, c.replaceAll('-', '')]);
+  const segredos = [palavraPasse, ...codigos, ...emUso, `"${PIN_DA_ANA}"`, `"${PIN_DO_RUI}"`, '$argon2', 'PRIVATE KEY'];
   for (const f of readdirSync(path.join(pacote, 'dados'))) {
     const conteudo = readFileSync(path.join(pacote, 'dados', f), 'utf8');
     assert.deepEqual(segredos.filter((s) => conteudo.includes(s)), [], `${f} traz segredos`);

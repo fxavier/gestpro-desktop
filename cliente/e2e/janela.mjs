@@ -35,7 +35,8 @@ function arrancarServidor() {
   const processo = spawn(java, [`@${path.join(raiz, 'servidor/build/servidor-de-prova.args')}`, pasta], {
     cwd: path.join(raiz, 'servidor'),
     stdio: ['ignore', 'pipe', 'inherit'],
-    env: soApi ? process.env : { ...process.env, GESTPRO_COPIAS: COPIAS },
+    // A primeira cópia automática calhava um minuto depois de arrancar, às vezes em cima da que a prova pede, que era recusada.
+    env: soApi ? process.env : { ...process.env, GESTPRO_COPIAS: COPIAS, GESTPRO_COPIAS_VERIFICAR_CADA: '10h' },
   });
   const linhas = [];
   const pronto = new Promise((resolver, rejeitar) => {
@@ -120,10 +121,10 @@ async function aceite(testemunho, metodo, caminho, corpo) {
 /** Como a ligação nativa: cria-o antes de falar com o servidor. */
 const novoSegredo = () => randomBytes(32).toString('base64url');
 const adiantar = (segundos) => writeFileSync(path.join(pasta, 'adianto'), String(segundos));
-/** O que a ligação nativa guardou: sem Licença só há um Posto, e é o da janela. */
+/** O segredo que a ligação nativa guardou no computador onde a janela está. */
 function postoDaJanela() {
   const { identifier } = JSON.parse(readFileSync(path.join(raiz, 'cliente/src-tauri/tauri.conf.json'), 'utf8'));
-  return JSON.parse(readFileSync(path.join(pasta, identifier, 'ligacao.json'), 'utf8')).posto;
+  return JSON.parse(readFileSync(path.join(doComputador, identifier, 'ligacao.json'), 'utf8')).posto;
 }
 const ficheiro = (nome) => path.join(pasta, `${nome}.lic`);
 
@@ -822,6 +823,8 @@ try {
         mudarDeComputador,
         transferencias: () => path.join(doComputador, 'Transferências'),
         destinoDasCopias: COPIAS,
+        /** Os dos dois Postos e o testemunho de uma sessão aberta. */
+        segredosEmUso: () => [posto, postoDaJanela(), directa],
         // O comando de quem administra o servidor; a janela não o pode dar.
         prepararDestinoDasCopias: () => {
           const [classes] = readFileSync(path.join(raiz, 'servidor/build/servidor-de-prova.args'), 'utf8').split('\n');
