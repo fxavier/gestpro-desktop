@@ -19,6 +19,7 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | --- | --- | --- | --- |
 | F2 fechar a fase 2 | **fechada e em `main`** (cb4db7a) | c103b99 | fase-2-primeira-versao/RUN.md |
 | F3 piloto, ficheiros novos | **parte sem conflitos fechada** (689c2e5): apuramento 11e5271, paridade do fecho 9d527b9, carga 1c87ee7, guias 4bedc92, contratos aprovados; CI leve dos quatro ramos conferido. O ensaio do actualizador não teve revisor e nunca se integra. Espera pelo commit-base da fase 2 | c103b99 | fase-3-piloto/RUN.md |
+| Série comum F3 e F4 (coordenador) | um executor, `pista/fase3/contratos`: séries, V24 em diante, interfaces, `api-v1.yaml`, textos. As pistas A, B, C e Compras esperam por ela | cb4db7a | esta tabela |
 | F4 Compras, preparação | **preparação fechada** (857490b, CI leve 53170519530; contratos b762d06) | c103b99 | fase-4-compras/RUN.md |
 | R reconhecimento | **fechada** (b1c514c) | — | reconhecimento/RUN.md |
 
