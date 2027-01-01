@@ -201,3 +201,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Janela fase 2: segunda revisão APPROVED. CI 53126759407: a ponta a ponta falhou por a prova usar `navigator.language`, que com `LANG=C.UTF-8` é «C»; o produto pede sempre `pt-PT`. Corrigido em d10534a (28 passos com C.UTF-8, en_US.UTF-8 e sem LANG), CI 53130066657 a correr.
 - **Para a última pista (acertos)**: `Avisos.tsx:7` e `Licenca.tsx:110` mostram datas da Licença no fuso do computador e não no de Maputo; passos da janela para a exportação e os ecrãs novos.
 - Pedido do utilizador: integrar o histórico e a contingência. Já estavam na integração (#47, #53, #52, #54); nada a juntar.
+- Exportação: correcções em 69beecb (servidor 1079/0/1, cliente 667, Rust verde), integração junta; segunda revisão e CI a correr. **Para o contabilista confirmar**: no CSV do mês, um documento cancelado noutro mês leva efeito 0.
