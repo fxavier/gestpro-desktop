@@ -216,9 +216,17 @@ copias() {
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
 
   series=$(as_series)
+  # A base parada, e a demorar um minuto a arrancar. A ferramenta só tenta ligar-se uma vez: sem esperar por ela, saía com 8.
   tirar $SERVIDOR
-  tirar $BD # repor arranca-a, e espera por ela
+  tirar $BD
+  local arranque="$PROGRAMA/instalacao/base-de-dados.sh" comecou
+  cp "$arranque" "$temp/base-de-dados.sh"
+  sudo sed -i '' 's|^"$pg/bin/postgres"|sleep 60; &|' "$arranque"
+  grep -q '^sleep 60; "$pg/bin/postgres"' "$arranque"
+  comecou=$SECONDS
   termina_com 0 'gestpro_antes_' instalacao repor "$copia"
+  [ $((SECONDS - comecou)) -ge 60 ] || falhar 'A base não demorou: a prova não vale.'
+  sudo tee "$arranque" <"$temp/base-de-dados.sh" >/dev/null
   [ "$(as_series)" = "$series" ]
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
   sed -n 's/^  sudo /sudo /p' "$temp/dito.txt" >"$temp/restos.sh"
