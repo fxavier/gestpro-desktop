@@ -7,7 +7,7 @@ import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoImpulsos, ContextoTaloes, criarTaloes } from './Impressao';
 import { ContextoOperacoes } from './operacao';
-import { CodigoSemSessao, ContextoCodigo, useCodigoPorGuardar } from './Recuperacao';
+import { ContextoCodigo, useCodigoPorGuardar } from './Recuperacao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 import pacote from '../package.json?raw';
@@ -268,8 +268,6 @@ export function Ligado({
                         <ContextoSessao value={contextoSessao}>
                           <Area />
                         </ContextoSessao>
-                      ) : preso ? (
-                        <CodigoSemSessao recado={recado} />
                       ) : (
                         <Acesso
                           recado={recado}
