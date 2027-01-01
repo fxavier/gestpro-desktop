@@ -19,9 +19,9 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 
 As três pistas entraram pelo PR #65, com revisões APPROVED.
 
-**Próximo passo:** parecer final do auditor (ab7e0402af9c050d3) sobre 256c451 e relatório único ao coordenador. O merge do #45 é só dele.
+**Próximo passo, do coordenador:** enviar `fase-2/planos`, porque a descrição do #45 aponta para `entrega.md` e a versão publicada ainda tem marcadores; tirar o #45 de rascunho e fazer o merge.
 
-- **G6:** APROVADO COM CORRECÇÕES À ENTREGA sobre 03cfb31 (ab7e0402af9c050d3); correcções aplicadas. Mutações: 20, com programa em `mutacoes/` (8fa6ec7); a que sobreviveu (IVA do POS) tem teste em 9b8dea8. `paridade/gerar.sh`: «Referência confirmada» em 03cfb31.
+- **G6, parecer final:** APROVADO sobre 256c451 (ab7e0402af9c050d3). Antes: aprovado com correcções à entrega sobre 03cfb31 (ab7e0402af9c050d3); correcções aplicadas. Mutações: 20, com programa em `mutacoes/` (8fa6ec7); a que sobreviveu (IVA do POS) tem teste em 9b8dea8. `paridade/gerar.sh`: «Referência confirmada» em 03cfb31.
 - **Revisões fechadas:** #63, fef9734 e 5a85af8 APPROVED (a978140a5d2ec8bec); exportação APPROVED em 65e8447 (a87098bb11efb3f70).
 - **Contratos:** os quatro textos de `servidor.md` e `instalacao.md` foram autorizados pelo coordenador só para a robustez.
 - **`recuperacao.test.tsx`, falha única de «Sair»: causa não demonstrada.** O foco tardio do título ficou excluído (750 sementes com atrasos). Não excluído: o processo parado mais de 10 s. Pelo caminho acharam-se e corrigiram-se dois casos frágeis do teste e dois defeitos do programa: o menu preso por um instante depois da dúvida, e o código novo que se perdia em `Acesso.tsx`.
@@ -129,7 +129,7 @@ Tomadas por recomendação nossa, ao abrigo da regra acima:
 | RC | recuperação | pista/fase2/recuperacao | fechado (#65) |
 | JE | janela estável e passos novos | pista/fase2/janela-estavel | fechado (#65) |
 | AT | ficheiro mensal da AT (critério 9) | — | pendente, bloqueado pela AT, aceite pelo utilizador |
-| G6 | auditoria independente | — | aprovada com correcções; falta o parecer sobre o commit final |
+| G6 | auditoria independente | — | fechado: APROVADO sobre 256c451 |
 
 ## Registo
 - 2026-12-30: o utilizador aceitou as recomendações para caixa e POS («aceito as tuas recomendações para o caixa e POS. E depois implementa a fase 2»): Q-1 a Q-11 de `regras/caixa-e-pos.md`. Q-1: o caixa é do terminal, com um responsável que o abre e fecha, e cada operador vende nele com a sua sessão POS.
