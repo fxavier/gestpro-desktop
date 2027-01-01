@@ -3,7 +3,7 @@
 // O que os ecrãs dizem confirma-se na API, com valores calculados aqui e não copiados do ecrã.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 const PIN_DA_ANA = '2580';
@@ -11,6 +11,26 @@ const PIN_DO_RUI = '9753';
 const ARROZ = { sku: 'ARR-25', nome: 'Arroz 25 kg', barras: '5601234567890' }; // 1450,00 + 16% = 1682,00
 const OLEO = { sku: 'OLE-1', nome: 'Óleo alimentar 1 L', barras: '5601234567906' }; // 172,41 + 16% = 200,00
 const CODIGO_DE_RECUPERACAO = /(?:[2-9A-HJ-NP-Z]{4}-){5}[2-9A-HJ-NP-Z]{4}/;
+
+/** «1126,36» ou «1126.36»; uma célula vazia é zero. */
+const centimos = (valor) => BigInt(valor.replace(/[.,]/, ''));
+const somar = (valores) => valores.reduce((soma, valor) => soma + valor, 0n);
+
+/** Um CSV dos nossos (docs/contratos/exportacao.md): uma linha por objecto, com os nomes das colunas. */
+function lerCsv(ficheiro) {
+  const conteudo = readFileSync(ficheiro, 'utf8');
+  assert.ok(conteudo.startsWith('\uFEFF') && conteudo.endsWith('\r\n'), `${ficheiro} não tem o formato do contrato`);
+  const linhas = [[]];
+  for (const [, comAspas, simples, fim] of conteudo.slice(1).matchAll(/(?:"((?:[^"]|"")*)"|([^";\r\n]*))(;|\r\n)/g)) {
+    linhas.at(-1).push(comAspas?.replaceAll('""', '"') ?? simples);
+    if (fim !== ';') linhas.push([]);
+  }
+  const [cabecalho, ...resto] = linhas.slice(0, -1);
+  return resto.map((celulas) => {
+    assert.equal(celulas.length, cabecalho.length, `${ficheiro}: uma linha com outras colunas`);
+    return Object.fromEntries(cabecalho.map((coluna, i) => [coluna, celulas[i]]));
+  });
+}
 
 /**
  * @param prova o que a janela.mjs já sabe fazer: falar com a API e com a janela
@@ -443,10 +463,19 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
       script: `
         const t = document.querySelector('table[aria-label="' + arguments[0] + '"]');
         const cabecalhos = [...t.querySelectorAll('thead th')].map((c) => c.textContent.trim());
-        return [...t.querySelectorAll('tbody tr')].map((l) => arguments[1].map((c) => l.cells[cabecalhos.indexOf(c)]?.textContent.replace(/\\s/g, '') ?? 'sem coluna ' + c));`,
+        return [...t.querySelectorAll('tbody tr, tfoot tr')].map((l) => arguments[1].map((c) => l.cells[cabecalhos.indexOf(c)]?.textContent.replace(/\\s/g, '') ?? 'sem coluna ' + c));`,
       args: [tabela, titulos],
     });
   const noEcra = (valor) => (valor ?? '').replace('.', ',');
+  /** Carrega no botão e devolve o caminho que o ecrã diz, que tem de estar nas Transferências. */
+  async function guardar(botao, extensao) {
+    await carregar(botao);
+    await diz('status', 'Ficheiro guardado em ');
+    const caminho = new RegExp(`Ficheiro guardado em (.+\\.${extensao})`).exec(await texto())?.[1];
+    assert.equal(path.dirname(caminho), prova.transferencias());
+    assert.ok(existsSync(caminho), `O ecrã diz que guardou ${caminho}, e não está lá`);
+    return caminho;
+  }
   await abrir('Clientes');
   await seguir(`Histórico de ${cliente.nome}`);
   await titulo('Histórico do cliente');
@@ -462,19 +491,125 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
   await linha('Documentos do mês', 'Factura-recibo', primeira.faturaNumero, '2081,99', 'Emitido');
   await linha('Documentos do mês', 'Nota de crédito', nota.numero, resumo.numero, '563,18');
   await linha('Documentos do mês', 'L 17 (Contingência)', '563,18');
-  const doMes = (await api('GET', `/faturacao/documentos-do-mes?mes=${hoje.slice(0, 7)}`)).itens;
+  const mes = hoje.slice(0, 7);
+  const doMes = (await api('GET', `/faturacao/documentos-do-mes?mes=${mes}`)).itens;
   assert.deepEqual(
     await colunas('Documentos do mês', 'Subtotal (MT)', 'IVA (MT)', 'Total (MT)'),
     doMes.map((d) => [noEcra(d.subtotal), noEcra(d.ivaTotal), noEcra(d.total)]),
   );
-  assert.deepEqual(await api('GET', '/faturas/integridade').then((i) => i.falhas), []);
   passo('Loja: histórico do cliente e documentos do mês, iguais aos da API');
 
+  const csv = lerCsv(await guardar('Guardar para o contabilista (CSV)', 'csv'));
+  const efeitoDe = (d) => (d.cancelado ? 0n : d.tipo === 'NOTA_CREDITO' ? -1n : 1n);
+  assert.deepEqual(
+    csv.map((l) => [l.numero, l.subtotal, l.iva_total, l.total, l.efeito]),
+    doMes.map((d) => [d.numero, noEcra(d.subtotal), noEcra(d.ivaTotal), noEcra(d.total), String(efeitoDe(d))]),
+  );
+  const doCsv = (numero) => csv.find((l) => l.numero === numero);
+  assert.deepEqual([primeira.faturaNumero, resumo.numero, nota.numero, 'L 17'].map((n) => doCsv(n).efeito), ['1', '1', '-1', '1']);
+  assert.deepEqual(csv.filter((l) => l.refere === primeira.faturaNumero).map((l) => [l.total, l.efeito]), [['200,00', '-1']], 'A devolução do POS');
+  const somaDoCsv = (coluna) => somar(csv.map((l) => centimos(l[coluna]) * BigInt(l.efeito)));
+  assert.equal(somaDoCsv('total'), somar(doMes.map((d) => centimos(d.total) * efeitoDe(d))));
+  passo('Loja: o CSV do mês tem as linhas e a soma da API, com as notas de crédito a descontar');
+
+  await abrir('Integridade das facturas');
+  await carregar('Verificar agora');
+  await diz('status', 'Verificado agora.');
+  await diz('status', `Está tudo certo. Foram verificados ${doMes.length} documentos.`);
+  const { resultado, automatica } = await api('GET', '/faturas/integridade/ultima');
+  assert.deepEqual([automatica, resultado.verificadas, resultado.falhas], [false, doMes.length, []]);
+  passo('Loja: a integridade das facturas, verificada a pedido, está toda certa');
+
+  await abrir('Categorias');
+  await preencher({ Nome: 'Mercearia seca' });
+  await carregar('Criar categoria');
+  await carregar('Conta de vendas de Mercearia seca');
+  await preencher({ 'Conta de vendas': '712' });
+  await carregar('Gravar a conta');
+  await diz('status', 'Conta de vendas gravada.');
+  await elemento('//main//tr[th[normalize-space()="Mercearia seca"] and td[normalize-space()="712"]]');
+  const categoria = (await api('GET', '/categorias')).itens.find((c) => c.nome === 'Mercearia seca');
+  assert.equal(categoria.contaVendas, '712');
+  passo('Loja: categoria criada, com outra conta de vendas');
+
+  await abrir('Balancete');
+  await linha('Balancete', 'Totais');
+  const periodo = `de=${mes}-01&ate=${hoje}`;
+  const balancete = await api('GET', `/contabilidade/balancete?${periodo}`);
+  assert.deepEqual(await colunas('Balancete', 'Débitos (MT)', 'Créditos (MT)'), [
+    ...balancete.contas.map((c) => [noEcra(c.debitos), noEcra(c.creditos)]),
+    [noEcra(balancete.totalDebitos), noEcra(balancete.totalCreditos)],
+  ]);
+  assert.equal(balancete.totalDebitos, balancete.totalCreditos);
+  assert.equal(somar(balancete.contas.map((c) => centimos(c.debitos))), centimos(balancete.totalDebitos));
+  // As contas de vendas (71) têm de dar o que dá o CSV do contabilista, que vem dos documentos e não dos lançamentos.
+  const vendido = balancete.contas.filter((c) => c.codigo.startsWith('71')).map((c) => centimos(c.creditos) - centimos(c.debitos));
+  assert.equal(somar(vendido), somaDoCsv('subtotal'));
+  const clientes = balancete.contas.find((c) => c.codigo === '411');
+  await seguir(`${clientes.codigo} ${clientes.nome}`);
+  await titulo('Conta 411');
+  const daConta = (await api('GET', `/contabilidade/contas/411/lancamentos?${periodo}`)).itens;
+  const { lancamento } = await fatura();
+  const daFactura = daConta.find((l) => l.lancamento === lancamento);
+  const nomeDoLancamento = `${daFactura.diario} ${daFactura.periodo}/${daFactura.numero}`;
+  await linha('Lançamentos da conta 411', nomeDoLancamento, '1126,36');
+  const somas = async (tabela) => {
+    const valores = await colunas(tabela, 'Débito (MT)', 'Crédito (MT)');
+    return [0, 1].map((lado) => somar(valores.map((v) => centimos(v[lado]))));
+  };
+  assert.deepEqual(await somas('Lançamentos da conta 411'), [centimos(clientes.debitos), centimos(clientes.creditos)]);
+  await seguir(nomeDoLancamento);
+  await titulo(`Lançamento ${nomeDoLancamento}`);
+  await linha('Partidas', '411 ', '1126,36');
+  assert.deepEqual(await somas('Partidas'), [centimos(resumo.total), centimos(resumo.total)]);
+  passo('Loja: balancete, conta e lançamento, com débitos iguais a créditos e as vendas iguais às do CSV');
+
+  await abrir('Facturas');
+  await seguir(resumo.numero);
+  await titulo(`Factura ${resumo.numero}`);
+  const pdfAberto = path.join(pasta, 'aberto.pdf'); // onde a janela.mjs deixa o que se manda abrir
+  const abrirPdf = async () => {
+    rmSync(pdfAberto, { force: true });
+    await carregar('Abrir PDF');
+    await ate('o PDF aberto', async () => existsSync(pdfAberto));
+    return readFileSync(pdfAberto);
+  };
+  const primeiraVia = await abrirPdf();
+  assert.ok(!primeiraVia.equals(await abrirPdf()), 'A segunda abertura deu a primeira via');
+  await carregar('Ver o registo de impressões');
+  await linha('Registo de impressões', 'PDF', '1.ª via', 'Entregue', 'Ana', 'Balcão da loja');
+  await linha('Registo de impressões', 'PDF', '2.ª via', 'Entregue', 'Ana', 'Balcão da loja');
+  const impressoes = (await api('GET', `/faturas/${resumo.id}/impressoes`)).itens;
+  assert.deepEqual(impressoes.map((i) => [i.formato, i.segundaVia]), [['A4', false], ['A4', true]]);
+  assert.equal((await colunas('Registo de impressões', 'Via')).length, 2);
+  passo('Loja: o registo de impressões de uma factura diz as duas vias, quem as pediu e onde');
+
+  await abrir('Exportar os dados');
+  const pacote = path.join(pasta, 'exportado');
+  mkdirSync(pacote);
+  execFileSync('python3', ['-I', '-m', 'zipfile', '-e', await guardar('Exportar tudo', 'zip'), pacote]);
+  execFileSync('sha256sum', ['--check', '--quiet', '--strict', 'manifesto.sha256'], { cwd: pacote });
+  const exportado = (nome) => lerCsv(path.join(pacote, 'dados', `${nome}.csv`));
+  const valores = (linhas) => linhas.map((l) => `${l.numero} ${noEcra(l.total)}`).sort();
+  assert.deepEqual(valores(exportado('vendas')), valores([primeira, segunda]));
+  assert.deepEqual(valores(exportado('facturas')), valores((await api('GET', '/faturas')).itens));
+  assert.ok(readFileSync(path.join(pacote, `documentos/facturas/${resumo.numero.replaceAll('/', '-')}.pdf`)).equals(primeiraVia), 'O PDF exportado não é o da primeira via');
+  const { versao } = await api('GET', '/saude');
+  assert.deepEqual(exportado('origem'), [{ teste: versao.endsWith('-teste') ? 'sim' : 'não' }]);
+  const emUso = prova.segredosEmUso();
+  assert.ok(emUso.every((s) => s?.length > 20) && new Set(emUso).size === 3, 'Faltam segredos para procurar');
+  // O servidor trabalha os códigos sem hífenes.
+  const codigos = [codigoDeRecuperacao, novo].flatMap((c) => [c, c.replaceAll('-', '')]);
+  const segredos = [palavraPasse, ...codigos, ...emUso, `"${PIN_DA_ANA}"`, `"${PIN_DO_RUI}"`, '$argon2', 'PRIVATE KEY'];
+  for (const f of readdirSync(path.join(pacote, 'dados'))) {
+    const conteudo = readFileSync(path.join(pacote, 'dados', f), 'utf8');
+    assert.deepEqual(segredos.filter((s) => conteudo.includes(s)), [], `${f} traz segredos`);
+    assert.doesNotMatch(conteudo.split('\r\n')[0], /palavra_passe|segredo|testemunho|(^|;|_)pin(;|_|$)/, `${f} tem uma coluna de segredos`);
+  }
+  passo('Loja: exportação integral com as vendas, as facturas, o PDF e a origem, e sem segredos');
+
   await abrir('Licença');
-  await carregar('Guardar o diagnóstico');
-  await diz('status', 'Ficheiro guardado em ');
-  const guardado = /Ficheiro guardado em (.+\.zip)/.exec(await texto())?.[1];
-  assert.equal(path.dirname(guardado), prova.transferencias());
-  assert.ok(existsSync(guardado) && readFileSync(guardado).subarray(0, 2).toString() === 'PK', 'O diagnóstico não é um zip');
+  const guardado = await guardar('Guardar o diagnóstico', 'zip');
+  assert.equal(readFileSync(guardado).subarray(0, 2).toString(), 'PK', 'O diagnóstico não é um zip');
   passo('Loja: diagnóstico guardado nas Transferências');
 }

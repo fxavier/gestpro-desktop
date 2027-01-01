@@ -17,6 +17,11 @@ public final class AcessosRepostos {
 
     private AcessosRepostos() {}
 
+    /** Serve também numa base vazia, ou de uma versão anterior. */
+    public static boolean haContas(DSLContext bd) {
+        return bd.fetchValue("SELECT to_regclass('utilizador')") != null && bd.fetchExists(UTILIZADOR);
+    }
+
     /** Ninguém fica dentro, e um código de Emparelhamento já gasto não volta a servir. */
     public static void terminar(DSLContext bd) {
         bd.deleteFrom(SESSAO).execute();

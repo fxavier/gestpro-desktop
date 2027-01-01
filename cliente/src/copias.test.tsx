@@ -81,6 +81,13 @@ it.each([
   expect(avisos()).toHaveTextContent(texto);
 });
 
+it('a ligação para o código fica antes do que muda de tamanho', async () => {
+  await abrirEcra(servidor({ atrasada: true }));
+  const ligacao = screen.getByRole('link', { name: 'Código de recuperação e a nossa chave' });
+  for (const abaixo of [screen.getByText('Última cópia boa'), avisos()])
+    expect(ligacao.compareDocumentPosition(abaixo) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
 it('a mesma falha não se diz duas vezes', async () => {
   await abrirEcra(servidor({ ultimaTentativa: FALHOU, destino: { pasta: 'E:\\', noDiscoDosDados: false, erro: 'DESTINO_EM_FALTA' } }));
   expect(within(avisos()).getAllByText(/Ligue ao computador/)).toHaveLength(1);
