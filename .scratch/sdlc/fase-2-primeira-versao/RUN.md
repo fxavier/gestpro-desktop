@@ -7,7 +7,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 
 **Começar por aqui.** A passagem, mais abaixo, é o ponto de partida desta sessão.
 
-`fase-2/integracao` = **256c451** (PR #65). Mesma árvore de 9b8dea8, 13 em 13 na execução 53198876330 (o «Cliente · macOS Apple Silicon» só teve máquina à 3.ª tentativa). A matriz do PR #45 neste commit é a **53210418466**, a correr.
+`fase-2/integracao` = **256c451** (PR #65). Mesma árvore de 9b8dea8, 13 em 13 na execução 53198876330 (o «Cliente · macOS Apple Silicon» só teve máquina à 3.ª tentativa). A matriz do PR #45 neste commit é a **53210418466**: 13 em 13, à primeira tentativa.
 
 **Falha ponta a ponta em c103b99 (53157317885): causa provada, é do programa.** Em «Postos», o botão «Gerar código de emparelhamento» está a y=254 enquanto a lista carrega e desce para 451 quando ela chega. Na janela verdadeira (contentor `f2-janela`), com a lista atrasada 0 a 118 ms, 2 de 120 cliques perderam-se: com 8 ms o clique caiu na tabela («TH Balcão da prova», y=274), com 16 ms entre o premir e o largar. O resultado é o do CI: nenhum erro, botão parado, convite por aparecer. Uma pessoa apanha o mesmo, por isso corrige-se o ecrã. O mesmo defeito está em «Licença» (diagnóstico: y=1108 para 1245) e em «Cópias de segurança» (ligação do código: 710 para 687), medido pelo executor da janela.
 
@@ -19,7 +19,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 
 As três pistas entraram pelo PR #65, com revisões APPROVED.
 
-**Próximo passo:** com a 53210418466 a 13 verdes, preencher `@COMMIT@` e `@CI@` em `entrega.md`, publicar a descrição do #45, pedir ao auditor (ab7e0402af9c050d3) o parecer final sobre 256c451 e mandar tudo ao coordenador numa só mensagem. O merge do #45 é só dele.
+**Próximo passo:** parecer final do auditor (ab7e0402af9c050d3) sobre 256c451 e relatório único ao coordenador. O merge do #45 é só dele.
 
 - **G6:** APROVADO COM CORRECÇÕES À ENTREGA sobre 03cfb31 (ab7e0402af9c050d3); correcções aplicadas. Mutações: 20, com programa em `mutacoes/` (8fa6ec7); a que sobreviveu (IVA do POS) tem teste em 9b8dea8. `paridade/gerar.sh`: «Referência confirmada» em 03cfb31.
 - **Revisões fechadas:** #63, fef9734 e 5a85af8 APPROVED (a978140a5d2ec8bec); exportação APPROVED em 65e8447 (a87098bb11efb3f70).
