@@ -28,9 +28,11 @@ ps() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Byp
 instalacao() { limite 900 powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$script" "$@" </dev/null | tr -d '\r'; }
 correr() { ps "exit (Start-Process -FilePath '$1' -ArgumentList '/S ${2:-}' -Wait -PassThru).ExitCode"; }
 
-# Só o agente do CI continua a falar com o exterior.
+# Só o agente do CI continua a falar com o exterior, e o que vigia a máquina por ele: calado um quarto de hora, o GitHub
+# dava-a por perdida, e o trabalho ficava preso até ao limite, sem registo.
 cortar_rede() {
-  ps "Get-Process Runner.* | ForEach-Object { New-NetFirewallRule -DisplayName gestpro-prova -Direction Outbound -Program \$_.Path -Action Allow | Out-Null }
+  ps "Get-Process Runner.*, hosted-compute-agent*, provjobd*, WaAppAgent, WindowsAzureGuestAgent -ErrorAction SilentlyContinue | ForEach-Object {
+        New-NetFirewallRule -DisplayName gestpro-prova -Direction Outbound -Program ([IO.Path]::GetFullPath(\$_.Path)) -Action Allow | Out-Null }
       New-NetFirewallRule -DisplayName gestpro-prova -Direction Outbound -Protocol UDP -RemotePort 53 -Action Allow | Out-Null
       Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block"
   if curl -fsS --max-time 5 https://github.com >/dev/null 2>&1; then echo "A rede não ficou cortada." >&2; return 1; fi
