@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { AvisoDeCredito, BotaoDeGravar, Espera, Titulo } from './comum';
 import { useIndisponivel, useModulos, useOferece } from './consultas';
+import { VerLancamento } from './Contabilidade';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
 import { useEmissao } from './emissao';
@@ -13,6 +14,7 @@ import { ListaDeNotasDeCredito, NovaNotaDeCredito } from './NotasDeCredito';
 import { NovaNotaDeDebito } from './NotasDeDebito';
 import { Paginas } from './Paginas';
 import { Recebimentos, useRecebimentos } from './Recebimentos';
+import { RegistoDeImpressoes } from './RegistoDeImpressoes';
 import { CONSUMIDOR_FINAL, type Esquemas } from './servidor';
 
 export function Facturas() {
@@ -113,6 +115,7 @@ export function Factura() {
         <>
           <Talao key={f.id} caminho={`/faturas/${f.id}`} nome={`factura ${f.numero}`} garantia="O documento está emitido: não o repita." comPdf />
           <BotaoPdf caminho={`/faturas/${f.id}`} />
+          <RegistoDeImpressoes key={`i ${f.id}`} caminho={`/faturas/${f.id}`} />
         </>
       )}
       <dl>
@@ -139,6 +142,7 @@ export function Factura() {
           <dd className="hash">{f.hash}</dd>
         </div>
       </dl>
+      <VerLancamento id={f.lancamento} />
       <Recebimentos key={`r ${f.id}`} fatura={f} />
       <NotasDaFactura key={`n ${f.id}`} fatura={f} />
     </>

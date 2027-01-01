@@ -128,6 +128,7 @@ const CAMPO_DA_RECUSA: Partial<Record<CodigoErro, string>> = {
   SALDO_DE_CAIXA_INSUFICIENTE: 'sessaoCaixa',
   CONTA_BANCARIA_INVALIDA: 'contaBancaria',
   CONTA_CREDITO_INVALIDA: 'contaCredito',
+  CONTA_VENDAS_INVALIDA: 'conta',
   FATURA_DE_OUTRO_CLIENTE: 'fatura',
 };
 

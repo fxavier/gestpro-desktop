@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { expect } from 'vitest';
 import { Aplicacao } from '../Aplicacao';
 import { ADMIN, daqui, LICENCA_VALIDA, modulos, resposta, Simulador } from './simulador';
 import type { components } from '../api/esquema';
@@ -32,4 +33,13 @@ export async function entrar(utilizador: UserEvent) {
   await preencher(utilizador, { 'Nome de utilizador': 'ana', 'Palavra-passe': 'palavra-secreta-1' });
   await utilizador.click(screen.getByRole('button', { name: 'Entrar' }));
   await screen.findByRole('button', { name: 'Sair' });
+}
+
+/** Entra e vai a uma área pelo menu. O título recebe o foco. */
+export async function abrirArea(simulador: Simulador, area: string) {
+  const utilizador = abrir(simulador);
+  await entrar(utilizador);
+  await utilizador.click(await screen.findByRole('link', { name: area }));
+  expect(await screen.findByRole('heading', { level: 1, name: area })).toHaveFocus();
+  return utilizador;
 }
