@@ -3,30 +3,30 @@ graph: feature   size: L   started: 2026-12-30
 request: Fase 2, primeira versão: Núcleo, Faturação, Inventário, Caixa, POS, periféricos e ficheiro mensal da AT. Critério de saída: venda completa com vários postos de sistemas diferentes; restauro sem números repetidos.
 aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer as outras fases usando subagentes em paralelo», 2026-12-30. Valem as regras de `docs/prompts/01-fase-0-fundacao.md`. `main` só com pedido.
 
-## Estado actual (orq-fase2, 2027-01-01, 17:15)
+## Estado actual (orq-fase2, 2027-01-01, 18:50)
 
 **Começar por aqui.** A passagem, mais abaixo, é o ponto de partida desta sessão.
 
-`fase-2/integracao` = **c103b99** (PR #62 e #63). Não está verde: 53157317885 acabou 9 em 13 (ponta a ponta falhada; os três trabalhos de macOS Apple Silicon sem máquina).
+`fase-2/integracao` = **0a05f08** (PR #61, exportação e CI leve). Mesma árvore de 65e8447, 13 em 13 na execução 53167946826.
 
-**Falha ponta a ponta em c103b99: causa por provar.** `loja.mjs:109`: depois de «Gerar código de emparelhamento», o convite não apareceu em 90 s. O mesmo passo passou em 5a85af8, em f3a299f e em 65e8447 (que já traz c103b99), logo é intermitente. Hipótese: a lista dos Postos acaba de carregar e empurra o botão no momento do clique. A reproduzir no contentor `f2-janela` (meu; código em `/obra`, compilado de c103b99, base f2_janela).
+**Falha ponta a ponta em c103b99 (53157317885): causa provada, é do programa.** Em «Postos», o botão «Gerar código de emparelhamento» está a y=254 enquanto a lista carrega e desce para 451 quando ela chega. Na janela verdadeira (contentor `f2-janela`), com a lista atrasada 0 a 118 ms, 2 de 120 cliques perderam-se: com 8 ms o clique caiu na tabela («TH Balcão da prova», y=274), com 16 ms entre o premir e o largar. O resultado é o do CI: nenhum erro, botão parado, convite por aparecer. Uma pessoa apanha o mesmo, por isso corrige-se o ecrã. O mesmo defeito está em «Licença» (diagnóstico: y=1108 para 1245) e em «Cópias de segurança» (ligação do código: 710 para 687), medido pelo executor da janela.
 
-| Pista | Worktree | Ramo e commit | Base | Agente | Revisão | CI | Por gravar |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Exportação (PR #61), com o CI leve a645dd4 | exportacao | fase-2/exportacao, 65e8447 | c103b99 | a33770d5406e53e70 | APPROVED (a87098bb11efb3f70) | matriz 53167946826: 9 verdes, 4 a correr | nada |
-| Robustez: L1, L2, mensagem de `repor`, espera pelos registos do Windows | fase2-robustez | pista/fase2/robustez, c23ad75 | c103b99, com 65e8447 | a36bc87d83e342689 | por fazer | leve 53169352286 a correr | nada |
-| Recuperação: «Indicar outro servidor», frase do mês, `DescargaTest` | fase2-recuperacao | pista/fase2/recuperacao, 975672d | 65e8447 | adfed6f8420d8e29e | por fazer | leve 53171509425 a correr | nada |
-| Janela estável: falha ponta a ponta, depois os passos da exportação e dos ecrãs novos | fase2-janela | pista/fase2/janela-estavel, c103b99 | c103b99 | orquestrador | — | — | nada |
+| Pista | Worktree | Ramo e commit | Agente | Revisão | CI | Por gravar |
+| --- | --- | --- | --- | --- | --- | --- |
+| Robustez: L1, L2, mensagens e saída 12 de `repor`, espera pelos registos do Windows, contratos | fase2-robustez | pista/fase2/robustez, ac71c4e (já com 0a05f08) | a36bc87d83e342689 | código APPROVED à 2.ª volta em a94a36b (a26662a723979aae3); faltam os quatro textos de ac71c4e | leve 53179616062 a correr | nada |
+| Recuperação: o código novo não se perde em nenhum ecrã, frase do mês | fase2-recuperacao | pista/fase2/recuperacao, 1629b69 (já com 0a05f08) | adfed6f8420d8e29e | 2.ª volta a correr (a9c3ab68cee7e5196) | leve 53179598748 a correr | nada |
+| Janela: passos da exportação e dos ecrãs novos (216dc97, feitos); ecrãs que fogem ao clique | fase2-janela | pista/fase2/janela-estavel, 216dc97 | a90b680245c9f832b | por fazer | — | em curso |
 
-**Próximo passo:** #61 junta-se à integração quando os 13 estiverem verdes; rever robustez e recuperação; provar a causa da falha da janela; depois, robustez, recuperação e janela num só PR, para gastar uma matriz; `entrega.md`; auditoria independente (G6).
+**Próximo passo:** acabar a janela e a sua revisão; juntar as três pistas num só ramo `fase-2/fecho`, com um PR e uma matriz completa (é ela que prova `provar.sh` em Windows); `entrega.md`; auditoria independente (G6).
 
-- **Revisões fechadas** (a978140a5d2ec8bec): #63 APPROVED; fef9734 APPROVED; 5a85af8 APPROVED, com um reparo baixo na mensagem de `Restauro.java:277`, corrigido em 4dcf1e1.
-- **`recuperacao.test.tsx`, falha única de «Sair»: causa não demonstrada.** O foco tardio do título ficou excluído (750 sementes com atrasos). Não excluído: o processo parado mais de 10 s. Outros três casos do ficheiro (linhas 248, 306 e 342 em 65e8447) falham com atrasos forçados por olharem antes de o React acabar: são do teste, por corrigir.
-- **Por decidir, baixos:** o CSV do mês de um pacote de teste não diz «sem valor fiscal»; ao voltar a um servidor depois de «Indicar outro servidor», o aviso diz «O programa fechou», o que não é verdade.
-- **Testes nesta máquina:** só as classes da pista, com `--tests`. A suite inteira corre no CI leve. A robustez correu-a uma vez aqui (38 minutos de tranca), por falha do meu handoff.
+- **Revisões fechadas:** #63, fef9734 e 5a85af8 APPROVED (a978140a5d2ec8bec); exportação APPROVED em 65e8447 (a87098bb11efb3f70).
+- **Contratos:** os quatro textos de `servidor.md` e `instalacao.md` foram autorizados pelo coordenador só para a robustez.
+- **`recuperacao.test.tsx`, falha única de «Sair»: causa não demonstrada.** O foco tardio do título ficou excluído (750 sementes com atrasos). Não excluído: o processo parado mais de 10 s. Pelo caminho acharam-se e corrigiram-se dois casos frágeis do teste e dois defeitos do programa: o menu preso por um instante depois da dúvida, e o código novo que se perdia em `Acesso.tsx`.
+- **Por decidir:** sem base nenhuma e com uma pasta de dados verdadeira, um pacote de teste ainda repõe uma cópia de teste, que fica com o `series/` verdadeiro; o CSV do mês de um pacote de teste não diz «sem valor fiscal».
+- **Testes nesta máquina:** só as classes da pista, com `--tests`. A suite inteira corre no CI leve.
 - **CI:** um ramo `fase-2/*` sem PR, ou com o PR em conflito, não corre nada. «Sem execução» não é verde.
 - **Critério 9 (ficheiro mensal da AT):** pendente, bloqueado pela AT, aceite pelo utilizador em 2027-01-01. Não impede o fecho. Os critérios 2 e 7 continuam por provar com equipamento real. O merge do PR #45 espera por pedido do utilizador.
-- **Bases usadas:** f2_exportacao, f2_robustez, f2_janela, f2_recuperacao.
+- **Bases usadas:** f2_exportacao, f2_robustez, f2_janela, f2_recuperacao. Contentor meu: `f2-janela`, a remover no fecho.
 
 ## Passagem a outra sessão (2027-01-01)
 
