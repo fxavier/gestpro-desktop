@@ -11,6 +11,9 @@ import mz.gestpro.nucleo.Lancamentos.Partida;
 /**
  * As contas do apuramento do IVA de um mês, sem base de dados (gespro ADR-0034 §2 e §3).
  *
+ * <p>Ao contrário do gespro, uma conta com o saldo do lado contrário também se salda: num mês em que as devoluções passam
+ * as vendas, o IVA a favor da empresa vai para a 4438, em vez de ficar esquecido na 4433x. Por isso os totais têm sinal.
+ *
  * @param partidas        vazias se não há nada a apurar: nesse caso não há lançamento
  * @param regularizacoes  positivas a favor do Estado
  * @param saldo           positivo a favor do Estado (4437), negativo a favor da empresa (4438)
@@ -66,7 +69,6 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
         var total = dinheiro(BigDecimal.ZERO);
         for (var m : mes) {
             if (!m.conta().startsWith(grupo)) continue;
-            if (m.saldoDevedor().signum() != (grupo.equals("4433") || m.conta().equals("44342") ? -1 : 1)) continue;
             lancar(partidas, m.conta(), m.saldoDevedor().negate());
             total = total.add(m.saldoDevedor());
         }

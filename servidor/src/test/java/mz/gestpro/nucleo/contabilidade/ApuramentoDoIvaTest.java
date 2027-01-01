@@ -3,9 +3,15 @@ package mz.gestpro.nucleo.contabilidade;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
+import java.util.Random;
+import java.util.TreeMap;
+import mz.gestpro.nucleo.Lancamentos.Lado;
 import mz.gestpro.nucleo.contabilidade.ApuramentoDoIva.Movimento;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
@@ -68,5 +74,65 @@ class ApuramentoDoIvaTest {
         var a = ApuramentoDoIva.calcular(List.of(new Movimento("44331", debitos, creditos)), BigDecimal.ZERO);
         assertThat(partidas(a)).isEqualTo(partes("44331 D %1$s; 4435 C %1$s; 4435 D %1$s; 4437 C %1$s".formatted(imposto)));
         assertThat(totais(a)).isEqualTo(imposto + " 0.00 0.00 0.00 " + imposto);
+    }
+
+    /** No gespro Fevereiro apurava zero, os 96,00 ficavam na 44331 e Março pagava 176,00. */
+    @Test
+    void umMesSoDeDevolucoesDaCreditoAoSeguinte() {
+        var fevereiro = apurar("44331 D 96.00", "0");
+        assertThat(partidas(fevereiro)).isEqualTo(partes("44331 C 96.00; 4435 D 96.00; 4438 D 96.00; 4435 C 96.00"));
+        assertThat(totais(fevereiro)).isEqualTo("-96.00 0.00 0.00 0.00 -96.00");
+
+        var marco = apurar("44331 C 176.00", "96.00");
+        assertThat(partidas(marco)).isEqualTo(partes("44331 D 176.00; 4435 C 176.00; 4435 D 96.00; 4438 C 96.00; 4435 D 80.00; 4437 C 80.00"));
+        assertThat(totais(marco)).isEqualTo("176.00 0.00 0.00 96.00 80.00");
+    }
+
+    @Test
+    void saldaTodasAsContasSejaQualForOSinal() {
+        var a = apurar("44331 D 96; 44332 C 16; 44321 C 10; 44341 C 5; 44342 D 3", "20");
+        assertThat(partidas(a)).isEqualTo(partes("44331 C 96.00; 44332 D 16.00; 44321 D 10.00; 44341 D 5.00; 44342 C 3.00; "
+            + "4435 D 68.00; 4435 D 20.00; 4438 C 20.00; 4438 D 88.00; 4435 C 88.00"));
+        assertThat(totais(a)).isEqualTo("-80.00 -10.00 2.00 20.00 -88.00");
+    }
+
+    @Test
+    void propriedadesComSaldosAoAcaso() {
+        var acaso = new Random(20270101);
+        for (int i = 0; i < 5000; i++) {
+            var mes = new ArrayList<Movimento>();
+            for (var conta : List.of("44321", "44322", "44323", "44331", "44332", "44333", "44341", "44342"))
+                if (acaso.nextBoolean()) mes.add(new Movimento(conta, valor(acaso), valor(acaso)));
+            Collections.shuffle(mes, acaso);
+            var credito = valor(acaso);
+            var a = ApuramentoDoIva.calcular(mes, credito);
+
+            var contas = new TreeMap<String, BigDecimal>();
+            for (var m : mes) contas.merge(m.conta(), m.debitos().subtract(m.creditos()), BigDecimal::add);
+            var esperado = contas.values().stream().reduce(credito, BigDecimal::add).negate();
+            contas.put("4438", credito);
+            var equilibrio = BigDecimal.ZERO;
+            for (var p : a.partidas()) {
+                assertThat(p.valor()).as("%s: %s", mes, p).isPositive();
+                assertThat(p.valor().scale()).as("%s: %s", mes, p).isLessThanOrEqualTo(2);
+                var comSinal = p.lado() == Lado.DEBITO ? p.valor() : p.valor().negate();
+                contas.merge(p.conta(), comSinal, BigDecimal::add);
+                equilibrio = equilibrio.add(comSinal);
+            }
+            assertThat(equilibrio).as("débitos = créditos: %s", mes).isZero();
+            assertThat(a.saldo()).as("saldo: %s", mes).isEqualByComparingTo(esperado);
+            assertThat(a.liquidado().subtract(a.dedutivel()).add(a.regularizacoes()).subtract(a.creditoAnterior())).isEqualByComparingTo(esperado);
+
+            var aPagar = contas.remove("4437");
+            var aRecuperar = contas.remove("4438");
+            assertThat(aPagar == null ? BigDecimal.ZERO : aPagar.negate()).as("4437: %s", mes).isEqualByComparingTo(esperado.max(BigDecimal.ZERO));
+            assertThat(aRecuperar).as("4438: %s", mes).isEqualByComparingTo(esperado.negate().max(BigDecimal.ZERO));
+            assertThat(contas).as("%s", mes).allSatisfy((conta, saldo) -> assertThat(saldo).isZero());
+        }
+    }
+
+    /** Um em cada quatro é zero, e metade dos outros são pequenos, para os saldos também se anularem. */
+    private static BigDecimal valor(Random acaso) {
+        return BigDecimal.valueOf(acaso.nextInt(4) == 0 ? 0 : acaso.nextLong(acaso.nextBoolean() ? 5 : 100_000_000_000L), 2);
     }
 }
