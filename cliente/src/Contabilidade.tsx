@@ -16,9 +16,13 @@ interface Periodo {
   ate: string;
 }
 
-/** O período vem no endereço quando se volta de uma conta; pelo menu, é o mês corrente. */
+/** O período vem no endereço quando se volta de uma conta; pelo menu, é o mês corrente, mesmo a partir daí. */
 export function Balancete() {
   const pedido = useParams({ strict: false }) as Partial<Periodo>;
+  return <BalanceteDe key={`${pedido.de} ${pedido.ate}`} pedido={pedido} />;
+}
+
+function BalanceteDe({ pedido }: { pedido: Partial<Periodo> }) {
   const [{ de, ate }, mudar] = useState(() => {
     const hoje = diaMais(new Date().toISOString(), 0);
     return { de: pedido.de ?? `${hoje.slice(0, 7)}-01`, ate: pedido.ate ?? hoje };

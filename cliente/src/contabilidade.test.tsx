@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import type { Esquemas } from './servidor';
 import { abrir, abrirArea, comSessao, entrar } from './testes/apoio';
@@ -93,6 +93,19 @@ it('do balancete vai-se à conta com o mesmo período, daí ao lançamento, e vo
   await utilizador.click(await screen.findByRole('link', { name: '411 Clientes c/c' }));
   await utilizador.click(await screen.findByRole('link', { name: 'VD 2026-03/000001' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Lançamento VD 2026-03/000001' })).toHaveFocus();
+});
+
+it('no menu, «Balancete» volta ao mês corrente', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirArea(simulador, 'Balancete');
+  await screen.findByRole('table', { name: 'Balancete' });
+  const deHoje = screen.getByLabelText<HTMLInputElement>('De').value;
+  fireEvent.change(screen.getByLabelText('De'), { target: { value: '2026-03-01' } });
+  await utilizador.click(await screen.findByRole('link', { name: /^411 / }));
+  await utilizador.click(await screen.findByRole('link', { name: 'Voltar ao balancete' }));
+  expect(screen.getByLabelText('De')).toHaveValue('2026-03-01');
+  await utilizador.click(screen.getByRole('link', { name: 'Balancete' }));
+  await waitFor(() => expect(screen.getByLabelText('De')).toHaveValue(deHoje));
 });
 
 it('sem permissão de ver lançamentos as contas do balancete não são ligações', async () => {
