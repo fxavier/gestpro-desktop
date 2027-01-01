@@ -1,8 +1,8 @@
 #!/bin/bash
 # uso: suite.sh <pasta servidor> [args gradle]; resume o resultado
-S=/private/tmp/claude-502/s/512890145197/scratchpad; . $S/env.sh; cd "$1"; shift
-l=$S/suite-$$.log
-$S/pistas/pesado.sh ./gradlew test --console=plain "$@" >$l 2>&1; e=$?
+. "$(cd "$(dirname "$0")" && pwd)/env.sh"; cd "$1"; shift
+l=$F/.ferramentas/registos/suite-$$.log
+$PESADO ./gradlew test --console=plain "$@" >$l 2>&1; e=$?
 grep -E "FAILED$|BUILD|error:|warning:" $l | head -20
 python3 - <<'E'
 import glob,xml.etree.ElementTree as T
