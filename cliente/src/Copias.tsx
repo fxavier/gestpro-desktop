@@ -140,6 +140,12 @@ export function Copias() {
         O Servidor faz uma cópia de quatro em quatro horas, enquanto estiver ligado, e de sete em sete dias experimenta
         repor a última.
       </p>
+      {/* Antes dos avisos e dos dados, que mudam de tamanho quando chegam os novos. */}
+      {pode('core_tenancy:configurar') && (
+        <p>
+          <Link to="/copias/codigo">Código de recuperação e a nossa chave</Link>
+        </p>
+      )}
       {pode('core_tenancy:configurar') && (
         <CopiarAgora
           estado={data}
@@ -169,11 +175,6 @@ export function Copias() {
             </p>
           ))}
         </section>
-      )}
-      {pode('core_tenancy:configurar') && (
-        <p>
-          <Link to="/copias/codigo">Código de recuperação e a nossa chave</Link>
-        </p>
       )}
       <NoServidor ultima={data.ultimaCopia?.pasta} />
     </>
