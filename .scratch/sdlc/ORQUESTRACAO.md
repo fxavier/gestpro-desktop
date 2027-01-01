@@ -7,6 +7,11 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 - A sessão anterior terminou (confirmado pelo utilizador às 15:25).
 - 48 worktrees limpos e integrados removidos, só com produtos de compilação. Nenhum ramo apagado.
 
+## Integrações
+| Commit | O que entrou | Prova |
+| --- | --- | --- |
+| 0a05f08 | PR #61: exportação integral e CI leve | 13 em 13 em 65e8447 (mesma árvore), 53167946826 |
+
 ## Frentes
 | Frente | Agente | Base | Registo |
 | --- | --- | --- | --- |
@@ -20,7 +25,8 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 ## Zonas em série (coordenador)
 | O quê | Ramo | Estado |
 | --- | --- | --- |
-| CI leve e fim das execuções repetidas | pista/fase2/ci (a645dd4) | CI leve verde, 53158895717; entra com a primeira pista da F2, cujo PR prova a matriz completa |
+| CI leve e fim das execuções repetidas | na integração | fechado: leve em 53158895717, matriz completa em 53167946826 |
+| docs/contratos da `robustez` (quatro textos) | pista/fase2/robustez | autorizados à F2, conferidos com o código em a94a36b |
 
 | `paridade/gerar.sh`: cenário `compras` | pista/fase4/paridade-compras | feito em b1d7b5e: as quatro referências confirmadas contra o gespro. A pista espera pelo commit-base da fase 2. O fecho (F3) tem script próprio, `gerar-fecho.sh` |
 | Contratos de Compras (b762d06): a correcção da última volta, sobre a dedução a 5%, **ninguém a releu** | — | rever com contexto limpo antes de passarem a docs/contratos/ |
