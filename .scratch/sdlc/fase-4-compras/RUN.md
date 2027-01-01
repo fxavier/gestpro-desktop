@@ -6,12 +6,19 @@ Orquestrador: `orq-compras`. Base: c103b99. Início: 2027-01-01. **Sem código d
 | --- | --- | --- | --- |
 | Regras (`regras/compras.md`) | revisor ae6e91c23b8c4ff4b | fase-2/planos | fechada: revista contra o gespro e corrigida (d361672) |
 | Contratos (`contratos/`) | revisor a93633e02581668ad | fase-2/planos | três voltas, as três CHANGES NEEDED, sem bloqueantes desde a 2.ª. Correcções da 3.ª em b762d06, com a prova SQL (16 recusas, 4 aceites) mas **sem releitura**: a quarta volta não se faz |
-| Cenário de paridade | executor ac695f5b10e4a48fd, revisor a2c59c6b03f3b7106 | pista/fase4/paridade-compras, `.claude/worktrees/fase4-paridade` | volta 1 CHANGES NEEDED; 9 correcções no commit `wip:` 95e810d; **provas do executor à espera da tranca; sem volta 2 e sem push** |
+| Cenário de paridade | executor ac695f5b10e4a48fd, revisor a2c59c6b03f3b7106 | pista/fase4/paridade-compras, `.claude/worktrees/fase4-paridade` | 192 passos, 49 recusas. Voltas 1 e 2 CHANGES NEEDED, corrigidas em 3f8f26f e bf82d89; **volta 3 APPROVED** sobre bf82d89. Push em 857490b, com a645dd4. CI leve verde (53170519530): Servidor e Cliente em Ubuntu; o resto é saltado nos ramos `pista/**` |
+
+Comparação repetida pelo orquestrador numa cópia nova do gespro (3f8f26f): saída 0, com fatura, stock, pos e compras iguais. Outra vez em bf82d89, depois de regravar: saída 0.
+
+**`paridade/gerar.sh` não foi alterado.** Tudo isto correu com uma cópia temporária dele, posta em `paridade/` só durante a corrida e nunca em commit. O verdadeiro ainda não conhece Compras: altera-o o coordenador, junto com o da F3. O que muda:
+- o ciclo de cópia passa a `for f in fatura operacoes defeitos compras`;
+- a seguir à bancada: `cp "$RAIZ/paridade/bancada-compras.ts" "$APP/test/integration/paridade-bancada-compras.ts"`;
+- os dois ciclos finais passam a `for c in fatura stock pos compras`;
+- `case $c in stock | pos) TESTE=operacoes ;; *) TESTE=$c ;; esac`, e `correr "$TESTE" …`.
 
 ## Retomar
-1. Receber o executor do cenário, repetir a comparação (fatura, stock, pos e compras com saída 0) e mandar rever (volta 2).
-2. Juntar a645dd4 (CI leve) ao ramo, push e CI leve.
-3. `paridade/gerar.sh`: **não foi alterado**. As provas correm com uma cópia temporária (`paridade/gerar.novo.sh`, `paridade/gerar.so-compras.sh`), que nunca entra em commit. O coordenador altera o verdadeiro, junto com o da F3, quando a pista estiver aprovada.
+1. Coordenador: `paridade/gerar.sh`, e as respostas às decisões 10 a 16.
+2. `docs/contratos/paridade.md`: as diferenças de Compras entram no PR do Java, cada uma com o seu teste.
 
 ## Decisões
 - 1 a 9 da secção 7: aceites pelo utilizador. A 9 falta confirmar com o contabilista.
