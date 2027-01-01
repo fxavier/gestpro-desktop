@@ -166,7 +166,7 @@ as_series() { sudo bash -c 'cd "/Library/Application Support/GestPro/dados/serie
 
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
 copias() {
-  local pasta='/Users/Shared/Cópias da prova' dados="$SISTEMA/GestPro/dados" copia series pdf pen='/Volumes/Cópias GestPro'
+  local codigo_dado pasta='/Users/Shared/Cópias da prova' dados="$SISTEMA/GestPro/dados" copia series pdf pen='/Volumes/Cópias GestPro'
 
   termina_com 1 'não chega a «/Users/ana/copias»' instalacao destino /Users/ana/copias
   termina_com 1 'não está ligado' instalacao destino '/Volumes/Não está cá/copias'
@@ -236,14 +236,14 @@ copias() {
   sudo mv "$dados/copias/chave-local.pem" "$temp/chave-local.pem"
   # Sem terminal, e com uma entrada que ninguém fecha: tem de acabar, e não ficar à espera do Código.
   termina_com 5 'Código de recuperação que valia' instalacao repor "$copia" < <(exec sleep 90 >/dev/null 2>&1)
-  termina_com 0 'O Código de recuperação que usou' instalacao repor "$copia" --sem-salvaguarda \
-    <<<"$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")"
+  codigo_dado=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")
+  termina_com 0 'O Código de recuperação que usou' instalacao repor "$copia" --sem-salvaguarda <<<"$codigo_dado"
   sobre_o_estado reposta
   passo 'Cópia reposta com o Código de recuperação, dado na entrada'
 
   # Dois ao mesmo tempo: o primeiro acaba bem, e o segundo não mexe em nada.
   local primeiro antes ocupado='Já há outra instalação, mudança de destino ou reposição'
-  instalacao repor "$copia" >"$temp/primeiro.txt" 2>&1 & primeiro=$!
+  instalacao repor "$copia" <<<"$codigo_dado" >"$temp/primeiro.txt" 2>&1 & primeiro=$!
   sem_servidor
   termina_com 1 "$ocupado" instalacao repor "$copia"
   if sudo launchctl print "system/$SERVIDOR" >/dev/null 2>&1; then falhar 'O segundo arrancou o servidor, ou o primeiro já tinha acabado.'; fi
@@ -251,13 +251,13 @@ copias() {
   grep -q 'outra vez a responder' "$temp/primeiro.txt"
   sobre_o_estado reposta
   # Se o primeiro morrer, o trinco solta-se.
-  instalacao repor "$copia" >/dev/null 2>&1 & primeiro=$!
+  instalacao repor "$copia" <<<"$codigo_dado" >/dev/null 2>&1 & primeiro=$!
   sem_servidor
   sudo pkill -9 -f 'gestpro-instalacao.sh repor' || true
   sudo pkill -9 -f 'servidor.jar repor' || true
   if wait $primeiro; then falhar 'Acabou antes de a matarem.'; fi
   trinco_livre
-  termina_com 0 'outra vez a responder' instalacao repor "$copia"
+  termina_com 0 'outra vez a responder' instalacao repor "$copia" <<<"$codigo_dado"
   sobre_o_estado reposta
   # Os outros recusam pela mesma razão, com o servidor sempre a correr.
   antes=$(corre $SERVIDOR)

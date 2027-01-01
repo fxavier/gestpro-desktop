@@ -189,7 +189,7 @@ copias() {
 
   # Dois ao mesmo tempo: o primeiro acaba bem, e o segundo não mexe em nada.
   local primeiro ocupado='Já há outra instalação, mudança de destino ou reposição'
-  em $SCRIPT repor "$copia" >"$RUNNER_TEMP/primeiro-$versao.txt" 2>&1 & primeiro=$!
+  em $SCRIPT repor "$copia" <<<"$dito" >"$RUNNER_TEMP/primeiro-$versao.txt" 2>&1 & primeiro=$!
   sem_servidor
   termina_com 1 "$ocupado" em $SCRIPT repor "$copia"
   if em systemctl is-active --quiet gestpro-servidor; then echo 'O segundo arrancou o servidor, ou o primeiro já tinha acabado.' >&2; return 1; fi
@@ -197,13 +197,13 @@ copias() {
   grep -q 'outra vez a responder' "$RUNNER_TEMP/primeiro-$versao.txt"
   sobre_o_estado reposta
   # Se o primeiro morrer, o trinco solta-se.
-  em $SCRIPT repor "$copia" >/dev/null 2>&1 & primeiro=$!
+  em $SCRIPT repor "$copia" <<<"$dito" >/dev/null 2>&1 & primeiro=$!
   sem_servidor
   sleep 5
   sh_em "pkill -9 -f '[g]estpro-instalacao.sh repor'; pkill -9 -f '[s]ervidor.jar repor' || true"
   if wait $primeiro; then echo 'Acabou antes de a matarem.' >&2; return 1; fi
   sh_em "flock -w 10 $TRINCO true"
-  termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia"
+  termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia" <<<"$dito"
   sobre_o_estado reposta
   # Os outros recusam pela mesma razão, com o servidor sempre a correr.
   series=$(em systemctl show -p MainPID --value gestpro-servidor)
