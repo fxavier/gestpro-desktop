@@ -29,7 +29,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 - 2027-01-01, «aceito as recomendações», em resposta às tabelas de decisões:
   - **Fase 3** (`fase-3-piloto/plano.md`, secção 4): 1. piloto com Licença `DEMONSTRACAO`, séries `ENS-`, marca «sem valor fiscal» e base nova para produção; 2. Postos Ubuntu em `.deb`, pelo plugin, com a pasta offline como recurso; 3. fecho sem custo das vendas, com aviso gravado, e só o IVA das vendas; 4. metas da carga da secção 4.4.
   - **Compras** (`fase-4-compras/regras/compras.md`, secção 7): as nove recomendações. A 9 é confirmar com o contabilista: continua por confirmar.
+- 2027-01-01, «sim, fecha a fase 2 sem o ficheiro da AT»: o critério 9 fica **pendente, bloqueado pela AT**, e não impede o fecho. Não dispensa os outros critérios, a matriz verde nem o G6, e não autoriza o merge do PR #45.
 
 ## À espera do utilizador
-- Fechar a fase 2 sem o ficheiro mensal da AT? **Não está respondido**: não levava recomendação.
 - Formato e autorização da AT; certificado do Windows; chaves de produção; cliente piloto e contabilista; Windows 10 e 11, impressora, gaveta, leitor e dois Postos reais.
