@@ -43,11 +43,14 @@ public final class Origem {
      * Não precisa de a base estar migrada. Uma que ainda não tenha dados de ninguém passa.
      *
      * @param haContas responde quem é dono delas, também numa base vazia
+     * @return se a base é mesmo do tipo do pacote. Falso se ainda não se sabe de que tipo é
      */
-    public static void conferir(DSLContext bd, Pacote pacote, Predicate<DSLContext> haContas) {
-        deTeste(bd, haContas).filter(t -> t != pacote.deTeste()).ifPresent(t -> {
+    public static boolean conferir(DSLContext bd, Pacote pacote, Predicate<DSLContext> haContas) {
+        var tipo = deTeste(bd, haContas);
+        tipo.filter(t -> t != pacote.deTeste()).ifPresent(t -> {
             throw new Outra(t);
         });
+        return tipo.isPresent();
     }
 
     private static Optional<Boolean> deTeste(DSLContext bd, Predicate<DSLContext> haContas) {

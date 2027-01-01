@@ -157,4 +157,15 @@ class CopiaDeOutroTipoTest extends CenarioDeCopias {
         arrancar();
         assertThat(entrar("admin")).isNotBlank();
     }
+
+    /** Perdeu-se a base, mas as séries e os PDF que ficaram na pasta de dados são verdadeiros. */
+    @Test
+    void semBaseNaoSeMandaApagarOQueNaoSeSabeSeEDeTeste() {
+        var copia = copia();
+        parar();
+        comoAdministrador("DROP DATABASE " + base);
+        assertThatThrownBy(() -> repor(copia, true, "")).isInstanceOfSatisfying(Restauro.Parado.class, e -> assertThat(e.motivo).isEqualTo(Restauro.Motivo.OUTRO_TIPO))
+            .hasMessageContaining("Esta cópia é de dados verdadeiros").hasMessageContaining("instale o GestPro normal, sem apagar nada deste computador").hasMessageNotContaining("apague");
+        assertThat(basesComecadasPor(base)).isEmpty();
+    }
 }
