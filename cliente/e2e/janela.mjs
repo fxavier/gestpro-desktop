@@ -1,9 +1,10 @@
 // Prova ponta a ponta: a janela Tauri verdadeira contra o servidor verdadeiro, por HTTPS, com PostgreSQL 18.
-// Só em Linux: usa o WebKitWebDriver (pacote webkit2gtk-driver). Precisa das variáveis GESTPRO_BD_* e, antes, de
+// Só em Linux: usa o WebKitWebDriver (pacote webkit2gtk-driver) e, como leitor de códigos, o xdotool. Precisa das
+// variáveis GESTPRO_BD_*, de GESTPRO_POSTGRES_BIN (o pg_dump das cópias; só para a janela) e, antes, de
 //   servidor/gradlew prepararServidorDeProva   e   pnpm tauri build --debug --no-bundle
 // Corre com: xvfb-run -a node e2e/janela.mjs   (SO_API=1 prova só o servidor, em qualquer sistema)
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
@@ -14,6 +15,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { constants, inflateSync } from 'node:zlib';
+import { diaDeLoja } from './loja.mjs';
 
 const raiz = fileURLToPath(new URL('../..', import.meta.url));
 const pasta = mkdtempSync(path.join(tmpdir(), 'gestpro-prova-'));
@@ -22,14 +24,18 @@ const DIA = 86_400;
 const PALAVRA_PASSE = 'palavra-passe boa';
 const soApi = process.env.SO_API === '1';
 const passo = (texto) => console.log(`✓ ${texto}`);
+/** Só com a janela: o destino configura-se no serviço, e a pasta só se marca quando a prova lá chega. */
+const COPIAS = path.join(pasta, 'copias');
 
 // ---------------------------------------------------------------- servidor
 
+const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';
+
 function arrancarServidor() {
-  const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';
   const processo = spawn(java, [`@${path.join(raiz, 'servidor/build/servidor-de-prova.args')}`, pasta], {
     cwd: path.join(raiz, 'servidor'),
     stdio: ['ignore', 'pipe', 'inherit'],
+    env: soApi ? process.env : { ...process.env, GESTPRO_COPIAS: COPIAS },
   });
   const linhas = [];
   const pronto = new Promise((resolver, rejeitar) => {
@@ -151,6 +157,9 @@ async function ate(descricao, tentativa) {
 
 const ver = (esperado) => ate(`ver «${esperado}»`, async () => (await texto()).includes(esperado));
 
+/** Como o WebDriver escreve um elemento nos argumentos de um script. */
+const ELEMENTO = 'element-6066-11e4-a52e-4f735466cecf';
+
 /** O elemento visível: os ecrãs escondidos continuam montados. */
 const elemento = (xpath) =>
   ate(`encontrar ${xpath}`, async () => {
@@ -159,7 +168,31 @@ const elemento = (xpath) =>
       if (await janela('GET', `/element/${id}/displayed`)) return id;
     }
   });
-const clicar = async (xpath) => janela('POST', `/element/${await elemento(xpath)}/click`, {});
+/**
+ * Desloca até ao elemento, como quem roda a roda do rato: perto do fim do que rola o WebKitWebDriver não o faz sozinho e
+ * diz «element not interactable». No menu rola só o próprio menu, nunca a página: fora de vista, tem de falhar.
+ */
+const DESLOCAR = `
+  const alvo = arguments[0].closest('select') ?? arguments[0];
+  if (alvo.closest('main')) return void alvo.scrollIntoView({ block: 'nearest' });
+  const menu = alvo.closest('nav')?.parentElement;
+  if (!menu || getComputedStyle(menu).overflowY !== 'auto') return;
+  const [a, m] = [alvo.getBoundingClientRect(), menu.getBoundingClientRect()];
+  if (a.top < m.top) menu.scrollTop -= m.top - a.top;
+  if (a.bottom > m.bottom) menu.scrollTop += a.bottom - m.bottom;`;
+
+async function aVista(xpath) {
+  const id = await elemento(xpath);
+  await janela('POST', '/execute/sync', { script: DESLOCAR, args: [{ [ELEMENTO]: id }] });
+  return id;
+}
+
+async function clicar(xpath) {
+  const id = await aVista(xpath);
+  await janela('POST', `/element/${id}/click`, {}).catch((erro) => {
+    throw new Error(`Não se consegue clicar em ${xpath}: ${erro.message}`);
+  });
+}
 const botao = (nome) => clicar(`//button[normalize-space()="${nome}" and not(@disabled)]`);
 const ligacao = (nome) => clicar(`//nav//a[normalize-space()="${nome}"]`);
 
@@ -181,17 +214,41 @@ const ABERTO = path.join(pasta, 'aberto.pdf');
 /** Faz as vezes do programa de PDF do sistema: guarda o ficheiro que lhe mandam abrir. */
 function programaDePdf() {
   const bin = path.join(pasta, 'bin');
-  mkdirSync(bin);
+  mkdirSync(bin, { recursive: true });
   writeFileSync(path.join(bin, 'xdg-open'), `#!/bin/sh\ncp "$1" "${ABERTO}.parte" && mv "${ABERTO}.parte" "${ABERTO}"\n`, { mode: 0o755 });
   return `${bin}:${process.env.PATH}`;
 }
 
 async function preencher(campos) {
   for (const [rotulo, valor] of Object.entries(campos)) {
-    const id = await elemento(`//input[@id=//label[normalize-space()="${rotulo}"]/@for]`);
+    const id = await aVista(`//input[@id=//label[normalize-space()="${rotulo}"]/@for]`);
     await janela('POST', `/element/${id}/clear`, {});
     await janela('POST', `/element/${id}/value`, { text: valor });
   }
+}
+
+let driver;
+/** Onde a janela guarda o que é seu: outra pasta faz as vezes de outro computador. */
+let doComputador = pasta;
+function arrancarDriver() {
+  const transferencias = path.join(doComputador, 'Transferências');
+  mkdirSync(transferencias, { recursive: true });
+  // Como o sistema o escreve na conta de cada utilizador.
+  writeFileSync(path.join(doComputador, 'user-dirs.dirs'), `XDG_DOWNLOAD_DIR="${transferencias}"\n`);
+  driver = spawn('WebKitWebDriver', ['--port=4444', '--host=127.0.0.1'], {
+    stdio: 'inherit',
+    env: { ...process.env, PATH: programaDePdf(), TAURI_WEBVIEW_AUTOMATION: 'true', XDG_CONFIG_HOME: doComputador, XDG_DATA_HOME: doComputador },
+  });
+}
+
+async function mudarDeComputador(nome) {
+  await fecharJanela();
+  const terminou = new Promise((resolver) => driver.once('exit', resolver));
+  driver.kill();
+  await terminou;
+  doComputador = path.join(pasta, nome);
+  arrancarDriver();
+  await abrirJanela();
 }
 
 async function abrirJanela() {
@@ -265,7 +322,8 @@ const verMenu = (esperado) =>
 let endereco;
 let impressao;
 const servidor = arrancarServidor();
-let driver;
+/** O que se mostrou ao criar o primeiro administrador. */
+let codigoDeRecuperacao;
 let falhou = false;
 try {
   const { porto, dados } = await servidor.pronto;
@@ -296,10 +354,7 @@ try {
     directa = await sessaoDirecta();
     await semLicencaNaApi();
   } else {
-    driver = spawn('WebKitWebDriver', ['--port=4444', '--host=127.0.0.1'], {
-      stdio: 'inherit',
-      env: { ...process.env, PATH: programaDePdf(), TAURI_WEBVIEW_AUTOMATION: 'true', XDG_CONFIG_HOME: pasta, XDG_DATA_HOME: pasta },
-    });
+    arrancarDriver();
     await abrirJanela();
     await ver('Ligar ao servidor');
     await preencher({ 'Endereço do servidor': endereco, 'Impressão digital do certificado': '0'.repeat(64) });
@@ -319,6 +374,7 @@ try {
     });
     await botao('Criar administrador');
     await ver('Guarde o Código de recuperação');
+    codigoDeRecuperacao = /(?:\w{4}-){5}\w{4}/.exec(await texto())[0];
     await clicar('//label[contains(.,"Já guardei")]/input');
     await botao('Continuar');
     await preencher({ 'Nome de utilizador': 'dona.ana', 'Palavra-passe': 'não é esta' });
@@ -747,6 +803,37 @@ try {
     }
   }
 
+  // Os mesmos ecrãs, mas pela janela e como numa loja.
+  if (!soApi) {
+    await diaDeLoja(
+      {
+        api: (metodo, caminho, corpo) => aceite(directa, metodo, caminho, corpo),
+        janela,
+        ELEMENTO,
+        ate,
+        elemento,
+        aVista,
+        clicar,
+        preencher,
+        texto,
+        passo,
+        pasta,
+        endereco,
+        mudarDeComputador,
+        transferencias: () => path.join(doComputador, 'Transferências'),
+        destinoDasCopias: COPIAS,
+        // O comando de quem administra o servidor; a janela não o pode dar.
+        prepararDestinoDasCopias: () => {
+          const [classes] = readFileSync(path.join(raiz, 'servidor/build/servidor-de-prova.args'), 'utf8').split('\n');
+          const argumentos = path.join(pasta, 'ferramenta.args');
+          writeFileSync(argumentos, `${classes}\nmz.gestpro.GestProServidor\n`);
+          execFileSync(java, [`@${argumentos}`, 'destino', COPIAS], { env: { ...process.env, GESTPRO_DADOS: dados }, stdio: ['ignore', 'pipe', 'inherit'] });
+        },
+      },
+      { codigoDeRecuperacao, palavraPasse: PALAVRA_PASSE, cliente, produto },
+    );
+  }
+
   const recusas = {
     alterada: ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
     'sem-assinatura': ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
@@ -848,6 +935,10 @@ try {
   passo('Critério 9: ao fim de 10 falhas a conta bloqueia, mesmo com a palavra-passe certa');
 } catch (erro) {
   falhou = true;
+  // O que se via: muitas falhas de um clique só assim se percebem.
+  if (sessao && process.env.IMAGEM_DA_FALHA) {
+    await janela('GET', '/screenshot').then((png) => writeFileSync(process.env.IMAGEM_DA_FALHA, png, 'base64'), () => undefined);
+  }
   console.error(erro);
   console.error(`--- fim dos registos do servidor ---\n${servidor.linhas.slice(-40).join('\n')}`);
 } finally {
