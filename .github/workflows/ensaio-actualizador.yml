@@ -1,0 +1,65 @@
+name: Ensaio do actualizador
+
+# Descartável: só neste ramo. As chaves nascem e morrem dentro de cada execução.
+on:
+  push:
+    branches: [pista/fase3/ensaio-actualizador]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ensaio-actualizador
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  ensaio:
+    name: ${{ matrix.sistema }}
+    strategy:
+      fail-fast: false
+      matrix:
+        sistema: [windows-latest, ubuntu-24.04, ubuntu-26.04]
+    runs-on: ${{ matrix.sistema }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Dependências do Tauri
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with: { package_json_file: cliente/package.json }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 24, cache: pnpm, cache-dependency-path: cliente/pnpm-lock.yaml }
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { workspaces: cliente/src-tauri, cache-on-failure: true }
+      - name: O plugin contra o servidor falso
+        run: |
+          cd cliente && pnpm install --frozen-lockfile && pnpm build
+          cd src-tauri && cargo test --locked --features actualizador --test actualizador -- --nocapture
+      - name: Construir e assinar
+        run: ensaio/construir.sh ${{ runner.os == 'Windows' && 'nsis' || 'deb' }} "$RUNNER_TEMP/versoes" 0.1.0 0.2.0 ${{ runner.os == 'Windows' && '0.3.0' || '' }}
+      - name: Certificado do servidor falso
+        run: |
+          mkdir "$RUNNER_TEMP/tls"
+          MSYS2_ARG_CONV_EXCL='/CN' openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -days 2 -subj /CN=ensaio \
+            -keyout "$RUNNER_TEMP/tls/chave.pem" -out "$RUNNER_TEMP/tls/cert.pem" 2>/dev/null
+      - name: Instalar de facto, em Ubuntu
+        if: runner.os == 'Linux'
+        timeout-minutes: 15
+        run: ensaio/linux.sh "$RUNNER_TEMP/versoes" "$RUNNER_TEMP/tls" "$RUNNER_TEMP/provas"
+      - name: Instalar de facto, em Windows
+        if: runner.os == 'Windows'
+        timeout-minutes: 20
+        shell: pwsh
+        run: ensaio/windows.ps1 "$env:RUNNER_TEMP\versoes" "$env:RUNNER_TEMP\tls" "$env:RUNNER_TEMP\provas"
+      - name: Apagar a chave do servidor falso
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/tls"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && runner.os == 'Linux'
+        with: { name: 'fotos-${{ matrix.sistema }}', path: '${{ runner.temp }}/provas/fotos', retention-days: 7, if-no-files-found: ignore }

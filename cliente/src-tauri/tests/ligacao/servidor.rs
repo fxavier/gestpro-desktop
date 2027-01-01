@@ -30,6 +30,9 @@ pub enum Comportamento {
     SemFim,
     /// Recebe o pedido e nunca responde.
     Cala,
+    /// Só no ensaio: o que corresponde ao princípio do caminho, trocável a meio. `true`: pára sem fechar.
+    #[allow(dead_code)]
+    Rotas(Arc<Mutex<Vec<(String, Vec<u8>, bool)>>>),
     /// Recebe o pedido e fecha sem responder, como a rede que cai depois do COMMIT. À entrada responde.
     CortaMenosASessao,
 }
@@ -139,6 +142,22 @@ impl ServidorDeTeste {
                                     return;
                                 };
                                 let _ = tls.write_all(&bytes).await;
+                            }
+                            let _ = tls.shutdown().await;
+                        }
+                        Comportamento::Rotas(rotas) => {
+                            let pedido = String::from_utf8_lossy(&pedido).into_owned();
+                            let rota = rotas
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .iter()
+                                .find(|(inicio, ..)| pedido.starts_with(&format!("GET {inicio}")))
+                                .cloned();
+                            let Some((_, bytes, para)) = rota else { return };
+                            let _ = tls.write_all(&bytes).await;
+                            let _ = tls.flush().await;
+                            if para {
+                                std::future::pending::<()>().await;
                             }
                             let _ = tls.shutdown().await;
                         }

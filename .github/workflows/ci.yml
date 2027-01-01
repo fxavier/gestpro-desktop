@@ -4,7 +4,7 @@ on:
   # Só o PR corre a matriz completa num ramo de fase: com as duas entradas, cada push corria duas vezes.
   # Os ramos pista/** correm só o Servidor e o Cliente em Ubuntu.
   push:
-    branches: ['pista/**', main]
+    branches: [main] # ENSAIO: desligado neste ramo
   pull_request:
 
 permissions:

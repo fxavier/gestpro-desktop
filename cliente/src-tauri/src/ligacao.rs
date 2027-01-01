@@ -390,7 +390,7 @@ fn ler_origem(endereco: &str) -> Option<String> {
 }
 
 /// A impressão como se guarda e em bytes.
-fn ler_impressao(escrita: &str) -> Option<(String, Impressao)> {
+pub(crate) fn ler_impressao(escrita: &str) -> Option<(String, Impressao)> {
     let limpa: String = escrita
         .chars()
         .filter(|c| !c.is_whitespace() && *c != ':')

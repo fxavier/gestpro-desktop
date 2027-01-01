@@ -1,5 +1,7 @@
 //! Cliente nativo: ligação ao servidor e nada mais. Nenhuma regra de negócio vive aqui.
 
+#[cfg(feature = "actualizador")]
+pub mod actualizador;
 mod certificado;
 pub mod documentos;
 pub mod impressora;
@@ -59,7 +61,10 @@ async fn definir_ligacao(servidor: State<'_, Servidor>, ligacao: Ligacao) -> Res
 
 /// A janela «principal» vem do tauri.conf.json.
 pub fn executar() -> tauri::Result<()> {
-    let app = tauri::Builder::default()
+    let construtor = tauri::Builder::default();
+    #[cfg(feature = "actualizador")]
+    let construtor = construtor.plugin(tauri_plugin_updater::Builder::new().build());
+    let app = construtor
         .invoke_handler(tauri::generate_handler![
             pedir,
             abrir_pdf,
@@ -80,6 +85,8 @@ pub fn executar() -> tauri::Result<()> {
     app.manage(Impressoras::abrir(&pasta, Ambiente::contrato()));
     let cache = app.path().app_cache_dir()?;
     app.manage(Documentos::abrir(&cache));
+    #[cfg(feature = "actualizador")]
+    actualizador::ensaiar(app.handle());
     app.run(|_, _| {});
     Ok(())
 }
