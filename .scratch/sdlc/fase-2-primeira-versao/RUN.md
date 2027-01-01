@@ -181,3 +181,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - **Decidido**: três pistas a partir de 721697a. `fase-2/exportacao` (ZIP com CSV e PDF, também em Leitura), `fase-2/janela-fase2` (percurso de loja na janela real), `fase-2/ecras-em-falta` (integridade, categorias, balancete, impressões; pacotes de teste com chave pública de teste). A V23 fica reservada à última, se precisar; a fase 3 começa depois dela.
 - **Decidido**: um módulo desligado à mão esconde também a consulta, como diz a análise; a exportação leva os dados dele na mesma.
 - Instaladores com cópias: revisão APPROVED nos três sistemas. Acerto do comando sugerido em Windows 10 e 11 em 91b0bcd; CI completo 53093131233.
+- Interface 7: suite do servidor 1052/0/1 em 721697a. Instaladores juntos em 7cfb2c6, comandos do ecrã conferidos com os scripts finais. CI a correr; entra logo depois dos instaladores.
