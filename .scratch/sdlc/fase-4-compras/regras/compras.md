@@ -38,7 +38,7 @@ C-1 Transição fora do mapa: `TRANSICAO_INVALIDA` (`cs:~285`, `transitar`). TU:
 - C-8 `subtotal = quantidade × precoEstimado`; `valorTotal = Σ`, em vírgula flutuante, sem IVA (`cs:665-666`). sem teste. **D** (decimal, 2 casas meio-para-cima por linha, total = Σ das linhas).
 - C-9 Só RASCUNHO se altera (`ESTADO_INVALIDO`); os itens não se alteram (`cs:697-706`). sem teste. **P**
 - C-10 Submeter (`cs:709-750`): valida RASCUNHO→PENDENTE, mas grava directamente APROVADA (sem circuito) ou EM_APROVACAO com os PENDENTE do 1.º nível. `PENDENTE` nunca é gravado. TU:193. **P** (sem o estado PENDENTE, **D**).
-- C-11 Cancelar: de RASCUNHO, PENDENTE, APROVADA; motivo obrigatório (`cs:752-757`). TU:229-267. **P** (o motivo substitui as observações: ver G-11, **D** juntar).
+- C-11 Cancelar: de RASCUNHO, PENDENTE, APROVADA; motivo obrigatório (`cs:752-757`). TU:229-267. **P** (o motivo substitui as observações: ver G-11, **D** campo próprio: `motivo_fim`, e as observações não mudam).
 
 ### 1.4 Decisão
 
@@ -53,7 +53,7 @@ C-1 Transição fora do mapa: `TRANSICAO_INVALIDA` (`cs:~285`, `transitar`). TU:
 - C-17 Enviar exige ≥1 convidado (`COTACAO_SEM_FORNECEDORES`, `cs:996`); não há e-mail, só muda o estado. I109:348. **P**
 - C-18 Resposta só em ENVIADA/RESPONDIDA (`ESTADO_INVALIDO`), fornecedor convidado (`FORNECEDOR_NAO_CONVIDADO`), itens desta cotação sem repetir (`ITEM_FORA_DA_COTACAO`), preço >0, prazo inteiro >0; resposta parcial é aceite; substitui a anterior, menos as observações de cada item (`cs:1045-1048`) e o que vier omitido; `subtotal = round2(qtd × preço)`, `valorTotal = Σ` (`cs:1001-1068`). I109:241,364,397. **P**
 - C-19 Adjudicar só de RESPONDIDA e a um convidado com resposta (`VENCEDOR_SEM_RESPOSTA`, `cs:1070-1085`; só aparece se outro convidado já respondeu: sem nenhuma resposta a cotação está ENVIADA e dá `TRANSICAO_INVALIDA`). I109:321,337; TU:282-310. **P**
-- C-20 Cancelar junta «Cancelada: motivo» às observações. I109:412,424. **P**
+- C-20 Cancelar junta «Cancelada: motivo» às observações. I109:412,424. **D**: campo próprio, como em C-11.
 - C-21 VENCIDA: `dataValidade < agora` em ENVIADA/RESPONDIDA (`cs:1096-1105`). TU:329. **Ninguém a chama** (G-4). **D**: calcular na leitura (dia de Maputo) e recusar resposta/adjudicação de vencida.
 
 ### 1.6 Pedido
@@ -65,7 +65,7 @@ C-1 Transição fora do mapa: `TRANSICAO_INVALIDA` (`cs:~285`, `transitar`). TU:
 - C-26 Só RASCUNHO se edita, e só cabeçalho (`ESTADO_INVALIDO`, `cs:~1315`). **P**
 - C-27 Converter (`cs:1223-1313`): requisição APROVADA; cotação ADJUDICADA (`ESTADO_INVALIDO`); cotação doutra requisição: `COTACAO_DE_OUTRA_REQUISICAO` (cotação sem requisição é aceite); fornecedor = vencedor; condições = as da resposta ou «30 dias»; prazo = o da resposta ou 30; entrega prevista = hoje+prazo; endereço «A definir»; taxa = a do produto (isento fica 0), 16% sem produto **ou com um produto que não se encontre** (`cs:1277`); `TAXA_IVA_PRODUTO_INVALIDA`; número, pedido e CONVERTIDA numa só transacção. I110:336,409-452; TIVA:142-174. **P**, com **D** nos preços (G-1) e na taxa (a do produto no dia, que pode ser nula e então se recusa; sem produto, a NORMAL vigente, que o `TaxasDeIva` público ainda não dá).
 - C-28 Enviar, confirmar, em trânsito são mudanças de estado sem efeitos (`cs:1328-1349`). I110:336. **P**
-- C-29 Cancelar de RASCUNHO/ENVIADO/CONFIRMADO, motivo junta-se às observações (`cs:1351-1359`). I110:533,553. **P**
+- C-29 Cancelar de RASCUNHO/ENVIADO/CONFIRMADO, motivo junta-se às observações (`cs:1351-1359`). I110:533,553. **D**: campo próprio, como em C-11.
 - C-30 Fechar em falta só de RECEBIDO_PARCIAL, motivo obrigatório, `FOR UPDATE`, não lança nada (`cs:1365-1376`). I567:297,332. **P**
 
 ### 1.7 Recepção, stock e dívida (núcleo do módulo; uma só transacção, `cs:1425-1575`)
@@ -146,7 +146,7 @@ Revistos um a um. Confirmados por leitura: todos, com G-4, G-6, G-8 e G-9 corrig
 | G-8 | CP manual: tipoAquisicao sem base/IVA lança tudo no gasto sem aviso (com ambos e soma errada já recusa, `PARTIDAS_DESEQUILIBRADAS`); base/IVA sem tipo gravam-se sem lançar; aceita 4432x para 5%; não impede a mesma factura duas vezes | Bloco fiscal incoerente com o razão | Validar; único (fornecedor, número do documento) |
 | G-9 | Desconto maior que a linha é aceite | Linha negativa. Sozinha, a recepção é recusada (`PARTIDAS_DESEQUILIBRADAS`); junto com outra positiva, passa e abate-lhe a dívida | Recusar |
 | G-10 | Preço/quantidade sem limite de casas: totais calculados com o valor cru, gravados arredondados pela BD | Cabeçalho ≠ soma das linhas ≠ dívida | Recusar casas a mais (2 e 4) |
-| G-11 | Cancelar requisição substitui as observações (`cs:756`) | Perde informação | Juntar |
+| G-11 | Cancelar requisição substitui as observações (`cs:756`) | Perde informação | Não substituir: o motivo vai para `motivo_fim` |
 | G-12 | Cancelar pedido vindo de requisição deixa-a CONVERTIDA para sempre | Requisição perdida | P (documentar) |
 | G-13 | Requisição EM_APROVACAO não se cancela; aprovador desactivado ou sem `compras:aprovacao:decidir` (o OPERADOR pode ser escolhido, `procurarAprovadores`) | Requisição presa | D: só aceitar aprovadores com a permissão; permitir cancelar EM_APROVACAO |
 | G-14 | Submeter, cancelar, editar e as mudanças de estado lêem sem tranca | Duas submissões duplicam aprovações; ver também N-3 e N-4 | Trancar a linha |
