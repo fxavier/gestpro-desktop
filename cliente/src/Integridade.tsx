@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Erro, Espera, Titulo, useAccao } from './comum';
 import { useModulos } from './consultas';
@@ -10,6 +10,9 @@ type Resultado = Esquemas['Integridade'];
 
 /** O servidor pára aqui: com tantas, pode haver mais. */
 const MAXIMO = 1000;
+
+/** O Servidor verifica pelo menos de três em três dias. Passados quatro, alguma coisa o impede, e o resultado já não diz nada. */
+const atrasada = (feitaEm: string) => Date.now() - Date.parse(feitaEm) > 4 * 86_400_000;
 
 const MOTIVOS: Record<Resultado['falhas'][number]['motivo'], string> = {
   HASH_NAO_BATE: 'Foi alterado depois de emitido.',
@@ -42,15 +45,19 @@ export function useAvisoDaIntegridade(activa: boolean) {
   const ultima = useUltima(activa).data;
   if (!ultima?.feitaEm) return undefined;
   if (!ultima.resultado) return 'A última verificação das facturas não chegou ao fim.';
-  return ultima.resultado.falhas.length ? 'Há facturas ou notas que não batem certo.' : undefined;
+  if (ultima.resultado.falhas.length) return 'Há facturas ou notas que não batem certo.';
+  return atrasada(ultima.feitaEm) ? 'A última verificação das facturas foi há mais de quatro dias.' : undefined;
 }
 
 export function Integridade() {
   const pedir = usePedir();
+  const consultas = useQueryClient();
+  const guardar = useGuardar();
   const { data: ultima, error, refetch } = useUltima(true);
   const { aDecorrer, erro, executar } = useAccao();
   const [agora, setAgora] = useState<Resultado>();
   const resultado = agora ?? ultima?.resultado;
+  const velha = !agora && !!ultima?.feitaEm && atrasada(ultima.feitaEm);
   return (
     <>
       <Titulo>Integridade das facturas</Titulo>
@@ -67,7 +74,13 @@ export function Integridade() {
         onClick={() =>
           !aDecorrer &&
           void executar(async () => {
-            setAgora(await pedir<Resultado>('GET', '/faturas/integridade'));
+            setAgora(undefined);
+            try {
+              setAgora(await pedir<Resultado>('GET', '/faturas/integridade'));
+            } finally {
+              // Também se falhar: o Servidor deixou dito que não chegou ao fim.
+              await consultas.invalidateQueries({ queryKey: ['integridade'] });
+            }
           })
         }
       >
@@ -88,10 +101,16 @@ export function Integridade() {
       {!agora && ultima?.feitaEm && !ultima.resultado && (
         <p className="aviso urgente">
           Essa verificação não chegou ao fim, e por isso não se sabe se está tudo certo. Verifique agora; se voltar a falhar,
-          guarde o diagnóstico, no ecrã «Licença», e contacte o suporte.
+          {' '}{guardar} e contacte o suporte.
         </p>
       )}
-      {resultado && <Relatorio resultado={resultado} />}
+      {velha && ultima.resultado && (
+        <p className="aviso urgente">
+          Essa verificação foi há mais de quatro dias, e por isso não se sabe se continua tudo certo. Verifique agora. O
+          Servidor devia tê-lo feito sozinho: se isto se repetir, {guardar} e contacte o suporte.
+        </p>
+      )}
+      {resultado && <Relatorio resultado={resultado} vale={!!agora || (!erro && !error && !velha)} />}
       <details>
         <summary>O que esta verificação não apanha</summary>
         <ul>
@@ -108,16 +127,27 @@ export function Integridade() {
   );
 }
 
-function Relatorio({ resultado: { verificadas, falhas, perdidos } }: { resultado: Resultado }) {
+/** O diagnóstico está no ecrã «Licença», e só o vê quem configura a Instalação. */
+function useGuardar() {
+  return useSessao().pode('core_tenancy:configurar')
+    ? 'guarde o diagnóstico, no ecrã «Licença»,'
+    : 'peça a um administrador que guarde o diagnóstico';
+}
+
+/** @param props.vale falso se é velho, ou se a verificação seguinte falhou: as falhas continuam a interessar, o «tudo certo» não */
+function Relatorio({ resultado: { verificadas, falhas, perdidos }, vale }: { resultado: Resultado; vale: boolean }) {
+  const guardar = useGuardar();
   const porDocumento = new Map<string, string[]>();
   for (const { numero, motivo } of falhas) porDocumento.set(numero, [...(porDocumento.get(numero) ?? []), MOTIVOS[motivo]]);
   const quantos = porDocumento.size;
   return (
     <>
       {quantos === 0 ? (
-        <p role="status">
-          <strong>Está tudo certo.</strong> {verificadas === 1 ? 'Foi verificado 1 documento' : `Foram verificados ${verificadas} documentos`}.
-        </p>
+        vale && (
+          <p role="status">
+            <strong>Está tudo certo.</strong> {verificadas === 1 ? 'Foi verificado 1 documento' : `Foram verificados ${verificadas} documentos`}.
+          </p>
+        )
       ) : (
         <>
           <p role="alert" className="aviso urgente">
@@ -129,8 +159,8 @@ function Relatorio({ resultado: { verificadas, falhas, perdidos } }: { resultado
             <li>Não tente corrigir nem emitir outra vez estes documentos.</li>
             <li>Compare-os com o papel ou o PDF que o cliente recebeu, para saber o que foi emitido.</li>
             <li>
-              Guarde o diagnóstico, no ecrã «Licença», e contacte o suporte com estes números. Pode ser preciso repor uma
-              cópia de segurança de antes da alteração: não apague nenhuma.
+              {guardar.replace(/^./, (letra) => letra.toUpperCase())} e contacte o suporte com estes números. Pode ser preciso repor
+              uma cópia de segurança de antes da alteração: não apague nenhuma.
             </li>
           </ol>
           <div className="tabela">
