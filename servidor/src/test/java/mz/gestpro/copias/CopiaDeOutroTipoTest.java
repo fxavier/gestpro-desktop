@@ -9,6 +9,7 @@ import mz.gestpro.faturacao.PdfsGuardados;
 import mz.gestpro.licenciamento.LicencasNaBase;
 import mz.gestpro.nucleo.Pacote;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericApplicationContext;
@@ -80,5 +81,43 @@ class CopiaDeOutroTipoTest extends CenarioDeCopias {
         assertThat(Path.of(dados, "salvaguardas")).doesNotExist();
         assertThat(basesComecadasPor(base)).containsExactly(base);
         if (dadosDeTeste) assertThat(ferramenta("", "repor", copia.toString()).codigo()).as("e a ferramenta usa a marca do .jar").isEqualTo(12);
+    }
+
+    private void comoAntesDaV23() {
+        naBase(b -> {
+            b.execute("DROP TABLE origem");
+            return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23");
+        });
+    }
+
+    /** Essa base ainda não diz de que tipo é, e quem a repõe é o primeiro a pegar-lhe: nenhum servidor a migrou. */
+    @Test
+    void umaCopiaDeTesteNaoSePoePorCimaDeDadosVerdadeirosDeAntesDaV23() {
+        nascerDeTeste();
+        var copia = copia();
+        var codigo = codigoDeRecuperacao();
+        deTeste = false;
+        nascer();
+        parar();
+        comoAntesDaV23();
+        assertThatThrownBy(() -> repor(copia, true, codigo)).isInstanceOfSatisfying(Restauro.Parado.class, e -> assertThat(e.motivo).isEqualTo(Restauro.Motivo.OUTRO_TIPO))
+            .hasMessageContaining("os dados deste computador são verdadeiros").hasMessageContaining("Nada foi alterado");
+        assertThat(Path.of(dados, "salvaguardas")).doesNotExist();
+        assertThat(basesComecadasPor(base)).containsExactly(base);
+        arrancar();
+        assertThat(entrar("admin")).as("com o pacote normal continua tudo").isNotBlank();
+    }
+
+    /** Sem contas não há dados de ninguém: o computador acabou de se instalar. */
+    @Test
+    void numaBaseDeAntesDaV23MasSemContasRepoeSe() throws Exception {
+        nascerDeTeste();
+        var copia = copia();
+        var codigo = codigoDeRecuperacao();
+        computadorNovo();
+        comoAntesDaV23();
+        assertThat(repor(copia, true, codigo).anterior()).isNotNull();
+        arrancar();
+        assertThat(entrar("admin")).isNotBlank();
     }
 }

@@ -1,6 +1,7 @@
 package mz.gestpro.arranque;
 
 import java.sql.SQLException;
+import mz.gestpro.identidade.AcessosRepostos;
 import mz.gestpro.nucleo.Origem;
 import mz.gestpro.nucleo.Pacote;
 import org.springframework.boot.diagnostics.AbstractFailureAnalyzer;
@@ -21,7 +22,7 @@ class OrigemDosDados {
     FlywayMigrationStrategy migrarOsDadosDesteTipo(Pacote pacote) {
         return flyway -> {
             try {
-                Origem.migrar(flyway, pacote);
+                Origem.migrar(flyway, pacote, AcessosRepostos::haContas);
             } catch (SQLException e) {
                 throw new IllegalStateException("Não se consegue ler a base de dados.", e);
             }
