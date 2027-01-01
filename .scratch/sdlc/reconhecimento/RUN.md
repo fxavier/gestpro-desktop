@@ -1,0 +1,19 @@
+# Frente R — reconhecimento (só orq-reconhecimento escreve)
+
+Início 2027-01-01. Só leitura; não compila, não usa a tranca. Um explorador (sonnet) de cada vez. Instruções comuns: `explorador.md`.
+Fontes: gespro 4362766 (o HEAD do clone confere); Java em c103b99 (`git archive` para a pasta temporária da sessão; refazer se desaparecer e corrigir o caminho em `explorador.md`).
+Aceitação: o orquestrador confirma no código uma amostra das afirmações que mexem em dinheiro; só depois há commit.
+
+| # | Módulo | Estado | Amostra confirmada | Commit |
+| --- | --- | --- | --- | --- |
+| 1 | Tesouraria | pronto (0,8) | parser, chave, fecho, saldo de abertura, folha, manual; 2 correcções | este |
+| 2 | RH | a correr | | |
+| 3 | Serviços | por fazer | | |
+| 4 | Tickets | por fazer | | |
+| 5 | Projectos | por fazer | | |
+| 6 | Produção | por fazer | | |
+| 7 | Activos | por fazer | | |
+| 8 | Transporte | por fazer | | |
+| 9 | Analytics | por fazer | | |
+| 10 | fase-5-suposicoes.md | por fazer | | |
+| 11 | comparacao.md | por fazer | | |
