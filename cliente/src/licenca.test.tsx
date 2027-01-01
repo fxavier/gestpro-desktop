@@ -278,13 +278,16 @@ it('acabado o Período provisório, diz porque está em Leitura e o que fazer', 
 });
 
 it('com o ecrã parado, passa a Leitura quando o Período provisório acaba', async () => {
-  const ate = new Date(Date.now() + 1500).toISOString();
+  let ate: string | undefined;
   const regiao = await avisos({
     ...PROVISORIA,
     validaAte: '2099-07-15T12:00:00Z',
     toleranciaAte: '2099-07-30T12:00:00Z',
     diasRestantes: 1,
-    periodoProvisorio: { porIniciar: false, ate },
+    // O prazo conta desde a primeira resposta: entrar pode demorar mais do que ele.
+    get periodoProvisorio() {
+      return { porIniciar: false, ate: (ate ??= new Date(Date.now() + 1500).toISOString()) };
+    },
   });
   await within(regiao).findByText(/falta 1 dia/);
   expect(await within(regiao).findByText('Instalação em Leitura.', {}, { timeout: 4000 })).toBeVisible();
