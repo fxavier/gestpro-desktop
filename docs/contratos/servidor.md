@@ -9,7 +9,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `PostosActivos` | identidade | caixa, ao ligar um Terminal |
 | `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
-| `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias |
+| `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias, faturação |
 | `LicencasConhecidas` | licenciamento | cópias, na ferramenta de restauro: se a Licença de uma cópia é a que a base conhece |
 | `DocumentosGuardados` | faturação | cópias: os PDF que uma base refere, com o SHA-256 |
 | `identidade.AoMudarCodigoDeRecuperacao` | cópias | identidade, na transacção que muda o código |
@@ -235,6 +235,19 @@ Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostic
 ## O segundo hash
 
 `hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.
+
+## Verificação de integridade automática
+
+O servidor corre sozinho a mesma verificação de `verificarIntegridade`, num fio seu e de prioridade mínima. Vê se é altura cinco minutos depois de arrancar e de 15 em 15 minutos:
+
+- uma vez por noite, entre as 22h e as 6h de Maputo, depois de meia hora sem facturas;
+- a qualquer hora, se nunca se fez, se a última já tem três dias (o computador desliga-se à noite) ou se ela está no futuro.
+
+Só lê, aos lotes e sem trancar: quem vende não espera por ela, só partilha o disco e o processador. Duas automáticas nunca se cruzam.
+
+`integridade/ultima.json`, na pasta de dados, guarda quando começou a última, se foi automática e o que deu, também quando alguém a pediu. Não está na base: não é um facto do negócio, e a base é o que se vigia. Leva o `oid` da base, e por isso depois de uma reposição diz-se que ainda não há verificação. Uma que não chegou ao fim fica sem `resultado`, e a janela di-lo; a que o fim do serviço corta a meio não conta. A janela avisa no Início quem pode tratar disso.
+
+**Limites.** O ficheiro não tem assinatura: quem escreve na pasta de dados pode alterá-lo ou apagá-lo. O que a verificação não apanha está em «Núcleo e módulos vendidos». Pedida à mão numa base muito grande, pode passar dos 30 segundos que a janela espera; acaba na mesma, e o resultado fica guardado.
 
 ## Cópias de segurança
 

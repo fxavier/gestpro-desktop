@@ -646,6 +646,17 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Integridade' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /faturas/integridade/ultima:
+    get:
+      operationId: consultarUltimaVerificacao
+      description: |
+        A última verificação de integridade, pedida ou feita sozinha pelo servidor (uma vez por noite; ver servidor.md). Sem `feitaEm`, ainda não houve nenhuma nesta base. Com `feitaEm` e sem `resultado`, começou e não chegou ao fim.
+      x-classe: CONSULTA
+      x-modulo: FATURACAO
+      x-permissao: faturacao:leitura
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/UltimaVerificacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /faturas/{id}:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     get:
@@ -2488,6 +2499,12 @@ components:
         falhas: { type: array, description: Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md, items: { type: object, required: [numero, motivo], properties: { numero: { type: string }, motivo: { type: string, enum: [HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE] } } } }
     QuantidadeOuZero: { type: string, pattern: '^[0-9]{1,14}(\.[0-9]{1,4})?$', description: 'Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4' }
     DiferencaDeStock: { type: string, pattern: '^-?[0-9]{1,14}\.[0-9]{4}$' }
+    UltimaVerificacao:
+      type: object
+      properties:
+        feitaEm: { type: string, format: date-time, description: Quando começou }
+        automatica: { type: boolean, description: Falso se alguém a pediu }
+        resultado: { $ref: '#/components/schemas/Integridade' }
     DadosDaCategoria:
       type: object
       required: [nome]

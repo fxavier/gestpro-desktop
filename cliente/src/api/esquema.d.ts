@@ -632,6 +632,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/faturas/integridade/ultima": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A última verificação de integridade, pedida ou feita sozinha pelo servidor (uma vez por noite; ver servidor.md). Sem `feitaEm`, ainda não houve nenhuma nesta base. Com `feitaEm` e sem `resultado`, começou e não chegou ao fim. */
+        get: operations["consultarUltimaVerificacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/faturas/{id}": {
         parameters: {
             query?: never;
@@ -2668,6 +2685,16 @@ export interface components {
         /** @description Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4 */
         QuantidadeOuZero: string;
         DiferencaDeStock: string;
+        UltimaVerificacao: {
+            /**
+             * Format: date-time
+             * @description Quando começou
+             */
+            feitaEm?: string;
+            /** @description Falso se alguém a pediu */
+            automatica?: boolean;
+            resultado?: components["schemas"]["Integridade"];
+        };
         DadosDaCategoria: {
             nome: string;
             descricao?: string;
@@ -4828,6 +4855,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Integridade"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarUltimaVerificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UltimaVerificacao"];
                 };
             };
             default: components["responses"]["Erro"];
