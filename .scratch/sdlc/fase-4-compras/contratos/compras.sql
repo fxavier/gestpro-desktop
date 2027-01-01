@@ -96,7 +96,7 @@ CREATE TABLE cotacao_compra_fornecedor (
     cotacao             uuid          NOT NULL REFERENCES cotacao_compra,
     fornecedor          uuid          NOT NULL REFERENCES fornecedor,
     respondida_em       timestamptz,
-    total               numeric(18,2) CHECK (total > 0),
+    total               numeric(18,2) CHECK (total >= 0), -- 0,001 × 4,00 dá 0,00
     prazo_entrega_dias  integer       CHECK (prazo_entrega_dias > 0),
     condicoes_pagamento text,
     observacoes         text,
@@ -198,7 +198,7 @@ CREATE TABLE recepcao_compra (
     id               uuid           PRIMARY KEY, -- escolhido pelo Posto: repetir o pedido não recebe duas vezes
     pedido           uuid           NOT NULL REFERENCES pedido_compra,
     data             timestamptz(3) NOT NULL, -- a da mercadoria: é a da dívida, do lançamento e do período
-    armazem          uuid           REFERENCES armazem, -- vazio se nada do que se aceitou controla stock
+    armazem          uuid           REFERENCES armazem, -- como veio no pedido; só é obrigatório se algo do que se aceitou controlar stock
     guia             text,          -- número da guia de remessa; não é a factura
     observacoes      text,
     responsavel      uuid           NOT NULL,

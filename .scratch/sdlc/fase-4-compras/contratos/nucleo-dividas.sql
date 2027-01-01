@@ -40,7 +40,7 @@ CREATE TABLE conta_pagar (
     CHECK (base + iva = valor),
     CHECK (taxa_iva IS NULL OR base IS NOT NULL),
     CHECK ((documento_numero IS NULL) = (documento_data IS NULL)),
-    CHECK (tipo_aquisicao IS NULL OR (documento_numero IS NOT NULL AND iva > 0 AND taxa_iva IS NOT NULL))
+    CHECK (tipo_aquisicao IS NULL OR (documento_numero IS NOT NULL AND base > 0 AND iva > 0 AND taxa_iva IS NOT NULL AND abs(iva - base * taxa_iva) <= 0.01))
 );
 CREATE INDEX conta_pagar_fornecedor ON conta_pagar (fornecedor);
 CREATE INDEX conta_pagar_vencimento ON conta_pagar (data_vencimento, id);
