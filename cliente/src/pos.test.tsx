@@ -92,12 +92,19 @@ function loja(permissoes = TUDO) {
 /** O leitor: um teclado sem pausas que acaba em Enter. */
 async function ler(codigo: string) {
   // A hora das teclas é fingida: com a máquina carregada, o jsdom punha pausas que um leitor não faz.
+  const campo = document.activeElement;
   let hora = Date.now() + 100;
   const relogio = vi.spyOn(Event.prototype, 'timeStamp', 'get').mockImplementation(() => (hora += 0.01));
   try {
     await userEvent.setup({ delay: null }).keyboard(`${codigo}{Enter}`);
   } finally {
     relogio.mockRestore();
+  }
+  // O programa limpa o campo pelo setter nativo, e o user-event guarda à parte o que escreveu: sem isto, quem
+  // escrevesse a seguir continuava o código lido.
+  if (campo instanceof HTMLInputElement) {
+    const { value } = campo;
+    campo.value = value;
   }
 }
 /** Uma pessoa a escrever, com pausas que um leitor não faz. */
@@ -1267,8 +1274,7 @@ it('a pergunta não tira o foco a quem está a escrever', async () => {
   await act(async () => acabar('SEM_CONFIRMACAO'));
   await screen.findByRole('group', { name: 'O talão saiu?' });
   await pessoa().keyboard('ua');
-  // Só o fim: o relógio fingido de `ler` faz o teclado juntar o código já lido.
-  expect(screen.getByLabelText<HTMLInputElement>('Código ou nome do produto (F2)').value).toMatch(/água$/);
+  expect(screen.getByLabelText('Código ou nome do produto (F2)')).toHaveValue('água');
 });
 
 it('escolher a impressora e voltar não continua a dizer que não há', async () => {
@@ -1381,10 +1387,10 @@ it('a venda concluída sobe ao aparecer, e «Nova venda» não rebenta com o que
 const titulo = () => screen.getByRole('heading', { name: 'Venda concluída' });
 
 it('um código desconhecido lido com a venda concluída avisa por cima dela; os achados ficam por baixo', async () => {
-  const utilizador = await vender(loja());
+  await vender(loja());
   await ler('000000000000');
   antes(await screen.findByText('Código desconhecido: 000000000000'), titulo());
-  await utilizador.type(screen.getByLabelText('Código ou nome do produto (F2)'), 'cimento 50{Enter}', { skipClick: false });
+  await pessoa().type(screen.getByLabelText('Código ou nome do produto (F2)'), 'cimento 50{Enter}');
   antes(screen.getByRole('button', { name: 'Nova venda' }), await screen.findByRole('button', { name: /Cimento/ }));
 });
 
