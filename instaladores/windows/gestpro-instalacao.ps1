@@ -249,7 +249,7 @@ function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo
             return 8
         }
         $n = [int]$saida
-        if ($n -eq 0 -or (2..11 -contains $n)) { return $n }
+        if ($n -eq 0 -or (2..12 -contains $n)) { return $n }
         return 8 # a JVM não arrancou, por exemplo
     }
     finally {
@@ -471,6 +471,7 @@ function Repor-Copia {
             }
             9 { Write-Host 'A base de dados está reposta, mas falta o que vem escrito acima (PDF, a Licença do computador anterior, ou ambos). Quando resolver o que o impediu, repita só para isso, com a mesma cópia: -SoDocumentos.' }
             11 { Write-Host 'Liberte espaço no disco dos dados, e repita.' }
+            12 { Write-Host 'Repetir não resolve: os dados de um pacote de teste e os verdadeiros nunca se misturam. Faça o que vem escrito acima.' }
         }
         try { Dizer-Restos } catch { Write-Host 'Não se conseguiu ver o que ficou de reposições anteriores.' }
     }
