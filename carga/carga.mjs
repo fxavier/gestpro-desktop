@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { ligar } from './api.mjs';
 import { abrirDiario, gravarJson, lerDiario } from './diario.mjs';
 import { ePacoteDeTeste } from './jar.mjs';
-import { aleatorio, centimos, comparar, confirmada, dinheiro, idDe, juntar, percentil } from './puro.mjs';
+import { aleatorio, centimos, comparar, confirmada, dinheiro, idDe, juntar, percentil, vigiaDeCortes } from './puro.mjs';
 
 const { positionals, values: opcoes } = parseArgs({
   allowPositionals: true,
@@ -54,6 +54,8 @@ const gravarEstado = () => gravarJson(ficheiroDoEstado, estado);
 // ---------------------------------------------------------------- falar com o servidor
 
 let pedir;
+/** Só numa «carga» com cortes previstos: o que os Postos vêem das ligações. */
+let vigia;
 function ligacao() {
   if (opcoes.endereco) estado.endereco = opcoes.endereco;
   estado.endereco ??= 'https://127.0.0.1:8443';
@@ -90,7 +92,10 @@ async function insistir(quem, metodo, caminho, corpo, { prazo, falhas = {}, cinc
       if (!quem.testemunho) await entrar(quem);
       antes = performance.now();
       r = await pedir(metodo, caminho, { segredo: quem.segredo, testemunho: quem.testemunho, corpo, prazo });
+      vigia?.ligou(quem.n);
+      if (r.estado < 300 && metodo === 'POST' && caminho === '/pos/vendas') vigia?.venda();
     } catch (erro) {
+      if (erro.perdida) vigia?.perdida(quem.n);
       if (erro.message === 'Outro certificado') throw erro;
       if (erro.codigo && erro.codigo !== 'BASE_DADOS_INDISPONIVEL' && erro.codigo !== 'ERRO_INTERNO') throw erro;
       falhas.SEM_RESPOSTA = (falhas.SEM_RESPOSTA ?? 0) + 1;
@@ -512,6 +517,7 @@ async function carga() {
     const t = agora - inicio - picoAos;
     return t >= 0 && (picoCada ? t % picoCada : t) < pico.ms;
   };
+  if (opcoes['com-cortes']) vigia = vigiaDeCortes(() => Math.min(postos.length, noPico(Date.now()) ? pico.postos : normal.postos));
   const consultas = [];
   const falhasDeConsulta = {};
   const cincoDasConsultas = {};
@@ -525,8 +531,17 @@ async function carga() {
       postos.map(async (posto, i) => {
         const sorte = aleatorio(semente, 'ritmo', posto.n, posto.k);
         let proxima = inicio + sorte() * 5000;
+        let sonda = inicio;
         while (proxima < fim) {
           await esperar(Math.max(0, Math.min(proxima - Date.now(), 1000)));
+          // Ao ritmo normal um Posto vende de minuto a minuto, e não veria um corte curto: pergunta de 5 em 5 s.
+          if (vigia && Date.now() >= sonda && i < (noPico(Date.now()) ? pico : normal).postos) {
+            sonda = Date.now() + 5000;
+            await pedir('GET', '/saude', { segredo: posto.segredo, prazo: 10_000 }).then(
+              () => vigia.ligou(posto.n),
+              (erro) => erro.perdida && vigia.perdida(posto.n),
+            );
+          }
           if (Date.now() < proxima) continue;
           const agora = noPico(Date.now()) ? pico : normal;
           if (i >= agora.postos) {
@@ -552,17 +567,17 @@ async function carga() {
   } finally {
     clearInterval(relogio);
   }
-  const metas = relatorio({ inicio, minutos: total / 60_000, esperadas, consultas, falhasDeConsulta, cincoDasConsultas });
+  const metas = relatorio({ inicio, minutos: total / 60_000, esperadas, consultas, falhasDeConsulta, cincoDasConsultas, cortes: vigia?.janelas() ?? [] });
   console.log(espaco());
   console.log('Memória e ligações do servidor: a ferramenta não as mede; ver LEIA-ME.md.');
   return metas;
 }
 
 /** Calcula do diário o que esta corrida fez. Devolve as metas falhadas. */
-function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, cincoDasConsultas }) {
+function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, cincoDasConsultas, cortes }) {
   const tempos = { venda: [], devolucao: [] };
   const tentativas = [];
-  // Com cortes previstos, as metas de tempo julgam as vendas que nenhum corte apanhou.
+  // As metas de tempo só largam as vendas que caíram numa janela de corte observada.
   const paraAMeta = [];
   let interrompidas = 0;
   const cinco = { ...cincoDasConsultas };
@@ -592,7 +607,7 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, ci
       tempos[tipo].push(l.ms);
       if (tipo === 'venda') {
         tentativas.push(...l.tentativas);
-        if (opcoes['com-cortes'] && (l.falhas?.SEM_RESPOSTA || l.cinco?.[503])) interrompidas++;
+        if (cortes.some((c) => l.em - l.ms <= c.fim && l.em >= c.inicio)) interrompidas++;
         else paraAMeta.push(l.ms);
         vendas++;
         m.tempos.push(l.ms);
@@ -607,6 +622,7 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, ci
     vendasPorHora: Math.round((vendas * 60) / minutos),
     ms: { venda: resumir(tempos.venda), tentativaDeVenda: resumir(tentativas), devolucao: resumir(tempos.devolucao), consulta: resumir(consultas) },
     interrompidas,
+    cortes: cortes.map((c) => ({ inicio: new Date(c.inicio).toISOString(), segundos: Number.isFinite(c.fim) ? Math.round((c.fim - c.inicio) / 1000) : null })),
     erros,
     porMinuto: [...porMinuto].sort((a, b) => a[0] - b[0]).map(([minuto, m]) => ({ minuto, ...resumir(m.tempos), erros: m.erros })),
   };
@@ -614,6 +630,8 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, ci
   writeFileSync(ficheiro, JSON.stringify(resultado, null, 1));
   console.log(`\nVendas: ${vendas} (${resultado.vendasPorHora}/h; pedidas ${Math.round(esperadas)} no total)`);
   for (const [tipo, t] of Object.entries(resultado.ms)) console.log(`  ${tipo}: n=${t.n} p50=${t.p50} ms p95=${t.p95} ms p99=${t.p99} ms`);
+  for (const c of resultado.cortes) console.log(`  janela de corte: ${c.inicio}, ${c.segundos === null ? 'sem fim à vista' : `${c.segundos} s`}`);
+  if (opcoes['com-cortes'] && !resultado.cortes.length) console.log('  nenhuma janela de corte observada');
   if (interrompidas) console.log(`  ${interrompidas} vendas apanhadas por cortes: contam nos tempos acima e não nas metas de tempo`);
   console.log(`  erros por código: ${JSON.stringify(erros)}`);
   console.log(`  por minuto e o resto em ${ficheiro}`);
@@ -626,6 +644,8 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, ci
   if (inesperados.length) metas.push(`respostas 5xx: ${inesperados.map(([e, n]) => `${n}× ${e}`).join(', ')}`);
   if (p95 > 1000) metas.push(`p95 de confirmar uma venda: ${p95} ms (meta ≤ 1000)`);
   if (p99 > 2000) metas.push(`p99 de confirmar uma venda: ${p99} ms (meta ≤ 2000)`);
+  // Não é coisa de um corte: o servidor está de pé e não consegue emitir.
+  if (erros.REGISTO_DE_SERIES_INDISPONIVEL) metas.push(`${erros.REGISTO_DE_SERIES_INDISPONIVEL}× REGISTO_DE_SERIES_INDISPONIVEL`);
   if (recusas.length) metas.push(`${recusas.length} pedidos recusados: ${[...new Set(recusas)].join(', ')}`);
   if (!opcoes['com-cortes']) {
     if (vendas < 0.9 * esperadas) metas.push(`ritmo: ${vendas} vendas e pediam-se ${Math.round(esperadas)}`);
@@ -691,14 +711,14 @@ async function repetir(operacoes, pendentes, amostra) {
     for (const op of pendentes.filter((p) => p.fase === fase && p.posto === Number(n))) {
       const feita = retomado.operacoes.get(op.id);
       if (!confirmada(feita)) continue;
-      const outra = await insistir(posto, 'POST', op.caminho, op.corpo);
+      const outra = await insistir(posto, 'POST', op.caminho, op.corpo, { semSaber: true });
       if (outra.codigo || outra.corpo.id !== feita.resposta.id) erros.push(`${op.tipo} ${op.id}: repetir outra vez não deu a mesma coisa (${outra.codigo ?? outra.corpo.id})`);
     }
   }
   const confirmadas = [...operacoes.values()].filter(confirmada);
   for (let i = 0; i < amostra; i++) {
     const op = confirmadas[Math.floor((i * confirmadas.length) / amostra)];
-    const r = await insistir(postoDe(postos, op.posto), 'POST', op.caminho, op.corpo);
+    const r = await insistir(postoDe(postos, op.posto), 'POST', op.caminho, op.corpo, { semSaber: true });
     if (r.codigo) erros.push(`${op.tipo} ${op.id}: repetir o pedido confirmado deu ${r.codigo}`);
     else if (r.corpo.id !== op.resposta.id || r.corpo.numero !== op.resposta.numero || r.corpo.total !== op.resposta.total) erros.push(`${op.tipo} ${op.id}: repetir o pedido deu outra coisa`);
   }

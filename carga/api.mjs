@@ -23,7 +23,7 @@ export function ligar(endereco, impressao) {
         },
         (resposta) => {
           const partes = [];
-          resposta.on('error', rejeitar);
+          resposta.on('error', falhou);
           resposta.on('data', (parte) => partes.push(parte));
           resposta.on('end', () => {
             try {
@@ -35,15 +35,24 @@ export function ligar(endereco, impressao) {
           });
         },
       );
-      const prazoDoPedido = setTimeout(() => pedido.destroy(new Error(`Sem resposta: ${metodo} ${caminho}`)), prazo);
+      // Perdida: recusada, cortada, ou que não se chegou a fazer. Um prazo com a ligação feita não é: o servidor está lá.
+      let ligada = false;
+      const falhou = (erro) => {
+        if (!(erro.prazo && ligada)) erro.perdida = true;
+        rejeitar(erro);
+      };
+      const prazoDoPedido = setTimeout(() => pedido.destroy(Object.assign(new Error(`Sem resposta: ${metodo} ${caminho}`), { prazo: true })), prazo);
       pedido.on('close', () => clearTimeout(prazoDoPedido));
-      pedido.on('error', rejeitar);
+      pedido.on('error', falhou);
       pedido.on('socket', (ligacao) => {
-        if (ligacao.conferida) return void pedido.end(texto);
+        if (ligacao.conferida) {
+          ligada = true;
+          return void pedido.end(texto);
+        }
         ligacao.once('secureConnect', () => {
           const chave = ligacao.getPeerX509Certificate().publicKey.export({ type: 'spki', format: 'der' });
           if (createHash('sha256').update(chave).digest('hex') !== impressao) return void pedido.destroy(new Error('Outro certificado'));
-          ligacao.conferida = true;
+          ligacao.conferida = ligada = true;
           pedido.end(texto);
         });
       });

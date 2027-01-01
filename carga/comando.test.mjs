@@ -4,10 +4,12 @@ import { spawn } from 'node:child_process';
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import https from 'node:https';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { ligar } from './api.mjs';
 
 /** Um certificado próprio, feito aqui: nenhuma chave entra no repositório. */
 function certificado() {
@@ -54,6 +56,7 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
     const rota = `${metodo} ${caminho.split('?')[0].replace('/api/v1', '')}`;
     const lista = [...guardadas.values()];
     if (rota === 'POST /sessao') return [201, { testemunho: 't' }];
+    if (rota === 'GET /saude') return [200, { baseDados: 'OK' }];
     if (rota === 'POST /pos/vendas') {
       const outra = aoVender?.(corpo);
       if (outra) return outra;
@@ -79,11 +82,21 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
     pedido.on('end', () => {
       const corpo = partes.length ? JSON.parse(Buffer.concat(partes)) : undefined;
       pedidos.push(`${pedido.method} ${pedido.url}`);
-      const [estado, dado] = responder(pedido.method, pedido.url, corpo);
+      const resposta_ = responder(pedido.method, pedido.url, corpo);
+      if (resposta_ === 'CORTE') return void cortar(3000);
+      const [estado, dado] = resposta_;
       resposta.writeHead(estado, { 'Content-Type': 'application/json' }).end(JSON.stringify(dado));
     });
   });
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto));
+  const porto = servidor.address().port;
+  let volta;
+  /** Como o servidor a ir abaixo: as ligações perdem-se e as novas são recusadas. */
+  const cortar = (ms) => {
+    servidor.close();
+    servidor.closeAllConnections();
+    volta = setTimeout(() => servidor.listen(porto, '127.0.0.1'), ms);
+  };
   const pasta = mkdtempSync(path.join(os.tmpdir(), 'carga-'));
   mkdirSync(path.join(pasta, 'diario'));
   const estado = {
@@ -91,7 +104,7 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
     segredoAdmin: 's',
     admin: { nome: 'a', palavraPasse: 'p', criado: true },
     postos: [{ n: 1, segredo: 's1', utilizador: 'u', palavraPasse: 'p', terminal: 't1', id: 'i1' }],
-    endereco: `https://127.0.0.1:${servidor.address().port}`,
+    endereco: `https://127.0.0.1:${porto}`,
     impressao,
   };
   writeFileSync(path.join(pasta, 'estado.json'), JSON.stringify(estado));
@@ -99,6 +112,7 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
   try {
     await fazer({ pasta, diario, pedidos, guardadas, correr: (...argumentos) => correr(pasta, argumentos) });
   } finally {
+    clearTimeout(volta);
     servidor.closeAllConnections();
     servidor.close();
     rmSync(pasta, { recursive: true, force: true });
@@ -208,3 +222,70 @@ test('preparar --jar recusa um pacote normal sem lhe tocar', () =>
     assert.match(saida, /não é de um pacote de teste/);
     assert.equal(resumo(), antes);
   }));
+
+const relatorioDe = (pasta) => JSON.parse(readFileSync(path.join(pasta, readdirSync(pasta).find((n) => n.startsWith('relatorio-'))), 'utf8'));
+const cargaComCortes = (correr, segundos) =>
+  correr('carga', '--postos', '1', '--ritmo', '3600', '--duracao', `${segundos}s`, '--devolucoes', '0', '--com-cortes', '--sem-conferir');
+
+test('com cortes previstos, uma lentidão com o servidor de pé continua a falhar a meta', () => {
+  let recusas = 2; // a primeira venda espera 1,5 s, sem a ligação cair
+  return comFalso({ aoVender: () => (recusas-- > 0 ? [503, { codigo: 'BASE_DADOS_INDISPONIVEL' }] : null) }, async ({ pasta, correr }) => {
+    const { codigo, saida } = await cargaComCortes(correr, 8);
+    assert.equal(codigo, 1, saida);
+    assert.match(saida, /p95 de confirmar uma venda/);
+    assert.deepEqual(relatorioDe(pasta).cortes, []);
+  });
+});
+
+test('um corte observado tira das metas de tempo só o que lá caiu, e mostra-se a janela', () => {
+  let pedidos = 0;
+  return comFalso({ aoVender: () => (++pedidos === 2 ? 'CORTE' : null) }, async ({ pasta, correr }) => {
+    const { codigo, saida } = await cargaComCortes(correr, 12);
+    assert.equal(codigo, 0, saida);
+    assert.match(saida, /janela de corte: \d{4}-\d\d-\d\dT[\d:.]+Z, \d+ s/);
+    const relatorio = relatorioDe(pasta);
+    assert.equal(relatorio.cortes.length, 1);
+    assert.equal(relatorio.interrompidas, 1);
+    assert.ok(relatorio.ms.venda.p99 >= 2000, 'a espera continua à vista');
+  });
+});
+
+test('o registo de séries indisponível falha sempre', () => {
+  let recusas = 1;
+  return comFalso({ aoVender: () => (recusas-- > 0 ? [503, { codigo: 'REGISTO_DE_SERIES_INDISPONIVEL' }] : null) }, async ({ correr }) => {
+    const { codigo, saida } = await cargaComCortes(correr, 7);
+    assert.equal(codigo, 1, saida);
+    assert.match(saida, /REGISTO_DE_SERIES_INDISPONIVEL/);
+    assert.match(saida, /meta|META/);
+  });
+});
+
+test('um relógio recuado de passagem não faz a amostra do conferir dar dados errados', () => {
+  let recusas = 1;
+  return comFalso({ vendas: [feita(1, corpoDe('v1'))], aoVender: () => (recusas-- > 0 ? [409, { codigo: 'RELOGIO_RECUADO' }] : null) }, async ({ diario, correr }) => {
+    diario([pede('v1'), resp('v1', 1)]);
+    const { codigo, saida } = await correr('conferir');
+    assert.equal(codigo, 0, saida);
+  });
+});
+
+test('só a ligação recusada, perdida ou que não se chega a fazer conta como perdida', async () => {
+  const { key, cert, impressao } = certificado();
+  const porLigar = (servidor) => new Promise((pronto) => servidor.listen(0, '127.0.0.1', () => pronto(servidor.address().port)));
+  const falha = (porto) => ligar(`https://127.0.0.1:${porto}`, impressao)('GET', '/saude', { prazo: 500 }).then(() => assert.fail('respondeu'), (erro) => erro.perdida === true);
+  const mudo = https.createServer({ key, cert }, () => {}); // liga-se e nunca responde
+  const surdo = net.createServer(() => {}); // o TCP abre e o TLS nunca chega
+  const ligacoes = [];
+  surdo.on('connection', (l) => ligacoes.push(l));
+  const [comLigacao, semTls] = [await porLigar(mudo), await porLigar(surdo)];
+  try {
+    assert.equal(await falha(comLigacao), false, 'um prazo com a ligação aberta não é um corte');
+    assert.equal(await falha(semTls), true);
+    assert.equal(await falha(1), true);
+  } finally {
+    mudo.closeAllConnections();
+    mudo.close();
+    ligacoes.forEach((l) => l.destroy());
+    surdo.close();
+  }
+});

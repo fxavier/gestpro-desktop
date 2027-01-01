@@ -57,6 +57,48 @@ export function falhasDeNumeracao(numeros) {
   return falhas;
 }
 
+const DEPOIS_DE_VOLTAR = 10 * 60_000;
+
+/**
+ * As janelas de corte que os Postos viram: começa quando a ligação se perde em metade dos activos (em todos, se forem um
+ * ou dois) e acaba na primeira venda confirmada, ou 10 minutos depois de o servidor voltar a aceitar ligações. Um 503 ou
+ * um pedido lento com a ligação aberta não é um corte: o servidor está lá.
+ * @param activos quantos Postos estão a vender neste momento
+ */
+export function vigiaDeCortes(activos) {
+  const emBaixo = new Map(); // posto → desde quando
+  const fechadas = [];
+  let aberta = null;
+  const fechar = (fim) => {
+    fechadas.push({ inicio: aberta.inicio, fim });
+    aberta = null;
+  };
+  const passouOPrazo = (t) => aberta?.voltou !== undefined && t > aberta.voltou + DEPOIS_DE_VOLTAR && fechar(aberta.voltou + DEPOIS_DE_VOLTAR);
+  return {
+    perdida(posto, t = Date.now()) {
+      passouOPrazo(t);
+      if (!emBaixo.has(posto)) emBaixo.set(posto, t);
+      const n = activos();
+      if (emBaixo.size < (n <= 2 ? n : Math.ceil(n / 2))) return;
+      aberta ??= { inicio: Math.min(...emBaixo.values()) };
+      aberta.voltou = undefined; // caiu outra vez antes de haver uma venda
+    },
+    ligou(posto, t = Date.now()) {
+      passouOPrazo(t);
+      emBaixo.delete(posto);
+      if (aberta) aberta.voltou ??= t;
+    },
+    venda(t = Date.now()) {
+      passouOPrazo(t);
+      if (aberta) fechar(t);
+    },
+    janelas(agora = Date.now()) {
+      passouOPrazo(agora);
+      return aberta ? [...fechadas, { inicio: aberta.inicio, fim: Infinity }] : [...fechadas];
+    },
+  };
+}
+
 /** Junta uma linha de um diário ao que se sabe de cada operação. Um pedido novo com o mesmo id apaga a resposta anterior. */
 export function juntar(operacoes, linha) {
   const op = operacoes.get(linha.id) ?? { id: linha.id };

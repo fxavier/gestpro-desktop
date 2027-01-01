@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { abrirDiario, despejarPasta, gravarJson, lerDiario } from './diario.mjs';
-import { aleatorio, centimos, comparar, dinheiro, falhasDeNumeracao, idDe, juntar, percentil } from './puro.mjs';
+import { aleatorio, centimos, comparar, dinheiro, falhasDeNumeracao, idDe, juntar, percentil, vigiaDeCortes } from './puro.mjs';
 
 test('percentis pela posição mais próxima', () => {
   const cem = Array.from({ length: 100 }, (_, i) => 100 - i);
@@ -209,3 +209,38 @@ test('só no Windows, e só a recusa de despejar uma pasta, é que se deixa pass
     codigo = 'EIO';
     assert.throws(() => despejarPasta(pasta, 'win32'), /EIO/);
   })());
+
+const MIN = 60_000;
+
+test('um corte começa quando metade dos Postos activos perde a ligação, e acaba na primeira venda', () => {
+  const vigia = vigiaDeCortes(() => 5);
+  vigia.perdida(1, 10);
+  vigia.perdida(1, 11);
+  vigia.perdida(2, 12);
+  assert.deepEqual(vigia.janelas(), [], 'dois em cinco não chegam');
+  vigia.perdida(3, 13);
+  vigia.ligou(1, 20);
+  vigia.venda(25);
+  vigia.venda(30);
+  assert.deepEqual(vigia.janelas(), [{ inicio: 10, fim: 25 }]);
+});
+
+test('com um ou dois Postos têm de cair todos, e o que já voltou não conta', () => {
+  const vigia = vigiaDeCortes(() => 2);
+  vigia.perdida(1, 10);
+  vigia.ligou(1, 11);
+  vigia.perdida(2, 12);
+  assert.deepEqual(vigia.janelas(), []);
+  vigia.perdida(1, 13);
+  assert.deepEqual(vigia.janelas(), [{ inicio: 12, fim: Infinity }]);
+});
+
+test('sem vendas, a janela fecha dez minutos depois de o servidor voltar a aceitar ligações', () => {
+  const vigia = vigiaDeCortes(() => 1);
+  vigia.perdida(1, 0);
+  vigia.ligou(1, MIN);
+  vigia.venda(30 * MIN);
+  assert.deepEqual(vigia.janelas(), [{ inicio: 0, fim: 11 * MIN }]);
+  vigia.perdida(1, 40 * MIN);
+  assert.equal(vigia.janelas().length, 2);
+});

@@ -58,8 +58,8 @@ Com 300 000 vendas os diários ocupam uns 250 MB, e o `conferir` lê o servidor 
 
 | Meta | Quem a mede |
 | --- | --- |
-| Confirmar uma venda: p95 ≤ 1 s, p99 ≤ 2 s | a ferramenta: o que o Posto esperou, do primeiro envio à confirmação, com as repetições (o tempo de cada tentativa vai à parte). Com `--com-cortes`, as vendas que um corte apanhou não contam para a meta |
-| Ritmo: pelo menos 90% das vendas pedidas, sem recusas, respostas 5xx nem pedidos sem resposta | a ferramenta (`--com-cortes` dispensa o ritmo, as faltas de resposta e os 503) |
+| Confirmar uma venda: p95 ≤ 1 s, p99 ≤ 2 s | a ferramenta: o que o Posto esperou, do primeiro envio à confirmação, com as repetições (o tempo de cada tentativa vai à parte). Com `--com-cortes`, não contam as vendas que caiam numa **janela de corte observada** (ver «Os 20 cortes a frio») |
+| Ritmo: pelo menos 90% das vendas pedidas, sem recusas, respostas 5xx nem pedidos sem resposta | a ferramenta (`--com-cortes` dispensa o ritmo, as faltas de resposta e os 503). `REGISTO_DE_SERIES_INDISPONIVEL` falha sempre |
 | «Com cópia a correr» | à mão: configurar as cópias na janela e carregar em «Copiar agora» durante o pico |
 | 72 h sem falhas de numeração, integridade certa | `conferir` |
 | Memória e ligações sem subida contínua | à mão (abaixo) |
@@ -104,6 +104,8 @@ Comparar a primeira hora com a última: a memória e as ligações podem oscilar
 Matar o processo **não** é um corte: não prova que o disco gravou. Tem de se cortar a corrente (tomada ou interruptor, sem UPS) ou desligar à força uma máquina virtual cuja cache de escrita se conheça. Aponte o disco e se a cache de escrita está ligada (Gestor de dispositivos > disco > Políticas).
 
 1. A carga corre **noutro computador**: `carga ... --duracao 6h --com-cortes`.
+A ferramenta só tira das metas de tempo as vendas de uma **janela de corte** que os Postos viram: começa quando a ligação é recusada, perdida ou não se chega a fazer em pelo menos metade dos Postos activos (em todos, se forem um ou dois) e acaba na primeira venda confirmada depois, ou 10 minutos depois de o servidor voltar a aceitar ligações. Um 503 ou um pedido lento com o servidor de pé não abre janela e conta. Para verem cortes curtos, os Postos perguntam pela saúde do servidor de 5 em 5 s. O relatório mostra a hora (UTC) e a duração de cada janela: **compare-as com os cortes anotados**; uma janela a mais, ou um corte sem janela, é para investigar. As janelas vivem só na memória do comando: se a ferramenta também for cortada, os tempos dessa corrida não servem.
+
 2. Vinte vezes, em alturas ao acaso (pelo menos 5 minutos entre elas, algumas no pico e com uma cópia a correr): cortar, esperar 30 s, ligar. O serviço arranca sozinho e os Postos retomam. Anote a hora.
 3. No fim, `conferir` tem de sair com 0. Aconselha-se também um `conferir` depois dos primeiros cortes, com a carga parada (Ctrl+C e voltar a correr depois).
 
