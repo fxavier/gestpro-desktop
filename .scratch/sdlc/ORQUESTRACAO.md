@@ -16,7 +16,7 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | Frente | Agente | Base | Registo |
 | --- | --- | --- | --- |
 | F2 fechar a fase 2 | orq-fase2 | c103b99 | fase-2-primeira-versao/RUN.md |
-| F3 piloto, ficheiros novos | orq-fase3 | c103b99 | fase-3-piloto/RUN.md |
+| F3 piloto, ficheiros novos | **parte sem conflitos fechada** (689c2e5): apuramento 11e5271, paridade do fecho 9d527b9, carga 1c87ee7, guias 4bedc92, contratos aprovados; CI leve dos quatro ramos conferido. O ensaio do actualizador não teve revisor e nunca se integra. Espera pelo commit-base da fase 2 | c103b99 | fase-3-piloto/RUN.md |
 | F4 Compras, preparação | **preparação fechada** (857490b, CI leve 53170519530; contratos b762d06) | c103b99 | fase-4-compras/RUN.md |
 | R reconhecimento | **fechada** (b1c514c) | — | reconhecimento/RUN.md |
 
@@ -36,6 +36,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 | Uma conta do razão por banco ou carteira (subcontas de 121): hoje `conta_bancaria.conta` só pode apontar para 121 a 123, e ninguém cria outras (V6, V12: confirmado) | — | com os contratos da fase 3, antes do piloto (aceite) |
 | Retirar `rh:payroll:read` a OPERADOR e LEITURA (V4:1147 e 1258: confirmado) | — | na primeira migração da fase 3 (aceite) |
 | Custo no movimento de stock: o CHECK da V10 só o aceita no stock inicial | — | com os contratos de Compras |
+| Pedidos da F3 (texto pronto no RUN.md dela): contratos e linhas do fecho em `docs/contratos/`; `gerar-fecho.sh` e `node --test carga/*.test.mjs` no CI (hoje nenhum CI corre os testes da carga); `tauri-plugin-updater` `=2.14.1` e `rust-version` 1.92 na pista D; em Compras, `periodos:passados` antes de `periodo:`, `exigirPeriodoAberto(data, fiscal)` e o pro rata | — | ao fechar a fase 2 |
 | Notas para a fase 5 em `package-info.java`, `Ficheiros.java` e `servidor.md` | — | com os contratos da fase 3; sem urgência |
 | `irps` e `inss` no pacote de taxas (`reconhecimento/taxas-rh-proposta.md`, 7d6582e, revista em duas voltas) | — | D1 a D5 pela recomendação: versão 1 alargada, forma verificada já, correcção com o mesmo `desde`, lista vazia mantém. Mudanças do servidor com os contratos da fase 3, **antes do primeiro pacote de produção**. O texto de `taxas-v1.md` só fecha depois das respostas 5 a 7 do contabilista; até lá, os pacotes saem só com o IVA |
 
@@ -55,6 +56,10 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 
 ## À espera do utilizador
 - Ao contabilista, para fechar o formato das taxas (perguntas 5 a 7): mínimo ou máximo de base no INSS, taxas de INSS por tipo de trabalhador ou sector, outras tabelas de IRPS. As 13 estão na secção 5 da proposta.
+- Segundo pacote de Windows, só para actualizar (3,3 MB em vez de 302 MB): recomendado, por decidir antes da pista D.
+- Ao contabilista, pela F3: R20 a R24 e o crédito de um mês só com devoluções; crédito de IVA vindo do sistema anterior; papel encontrado depois de declarar; pagamento da 4437.
+- Ao Licenciador: também os cinco pedidos no fim de `fase-3-piloto/contratos/renovacao-cliente.md`.
+- Guias do piloto: contacto do apoio, por que via chegam as Licenças, quem configura o destino das cópias.
 - Ao Licenciador: secção 4 da proposta, a entregar pelo utilizador.
 - Ao contabilista: serviços em 711 ou 72 (afecta a primeira versão); base de IRPS e INSS; lançamentos dos activos.
 - Formato e autorização da AT; certificado do Windows; chaves de produção; cliente piloto e contabilista; Windows 10 e 11, impressora, gaveta, leitor e dois Postos reais.
