@@ -3,9 +3,29 @@ graph: feature   size: L   started: 2026-12-30
 request: Fase 2, primeira versão: Núcleo, Faturação, Inventário, Caixa, POS, periféricos e ficheiro mensal da AT. Critério de saída: venda completa com vários postos de sistemas diferentes; restauro sem números repetidos.
 aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer as outras fases usando subagentes em paralelo», 2026-12-30. Valem as regras de `docs/prompts/01-fase-0-fundacao.md`. `main` só com pedido.
 
+## Estado actual (orq-fase2, 2027-01-01, 17:10)
+
+**Começar por aqui.** A passagem, mais abaixo, é o ponto de partida desta sessão.
+
+`fase-2/integracao` = **c103b99** (PR #62 e #63). Não está verde: 53157317885 acabou 9 em 13 (ponta a ponta falhada; os três trabalhos de macOS Apple Silicon sem máquina).
+
+| Pista | Worktree | Ramo | Base | Agente | Estado |
+| --- | --- | --- | --- | --- | --- |
+| Exportação | exportacao | fase-2/exportacao, 65e8447 (PR #61) | c103b99, com a645dd4 (CI leve) | a33770d5406e53e70 | revisão final APPROVED (a87098bb11efb3f70); falta o CI 53167946826 |
+| Robustez (L1, L2, espera pelo «Security») | fase2-robustez | pista/fase2/robustez | c103b99 | a36bc87d83e342689 | L2 em 3f2571c e prova em 3283b65; L1 autorizado, a gravar |
+| Janela estável (falha ponta a ponta; depois os passos novos) | fase2-janela | pista/fase2/janela-estavel | c103b99 | orquestrador | a reproduzir num contentor |
+| `recuperacao.test.tsx` e «Indicar outro servidor» | — | — | — | — | por lançar |
+
+- **Revisões fechadas** (a978140a5d2ec8bec): #63 APPROVED; fef9734 APPROVED; 5a85af8 APPROVED, com um reparo baixo na mensagem de `Restauro.java:277`, que segue na pista robustez.
+- **Achados baixos da exportação, para a pista seguinte:** a frase de `DocumentosDoMes.tsx` não fala de facturas de contingência registadas depois; `DescargaTest` tem uma asserção (`temporario.isOpen()`) que nada prova; o CSV do mês de um pacote de teste não diz «sem valor fiscal» (por decidir).
+- **CI:** um ramo `fase-2/*` sem PR, ou com o PR em conflito, não corre nada. «Sem execução» não é verde.
+- **Ordem de integração:** exportação com o CI leve, depois o resto num só PR, para gastar menos matrizes.
+- **Critério 9 (ficheiro mensal da AT):** pendente, bloqueado pela AT, aceite pelo utilizador em 2027-01-01. Não impede o fecho. Os critérios 2 e 7 continuam por provar com equipamento real.
+- **Bases usadas:** f2_exportacao, f2_robustez, f2_janela.
+
 ## Passagem a outra sessão (2027-01-01)
 
-**Começar por aqui.** O Registo, mais abaixo, é a história; a tabela `## Nodes` está desactualizada (o que lá está «por fazer» ou «em curso» já entrou, pelos PR #30 a #60). Nada foi integrado nesta passagem e nenhum agente ficou a correr.
+O Registo, mais abaixo, é a história; a tabela `## Nodes` está desactualizada (o que lá está «por fazer» ou «em curso» já entrou, pelos PR #30 a #60). Nada foi integrado nesta passagem e nenhum agente ficou a correr.
 
 `main` está em a7b40e7. `fase-2/integracao` está em **d526bf5** (último PR: #60), com a mesma árvore de d10534a, provada 13 em 13 na execução 53130066657. Faltam três pistas, e o PR #45 (rascunho, para `main`) precisa de descrição nova antes do merge.
 
