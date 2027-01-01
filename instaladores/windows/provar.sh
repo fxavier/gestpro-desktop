@@ -151,12 +151,16 @@ procurar() {
 # Escreve um texto novo nos registos e espera até o encontrar: o «Security» chega atrasado.
 controlar() {
   local controlo="CONTROLO-$RANDOM-$RANDOM" visto onde falta prazo
-  ps "eventcreate /T INFORMATION /ID 1 /L APPLICATION /SO prova /D '$controlo' | Out-Null; Set-Content 'C:\ProgramData\GestPro\logs\controlo.txt' '$controlo'"
+  ps "eventcreate /T INFORMATION /ID 1 /L APPLICATION /SO prova /D '$controlo' | Out-Null
+      eventcreate /T INFORMATION /ID 1 /L SYSTEM /SO prova-sistema /D '$controlo' | Out-Null # cada origem é de um só registo
+      Write-EventLog -LogName 'Windows PowerShell' -Source PowerShell -EventId 1 -Message '$controlo'
+      Register-ScheduledTask '$controlo' -Action (New-ScheduledTaskAction -Execute cmd.exe) | Out-Null; Unregister-ScheduledTask '$controlo' -Confirm:\$false
+      Set-Content 'C:\ProgramData\GestPro\logs\controlo.txt' '$controlo'"
   prazo=$((SECONDS + 120))
   while :; do
     visto=$(procurar "$controlo")
     falta=
-    for onde in Application Security Microsoft-Windows-PowerShell/Operational 'C:\ProgramData\GestPro\logs\controlo.txt'; do
+    for onde in System Application Security 'Windows PowerShell' Microsoft-Windows-PowerShell/Operational Microsoft-Windows-TaskScheduler/Operational 'C:\ProgramData\GestPro\logs\controlo.txt'; do
       grep -qxF -- "$onde" <<<"$visto" || { falta=$onde; break; }
     done
     [ -n "$falta" ] || break
