@@ -1,0 +1,398 @@
+{
+ "inicio": "2026-02-03T07:00:00Z",
+ "empresa": {
+  "nome": "Construções Índico, Lda",
+  "nuit": "400123456",
+  "endereco": "Av. 24 de Julho, 100",
+  "cidade": "Maputo",
+  "provincia": "Maputo",
+  "telefone": "840000000",
+  "email": "geral@indico.example",
+  "regimeIva": "NORMAL"
+ },
+ "utilizadores": [
+  "Operador",
+  "Contabilista"
+ ],
+ "terminais": {
+  "T1": {
+   "nome": "Balcão 1"
+  }
+ },
+ "categorias": {
+  "Geral": null
+ },
+ "armazens": {
+  "L1": {
+   "nome": "Loja"
+  }
+ },
+ "produtos": {
+  "P1": {
+   "nome": "Cimento 50 kg",
+   "categoria": "Geral",
+   "precoVenda": "100.00",
+   "taxaIva": "0.16"
+  },
+  "P2": {
+   "nome": "Parafuso",
+   "categoria": "Geral",
+   "precoVenda": "0.03",
+   "taxaIva": "0.16"
+  },
+  "P3": {
+   "nome": "Livro escolar",
+   "categoria": "Geral",
+   "precoVenda": "250.00",
+   "taxaIva": "0"
+  }
+ },
+ "clientes": {
+  "K": {
+   "nome": "José & Filhos",
+   "tipo": "JURIDICA",
+   "nuit": "400000011",
+   "email": "k@cliente.example",
+   "telefone": "840000001",
+   "diasPagamento": 30
+  }
+ },
+ "passos": [
+  {
+   "nome": "abrir o exercício: no gespro os meses só existem depois disto ou do primeiro lançamento",
+   "op": "abrirExercicio",
+   "hora": "2026-02-03T07:05:00.000Z",
+   "ano": 2026,
+   "utilizador": "Contabilista",
+   "diferenca": "aqui o mês não precisa de ser criado"
+  },
+  {
+   "nome": "apurar um mês sem movimento",
+   "op": "apurar",
+   "hora": "2026-02-03T07:10:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fechar um mês sem movimento",
+   "op": "fechar",
+   "hora": "2026-02-03T07:15:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fatura com uma linha a 16% e uma isenta",
+   "op": "fatura",
+   "hora": "2026-02-10T07:05:00.000Z",
+   "id": "F1",
+   "cliente": "K",
+   "data": "2026-02-10T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 10
+    },
+    {
+     "produto": "P3",
+     "quantidade": 2
+    }
+   ]
+  },
+  {
+   "nome": "apurar com uma fatura isenta",
+   "op": "apurar",
+   "hora": "2026-03-03T07:05:00.000Z",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "fechar sem conseguir apurar",
+   "op": "fechar",
+   "hora": "2026-03-03T07:10:00.000Z",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "creditar a linha isenta no mesmo mês",
+   "op": "notaCredito",
+   "hora": "2026-03-03T07:15:00.000Z",
+   "id": "NC1",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-02-28T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1
+    }
+   ],
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "creditá-la não levanta a recusa",
+   "op": "apurar",
+   "hora": "2026-03-03T07:20:00.000Z",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "nota de débito isenta",
+   "op": "notaDebito",
+   "hora": "2026-03-10T07:05:00.000Z",
+   "id": "ND1",
+   "cliente": "K",
+   "fatura": "F1",
+   "motivo": "Acerto de preço",
+   "data": "2026-03-10T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1,
+     "preco": 20
+    }
+   ]
+  },
+  {
+   "nome": "apurar com uma nota de débito isenta",
+   "op": "apurar",
+   "hora": "2026-04-03T07:05:00.000Z",
+   "mes": "2026-03",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "só uma nota de crédito isenta",
+   "op": "notaCredito",
+   "hora": "2026-04-10T07:05:00.000Z",
+   "id": "NC2",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-04-10T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "apurar com uma nota de crédito isenta",
+   "op": "apurar",
+   "hora": "2026-05-04T07:05:00.000Z",
+   "mes": "2026-04",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "stock de P3",
+   "op": "entrada",
+   "hora": "2026-05-10T07:05:00.000Z",
+   "produto": "P3",
+   "armazem": "L1",
+   "quantidade": 1,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-05-10T07:10:00.000Z",
+   "id": "CX1",
+   "terminal": "T1",
+   "fundo": 0
+  },
+  {
+   "nome": "abrir a sessão POS",
+   "op": "abrirPos",
+   "hora": "2026-05-10T07:15:00.000Z",
+   "id": "POS1",
+   "caixa": "CX1"
+  },
+  {
+   "nome": "venda POS isenta",
+   "op": "vender",
+   "hora": "2026-05-10T07:20:00.000Z",
+   "id": "V1",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 250
+    }
+   ]
+  },
+  {
+   "nome": "fechar o caixa",
+   "op": "fecharCaixa",
+   "hora": "2026-05-10T07:25:00.000Z",
+   "caixa": "CX1",
+   "contado": 250
+  },
+  {
+   "nome": "apurar com uma venda POS isenta",
+   "op": "apurar",
+   "hora": "2026-06-03T07:05:00.000Z",
+   "mes": "2026-05",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "fechar com uma venda POS isenta",
+   "op": "fechar",
+   "hora": "2026-06-03T07:10:00.000Z",
+   "mes": "2026-05",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "fatura só a 16%",
+   "op": "fatura",
+   "hora": "2026-06-10T07:05:00.000Z",
+   "id": "F2",
+   "cliente": "K",
+   "data": "2026-06-10T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 10
+    }
+   ]
+  },
+  {
+   "nome": "apurar um mês limpo depois dos recusados",
+   "op": "apurar",
+   "hora": "2026-07-03T07:05:00.000Z",
+   "mes": "2026-06",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "o mês limpo também não fecha",
+   "op": "fechar",
+   "hora": "2026-07-03T07:10:00.000Z",
+   "mes": "2026-06",
+   "utilizador": "Contabilista",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+  },
+  {
+   "nome": "fatura de Janeiro de 2027",
+   "op": "fatura",
+   "hora": "2027-01-10T07:05:00.000Z",
+   "id": "F3",
+   "cliente": "K",
+   "data": "2027-01-10T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 10
+    }
+   ]
+  },
+  {
+   "nome": "apurar Janeiro de 2027",
+   "op": "apurar",
+   "hora": "2027-02-03T07:05:00.000Z",
+   "mes": "2027-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fechar Janeiro de 2027 com 2026 por fechar",
+   "op": "fechar",
+   "hora": "2027-02-03T07:10:00.000Z",
+   "mes": "2027-01",
+   "utilizador": "Contabilista",
+   "diferenca": "aqui o mês anterior tem de estar fechado também de um ano para o outro"
+  },
+  {
+   "nome": "fatura de Fevereiro de 2027",
+   "op": "fatura",
+   "hora": "2027-02-10T07:05:00.000Z",
+   "id": "F4",
+   "cliente": "K",
+   "data": "2027-02-10T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "diferenca": "aqui um mês por acabar não se apura nem se fecha"
+  },
+  {
+   "nome": "apurar a meio do mês",
+   "op": "apurar",
+   "hora": "2027-02-10T07:10:00.000Z",
+   "mes": "2027-02",
+   "utilizador": "Contabilista",
+   "diferenca": "aqui um mês por acabar não se apura nem se fecha"
+  },
+  {
+   "nome": "fechar a meio do mês",
+   "op": "fechar",
+   "hora": "2027-02-10T07:15:00.000Z",
+   "mes": "2027-02",
+   "utilizador": "Contabilista",
+   "diferenca": "aqui um mês por acabar não se apura nem se fecha"
+  },
+  {
+   "nome": "fatura do próprio dia, com o mês já fechado",
+   "op": "fatura",
+   "hora": "2027-02-10T07:20:00.000Z",
+   "cliente": "K",
+   "data": "2027-02-10T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "diferenca": "aqui um mês por acabar não se apura nem se fecha"
+  }
+ ],
+ "balancetes": [
+  [
+   "2026-02-01",
+   "2026-02-28"
+  ],
+  [
+   "2026-03-01",
+   "2026-03-31"
+  ],
+  [
+   "2026-04-01",
+   "2026-04-30"
+  ],
+  [
+   "2026-05-01",
+   "2026-05-31"
+  ],
+  [
+   "2026-06-01",
+   "2026-06-30"
+  ],
+  [
+   "2027-01-01",
+   "2027-01-31"
+  ],
+  [
+   "2027-02-01",
+   "2027-02-28"
+  ],
+  [
+   "2026-01-01",
+   "2027-12-31"
+  ]
+ ]
+}

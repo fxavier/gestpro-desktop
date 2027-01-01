@@ -1,0 +1,4425 @@
+{
+ "commit": "4362766",
+ "passos": [
+  {
+   "nome": "stock de P1",
+   "op": "entrada",
+   "hora": "2026-01-05T07:05:00.000Z",
+   "saldos": {
+    "P1 em L1": "10.00"
+   },
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "P1",
+     "quantidade": "10.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "Manual",
+     "documento": null,
+     "motivo": "Stock inicial",
+     "autor": "Operador",
+     "data": "2026-01-05T07:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-01-05T07:10:00.000Z",
+   "series": {
+    "CXS/2026": 2
+   },
+   "caixas": [
+    {
+     "numero": "CXS/2026/000001",
+     "terminal": "T1",
+     "responsavel": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-01-05T07:10:00.000Z",
+     "fechadaEm": null,
+     "fundoInicial": "500.00",
+     "contado": null,
+     "totalEntradas": "0.00",
+     "totalSaidas": "0.00",
+     "diferenca": null,
+     "observacoes": null
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "ABERTURA",
+     "valor": "500.00",
+     "descricao": "Abertura de caixa — fundo inicial 500.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-01-05T07:10:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "abrir a sessão POS",
+   "op": "abrirPos",
+   "hora": "2026-01-05T07:15:00.000Z",
+   "sessoesPos": [
+    {
+     "sessao": "POS1",
+     "caixa": "CXS/2026/000001",
+     "operador": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-01-05T07:15:00.000Z",
+     "fechadaEm": null
+    }
+   ]
+  },
+  {
+   "nome": "fatura",
+   "op": "fatura",
+   "hora": "2026-01-05T07:20:00.000Z",
+   "series": {
+    "FAT/2026": 2
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000001",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-01-05T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "2000.00",
+     "ivaTotal": "320.00",
+     "total": "2320.00",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "20.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "2000.00",
+       "ivaItem": "320.00",
+       "total": "2320.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000001\",\"FATURA\",\"MZN\",\"2026-01-05T05:00:00.000Z\",\"400123456\",\"400000011\",\"2000\",\"320\",\"2320\",[[\"Cimento 50 kg\",\"20\",\"100\",\"0\",\"0.16\",\"2000\",\"320\",\"2320\",\"\"]]]",
+     "hashAnterior": "",
+     "hash": "a03c3b085073c40bcfee7f88a84612674428645b1b5437295bec97d578cddf19",
+     "lancamento": "VD 2026-01 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-01",
+     "data": "2026-01-05T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000001",
+     "historico": "Fatura FAT/2026/000001",
+     "valorTotal": "2320.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "2320.00",
+       "historico": "Fatura FAT/2026/000001 — clientes a receber"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "320.00",
+       "historico": "Fatura FAT/2026/000001 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "2000.00",
+       "historico": "Fatura FAT/2026/000001 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fatura com IVA perdido no arredondamento das linhas",
+   "op": "fatura",
+   "hora": "2026-01-05T07:25:00.000Z",
+   "series": {
+    "FAT/2026": 3
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000002",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-01-05T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "0.30",
+     "ivaTotal": "0.00",
+     "total": "0.30",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 1,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 2,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 3,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 4,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 5,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 6,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 7,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 8,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      },
+      {
+       "ordem": 9,
+       "produto": "P2",
+       "descricao": "Parafuso",
+       "quantidade": "1.0000",
+       "precoUnitario": "0.03",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "0.03",
+       "ivaItem": "0.00",
+       "total": "0.03",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000002\",\"FATURA\",\"MZN\",\"2026-01-05T05:00:00.000Z\",\"400123456\",\"400000011\",\"0.3\",\"0\",\"0.3\",[[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"],[\"Parafuso\",\"1\",\"0.03\",\"0\",\"0.16\",\"0.03\",\"0\",\"0.03\",\"\"]]]",
+     "hashAnterior": "a03c3b085073c40bcfee7f88a84612674428645b1b5437295bec97d578cddf19",
+     "hash": "04a45bd7ddd2c6935b6ec711c6d9b4bf57d0c1f17fd3895befdfc7b7180d4a70",
+     "lancamento": "VD 2026-01 000002"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000002",
+     "periodo": "2026-01",
+     "data": "2026-01-05T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000002",
+     "historico": "Fatura FAT/2026/000002",
+     "valorTotal": "0.30",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "0.30",
+       "historico": "Fatura FAT/2026/000002 — clientes a receber"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "0.30",
+       "historico": "Fatura FAT/2026/000002 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "venda POS",
+   "op": "vender",
+   "hora": "2026-01-05T07:30:00.000Z",
+   "venda": "VND/2026/000001",
+   "series": {
+    "VND/2026": 2,
+    "FR/2026": 2
+   },
+   "saldos": {
+    "P1 em L1": "7.00"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000001",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000001",
+     "caixa": "CXS/2026/000001",
+     "sessao": "POS1",
+     "operador": "Operador",
+     "data": "2026-01-05T07:30:00.000Z",
+     "subtotal": "300.00",
+     "ivaTotal": "48.00",
+     "total": "348.00",
+     "linhas": [
+      {
+       "produto": "P1",
+       "quantidade": "3.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "300.00",
+       "ivaItem": "48.00",
+       "total": "348.00"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "348.00",
+       "troco": null
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000001",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000001",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-01-05T07:30:00.000Z",
+     "dataVencimento": "2026-01-05T07:30:00.000Z",
+     "subtotal": "300.00",
+     "ivaTotal": "48.00",
+     "total": "348.00",
+     "totalPago": "348.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "3.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "300.00",
+       "ivaItem": "48.00",
+       "total": "348.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000001\",\"FATURA_RECIBO\",\"MZN\",\"2026-01-05T07:30:00.000Z\",\"400123456\",\"999999999\",\"300\",\"48\",\"348\",[[\"Cimento 50 kg\",\"3\",\"100\",\"0\",\"0.16\",\"300\",\"48\",\"348\",\"\"]]]",
+     "hashAnterior": "",
+     "hash": "8d9aee86eb46c571841e9c96b94e2f7b1c0cf66b50930450aa65bad90e5d341a",
+     "lancamento": "VD 2026-01 000003"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000003",
+     "periodo": "2026-01",
+     "data": "2026-01-05T07:30:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000001",
+     "historico": "Venda POS FR/2026/000001",
+     "valorTotal": "348.00",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "348.00",
+       "historico": "FR/2026/000001 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "48.00",
+       "historico": "FR/2026/000001 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "300.00",
+       "historico": "FR/2026/000001 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "VENDA",
+     "valor": "348.00",
+     "descricao": "Venda VND/2026/000001",
+     "documento": "VND/2026/000001",
+     "autor": "Operador",
+     "data": "2026-01-05T07:30:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "P1",
+     "quantidade": "3.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000001",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-01-05T07:30:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "nota de crédito",
+   "op": "notaCredito",
+   "hora": "2026-01-12T07:05:00.000Z",
+   "series": {
+    "NC/2026": 2
+   },
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000001",
+     "estado": "EMITIDA",
+     "documento": "FAT/2026/000001",
+     "motivo": "Artigo com defeito",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-01-12T05:00:00.000Z",
+     "subtotal": "200.00",
+     "ivaTotal": "32.00",
+     "total": "232.00",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "2.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "200.00",
+       "ivaItem": "32.00",
+       "total": "232.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000001\",\"NOTA_CREDITO\",\"MZN\",\"2026-01-12T05:00:00.000Z\",\"400123456\",\"400000011\",\"200\",\"32\",\"232\",[[\"Cimento 50 kg\",\"2\",\"100\",\"0\",\"0.16\",\"200\",\"32\",\"232\",\"\"]],\"FAT/2026/000001\",\"Artigo com defeito\"]",
+     "hashAnterior": "",
+     "hash": "58247da477283882de2e550c9815055b92d992419aad48a95c1e00de003c18d7",
+     "lancamento": "VD 2026-01 000004",
+     "formaLiquidacao": null,
+     "dataLiquidacao": null,
+     "lancamentoLiquidacao": null
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000004",
+     "periodo": "2026-01",
+     "data": "2026-01-12T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000001",
+     "historico": "Nota de crédito NC/2026/000001",
+     "valorTotal": "232.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "32.00",
+       "historico": "NC NC/2026/000001 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "200.00",
+       "historico": "NC NC/2026/000001 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "232.00",
+       "historico": "NC NC/2026/000001 — redução clientes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "nota de débito",
+   "op": "notaDebito",
+   "hora": "2026-01-12T07:10:00.000Z",
+   "series": {
+    "ND/2026": 2
+   },
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000005",
+     "periodo": "2026-01",
+     "data": "2026-01-12T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "ND/2026/000001",
+     "historico": "Nota de débito ND/2026/000001",
+     "valorTotal": "58.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "58.00",
+       "historico": "ND ND/2026/000001 — débito clientes"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "8.00",
+       "historico": "ND ND/2026/000001 — IVA adicional"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "50.00",
+       "historico": "ND ND/2026/000001 — débito adicional"
+      }
+     ]
+    }
+   ],
+   "notasDebito": [
+    {
+     "numero": "ND/2026/000001",
+     "estado": "EMITIDA",
+     "fatura": "FAT/2026/000001",
+     "natureza": "ACERTO_PRECO",
+     "motivo": "Acerto de preço",
+     "dataEmissao": "2026-01-12T05:00:00.000Z",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "subtotal": "50.00",
+     "ivaTotal": "8.00",
+     "total": "58.00",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "50.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "50.00",
+       "ivaItem": "8.00",
+       "total": "58.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"ND/2026/000001\",\"NOTA_DEBITO\",\"MZN\",\"2026-01-12T05:00:00.000Z\",\"400123456\",\"400000011\",\"50\",\"8\",\"58\",[[\"Cimento 50 kg\",\"1\",\"50\",\"0\",\"0.16\",\"50\",\"8\",\"58\",\"\"]],\"FAT/2026/000001\",\"Acerto de preço\"]",
+     "hash": "4d51321aa3168ce63e7e077f4db7a4ec86f7eae8075e7066dd72fd0c131241d7",
+     "lancamento": "VD 2026-01 000005"
+    }
+   ]
+  },
+  {
+   "nome": "pedir e aprovar a devolução",
+   "op": "pedirDevolucao",
+   "hora": "2026-01-12T07:15:00.000Z",
+   "diferenca": "aqui a devolução é um só pedido: este passo não existe",
+   "series": {
+    "NDV/2026": 2
+   },
+   "devolucoes": [
+    {
+     "numero": "NDV/2026/000001",
+     "estado": "APROVADA",
+     "venda": "VND/2026/000001",
+     "total": "116.00",
+     "reembolso": true,
+     "notaCredito": null
+    }
+   ]
+  },
+  {
+   "nome": "devolução com reembolso",
+   "op": "processarDevolucao",
+   "hora": "2026-01-12T07:20:00.000Z",
+   "series": {
+    "NC/2026": 3
+   },
+   "saldos": {
+    "P1 em L1": "8.00"
+   },
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000002",
+     "estado": "LIQUIDADA",
+     "documento": "FR/2026/000001",
+     "motivo": "Devolução NDV/2026/000001: DEFEITO",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-01-12T07:20:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "ordem": 1,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000002\",\"NOTA_CREDITO\",\"MZN\",\"2026-01-12T07:20:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FR/2026/000001\",\"Devolução NDV/2026/000001: DEFEITO\"]",
+     "hashAnterior": "58247da477283882de2e550c9815055b92d992419aad48a95c1e00de003c18d7",
+     "hash": "e5e2f231be9054571ccb149de09c3b26f0e29dc5fa887277b982deca07880121",
+     "lancamento": "VD 2026-01 000006",
+     "formaLiquidacao": "DEVOLUCAO",
+     "dataLiquidacao": "2026-01-12T07:20:00.000Z",
+     "lancamentoLiquidacao": "CX 2026-01 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "CX",
+     "numero": "000001",
+     "periodo": "2026-01",
+     "data": "2026-01-12T07:20:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "NC/2026/000002",
+     "historico": "Devolução em numerário da nota de crédito NC/2026/000002",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": null
+      },
+      {
+       "conta": "111",
+       "tipo": "CREDITO",
+       "valor": "116.00",
+       "historico": null
+      }
+     ]
+    },
+    {
+     "diario": "VD",
+     "numero": "000006",
+     "periodo": "2026-01",
+     "data": "2026-01-12T07:20:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000002",
+     "historico": "Nota de crédito NC/2026/000002",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "16.00",
+       "historico": "NC NC/2026/000002 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "100.00",
+       "historico": "NC NC/2026/000002 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "116.00",
+       "historico": "NC NC/2026/000002 — redução clientes"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "DEVOLUCAO",
+     "valor": "116.00",
+     "descricao": "Reembolso devolução NDV/2026/000001",
+     "documento": "NDV/2026/000001",
+     "autor": "Operador",
+     "data": "2026-01-12T07:20:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "P1",
+     "quantidade": "1.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "NDV/2026/000001",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-01-12T07:20:00.000Z"
+    }
+   ],
+   "devolucoes": [
+    {
+     "numero": "NDV/2026/000001",
+     "estado": "PROCESSADA",
+     "notaCredito": "NC/2026/000002"
+    }
+   ]
+  },
+  {
+   "nome": "fechar com o caixa aberto, sem IVA e sem sistema de inventário",
+   "op": "fechar",
+   "hora": "2026-02-02T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "recusa": "IMPEDIMENTOS",
+   "impedimentos": [
+    "SESSAO_CAIXA_ABERTA",
+    "IVA_NAO_APURADO",
+    "SISTEMA_INVENTARIO_POR_ESCOLHER"
+   ]
+  },
+  {
+   "nome": "fechar o caixa",
+   "op": "fecharCaixa",
+   "hora": "2026-02-02T07:10:00.000Z",
+   "caixas": [
+    {
+     "numero": "CXS/2026/000001",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-02-02T07:10:00.000Z",
+     "contado": "732.00",
+     "totalEntradas": "348.00",
+     "totalSaidas": "116.00",
+     "diferenca": "0.00"
+    }
+   ],
+   "sessoesPos": [
+    {
+     "sessao": "POS1",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-02-02T07:10:00.000Z"
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000001",
+     "tipo": "FECHAMENTO",
+     "valor": "732.00",
+     "descricao": "Fecho de caixa — fundo final 732.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-02-02T07:10:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "escolher o inventário periódico",
+   "op": "definirInventario",
+   "hora": "2026-02-02T07:15:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "fechar sem IVA e com o inventário por regularizar",
+   "op": "fechar",
+   "hora": "2026-02-02T07:20:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "recusa": "IMPEDIMENTOS",
+   "impedimentos": [
+    "IVA_NAO_APURADO",
+    "INVENTARIO_NAO_REGULARIZADO"
+   ]
+  },
+  {
+   "nome": "regularizar o inventário sem dizer o custo",
+   "op": "regularizarInventario",
+   "hora": "2026-02-02T07:25:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "recusa": "PRODUTO_SEM_CUSTO",
+   "detalhes": {
+    "inicialEmFalta": [],
+    "semCusto": [
+     {
+      "produtoId": "P1",
+      "sku": "P1",
+      "nome": "Cimento 50 kg",
+      "quantidade": "8",
+      "sugestao": "1"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "regularizar o inventário de Janeiro",
+   "op": "regularizarInventario",
+   "hora": "2026-02-02T07:30:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-01",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": true,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "fechar sem apurar o IVA",
+   "op": "fechar",
+   "hora": "2026-02-02T07:35:00.000Z",
+   "recusa": "IMPEDIMENTOS",
+   "impedimentos": [
+    "IVA_NAO_APURADO"
+   ]
+  },
+  {
+   "nome": "apurar o IVA",
+   "op": "apurar",
+   "hora": "2026-02-02T07:40:00.000Z",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000001",
+     "periodo": "2026-01",
+     "data": "2026-01-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-01",
+     "historico": "Apuramento IVA 2026-01",
+     "valorTotal": "656.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "328.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "328.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "328.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "CREDITO",
+       "valor": "328.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-01",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-01 000001",
+     "liquidado": "328.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "0.00",
+     "saldo": "328.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "2050.30",
+       "taxa": "0.1600",
+       "imposto": "328.00",
+       "divergencia": "0.05"
+      },
+      {
+       "conta": "4437",
+       "nome": "IVA a pagar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "328.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "segundo apuramento",
+   "op": "apurar",
+   "hora": "2026-02-02T07:45:00.000Z",
+   "recusa": "PERIODO_JA_APURADO"
+  },
+  {
+   "nome": "abrir o caixa de Fevereiro",
+   "op": "abrirCaixa",
+   "hora": "2026-02-02T07:50:00.000Z",
+   "series": {
+    "CXS/2026": 3
+   },
+   "caixas": [
+    {
+     "numero": "CXS/2026/000002",
+     "terminal": "T1",
+     "responsavel": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-02-02T07:50:00.000Z",
+     "fechadaEm": null,
+     "fundoInicial": "500.00",
+     "contado": null,
+     "totalEntradas": "0.00",
+     "totalSaidas": "0.00",
+     "diferenca": null,
+     "observacoes": null
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000002",
+     "tipo": "ABERTURA",
+     "valor": "500.00",
+     "descricao": "Abertura de caixa — fundo inicial 500.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-02-02T07:50:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "fatura com o IVA apurado",
+   "op": "fatura",
+   "hora": "2026-02-02T07:55:00.000Z",
+   "recusa": "PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "fatura isenta com o IVA apurado",
+   "op": "fatura",
+   "hora": "2026-02-02T08:00:00.000Z",
+   "recusa": "PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "nota de crédito com o IVA apurado",
+   "op": "notaCredito",
+   "hora": "2026-02-02T08:05:00.000Z",
+   "recusa": "PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "nota de débito com o IVA apurado",
+   "op": "notaDebito",
+   "hora": "2026-02-02T08:10:00.000Z",
+   "recusa": "PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "cancelar uma nota de crédito com o IVA apurado",
+   "op": "cancelarNotaCredito",
+   "hora": "2026-02-02T08:15:00.000Z",
+   "recusa": "NC_PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "cancelar uma nota de débito com o IVA apurado",
+   "op": "cancelarNotaDebito",
+   "hora": "2026-02-02T08:20:00.000Z",
+   "recusa": "ND_PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "receber com o IVA apurado: passa, não toca no IVA",
+   "op": "receber",
+   "hora": "2026-02-02T08:25:00.000Z",
+   "documentos": [
+    {
+     "numero": "FAT/2026/000001",
+     "estado": "PARCIALMENTE_PAGA",
+     "totalPago": "100.00"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "CX",
+     "numero": "000002",
+     "periodo": "2026-01",
+     "data": "2026-01-31T05:00:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "FAT/2026/000001",
+     "historico": "Recebimento da factura FAT/2026/000001",
+     "valorTotal": "100.00",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "100.00",
+       "historico": null
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000002",
+     "tipo": "RECEBIMENTO",
+     "valor": "100.00",
+     "descricao": "Recebimento da factura FAT/2026/000001",
+     "documento": "FAT/2026/000001",
+     "autor": "Operador",
+     "data": "2026-02-02T08:25:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "estornar o apuramento com motivo curto",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T08:30:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "motivo"
+   ]
+  },
+  {
+   "nome": "estornar o apuramento",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T08:35:00.000Z",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000002",
+     "periodo": "2026-01",
+     "data": "2026-01-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "OP 2026-01 000001",
+     "historico": "ESTORNO: Apuramento IVA 2026-01",
+     "valorTotal": "656.00",
+     "partidas": [
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "328.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "DEBITO",
+       "valor": "328.00",
+       "historico": null
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "328.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "328.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "estornos": [
+    {
+     "lancamento": "OP 2026-01 000001",
+     "estornadoPor": "OP 2026-01 000002",
+     "motivo": "Faltava uma fatura de Janeiro"
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-01",
+     "versao": 1,
+     "estado": "ESTORNADO"
+    }
+   ]
+  },
+  {
+   "nome": "estornar outra vez",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T08:40:00.000Z",
+   "recusa": "TRANSICAO_INVALIDA"
+  },
+  {
+   "nome": "fechar com o apuramento estornado",
+   "op": "fechar",
+   "hora": "2026-02-02T08:45:00.000Z",
+   "recusa": "IMPEDIMENTOS",
+   "impedimentos": [
+    "IVA_NAO_APURADO"
+   ]
+  },
+  {
+   "nome": "a fatura que faltava",
+   "op": "fatura",
+   "hora": "2026-02-02T08:50:00.000Z",
+   "series": {
+    "FAT/2026": 4
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000003",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-01-31T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000003\",\"FATURA\",\"MZN\",\"2026-01-31T05:00:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "04a45bd7ddd2c6935b6ec711c6d9b4bf57d0c1f17fd3895befdfc7b7180d4a70",
+     "hash": "b3b6d5d56fd64bf1a40a094f0d56af64e5afc5e4672f9e7ee5d55997d88a24db",
+     "lancamento": "VD 2026-01 000007"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000007",
+     "periodo": "2026-01",
+     "data": "2026-01-31T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000003",
+     "historico": "Fatura FAT/2026/000003",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "Fatura FAT/2026/000003 — clientes a receber"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "Fatura FAT/2026/000003 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "Fatura FAT/2026/000003 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "voltar a apurar",
+   "op": "apurar",
+   "hora": "2026-02-02T08:55:00.000Z",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000003",
+     "periodo": "2026-01",
+     "data": "2026-01-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-01",
+     "historico": "Apuramento IVA 2026-01",
+     "valorTotal": "688.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "344.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "344.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "344.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "CREDITO",
+       "valor": "344.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-01",
+     "versao": 2,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-01 000003",
+     "liquidado": "344.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "0.00",
+     "saldo": "344.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "2150.30",
+       "taxa": "0.1600",
+       "imposto": "344.00",
+       "divergencia": "0.05"
+      },
+      {
+       "conta": "4437",
+       "nome": "IVA a pagar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "344.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar Janeiro",
+   "op": "fechar",
+   "hora": "2026-02-02T09:00:00.000Z",
+   "periodos": [
+    {
+     "periodo": "2026-01",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-02-02T09:00:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-01",
+     "em": "2026-02-02T09:00:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Caixa",
+       "codigo": "111",
+       "saldoCredor": "0.00",
+       "totalDebito": "448.00",
+       "saldoDevedor": "332.00",
+       "totalCredito": "116.00"
+      },
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "0.00",
+       "totalDebito": "2610.30",
+       "saldoDevedor": "2162.30",
+       "totalCredito": "448.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "720.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "720.00"
+      },
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "1000.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1000.00"
+      },
+      {
+       "nome": "IVA a pagar",
+       "codigo": "4437",
+       "saldoCredor": "344.00",
+       "totalDebito": "328.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "672.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "2150.30",
+       "totalDebito": "300.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "2450.30"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar outra vez",
+   "op": "fechar",
+   "hora": "2026-02-02T09:05:00.000Z",
+   "recusa": "PERIODO_JA_FECHADO"
+  },
+  {
+   "nome": "fatura no mês fechado",
+   "op": "fatura",
+   "hora": "2026-02-02T09:10:00.000Z",
+   "recusa": "PERIODO_FECHADO"
+  },
+  {
+   "nome": "nota de crédito no mês fechado",
+   "op": "notaCredito",
+   "hora": "2026-02-02T09:15:00.000Z",
+   "recusa": "PERIODO_FECHADO"
+  },
+  {
+   "nome": "nota de débito no mês fechado",
+   "op": "notaDebito",
+   "hora": "2026-02-02T09:20:00.000Z",
+   "recusa": "PERIODO_FECHADO"
+  },
+  {
+   "nome": "receber no mês fechado",
+   "op": "receber",
+   "hora": "2026-02-02T09:25:00.000Z",
+   "recusa": "PERIODO_FECHADO"
+  },
+  {
+   "nome": "cancelar uma nota de crédito do mês fechado",
+   "op": "cancelarNotaCredito",
+   "hora": "2026-02-02T09:30:00.000Z",
+   "recusa": "NC_PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "apurar o mês fechado",
+   "op": "apurar",
+   "hora": "2026-02-02T09:35:00.000Z",
+   "recusa": "PERIODO_FECHADO"
+  },
+  {
+   "nome": "estornar o apuramento do mês fechado",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T09:40:00.000Z",
+   "recusa": "PERIODO_FECHADO"
+  },
+  {
+   "nome": "reabrir com motivo curto",
+   "op": "reabrir",
+   "hora": "2026-02-02T09:45:00.000Z",
+   "recusa": "VALIDACAO",
+   "campos": [
+    "motivo"
+   ]
+  },
+  {
+   "nome": "reabrir Janeiro",
+   "op": "reabrir",
+   "hora": "2026-02-02T09:50:00.000Z",
+   "periodos": [
+    {
+     "periodo": "2026-01",
+     "estado": "ABERTO",
+     "fechadoEm": null,
+     "fechadoPor": null
+    }
+   ],
+   "reaberturas": [
+    {
+     "periodo": "2026-01",
+     "em": "2026-02-02T09:50:00.000Z",
+     "por": "Contabilista",
+     "motivo": "Apareceu outra fatura de Janeiro"
+    }
+   ]
+  },
+  {
+   "nome": "reabrir um mês aberto",
+   "op": "reabrir",
+   "hora": "2026-02-02T09:55:00.000Z",
+   "recusa": "PERIODO_NAO_FECHADO"
+  },
+  {
+   "nome": "reabrir não desfaz o apuramento",
+   "op": "fatura",
+   "hora": "2026-02-02T10:00:00.000Z",
+   "recusa": "PERIODO_IVA_APURADO"
+  },
+  {
+   "nome": "estornar o segundo apuramento",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T10:05:00.000Z",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000004",
+     "periodo": "2026-01",
+     "data": "2026-01-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "OP 2026-01 000003",
+     "historico": "ESTORNO: Apuramento IVA 2026-01",
+     "valorTotal": "688.00",
+     "partidas": [
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "344.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "DEBITO",
+       "valor": "344.00",
+       "historico": null
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "344.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "344.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "estornos": [
+    {
+     "lancamento": "OP 2026-01 000003",
+     "estornadoPor": "OP 2026-01 000004",
+     "motivo": "Apareceu outra fatura de Janeiro"
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-01",
+     "versao": 2,
+     "estado": "ESTORNADO"
+    }
+   ]
+  },
+  {
+   "nome": "fatura no mês reaberto",
+   "op": "fatura",
+   "hora": "2026-02-02T10:10:00.000Z",
+   "series": {
+    "FAT/2026": 5
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000004",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-01-31T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000004\",\"FATURA\",\"MZN\",\"2026-01-31T05:00:00.000Z\",\"400123456\",\"400000011\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "b3b6d5d56fd64bf1a40a094f0d56af64e5afc5e4672f9e7ee5d55997d88a24db",
+     "hash": "b47f73fb3c33514eeb01246c388638da71edcfa17015015ca57d5cb9dba64d85",
+     "lancamento": "VD 2026-01 000008"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000008",
+     "periodo": "2026-01",
+     "data": "2026-01-31T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000004",
+     "historico": "Fatura FAT/2026/000004",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "Fatura FAT/2026/000004 — clientes a receber"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "Fatura FAT/2026/000004 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "Fatura FAT/2026/000004 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "terceiro apuramento",
+   "op": "apurar",
+   "hora": "2026-02-02T10:15:00.000Z",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000005",
+     "periodo": "2026-01",
+     "data": "2026-01-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-01",
+     "historico": "Apuramento IVA 2026-01",
+     "valorTotal": "720.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "360.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "360.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "360.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "CREDITO",
+       "valor": "360.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-01",
+     "versao": 3,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-01 000005",
+     "liquidado": "360.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "0.00",
+     "saldo": "360.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "2250.30",
+       "taxa": "0.1600",
+       "imposto": "360.00",
+       "divergencia": "0.05"
+      },
+      {
+       "conta": "4437",
+       "nome": "IVA a pagar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "360.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar Janeiro de novo",
+   "op": "fechar",
+   "hora": "2026-02-02T10:20:00.000Z",
+   "periodos": [
+    {
+     "periodo": "2026-01",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-02-02T10:20:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-01",
+     "em": "2026-02-02T10:20:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Caixa",
+       "codigo": "111",
+       "saldoCredor": "0.00",
+       "totalDebito": "448.00",
+       "saldoDevedor": "332.00",
+       "totalCredito": "116.00"
+      },
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "0.00",
+       "totalDebito": "2726.30",
+       "saldoDevedor": "2278.30",
+       "totalCredito": "448.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "1080.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1080.00"
+      },
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "1704.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1704.00"
+      },
+      {
+       "nome": "IVA a pagar",
+       "codigo": "4437",
+       "saldoCredor": "360.00",
+       "totalDebito": "672.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1032.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "2250.30",
+       "totalDebito": "300.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "2550.30"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "declarar o IVA",
+   "op": "declarar",
+   "hora": "2026-02-02T10:25:00.000Z",
+   "apuramentos": [
+    {
+     "periodo": "2026-01",
+     "versao": 3,
+     "estado": "DECLARADO",
+     "declaradoEm": "2026-02-02T00:00:00.000Z",
+     "declaradoPor": "Contabilista",
+     "referencia": "AT-2026-01"
+    }
+   ]
+  },
+  {
+   "nome": "declarar outra vez",
+   "op": "declarar",
+   "hora": "2026-02-02T10:30:00.000Z",
+   "recusa": "TRANSICAO_INVALIDA"
+  },
+  {
+   "nome": "estornar um apuramento declarado",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T10:35:00.000Z",
+   "recusa": "TRANSICAO_INVALIDA"
+  },
+  {
+   "nome": "reabrir com o IVA declarado",
+   "op": "reabrir",
+   "hora": "2026-02-02T10:40:00.000Z",
+   "recusa": "IVA_JA_DECLARADO"
+  },
+  {
+   "nome": "nota de crédito de uma fatura de Janeiro",
+   "op": "notaCredito",
+   "hora": "2026-02-10T07:05:00.000Z",
+   "series": {
+    "NC/2026": 4
+   },
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000003",
+     "estado": "EMITIDA",
+     "documento": "FAT/2026/000001",
+     "motivo": "Artigo com defeito",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-02-10T05:00:00.000Z",
+     "subtotal": "500.00",
+     "ivaTotal": "80.00",
+     "total": "580.00",
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "5.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "500.00",
+       "ivaItem": "80.00",
+       "total": "580.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000003\",\"NOTA_CREDITO\",\"MZN\",\"2026-02-10T05:00:00.000Z\",\"400123456\",\"400000011\",\"500\",\"80\",\"580\",[[\"Cimento 50 kg\",\"5\",\"100\",\"0\",\"0.16\",\"500\",\"80\",\"580\",\"\"]],\"FAT/2026/000001\",\"Artigo com defeito\"]",
+     "hashAnterior": "e5e2f231be9054571ccb149de09c3b26f0e29dc5fa887277b982deca07880121",
+     "hash": "fd9c181c0159284afa59649d701900064ab51e7435ea5d1676ca5a5fd1f734ff",
+     "lancamento": "VD 2026-02 000001",
+     "formaLiquidacao": null,
+     "dataLiquidacao": null,
+     "lancamentoLiquidacao": null
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-02",
+     "data": "2026-02-10T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000003",
+     "historico": "Nota de crédito NC/2026/000003",
+     "valorTotal": "580.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "80.00",
+       "historico": "NC NC/2026/000003 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "500.00",
+       "historico": "NC NC/2026/000003 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "580.00",
+       "historico": "NC NC/2026/000003 — redução clientes"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "pedir e aprovar a devolução de uma venda de Janeiro",
+   "op": "pedirDevolucao",
+   "hora": "2026-02-10T07:10:00.000Z",
+   "diferenca": "aqui a devolução é um só pedido: este passo não existe",
+   "series": {
+    "NDV/2026": 3
+   },
+   "devolucoes": [
+    {
+     "numero": "NDV/2026/000002",
+     "estado": "APROVADA",
+     "venda": "VND/2026/000001",
+     "total": "116.00",
+     "reembolso": true,
+     "notaCredito": null
+    }
+   ]
+  },
+  {
+   "nome": "devolução de uma venda de Janeiro",
+   "op": "processarDevolucao",
+   "hora": "2026-02-10T07:15:00.000Z",
+   "series": {
+    "NC/2026": 5
+   },
+   "saldos": {
+    "P1 em L1": "9.00"
+   },
+   "notasCredito": [
+    {
+     "numero": "NC/2026/000004",
+     "estado": "LIQUIDADA",
+     "documento": "FR/2026/000001",
+     "motivo": "Devolução NDV/2026/000002: DEFEITO",
+     "nuitEmitente": "400123456",
+     "dataEmissao": "2026-02-10T07:15:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "ordem": 1,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null
+      }
+     ],
+     "serializacao": "[\"NC/2026/000004\",\"NOTA_CREDITO\",\"MZN\",\"2026-02-10T07:15:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FR/2026/000001\",\"Devolução NDV/2026/000002: DEFEITO\"]",
+     "hashAnterior": "fd9c181c0159284afa59649d701900064ab51e7435ea5d1676ca5a5fd1f734ff",
+     "hash": "efb72888ef4de39572c367cd6628948e4fe9ed839cb3a53dda673ea0006609c3",
+     "lancamento": "VD 2026-02 000002",
+     "formaLiquidacao": "DEVOLUCAO",
+     "dataLiquidacao": "2026-02-10T07:15:00.000Z",
+     "lancamentoLiquidacao": "CX 2026-02 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "CX",
+     "numero": "000001",
+     "periodo": "2026-02",
+     "data": "2026-02-10T07:15:00.000Z",
+     "origem": "PAGAMENTO",
+     "documento": "NC/2026/000004",
+     "historico": "Devolução em numerário da nota de crédito NC/2026/000004",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": null
+      },
+      {
+       "conta": "111",
+       "tipo": "CREDITO",
+       "valor": "116.00",
+       "historico": null
+      }
+     ]
+    },
+    {
+     "diario": "VD",
+     "numero": "000002",
+     "periodo": "2026-02",
+     "data": "2026-02-10T07:15:00.000Z",
+     "origem": "VENDA",
+     "documento": "NC/2026/000004",
+     "historico": "Nota de crédito NC/2026/000004",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "16.00",
+       "historico": "NC NC/2026/000004 — estorno IVA"
+      },
+      {
+       "conta": "711",
+       "tipo": "DEBITO",
+       "valor": "100.00",
+       "historico": "NC NC/2026/000004 — estorno receita"
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "116.00",
+       "historico": "NC NC/2026/000004 — redução clientes"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000002",
+     "tipo": "DEVOLUCAO",
+     "valor": "116.00",
+     "descricao": "Reembolso devolução NDV/2026/000002",
+     "documento": "NDV/2026/000002",
+     "autor": "Operador",
+     "data": "2026-02-10T07:15:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "ENTRADA",
+     "produto": "P1",
+     "quantidade": "1.00",
+     "de": null,
+     "para": "L1",
+     "documentoTipo": "DevolucaoVenda",
+     "documento": "NDV/2026/000002",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-02-10T07:15:00.000Z"
+    }
+   ],
+   "devolucoes": [
+    {
+     "numero": "NDV/2026/000002",
+     "estado": "PROCESSADA",
+     "notaCredito": "NC/2026/000004"
+    }
+   ]
+  },
+  {
+   "nome": "fechar o caixa de Fevereiro",
+   "op": "fecharCaixa",
+   "hora": "2026-02-10T07:20:00.000Z",
+   "caixas": [
+    {
+     "numero": "CXS/2026/000002",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-02-10T07:20:00.000Z",
+     "contado": "484.00",
+     "totalEntradas": "100.00",
+     "totalSaidas": "116.00",
+     "diferenca": "0.00"
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000002",
+     "tipo": "FECHAMENTO",
+     "valor": "484.00",
+     "descricao": "Fecho de caixa — fundo final 484.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-02-10T07:20:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "fatura de Março",
+   "op": "fatura",
+   "hora": "2026-03-10T07:05:00.000Z",
+   "series": {
+    "FAT/2026": 6
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000005",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-03-10T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "1000.00",
+     "ivaTotal": "160.00",
+     "total": "1160.00",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "10.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "1000.00",
+       "ivaItem": "160.00",
+       "total": "1160.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000005\",\"FATURA\",\"MZN\",\"2026-03-10T05:00:00.000Z\",\"400123456\",\"400000011\",\"1000\",\"160\",\"1160\",[[\"Cimento 50 kg\",\"10\",\"100\",\"0\",\"0.16\",\"1000\",\"160\",\"1160\",\"\"]]]",
+     "hashAnterior": "b47f73fb3c33514eeb01246c388638da71edcfa17015015ca57d5cb9dba64d85",
+     "hash": "7046401fc587109470207ff877d60919b70af30b307f0819214fc58be46270d3",
+     "lancamento": "VD 2026-03 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-03",
+     "data": "2026-03-10T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000005",
+     "historico": "Fatura FAT/2026/000005",
+     "valorTotal": "1160.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "1160.00",
+       "historico": "Fatura FAT/2026/000005 — clientes a receber"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "160.00",
+       "historico": "Fatura FAT/2026/000005 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "1000.00",
+       "historico": "Fatura FAT/2026/000005 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "caixa do último dia de Março",
+   "op": "abrirCaixa",
+   "hora": "2026-03-31T21:49:00.000Z",
+   "series": {
+    "CXS/2026": 4
+   },
+   "caixas": [
+    {
+     "numero": "CXS/2026/000003",
+     "terminal": "T1",
+     "responsavel": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-03-31T21:49:00.000Z",
+     "fechadaEm": null,
+     "fundoInicial": "100.00",
+     "contado": null,
+     "totalEntradas": "0.00",
+     "totalSaidas": "0.00",
+     "diferenca": null,
+     "observacoes": null
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000003",
+     "tipo": "ABERTURA",
+     "valor": "100.00",
+     "descricao": "Abertura de caixa — fundo inicial 100.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-03-31T21:49:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "sessão POS do último dia de Março",
+   "op": "abrirPos",
+   "hora": "2026-03-31T21:54:00.000Z",
+   "sessoesPos": [
+    {
+     "sessao": "POS3",
+     "caixa": "CXS/2026/000003",
+     "operador": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-03-31T21:54:00.000Z",
+     "fechadaEm": null
+    }
+   ]
+  },
+  {
+   "nome": "23:59 em Maputo ainda é Março",
+   "op": "vender",
+   "hora": "2026-03-31T21:59:00.000Z",
+   "venda": "VND/2026/000002",
+   "series": {
+    "VND/2026": 3,
+    "FR/2026": 3
+   },
+   "saldos": {
+    "P1 em L1": "8.00"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000002",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000002",
+     "caixa": "CXS/2026/000003",
+     "sessao": "POS3",
+     "operador": "Operador",
+     "data": "2026-03-31T21:59:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "produto": "P1",
+       "quantidade": "1.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "116.00",
+       "troco": null
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000002",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000002",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-31T21:59:00.000Z",
+     "dataVencimento": "2026-03-31T21:59:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "totalPago": "116.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000002\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-31T21:59:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "8d9aee86eb46c571841e9c96b94e2f7b1c0cf66b50930450aa65bad90e5d341a",
+     "hash": "71edcf9675518b7b7a6678eb7c801a73f3a3b4fe86c524446abddba5fb71e406",
+     "lancamento": "VD 2026-03 000002"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000002",
+     "periodo": "2026-03",
+     "data": "2026-03-31T21:59:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000002",
+     "historico": "Venda POS FR/2026/000002",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "FR/2026/000002 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "FR/2026/000002 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "FR/2026/000002 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000003",
+     "tipo": "VENDA",
+     "valor": "116.00",
+     "descricao": "Venda VND/2026/000002",
+     "documento": "VND/2026/000002",
+     "autor": "Operador",
+     "data": "2026-03-31T21:59:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "P1",
+     "quantidade": "1.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000002",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-31T21:59:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "00:05 em Maputo já é Abril",
+   "op": "vender",
+   "hora": "2026-03-31T22:05:00.000Z",
+   "venda": "VND/2026/000003",
+   "series": {
+    "VND/2026": 4,
+    "FR/2026": 4
+   },
+   "saldos": {
+    "P1 em L1": "7.00"
+   },
+   "vendas": [
+    {
+     "numero": "VND/2026/000003",
+     "estado": "CONCLUIDA",
+     "cliente": null,
+     "documento": "FR/2026/000003",
+     "caixa": "CXS/2026/000003",
+     "sessao": "POS3",
+     "operador": "Operador",
+     "data": "2026-03-31T22:05:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "linhas": [
+      {
+       "produto": "P1",
+       "quantidade": "1.00",
+       "precoUnitario": "100.00",
+       "descontoPercentagem": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00"
+      }
+     ],
+     "pagamentos": [
+      {
+       "tipo": "DINHEIRO",
+       "valor": "116.00",
+       "troco": null
+      }
+     ]
+    }
+   ],
+   "documentos": [
+    {
+     "numero": "FR/2026/000003",
+     "tipo": "FATURA_RECIBO",
+     "estado": "PAGA",
+     "venda": "VND/2026/000003",
+     "cliente": "CONSUMIDOR_FINAL",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "999999999",
+     "dataEmissao": "2026-03-31T22:05:00.000Z",
+     "dataVencimento": "2026-03-31T22:05:00.000Z",
+     "subtotal": "100.00",
+     "ivaTotal": "16.00",
+     "total": "116.00",
+     "totalPago": "116.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "100.00",
+       "ivaItem": "16.00",
+       "total": "116.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FR/2026/000003\",\"FATURA_RECIBO\",\"MZN\",\"2026-03-31T22:05:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]]]",
+     "hashAnterior": "71edcf9675518b7b7a6678eb7c801a73f3a3b4fe86c524446abddba5fb71e406",
+     "hash": "96f5aa282aca08fd7769fd12701da64af26d317e410eaa413eec0373e38bd9ee",
+     "lancamento": "VD 2026-04 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-04",
+     "data": "2026-03-31T22:05:00.000Z",
+     "origem": "VENDA",
+     "documento": "FR/2026/000003",
+     "historico": "Venda POS FR/2026/000003",
+     "valorTotal": "116.00",
+     "partidas": [
+      {
+       "conta": "111",
+       "tipo": "DEBITO",
+       "valor": "116.00",
+       "historico": "FR/2026/000003 — recebimento (DINHEIRO)"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "16.00",
+       "historico": "FR/2026/000003 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "100.00",
+       "historico": "FR/2026/000003 — receita de vendas"
+      }
+     ]
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000003",
+     "tipo": "VENDA",
+     "valor": "116.00",
+     "descricao": "Venda VND/2026/000003",
+     "documento": "VND/2026/000003",
+     "autor": "Operador",
+     "data": "2026-03-31T22:05:00.000Z"
+    }
+   ],
+   "movimentosStock": [
+    {
+     "tipo": "SAIDA",
+     "produto": "P1",
+     "quantidade": "1.00",
+     "de": "L1",
+     "para": null,
+     "documentoTipo": "Venda",
+     "documento": "VND/2026/000003",
+     "motivo": null,
+     "autor": "Operador",
+     "data": "2026-03-31T22:05:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "fechar o caixa já em Abril",
+   "op": "fecharCaixa",
+   "hora": "2026-03-31T22:10:00.000Z",
+   "caixas": [
+    {
+     "numero": "CXS/2026/000003",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-03-31T22:10:00.000Z",
+     "contado": "332.00",
+     "totalEntradas": "232.00",
+     "diferenca": "0.00"
+    }
+   ],
+   "sessoesPos": [
+    {
+     "sessao": "POS3",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-03-31T22:10:00.000Z"
+    }
+   ],
+   "movimentosCaixa": [
+    {
+     "caixa": "CXS/2026/000003",
+     "tipo": "FECHAMENTO",
+     "valor": "332.00",
+     "descricao": "Fecho de caixa — fundo final 332.00 MZN",
+     "documento": null,
+     "autor": "Operador",
+     "data": "2026-03-31T22:10:00.000Z"
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário de Fevereiro",
+   "op": "regularizarInventario",
+   "hora": "2026-04-03T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-02",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário de Março",
+   "op": "regularizarInventario",
+   "hora": "2026-04-03T07:10:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-03",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "apurar um mês só de devoluções",
+   "op": "apurar",
+   "hora": "2026-04-03T07:15:00.000Z",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito",
+   "apuramentos": [
+    {
+     "periodo": "2026-02",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": null,
+     "liquidado": "0.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "0.00",
+     "saldo": "0.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": []
+    }
+   ]
+  },
+  {
+   "nome": "apurar Março: o crédito das devoluções não entra",
+   "op": "apurar",
+   "hora": "2026-04-03T07:20:00.000Z",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000001",
+     "periodo": "2026-03",
+     "data": "2026-03-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-03",
+     "historico": "Apuramento IVA 2026-03",
+     "valorTotal": "352.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "176.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "176.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "176.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "CREDITO",
+       "valor": "176.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-03",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-03 000001",
+     "liquidado": "176.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "0.00",
+     "saldo": "176.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "1100.00",
+       "taxa": "0.1600",
+       "imposto": "176.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4437",
+       "nome": "IVA a pagar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "176.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar Março com Fevereiro por fechar",
+   "op": "fechar",
+   "hora": "2026-04-03T07:25:00.000Z",
+   "recusa": "IMPEDIMENTOS",
+   "impedimentos": [
+    "PERIODO_ANTERIOR_ABERTO"
+   ]
+  },
+  {
+   "nome": "fechar Fevereiro",
+   "op": "fechar",
+   "hora": "2026-04-03T07:30:00.000Z",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito",
+   "periodos": [
+    {
+     "periodo": "2026-02",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-04-03T07:30:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-02",
+     "em": "2026-04-03T07:30:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Caixa",
+       "codigo": "111",
+       "saldoCredor": "116.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "116.00"
+      },
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "580.00",
+       "totalDebito": "116.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "696.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "96.00",
+       "saldoDevedor": "96.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "0.00",
+       "totalDebito": "600.00",
+       "saldoDevedor": "600.00",
+       "totalCredito": "0.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar Março",
+   "op": "fechar",
+   "hora": "2026-04-03T07:35:00.000Z",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito",
+   "periodos": [
+    {
+     "periodo": "2026-03",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-04-03T07:35:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-03",
+     "em": "2026-04-03T07:35:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Caixa",
+       "codigo": "111",
+       "saldoCredor": "0.00",
+       "totalDebito": "116.00",
+       "saldoDevedor": "116.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "0.00",
+       "totalDebito": "1160.00",
+       "saldoDevedor": "1160.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "176.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "176.00"
+      },
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "176.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "176.00"
+      },
+      {
+       "nome": "IVA a pagar",
+       "codigo": "4437",
+       "saldoCredor": "176.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "176.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "1100.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1100.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "reabrir Fevereiro com Março fechado",
+   "op": "reabrir",
+   "hora": "2026-04-03T07:40:00.000Z",
+   "diferenca": "aqui só se reabre o último mês fechado",
+   "periodos": [
+    {
+     "periodo": "2026-02",
+     "estado": "ABERTO",
+     "fechadoEm": null,
+     "fechadoPor": null
+    }
+   ],
+   "reaberturas": [
+    {
+     "periodo": "2026-02",
+     "em": "2026-04-03T07:40:00.000Z",
+     "por": "Contabilista",
+     "motivo": "Rever as devoluções"
+    }
+   ]
+  },
+  {
+   "nome": "fechar Fevereiro de novo",
+   "op": "fechar",
+   "hora": "2026-04-03T07:45:00.000Z",
+   "diferenca": "aqui só se reabre o último mês fechado",
+   "periodos": [
+    {
+     "periodo": "2026-02",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-04-03T07:45:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-02",
+     "em": "2026-04-03T07:45:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Caixa",
+       "codigo": "111",
+       "saldoCredor": "116.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "116.00"
+      },
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "580.00",
+       "totalDebito": "116.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "696.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "96.00",
+       "saldoDevedor": "96.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "0.00",
+       "totalDebito": "600.00",
+       "saldoDevedor": "600.00",
+       "totalCredito": "0.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "regularização de IVA a favor da empresa",
+   "op": "lancarAMao",
+   "hora": "2026-04-20T07:05:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000001",
+     "periodo": "2026-04",
+     "data": "2026-04-20T05:00:00.000Z",
+     "origem": "MANUAL",
+     "documento": null,
+     "historico": "Regularização de IVA a favor da empresa",
+     "valorTotal": "300.00",
+     "partidas": [
+      {
+       "conta": "44341",
+       "tipo": "DEBITO",
+       "valor": "300.00",
+       "historico": null
+      },
+      {
+       "conta": "411",
+       "tipo": "CREDITO",
+       "valor": "300.00",
+       "historico": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: Abril fica a recuperar",
+   "op": "regularizarInventario",
+   "hora": "2026-05-04T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-04",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "apurar: Abril fica a recuperar",
+   "op": "apurar",
+   "hora": "2026-05-04T07:10:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000002",
+     "periodo": "2026-04",
+     "data": "2026-04-30T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-04",
+     "historico": "Apuramento IVA 2026-04",
+     "valorTotal": "584.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "16.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "284.00",
+       "historico": null
+      },
+      {
+       "conta": "4438",
+       "tipo": "DEBITO",
+       "valor": "284.00",
+       "historico": null
+      },
+      {
+       "conta": "44341",
+       "tipo": "CREDITO",
+       "valor": "300.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "284.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-04",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-04 000002",
+     "liquidado": "16.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "-300.00",
+     "creditoAnterior": "0.00",
+     "saldo": "-284.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "100.00",
+       "taxa": "0.1600",
+       "imposto": "16.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4438",
+       "nome": "IVA a recuperar",
+       "tipo": "DEBITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "284.00",
+       "divergencia": null
+      },
+      {
+       "conta": "44341",
+       "nome": "Mensais a favor do sujeito passivo",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "300.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar: Abril fica a recuperar",
+   "op": "fechar",
+   "hora": "2026-05-04T07:15:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "periodos": [
+    {
+     "periodo": "2026-04",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-05-04T07:15:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-04",
+     "em": "2026-05-04T07:15:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Caixa",
+       "codigo": "111",
+       "saldoCredor": "0.00",
+       "totalDebito": "116.00",
+       "saldoDevedor": "116.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "300.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "300.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "16.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "16.00"
+      },
+      {
+       "nome": "Mensais a favor do sujeito passivo",
+       "codigo": "44341",
+       "saldoCredor": "0.00",
+       "totalDebito": "300.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "300.00"
+      },
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "284.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "284.00"
+      },
+      {
+       "nome": "IVA a recuperar",
+       "codigo": "4438",
+       "saldoCredor": "0.00",
+       "totalDebito": "284.00",
+       "saldoDevedor": "284.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "100.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "100.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fatura de Maio",
+   "op": "fatura",
+   "hora": "2026-05-20T07:05:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "series": {
+    "FAT/2026": 7
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000006",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-05-20T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "1000.00",
+     "ivaTotal": "160.00",
+     "total": "1160.00",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "10.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "1000.00",
+       "ivaItem": "160.00",
+       "total": "1160.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000006\",\"FATURA\",\"MZN\",\"2026-05-20T05:00:00.000Z\",\"400123456\",\"400000011\",\"1000\",\"160\",\"1160\",[[\"Cimento 50 kg\",\"10\",\"100\",\"0\",\"0.16\",\"1000\",\"160\",\"1160\",\"\"]]]",
+     "hashAnterior": "7046401fc587109470207ff877d60919b70af30b307f0819214fc58be46270d3",
+     "hash": "3aa886a531ff342ad38ebc795410a87ff8b179b4fba827575c352993a3028f14",
+     "lancamento": "VD 2026-05 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-05",
+     "data": "2026-05-20T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000006",
+     "historico": "Fatura FAT/2026/000006",
+     "valorTotal": "1160.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "1160.00",
+       "historico": "Fatura FAT/2026/000006 — clientes a receber"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "160.00",
+       "historico": "Fatura FAT/2026/000006 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "1000.00",
+       "historico": "Fatura FAT/2026/000006 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: em Maio entra o crédito de Abril e ainda sobra",
+   "op": "regularizarInventario",
+   "hora": "2026-06-04T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-05",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "apurar: em Maio entra o crédito de Abril e ainda sobra",
+   "op": "apurar",
+   "hora": "2026-06-04T07:10:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000001",
+     "periodo": "2026-05",
+     "data": "2026-05-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-05",
+     "historico": "Apuramento IVA 2026-05",
+     "valorTotal": "568.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "160.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "284.00",
+       "historico": null
+      },
+      {
+       "conta": "4438",
+       "tipo": "DEBITO",
+       "valor": "124.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "124.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "160.00",
+       "historico": null
+      },
+      {
+       "conta": "4438",
+       "tipo": "CREDITO",
+       "valor": "284.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-05",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-05 000001",
+     "liquidado": "160.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "284.00",
+     "saldo": "-124.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "1000.00",
+       "taxa": "0.1600",
+       "imposto": "160.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4438",
+       "nome": "IVA a recuperar",
+       "tipo": "DEBITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "124.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4438",
+       "nome": "IVA a recuperar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "284.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar: em Maio entra o crédito de Abril e ainda sobra",
+   "op": "fechar",
+   "hora": "2026-06-04T07:15:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "periodos": [
+    {
+     "periodo": "2026-05",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-06-04T07:15:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-05",
+     "em": "2026-06-04T07:15:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "0.00",
+       "totalDebito": "1160.00",
+       "saldoDevedor": "1160.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "160.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "160.00"
+      },
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "284.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "284.00"
+      },
+      {
+       "nome": "IVA a recuperar",
+       "codigo": "4438",
+       "saldoCredor": "160.00",
+       "totalDebito": "124.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "284.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "1000.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1000.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: Junho sem movimento, com crédito",
+   "op": "regularizarInventario",
+   "hora": "2026-07-03T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-06",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "apurar: Junho sem movimento, com crédito",
+   "op": "apurar",
+   "hora": "2026-07-03T07:10:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000001",
+     "periodo": "2026-06",
+     "data": "2026-06-30T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-06",
+     "historico": "Apuramento IVA 2026-06",
+     "valorTotal": "248.00",
+     "partidas": [
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "124.00",
+       "historico": null
+      },
+      {
+       "conta": "4438",
+       "tipo": "DEBITO",
+       "valor": "124.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "124.00",
+       "historico": null
+      },
+      {
+       "conta": "4438",
+       "tipo": "CREDITO",
+       "valor": "124.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-06",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-06 000001",
+     "liquidado": "0.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "124.00",
+     "saldo": "-124.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "4438",
+       "nome": "IVA a recuperar",
+       "tipo": "DEBITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "124.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4438",
+       "nome": "IVA a recuperar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "124.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar: Junho sem movimento, com crédito",
+   "op": "fechar",
+   "hora": "2026-07-03T07:15:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "periodos": [
+    {
+     "periodo": "2026-06",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-07-03T07:15:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-06",
+     "em": "2026-07-03T07:15:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "124.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "124.00"
+      },
+      {
+       "nome": "IVA a recuperar",
+       "codigo": "4438",
+       "saldoCredor": "0.00",
+       "totalDebito": "124.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "124.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fatura de Julho",
+   "op": "fatura",
+   "hora": "2026-07-20T07:05:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "series": {
+    "FAT/2026": 8
+   },
+   "documentos": [
+    {
+     "numero": "FAT/2026/000007",
+     "tipo": "FATURA",
+     "estado": "EMITIDA",
+     "venda": null,
+     "cliente": "K",
+     "nuitEmitente": "400123456",
+     "nuitCliente": "400000011",
+     "dataEmissao": "2026-07-20T05:00:00.000Z",
+     "dataVencimento": "2027-12-31T05:00:00.000Z",
+     "subtotal": "1000.00",
+     "ivaTotal": "160.00",
+     "total": "1160.00",
+     "totalPago": "0.00",
+     "dataPagamento": null,
+     "linhas": [
+      {
+       "ordem": 0,
+       "produto": "P1",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "10.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.1600",
+       "subtotal": "1000.00",
+       "ivaItem": "160.00",
+       "total": "1160.00",
+       "motivoIsencao": null,
+       "contaVendas": "711"
+      }
+     ],
+     "serializacao": "[\"FAT/2026/000007\",\"FATURA\",\"MZN\",\"2026-07-20T05:00:00.000Z\",\"400123456\",\"400000011\",\"1000\",\"160\",\"1160\",[[\"Cimento 50 kg\",\"10\",\"100\",\"0\",\"0.16\",\"1000\",\"160\",\"1160\",\"\"]]]",
+     "hashAnterior": "3aa886a531ff342ad38ebc795410a87ff8b179b4fba827575c352993a3028f14",
+     "hash": "29b9b9f6ca1797ffe2c0994f65780941955e1894e0d560501177cf4f6cd434d5",
+     "lancamento": "VD 2026-07 000001"
+    }
+   ],
+   "lancamentos": [
+    {
+     "diario": "VD",
+     "numero": "000001",
+     "periodo": "2026-07",
+     "data": "2026-07-20T05:00:00.000Z",
+     "origem": "VENDA",
+     "documento": "FAT/2026/000007",
+     "historico": "Fatura FAT/2026/000007",
+     "valorTotal": "1160.00",
+     "partidas": [
+      {
+       "conta": "411",
+       "tipo": "DEBITO",
+       "valor": "1160.00",
+       "historico": "Fatura FAT/2026/000007 — clientes a receber"
+      },
+      {
+       "conta": "44331",
+       "tipo": "CREDITO",
+       "valor": "160.00",
+       "historico": "Fatura FAT/2026/000007 — IVA liquidado"
+      },
+      {
+       "conta": "711",
+       "tipo": "CREDITO",
+       "valor": "1000.00",
+       "historico": "Fatura FAT/2026/000007 — receita de vendas"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: em Julho o crédito acaba e há imposto a pagar",
+   "op": "regularizarInventario",
+   "hora": "2026-08-04T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-07",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "apurar: em Julho o crédito acaba e há imposto a pagar",
+   "op": "apurar",
+   "hora": "2026-08-04T07:10:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "lancamentos": [
+    {
+     "diario": "OP",
+     "numero": "000001",
+     "periodo": "2026-07",
+     "data": "2026-07-31T21:59:59.999Z",
+     "origem": "AJUSTE",
+     "documento": "2026-07",
+     "historico": "Apuramento IVA 2026-07",
+     "valorTotal": "320.00",
+     "partidas": [
+      {
+       "conta": "44331",
+       "tipo": "DEBITO",
+       "valor": "160.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "124.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "DEBITO",
+       "valor": "36.00",
+       "historico": null
+      },
+      {
+       "conta": "4435",
+       "tipo": "CREDITO",
+       "valor": "160.00",
+       "historico": null
+      },
+      {
+       "conta": "4437",
+       "tipo": "CREDITO",
+       "valor": "36.00",
+       "historico": null
+      },
+      {
+       "conta": "4438",
+       "tipo": "CREDITO",
+       "valor": "124.00",
+       "historico": null
+      }
+     ]
+    }
+   ],
+   "apuramentos": [
+    {
+     "periodo": "2026-07",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": "OP 2026-07 000001",
+     "liquidado": "160.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "124.00",
+     "saldo": "36.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": [
+      {
+       "conta": "44331",
+       "nome": "Operações gerais",
+       "tipo": "DEBITO",
+       "base": "1000.00",
+       "taxa": "0.1600",
+       "imposto": "160.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4437",
+       "nome": "IVA a pagar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "36.00",
+       "divergencia": null
+      },
+      {
+       "conta": "4438",
+       "nome": "IVA a recuperar",
+       "tipo": "CREDITO",
+       "base": null,
+       "taxa": null,
+       "imposto": "124.00",
+       "divergencia": null
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "fechar: em Julho o crédito acaba e há imposto a pagar",
+   "op": "fechar",
+   "hora": "2026-08-04T07:15:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "periodos": [
+    {
+     "periodo": "2026-07",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-08-04T07:15:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-07",
+     "em": "2026-08-04T07:15:00.000Z",
+     "por": "Contabilista",
+     "balancete": [
+      {
+       "nome": "Clientes c/c",
+       "codigo": "411",
+       "saldoCredor": "0.00",
+       "totalDebito": "1160.00",
+       "saldoDevedor": "1160.00",
+       "totalCredito": "0.00"
+      },
+      {
+       "nome": "Operações gerais",
+       "codigo": "44331",
+       "saldoCredor": "0.00",
+       "totalDebito": "160.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "160.00"
+      },
+      {
+       "nome": "IVA apuramento",
+       "codigo": "4435",
+       "saldoCredor": "0.00",
+       "totalDebito": "160.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "160.00"
+      },
+      {
+       "nome": "IVA a pagar",
+       "codigo": "4437",
+       "saldoCredor": "36.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "36.00"
+      },
+      {
+       "nome": "IVA a recuperar",
+       "codigo": "4438",
+       "saldoCredor": "124.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "124.00"
+      },
+      {
+       "nome": "Mercadorias",
+       "codigo": "711",
+       "saldoCredor": "1000.00",
+       "totalDebito": "0.00",
+       "saldoDevedor": "0.00",
+       "totalCredito": "1000.00"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: Agosto sem movimento nem crédito",
+   "op": "regularizarInventario",
+   "hora": "2026-09-03T07:05:00.000Z",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "regularizacoesInventario": [
+    {
+     "periodo": "2026-08",
+     "versao": 1,
+     "estado": "REGULARIZADA",
+     "inicial": false,
+     "inventarioInicial": "0.00",
+     "compras": "0.00",
+     "inventarioFinal": "0.00",
+     "custoDasVendas": "0.00",
+     "lancamento": null
+    }
+   ]
+  },
+  {
+   "nome": "apurar: Agosto sem movimento nem crédito",
+   "op": "apurar",
+   "hora": "2026-09-03T07:10:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "apuramentos": [
+    {
+     "periodo": "2026-08",
+     "versao": 1,
+     "estado": "APURADO",
+     "lancamento": null,
+     "liquidado": "0.00",
+     "dedutivel": "0.00",
+     "regularizacoes": "0.00",
+     "creditoAnterior": "0.00",
+     "saldo": "0.00",
+     "por": "Contabilista",
+     "declaradoEm": null,
+     "declaradoPor": null,
+     "referencia": null,
+     "linhas": []
+    }
+   ]
+  },
+  {
+   "nome": "fechar: Agosto sem movimento nem crédito",
+   "op": "fechar",
+   "hora": "2026-09-03T07:15:00.000Z",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+   "periodos": [
+    {
+     "periodo": "2026-08",
+     "estado": "FECHADO",
+     "fechadoEm": "2026-09-03T07:15:00.000Z",
+     "fechadoPor": "Contabilista"
+    }
+   ],
+   "fechos": [
+    {
+     "periodo": "2026-08",
+     "em": "2026-09-03T07:15:00.000Z",
+     "por": "Contabilista",
+     "balancete": []
+    }
+   ]
+  }
+ ],
+ "fim": {
+  "series": {
+   "FAT/2026": 8,
+   "FAT/2027": 1,
+   "NC/2026": 5,
+   "NC/2027": 1,
+   "ND/2026": 2,
+   "ND/2027": 1,
+   "VND/2026": 4,
+   "VND/2027": 1,
+   "CXS/2026": 4,
+   "CXS/2027": 1,
+   "FR/2026": 4,
+   "FR/2027": 1
+  },
+  "periodos": {
+   "2026-01": "FECHADO",
+   "2026-02": "FECHADO",
+   "2026-03": "FECHADO",
+   "2026-04": "FECHADO",
+   "2026-05": "FECHADO",
+   "2026-06": "FECHADO",
+   "2026-07": "FECHADO",
+   "2026-08": "FECHADO"
+  },
+  "integridade": {
+   "documentosVerificados": 15,
+   "semHash": 0,
+   "divergencias": []
+  },
+  "balancetes": [
+   {
+    "dataInicio": "2026-01-01",
+    "dataFim": "2026-01-31",
+    "totalDebitos": "6930.30",
+    "totalCreditos": "6930.30",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "0.00",
+      "debitos": "448.00",
+      "creditos": "116.00",
+      "saldoAtual": "332.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "0.00",
+      "debitos": "2726.30",
+      "creditos": "448.00",
+      "saldoAtual": "2278.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "0.00",
+      "debitos": "1080.00",
+      "creditos": "1080.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "1704.00",
+      "creditos": "1704.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "0.00",
+      "debitos": "672.00",
+      "creditos": "1032.00",
+      "saldoAtual": "-360.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "0.00",
+      "debitos": "300.00",
+      "creditos": "2550.30",
+      "saldoAtual": "2250.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-02-01",
+    "dataFim": "2026-02-28",
+    "totalDebitos": "812.00",
+    "totalCreditos": "812.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "332.00",
+      "debitos": "0.00",
+      "creditos": "116.00",
+      "saldoAtual": "216.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "2278.30",
+      "debitos": "116.00",
+      "creditos": "696.00",
+      "saldoAtual": "1698.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "0.00",
+      "debitos": "96.00",
+      "creditos": "0.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-360.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-360.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "2250.30",
+      "debitos": "600.00",
+      "creditos": "0.00",
+      "saldoAtual": "1650.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-03-01",
+    "dataFim": "2026-03-31",
+    "totalDebitos": "1628.00",
+    "totalCreditos": "1628.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "216.00",
+      "debitos": "116.00",
+      "creditos": "0.00",
+      "saldoAtual": "332.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "1698.30",
+      "debitos": "1160.00",
+      "creditos": "0.00",
+      "saldoAtual": "2858.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "-96.00",
+      "debitos": "176.00",
+      "creditos": "176.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "176.00",
+      "creditos": "176.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-360.00",
+      "debitos": "0.00",
+      "creditos": "176.00",
+      "saldoAtual": "-536.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "1650.30",
+      "debitos": "0.00",
+      "creditos": "1100.00",
+      "saldoAtual": "2750.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-04-01",
+    "dataFim": "2026-04-30",
+    "totalDebitos": "1000.00",
+    "totalCreditos": "1000.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "332.00",
+      "debitos": "116.00",
+      "creditos": "0.00",
+      "saldoAtual": "448.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "2858.30",
+      "debitos": "0.00",
+      "creditos": "300.00",
+      "saldoAtual": "2558.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "-96.00",
+      "debitos": "16.00",
+      "creditos": "16.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "44341",
+      "nome": "Mensais a favor do sujeito passivo",
+      "saldoAnterior": "0.00",
+      "debitos": "300.00",
+      "creditos": "300.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "284.00",
+      "creditos": "284.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-536.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-536.00"
+     },
+     {
+      "codigo": "4438",
+      "nome": "IVA a recuperar",
+      "saldoAnterior": "0.00",
+      "debitos": "284.00",
+      "creditos": "0.00",
+      "saldoAtual": "284.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "2750.30",
+      "debitos": "0.00",
+      "creditos": "100.00",
+      "saldoAtual": "2850.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-05-01",
+    "dataFim": "2026-05-31",
+    "totalDebitos": "1728.00",
+    "totalCreditos": "1728.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "448.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "448.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "2558.30",
+      "debitos": "1160.00",
+      "creditos": "0.00",
+      "saldoAtual": "3718.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "-96.00",
+      "debitos": "160.00",
+      "creditos": "160.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "284.00",
+      "creditos": "284.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-536.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-536.00"
+     },
+     {
+      "codigo": "4438",
+      "nome": "IVA a recuperar",
+      "saldoAnterior": "284.00",
+      "debitos": "124.00",
+      "creditos": "284.00",
+      "saldoAtual": "124.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "2850.30",
+      "debitos": "0.00",
+      "creditos": "1000.00",
+      "saldoAtual": "3850.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-06-01",
+    "dataFim": "2026-06-30",
+    "totalDebitos": "248.00",
+    "totalCreditos": "248.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "448.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "448.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "3718.30",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "3718.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "-96.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "124.00",
+      "creditos": "124.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-536.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-536.00"
+     },
+     {
+      "codigo": "4438",
+      "nome": "IVA a recuperar",
+      "saldoAnterior": "124.00",
+      "debitos": "124.00",
+      "creditos": "124.00",
+      "saldoAtual": "124.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "3850.30",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "3850.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-07-01",
+    "dataFim": "2026-07-31",
+    "totalDebitos": "1480.00",
+    "totalCreditos": "1480.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "448.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "448.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "3718.30",
+      "debitos": "1160.00",
+      "creditos": "0.00",
+      "saldoAtual": "4878.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "-96.00",
+      "debitos": "160.00",
+      "creditos": "160.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "160.00",
+      "creditos": "160.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-536.00",
+      "debitos": "0.00",
+      "creditos": "36.00",
+      "saldoAtual": "-572.00"
+     },
+     {
+      "codigo": "4438",
+      "nome": "IVA a recuperar",
+      "saldoAnterior": "124.00",
+      "debitos": "0.00",
+      "creditos": "124.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "3850.30",
+      "debitos": "0.00",
+      "creditos": "1000.00",
+      "saldoAtual": "4850.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-08-01",
+    "dataFim": "2026-08-31",
+    "totalDebitos": "0.00",
+    "totalCreditos": "0.00",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "448.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "448.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "4878.30",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "4878.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "-96.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "-572.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-572.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "4850.30",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "4850.30"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-01-01",
+    "dataFim": "2026-12-31",
+    "totalDebitos": "13826.30",
+    "totalCreditos": "13826.30",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "0.00",
+      "debitos": "680.00",
+      "creditos": "232.00",
+      "saldoAtual": "448.00"
+     },
+     {
+      "codigo": "411",
+      "nome": "Clientes c/c",
+      "saldoAnterior": "0.00",
+      "debitos": "6322.30",
+      "creditos": "1444.00",
+      "saldoAtual": "4878.30"
+     },
+     {
+      "codigo": "44331",
+      "nome": "Operações gerais",
+      "saldoAnterior": "0.00",
+      "debitos": "1688.00",
+      "creditos": "1592.00",
+      "saldoAtual": "-96.00"
+     },
+     {
+      "codigo": "44341",
+      "nome": "Mensais a favor do sujeito passivo",
+      "saldoAnterior": "0.00",
+      "debitos": "300.00",
+      "creditos": "300.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4435",
+      "nome": "IVA apuramento",
+      "saldoAnterior": "0.00",
+      "debitos": "2732.00",
+      "creditos": "2732.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "4437",
+      "nome": "IVA a pagar",
+      "saldoAnterior": "0.00",
+      "debitos": "672.00",
+      "creditos": "1244.00",
+      "saldoAtual": "-572.00"
+     },
+     {
+      "codigo": "4438",
+      "nome": "IVA a recuperar",
+      "saldoAnterior": "0.00",
+      "debitos": "532.00",
+      "creditos": "532.00",
+      "saldoAtual": "0.00"
+     },
+     {
+      "codigo": "711",
+      "nome": "Mercadorias",
+      "saldoAnterior": "0.00",
+      "debitos": "900.00",
+      "creditos": "5750.30",
+      "saldoAtual": "4850.30"
+     }
+    ]
+   }
+  ]
+ }
+}
