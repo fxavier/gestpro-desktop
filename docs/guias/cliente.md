@@ -54,7 +54,10 @@ O Posto e o Servidor têm de ter a mesma versão.
 
 Faça isto no computador do Servidor.
 
-1. Abra «Dados de acesso ao servidor GestPro» (no menu Iniciar ou nas aplicações; no macOS é «Dados de acesso», em Aplicações/GestPro Servidor).
+1. Abra os dados de acesso. É um atalho, não uma pasta:
+   - **Windows**: abra o menu Iniciar, escreva «Dados de acesso» e abra «Dados de acesso ao servidor GestPro». Aceite o pedido de administrador.
+   - **Ubuntu**: procure nas aplicações «Dados de acesso ao servidor GestPro» e escreva a palavra-passe do computador.
+   - **macOS**: no Finder, abra Aplicações, depois a pasta «GestPro Servidor», e depois «Dados de acesso».
 2. Aponte o «Endereço», a «Impressão digital» e o «Código de arranque». A impressão digital é uma sequência longa que identifica o seu Servidor.
 3. Abra o GestPro. Aparece «Ligar ao servidor».
 4. Escreva o «Endereço do servidor» e a «Impressão digital do certificado». Carregue em «Ligar».
@@ -104,7 +107,7 @@ Para ligar um balcão ao computador: em «Postos», em «Onde funciona cada Term
 3. Em «Importar», escolha o ficheiro em «Importar Licença (ficheiro .lic)».
 4. Aparece «Licença aplicada.».
 
-Os pacotes de teste mostram uma faixa amarela («Pacote de teste. O que aqui se emite não tem valor fiscal.»). O que emitirem não vale nada fiscalmente. Nunca misture dados de teste com dados verdadeiros.
+Um pacote de teste mostra uma faixa amarela («Pacote de teste. O que aqui se emite não tem valor fiscal.») e marca os documentos fiscais com «PACOTE DE TESTE, SEM VALOR FISCAL». Um pacote de teste e um pacote normal **não partilham dados**: um não arranca com a base criada pelo outro, nem repõe as cópias dele.
 
 ### Avisos e tolerância
 
@@ -306,7 +309,16 @@ Se o «Início» disser «A numeração está por confirmar», não se emite nad
 4. Peça uma Licença nova.
 5. Decida a numeração com o apoio.
 6. Escolha outra vez o destino das cópias.
-7. Em cada Posto, se aparecer o aviso de ligação, use «Indicar a ligação de novo».
+7. Emparelhe **todos** os Postos outra vez (em baixo).
+
+**Os Postos depois de mudar de Servidor.** O computador novo tem uma «Impressão digital» nova. Os Postos antigos vêm na cópia, mas já não servem.
+
+1. No Servidor novo, ligue a janela com os dados de acesso novos.
+2. Escolha «Repor o acesso do administrador», com o Código de recuperação. Este computador fica emparelhado.
+3. **Escreva o Código de recuperação novo** que aparece. Guarde também o antigo, para as cópias já feitas.
+4. Em «Postos», use «Desactivar» nos Postos antigos e gere um código para cada computador.
+5. Em cada Posto, use «Mudar de servidor» ou «Indicar a ligação de novo», escreva o endereço e a impressão digital novos e emparelhe (ponto 5).
+6. Em «Postos», ligue outra vez cada Terminal POS ao seu computador.
 
 Não apague nada no computador antigo antes de confirmar que o novo funciona.
 
@@ -356,11 +368,12 @@ Nesta versão não há um fecho do mês. Pode:
 
 ## Ainda não disponível nesta versão
 
-Não conte com isto. Está planeado:
+Já está decidido como vai ser, mas **ainda não está feito**. Não conte com isto:
 
-- Actualizar os Postos a partir do Servidor, e voltar atrás sozinho se a actualização falhar. No Ubuntu: Por decidir: 4.2.
-- Fecho do mês e apuramento do IVA. Por decidir: 4.3.
+- **Piloto em ensaio:** Licença do tipo `DEMONSTRACAO`, séries começadas por `ENS-` e documentos marcados «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO». Não é a marca «PACOTE DE TESTE, SEM VALOR FISCAL», que já existe e é só dos pacotes de teste.
+- **Passar a produção:** começa-se numa base nova. Produtos, clientes e stock entram por ficheiro CSV. Os documentos de ensaio não passam.
+- **Actualizar os Postos** a partir do Servidor, e voltar atrás sozinho se falhar. No Ubuntu, o próprio programa instala o `.deb`; a pasta sem internet, com `instalar.sh`, fica como recurso.
+- **Fecho do mês:** sem o custo das vendas, com um aviso que fica gravado. Mostra só o IVA das vendas. O contabilista ainda não validou esta forma de fechar.
 - Ficheiro mensal para a AT.
 - Renovar a Licença pela internet.
 - Uma página com todos os avisos.
-- Documentos de ensaio marcados «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO». Por decidir: 4.1.

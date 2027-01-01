@@ -106,7 +106,7 @@ Na primeira ligação, o ecrã fala nos ficheiros `impressao-digital.txt` e `arr
 |---|---|
 | Dados da empresa por preencher (EMPRESA_POR_PREENCHER) | «Empresa», preencher e «Gravar». |
 | Numeração por confirmar (SERIES_POR_CONFIRMAR) | Ver «Decidir a numeração». |
-| Registo de séries indisponível (REGISTO_DE_SERIES_INDISPONIVEL) | **Primeiro o disco: menos de 200 MB livres causa isto.** Libertar espaço fora do GestPro. Se houver «Não apague o ficheiro…», escalar. |
+| «O servidor não consegue gravar o Registo externo de séries. Veja se o disco do servidor tem espaço…» (REGISTO_DE_SERIES_INDISPONIVEL) | **Abaixo de 200 MB livres no disco do Servidor, a emissão pára com esta mensagem.** Não há aviso antes. Libertar espaço fora do GestPro e repetir o pedido. Se houver «Não apague o ficheiro…», escalar. |
 | Data anterior ao último documento da série | Usar a data de hoje. Se o último documento tem data futura, o relógio esteve errado: escalar. |
 | Stock insuficiente (STOCK_INSUFICIENTE) | Dar entrada em «Stock» ou corrigir por contagem. |
 | Falta a taxa de IVA para a data (TAXA_IVA_SEM_VIGENCIA) | Importar o ficheiro `.taxas` em «Taxas». |
@@ -204,11 +204,23 @@ Fim: «O servidor GestPro está outra vez a responder.»
 Depois:
 
 1. Decidir a numeração (abaixo).
-2. Rever «Postos» e «Utilizadores». Em computador novo, os Postos podem precisar de «Indicar a ligação de novo».
+2. Rever «Postos» e «Utilizadores»: a cópia pode trazer de volta Postos desactivados e pessoas que já saíram. Em computador novo, **todos os Postos se emparelham outra vez** (abaixo).
 3. Em computador novo, pedir Licença nova; até lá, «Iniciar o Período provisório» (7 dias).
 4. Confirmar o Código de recuperação e o destino das cópias.
 5. Reimportar as taxas, se o aviso o pedir.
 6. Registar de novo as facturas de contingência feitas depois da cópia.
+
+## Postos depois de um restauro
+
+**Mesmo computador:** a impressão digital não muda. Os Postos que vêm na cópia continuam emparelhados; os emparelhados depois da cópia emparelham-se outra vez. Todos têm de entrar de novo.
+
+**Computador novo:** a impressão digital é nova e cada Posto cria um segredo novo. O emparelhamento que vem na cópia já não serve a ninguém.
+
+1. No Servidor novo, ligar a janela com os «Dados de acesso» novos.
+2. «Repor o acesso do administrador» com o Código de recuperação: emparelha essa janela sem código. **Muda a palavra-passe e o Código de recuperação.** O cliente escreve o novo e guarda o antigo para as cópias já feitas. Com o limite de Postos cheio, substitui o Posto usado há mais tempo.
+3. Em «Postos», «Desactivar» os antigos: continuam a contar para o limite.
+4. Em cada computador: «Mudar de servidor» ou «Indicar a ligação de novo», endereço e impressão digital novos, «Emparelhar».
+5. Ligar outra vez cada Terminal POS.
 
 ## Decidir a numeração
 
@@ -238,9 +250,14 @@ Durante a paragem, o cliente passa facturas em papel. Depois, «Facturas» → �
 
 ## Ainda não disponível nesta versão
 
+Decidido, mas **ainda não feito**:
+
+- Piloto com Licença `DEMONSTRACAO`, séries `ENS-`, marca «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» e base nova para produção (produtos, clientes e stock por CSV). A marca que existe hoje, «PACOTE DE TESTE, SEM VALOR FISCAL», é outra: é dos pacotes de teste, que não partilham dados com os normais.
+- Actualização dos Postos pelo próprio programa, com reversão automática. Ubuntu: `.deb`, com a pasta sem internet como recurso.
+- Fecho do mês sem custo das vendas, com aviso gravado, só com o IVA das vendas. **Validação do contabilista por obter.**
+
+Também em falta:
+
 - Diagnóstico por comando, com o Servidor parado.
-- Actualização dos Postos pelo Servidor e reversão automática. Ubuntu: Por decidir: 4.2.
-- Fecho do mês. Por decidir: 4.3.
 - Ficheiro mensal para a AT, renovação pela internet, página de avisos.
-- Marca de documento de ensaio. Por decidir: 4.1.
 - Abrir cópias com a nossa chave.
