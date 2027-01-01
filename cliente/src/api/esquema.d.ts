@@ -1518,7 +1518,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Os mesmos documentos num CSV para o contabilista, uma linha por documento e as colunas `base_` e `iva_` de cada taxa que o mês tenha. Não é o ficheiro oficial da AT. Os valores são os do documento, sempre positivos: os de uma nota de crédito subtraem-se. O formato está em `exportacao.md`. */
+        /** @description Os mesmos documentos num CSV para o contabilista, uma linha por documento e as colunas `base_` e `iva_` de cada taxa que o mês tenha. Não é o ficheiro oficial da AT. Os valores são os do documento, sempre positivos; a coluna `efeito` (1, -1 numa nota de crédito, 0 num cancelado) diz por quanto se multiplicam para somar o mês. Um de cada vez por utilizador: EXPORTACAO_EM_CURSO. O formato está em `exportacao.md`. */
         get: operations["exportarDocumentosDoMes"];
         put?: never;
         post?: never;

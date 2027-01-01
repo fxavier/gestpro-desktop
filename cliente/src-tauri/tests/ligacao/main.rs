@@ -861,6 +861,52 @@ async fn a_exportacao_so_desiste_se_o_servidor_se_calar() {
     assert!(ficheiros(&pasta).is_empty());
 }
 
+/// Um servidor bloqueado, ou um cabo que se soltou: ninguém fecha a ligação, e é o cliente que tem de desistir.
+#[tokio::test]
+async fn a_exportacao_desiste_de_um_servidor_calado_com_a_ligacao_aberta() {
+    let limites = Limites {
+        pedido: Duration::from_secs(1),
+        ..LIMITES
+    };
+    let inicio = b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: 8\r\n\r\nPK";
+    let pasta = transferencias();
+    let calado = Comportamento::CalaAMeio(inicio.to_vec());
+    let obtido =
+        tokio::time::timeout(Duration::from_secs(10), exportar(limites, calado, &pasta)).await;
+    assert_eq!(
+        obtido.expect("desiste a tempo"),
+        Err(Falha::ServidorInacessivel)
+    );
+    assert!(ficheiros(&pasta).is_empty());
+}
+
+/// Quem abrir a pasta a meio tem de ver que ainda não está inteiro.
+#[tokio::test]
+async fn a_meio_o_ficheiro_chama_se_parte() {
+    let inicio = b"HTTP/1.1 200 OK\r\nContent-Type: application/zip\r\nContent-Length: 2\r\n\r\nP";
+    let pasta = transferencias();
+    let blocos = vec![inicio.to_vec(), b"K".to_vec()];
+    let devagar = Comportamento::AosPoucos(blocos, Duration::from_millis(1000));
+    let a_meio = async {
+        loop {
+            if let [um] = &ficheiros(&pasta)[..] {
+                break um.clone();
+            }
+            tokio::time::sleep(Duration::from_millis(20)).await;
+        }
+    };
+    let (obtido, a_meio) = tokio::join!(exportar(LIMITES, devagar, &pasta), a_meio);
+    assert!(obtido.is_ok());
+    let [inteiro] = &ficheiros(&pasta)[..] else {
+        panic!("um ficheiro");
+    };
+    assert!(inteiro.to_string_lossy().ends_with(".zip"));
+    assert_eq!(
+        a_meio.to_string_lossy(),
+        format!("{}.parte", inteiro.display())
+    );
+}
+
 #[tokio::test]
 async fn os_documentos_do_mes_pedem_so_um_mes() {
     let teste = ServidorDeTeste::novo(com_tipo("200 OK", "text/csv;charset=UTF-8", "a;b")).await;

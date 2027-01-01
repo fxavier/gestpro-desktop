@@ -31,6 +31,8 @@ pub enum Comportamento {
     SemFim,
     /// Devolve cada bloco depois de esperar este tempo.
     AosPoucos(Vec<Vec<u8>>, Duration),
+    /// Devolve estes bytes e nunca mais diz nada, com a ligação aberta.
+    CalaAMeio(Vec<u8>),
     /// Recebe o pedido e nunca responde.
     Cala,
     /// Recebe o pedido e fecha sem responder, como a rede que cai depois do COMMIT. À entrada responde.
@@ -151,6 +153,10 @@ impl ServidorDeTeste {
                                 let _ = tls.write_all(&bytes).await;
                             }
                             let _ = tls.shutdown().await;
+                        }
+                        Comportamento::CalaAMeio(bytes) => {
+                            let _ = tls.write_all(&bytes).await;
+                            std::future::pending().await
                         }
                         Comportamento::Cala => std::future::pending().await,
                     }

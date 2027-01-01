@@ -84,8 +84,9 @@ function ParaOContabilista({ mes }: { mes: string }) {
     <section aria-label="Para o contabilista">
       <p>
         O mês inteiro num ficheiro CSV, que o Excel abre, com uma linha por documento e a base e o IVA de cada taxa. Não é
-        o ficheiro oficial da AT e não serve para lho entregar. Os valores das notas de crédito vêm positivos, como no
-        documento: subtraia-os. Os documentos cancelados também vão, marcados.
+        o ficheiro oficial da AT e não serve para lho entregar. Os valores vêm positivos, como no
+        documento. Para somar o mês, multiplique-os pela coluna efeito: é 1, -1 nas notas de crédito e 0 nos documentos
+        cancelados.
       </p>
       <Erro erro={erro} />
       {/* Sem `disabled`, que tirava o foco. */}
