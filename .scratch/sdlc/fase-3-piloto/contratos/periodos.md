@@ -81,10 +81,10 @@ Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` confirma que a 
 | Operação | Ponto |
 | --- | --- |
 | Venda e devolução no POS | `VendasNaBase.preparar` e `prepararCredito`, depois de `nucleo:taxas` |
-| Factura, nota de débito, nota de crédito | `Faturas.emitir`, `NotasDeDebito.emitir`, `NotasDeCredito.emitir`, depois das taxas |
+| Factura, nota de débito, nota de crédito | `Faturas.emitir` e `NotasDeDebito.emitir`, depois das taxas; `NotasDeCredito.emitir(UUID, Conteudo, UUID)`, que não as toma. **Nunca** em `emitir(PorEmitir, UUID)`: o POS chama-a já com o caixa e o stock presos |
 | Cancelar uma nota | no início, a seguir à linha do documento |
 | Receber, anular um recebimento, liquidar | `Recebimentos.receber` e `anular`, `Liquidacoes.liquidar`, **antes** da sessão de caixa |
-| Contingência | `Contingencia.registar`, antes de `exigirAberta`: o mês do papel e o de hoje, do mais antigo para o mais recente |
+| Contingência | `Contingencia.registar`, antes de `exigirAberta`: o mês do papel e o de hoje, do mais antigo para o mais recente. O instante de «hoje» passa daqui a `receberFatura`: outro relógio, à meia-noite do fim do mês, pedia `periodos:passados` já com o caixa preso |
 
 **A corrigir antes, no mesmo commit ou num anterior:** `VendasDoPos.devolver` tranca o caixa e só depois, em `stock.trancarDaVenda`, toma `nucleo:taxas`. `prepararCredito` passa a tomá-la primeiro; sem isso, «o período depois das taxas» é falso nessa operação. Prova: devolução em numerário, importação de taxas e recebimento no mesmo caixa, ao mesmo tempo, sem impasse.
 
@@ -103,7 +103,7 @@ Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` confirma que a 
 
 **Compras e contas a pagar (fase 4).** As contas a pagar são do Núcleo e existem em todas as Instalações, mesmo sem o módulo Compras. Por isso a regra vale já, e é uma só: **[R]**
 
-- todo o IVA de compras fica em 44311, nas recepções e nas contas à mão, e nada chega a 4432x. Nenhum mês fica impossível de apurar, e o IVA não se perde: está no balancete, e por taxa em `conta_pagar_iva`;
+- nada chega a 4432x. Nas recepções todo o IVA fica em 44311; nas contas à mão, só o da taxa NORMAL, e o das outras taxas vai ao gasto. Nenhum mês fica impossível de apurar, e o IVA não se perde: está no balancete, e por taxa em `conta_pagar_iva`;
 - `ApuramentoDoIva` deixa passar 4431x com saldo, sem a saldar, como à 4436. Essa mudança, com teste, entra **antes** de qualquer operação lançar em 4431x;
 - `sem_iva_das_compras` fica verdadeiro, e o contabilista desconta esse IVA fora do sistema;
 - quando o contabilista responder sobre o pro rata e os 5%, uma entrega própria passa 44311 a 4432x, pelo `tipo_aquisicao` e pelas linhas de `conta_pagar_iva`. A base lê-se sempre nessas linhas, nunca do IVA a dividir pela taxa.

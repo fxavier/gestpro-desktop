@@ -1,5 +1,7 @@
 # Fase 4 — COMPRAS: regras do gespro (commit 4362766)
 
+> As regras descrevem o **gespro**. Onde `contratos/compras.md` diz outra coisa, vale o contrato. Em especial C-48, N-6 e o caso 9 do cenário: aqui o IVA de uma conta à mão vai a 44311 e não a 4432x, e `PERIODO_IVA_APURADO` não sai de Compras.
+
 Referências: `cs` = services/compras/compras.service.ts · `cp` = conta-pagar.service.ts · `fs` = fornecedor.service.ts · `int` = *.service.interface.ts · `val` = lib/validations/compras.ts · `rbac` = prisma/seed/rbac.ts.
 Testes: `TU` compras.service.test · `TIVA` compras-iva-zero · `TCP` conta-pagar.service.test · `TW3` wave3-integration · `Inn` = test/integration/…-nn (I108 requisição, I109 cotação, I110 pedido, I111 recepção, I445 circuito, I116 valores ignorados, I567 recepção parcial, I566 cancelar/estorno, I554 pagamento concorrente, I26 caixa:operar).
 Destino: **P** portar · **D** diferença esperada (vai para paridade.md com teste) · **N** não portar.
