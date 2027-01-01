@@ -67,7 +67,7 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
     execFileSync('xdotool', [
       ...['search', '--onlyvisible', '--name', '^GestPro$', 'windowfocus', '--sync'],
       ...['type', '--delay', '0', '--args', '1', codigo, 'key', 'Return'],
-    ]);
+    ], { timeout: 30_000 });
 
   async function porFicheiro(nomeDoFicheiro, conteudo) {
     const ficheiro = path.join(pasta, nomeDoFicheiro);
@@ -327,7 +327,7 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
   await carregar('Confirmar e emitir');
   await diz('status', ' emitida.');
   const resumo = (await api('GET', '/faturas')).itens[0];
-  assert.deepEqual([resumo.total, resumo.emAberto, resumo.cliente ?? cliente.id], ['1126.36', '1126.36', cliente.id]);
+  assert.deepEqual([resumo.total, resumo.emAberto, resumo.clienteNome], ['1126.36', '1126.36', cliente.nome]);
   const fatura = () => api('GET', `/faturas/${resumo.id}`);
   await titulo(`Factura ${resumo.numero}`);
   await carregar('Receber');
@@ -438,8 +438,16 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
 
   // ---------------------------------------------------------------- 7. consultar
 
-  const linhasDe = (tabela) =>
-    janela('POST', '/execute/sync', { script: `return document.querySelectorAll('table[aria-label="' + arguments[0] + '"] tbody tr').length`, args: [tabela] });
+  /** O texto destas colunas, linha a linha e pela ordem do ecrã; sem os espaços dos milhares. */
+  const colunas = (tabela, ...titulos) =>
+    janela('POST', '/execute/sync', {
+      script: `
+        const t = document.querySelector('table[aria-label="' + arguments[0] + '"]');
+        const cabecalhos = [...t.querySelectorAll('thead th')].map((c) => c.textContent.trim());
+        return [...t.querySelectorAll('tbody tr')].map((l) => arguments[1].map((c) => l.cells[cabecalhos.indexOf(c)]?.textContent.replace(/\\s/g, '') ?? 'sem coluna ' + c));`,
+      args: [tabela, titulos],
+    });
+  const noEcra = (valor) => (valor ?? '').replace('.', ',');
   await abrir('Clientes');
   await seguir(`Histórico de ${cliente.nome}`);
   await titulo('Histórico do cliente');
@@ -448,14 +456,18 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
   await linha('Histórico', 'Compensação', `Abateu 563,18 MT à factura ${resumo.numero}`);
   await linha('Histórico', 'Anulação de recebimento', '1126,36');
   await linha('Histórico', 'Factura', 'L 17', '563,18');
-  assert.equal(await linhasDe('Histórico'), (await api('GET', `/clientes/${cliente.id}/historico`)).itens.length);
+  const factos = (await api('GET', `/clientes/${cliente.id}/historico`)).itens;
+  assert.deepEqual(await colunas('Histórico', 'Débito (MT)', 'Crédito (MT)'), factos.map((f) => [noEcra(f.debito), noEcra(f.credito)]));
 
   await abrir('Documentos do mês');
   await linha('Documentos do mês', 'Factura-recibo', primeira.faturaNumero, '2081,99', 'Emitido');
   await linha('Documentos do mês', 'Nota de crédito', nota.numero, resumo.numero, '563,18');
   await linha('Documentos do mês', 'L 17 (Contingência)', '563,18');
   const doMes = (await api('GET', `/faturacao/documentos-do-mes?mes=${hoje.slice(0, 7)}`)).itens;
-  assert.equal(await linhasDe('Documentos do mês'), doMes.length);
+  assert.deepEqual(
+    await colunas('Documentos do mês', 'Subtotal (MT)', 'IVA (MT)', 'Total (MT)'),
+    doMes.map((d) => [noEcra(d.subtotal), noEcra(d.ivaTotal), noEcra(d.total)]),
+  );
   assert.deepEqual(await api('GET', '/faturas/integridade').then((i) => i.falhas), []);
   passo('Loja: histórico do cliente e documentos do mês, iguais aos da API');
 
