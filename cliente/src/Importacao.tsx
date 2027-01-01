@@ -74,6 +74,8 @@ export function Importacao() {
   );
 }
 
+const contar = (n: number, nome: string) => `${n} ${nome}${n === 1 ? '' : 's'}`;
+
 const emBase64 = (ficheiro: File) =>
   new Promise<string>((resolver, rejeitar) => {
     const leitor = new FileReader();
@@ -148,7 +150,7 @@ function DeUmTipo({ tipo }: { tipo: Tipo }) {
             </button>
             {resultado?.simulado && semErros && resultado.linhas > 0 && (
               <button type="button" disabled={aDecorrer || !!razao} onClick={() => enviar(false)}>
-                Gravar {resultado.linhas} {resultado.linhas === 1 ? 'linha' : 'linhas'}
+                Gravar {contar(resultado.linhas, 'linha')}
               </button>
             )}
           </div>
@@ -157,10 +159,10 @@ function DeUmTipo({ tipo }: { tipo: Tipo }) {
       {resultado && (
         <p role="status">
           {!semErros
-            ? `${resultado.linhas} linhas lidas, ${resultado.erros.length} erros. Nada foi gravado: corrija o ficheiro e escolha-o de novo.`
+            ? `${contar(resultado.linhas, 'linha')} ${resultado.linhas === 1 ? 'lida' : 'lidas'}, ${contar(resultado.erros.length, 'erro')}. Nada foi gravado: corrija o ficheiro e escolha-o de novo.`
             : resultado.simulado
-              ? `Simulação sem erros: ${resultado.linhas} linhas. Ainda nada foi gravado.`
-              : `Importação feita: ${resultado.gravadas} linhas gravadas.`}
+              ? `Simulação sem erros: ${contar(resultado.linhas, 'linha')}. Ainda nada foi gravado.`
+              : `Importação feita: ${contar(resultado.gravadas, 'linha')} ${resultado.gravadas === 1 ? 'gravada' : 'gravadas'}.`}
         </p>
       )}
       {resultado && !semErros && (

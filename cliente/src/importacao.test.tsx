@@ -71,6 +71,23 @@ it('só grava depois de simular sem erros; os erros vêm por linha', async () =>
   expect(gravada).toEqual({ ...simulada, simular: false });
 });
 
+it('uma linha só diz-se no singular', async () => {
+  const simulador = servidor();
+  const erro = { linha: 2, coluna: 'nuit', mensagem: 'O NUIT tem 9 algarismos.' };
+  simulador.rotas['POST /clientes/importacao'] = () => resposta(200, { linhas: 1, gravadas: 0, erros: [erro] });
+  const utilizador = await abrirEm(simulador, 'Importação');
+  await utilizador.upload(screen.getByLabelText('Escolher ficheiro CSV ou XLSX'), ficheiro());
+  await utilizador.click(await screen.findByRole('button', { name: 'Simular' }));
+  expect(await screen.findByText(/^1 linha lida, 1 erro\. Nada foi gravado/)).toBeVisible();
+
+  simulador.rotas['POST /clientes/importacao'] = (pedido) =>
+    resposta(200, { linhas: 1, gravadas: (pedido.corpo as Esquemas['Importacao']).simular ? 0 : 1, erros: [] });
+  await utilizador.click(screen.getByRole('button', { name: 'Simular' }));
+  expect(await screen.findByText('Simulação sem erros: 1 linha. Ainda nada foi gravado.')).toBeVisible();
+  await utilizador.click(screen.getByRole('button', { name: 'Gravar 1 linha' }));
+  expect(await screen.findByText('Importação feita: 1 linha gravada.')).toBeVisible();
+});
+
 it('o stock inicial diz que o custo não entra na contabilidade; a repetição é recusada pelo servidor', async () => {
   const simulador = servidor();
   const utilizador = await abrirEm(simulador, 'Importação');
