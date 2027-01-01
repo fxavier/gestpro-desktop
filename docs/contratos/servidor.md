@@ -11,6 +11,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `DireitoAosModulos` | licenciamento | ponto único |
 | `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias |
 | `LicencasConhecidas` | licenciamento | cópias, na ferramenta de restauro: se a Licença de uma cópia é a que a base conhece |
+| `DadosExportaveis` | todos os que têm tabelas | `api`, na exportação integral (`exportacao.md`) |
 | `DocumentosGuardados` | faturação | cópias: os PDF que uma base refere, com o SHA-256 |
 | `identidade.AoMudarCodigoDeRecuperacao` | cópias | identidade, na transacção que muda o código |
 | `nucleo.CopiaDoRegisto` | cópias | núcleo, para ler o registo que está no destino e avisar que o local mudou |
@@ -28,7 +29,7 @@ Os testes com contexto Spring usam `@TesteDoServidor`: o servidor inteiro, com u
 
 - `licenciamento` e `identidade` entregam serviços, sem controladores. Os endpoints são do ponto único.
 - O ponto único abre a transacção depois de sessão, módulo e permissão. Uma `Recusa` desfá-la por inteiro. Os serviços usam `@Transactional` simples e juntam-se a ela.
-- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `copiarAgora`, `confirmarCodigo`, `consultarCopias`, `consultarRegistoDeSeries` e `decidirSeries`, que mexem num disco que pode não responder, `descarregarFatura` e `verificarFaturas`, que lê tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
+- **Excepção:** as operações com `x-transaccao: propria` no OpenAPI (`entrar`, `mudarPalavraPasse`, `recuperarAdministrador`, `criarPrimeiroAdministrador`, `entrarComPin`, `definirPin`, `gerarCodigoDeRecuperacao`, `copiarAgora`, `confirmarCodigo`, `consultarCopias`, `consultarRegistoDeSeries` e `decidirSeries`, que mexem num disco que pode não responder, `descarregarFatura`, e `verificarFaturas`, `exportarTudo` e `exportarDocumentosDoMes`, que lêem tudo de um só instantâneo, em `REPEATABLE READ`) e `consultarSaude`, que responde sem base de dados. O ponto único não abre transacção; nas de identidade o serviço é o dono dela e grava a tentativa falhada **mesmo quando recusa**. De outro modo o bloqueio nunca actuaria.
 
 ## Quem pode gerir quem
 
@@ -222,7 +223,7 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries, taxas e cópias de segurança (a escolha, cada pedido de cópia e cada experiência do Código de recuperação), e as anulações e cancelamentos. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. A excepção é registar uma factura de contingência (`REGISTAR_CONTINGENCIA`): quem a regista não é quem a passou. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries, taxas e cópias de segurança (a escolha, cada pedido de cópia e cada experiência do Código de recuperação), as anulações e cancelamentos, e cada exportação integral. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. A excepção é registar uma factura de contingência (`REGISTAR_CONTINGENCIA`): quem a regista não é quem a passou. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
 
 ## Histórico do cliente
 

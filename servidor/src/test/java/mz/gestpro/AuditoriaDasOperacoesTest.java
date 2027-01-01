@@ -71,6 +71,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         identidade();
         configuracao();
         copias();
+        audita("exportarTudo", "exportacao", "EXPORTAR", () -> assertThat(pedirBytes("/exportacao", admin).estado()).isEqualTo(200));
         cadastros();
         armazensEContagens();
         terminais();

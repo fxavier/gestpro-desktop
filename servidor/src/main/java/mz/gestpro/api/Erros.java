@@ -1,6 +1,7 @@
 package mz.gestpro.api;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.servlet.http.HttpServletResponse;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTransientConnectionException;
@@ -47,7 +48,9 @@ class Erros {
     }
 
     @ExceptionHandler
-    ResponseEntity<Erro> inesperado(Exception e) {
+    ResponseEntity<Erro> inesperado(Exception e, HttpServletResponse resposta) throws Exception {
+        // Já saiu parte de um ficheiro. Responder aqui fechava a resposta como se estivesse inteira; assim o Tomcat corta a ligação.
+        if (resposta.isCommitted()) throw e;
         if (e instanceof ErrorResponse r && r.getStatusCode().is4xxClientError()) return responder(CodigoErro.PEDIDO_INVALIDO, null);
         if (semBaseDeDados(e)) {
             REGISTO.warn("Base de dados indisponível: {}", NestedExceptionUtils.getMostSpecificCause(e).toString());
