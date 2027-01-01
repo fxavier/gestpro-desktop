@@ -419,6 +419,7 @@ it('o CSV do mês guarda-se e diz que não é o ficheiro da AT', async () => {
   await utilizador.clear(campo);
   await utilizador.type(campo, '2026-03');
   expect(screen.getByText(/Não é o ficheiro oficial da AT/)).toBeVisible();
+  expect(screen.getByText(/cancelar um documento, mesmo noutro mês, o efeito dele passa a 0 no mês em que foi emitido/)).toBeVisible();
   await clicar(utilizador, 'Guardar para o contabilista (CSV)');
   expect(await screen.findByText(guardado, { exact: false })).toHaveAttribute('role', 'status');
   expect(simulador.pedidos.at(-1)).toMatchObject({ metodo: 'GET', caminho: '/faturacao/documentos-do-mes/csv?mes=2026-03' });

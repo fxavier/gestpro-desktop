@@ -88,6 +88,10 @@ function ParaOContabilista({ mes }: { mes: string }) {
         documento. Para somar o mês, multiplique-os pela coluna efeito: é 1, -1 nas notas de crédito e 0 nos documentos
         cancelados.
       </p>
+      <p>
+        Se depois cancelar um documento, mesmo noutro mês, o efeito dele passa a 0 no mês em que foi emitido: o ficheiro
+        desse mês muda, e o que já entregou deixa de estar certo.
+      </p>
       <Erro erro={erro} />
       {/* Sem `disabled`, que tirava o foco. */}
       <button
