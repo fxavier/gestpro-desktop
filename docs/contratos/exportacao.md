@@ -43,4 +43,9 @@ Nunca vão palavras-passe, PIN, testemunhos, chaves, códigos nem o conteúdo da
 
 ## Documentos do mês
 
-`GET /faturacao/documentos-do-mes/csv?mes=AAAA-MM` dá os documentos de `listarDocumentosDoMes` num CSV: uma linha por documento, com `base_<taxa>` e `iva_<taxa>` para cada taxa que o mês tenha. **Não é o ficheiro oficial da AT**, cujo formato não se conhece; o nome do ficheiro di-lo (`nao-oficial`). Os valores são os do documento, sempre positivos: os das notas de crédito subtraem-se. Os cancelados também vão, marcados. Segue as regras da Faturação: com o módulo desligado ou Indisponível não responde, e fica a exportação integral.
+`GET /faturacao/documentos-do-mes/csv?mes=AAAA-MM` dá os documentos de `listarDocumentosDoMes` num CSV: uma linha por documento, com `base_<taxa>` e `iva_<taxa>` para cada taxa que o mês tenha. **Não é o ficheiro oficial da AT**, cujo formato não se conhece; o nome do ficheiro di-lo (`nao-oficial`). Segue as regras da Faturação: com o módulo desligado ou Indisponível não responde, e fica a exportação integral.
+
+- Os valores são os do documento, sempre positivos. `efeito` é por quanto se multiplicam para somar o mês: `1`, `-1` numa nota de crédito e `0` num documento cancelado, mesmo que o cancelamento seja de outro mês.
+- `data_emissao` e `cancelado_em` são só o dia, `AAAA-MM-DD`, em Maputo.
+- **Compõe-se antes de sair**, num ficheiro temporário do Servidor (`temporarios/`, na pasta de dados), e a transacção fecha-se antes do primeiro octeto. Quem peça o ficheiro e não o leia não prende nenhuma ligação à base. O temporário desaparece ao fechar-se, e no arranque apaga-se o que um corte de energia tenha deixado.
+- **Um de cada vez por utilizador:** `EXPORTACAO_EM_CURSO`. É o que limita o disco que se pode ocupar.

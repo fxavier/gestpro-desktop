@@ -148,6 +148,21 @@ class ExportacaoTest extends CenarioDaExportacao {
         assertThat(contar("venda")).isEqualTo(antes.get("vendas") + 1);
     }
 
+    /** As taxas lêem-se antes dos documentos: uma factura que entrasse no meio podia ter uma taxa sem coluna. */
+    @Test
+    void oMesEmCsvTambemEDaMesmaFotografia() throws Exception {
+        var b = balcao();
+        var produto = comStock("5");
+        vendida(b, venda(b, produto));
+        var aMeio = new CompletableFuture<R>();
+        leituras.antesDe(sql -> sql.contains("order by \"data_emissao\""), () -> aMeio.complete(CompletableFuture.supplyAsync(() -> vender(b, venda(b, produto))).join()));
+        var csv = texto(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2027-01", admin).corpo());
+        var nova = feito(201, aMeio.get(1, TimeUnit.SECONDS)).texto("fatura");
+        var numero = '"' + valor(String.class, "SELECT numero FROM fatura WHERE id = '" + UUID.fromString(nova) + "'") + '"';
+        assertThat(csv).doesNotContain(numero);
+        assertThat(texto(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2027-01", admin).corpo())).contains(numero);
+    }
+
     private int contar(String tabela) {
         return valor(int.class, "SELECT count(*) FROM " + tabela);
     }
@@ -195,7 +210,10 @@ class ExportacaoTest extends CenarioDaExportacao {
         // Bastante para já ter saído alguma coisa quando se chegar às vendas.
         bd.execute("INSERT INTO registo_auditoria SELECT gen_random_uuid(), 'teste', md5(n::text), 'TESTE', NULL, NULL, gen_random_uuid(), now() FROM generate_series(1, 2000) n");
         leituras.antesDeLer("venda", falhar);
-        assertThatThrownBy(this::exportar).isInstanceOf(java.io.IOException.class);
+        // Lido em bruto: um zip estragado também é uma IOException, e o que aqui conta é o HTTP acabar cortado.
+        try (var cliente = ClienteFixado.cliente(dados); var corpo = abrirExportacao(cliente, admin).body()) {
+            assertThatThrownBy(corpo::readAllBytes).isInstanceOf(java.io.IOException.class);
+        }
         assertThat(exportar()).containsKey("manifesto.sha256");
     }
 

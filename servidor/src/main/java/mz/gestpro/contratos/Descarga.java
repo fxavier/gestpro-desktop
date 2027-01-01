@@ -3,6 +3,7 @@ package mz.gestpro.contratos;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.channels.Channels;
 import org.springframework.http.HttpHeaders;
 
 /** Um ficheiro que se envia à medida que se faz: pode ser maior do que a memória. */
@@ -26,6 +27,19 @@ public final class Descarga {
             if (resposta.isCommitted()) throw new IOException("O envio de " + nome + " ficou a meio", e);
             resposta.reset();
             throw e;
+        }
+    }
+
+    /**
+     * Como {@link #enviar}, mas a escrita acaba antes de sair o primeiro octeto. É para quem lê da base: um cliente que não leia
+     * o ficheiro já não prende a transacção nem a ligação dela.
+     */
+    public static void enviarDepoisDeComposto(HttpServletResponse resposta, Ficheiros ficheiros, String tipo, String nome, Escrita escrita) throws IOException {
+        try (var composto = ficheiros.temporario()) {
+            escrita.para(Channels.newOutputStream(composto));
+            resposta.setContentLengthLong(composto.size());
+            composto.position(0);
+            enviar(resposta, tipo, nome, saida -> Channels.newInputStream(composto).transferTo(saida));
         }
     }
 }

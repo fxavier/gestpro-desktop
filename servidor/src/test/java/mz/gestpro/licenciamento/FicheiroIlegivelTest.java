@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.util.Optional;
 import mz.gestpro.TesteDoServidor;
 import mz.gestpro.contratos.DireitoAosModulos.Situacao;
@@ -43,6 +44,11 @@ class FicheiroIlegivelTest {
 
                 @Override
                 public void apagar(String caminho) {}
+
+                @Override
+                public FileChannel temporario() {
+                    throw new UnsupportedOperationException();
+                }
             };
         }
     }

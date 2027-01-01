@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Predicate;
 import java.util.zip.ZipInputStream;
 import mz.gestpro.PostosDeTeste;
 import mz.gestpro.arranque.ClienteFixado;
@@ -35,12 +36,16 @@ abstract class CenarioDaExportacao extends CenarioDoPos {
     /** Faz uma coisa, uma só vez, antes de se ler certa tabela. Corre no fio de quem a lê, com a transacção dele aberta. */
     @TestConfiguration
     static class Leituras implements ExecuteListener {
-        record Antes(String tabela, Runnable fazer) {}
+        record Antes(Predicate<String> sql, Runnable fazer) {}
 
         private final AtomicReference<Antes> antes = new AtomicReference<>();
 
         void antesDeLer(String tabela, Runnable fazer) {
-            antes.set(new Antes(tabela, fazer));
+            antesDe(sql -> sql.endsWith("from \"" + tabela + "\""), fazer);
+        }
+
+        void antesDe(Predicate<String> sql, Runnable fazer) {
+            antes.set(new Antes(sql, fazer));
         }
 
         @Bean
@@ -51,7 +56,7 @@ abstract class CenarioDaExportacao extends CenarioDoPos {
         @Override
         public void executeStart(ExecuteContext c) {
             var a = antes.get();
-            if (a != null && c.sql() != null && c.sql().endsWith("from \"" + a.tabela() + "\"") && antes.compareAndSet(a, null)) a.fazer().run();
+            if (a != null && c.sql() != null && a.sql().test(c.sql()) && antes.compareAndSet(a, null)) a.fazer().run();
         }
     }
 

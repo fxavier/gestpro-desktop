@@ -15,6 +15,7 @@ import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -22,16 +23,20 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Csv;
 import mz.gestpro.contratos.Descarga;
+import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Maputo;
 import org.jooq.DSLContext;
 import org.jooq.Field;
@@ -45,6 +50,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -68,10 +74,14 @@ class DocumentosDoMes {
     private final DSLContext bd;
     private final Documentos documentos;
     private final TransactionTemplate fotografia;
+    private final Ficheiros ficheiros;
+    /** Cada um ocupa o disco com um ficheiro até o acabar de receber. */
+    private final Set<UUID> aReceber = ConcurrentHashMap.newKeySet();
 
-    DocumentosDoMes(DSLContext bd, Documentos documentos, PlatformTransactionManager gestor) {
+    DocumentosDoMes(DSLContext bd, Documentos documentos, Ficheiros ficheiros, PlatformTransactionManager gestor) {
         this.bd = bd;
         this.documentos = documentos;
+        this.ficheiros = ficheiros;
         this.fotografia = new TransactionTemplate(gestor);
         this.fotografia.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.fotografia.setReadOnly(true);
@@ -90,21 +100,26 @@ class DocumentosDoMes {
     /** O que um contabilista junta ao que já tem. Não é o ficheiro da AT: ver docs/contratos/exportacao.md. */
     @GetMapping("/documentos-do-mes/csv")
     @Operacao(classe = CONSULTA, modulo = Modulo.FATURACAO, permissao = "faturacao:exportar", transaccaoPropria = true)
-    void exportarDocumentosDoMes(@RequestParam String mes, HttpServletResponse resposta) throws IOException {
+    void exportarDocumentosDoMes(@RequestParam String mes, @RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, HttpServletResponse resposta) throws IOException {
         var tudo = doMes(mes);
-        Descarga.enviar(resposta, "text/csv;charset=UTF-8", "gestpro-documentos-" + mes + "-nao-oficial.csv", saida -> {
-            try {
-                fotografia.executeWithoutResult(t -> {
-                    try {
-                        escrever(tudo, saida);
-                    } catch (IOException e) {
-                        throw new UncheckedIOException(e);
-                    }
-                });
-            } catch (UncheckedIOException e) {
-                throw e.getCause();
-            }
-        });
+        if (!aReceber.add(autor.id())) throw new Recusa(CodigoErro.EXPORTACAO_EM_CURSO);
+        try {
+            Descarga.enviarDepoisDeComposto(resposta, ficheiros, "text/csv;charset=UTF-8", "gestpro-documentos-" + mes + "-nao-oficial.csv", saida -> {
+                try {
+                    fotografia.executeWithoutResult(t -> {
+                        try {
+                            escrever(tudo, saida);
+                        } catch (IOException e) {
+                            throw new UncheckedIOException(e);
+                        }
+                    });
+                } catch (UncheckedIOException e) {
+                    throw e.getCause();
+                }
+            });
+        } finally {
+            aReceber.remove(autor.id());
+        }
     }
 
     private void escrever(Table<?> tudo, OutputStream saida) throws IOException {
@@ -117,23 +132,33 @@ class DocumentosDoMes {
             colunas.add("base_" + percentagem);
             colunas.add("iva_" + percentagem);
         }
-        colunas.addAll(List.of("subtotal", "iva_total", "total", "cancelado", "cancelado_em", "hash"));
+        colunas.addAll(List.of("subtotal", "iva_total", "total", "efeito", "cancelado", "cancelado_em", "hash"));
         var csv = new Csv(saida, colunas);
         try (var pedidos = ordenados(tudo).fetchSize(LOTE).fetchLazy()) {
             while (pedidos.hasNext())
                 for (var d : ler(pedidos.fetchNext(LOTE))) {
                     var bases = d.bases().stream().collect(Collectors.toMap(b -> new BigDecimal(b.taxaIva()).setScale(6), b -> b));
-                    var linha = new ArrayList<Object>(Arrays.asList(d.dataEmissao(), d.tipo(), d.numero(), d.refere(), d.contingencia() != null, d.clienteNome(), d.clienteNuit()));
+                    var linha = new ArrayList<Object>(Arrays.asList(dia(d.dataEmissao()), d.tipo(), d.numero(), d.refere(), d.contingencia() != null, d.clienteNome(), d.clienteNuit()));
                     for (var t : taxas) {
                         var b = bases.getOrDefault(t, SEM_BASE);
                         linha.add(new BigDecimal(b.base()));
                         linha.add(new BigDecimal(b.iva()));
                     }
-                    linha.addAll(Arrays.asList(new BigDecimal(d.subtotal()), new BigDecimal(d.ivaTotal()), new BigDecimal(d.total()), d.cancelado(), d.canceladoEm(), d.hash()));
+                    linha.addAll(Arrays.asList(new BigDecimal(d.subtotal()), new BigDecimal(d.ivaTotal()), new BigDecimal(d.total()), efeito(d), d.cancelado(), dia(d.canceladoEm()), d.hash()));
                     csv.linha(linha);
                 }
         }
         csv.acabar();
+    }
+
+    /** Por quanto se multiplicam os valores para somar o mês. */
+    private static int efeito(DocumentoDoMes d) {
+        if (d.cancelado()) return 0;
+        return d.tipo().equals(Especie.NOTA_CREDITO.name()) ? -1 : 1;
+    }
+
+    private static LocalDate dia(Instant quando) {
+        return quando == null ? null : LocalDate.ofInstant(quando, Maputo.FUSO);
     }
 
     private static Table<?> doMes(String mes) {

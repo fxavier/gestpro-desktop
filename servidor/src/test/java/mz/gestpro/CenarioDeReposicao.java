@@ -6,6 +6,7 @@ import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.io.UncheckedIOException;
+import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -169,6 +170,11 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
             @Override
             public void apagar(String caminho) {
                 f.apagar(caminho);
+            }
+
+            @Override
+            public FileChannel temporario() throws IOException {
+                return f.temporario();
             }
 
             @Override
