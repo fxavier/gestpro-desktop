@@ -189,3 +189,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - CI final: instaladores 53110186622 (b8d307c); interface 7 com eles 53110191266 (55e887d).
 - Janela fase 2: feita em 8d7fd15 (28 passos na janela verdadeira, Linux); revisão a correr.
 - Ecrãs em falta: seis commits até 70129d3, revisão a correr. **Decidido**: juntar a operação que lista os lançamentos de uma conta, e os testes do pacote de teste no CI normal.
+- Janela fase 2: revisão APPROVED. Defeito anterior confirmado: na devolução parcial o PIN escreve-se duas vezes, e a primeira aprovação não mostra o valor. **Decidido** corrigir já no mesmo ramo: calcula-se antes de pedir aprovação; quantidade acima da vendida recusa-se sem aprovação.
+- Ecrãs em falta: nove commits até b55b080; revisão **BLOQUEIA**. Nenhum servidor normal aceita chave de teste, mas (G1) um documento emitido em teste saía limpo depois de se instalar o pacote normal por cima. **Decidido**: a origem dos dados (teste ou normal) grava-se na base (V23) e cada pacote recusa os dados do outro, também na reposição. G2: resultado velho da integridade lia-se como «tudo certo».
