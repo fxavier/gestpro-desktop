@@ -20,7 +20,12 @@ class SaudeController {
 
     SaudeController(DSLContext bd, BuildProperties build) {
         this.bd = bd;
-        this.versao = build.getVersion();
+        this.versao = versao(build);
+    }
+
+    /** A que se mostra. A janela conhece um pacote de teste por aqui. */
+    static String versao(BuildProperties build) {
+        return build.getVersion() + ("true".equals(build.get("teste")) ? "-teste" : "");
     }
 
     @GetMapping("/api/v1/saude")

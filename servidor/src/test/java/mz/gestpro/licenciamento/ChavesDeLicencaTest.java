@@ -11,7 +11,13 @@ import org.junit.jupiter.api.Test;
 class ChavesDeLicencaTest {
     @Test
     void enquantoNaoHaChavesDeProducaoNenhumaLicencaEAceite() {
-        assertThat(ChavesDeLicenca.embebidas().porKid()).isEmpty();
+        assertThat(ChavesDeLicenca.embebidas(false).porKid()).isEmpty();
+    }
+
+    /** O recurso dos testes só tem a chave pública; a privada deitou-se fora. */
+    @Test
+    void soUmPacoteDeTesteConfiaNasChavesDeTeste() {
+        assertThat(ChavesDeLicenca.embebidas(true).porKid()).containsOnlyKeys("dos-testes-1");
     }
 
     @Test

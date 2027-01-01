@@ -30,7 +30,7 @@ class DiagnosticoDoServidor {
     @Bean
     SeccaoDoDiagnostico versoesNoDiagnostico(BuildProperties build, Clock clock) {
         var arrancado = clock.instant();
-        return seccao("versoes.json", () -> Map.of("programa", build.getVersion(), "java", Runtime.version().toString(), "fornecedorDoJava", System.getProperty("java.vendor"),
+        return seccao("versoes.json", () -> Map.of("programa", SaudeController.versao(build), "java", Runtime.version().toString(), "fornecedorDoJava", System.getProperty("java.vendor"),
             "sistema", System.getProperty("os.name") + " " + System.getProperty("os.version") + " " + System.getProperty("os.arch"),
             "processadores", Runtime.getRuntime().availableProcessors(), "memoriaMaximaEmBytes", Runtime.getRuntime().maxMemory(), "arrancadoEm", arrancado, "agora", clock.instant()));
     }

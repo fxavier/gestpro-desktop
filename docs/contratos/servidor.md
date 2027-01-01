@@ -57,6 +57,8 @@ O Código de recuperação tem o mesmo formato, com seis grupos.
 
 `licenciamento` lê-as do recurso embebido `/licenciamento/chaves-publicas.json` (`{ "<kid>": "<SubjectPublicKeyInfo em base64>" }`) para um bean público `ChavesDeLicenca`. **Nenhuma propriedade, variável de ambiente ou ficheiro externo as altera**: isso deixaria o cliente confiar na sua própria chave. Os testes substituem o bean. Até haver chaves de produção, o recurso é `{}` e nenhuma licença é aceite. As dos pacotes de taxas são outras, em `/taxas/chaves-publicas.json`, com as mesmas regras.
 
+Um **pacote de teste** confia noutras, as de `/licenciamento/chaves-de-teste.json`, que só existe no `.jar` desse pacote: põe-o lá o `instaladores/preparar.sh`, ao mesmo tempo que `build.teste=true` no `build-info.properties`. As duas coisas não se separam. Sem a marca, o servidor nem lê as chaves de teste; com a marca e sem elas, não arranca. Marcado, não confia nas de produção, avisa ao arrancar, diz a versão com `-teste` em `/saude` e no diagnóstico, e escreve «PACOTE DE TESTE, SEM VALOR FISCAL» em cada PDF que entrega e em cada talão de documento fiscal. O PDF guardado, o SHA-256 e os hashes ficam como num pacote normal: marca-se a cópia, como na «2.ª via». As cópias de segurança, a exportação e os comprovativos de caixa não levam a marca. `build.version` não muda, porque a reposição e os instaladores comparam números. Quem altera o `.jar` já podia trocar as chaves: a marca evita enganos, não fraudes.
+
 ## Chaves e certificado da Instalação
 
 São de `arranque`, na pasta de dados:
