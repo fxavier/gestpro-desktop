@@ -6,9 +6,9 @@ Aceitação: o orquestrador confirma no código uma amostra das afirmações que
 
 | # | Módulo | Estado | Amostra confirmada | Commit |
 | --- | --- | --- | --- | --- |
-| 1 | Tesouraria | pronto (0,8) | parser, chave, fecho, saldo de abertura, folha, manual; 2 correcções | este |
-| 2 | RH | a correr | | |
-| 3 | Serviços | por fazer | | |
+| 1 | Tesouraria | pronto (0,8) | parser, chave, fecho, saldo de abertura, folha, manual; 2 correcções | e2fb6e1 |
+| 2 | RH | pronto (essencial 1,0; tudo 1,85) | motor, horas extra, folha, lançamentos, permissões; recibos refeitos | este |
+| 3 | Serviços | a correr | | |
 | 4 | Tickets | por fazer | | |
 | 5 | Projectos | por fazer | | |
 | 6 | Produção | por fazer | | |
