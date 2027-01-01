@@ -273,8 +273,9 @@ public final class Restauro {
             try {
                 Origem.migrar(Flyway.configure().dataSource(nova.url(), nova.utilizador(), nova.palavraPasse()).load(), pacote, AcessosRepostos::haContas);
             } catch (Origem.Outra e) {
-                throw new Parado(Motivo.OUTRO_TIPO, (e.dadosDeTeste ? "Esta cópia é de dados de teste, e este é o GestPro normal: não a repõe."
-                    : "Esta cópia é de dados verdadeiros, e este é um pacote de teste: não a repõe.") + " Nada foi alterado. Escolha outra cópia, ou instale o pacote do mesmo tipo.");
+                throw new Parado(Motivo.OUTRO_TIPO, e.dadosDeTeste
+                    ? "Esta cópia é de dados de teste, e este é o GestPro normal: não a repõe. Nada foi alterado. Escolha outra cópia. Para experimentar com esta, use o pacote de teste noutro computador."
+                    : "Esta cópia é de dados verdadeiros, e este é um pacote de teste: não a repõe. Nada foi alterado. Para a repor neste computador, remova o GestPro, apague também os dados de teste e instale o GestPro normal.");
             }
 
             aoComecar.accept(Passo.MARCAR);

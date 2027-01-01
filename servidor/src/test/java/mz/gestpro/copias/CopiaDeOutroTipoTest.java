@@ -56,6 +56,9 @@ class CopiaDeOutroTipoTest extends CenarioDeCopias {
         assertThatThrownBy(() -> repor(copia, !copiaDeTeste, codigo)).isInstanceOfSatisfying(Restauro.Parado.class, e -> {
             assertThat(e.motivo).isEqualTo(Restauro.Motivo.OUTRO_TIPO);
             assertThat(e).hasMessageContaining("Nada foi alterado").hasMessageContaining(copiaDeTeste ? "Esta cópia é de dados de teste" : "Esta cópia é de dados verdadeiros");
+            // Trocar só de pacote não chega: a base que este arrancou ficou do tipo dele. E ninguém apaga dados verdadeiros por causa de uma cópia de teste.
+            if (copiaDeTeste) assertThat(e).hasMessageContaining("use o pacote de teste noutro computador").hasMessageNotContaining("apague");
+            else assertThat(e).hasMessageContaining("remova o GestPro, apague também os dados de teste e instale o GestPro normal");
         });
         assertThat(basesComecadasPor(base)).containsExactly(base);
         assertThat(contar("utilizador")).as("a que havia, vazia").isZero();
