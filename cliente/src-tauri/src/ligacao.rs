@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use reqwest::header::{CONTENT_TYPE, HeaderName, HeaderValue};
 use reqwest::redirect::Policy;
-use reqwest::{Client, Method};
+use reqwest::{Client, Method, Response};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
@@ -24,6 +24,9 @@ const PIN_DO_APROVADOR: HeaderName = HeaderName::from_static("x-gestpro-aprovaca
 
 /// Caracteres do segredo do Posto.
 const SEGREDO: usize = 43;
+
+/// O prazo de um ficheiro que se grava à medida que chega. Só o silêncio do servidor o encurta.
+const PRAZO_DA_DESCARGA: Duration = Duration::from_secs(24 * 3600);
 
 /// Quem aprova este pedido, com o seu PIN. Vai só neste e não se guarda.
 #[derive(Deserialize)]
@@ -86,7 +89,7 @@ pub enum Documento {
 
 struct Recebida {
     estado: u16,
-    tipo: Option<HeaderValue>,
+    do_tipo: bool,
     bytes: Vec<u8>,
 }
 
@@ -207,24 +210,39 @@ impl Servidor {
         tipo: &str,
     ) -> Result<Documento, Falha> {
         let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
-        let recebida = activa
-            .receber(Pedido {
-                metodo: "GET".to_owned(),
-                caminho,
-                testemunho: Some(testemunho),
-                corpo: None,
-                aprovacao: None,
-            })
-            .await?;
-        let do_tipo = recebida
-            .tipo
-            .as_ref()
-            .is_some_and(|t| t.as_bytes().starts_with(tipo.as_bytes()));
+        let resposta = activa.enviar(obter(caminho, testemunho), None).await?;
+        let recebida = activa.ler(resposta, tipo).await?;
         match recebida.estado {
-            200 if do_tipo => Ok(Documento::Ficheiro(recebida.bytes)),
+            200 if recebida.do_tipo => Ok(Documento::Ficheiro(recebida.bytes)),
             200 => Err(Falha::RespostaInvalida),
             _ => recebida.json().map(Documento::Recusado),
         }
+    }
+
+    /// Como `pedir_ficheiro`, mas sem limite de tamanho nem de duração: entrega cada bloco a `gravar` e não guarda nenhum.
+    /// Só há `Ok(None)` se o corpo chegou ao fim: um que o servidor corte a meio é uma falha.
+    pub async fn descarregar(
+        &self,
+        caminho: String,
+        testemunho: String,
+        tipo: &str,
+        mut gravar: impl FnMut(&[u8]) -> Result<(), Falha>,
+    ) -> Result<Option<Resposta>, Falha> {
+        let activa = self.activa().clone().ok_or(Falha::SemLigacao)?;
+        let mut resposta = activa
+            .enviar(obter(caminho, testemunho), Some(PRAZO_DA_DESCARGA))
+            .await?;
+        if resposta.status() != 200 {
+            return activa.ler(resposta, tipo).await?.json().map(Some);
+        }
+        if !e_do_tipo(&resposta, tipo) {
+            return Err(Falha::RespostaInvalida);
+        }
+        gravar(&[])?;
+        while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
+            gravar(&bloco)?;
+        }
+        Ok(None)
     }
 
     fn provisorio(&self) -> PathBuf {
@@ -274,6 +292,7 @@ impl Activa {
             .redirect(Policy::none())
             .connect_timeout(limites.ligar)
             .timeout(limites.pedido)
+            .read_timeout(limites.pedido)
             .build()
             .expect("configuração HTTP fixa");
         Ok(Self {
@@ -288,10 +307,12 @@ impl Activa {
     }
 
     async fn pedir(&self, pedido: Pedido) -> Result<Resposta, Falha> {
-        self.receber(pedido).await?.json()
+        let resposta = self.enviar(pedido, None).await?;
+        self.ler(resposta, "").await?.json()
     }
 
-    async fn receber(&self, pedido: Pedido) -> Result<Recebida, Falha> {
+    /// `prazo` é o do pedido inteiro, em vez do do contrato.
+    async fn enviar(&self, pedido: Pedido, prazo: Option<Duration>) -> Result<Response, Falha> {
         let metodo = match pedido.metodo.as_str() {
             "GET" => Method::GET,
             "POST" => Method::POST,
@@ -318,9 +339,15 @@ impl Activa {
         if let Some(corpo) = pedido.corpo {
             http = http.json(&corpo);
         }
-        let mut resposta = http.send().await.map_err(classificar)?;
+        if let Some(prazo) = prazo {
+            http = http.timeout(prazo);
+        }
+        http.send().await.map_err(classificar)
+    }
+
+    async fn ler(&self, mut resposta: Response, tipo: &str) -> Result<Recebida, Falha> {
         let estado = resposta.status().as_u16();
-        let tipo = resposta.headers().get(CONTENT_TYPE).cloned();
+        let do_tipo = e_do_tipo(&resposta, tipo);
         let mut bytes = Vec::new();
         while let Some(bloco) = resposta.chunk().await.map_err(classificar)? {
             if bytes.len() + bloco.len() > self.limite_da_resposta {
@@ -330,10 +357,27 @@ impl Activa {
         }
         Ok(Recebida {
             estado,
-            tipo,
+            do_tipo,
             bytes,
         })
     }
+}
+
+fn obter(caminho: String, testemunho: String) -> Pedido {
+    Pedido {
+        metodo: "GET".to_owned(),
+        caminho,
+        testemunho: Some(testemunho),
+        corpo: None,
+        aprovacao: None,
+    }
+}
+
+fn e_do_tipo(resposta: &Response, tipo: &str) -> bool {
+    resposta
+        .headers()
+        .get(CONTENT_TYPE)
+        .is_some_and(|t| t.as_bytes().starts_with(tipo.as_bytes()))
 }
 
 fn ler_guardada(ficheiro: &Path, limites: Limites) -> Option<Activa> {

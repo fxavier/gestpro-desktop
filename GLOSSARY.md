@@ -68,6 +68,10 @@ _Evitar_: Palavra-passe mestra
 Qualquer impressão de um documento fiscal depois da primeira bem-sucedida, marcada como «2.ª via».
 _Evitar_: Cópia, duplicado
 
+**Exportação integral**:
+Tudo o que é da empresa em ficheiros que se abrem sem o GestPro, para o cliente ficar com os seus dados mesmo que deixe de o usar. Não serve para repor a Instalação.
+_Evitar_: Cópia de segurança, ficheiro da AT
+
 **Categoria de IVA**:
 Normal, reduzida ou isenta: o que um produto é para o IVA. A taxa de cada uma muda com a lei; a categoria do produto não.
 _Evitar_: Taxa do produto

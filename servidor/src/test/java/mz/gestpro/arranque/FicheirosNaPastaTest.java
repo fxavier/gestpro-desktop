@@ -8,6 +8,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -144,5 +146,30 @@ class FicheirosNaPastaTest {
             assertThat(Files.getFileAttributeView(caminho, AclFileAttributeView.class).getAcl())
                 .isNotEmpty().allSatisfy(e -> assertThat(e.principal()).isEqualTo(dono));
         }
+    }
+
+    @Test
+    void umTemporarioEscreveSeLeSeEDesaparece() throws IOException {
+        var pasta = raiz.resolve("temporarios");
+        try (var um = ficheiros.temporario(); var outro = ficheiros.temporario()) {
+            um.write(ByteBuffer.wrap("dados".getBytes(UTF_8)));
+            assertThat(outro.size()).isZero();
+            um.position(0);
+            assertThat(Channels.newInputStream(um).readAllBytes()).isEqualTo("dados".getBytes(UTF_8));
+            if (Permissoes.posix(pasta)) assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(pasta))).isEqualTo("rwx------");
+        }
+        assertThat(pasta).isEmptyDirectory();
+    }
+
+    /** Um corte de energia pode deixá-los, e têm dados do cliente. */
+    @Test
+    void oArranqueApagaOsTemporariosQueFicaram() throws IOException {
+        new Instalacao().ficheiros(new PastaDeDados(raiz)); // sem pasta ainda
+        ficheiros.temporario().close();
+        Files.writeString(raiz.resolve("temporarios/~123~"), "dados");
+        ficheiros.gravar("faturas/um.pdf", new byte[1]);
+        new Instalacao().ficheiros(new PastaDeDados(raiz));
+        assertThat(raiz.resolve("temporarios")).isEmptyDirectory();
+        assertThat(ficheiros.ler("faturas/um.pdf")).isPresent();
     }
 }
