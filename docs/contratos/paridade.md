@@ -1,6 +1,6 @@
 # Paridade da fatura com o gespro
 
-`paridade/gerar.sh` corre o gespro no commit `4362766` sobre `fatura-cenario.json` e escreve `fatura-4362766.json`. O teste Java emite o mesmo cenário pela API, com o relógio parado em 2026-06-01, e compara tudo: número, totais, linhas, serialização do hash, hash, lançamento, balancetes e conteúdo do PDF. Uma diferença que não esteja aqui é um erro.
+`paridade/gerar.sh` corre o gespro no commit `4362766` sobre `fatura-cenario.json` e escreve `fatura-4362766.json`. O teste Java emite o mesmo cenário pela API, com o relógio parado em 2026-06-01, e compara tudo: número, totais, linhas, serialização do hash, hash, lançamento, balancetes e conteúdo do PDF. Depois das faturas, o mesmo com 12 notas de débito (`notasDebito`), menos o PDF, que o gespro não tem: o hash delas leva no fim o número da fatura, vazio se não houver, e o motivo. Uma diferença que não esteja aqui é um erro.
 
 ## Diferenças esperadas
 
@@ -30,7 +30,7 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 | Confirmação do e-mail para emitir † | Obrigatória | Não existe: pode não haver e-mail |
 | E-mail, telefone e morada do cliente | Obrigatórios | Opcionais |
 | Categoria do produto e conta de vendas por família † | Existem | Fase 2: tudo a 711 |
-| Série do ano seguinte | Criada em Dezembro ou por botão | Criada na primeira emissão desse ano |
+| Série do ano seguinte | Criada em Dezembro ou por botão | Criada na primeira emissão desse ano, em cada tipo de documento. Depois de o ano passar já não nasce: um documento com data dele dá `SERIE_NAO_ENCONTRADA` |
 
 ## Diferenças esperadas da fase 2
 
@@ -68,7 +68,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Devolver parte de uma venda | Pede-se, aprova-se e processa-se, em passos separados | Um só pedido, que o supervisor pode aprovar com o PIN |
 | Meios de pagamento | `M-PESA` e `E-MOLA` na Faturação, `MPESA` e `EMOLA` no POS | Sempre `MPESA` e `EMOLA` |
 | Anular um recebimento | Não há; estornar o lançamento deixa a fatura paga | Há, com lançamento contrário |
-| Anular um recebimento já devolvido por uma nota de crédito | Não há | `RECEBIMENTO_JA_DEVOLVIDO`: o dinheiro saía duas vezes. Limite: também recusa quando o dinheiro nunca entrou (cheque devolvido, transferência falhada); falta um motivo «não foi cobrado» |
+| Anular um recebimento já devolvido por uma nota de crédito | Não há | `RECEBIMENTO_JA_DEVOLVIDO`: o dinheiro saía duas vezes. Com `naoCobrado` (cheque devolvido, transferência falhada) anula-se, e o que a nota devolveu volta a ser dívida |
 | Receber ou devolver dinheiro no caixa de outro Posto | Não há Postos | `TERMINAL_DE_OUTRO_POSTO` |
 | Lançamento de um recebimento | Documento `Fatura` ou `NotaDebito` | Documento `Recebimento` |
 | Linhas da nota de crédito | Livres, só o total conta | Cada uma credita uma linha da fatura; a última leva o que sobra, sem passar um cêntimo |
@@ -78,6 +78,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Ano sem série, com data futura | `SERIE_NAO_ENCONTRADA` | `PEDIDO_INVALIDO` |
 | Receber com uma nota de crédito por liquidar | Até ao que está em aberto | Até ao que está em aberto menos as notas por liquidar |
 | Nota de débito ou fatura a crédito ao Consumidor Final | Só o POS recusa | `CLIENTE_TECNICO` |
+| Nota de débito sem conta a creditar, ou com uma que não serve | `CONTA_CREDITO_OBRIGATORIA`; `CONTA_NATUREZA_INVALIDA` | `CONTA_CREDITO_INVALIDA` nos dois casos |
 | Motivo de cancelar uma nota | No mínimo 3 caracteres | No mínimo 5 |
 | Nota de crédito por liquidar no crédito utilizado | Abate a toda a dívida do cliente | Só até ao que está em aberto na sua fatura |
 | Desactivar um cliente com notas de crédito que cobrem a dívida | Aceita | `CLIENTE_COM_DIVIDA`: primeiro liquida-se a nota |

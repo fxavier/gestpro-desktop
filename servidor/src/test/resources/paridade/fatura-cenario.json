@@ -672,5 +672,260 @@
     ]
    }
   }
+ ],
+ "notasDebito": [
+  {
+   "nome": "nota do fim do ano UTC já é 2027 em Maputo",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2026-12-31T22:30:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "ACERTO_PRECO"
+   }
+  },
+  {
+   "nome": "sobre uma fatura, a 16% e isenta",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-03T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Diferença de preço",
+      "quantidade": 10,
+      "precoUnitario": 14.5,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "Livro escolar",
+      "quantidade": 3,
+      "precoUnitario": 12.25,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ],
+    "natureza": "ACERTO_PRECO",
+    "fatura": "núcleo: uma linha a 16% e uma isenta"
+   }
+  },
+  {
+   "nome": "juros sem fatura",
+   "notaDebito": {
+    "cliente": "B",
+    "motivo": "Juros de Dezembro",
+    "dataEmissao": "2027-01-04T08:15:30.123Z",
+    "linhas": [
+     {
+      "descricao": "Juros de mora",
+      "quantidade": 1,
+      "precoUnitario": 333.33,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "JUROS_MORA"
+   }
+  },
+  {
+   "nome": "só isenta, com a conta escolhida",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Transporte pago por nossa conta",
+    "dataEmissao": "2027-01-05T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Portes",
+      "quantidade": 1,
+      "precoUnitario": 750,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ],
+    "natureza": "DESPESAS_REPERCUTIDAS",
+    "conta": "632"
+   }
+  },
+  {
+   "nome": "caracteres que o JSON escapa no motivo",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Ção \"aspas\" \\barra\\ <b>&amp;</b>\tlinha\nnova 🧾   ç",
+    "dataEmissao": "2027-01-06T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Penalização",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "PENALIZACAO",
+    "fatura": "núcleo: uma linha a 16% e uma isenta"
+   }
+  },
+  {
+   "nome": "arredondamento por linha",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-07T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "meio cêntimo",
+      "quantidade": 0.5,
+      "precoUnitario": 22.59,
+      "desconto": 11.29,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "três casas",
+      "quantidade": 1.005,
+      "precoUnitario": 33.35,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "quatro casas",
+      "quantidade": 1.2345,
+      "precoUnitario": 99.99,
+      "desconto": 0,
+      "taxaIva": 0.16
+     },
+     {
+      "descricao": "isenta",
+      "quantidade": 1.5,
+      "precoUnitario": 10.01,
+      "desconto": 0,
+      "taxaIva": 0,
+      "motivoIsencao": "Isento nos termos do Código do IVA"
+     }
+    ],
+    "natureza": "ACERTO_PRECO"
+   }
+  },
+  {
+   "nome": "sem conta",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-08T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "OUTRO"
+   }
+  },
+  {
+   "nome": "conta da classe errada",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-08T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "OUTRO",
+    "conta": "632"
+   }
+  },
+  {
+   "nome": "fatura de outro cliente",
+   "notaDebito": {
+    "cliente": "B",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-08T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "ACERTO_PRECO",
+    "fatura": "núcleo: uma linha a 16% e uma isenta"
+   }
+  },
+  {
+   "nome": "nota isenta sem motivo",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-08T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Sem motivo",
+      "quantidade": 1,
+      "precoUnitario": 10,
+      "desconto": 0,
+      "taxaIva": 0
+     }
+    ],
+    "natureza": "ACERTO_PRECO"
+   }
+  },
+  {
+   "nome": "nota anterior à última",
+   "notaDebito": {
+    "cliente": "A",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-06T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "ACERTO_PRECO"
+   }
+  },
+  {
+   "nome": "depois das recusas, a nota seguinte",
+   "notaDebito": {
+    "cliente": "B",
+    "motivo": "Preço acordado em falta",
+    "dataEmissao": "2027-01-08T10:00:00.000Z",
+    "linhas": [
+     {
+      "descricao": "Serviço",
+      "quantidade": 1,
+      "precoUnitario": 100,
+      "desconto": 0,
+      "taxaIva": 0.16
+     }
+    ],
+    "natureza": "OUTRO",
+    "conta": "711"
+   }
+  }
  ]
 }

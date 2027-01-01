@@ -450,6 +450,7 @@ class CopiasTest extends CenarioDeCopias {
         assertThat(ferramenta("", "destino", destino.toString()).codigo()).isZero();
         parar();
         naBase(b -> {
+            b.execute("ALTER TABLE recebimento_anulacao DROP COLUMN nao_cobrado, DROP COLUMN ficou_recebido, DROP COLUMN ficou_devolvido");
             b.execute("DROP INDEX fatura_contingencia");
             b.execute("ALTER TABLE fatura DROP CONSTRAINT contingencia, ALTER serie SET NOT NULL");
             b.execute("DELETE FROM papel_permissao WHERE permissao = 'faturacao:contingencia:registar'");

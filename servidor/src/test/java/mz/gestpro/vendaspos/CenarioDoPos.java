@@ -69,6 +69,10 @@ abstract class CenarioDoPos extends CenarioDaApi {
             SELECT c.numero FROM sessao_caixa c JOIN movimento_caixa m ON m.sessao = c.id WHERE c.estado = 'FECHADA' GROUP BY c.id
             HAVING c.total_entradas <> coalesce(sum(m.valor) FILTER (WHERE m.tipo IN ('VENDA', 'RECEBIMENTO', 'REFORCO')), 0)
                 OR c.total_saidas <> coalesce(sum(m.valor) FILTER (WHERE m.tipo IN ('DEVOLUCAO', 'PAGAMENTO', 'SANGRIA')), 0)""")).as("caixa = soma dos movimentos").isEmpty();
+        assertThat(bd.fetch("""
+            SELECT l.id FROM lancamento l JOIN partida p ON p.lancamento = l.id GROUP BY l.id
+            HAVING coalesce(sum(p.valor) FILTER (WHERE p.lado = 'DEBITO'), 0) <> l.valor_total OR coalesce(sum(p.valor) FILTER (WHERE p.lado = 'CREDITO'), 0) <> l.valor_total""")).as("lançamentos equilibrados").isEmpty();
+        assertThat(bd.fetch("SELECT diario, periodo FROM lancamento GROUP BY diario, periodo HAVING max(numero) <> count(*)")).as("diários sem buracos").isEmpty();
         if (integridadePelaApi()) assertThat(feito(200, pedir("GET", "/faturas/integridade", admin, null)).corpo().get("falhas")).isEmpty();
     }
 
