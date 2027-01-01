@@ -11,7 +11,7 @@ Começou por uma auditoria independente a 721697a, só de leitura, em 2027-01-01
 | O quê | Commit | Prova de CI |
 | --- | --- | --- |
 | Exportação, ecrãs em falta, V23 e CI leve | 65e8447, a mesma árvore da integração 0a05f08 | 53167946826: 13 trabalhos em 13 |
-| Fecho: robustez, recuperação e janela | @COMMIT@ | @CI@ |
+| Fecho: robustez, recuperação e janela | 03cfb31 (PR #65) | 53190884929: a correr. Antes, ab8ed49 (robustez e recuperação) deu 13 em 13 na 53183009252 |
 
 O CI corre o servidor e o cliente em Windows Server 2025, Ubuntu 24.04, macOS 15 Apple Silicon e macOS 15 Intel, a ponta a ponta com a janela verdadeira em Ubuntu, e os quatro instaladores. Uma matriz só corre com um PR aberto: um ramo sem execução não está verde.
 
