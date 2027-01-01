@@ -4,6 +4,7 @@ import { data as formatar, jaTerminou, PORQUE_LEITURA } from './Avisos';
 import { Confirmar, Erro, Espera, mudarEFocar, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
 import { useGuardarDiagnostico, usePedir, useSessao } from './contexto';
+import { hora } from './maputo';
 import { Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
@@ -107,7 +108,7 @@ function PeriodoProvisorio() {
   const titulo = useId();
   const periodo = licenca?.periodoProvisorio;
   if (!periodo) return null;
-  const fim = `${formatar(periodo.ate)}, às ${new Date(periodo.ate).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
+  const fim = `${formatar(periodo.ate)}, às ${hora(periodo.ate)}`;
   const administrador = pode('core_tenancy:configurar');
   const iniciar = () =>
     executar(async () => {
