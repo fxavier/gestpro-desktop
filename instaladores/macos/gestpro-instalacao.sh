@@ -328,7 +328,8 @@ destino() {
     if [ -n "$depois" ] && [ "$depois" != "$antes" ]; then return; fi
     sleep 1
   done
-  echo "AVISO: o serviço ainda não escreveu em «${pasta}». Veja o estado das cópias na janela do GestPro. Se o destino lá aparecer com" >&2
+  echo "AVISO: o serviço ainda não escreveu em «${pasta}». Se acabou de repor uma cópia, é normal: só escreve depois de o administrador decidir as séries na janela do GestPro." >&2
+  echo "Se não, veja o estado das cópias na mesma janela. Se o destino lá aparecer com" >&2
   echo "erro, dê o acesso em Definições > Privacidade e segurança > Acesso total ao disco a «$PACOTE/java/bin/java» e repita, ou escolha outra pasta." >&2
 }
 
