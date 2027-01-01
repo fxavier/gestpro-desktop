@@ -56,6 +56,8 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
     return () => void (actual = false);
   }, [pedir, passo, retomas]);
 
+  // A recusa de uma entrada atrasada não tira ninguém do formulário para onde já passou.
+  const emparelhar = () => setPasso((actual) => (actual === 'entrar' ? 'emparelhar' : actual));
   const irPara = (novo: Passo) => {
     recordar(null);
     setPasso(novo);
@@ -133,7 +135,7 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
           {recado && <p role="status">{recado}</p>}
           {operadores.length > 0 && (
             <>
-              <PorPin operadores={operadores} entrou={entrou} porEmparelhar={() => setPasso('emparelhar')} />
+              <PorPin operadores={operadores} entrou={entrou} porEmparelhar={emparelhar} />
               <h2>Com a palavra-passe</h2>
             </>
           )}
@@ -149,7 +151,7 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
                 );
               } catch (falha) {
                 if (!porEmparelhar(falha)) throw falha;
-                setPasso('emparelhar');
+                emparelhar();
               }
             }}
           >

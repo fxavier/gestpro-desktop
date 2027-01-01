@@ -6,7 +6,7 @@ import { ERROS_DE_COPIA } from './Copias';
 import { MENSAGENS_ERRO, type CodigoErro, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes } from './testes/dados';
-import { adiada, recusa, resposta, Simulador } from './testes/simulador';
+import { adiada, daqui, recusa, resposta, Simulador } from './testes/simulador';
 
 const NOVO = 'ABCD-EFGH-JKLM-NPQR-STUV-WXYZ';
 const ANTIGO = '2345-6789-ABCD-EFGH-JKLM-NPQR';
@@ -599,5 +599,66 @@ describe.each([
     expect(await screen.findByText(/Não se sabe se o código mudou.*gere outro/)).toBeVisible();
     await voltarAEntrar(simulador);
     expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+  });
+});
+
+/** A entrada ficou à espera, e entretanto pediu-se um código para repor o acesso. */
+describe.each(['com a palavra-passe', 'com PIN'])('uma entrada atrasada %s', (como) => {
+  const porPin = como === 'com PIN';
+  async function reporComEntradaEmCurso() {
+    const simulador = servidor();
+    const entrada = adiada();
+    const codigo = adiada();
+    if (porPin) simulador.rotas['GET /sessao/operadores'] = () => resposta(200, { itens: [{ id: 'o1', nome: 'Rui' }] });
+    const normal = simulador.rotas['POST /sessao'];
+    simulador.rotas[porPin ? 'POST /sessao/pin' : 'POST /sessao'] = () => entrada.promessa;
+    simulador.rotas['POST /recuperacao'] = () => codigo.promessa;
+    const utilizador = abrir(simulador);
+    if (porPin) {
+      await utilizador.click(await screen.findByRole('button', { name: 'Entrar com PIN: Rui' }));
+      await preencher(utilizador, { PIN: '1234' });
+      await utilizador.click(screen.getByRole('button', { name: 'Entrar com o PIN' }));
+    } else {
+      await preencher(utilizador, { 'Nome de utilizador': 'ana', 'Palavra-passe': PASSE });
+      await utilizador.click(screen.getByRole('button', { name: 'Entrar' }));
+    }
+    await utilizador.click(screen.getByRole('button', { name: 'Repor o acesso do administrador' }));
+    await preencher(utilizador, {
+      'Código de recuperação': ANTIGO,
+      'Nome de utilizador': 'ana',
+      'Nova palavra-passe': 'palavra-secreta-2',
+      'Repetir a palavra-passe': 'palavra-secreta-2',
+    });
+    await utilizador.click(screen.getByRole('button', { name: 'Repor o acesso' }));
+    const chegar = {
+      entrada: () =>
+        act(async () =>
+          entrada.entregar(
+            resposta(201, { testemunho: 'atrasado', expiraEm: daqui(12), utilizador: comPermissoes(['core_tenancy:ver', 'core_tenancy:configurar']) }),
+          ),
+        ),
+      recusa: () => act(async () => entrada.entregar(recusa('POSTO_NAO_EMPARELHADO', 403))),
+      codigo: () => act(async () => codigo.entregar(resposta(200, { codigoRecuperacao: NOVO }))),
+    };
+    return { simulador, utilizador, chegar, normal };
+  }
+
+  it.each([
+    ['antes do código', ['entrada', 'codigo']],
+    ['depois do código', ['codigo', 'entrada']],
+    ['recusada antes do código', ['recusa', 'codigo']],
+    ['recusada depois do código', ['codigo', 'recusa']],
+  ] as const)('que chega %s não o esconde', async (_caso, ordem) => {
+    const { simulador, utilizador, chegar, normal } = await reporComEntradaEmCurso();
+    for (const qual of ordem) await chegar[qual]();
+    expect(await screen.findByText(NOVO)).toBeVisible();
+    // A sessão que já ninguém espera não fica aberta no servidor.
+    const fechadas = simulador.pedidos.filter((p) => p.metodo === 'DELETE').map((p) => p.testemunho);
+    expect(fechadas).toEqual((ordem as readonly string[]).includes('entrada') ? ['atrasado'] : []);
+    await guardarNoPapel(utilizador);
+    simulador.rotas['POST /sessao'] = normal;
+    expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+    await entrar(utilizador);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
   });
 });
