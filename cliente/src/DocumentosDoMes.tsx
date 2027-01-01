@@ -89,8 +89,9 @@ function ParaOContabilista({ mes }: { mes: string }) {
         cancelados.
       </p>
       <p>
-        Se depois cancelar um documento, mesmo noutro mês, o efeito dele passa a 0 no mês em que foi emitido: o ficheiro
-        desse mês muda, e o que já entregou deixa de estar certo.
+        O mês ainda pode mudar, e o ficheiro que já entregou deixa então de estar certo: uma nota de crédito ou de débito
+        cancelada depois, mesmo noutro mês, passa a ter efeito 0 no mês em que foi emitida, e uma factura de contingência
+        registada depois entra no mês da data do papel.
       </p>
       <Erro erro={erro} />
       {/* Sem `disabled`, que tirava o foco. */}
