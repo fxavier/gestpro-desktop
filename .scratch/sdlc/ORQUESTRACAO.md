@@ -11,11 +11,13 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | Commit | O que entrou | Prova |
 | --- | --- | --- |
 | 0a05f08 | PR #61: exportação integral e CI leve | 13 em 13 em 65e8447 (mesma árvore), 53167946826 |
+| 256c451 | PR #65: robustez, recuperação e janela. **Commit-base das fases 3 e 4** | 13 em 13 no próprio commit, 53210418466; auditoria independente aprovada |
+| cb4db7a (`main`) | PR #45, a fase 2, por ordem do utilizador; `main` local actualizada | só difere de 256c451 no `CLAUDE.md` (#46) |
 
 ## Frentes
 | Frente | Agente | Base | Registo |
 | --- | --- | --- | --- |
-| F2 fechar a fase 2 | orq-fase2 | c103b99 | fase-2-primeira-versao/RUN.md |
+| F2 fechar a fase 2 | **fechada e em `main`** (cb4db7a) | c103b99 | fase-2-primeira-versao/RUN.md |
 | F3 piloto, ficheiros novos | **parte sem conflitos fechada** (689c2e5): apuramento 11e5271, paridade do fecho 9d527b9, carga 1c87ee7, guias 4bedc92, contratos aprovados; CI leve dos quatro ramos conferido. O ensaio do actualizador não teve revisor e nunca se integra. Espera pelo commit-base da fase 2 | c103b99 | fase-3-piloto/RUN.md |
 | F4 Compras, preparação | **preparação fechada** (857490b, CI leve 53170519530; contratos b762d06) | c103b99 | fase-4-compras/RUN.md |
 | R reconhecimento | **fechada** (b1c514c) | — | reconhecimento/RUN.md |
