@@ -8,9 +8,9 @@ Aceitação: o orquestrador confirma no código uma amostra das afirmações que
 | --- | --- | --- | --- | --- |
 | 1 | Tesouraria | pronto (0,8) | parser, chave, fecho, saldo de abertura, folha, manual; 2 correcções | e2fb6e1 |
 | 2 | RH | pronto (essencial 1,0; tudo 1,85) | motor, horas extra, folha, lançamentos, permissões; recibos refeitos | 748af27 |
-| 3 | Serviços | pronto (0,3) | totais, renovação, avaliações, ausência de facturação; 1 correcção | este |
-| 4 | Tickets | a correr | | |
-| 5 | Projectos | por fazer | | |
+| 3 | Serviços | pronto (0,3) | totais, renovação, avaliações, ausência de facturação; 1 correcção | 41c34a0 |
+| 4 | Tickets | pronto (0,25) | SLA, numeração, transições, primeira resposta | este |
+| 5 | Projectos | a correr | | |
 | 6 | Produção | por fazer | | |
 | 7 | Activos | por fazer | | |
 | 8 | Transporte | por fazer | | |
