@@ -257,21 +257,17 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
   await titulo(`Venda ${primeira.numero}`);
   await carregar('Devolver artigos');
   await preencher({ Motivo: 'Garrafa rachada', [`Devolver de ${OLEO.nome}`]: '1' });
-  const aprovacao = regiao('Aprovação do supervisor');
-  const aprovar = async () => {
-    await elemento(aprovacao);
-    assert.equal((await api('GET', `/pos/vendas/${primeira.id}`)).devolucoes.length, 0, 'Devolveu-se sem aprovação');
-    await escolher('Supervisor', 'Ana');
-    await preencher({ 'PIN do supervisor': PIN_DA_ANA });
-    await carregar('Aprovar', aprovacao);
-  };
-  // Sem se dizer quanto: o servidor só o diz a quem já foi aprovado, e por isso o PIN escreve-se outra vez.
+  // Primeiro o valor, que o servidor diz; só depois se chama quem aprova, uma vez, e a ver quanto.
   await carregar('Confirmar a devolução');
-  await aprovar();
   await diz('alert', 'A devolver: 200,00 MT.');
   assert.equal(await valorDe(controlo('Devolver em Dinheiro (MT)')), '200,00');
   await carregar('Confirmar a devolução');
-  await aprovar();
+  const aprovacao = regiao('Aprovação do supervisor');
+  await elemento(`${aprovacao}//p[contains(.,"Devolução na venda ${primeira.numero}: nota de crédito de 200,00 MT. A devolver: 200,00 MT em Dinheiro.")]`);
+  assert.equal((await api('GET', `/pos/vendas/${primeira.id}`)).devolucoes.length, 0, 'Devolveu-se sem aprovação');
+  await escolher('Supervisor', 'Ana');
+  await preencher({ 'PIN do supervisor': PIN_DA_ANA });
+  await carregar('Aprovar', aprovacao);
   await diz('status', 'Devolução registada.');
   await diz('alert', 'A gaveta não abriu. Ainda não se escolheu a impressora de talões deste Posto. A operação ficou registada: não a repita.');
   await elemento('//main//li[contains(.,"Garrafa rachada") and contains(.,"(aprovada por um supervisor)")]');

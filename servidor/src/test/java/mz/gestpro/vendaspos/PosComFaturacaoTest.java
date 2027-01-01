@@ -3,6 +3,7 @@ package mz.gestpro.vendaspos;
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.InstanceOfAssertFactories.type;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.contratos.UtilizadorAutenticado.Aprovador;
 import mz.gestpro.contratos.UtilizadorAutenticado.Origem;
@@ -207,7 +209,8 @@ class PosComFaturacaoTest extends CenarioDoPos {
             var supervisor = new Aprovador(UUID.fromString(idDe(admin)), Set.of(dele));
             for (var aprovador : Stream.of(Optional.<Aprovador>empty(), Optional.of(new Aprovador(supervisor.id(), Set.of(outra)))).toList()) {
                 var antes = retrato();
-                assertThatThrownBy(() -> servico.devolver(v, umaPor(meio), autor(b, outra, aprovador))).as("%s", meio).hasMessage(MEIO_PAGAMENTO_SEM_PERMISSAO.name());
+                assertThatThrownBy(() -> servico.devolver(v, umaPor(meio), autor(b, outra, aprovador))).as("%s", meio).hasMessage(MEIO_PAGAMENTO_SEM_PERMISSAO.name())
+                    .asInstanceOf(type(Recusa.class)).extracting(Recusa::detalhes).as("quem aprova vê o valor").isEqualTo(Map.of("total", "116.00"));
                 assertThat(retrato()).isEqualTo(antes);
             }
             assertThat(aprovadaPor(v, umaPor(meio), autor(b, dele, Optional.of(supervisor)))).as("tem-na quem devolve: não foi preciso aprovar").isNull();

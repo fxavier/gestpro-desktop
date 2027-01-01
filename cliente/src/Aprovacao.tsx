@@ -17,22 +17,24 @@ interface Pendente {
   feito: (resultado: unknown) => void;
   falhou: (erro: unknown) => void;
   recusa: Recusa;
+  oQue?: (recusa: Recusa) => string;
 }
 
 /**
  * A aprovação do supervisor, para qualquer operação aprovável: `aprovar` faz o pedido e, se o servidor responder
  * APROVACAO_NECESSARIA ou MEIO_PAGAMENTO_SEM_PERMISSAO, mostra o `dialogo` e repete-o com quem aprova e o seu PIN.
+ * `oQue` diz a quem aprova o que está a aprovar, com o que o servidor disse na recusa.
  */
 export function useAprovacao() {
   const [pendente, setPendente] = useState<Pendente>();
 
-  async function aprovar<T>(fazer: (credencial?: Credencial) => Promise<T>): Promise<T> {
+  async function aprovar<T>(fazer: (credencial?: Credencial) => Promise<T>, oQue?: Pendente['oQue']): Promise<T> {
     try {
       return await fazer();
     } catch (erro) {
       if (!(erro instanceof Recusa && erro.codigo && PEDE_APROVACAO.includes(erro.codigo))) throw erro;
       return new Promise<T>((feito, falhou) =>
-        setPendente({ fazer, feito: feito as (r: unknown) => void, falhou, recusa: erro }),
+        setPendente({ fazer, feito: feito as (r: unknown) => void, falhou, recusa: erro, oQue }),
       );
     }
   }
@@ -48,6 +50,7 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
   const pedir = usePedir();
   const { utilizador } = useSessao();
   const titulo = useId();
+  const [oQue, setOQue] = useState(() => pendente.oQue?.(pendente.recusa));
   const { data, error, refetch } = useQuery({
     queryKey: ['operadores'],
     queryFn: () => pedir<Esquemas['Operadores']>('GET', '/sessao/operadores'),
@@ -100,7 +103,10 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
       fechar();
     } catch (falha) {
       if (falha instanceof Recusa && falha.codigo && TENTAR_DE_NOVO.includes(falha.codigo)) {
-        setErro(falha);
+        // Só estas recusas trazem o valor: o PIN errado deixa à vista o que já lá estava.
+        const agora = falha.codigo && PEDE_APROVACAO.includes(falha.codigo) ? pendente.oQue?.(falha) : oQue;
+        setOQue(agora);
+        setErro(agora === oQue ? falha : aviso('O valor mudou entretanto. Confirme-o e escreva o PIN outra vez.'));
         pin.current?.focus();
       } else {
         pendente.falhou(falha);
@@ -117,11 +123,17 @@ function Supervisor({ pendente, fechar }: { pendente: Pendente; fechar: () => vo
       ref={caixa}
       role="dialog"
       aria-labelledby={titulo}
+      aria-describedby={oQue && `${titulo}-o-que`}
       tabIndex={-1}
       className="aviso"
       onKeyDown={(e) => e.key === 'Escape' && desistir()}
     >
       <h2 id={titulo}>Aprovação do supervisor</h2>
+      {oQue && (
+        <p id={`${titulo}-o-que`}>
+          <strong>{oQue}</strong>
+        </p>
+      )}
       <p>Falta-lhe permissão para isto. Um supervisor escolhe o seu nome e escreve o seu PIN.</p>
       <Erro erro={erro} />
       {!supervisores ? (

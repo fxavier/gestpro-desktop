@@ -420,11 +420,17 @@ async function abrirVenda(simulador: Simulador, venda = VENDA) {
   return utilizador;
 }
 
+/** O que o servidor responde a quem não pode: com o valor da nota, para quem aprova o ver. */
+const faltaAprovar = (total = '1126.36', codigo: Esquemas['CodigoErro'] = 'APROVACAO_NECESSARIA') => ({
+  estado: 403,
+  corpo: { ...recusa(codigo, 403).corpo, detalhes: { total } },
+});
+
 it('anula uma venda com a aprovação do supervisor, devolvendo pelos meios originais', async () => {
   const simulador = loja(['pos:operar', 'vendas:ver']);
   simulador.rotas['GET /sessao/operadores'] = () => resposta<Esquemas['Operadores']>(200, { itens: [{ id: 'sup', nome: 'Sara' }] });
   simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
-    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : recusa('APROVACAO_NECESSARIA', 403);
+    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : faltaAprovar();
   const utilizador = await abrirVenda(simulador);
   await utilizador.click(screen.getByRole('button', { name: 'Anular a venda' }));
   await utilizador.type(screen.getByLabelText('Motivo'), 'Engano no artigo');
@@ -438,13 +444,14 @@ it('anula uma venda com a aprovação do supervisor, devolvendo pelos meios orig
 });
 
 /** Como o servidor: `devolucao` é obrigatória, sem zeros, e tem de somar o que há a devolver. */
-function comoOServidor(simulador: Simulador, aDevolver: string) {
+function comoOServidor(simulador: Simulador, aDevolver: string, pedeAprovacao = false) {
   simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) => {
     const { devolucao } = pedido.corpo as Partial<Esquemas['NovaDevolucao']>;
     if (!devolucao || devolucao.some((d) => !/[1-9]/.test(d.valor))) return recusa('PEDIDO_INVALIDO', 400);
     if (devolucao.reduce((soma, d) => soma + Number(d.valor), 0) !== Number(aDevolver)) {
       return { estado: 422, corpo: { ...recusa('PAGAMENTOS_NAO_BATEM_TOTAL', 422).corpo, detalhes: { aDevolver } } };
     }
+    if (pedeAprovacao && !pedido.aprovacao) return faltaAprovar(aDevolver);
     return resposta(201, VENDA);
   };
 }
@@ -559,10 +566,48 @@ it('um meio sem permissão também pede o supervisor', async () => {
   const simulador = loja(['pos:operar', 'vendas:ver']);
   simulador.rotas['GET /sessao/operadores'] = SARA;
   simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
-    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : recusa('MEIO_PAGAMENTO_SEM_PERMISSAO', 403);
+    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : faltaAprovar('1126.36', 'MEIO_PAGAMENTO_SEM_PERMISSAO');
   const utilizador = await abrirVenda(simulador);
   await anular(utilizador);
   await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  expect(await screen.findByText('Venda anulada.')).toBeVisible();
+});
+
+it('devolver parte pede uma só aprovação, já com o valor à vista', async () => {
+  const simulador = loja(['pos:operar', 'vendas:ver']);
+  simulador.rotas['GET /sessao/operadores'] = SARA;
+  comoOServidor(simulador, '563.00', true);
+  const utilizador = await abrirVenda(simulador);
+  await devolverUm(utilizador);
+  expect(await screen.findByRole('alert')).toHaveTextContent('A devolver: 563,00 MT');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  // Sem cêntimos, como se escreve à mão.
+  await utilizador.clear(screen.getByLabelText('Devolver em Dinheiro (MT)'));
+  await preencher(utilizador, { 'Devolver em Dinheiro (MT)': '500', 'Devolver em M-Pesa (MT)': '63' });
+  await utilizador.click(screen.getByRole('button', { name: 'Confirmar a devolução' }));
+  expect(await screen.findByRole('dialog')).toHaveAccessibleDescription(
+    `Devolução na venda ${VENDA.numero}: nota de crédito de 563,00 MT. A devolver: 500,00 MT em Dinheiro, 63,00 MT em M-Pesa.`,
+  );
+  await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  expect(await screen.findByText('Devolução registada.')).toBeVisible();
+  expect(devolucoes(simulador).filter((p) => p.aprovacao)).toHaveLength(1);
+});
+
+it('sem dinheiro a devolver também se vê o que se aprova; se o valor mudar, o PIN pede-se outra vez', async () => {
+  const simulador = loja(['pos:operar', 'vendas:ver']);
+  simulador.rotas['GET /sessao/operadores'] = SARA;
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) => faltaAprovar(pedido.aprovacao ? '563.18' : '1126.36');
+  const utilizador = await abrirVenda(simulador, A_CREDITO);
+  await anular(utilizador);
+  const dialogo = await screen.findByRole('dialog');
+  expect(dialogo).toHaveAccessibleDescription(`Anulação da venda ${VENDA.numero}: nota de crédito de 1126,36 MT. Não há dinheiro a devolver.`);
+  await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
+  expect(await screen.findByRole('alert')).toHaveTextContent('O valor mudou entretanto');
+  expect(dialogo).toHaveAccessibleDescription(/nota de crédito de 563,18 MT/);
+  expect(screen.getByLabelText('PIN do supervisor')).toHaveValue('');
+  simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
+    pedido.aprovacao?.pin === '9753' ? resposta(201, { ...A_CREDITO, anulada: true }) : recusa('ERRO_INTERNO', 500);
+  await utilizador.type(screen.getByLabelText('PIN do supervisor'), '9753{Enter}');
   expect(await screen.findByText('Venda anulada.')).toBeVisible();
 });
 
@@ -571,7 +616,7 @@ it('sair do ecrã com a aprovação a caminho não dá a operação por recusada
   simulador.rotas['GET /sessao/operadores'] = SARA;
   const lenta = adiada();
   simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
-    pedido.aprovacao ? lenta.promessa : recusa('APROVACAO_NECESSARIA', 403);
+    pedido.aprovacao ? lenta.promessa : faltaAprovar();
   const utilizador = await abrirVenda(simulador);
   await anular(utilizador);
   await utilizador.type(await screen.findByLabelText('PIN do supervisor'), '2580{Enter}');
@@ -589,7 +634,7 @@ it('em StrictMode a aprovação não se dá por recusada antes do tempo', async 
   const simulador = loja(['pos:operar', 'vendas:ver']);
   simulador.rotas['GET /sessao/operadores'] = SARA;
   simulador.rotas['POST /pos/vendas/{id}/devolucoes'] = (pedido) =>
-    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : recusa('APROVACAO_NECESSARIA', 403);
+    pedido.aprovacao ? resposta(201, { ...VENDA, anulada: true }) : faltaAprovar();
   simulador.rotas['GET /pos/vendas'] = () =>
     resposta(200, {
       itens: [{ id: VENDA.id, numero: VENDA.numero, faturaNumero: VENDA.faturaNumero, vendidaEm: VENDA.vendidaEm, total: VENDA.total, anulada: false }],
@@ -868,7 +913,7 @@ it.each([['no mesmo ecrã', false], ['depois de sair e voltar', true]])('repeti�
 });
 it('o PIN não fica em nada do que se guarda', async () => {
   const s = loja(['pos:operar', 'vendas:ver']); s.rotas['GET /sessao/operadores'] = SARA;
-  s.rotas[DEV] = (p) => (p.aprovacao ? recusa('ERRO_INTERNO', 500) : recusa('APROVACAO_NECESSARIA', 403));
+  s.rotas[DEV] = (p) => (p.aprovacao ? recusa('ERRO_INTERNO', 500) : faltaAprovar());
   const guardados: unknown[] = []; const set = Map.prototype.set;
   const espia = vi.spyOn(Map.prototype, 'set').mockImplementation(function (this: Map<unknown, unknown>, k, v) { if (typeof k === 'string' && k.includes('devolucoes')) guardados.push(v); return set.call(this, k, v); });
   const u = await abrirVenda(s); await devolverUm(u);
@@ -879,7 +924,7 @@ it('o PIN não fica em nada do que se guarda', async () => {
   expect(JSON.stringify(guardados)).not.toContain('2580');
   // Repetir volta a pedir o supervisor, com o mesmo corpo.
   await u.click(screen.getByRole('button', { name: 'Repetir o pedido' }));
-  s.rotas[DEV] = (p) => (p.aprovacao ? resposta(201, VENDA) : recusa('APROVACAO_NECESSARIA', 403));
+  s.rotas[DEV] = (p) => (p.aprovacao ? resposta(201, VENDA) : faltaAprovar());
   await u.type(await screen.findByLabelText('PIN do supervisor'), '9753{Enter}');
   await screen.findByText('Devolução registada.');
   expect(new Set(devolucoes(s).map((p) => JSON.stringify(p.corpo))).size).toBe(1);

@@ -5,7 +5,7 @@ import { useAprovacao } from './Aprovacao';
 import { BotaoDeGravar, Campo, Dados, Erro, Espera, aviso, Formulario, Titulo, useAccao } from './comum';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
-import { decimalDigitado, emDinheiro, emQuantidade } from './dinheiro';
+import { decimalDigitado, emCentimos, emDinheiro, emQuantidade } from './dinheiro';
 import { LinhasDoDocumento } from './Facturas';
 import { Talao, useGaveta } from './Impressao';
 import { diaEHora } from './maputo';
@@ -199,12 +199,19 @@ function Devolver({
     const pagos = anular && venda.devolucoes.length === 0 ? venda.pagamentos : [];
     return Object.fromEntries(pagos.flatMap((p) => (p.meio === 'CREDITO' ? [] : [[p.meio, p.valor.replace('.', ',')]])));
   });
+  /** O valor é o que o servidor calculou, e não o que se escreveu: numa venda a crédito não há dinheiro que o mostre. */
+  function oQueSeAprova(pedido: Esquemas['NovaDevolucao'], { detalhes }: Recusa) {
+    const nota = detalhes.total ? `${emDinheiro(detalhes.total)} MT` : 'valor desconhecido';
+    const meios = pedido.devolucao.map((d) => `${emDinheiro(emCentimos(d.valor) ?? 0n)} MT em ${MEIOS_DE_VENDA[d.meio]}`).join(', ');
+    return `${pedido.linhas ? 'Devolução na' : 'Anulação da'} venda ${venda.numero}: nota de crédito de ${nota}. ${meios ? `A devolver: ${meios}` : 'Não há dinheiro a devolver'}.`;
+  }
+
   async function enviar(pedido: Esquemas['NovaDevolucao']) {
     setFalha(null);
     recusada(null);
     try {
       const { abrirGaveta: impulso } = await operacao.fazer(
-        () => aprovar((credencial) => pedir<Venda>('POST', caminho, pedido, credencial)),
+        () => aprovar((credencial) => pedir<Venda>('POST', caminho, pedido, credencial), (recusa) => oQueSeAprova(pedido, recusa)),
         pedido,
       );
       abrirGaveta(impulso, pedido.id);
