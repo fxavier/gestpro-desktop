@@ -134,4 +134,31 @@ Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer 
 
 **A saber:** em Windows, o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.
 
-**Nenhum pacote aceita licenças reais** enquanto `chaves-publicas.json` estiver vazio (ver `servidor.md`). No CI, a prova usa uma chave que só existe nessa execução.
+## Pacotes de teste
+
+Para experimentar num computador o que os pacotes normais ainda não deixam, porque não aceitam nenhuma Licença. `GESTPRO_CHAVES_PUBLICAS=<ficheiro> instaladores/preparar.sh` faz um pacote que aceita as Licenças assinadas pelas chaves desse ficheiro. Sem a variável, nada muda. O ficheiro é `{"<kid>": "<chave pública em base64>"}`; recusa-se se não for isso, se tiver uma chave privada ou uma de produção. As chaves só entram na cópia do servidor que vai no pacote, nunca na árvore de fontes.
+
+**Como se distingue:** faixa amarela sempre à vista na janela, versão com `-teste`, aviso ao arrancar e no diagnóstico, «SEM VALOR FISCAL» em cada PDF e talão de documento fiscal, `PACOTE-DE-TESTE.txt` na pasta do pacote e «TESTE» no nome dos ficheiros que se entregam. O nome do programa, as pastas e o número da versão são os normais, e por isso **ocupa o lugar do GestPro verdadeiro**: não o instale num computador que já o tenha. Um por cima do outro não apaga dados, mas a Licença deixa de valer, e os documentos emitidos em teste ficam nas séries e na contabilidade. O Posto é igual nos dois: a faixa vem do servidor a que se liga.
+
+**Quem tem o Licenciador**, no computador dele:
+
+1. Gera uma chave só para testes: `licenciador gerar-chave <pasta>/teste-1.pem`. Fica fora de qualquer repositório e nunca é a de produção.
+2. `licenciador chave-publica teste-1.pem` escreve o JSON. É só isso que entrega.
+
+**Quem faz os pacotes:** em GitHub > Actions > «Pacotes de teste» > «Run workflow», cola o JSON. O botão só aparece com o workflow no `main`; aí pode escolher-se outro ramo. Os artefactos ficam sete dias. **O repositório é público: qualquer pessoa vê o que se cola e descarrega os pacotes.** Uma chave privada lá colada é recusada, mas já ficou à vista: deita-se fora e gera-se outra.
+
+**Quem testa:**
+
+1. Num computador sem o GestPro, descarrega o artefacto do seu sistema, abre o `.zip` e instala o Servidor:
+   - Windows: `TESTE - GestPro Servidor.exe`. Sem assinatura, o Windows avisa: «Mais informações» > «Executar assim mesmo».
+   - Ubuntu: `tar -xf TESTE-GestPro-Servidor-24.04.tar` (ou `26.04`) e, na pasta, `sudo ./instalar.sh`.
+   - macOS Apple Silicon: `TESTE - GestPro Servidor.pkg`, autorizado em Definições > Privacidade e segurança. Num Mac Intel só há Posto.
+2. Abre a janela, liga-a com os «Dados de acesso» e cria o administrador. A faixa amarela tem de lá estar; se não estiver, o pacote não é de teste.
+3. Em Licença > «Pedido de licença», copia os dados e envia-os a quem tem o Licenciador. Não são secretos. Diz os módulos e os Postos de que precisa.
+4. Quem tem o Licenciador regista o pedido (`registar`), emite com a chave de teste (`emitir … --chave teste-1.pem`) e devolve o ficheiro `.lic`. Uma Licença só serve na Instalação que a pediu.
+5. Importa o `.lic` em Licença > «Importar».
+6. Mais computadores levam só o Posto, e ligam-se com os mesmos «Dados de acesso».
+
+Ao acabar, remove-se o GestPro; os dados ficam nas pastas das tabelas de cima e apagam-se à mão. **O workflow está por provar**: ainda não correu. Os instaladores são os que o CI prova, mas não a marca dentro deles.
+
+**Nenhum outro pacote aceita licenças** enquanto `chaves-publicas.json` estiver vazio (ver `servidor.md`). No CI, a prova usa uma chave que só existe nessa execução.
