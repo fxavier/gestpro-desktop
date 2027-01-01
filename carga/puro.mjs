@@ -1,0 +1,137 @@
+// A lógica sem rede nem disco: percentis, numeração, dinheiro e a comparação dos diários com o servidor.
+import { createHash } from 'node:crypto';
+
+/** Pela posição mais próxima: um valor que aconteceu mesmo, e não uma interpolação. */
+export function percentil(valores, p) {
+  if (!valores.length) return null;
+  const ordenados = [...valores].sort((a, b) => a - b);
+  return ordenados[Math.max(0, Math.ceil((p / 100) * ordenados.length) - 1)];
+}
+
+export function centimos(texto) {
+  const [, sinal, inteiros, casas = ''] = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(texto);
+  return (sinal ? -1 : 1) * (Number(inteiros) * 100 + Number(casas.padEnd(2, '0')));
+}
+export const dinheiro = (c) => `${c < 0 ? '-' : ''}${Math.trunc(Math.abs(c) / 100)}.${String(Math.abs(c) % 100).padStart(2, '0')}`;
+
+const resumo = (partes) => createHash('sha256').update(partes.join('|')).digest();
+
+/** Gerador com semente (mulberry32): a mesma semente dá a mesma corrida. */
+export function aleatorio(...semente) {
+  let a = resumo(semente).readUInt32LE(0);
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export function idDe(...partes) {
+  const h = resumo(partes).toString('hex');
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
+}
+
+/** Cada série (o número sem a sua parte final) vai de 1 ao maior, sem falhas nem repetidos. */
+export function falhasDeNumeracao(numeros) {
+  const series = new Map();
+  for (const numero of numeros) {
+    const corte = numero.lastIndexOf('/');
+    const serie = numero.slice(0, corte);
+    if (!series.has(serie)) series.set(serie, new Map());
+    const n = Number(numero.slice(corte + 1));
+    series.get(serie).set(n, (series.get(serie).get(n) ?? 0) + 1);
+  }
+  const falhas = [];
+  for (const [serie, vistos] of series) {
+    let maior = 0;
+    for (const n of vistos.keys()) maior = Math.max(maior, n);
+    for (let n = 1; n <= maior; n++) {
+      if (!vistos.has(n)) falhas.push(`${serie}: falta o ${n}`);
+      else if (vistos.get(n) > 1) falhas.push(`${serie}: o ${n} está repetido`);
+    }
+  }
+  return falhas;
+}
+
+/** Junta uma linha de um diário ao que se sabe de cada operação. Um pedido novo com o mesmo id apaga a resposta anterior. */
+export function juntar(operacoes, linha) {
+  const op = operacoes.get(linha.id) ?? { id: linha.id };
+  if (linha.f === 'pede') {
+    Object.assign(op, { tipo: linha.tipo, caminho: linha.caminho, meta: linha.meta, corpo: linha.corpo, estado: undefined, resposta: undefined });
+  } else {
+    Object.assign(op, { estado: linha.estado, resposta: linha.corpo });
+  }
+  operacoes.set(linha.id, op);
+}
+
+export const confirmada = (op) => op.estado >= 200 && op.estado < 300;
+const emNumerario = (meios = []) => meios.filter((m) => m.meio === 'DINHEIRO').reduce((s, m) => s + centimos(m.valor), 0);
+
+/**
+ * O que está errado nos dados; vazio se nada se perdeu.
+ * @param operacoes o que os diários contam (ver juntar)
+ * @param servidor { vendas, faturas, notas, devolucoes: Map(venda → []), caixas: Map(id → {fundoInicial, esperado}), integridade }
+ */
+export function comparar(operacoes, servidor) {
+  const erros = [];
+  const noServidor = new Map();
+  for (const v of servidor.vendas) {
+    if (noServidor.has(v.id)) erros.push(`a venda ${v.numero} aparece duas vezes no servidor`);
+    noServidor.set(v.id, v);
+  }
+  const vistas = new Set();
+  const anuladas = new Set();
+  const devolvidas = new Set();
+  const gaveta = new Map();
+  const mexer = (caixa, valor) => gaveta.set(caixa, (gaveta.get(caixa) ?? 0) + valor);
+  const faturas = new Set(servidor.faturas);
+
+  for (const op of operacoes.values()) {
+    if (op.estado === undefined) erros.push(`${op.tipo} ${op.id}: sem resposta (corra «conferir» com o servidor de pé)`);
+    if (!confirmada(op)) continue;
+    const r = op.resposta;
+    if (op.tipo === 'venda') {
+      if (vistas.has(r.id)) erros.push(`venda ${r.id}: duas operações receberam a mesma venda`);
+      vistas.add(r.id);
+      mexer(op.meta.sessaoCaixa, emNumerario(op.corpo.pagamentos));
+      const pedido = op.corpo.pagamentos.reduce((s, m) => s + centimos(m.valor), 0);
+      if (pedido !== centimos(r.total)) erros.push(`venda ${r.id}: os pagamentos pedidos somam ${dinheiro(pedido)} e a resposta diz ${r.total}`);
+      const s = noServidor.get(r.id);
+      if (!s) {
+        erros.push(`venda ${r.numero} ${r.id}: confirmada ao Posto e não existe no servidor`);
+        continue;
+      }
+      for (const campo of ['numero', 'faturaNumero', 'total']) {
+        if (s[campo] !== r[campo]) erros.push(`venda ${r.id}: ${campo} ${r[campo]} no diário e ${s[campo]} no servidor`);
+      }
+      if (!faturas.has(s.faturaNumero)) erros.push(`venda ${r.id}: a factura ${s.faturaNumero} não está na lista de facturas`);
+    } else {
+      devolvidas.add(op.id);
+      if (r.anulada) anuladas.add(r.id);
+      mexer(op.meta.sessaoCaixa, -emNumerario(op.corpo.devolucao));
+      const dita = r.devolucoes.find((d) => d.id === op.id);
+      const achadas = (servidor.devolucoes.get(op.meta.venda) ?? []).filter((d) => d.id === op.id);
+      if (achadas.length !== 1) erros.push(`devolução ${op.id}: confirmada ao Posto e aparece ${achadas.length} vezes no servidor`);
+      else if (achadas[0].total !== dita?.total) erros.push(`devolução ${op.id}: total ${dita?.total} no diário e ${achadas[0].total} no servidor`);
+    }
+  }
+
+  for (const v of noServidor.values()) {
+    if (!vistas.has(v.id)) erros.push(`a venda ${v.numero} do servidor não está em nenhum diário`);
+    else if (v.anulada !== anuladas.has(v.id)) erros.push(`venda ${v.numero}: anulada=${v.anulada} no servidor, e os diários dizem o contrário`);
+  }
+  for (const lista of servidor.devolucoes.values()) {
+    for (const d of lista) if (!devolvidas.has(d.id)) erros.push(`a devolução ${d.id} do servidor não está em nenhum diário`);
+  }
+  if (servidor.notas.length !== devolvidas.size) erros.push(`há ${servidor.notas.length} notas de crédito e ${devolvidas.size} devoluções confirmadas`);
+  erros.push(...falhasDeNumeracao(servidor.vendas.map((v) => v.numero)));
+  erros.push(...falhasDeNumeracao(servidor.faturas));
+  erros.push(...falhasDeNumeracao(servidor.notas.map((n) => n.numero)));
+  for (const [id, caixa] of servidor.caixas) {
+    const devia = centimos(caixa.fundoInicial) + (gaveta.get(id) ?? 0);
+    if (centimos(caixa.esperado) !== devia) erros.push(`caixa ${id}: o servidor espera ${caixa.esperado} e os diários dão ${dinheiro(devia)}`);
+  }
+  for (const f of servidor.integridade.falhas) erros.push(`integridade: ${f.numero} ${f.motivo}`);
+  return erros;
+}
