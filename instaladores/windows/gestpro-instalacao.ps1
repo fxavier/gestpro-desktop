@@ -143,7 +143,7 @@ function Trancar {
     if (-not (Test-Path -LiteralPath $PastaBD)) { return }
     Exigir-Confianca (Get-Item -LiteralPath $PastaBD -Force)
     try { $script:tranca = [IO.FileStream]::new("$PastaBD\em-curso", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
-    catch [IO.IOException] { throw 'Já está outra operação do GestPro a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' }
+    catch [IO.IOException] { throw 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' }
 }
 
 # A ferramenta que esteja a correr e o que ela deixa. Também o de outra vez, se fecharam a janela a meio.
@@ -212,7 +212,8 @@ function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo
             if ($saida) { break }
             if ('Queued', 'Running' -contains (Get-ScheduledTask -TaskName $Tarefa).State) { $parada = 0 } else { $parada++ }
         }
-        if (Test-Path -LiteralPath "$tmp\saida.txt") { Get-Content -LiteralPath "$tmp\saida.txt" -Encoding utf8 | Write-Host }
+        $script:dito = @(if (Test-Path -LiteralPath "$tmp\saida.txt") { Get-Content -LiteralPath "$tmp\saida.txt" -Encoding utf8 })
+        $dito | Write-Host
         if (-not $saida) {
             if ($relogio.Elapsed -ge $Prazo) { Write-Host "A ferramenta das cópias passou do limite de $($Prazo.TotalMinutes) minutos e foi interrompida." }
             else { Write-Host ('A ferramenta das cópias não chegou a correr ou foi interrompida (tarefa: 0x{0:x}).' -f (Get-ScheduledTaskInfo -TaskName $Tarefa).LastTaskResult) }
@@ -261,6 +262,12 @@ function Caminho-Completo {
     if ($disco.DriveType -eq 'Network') { throw 'As pastas de rede não servem: a conta do serviço não as vê. Nada foi alterado.' }
     if (-not $disco.IsReady) { throw "O disco $($disco.Name) não está ligado. Nada foi alterado." }
     $completo
+}
+
+# A data do que o serviço escreve no destino. Nada se não está lá.
+function Data-DoRegisto([string]$Destino) {
+    $ficheiro = Get-Item -LiteralPath "$Destino\registo-series.json" -ErrorAction SilentlyContinue
+    if ($ficheiro) { $ficheiro.LastWriteTimeUtc.Ticks }
 }
 
 function Escolher-Destino {
@@ -320,16 +327,17 @@ function Escolher-Destino {
     $voltou = $false
     try {
         & $Servico parar
-        # Uma pasta já usada tem o ficheiro de antes: só conta o que se escrever a partir daqui. Em FAT, as datas saltam de 2 em 2 s.
-        $desde = [DateTime]::UtcNow.AddSeconds(-2)
+        # Numa pasta já usada o ficheiro está lá, e ao arrancar o servidor muda-lhe a data. Compara-se com a de antes e não com
+        # o relógio: em FAT, as datas andam de 2 em 2 segundos.
+        $antesDeArrancar = Data-DoRegisto $destino
         & $Servico arrancar
         $voltou = $LASTEXITCODE -eq 0
     }
     finally { if (-not $voltou) { Start-Service $Nome -ErrorAction SilentlyContinue } } # mesmo que alguém interrompa isto
     if (-not $voltou) { throw 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.' }
     foreach ($segundo in 1..20) {
-        $registo = Get-Item -LiteralPath "$destino\registo-series.json" -ErrorAction SilentlyContinue
-        if ($registo -and $registo.LastWriteTimeUtc -ge $desde) { exit 0 }
+        $data = Data-DoRegisto $destino
+        if ($data -and $data -ne $antesDeArrancar) { exit 0 }
         Start-Sleep 1
     }
     Write-Host "AVISO: o serviço ainda não escreveu em «$destino». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta."
@@ -396,7 +404,10 @@ function Repor-Copia {
         Write-Host ''
         switch ($codigo) {
             2 { Write-Host 'Falta configuração. Repita a instalação do Servidor e tente outra vez.' }
-            3 { Write-Host "Escolha outra cópia. Se esta está bem, a conta do serviço pode não a conseguir ler: copie a pasta das cópias inteira para uma nova em C:\, e repita." }
+            3 {
+                if ($dito -match 'AccessDenied') { Write-Host 'A conta do serviço não consegue ler esta cópia. Copie a pasta das cópias inteira para uma nova em C:\, e repita com essa.' }
+                else { Write-Host 'Escolha outra cópia.' }
+            }
             4 { Write-Host 'Instale primeiro a versão mais recente do GestPro, e repita.' }
             5 { Write-Host 'Repita com o Código de recuperação que valia quando se fez a cópia.' }
             6 { Write-Host 'Feche outros programas que estejam a usar a base de dados, e repita.' }

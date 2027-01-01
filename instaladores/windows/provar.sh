@@ -151,6 +151,17 @@ copias() {
       foreach (\$f in '$base\servidor.properties', 'C:\ProgramData\GestPro\servidor.properties') { if ((Get-Content \$f) -cnotcontains \$l) { throw \"\$f não tem o destino.\" } }
       \$quem = (Get-Acl '$pasta_ps').Access.IdentityReference.Value | Sort-Object -Unique
       if (\$quem.Count -ne 3) { throw \"Outras contas entram no destino: \$quem\" }"
+  # Já usada, e com o ficheiro das séries fechado ao serviço: a ferramenta escreve na pasta, mas ele não o renova.
+  ps "\$f = '$pasta_ps\registo-series.json'; (Get-FileHash -LiteralPath \$f).Hash | Set-Content '$RUNNER_TEMP\series.txt'
+      icacls \$f /inheritance:r /grant:r '*S-1-5-32-544:F' 'NT SERVICE\GestProServidor:R' /q | Out-Null"
+  termina_com 0 'Veja o estado das c' destino "$pasta"
+  grep -aq 'AVISO: o servi' "$RUNNER_TEMP/dito.txt"
+  ps "icacls '$pasta_ps\registo-series.json' /reset /q | Out-Null"
+  termina_com 0 'no mesmo disco dos dados' destino "$pasta"
+  if grep -aq 'AVISO: o servi' "$RUNNER_TEMP/dito.txt"; then echo 'Avisou numa pasta já usada onde o serviço escreve.' >&2; return 1; fi
+  ps "if ((Get-FileHash -LiteralPath '$pasta_ps\registo-series.json').Hash -ne (Get-Content '$RUNNER_TEMP\series.txt')) { throw 'O registo das séries mudou.' }"
+  sobre_o_estado depois
+  passo 'Numa pasta já usada, avisa se o serviço não escreve lá e cala-se se escreve'
   passo 'Destino numa pasta com espaços, acentos e outros sinais, fechada às outras contas'
 
   sobre_o_estado copiar
@@ -168,13 +179,23 @@ copias() {
   ps "Copy-Item -Recurse -LiteralPath '$copia_ps' '$pasta_ps\sem-base'; Remove-Item -LiteralPath '$pasta_ps\sem-base\base.cms'"
   termina_com 3 'base.cms' repor "$pasta\\sem-base"
   if grep -aq 'conta do servi' "$RUNNER_TEMP/dito.txt"; then echo 'Culpa as permissões de uma cópia incompleta.' >&2; return 1; fi
-  ps "Remove-Item -Recurse -LiteralPath '$pasta_ps\sem-base'"
-  passo 'Os textos da ferramenta chegam com os acentos certos, e uma cópia sem a base recusa-se logo'
+  ps "Remove-Item -Recurse -LiteralPath '$pasta_ps\sem-base'
+      Copy-Item -Recurse -LiteralPath '$copia_ps' '$pasta_ps\fechada'; icacls '$pasta_ps\fechada\base.cms' /inheritance:r /grant:r '*S-1-5-32-544:F' /q | Out-Null"
+  termina_com 3 'o consegue ler esta c' repor "$pasta\\fechada"
+  ps "Remove-Item -Recurse -LiteralPath '$pasta_ps\fechada'"
+  passo 'Os textos da ferramenta chegam com os acentos certos, uma cópia sem a base recusa-se logo, e só se culpam as permissões quando são elas'
 
-  ps "\$f = [IO.File]::Open('$base\em-curso', 'OpenOrCreate', 'Write', 'None')
+  # Com outra operação a decorrer, nenhuma mexe em nada, e o servidor nem pára.
+  ps "\$antes = (Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\").ProcessId
+      \$f = [IO.File]::Open('$base\em-curso', 'OpenOrCreate', 'Write', 'None')
       \$ErrorActionPreference = 'Continue' # com «Stop», o que o outro escreve nos erros parava isto
-      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$script' destino 'C:\outra' 2>&1 | Out-Null
-      if (\$LASTEXITCODE -ne 1 -or (Test-Path 'C:\outra')) { Write-Host 'Aceitou duas operações ao mesmo tempo.'; exit 1 }; exit 0"
+      foreach (\$a in @('destino', 'C:\outra'), @('repor', '$copia_ps'), @('instalar'), @('parar')) {
+        \$dito = (powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$script' @a 2>&1 | Out-String) -replace '\s', ''
+        if (\$LASTEXITCODE -ne 1 -or -not \$dito.Contains('mudan')) { Write-Host \"\$a saiu com \${LASTEXITCODE}: \$dito\"; exit 1 }
+      }
+      if ((Test-Path 'C:\outra') -or (Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\").ProcessId -ne \$antes) { Write-Host 'O segundo mexeu em alguma coisa.'; exit 1 }
+      exit 0"
+  passo 'Duas operações ao mesmo tempo: a segunda recusa, diz porquê e não mexe em nada'
   interromper ctrl-c "$copia_ps"
   sem_restos
   esperar_estado GestProServidor Running
