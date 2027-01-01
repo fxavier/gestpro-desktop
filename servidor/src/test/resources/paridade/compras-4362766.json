@@ -63,6 +63,7 @@
    "nome": "cancelar uma aprovada",
    "op": "cancelarRequisicao",
    "hora": "2026-05-04T06:25:00.000Z",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
    "requisicoes": [
     {
      "numero": "REQ/2026/000001",
@@ -631,6 +632,7 @@
    "nome": "cancelar a cotação",
    "op": "cancelarCotacao",
    "hora": "2026-05-04T12:10:00.000Z",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
    "cotacoes": [
     {
      "numero": "RFQ/2026/000001",
@@ -1195,6 +1197,7 @@
    "nome": "cancelar o pedido: a requisição fica convertida",
    "op": "cancelarPedido",
    "hora": "2026-05-04T14:10:00.000Z",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
    "pedidos": [
     {
      "numero": "PC/2026/000001",
@@ -1323,7 +1326,7 @@
    "nome": "primeira recepção: uma rejeitada",
    "op": "receber",
    "hora": "2026-05-05T08:00:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 2
    },
@@ -1525,7 +1528,7 @@
    "nome": "segunda recepção",
    "op": "receber",
    "hora": "2026-05-06T08:00:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 3
    },
@@ -1673,7 +1676,7 @@
    "nome": "terceira recepção: fecha no total do pedido",
    "op": "receber",
    "hora": "2026-05-07T08:00:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 4
    },
@@ -1949,7 +1952,7 @@
    "nome": "um de três",
    "op": "receber",
    "hora": "2026-05-08T08:00:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 5
    },
@@ -2078,7 +2081,7 @@
    "nome": "dois de três: menos um cêntimo",
    "op": "receber",
    "hora": "2026-05-08T08:05:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 6
    },
@@ -2206,7 +2209,7 @@
    "nome": "três de três",
    "op": "receber",
    "hora": "2026-05-08T08:10:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 7
    },
@@ -2410,7 +2413,7 @@
    "nome": "meia unidade",
    "op": "receber",
    "hora": "2026-05-08T08:35:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 8
    },
@@ -2539,7 +2542,7 @@
    "nome": "o resto: as dívidas somam menos 0,01 do que o pedido",
    "op": "receber",
    "hora": "2026-05-08T08:40:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 9
    },
@@ -2774,7 +2777,7 @@
    "nome": "duas de cinco",
    "op": "receber",
    "hora": "2026-05-08T09:15:00.000Z",
-   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
    "series": {
     "CP/2026": 10
    },
@@ -3332,7 +3335,7 @@
      "contaGasto": "211",
      "nuitFornecedor": "400000101",
      "numeroDocumento": "FT 2026/12",
-     "dataDocumento": null,
+     "dataDocumento": "2026-05-11T00:00:00.000Z",
      "baseIva": "500.00",
      "taxaIva": "0.160000",
      "valorIva": "80.00",
@@ -3349,7 +3352,7 @@
      "diario": "CP",
      "numero": "000013",
      "periodo": "2026-05",
-     "data": "2026-05-11T08:55:00.000Z",
+     "data": "2026-05-11T00:00:00.000Z",
      "tipo": "AUTOMATICO",
      "estado": "LANCADO",
      "origem": "COMPRA",
@@ -3386,7 +3389,7 @@
    "nome": "documento isento: uma partida a zero",
    "op": "criarContaPagar",
    "hora": "2026-05-11T09:00:00.000Z",
-   "diferenca": "aqui uma partida a zero não se lança",
+   "diferenca": "aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
    "series": {
     "CP/2026": 14
    },
@@ -3406,7 +3409,7 @@
      "contaGasto": "63223",
      "nuitFornecedor": "400000102",
      "numeroDocumento": "FT 2026/13",
-     "dataDocumento": null,
+     "dataDocumento": "2026-05-11T00:00:00.000Z",
      "baseIva": "200.00",
      "taxaIva": "0.000000",
      "valorIva": "0.00",
@@ -3423,7 +3426,7 @@
      "diario": "CP",
      "numero": "000014",
      "periodo": "2026-05",
-     "data": "2026-05-11T09:00:00.000Z",
+     "data": "2026-05-11T00:00:00.000Z",
      "tipo": "AUTOMATICO",
      "estado": "LANCADO",
      "origem": "COMPRA",
@@ -3546,7 +3549,7 @@
      "contaGasto": "63221",
      "nuitFornecedor": "400000102",
      "numeroDocumento": "FT 2026/79",
-     "dataDocumento": null,
+     "dataDocumento": "2026-05-11T00:00:00.000Z",
      "baseIva": "200.00",
      "taxaIva": "0.160000",
      "valorIva": "32.00",
@@ -3563,7 +3566,7 @@
      "diario": "CP",
      "numero": "000016",
      "periodo": "2026-05",
-     "data": "2026-05-11T09:10:00.000Z",
+     "data": "2026-05-11T00:00:00.000Z",
      "tipo": "AUTOMATICO",
      "estado": "LANCADO",
      "origem": "COMPRA",
@@ -4994,7 +4997,7 @@
    "nome": "cancelar apaga as observações",
    "op": "cancelarRequisicao",
    "hora": "2026-05-13T11:05:00.000Z",
-   "diferenca": "aqui o motivo junta-se às observações",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
    "requisicoes": [
     {
      "numero": "REQ/2026/000012",
@@ -5621,7 +5624,7 @@
    "nome": "base e IVA que não somam o total, sem tipo",
    "op": "criarContaPagar",
    "hora": "2026-07-01T08:20:00.000Z",
-   "diferenca": "aqui base e IVA têm de somar o total",
+   "diferenca": "aqui não há base e IVA sem tipo de aquisição e documento: recusa-se",
    "series": {
     "CP/2026": 17
    },
