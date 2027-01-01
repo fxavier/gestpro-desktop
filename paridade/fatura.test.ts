@@ -13,7 +13,7 @@ it('emite o cenário', async () => {
   const { runWithTenantContext } = (await import('@/server/db/tenant-extension')) as any;
   const fat = (await import('@/server/services/financas/faturacao.service')) as any;
   const cont = (await import('@/server/services/financas/contabilidade.service')) as any;
-  const { EmitirFaturaSchema } = await import('@/lib/validations/faturacao');
+  const { EmitirFaturaSchema, EmitirNotaDebitoSchema } = await import('@/lib/validations/faturacao');
   const { FiltroBalanceteSchema } = await import('@/lib/validations/contabilidade');
   const { serializarDocumentoParaHash } = await import('@/lib/documents/fatura-model');
   const { obterModeloFatura } = (await import('@/server/services/plataforma/documentos.service')) as any;
@@ -50,6 +50,23 @@ it('emite o cenário', async () => {
   }
 
   const contas = new Map((await db.contaPGC.findMany({ where: { tenantId: T } })).map((x: any) => [x.id, x.codigo]));
+  const idDaConta = new Map([...contas].map(([id, codigo]) => [codigo, id]));
+  const lancamento = async (id: string) => {
+    const l = await db.lancamento.findFirstOrThrow({ where: { id }, include: { diario: true, partidas: true } });
+    const partidas = l.partidas.map((x: any) => ({ conta: contas.get(x.contaId), tipo: x.tipo, valor: x.valor.toFixed(2), historico: x.historico }));
+    partidas.sort((a: any, b: any) => (a.tipo + a.conta < b.tipo + b.conta ? 1 : -1));
+    return {
+      diario: l.diario.codigo, numero: l.numero, periodo: l.periodoFiscal, data: l.data.toISOString(), origem: l.origem,
+      tipo: l.tipo, status: l.status, historico: l.historico, valorTotal: l.valorTotal.toFixed(2), partidas,
+    };
+  };
+  const linhaGravada = (x: any) => ({
+    ordem: x.ordemLinha, descricao: x.descricao, quantidade: x.quantidade.toFixed(4), taxaIva: x.taxaIva.toFixed(4),
+    precoUnitario: x.precoUnitario.toFixed(2), desconto: x.desconto.toFixed(2), subtotal: x.subtotal.toFixed(2),
+    ivaItem: x.ivaItem.toFixed(2), total: x.total.toFixed(2), motivoIsencao: x.motivoIsencao, contaVendas: x.contaVendasCodigo,
+  });
+
+  const faturas: Record<string, string> = {}; // por nome do passo
   const passos: unknown[] = [];
   for (const p of c.passos) {
     if (p.fecharPeriodo) {
@@ -76,12 +93,7 @@ it('emite o cenário', async () => {
       continue;
     }
     f = await no(() => fat.obterFatura(f.id, ctx));
-    const l = await db.lancamento.findFirstOrThrow({
-      where: { id: f.lancamentoId },
-      include: { diario: true, partidas: true },
-    });
-    const partidas = l.partidas.map((x: any) => ({ conta: contas.get(x.contaId), tipo: x.tipo, valor: x.valor.toFixed(2), historico: x.historico }));
-    partidas.sort((a: any, b: any) => (a.tipo + a.conta < b.tipo + b.conta ? 1 : -1));
+    faturas[p.nome] = f.id;
     passos.push({
       nome: p.nome,
       numero: f.numero,
@@ -92,17 +104,10 @@ it('emite o cenário', async () => {
       subtotal: f.subtotal.toFixed(2),
       ivaTotal: f.ivaTotal.toFixed(2),
       total: f.total.toFixed(2),
-      linhas: f.linhas.map((x: any) => ({
-        ordem: x.ordemLinha, descricao: x.descricao, quantidade: x.quantidade.toFixed(4), taxaIva: x.taxaIva.toFixed(4),
-        precoUnitario: x.precoUnitario.toFixed(2), desconto: x.desconto.toFixed(2), subtotal: x.subtotal.toFixed(2),
-        ivaItem: x.ivaItem.toFixed(2), total: x.total.toFixed(2), motivoIsencao: x.motivoIsencao, contaVendas: x.contaVendasCodigo,
-      })),
+      linhas: f.linhas.map(linhaGravada),
       serializacao: serializarDocumentoParaHash({ ...f, serieTipo: 'FATURA' }, { nuitEmitente: f.nuitEmitente, nuitAdquirente: f.nuitCliente }),
       hash: f.hashValidacao,
-      lancamento: {
-        diario: l.diario.codigo, numero: l.numero, periodo: l.periodoFiscal, data: l.data.toISOString(), origem: l.origem,
-        tipo: l.tipo, status: l.status, historico: l.historico, valorTotal: l.valorTotal.toFixed(2), partidas,
-      },
+      lancamento: await lancamento(f.lancamentoId),
       documento: await no(() => obterModeloFatura(f.id, ctx)),
     });
   }
@@ -117,8 +122,39 @@ it('emite o cenário', async () => {
       })),
     };
   };
-  const series = (await db.serieDocumento.findMany({ where: { tenantId: T, tipo: 'FATURA' }, orderBy: { ano: 'asc' } }))
+  const seriesDe = async (tipo: string) => (await db.serieDocumento.findMany({ where: { tenantId: T, tipo }, orderBy: { ano: 'asc' } }))
     .map((s: any) => ({ prefixo: s.prefixo, ano: s.ano, proximoNumero: s.proximoNumero }));
+  const series = await seriesDe('FATURA');
   const balancetes = [await balancete('2026-03-01', '2026-03-31'), await balancete('2026-07-01', '2026-07-31'), await balancete('2026-01-01', '2027-12-31')];
-  writeFileSync(process.env.PARIDADE_SAIDA!, JSON.stringify({ commit: '4362766', passos, series, balancetes }, null, 1) + '\n');
+
+  // As notas de débito vêm depois dos balancetes de cima, que são só das faturas.
+  const notas: unknown[] = [];
+  for (const p of c.notasDebito) {
+    const { cliente, fatura, conta, ...resto } = p.notaDebito;
+    const pedido = EmitirNotaDebitoSchema.safeParse({
+      ...resto, clienteId: clientes[cliente], ...(fatura && { faturaReferenciaId: faturas[fatura] }), ...(conta && { contaCreditoId: idDaConta.get(conta) }),
+    });
+    if (!pedido.success) {
+      notas.push({ nome: p.nome, recusa: 'VALIDACAO', campos: pedido.error.issues.map((i) => i.path.join('.')) });
+      continue;
+    }
+    let n: any;
+    try {
+      n = await no(() => fat.emitirNotaDebito(pedido.data, ctx));
+    } catch (e: any) {
+      if (!e?.code) throw e;
+      notas.push({ nome: p.nome, recusa: e.code });
+      continue;
+    }
+    n = await no(() => fat.obterNotaDebito(n.id, ctx));
+    notas.push({
+      nome: p.nome, numero: n.numero, fatura: n.faturaReferencia?.numero ?? null, natureza: n.natureza, motivo: n.motivo,
+      dataEmissao: n.dataEmissao.toISOString(), status: n.status, nuitEmitente: n.nuitEmitente, nuitCliente: n.nuitCliente,
+      subtotal: n.subtotal.toFixed(2), ivaTotal: n.ivaTotal.toFixed(2), total: n.total.toFixed(2), linhas: n.linhas.map(linhaGravada),
+      serializacao: serializarDocumentoParaHash({ ...n, serieTipo: 'NOTA_DEBITO' }, { nuitEmitente: n.nuitEmitente, nuitAdquirente: n.nuitCliente, extras: [n.faturaReferencia?.numero ?? '', n.motivo] }),
+      hash: n.hashValidacao, lancamento: await lancamento(n.lancamentoId),
+    });
+  }
+  const notasDebito = { passos: notas, series: await seriesDe('NOTA_DEBITO'), balancete: await balancete('2027-01-01', '2027-01-31') };
+  writeFileSync(process.env.PARIDADE_SAIDA!, JSON.stringify({ commit: '4362766', passos, series, balancetes, notasDebito }, null, 1) + '\n');
 }, 120_000);

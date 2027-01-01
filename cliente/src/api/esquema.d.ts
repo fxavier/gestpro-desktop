@@ -302,6 +302,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/licenca/periodo-provisorio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Num computador novo, com uma cópia reposta: 7 × 24 h de trabalho com os módulos e limites da Licença do anterior, sem passar do fim da Tolerância dela. Uma vez por Instalação anterior e Revisão (PERIODO_PROVISORIO_JA_USADO). Importar a Licença desta Instalação termina-o.
+         *     SERIES_POR_CONFIRMAR enquanto as séries não estiverem decididas. PERIODO_PROVISORIO_INDISPONIVEL se nunca se repôs uma cópia de outra Instalação, se a Licença dela não se verifica ou já passou a Tolerância, ou se já houve uma desta.
+         */
+        post: operations["iniciarPeriodoProvisorio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/licenca/desbloqueio": {
         parameters: {
             query?: never;
@@ -1265,7 +1285,7 @@ export interface paths {
         put?: never;
         /**
          * @description Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
-         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram, mesmo que o dinheiro dele nunca tenha entrado. E com CLIENTE_TECNICO se a factura for do Consumidor Final, que ficava a dever: corrige-se com uma nota de crédito.
+         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram. Com `naoCobrado`, só para CHEQUE e TRANSFERENCIA (senão PEDIDO_INVALIDO), diz-se que o dinheiro nunca entrou, e essa recusa não se aplica: o que as notas devolveram volta a estar em aberto na factura. Um recebimento lançado depois por engano anula-se, se só se voltar a esse ponto e não se tiver devolvido mais nada; um engano de antes anula-se primeiro, e só depois se regista o não cobrado. E com CLIENTE_TECNICO se a factura for do Consumidor Final, que ficava a dever: corrige-se com uma nota de crédito.
          */
         post: operations["anularRecebimento"];
         delete?: never;
@@ -2205,7 +2225,7 @@ export interface components {
             };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL" | "PERIODO_PROVISORIO_INDISPONIVEL" | "PERIODO_PROVISORIO_JA_USADO";
         /** @description Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre. */
         AvisoDeCredito: {
             utilizado: components["schemas"]["Dinheiro"];
@@ -2257,8 +2277,11 @@ export interface components {
             dependeDe: components["schemas"]["CodigoModulo"][];
         };
         Licenca: {
-            /** @enum {string} */
-            situacao: "VALIDA" | "TOLERANCIA" | "LEITURA";
+            /**
+             * @description PROVISORIA: num computador novo, vale por uns dias a Licença do anterior, que é a que aqui se descreve
+             * @enum {string}
+             */
+            situacao: "VALIDA" | "TOLERANCIA" | "PROVISORIA" | "LEITURA";
             relogioRecuado: boolean;
             /** @description Há mais utilizadores activos */
             excedida: boolean;
@@ -2273,12 +2296,22 @@ export interface components {
             validaAte?: string;
             /** Format: date-time */
             toleranciaAte?: string;
-            /** @description Até validaAte ou, em Tolerância, até toleranciaAte. Períodos de 24 h, arredondados para cima. Ausente em LEITURA. A interface avisa os administradores a partir de 30, com mais destaque a partir de 15 e de 7, e sempre em Tolerância */
+            /** @description Até validaAte; em Tolerância, até toleranciaAte; em PROVISORIA, até periodoProvisorio.ate. Períodos de 24 h, arredondados para cima. Ausente em LEITURA. A interface avisa os administradores a partir de 30, com mais destaque a partir de 15 e de 7, e sempre em Tolerância */
             diasRestantes?: number;
             limites?: {
                 utilizadores: number | null;
                 postos: number | null;
                 armazens: number | null;
+            };
+            /** @description Só num computador novo, depois de repor uma cópia que traga a Licença do anterior, e até se importar uma desta Instalação. */
+            periodoProvisorio?: {
+                /** @description Pode pedir-se com iniciarPeriodoProvisorio. Falso se está a decorrer ou já terminou */
+                porIniciar: boolean;
+                /**
+                 * Format: date-time
+                 * @description O fim, já passado se terminou. Por iniciar, o que teria se começasse agora
+                 */
+                ate: string;
             };
         };
         /** @description Resposta. Sempre com 2 casas */
@@ -2967,6 +3000,8 @@ export interface components {
             autor: string;
             anulado: boolean;
             motivoAnulacao?: string;
+            /** @description Só vem, e verdadeiro, se foi anulado por o cheque ter voltado ou a transferência ter falhado */
+            naoCobrado?: boolean;
             /** @description Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
             abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
@@ -2977,6 +3012,11 @@ export interface components {
             motivo: string;
             /** Format: uuid */
             sessaoCaixa?: string;
+            /**
+             * @description O cheque voltou ou a transferência falhou: nunca houve dinheiro
+             * @default false
+             */
+            naoCobrado: boolean;
         };
         LinhaACreditar: {
             /** @description A da linha da factura */
@@ -4195,6 +4235,27 @@ export interface operations {
         responses: {
             /** @description Aplicada */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Licenca"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    iniciarPeriodoProvisorio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Iniciado */
+            201: {
                 headers: {
                     [name: string]: unknown;
                 };

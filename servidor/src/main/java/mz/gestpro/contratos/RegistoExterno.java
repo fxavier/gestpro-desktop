@@ -10,4 +10,7 @@ public interface RegistoExterno {
      * base tem. Repetir um pedido devolve um documento sem numerar, e por isso não chega fazê-lo ao numerar.
      */
     void confirmarNoFim();
+
+    /** Recusa com {@code SERIES_POR_CONFIRMAR} enquanto houver uma decisão das séries por tomar. */
+    void exigirSeriesDecididas();
 }

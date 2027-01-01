@@ -32,6 +32,15 @@ class VerificadorDeFicheiros {
     }
 
     Licenca licenca(String ficheiro) {
+        return licenca(ficheiro, true);
+    }
+
+    /** Tudo menos a regra 7: para a Licença de outra Instalação, que veio numa cópia. */
+    Licenca licencaDaCopia(String ficheiro) {
+        return licenca(ficheiro, false);
+    }
+
+    private Licenca licenca(String ficheiro, boolean desta) {
         var envelope = EnvelopeAssinado.abrir(ficheiro, "gestpro-licenca+jws", chaves.porKid(), CodigoErro.LICENCA_ILEGIVEL);
         var c = envelope.campos();
         exigir(c.hasNonNull("validaAte"), CodigoErro.SEM_VALIDADE);
@@ -42,10 +51,10 @@ class VerificadorDeFicheiros {
         exigirForma(Set.of("SEMESTRAL", "ANUAL").contains(texto(c, "periodicidade")));
         texto(c, "edicao");
         exigirForma(NUIT.matcher(texto(cliente, "nuit")).matches());
-        var licenca = new Licenca(envelope.jws(), uuid(c, "licencaId"), positivo(c.path("revisao")), texto(cliente, "nome"), texto(cliente, "nuit"), modulos(c.path("modulos")),
+        var licenca = new Licenca(envelope.jws(), texto(objecto(c, "instalacao"), "id"), uuid(c, "licencaId"), positivo(c.path("revisao")), texto(cliente, "nome"), texto(cliente, "nuit"), modulos(c.path("modulos")),
             new InformacaoDaLicenca.Limites(limite(limites, "utilizadores"), limite(limites, "postos"), limite(limites, "armazens")),
             instante(c, "emitidaEm"), instante(c, "validaAte"));
-        exigirEstaInstalacao(c);
+        if (desta) exigirEstaInstalacao(c);
         return licenca;
     }
 

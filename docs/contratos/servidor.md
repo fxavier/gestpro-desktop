@@ -10,6 +10,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
 | `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias |
+| `LicencasConhecidas` | licenciamento | cópias, na ferramenta de restauro: se a Licença de uma cópia é a que a base conhece |
 | `DocumentosGuardados` | faturação | cópias: os PDF que uma base refere, com o SHA-256 |
 | `identidade.AoMudarCodigoDeRecuperacao` | cópias | identidade, na transacção que muda o código |
 | `nucleo.CopiaDoRegisto` | cópias | núcleo, para ler o registo que está no destino e avisar que o local mudou |
@@ -66,12 +67,32 @@ São de `arranque`, na pasta de dados:
 
 O `id` da Instalação não se guarda em lado nenhum: calcula-se da chave pública (ver `licenca-v1.md`). A mesma chave dá sempre o mesmo `id`, mesmo depois de perder ou repor a base de dados.
 
-- **Sem ficheiro da chave** (instalação nova, ou base reposta noutra máquina): cria-se uma chave. O servidor arranca, a licença anterior passa a ser de outra Instalação e fica tudo em Leitura, com os documentos acessíveis. A licença nova pode começar na Revisão 1. O Período provisório (ADR 0002) vem com as cópias de segurança.
+- **Sem ficheiro da chave** (instalação nova, ou base reposta noutra máquina): cria-se uma chave. O servidor arranca, a licença anterior passa a ser de outra Instalação e fica tudo em Leitura, com os documentos acessíveis. A licença nova pode começar na Revisão 1. Se a base veio de uma cópia, pode haver um Período provisório (em baixo).
 - **Ficheiro presente mas ilegível ou corrompido:** nunca se substitui, porque isso invalidaria uma licença boa. O servidor não arranca e a mensagem diz que ficheiro é e o que fazer: repô-lo, ou mudar-lhe o nome para começar com outra identidade.
 
 ## Ficheiro da licença
 
 O ficheiro grava-se dentro da transacção que regista a Revisão, e os dois podem divergir se o `COMMIT` falhar. Por isso, ao verificar o ficheiro guardado, uma Revisão válida que não esteja na base é acrescentada (`ON CONFLICT DO NOTHING`: a tabela recusa `UPDATE`).
+
+## Período provisório
+
+Num computador novo, com a cópia reposta, a Licença é da Instalação anterior e fica tudo em Leitura. Depois de decidir as séries, o administrador pode pedir 7 × 24 h de trabalho com os módulos e limites dela (ADR 0002, `iniciarPeriodoProvisorio`). As regras estão em `licenciamento.PeriodoProvisorio`.
+
+- **De onde vem a Licença:** a ferramenta de restauro tira-a da cópia e grava-a em `licenca/anterior.lic`, sem lhe verificar a assinatura e sem tocar em `licenca.lic`. A que for desta Instalação não se guarda. Se falhar, a base fica reposta na mesma, a ferramenta di-lo e sai com 9; repete-se com `--so-documentos`. Este só guarda a maior Revisão da última Instalação anterior que a base conhece, com o mesmo resumo: outra cópia não tira a Licença a um período a decorrer. Sem este ficheiro não há período, mas ele não garante que houve uma reposição: quem administra o computador pode pô-lo lá à mão.
+- **O que se verifica:** tudo o que se verifica numa Licença, menos a Instalação. As regras 8 e 9 aplicam-se à Instalação anterior, e a base tem de conhecer alguma Revisão dela: uma maior do que a conhecida serve. Verifica-se em cada consulta, também a meio do período, e a causa de uma recusa fica nos registos.
+- **Situação `PROVISORIA`:** calcula-se de `periodo_provisorio.iniciado_em`, e nunca se grava. Acaba ao fim de 7 × 24 h ou no fim da Tolerância dessa Licença, o que vier primeiro. O tempo é o maior entre o relógio e o último instante visto, também no início. Um relógio atrasado continua a impedir a emissão.
+- **Uma vez por Instalação anterior e Revisão** (`PERIODO_PROVISORIO_JA_USADO`). `periodo_provisorio` só aceita acréscimos.
+- **Termina** assim que se aplica uma Licença desta Instalação, e não volta, mesmo que ela expire ou o ficheiro se perca.
+- **O titular** é o da Licença anterior enquanto não houver uma desta Instalação, também antes e depois do período.
+- Iniciar e importar tomam a mesma tranca (`licenciamento:licenca`), antes da linha de `relogio`.
+
+**Limites que ficam:**
+
+- **Repor outra vez uma cópia de antes do período dá mais sete dias**, porque a marca de que se usou está na base que se troca. Exige administrar o servidor, perde tudo o que se gravou desde a cópia, obriga a encerrar as séries outra vez e, com o relógio certo, não passa do fim da Tolerância. **Com o relógio atrasado passa**: o último instante visto também está na base e recua com ela. Aceite para o piloto; fecha-se na fase 3. Também se consegue com a mesma cópia em vários computadores. O ADR aceita uma cópia indevida durante uma semana, não várias; `PeriodoProvisorioTest` prova o que acontece hoje.
+- Se o servidor antigo continuar a trabalhar, há dois a emitir. Os números não se repetem: o novo abre séries com outro nome.
+- Um desbloqueio que ponha o último instante visto antes do início suspende o período até se voltar a esse instante. Só o fazemos nós.
+- Uma Revisão nova do computador antigo, posta à mão em `anterior.lic`, dá outro período: é outra Revisão, assinada por nós.
+- Uma cópia feita durante o período não leva a Licença, porque a desta Instalação ainda não existe: reposta num terceiro computador, não dá período.
 
 ## Núcleo e módulos vendidos
 
@@ -108,6 +129,8 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 **Notas de crédito e stock:** uma nota de crédito da Faturação não mexe em stock; só devolver ou anular no POS o repõe. Anular é creditar tudo o que resta, por isso espera que não haja notas por liquidar: uma que se cancelasse depois deixava unidades facturadas numa venda já anulada. Anular um recebimento lê, com a fatura trancada, o que já se devolveu por notas de crédito.
 
+**Recebimento que nunca foi cobrado** (`naoCobrado`, só cheque e transferência). O em aberto é sempre total − recebido − abatido, e o que se devolveu não entra nessa conta: por isso basta anular. Exemplo: 116,00 pagos por cheque, nota de 58,00 devolvida em dinheiro, e o cheque volta. Ficam 116,00 em aberto: 58,00 da mercadoria com que o cliente ficou e 58,00 que recebeu sem ter pago. Não é preciso outro documento, e uma nota pelo resto abate 58,00 e deixa por cobrar os 58,00 que saíram do caixa. A recusa mantém-se para o que entrou mesmo antes. Um recebimento lançado depois por engano anula-se, se só se voltar ao ponto em que o não cobrado deixou a factura (`ficou_recebido`, `ficou_devolvido`) e não se tiver devolvido mais nada desde então. Se houver um engano de antes, anula-se esse primeiro e só depois se regista o não cobrado: pela ordem contrária é recusado. O Consumidor Final continua a recusar-se (`CLIENTE_TECNICO`): um cheque dele sem cobertura cobra-se fora do GestPro.
+
 A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 
 **Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, série, diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
@@ -128,7 +151,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 - `Talao` só deixa passar o que a página de código tem, e nunca um carácter de controlo: um nome não dá ordens à impressora. Todos os comandos ESC/POS se escrevem ali.
 - Os talões de referência estão em `servidor/src/test/resources/taloes`, em octetos e em texto. Para os mudar, `GRAVAR_TALOES=1 ./gradlew test --tests '*TaloesDeReferenciaTest'`, e revê-se a diferença dos `.txt`.
 
-**O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão e o autor; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento. Nem quem apague um documento com o seu lançamento e o dê por perdido, com uma lacuna **e** um restauro decidido pela mesma pessoa no mesmo instante; uma lacuna sem essa decisão, ou por cima de um documento que existe, dá `LACUNA_NAO_BATE`. As séries `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`, e as lacunas delas, não se verificam.
+**O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão, o autor, o «não cobrado» e o ponto em que ele deixou a factura; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento. Nem quem apague um documento com o seu lançamento e o dê por perdido, com uma lacuna **e** um restauro decidido pela mesma pessoa no mesmo instante; uma lacuna sem essa decisão, ou por cima de um documento que existe, dá `LACUNA_NAO_BATE`. As séries `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`, e as lacunas delas, não se verificam.
 
 **Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
 
@@ -258,7 +281,7 @@ Módulo `copias`, sempre incluído, como o Núcleo. Faz-se uma cópia quando a �
 - O manifesto não é assinado, e quem tenha a chave pública pode fazer uma cópia que abra. O GCM detecta alterações, não diz quem a fez.
 - O teste vê a cópia que está no destino nesse dia, não as anteriores.
 - `gerarCodigoDeRecuperacao` sem o código actual deixa as cópias antigas a depender do antigo.
-- A Licença vai na cópia, mas a ferramenta não a repõe: noutra máquina seria de outra Instalação.
+- A Licença que vai na cópia nunca toma o lugar da desta Instalação: a ferramenta guarda-a em `licenca/anterior.lic`, e só serve para o Período provisório.
 - Ainda não se abre uma cópia com a chave do fornecedor: a ferramenta só usa a desta máquina ou o código. Falta fazê-lo quando essa chave existir.
 - Um fio preso num disco que nunca responde fica preso até o disco dar erro ou o servidor reiniciar. Por isso cada abandono espera mais do que o anterior, e com três cópias presas não se começa outra: `COPIA_EM_CURSO`, e `atrasada` em `consultarCopias`.
 - `repor` e `destino` correm sem sessão, na mão de quem administra o computador, e por isso sem autor na auditoria. A reposição fica em `restauro`, com a data e a da cópia; quem decidir as séries a seguir fica com o nome.

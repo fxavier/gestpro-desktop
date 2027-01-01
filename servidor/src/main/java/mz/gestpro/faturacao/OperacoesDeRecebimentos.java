@@ -45,10 +45,10 @@ class OperacoesDeRecebimentos {
         }
     }
 
-    record AnulacaoDeRecebimento(@NotNull(message = FALTA) @Size(min = 5, max = 500, message = DE_5_A_500) String motivo, UUID sessaoCaixa) {}
+    record AnulacaoDeRecebimento(@NotNull(message = FALTA) @Size(min = 5, max = 500, message = DE_5_A_500) String motivo, UUID sessaoCaixa, Boolean naoCobrado) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Recebimento(UUID id, String valor, Instant recebidoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String observacoes, UUID lancamento, UUID autor, boolean anulado, String motivoAnulacao,
+    record Recebimento(UUID id, String valor, Instant recebidoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String observacoes, UUID lancamento, UUID autor, boolean anulado, String motivoAnulacao, Boolean naoCobrado,
             byte[] abrirGaveta) {
         static Recebimento de(Recebimentos.Recebido recebido) {
             return de(recebido, null);
@@ -57,7 +57,7 @@ class OperacoesDeRecebimentos {
         static Recebimento de(Recebimentos.Recebido recebido, byte[] abrirGaveta) {
             var r = recebido.recebimento();
             return new Recebimento(r.getId(), r.getValor().toPlainString(), r.getRecebidoEm(), r.getMeio(), r.getContaBancaria(), r.getSessaoCaixa(), r.getObservacoes(), r.getLancamento(), r.getAutor(),
-                recebido.motivoDaAnulacao() != null, recebido.motivoDaAnulacao(), abrirGaveta);
+                recebido.motivoDaAnulacao() != null, recebido.motivoDaAnulacao(), recebido.naoCobrado() ? true : null, abrirGaveta);
         }
     }
 
@@ -126,7 +126,7 @@ class OperacoesDeRecebimentos {
     @PostMapping("/recebimentos/{id}/anulacao")
     @Operacao(classe = ESCRITA, modulo = Modulo.FATURACAO, permissao = "faturacao:fatura:gerir")
     Recebimento anularRecebimento(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody AnulacaoDeRecebimento p) {
-        return Recebimento.de(recebimentos.anular(id, obrigatorio(p.motivo()), p.sessaoCaixa(), autor), meios.impulso(p.sessaoCaixa(), autor.posto()));
+        return Recebimento.de(recebimentos.anular(id, obrigatorio(p.motivo()), p.sessaoCaixa(), Boolean.TRUE.equals(p.naoCobrado()), autor), meios.impulso(p.sessaoCaixa(), autor.posto()));
     }
 
     @GetMapping("/clientes/{id}/conta-corrente")

@@ -11,6 +11,7 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.DocumentosGuardados.Documento;
 import mz.gestpro.copias.ErroDeCopia.Falha;
@@ -68,6 +69,16 @@ record CopiaGuardada(Path pasta, Manifesto manifesto) {
         try (var cifrado = ler(pasta.resolve(BASE))) {
             Cifra.decifrar(cifrado, chave, destino);
         }
+    }
+
+    /** A que estava em vigor quando se fez a cópia. Vazio se não havia. */
+    Optional<byte[]> licenca(PrivateKey chave) throws IOException, Cifra.NaoAbre {
+        if (!manifesto.ficheiros().containsKey(LICENCA)) return Optional.empty();
+        var claro = new ByteArrayOutputStream();
+        try (var cifrado = ler(pasta.resolve(LICENCA))) {
+            Cifra.decifrar(cifrado, chave, claro);
+        }
+        return Optional.of(claro.toByteArray());
     }
 
     /** Vazio não: ou é o PDF que a base refere, ou não abre. */

@@ -153,6 +153,9 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   COPIAS_SEM_ESCOLHA: 'Falta dizer se nós também podemos abrir as cópias de segurança, para o caso de se perder o código.',
   COPIA_EM_CURSO: 'Já está a ser feita uma cópia de segurança.',
   DESTINO_DAS_COPIAS_INDISPONIVEL: 'O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor.',
+  PERIODO_PROVISORIO_INDISPONIVEL:
+    'Não há um Período provisório para iniciar. Só existe num computador novo, depois de repor uma cópia que traga a Licença do anterior ainda dentro da Tolerância.',
+  PERIODO_PROVISORIO_JA_USADO: 'O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
