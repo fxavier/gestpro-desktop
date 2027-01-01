@@ -194,3 +194,5 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Paragem da prova de macOS: confirmada a correcção em 53110133957. Sinal aos dois: 15 presas em 584. Só ao `perl`: 0 em 12 960. Ramo temporário apagado.
 - Exportação integral: feita em 9f88bcb e 56bee1c (servidor 1069/0/1, cliente 667, Rust verde). Revisão independente a correr. O teste preso era a asserção do vermelho com o corpo da resposta por ler; não era do produto.
 - **Instaladores com cópias: fechados**, PR #58 (52a6025), CI 13 de 13 em b8d307c, execução 53110186622. Árvore da integração igual ao commit provado. Interface 7 (53110191266): `hdiutil: Resource busy` no Posto de macOS Intel, antes da prova; só esse trabalho se repete.
+- **Interface 7: fechada**, PR #59 (23e4643), CI 13 de 13 em 55e887d, execução 53110191266 (Posto de macOS Intel à segunda tentativa). Árvore igual ao commit provado.
+- Devolução com uma só aprovação: feita em 64b856a. **Decidido**: o valor aprovado vai no pedido e compara-se na transacção, em vez de ficar em memória.
