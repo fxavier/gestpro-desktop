@@ -3,11 +3,12 @@
 #   gestpro-instalacao.ps1 destino <pasta>
 #   gestpro-instalacao.ps1 repor <pasta da cópia> [-SemSalvaguarda | -SoDocumentos]
 # Com -Espera, é o instalador que já trocou os programas: recusar logo deixava tudo parado, por isso espera pelo trinco.
+# Com -Limite, a ferramenta das cópias pára ao fim desses segundos, em vez de 10 minutos («destino») ou 12 horas («repor»).
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
 param(
     [Parameter(Mandatory, Position = 0)][ValidateSet('instalar', 'parar', 'remover', 'acesso', 'destino', 'repor')][string]$Accao,
     [Parameter(Position = 1)][string]$Pasta,
-    [switch]$SemSalvaguarda, [switch]$SoDocumentos, [int]$Espera
+    [switch]$SemSalvaguarda, [switch]$SoDocumentos, [int]$Espera, [int]$Limite
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'comum.ps1')
@@ -26,7 +27,8 @@ $Servico = Join-Path $PSScriptRoot 'gestpro-servico.ps1'
 $PastaServidor = Join-Path $env:ProgramData 'GestPro'
 $Porto = 8443
 $Tarefa = 'GestPro - copias'
-# Existe enquanto uma reposição tem o servidor parado: se fecharem a janela, a vez seguinte volta a arrancá-lo.
+# Existe, com o nome da acção, enquanto «destino» ou «repor» têm o servidor parado: se fecharem a janela, a vez seguinte volta a
+# arrancá-lo. Parar desactiva o serviço por instantes: sem isto, podia ficar assim mesmo depois de reiniciar o computador.
 $AMeio = Join-Path $PastaBD 'reposicao-a-meio'
 
 function Nova-Senha {
@@ -162,18 +164,24 @@ function Trancar {
     }
 }
 
-# A ferramenta que esteja a correr e o que ela deixa. Também o de outra vez, se fecharam a janela a meio.
-function Limpar-Ferramenta {
-    if (-not (Test-Path -LiteralPath $PastaServidor)) { return }
-    # Antes da instalação, qualquer utilizador a podia ter criado.
-    Exigir-Confianca (Get-Item -LiteralPath $PastaServidor -Force)
+# A ferramenta que esteja a correr. Também a de outra vez, se fecharam a janela a meio.
+function Matar-Ferramenta {
     $todos = @(Get-CimInstance Win32_Process)
     $fila = @($todos | Where-Object { 'cmd.exe', 'java.exe' -contains $_.Name -and $_.CommandLine -like "*$PastaServidor\ferramenta-*" })
     # Os programas do PostgreSQL que ela lançou não acabam com a tarefa.
     while ($fila) {
         $fila | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+        Wait-Process -Id $fila.ProcessId -Timeout 10 -ErrorAction SilentlyContinue
         $fila = @(foreach ($pai in $fila) { $todos | Where-Object { $_.ParentProcessId -eq $pai.ProcessId -and $_.CreationDate -ge $pai.CreationDate } })
     }
+}
+
+# A ferramenta e o que ela deixa.
+function Limpar-Ferramenta {
+    if (-not (Test-Path -LiteralPath $PastaServidor)) { return }
+    # Antes da instalação, qualquer utilizador a podia ter criado.
+    Exigir-Confianca (Get-Item -LiteralPath $PastaServidor -Force)
+    Matar-Ferramenta
     Unregister-ScheduledTask -TaskName $Tarefa -Confirm:$false -ErrorAction SilentlyContinue
     # Um ficheiro ainda pode estar aberto por instantes.
     foreach ($vez in 1..10) {
@@ -188,6 +196,7 @@ function Limpar-Ferramenta {
 # corre numa tarefa agendada registada com LogonType ServiceAccount. Pedir a conta só ao arrancar (RunEx) dá 0xC0000142.
 # As palavras-passe e o código vão num ficheiro que só ela e os administradores lêem. Devolve o código de saída.
 function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo) {
+    if ($Limite) { $Prazo = [timespan]::FromSeconds($Limite) }
     Limpar-Ferramenta
     $tmp = Join-Path $PastaServidor "ferramenta-$([guid]::NewGuid().ToString('N'))"
     New-Item -ItemType Directory $tmp | Out-Null
@@ -206,7 +215,8 @@ function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo
         # Os argumentos vão num ficheiro do próprio java: pelo cmd, um «%» ou um «&» no nome da pasta mudava-os.
         $argumentos = @('-jar', "$(Split-Path $Pacote)\servico\servidor.jar") + $Comando +
             "--configuracao=$PastaServidor\servidor.properties", "--configuracao=$tmp\ferramenta.properties"
-        [IO.File]::WriteAllLines("$tmp\argumentos.txt", [string[]]($argumentos | ForEach-Object { '"' + $_.Replace('\', '\\') + '"' }), [Text.Encoding]::Default)
+        # Só os octetos: com o Windows em UTF-8, o WriteAllLines punha um BOM à frente, e o java lia-o como parte do «-jar».
+        [IO.File]::WriteAllBytes("$tmp\argumentos.txt", [Text.Encoding]::Default.GetBytes(($argumentos | ForEach-Object { '"' + $_.Replace('\', '\\') + '"' }) -join "`r`n"))
         # Sem o «<nul», a ferramenta ficava à espera do Código para sempre, numa consola que ninguém vê.
         Set-Content -LiteralPath "$tmp\correr.cmd" -Encoding ascii @(
             "@`"$Pacote\java\bin\java.exe`" `"@%~dp0argumentos.txt`" <nul >`"%~dp0saida.txt`" 2>&1",
@@ -228,11 +238,14 @@ function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo
             if ($saida) { break }
             if ('Queued', 'Running' -contains (Get-ScheduledTask -TaskName $Tarefa).State) { $parada = 0 } else { $parada++ }
         }
+        $resultado = (Get-ScheduledTaskInfo -TaskName $Tarefa).LastTaskResult
+        # Antes de ler: o que ela ainda dissesse perdia-se, e podia ser que a base já está trocada.
+        if (-not $saida) { Matar-Ferramenta }
         $script:dito = @(if (Test-Path -LiteralPath "$tmp\saida.txt") { Get-Content -LiteralPath "$tmp\saida.txt" -Encoding utf8 })
         $dito | Write-Host
         if (-not $saida) {
-            if ($relogio.Elapsed -ge $Prazo) { Write-Host "A ferramenta das cópias passou do limite de $($Prazo.TotalMinutes) minutos e foi interrompida." }
-            else { Write-Host ('A ferramenta das cópias não chegou a correr ou foi interrompida (tarefa: 0x{0:x}).' -f (Get-ScheduledTaskInfo -TaskName $Tarefa).LastTaskResult) }
+            if ($relogio.Elapsed -ge $Prazo) { Write-Host "A ferramenta das cópias passou do limite de $Prazo (horas:minutos:segundos) e foi interrompida." }
+            else { Write-Host ('A ferramenta das cópias não chegou a correr ou foi interrompida (tarefa: 0x{0:x}).' -f $resultado) }
             return 8
         }
         $n = [int]$saida
@@ -245,14 +258,28 @@ function Correr-Ferramenta([string[]]$Comando, [string]$Codigo, [timespan]$Prazo
     }
 }
 
-# Depois de alguém fechar a janela a meio, ou de o computador se desligar.
+# A ferramenta di-lo, e despeja-o, logo que troca as bases.
+function Ja-Trocou([string[]]$Linhas) { [bool]($Linhas -match 'Faltam os documentos\.') }
+
+# Depois de alguém fechar a janela a meio, ou de o computador se desligar. Corre antes de se conferir o comando novo: mesmo que ele
+# seja recusado, o servidor volta.
 function Recuperar {
     if (Test-Path -LiteralPath $AMeio) {
-        Write-Host 'A última reposição foi interrompida. O que ela chegou a dizer:'
-        Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
-            ForEach-Object { Get-Content -LiteralPath "$($_.FullName)\saida.txt" -Encoding utf8 -ErrorAction SilentlyContinue } | Write-Host
+        # Parar, depois ler, e só então apagar.
+        if (Test-Path -LiteralPath $PastaServidor) { Exigir-Confianca (Get-Item -LiteralPath $PastaServidor -Force) }
+        Matar-Ferramenta
+        $linhas = @(Get-ChildItem -LiteralPath $PastaServidor -Filter 'ferramenta-*' -Directory -Force | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) } |
+            ForEach-Object { Get-Content -LiteralPath "$($_.FullName)\saida.txt" -Encoding utf8 -ErrorAction SilentlyContinue })
+        if ("$(Get-Content -LiteralPath $AMeio)" -eq 'destino') { Write-Host 'A última mudança de destino foi interrompida, já com a pasta nova escolhida.' }
+        else {
+            Write-Host 'A última reposição foi interrompida. O que ela chegou a dizer:'
+            $linhas | Write-Host
+            if ($linhas -match 'está reposta\.') { Write-Host 'A base de dados já é a da cópia.' }
+            elseif (Ja-Trocou $linhas) { Write-Host 'A base de dados já é a da cópia. Podem faltar documentos: para os completar, reponha a mesma cópia com -SoDocumentos.' }
+            else { Write-Host 'Não chegou a dizer que trocou a base de dados: os dados devem ser os que havia. Se o GestPro pedir para decidir as séries, são os da cópia.' }
+        }
         Limpar-Ferramenta
-        Write-Host 'Se não disse que a cópia está reposta, os dados são os que havia. A arrancar o servidor.'
+        Write-Host 'A arrancar o servidor.'
         & $Servico arrancar
         if ($LASTEXITCODE -ne 0) { Write-Host 'O servidor não arrancou. A razão está acima.' }
         Remove-Item -LiteralPath $AMeio -Force
@@ -341,7 +368,9 @@ function Escolher-Destino {
     Por-Config 'GESTPRO_COPIAS' $destino
     & $Servico configurar -Config $Config
     $voltou = $false
+    Write-Host 'O servidor vai parar por instantes. Não feche esta janela. Se ela se fechar, repita este comando: ele volta a arrancá-lo.'
     try {
+        Escrever $AMeio 'destino'
         & $Servico parar
         # Numa pasta já usada o ficheiro está lá, e ao arrancar o servidor muda-lhe a data. Compara-se com a de antes e não com
         # o relógio: em FAT, as datas andam de 2 em 2 segundos.
@@ -349,7 +378,10 @@ function Escolher-Destino {
         & $Servico arrancar
         $voltou = $LASTEXITCODE -eq 0
     }
-    finally { if (-not $voltou) { Start-Service $Nome -ErrorAction SilentlyContinue } } # mesmo que alguém interrompa isto
+    finally { # mesmo que alguém interrompa isto
+        if (-not $voltou) { Start-Service $Nome -ErrorAction SilentlyContinue }
+        Remove-Item -LiteralPath $AMeio -Force -ErrorAction SilentlyContinue
+    }
     if (-not $voltou) { throw 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.' }
     foreach ($segundo in 1..20) {
         $data = Data-DoRegisto $destino
@@ -366,10 +398,16 @@ function Dizer-Restos {
     try { $bases = @(Na-Base 'psql' @('-X', '-At', '-d', 'postgres', '-c', "SELECT datname FROM pg_database WHERE datname LIKE 'gestpro\_antes\_%' ORDER BY 1") | Where-Object { $_ }) }
     catch { Write-Host 'Não se conseguiu ver que bases de dados ficaram de reposições anteriores.' }
     # A pasta de dados é só do serviço: o /B passa por cima das permissões, e com /L só se lista.
-    $salvaguardas = @(robocopy "$PastaServidor\dados\salvaguardas" "$env:TEMP\gestpro-lista" /L /S /B /XJ /R:0 /W:0 /NJH /NJS /NP /NDL | Where-Object { $_.Trim() })
+    $salvaguardas = @(robocopy "$PastaServidor\dados\salvaguardas" "$env:TEMP\gestpro-lista" /L /S /B /XJ /R:0 /W:0 /NJH /NJS /NP /NDL /FP | Where-Object { $_.Trim() })
     if ($LASTEXITCODE -ge 8) { $salvaguardas = @() } # não há essa pasta
     if (-not $bases -and -not $salvaguardas) { return }
     Write-Host ''
+    # As que ficaram a meio acabam em «.parte».
+    $inteiras = @($salvaguardas | ForEach-Object { if ($_ -match '\\salvaguardas\\([\dTZ-]+)\\manifesto\.json') { $Matches[1] } } | Sort-Object)
+    if ($inteiras) {
+        Write-Host 'Cada salvaguarda é uma cópia dos dados que havia antes de uma reposição, com a data dela no nome. Para voltar a esses dados:'
+        foreach ($s in $inteiras) { Write-Host "  & '$PSCommandPath' repor '$PastaServidor\dados\salvaguardas\$s'" }
+    }
     Write-Host 'As bases de dados anteriores e as salvaguardas ocupam espaço e nunca se apagam sozinhas.'
     Write-Host 'Depois de confirmar que está tudo bem, apague-as assim, no PowerShell como administrador:'
     foreach ($b in $bases) {
@@ -383,12 +421,14 @@ function Repor-Copia {
     if ($SemSalvaguarda -and $SoDocumentos) { throw 'Use só uma das opções: -SemSalvaguarda ou -SoDocumentos.' }
     $copia = Caminho-Completo
     # Uma de «salvaguardas» só o serviço a vê: quem a confere é a ferramenta.
-    if ("$copia\" -notlike "$PastaServidor\dados\*" -and -not (Test-Path -LiteralPath "$copia\manifesto.json")) {
-        throw "«$copia» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
-    }
-    if ((Test-Path -LiteralPath "$copia\manifesto.json") -and -not (Test-Path -LiteralPath "$copia\base.cms")) {
-        Write-Host 'Esta cópia está incompleta: falta-lhe o ficheiro «base.cms». Escolha outra cópia. Nada foi alterado.'
-        exit 3
+    if ("$copia\" -notlike "$PastaServidor\dados\*") {
+        if (-not (Test-Path -LiteralPath "$copia\manifesto.json")) {
+            throw "«$copia» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+        }
+        if (-not (Test-Path -LiteralPath "$copia\base.cms")) {
+            Write-Host 'Esta cópia está incompleta: falta-lhe o ficheiro «base.cms». Escolha outra cópia. Nada foi alterado.'
+            exit 3
+        }
     }
     try {
         Start-Service $ServicoBD
@@ -404,10 +444,10 @@ function Repor-Copia {
     $codigo = 8
     # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
     try {
-        New-Item -ItemType File -Force $AMeio | Out-Null
-        & $Servico parar
         Write-Host 'A repor. Pode demorar vários minutos, com o servidor parado. Não feche esta janela.'
         Write-Host 'Se ela se fechar, repita este comando: ele acaba com o que ficou a meio e volta a arrancar o servidor.'
+        Escrever $AMeio 'repor'
+        & $Servico parar
         $codigo = Correr-Ferramenta $comando $env:GESTPRO_CODIGO_DE_RECUPERACAO $prazo
         # A tarefa não tem terminal: é aqui que se pergunta.
         $semNinguem = [Console]::IsInputRedirected -or [Environment]::GetCommandLineArgs() -contains '-NonInteractive'
@@ -425,8 +465,11 @@ function Repor-Copia {
             5 { Write-Host 'Repita com o Código de recuperação que valia quando se fez a cópia.' }
             6 { Write-Host 'Feche outros programas que estejam a usar a base de dados, e repita.' }
             7 { Write-Host 'Se a base de dados actual está estragada, repita com -SemSalvaguarda: mesmo assim ela fica guardada, com outro nome.' }
-            8 { Write-Host 'A reposição não chegou ao fim. Pode repeti-la. Se voltar a falhar, contacte o suporte do GestPro.' }
-            9 { Write-Host 'A base de dados está reposta. Quando resolver o que impediu os PDF, repita só para eles, com -SoDocumentos.' }
+            8 {
+                if (Ja-Trocou $dito) { Write-Host 'A base de dados já é a da cópia, mas a reposição parou antes de acabar os documentos. Complete-a com a mesma cópia e -SoDocumentos.' }
+                else { Write-Host 'A reposição não chegou ao fim. Pode repeti-la. Se voltar a falhar, contacte o suporte do GestPro.' }
+            }
+            9 { Write-Host 'A base de dados está reposta, mas falta o que vem escrito acima (PDF, a Licença do computador anterior, ou ambos). Quando resolver o que o impediu, repita só para isso, com a mesma cópia: -SoDocumentos.' }
             11 { Write-Host 'Liberte espaço no disco dos dados, e repita.' }
         }
         try { Dizer-Restos } catch { Write-Host 'Não se conseguiu ver o que ficou de reposições anteriores.' }
@@ -452,8 +495,10 @@ if (-not $eu.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
 switch ($Accao) {
     'instalar' {
         $nova = Get-Content -LiteralPath (Join-Path $Pacote 'versao.txt')
-        Preparar-Pasta
+        # Primeiro o trinco: a outra operação pode estar a criar e a apagar ficheiros nesta pasta.
         Trancar
+        Preparar-Pasta
+        if (-not $tranca) { Trancar } # a pasta ainda não existia
         # Só falta numa primeira instalação que não chegou ao fim. Ilegível, não se adivinha.
         $anterior = $null
         if (Test-Path -LiteralPath $VersaoInstalada) {

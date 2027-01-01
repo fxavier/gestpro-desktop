@@ -335,11 +335,17 @@ destino() {
 
 # O que as reposições deixam e nunca se apaga sozinho.
 dizer_restos() {
-  local bases b salvaguardas
+  local bases b salvaguardas inteiras
   bases=$(na_base psql -X -At -d postgres -c "SELECT datname FROM pg_database WHERE datname LIKE 'gestpro\_antes\_%' ORDER BY 1") || return 0
   salvaguardas=$(como_conta ls -A "$DADOS/salvaguardas" 2>/dev/null || true)
   if [ -z "$bases" ] && [ -z "$salvaguardas" ]; then return; fi
   echo
+  # As que ficaram a meio acabam em «.parte». Quatro espaços: os comandos com dois são os que apagam.
+  inteiras=$(echo "$salvaguardas" | grep -E '^[0-9TZ-]+$' || true)
+  if [ -n "$inteiras" ]; then
+    echo 'Cada salvaguarda é uma cópia dos dados que havia antes de uma reposição, com a data dela no nome. Para voltar a esses dados:'
+    for b in $inteiras; do echo "    sudo '$0' repor '$DADOS/salvaguardas/$b'"; done
+  fi
   echo 'As bases de dados anteriores e as salvaguardas ocupam espaço e nunca se apagam sozinhas.'
   echo 'Depois de confirmar que está tudo bem, apague-as assim:'
   for b in $bases; do
@@ -363,17 +369,18 @@ repor() {
     falhar "A conta do serviço ($CONTA) não consegue ler «${pasta}». Copie a pasta das cópias inteira para «/Users/Shared/copia-gestpro», dê-lha com «sudo chown -R $CONTA /Users/Shared/copia-gestpro», e repita com a que lá ficou. Nada foi alterado."
   { carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD"; } && esperar_pela_base || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
   # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
-  trap voltar_a_arrancar EXIT
+  dito=$(mktemp) # não é «local»: o que corre à saída já não a via
+  trap 'rm -f "$dito"; voltar_a_arrancar' EXIT
   trap : INT TERM HUP
   bash "$SERVICO" parar
-  if [ -t 0 ]; then ferramenta repor "$pasta" "$@" || codigo=$?
+  if [ -t 0 ]; then ferramenta repor "$pasta" "$@" | tee "$dito" || codigo=${PIPESTATUS[0]}
   else
     # Sem terminal, o Código pode vir na entrada. Não se espera por ele: o servidor está parado, e podia nunca chegar.
     if [ -z "${GESTPRO_CODIGO_DE_RECUPERACAO:-}" ]; then
       read -r -t 5 GESTPRO_CODIGO_DE_RECUPERACAO || GESTPRO_CODIGO_DE_RECUPERACAO=
       export GESTPRO_CODIGO_DE_RECUPERACAO
     fi
-    ferramenta repor "$pasta" "$@" </dev/null || codigo=$?
+    ferramenta repor "$pasta" "$@" </dev/null | tee "$dito" || codigo=${PIPESTATUS[0]}
   fi
   echo
   case $codigo in
@@ -384,12 +391,16 @@ repor() {
     5) echo 'Repita com o Código de recuperação que valia quando se fez a cópia.' ;;
     6) echo 'Feche outros programas que estejam a usar a base de dados, e repita.' ;;
     7) echo 'Se a base de dados actual está estragada, repita com --sem-salvaguarda: mesmo assim ela fica guardada, com outro nome.' ;;
-    9) echo "A base de dados está reposta. Quando resolver o que impediu os PDF, repita só para eles: sudo '$0' repor '$pasta' --so-documentos" ;;
+    9) echo "A base de dados está reposta, mas falta o que vem escrito acima (PDF, a Licença do computador anterior, ou ambos). Quando resolver o que o impediu, repita só para isso, com a mesma cópia: sudo '$0' repor '$pasta' --so-documentos" ;;
     11) echo 'Liberte espaço no disco dos dados, e repita.' ;;
-    *) echo "A reposição não chegou ao fim (saída $codigo). Pode repeti-la. Se voltar a falhar, contacte o suporte do GestPro."
+    *)
+      # A ferramenta di-lo logo que troca as bases.
+      if grep -qF 'Faltam os documentos.' "$dito"; then
+        echo "A base de dados já é a da cópia, mas a reposição parou antes de acabar os documentos (saída $codigo). Complete-a: sudo '$0' repor '$pasta' --so-documentos"
+      else echo "A reposição não chegou ao fim (saída $codigo). Pode repeti-la. Se voltar a falhar, contacte o suporte do GestPro."; fi
       codigo=8 ;;
   esac
-  case $codigo in 0 | 7 | 9 | 11) dizer_restos ;; esac
+  dizer_restos || true # mesmo as que falharam deixam salvaguardas
   bash "$SERVICO" arrancar || falhar "O servidor não arrancou depois da reposição (saída $codigo). A razão está acima."
   echo 'O servidor GestPro está outra vez a responder.'
   exit "$codigo"

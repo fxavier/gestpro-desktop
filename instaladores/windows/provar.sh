@@ -36,8 +36,9 @@ cortar_rede() {
         New-NetFirewallRule -DisplayName gestpro-prova -Direction Outbound -Program ([IO.Path]::GetFullPath(\$_.Path)) -Action Allow | Out-Null }
       New-NetFirewallRule -DisplayName gestpro-prova -Direction Outbound -Protocol UDP -RemotePort 53 -Action Allow | Out-Null
       Set-NetFirewallProfile -All -Enabled True -DefaultOutboundAction Block"
-  if curl -fsS --max-time 5 https://github.com >/dev/null 2>&1; then echo "A rede não ficou cortada." >&2; return 1; fi
+  sem_rede
 }
+sem_rede() { if curl -fsS --max-time 5 https://github.com >/dev/null 2>&1; then echo "A rede não está cortada." >&2; return 1; fi; }
 repor_rede() { ps "Set-NetFirewallProfile -All -DefaultOutboundAction Allow; Remove-NetFirewallRule -DisplayName gestpro-prova -ErrorAction SilentlyContinue"; }
 
 fim() {
@@ -76,41 +77,75 @@ esvaziar_nos_dados() {
   [ -z "$(nos_dados "$1")" ]
 }
 
+# Uma que está na cópia.
+primeira_factura() { sed -n 's/.*"facturas":\[{"id":"\([^"]*\)".*/\1/p' "$estado"; }
 sem_restos() {
   ps "if (Get-ChildItem 'C:\ProgramData\GestPro' -Filter 'ferramenta-*') { throw 'Ficou a pasta da ferramenta.' }
       if (Get-ScheduledTask 'GestPro*' -ErrorAction SilentlyContinue) { throw 'Ficou a tarefa.' }
       if (Test-Path '$base\em-curso', '$base\reposicao-a-meio' | Where-Object { \$_ }) { throw 'Ficou o trinco ou a marca.' }
-      if (Get-CimInstance Win32_Process -Filter \"Name='java.exe' or Name='cmd.exe'\" | Where-Object CommandLine -like '*GestPro\ferramenta-*') { throw 'A ferramenta ainda corre.' }"
+      if (Get-CimInstance Win32_Process -Filter \"Name='java.exe' or Name='cmd.exe'\" | Where-Object CommandLine -like '*GestPro\ferramenta-*') { throw 'A ferramenta ainda corre.' }
+      foreach (\$r in Get-CimInstance Win32_Process -Filter \"Name='pg_restore.exe'\") {
+        if ((Get-Process -Id \$r.ParentProcessId -ErrorAction SilentlyContinue).Name -ne 'java') { throw 'Ficou um pg_restore sem dono.' } }"
 }
-# interromper <ctrl-c|matar> <cópia, para «ps»>: uma reposição, parada quando a ferramenta já corre.
+# interromper <pg_restore|desactivado> <ctrl-c|matar> <acção e argumentos, para «ps»>: pára-a quando o pg_restore da ferramenta já
+# corre, ou com o serviço desactivado.
 interromper() {
-  ps "Add-Type -Namespace Prova -Name Consola -MemberDefinition '
+  ps "Add-Type -Namespace Prova -Name Nucleo -MemberDefinition '
         [DllImport(\"kernel32.dll\")] public static extern bool FreeConsole();
         [DllImport(\"kernel32.dll\")] public static extern bool AttachConsole(uint p);
         [DllImport(\"kernel32.dll\")] public static extern bool SetConsoleCtrlHandler(IntPtr h, bool ignorar);
-        [DllImport(\"kernel32.dll\")] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);'
+        [DllImport(\"kernel32.dll\")] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);
+        [DllImport(\"ntdll.dll\")] public static extern int NtSuspendProcess(IntPtr p);
+        [DllImport(\"ntdll.dll\")] public static extern int NtResumeProcess(IntPtr p);'
+      [Diagnostics.Process]::EnterDebugMode()
       # Quem lança isto pode ignorar o Ctrl-C, e os filhos herdavam-no.
-      [Prova.Consola]::SetConsoleCtrlHandler([IntPtr]::Zero, \$false) | Out-Null
-      \$p = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"{0}\" repor \"{1}\"' -f '$script', '$2')
+      [Prova.Nucleo]::SetConsoleCtrlHandler([IntPtr]::Zero, \$false) | Out-Null
+      \$p = Start-Process powershell.exe -PassThru -WindowStyle Hidden -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File \"{0}\" {1}' -f '$script', '$3')
       \$null = \$p.Handle
-      \$java = \$null
-      foreach (\$i in 1..600) {
-        \$java = Get-CimInstance Win32_Process -Filter \"Name='java.exe'\" | Where-Object CommandLine -like '*GestPro\ferramenta-*'
-        if (\$java -or \$p.HasExited) { break }; Start-Sleep -Milliseconds 200
+      \$relogio = [Diagnostics.Stopwatch]::StartNew()
+      \$apanhado = \$false
+      while (-not \$apanhado -and -not \$p.HasExited -and \$relogio.Elapsed.TotalSeconds -lt 300) {
+        if ('$1' -eq 'desactivado') {
+          \$apanhado = (Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\").StartMode -eq 'Disabled'
+          continue
+        }
+        # Suspende-se logo, senão acabava antes de se ver de quem é. O servidor também o usa, na base de prova.
+        foreach (\$r in @(Get-Process pg_restore -ErrorAction SilentlyContinue)) {
+          try { if ([Prova.Nucleo]::NtSuspendProcess(\$r.Handle) -ne 0) { continue } } catch { continue }
+          \$pai = (Get-CimInstance Win32_Process -Filter \"ProcessId=\$(\$r.Id)\").ParentProcessId
+          \$apanhado = [bool](Get-CimInstance Win32_Process -Filter \"ProcessId=\$pai\" | Where-Object CommandLine -like '*GestPro\ferramenta-*')
+          if (\$apanhado) { break }
+          [Prova.Nucleo]::NtResumeProcess(\$r.Handle) | Out-Null
+        }
+        Start-Sleep -Milliseconds 5
       }
-      if (-not \$java) { throw 'A ferramenta não chegou a correr: a prova não vale.' }
-      \$segredos = Get-ChildItem 'C:\ProgramData\GestPro\ferramenta-*\ferramenta.properties'
-      if (-not \$segredos) { throw 'Não há ficheiro com as palavras-passe: a prova não vale.' }
-      if ('$1' -eq 'matar') {
+      if (-not \$apanhado) { throw 'Não se apanhou no momento certo: a prova não vale.' }
+      if ('$1' -eq 'pg_restore') {
+        \$segredos = Get-ChildItem 'C:\ProgramData\GestPro\ferramenta-*\ferramenta.properties'
+        if (-not \$segredos) { throw 'Não há ficheiro com as palavras-passe: a prova não vale.' }
+      }
+      if ('$2' -eq 'matar') {
         Stop-Process \$p -Force; \$p.WaitForExit(); Start-Sleep 1
-        if (Test-Path \$segredos.FullName) { throw 'O ficheiro com as palavras-passe ficou.' }
+        if (\$segredos -and (Test-Path \$segredos.FullName)) { throw 'O ficheiro com as palavras-passe ficou.' }
+        if ('$1' -eq 'desactivado' -and (Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\").StartMode -ne 'Disabled') { throw 'O serviço já não estava desactivado: a prova não vale.' }
+        if ('$1' -eq 'pg_restore' -and -not (Get-Process pg_restore -ErrorAction SilentlyContinue)) { throw 'O pg_restore acabou com o script: a prova não vale.' }
         exit 0
       }
-      [Prova.Consola]::FreeConsole() | Out-Null
-      if (-not [Prova.Consola]::AttachConsole(\$p.Id)) { throw 'Não se chega à consola: a prova não vale.' }
-      [Prova.Consola]::SetConsoleCtrlHandler([IntPtr]::Zero, \$true) | Out-Null
-      [Prova.Consola]::GenerateConsoleCtrlEvent(0, 0) | Out-Null
+      [Prova.Nucleo]::FreeConsole() | Out-Null
+      if (-not [Prova.Nucleo]::AttachConsole(\$p.Id)) { throw 'Não se chega à consola: a prova não vale.' }
+      [Prova.Nucleo]::SetConsoleCtrlHandler([IntPtr]::Zero, \$true) | Out-Null
+      [Prova.Nucleo]::GenerateConsoleCtrlEvent(0, 0) | Out-Null
       if (-not \$p.WaitForExit(300000)) { throw 'O Ctrl-C não parou a reposição.' }"
+}
+servidor_de_volta() {
+  ps "\$s = Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\"; if (\$s.State -ne 'Running' -or \$s.StartMode -ne 'Auto') { throw \"O servidor ficou \$(\$s.State), \$(\$s.StartMode).\" }"
+}
+# procurar <texto>: em que registos do Windows, desde «desde.txt», e do GestPro aparece. O texto nunca vai nos argumentos.
+procurar() {
+  PROCURADO=$1 ps "\$desde = [datetime](Get-Content '$RUNNER_TEMP\desde.txt')
+    foreach (\$r in 'System', 'Application', 'Security', 'Windows PowerShell', 'Microsoft-Windows-PowerShell/Operational', 'Microsoft-Windows-TaskScheduler/Operational') {
+      if (Get-WinEvent -FilterHashtable @{LogName=\$r; StartTime=\$desde} -ErrorAction SilentlyContinue | Where-Object { \$_.ToXml().Contains(\$env:PROCURADO) } | Select-Object -First 1) { \$r } }
+    Get-ChildItem 'C:\ProgramData\GestPro\logs' -File | Select-String -SimpleMatch -List \$env:PROCURADO | ForEach-Object Path; exit 0"
 }
 
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
@@ -210,19 +245,36 @@ copias() {
   wait "$preso"
   sobre_o_estado depois
   passo 'Duas operações ao mesmo tempo: a segunda recusa, diz porquê e não mexe em nada'
-  interromper ctrl-c "$copia_ps"
+  interromper pg_restore ctrl-c "repor \"$copia_ps\" -SemSalvaguarda"
   sem_restos
   esperar_estado GestProServidor Running
   sobre_o_estado depois
-  passo 'Ctrl-C a meio de uma reposição: nada fica, e o servidor volta com os mesmos dados'
+  passo 'Ctrl-C com o pg_restore a correr: nada fica, e o servidor volta com os mesmos dados'
   # Uma recusa antes de tocar no servidor também o tem de deixar a correr.
-  interromper matar "$copia_ps"
+  interromper pg_restore matar "repor \"$copia_ps\" -SemSalvaguarda"
   termina_com 1 'a pasta de uma c' repor 'C:\alheia'
-  grep -aq 'foi interrompida' "$RUNNER_TEMP/dito.txt"
-  ps "if ((Get-Service GestProServidor).Status -ne 'Running') { throw 'O servidor ficou parado.' }"
+  grep -aq 'o chegou a dizer que trocou a base' "$RUNNER_TEMP/dito.txt"
+  servidor_de_volta
   sem_restos
   sobre_o_estado depois
   passo 'Script morto a meio: o ficheiro com as palavras-passe vai com ele, e a vez seguinte limpa o resto'
+  # Parar desactiva o serviço por instantes. Morto aí, ficava desactivado para sempre.
+  interromper desactivado matar "destino \"$pasta_ps\""
+  termina_com 1 'caminho completo' destino copias
+  grep -aq 'de destino foi interrompida' "$RUNNER_TEMP/dito.txt"
+  servidor_de_volta
+  sem_restos
+  interromper desactivado matar "repor \"$copia_ps\""
+  termina_com 1 'a pasta de uma c' repor 'C:\alheia'
+  servidor_de_volta
+  sem_restos
+  sobre_o_estado depois
+  passo 'Script morto com o serviço desactivado, em «destino» e em «repor»: a vez seguinte volta a activá-lo, mesmo que recuse o comando'
+  termina_com 8 'passou do limite' repor "$copia" -SemSalvaguarda -Limite 1
+  servidor_de_volta
+  sem_restos
+  sobre_o_estado depois
+  passo 'Passado o limite, a ferramenta acaba e o servidor volta com os mesmos dados'
 
   series=$(nos_dados series)
   [ -n "$series" ]
@@ -234,6 +286,7 @@ copias() {
       Where-Object { \$_.Trim() -like '*manifesto.json' } | ForEach-Object { \$_.Split([char]92)[-2] }; exit 0")
   [ "$(wc -w <<<"$salvaguarda")" -eq 1 ]
   salvaguarda="C:\\ProgramData\\GestPro\\dados\\salvaguardas\\$salvaguarda"
+  grep -aqF "repor '$salvaguarda'" "$RUNNER_TEMP/dito.txt" # e di-lo
   termina_com 0 'outra vez a responder' repor "$salvaguarda" -SemSalvaguarda
   sobre_o_estado salvaguarda
   passo 'A salvaguarda repõe-se, e volta tudo o que havia'
@@ -250,6 +303,14 @@ copias() {
       if (\$LASTEXITCODE -ge 8) { throw \"robocopy \$LASTEXITCODE\" }; exit 0"
   [ -z "$(nos_dados salvaguardas)" ]
   [ -n "$(nos_dados faturas)" ]
+  # Um PDF que não cabe na memória pára a ferramenta depois da troca.
+  ps "New-Item -ItemType Directory 'C:\grande' | Out-Null
+      fsutil file createnew 'C:\grande\$(primeira_factura).pdf' 3221225472 | Out-Null
+      robocopy 'C:\grande' 'C:\ProgramData\GestPro\dados\faturas' /B /R:0 /W:0 | Out-Null
+      if (\$LASTEXITCODE -ge 8) { throw \"robocopy \$LASTEXITCODE\" }; Remove-Item -Recurse 'C:\grande'; exit 0"
+  termina_com 8 'parou antes de acabar os documentos' repor "$copia" -SemSalvaguarda
+  grep -aq 'no lugar. Faltam os documentos' "$RUNNER_TEMP/dito.txt"
+  if grep -aq 'o chegou ao fim' "$RUNNER_TEMP/dito.txt"; then echo 'Diz que não chegou ao fim, e a base já é a da cópia.' >&2; return 1; fi
   esvaziar_nos_dados faturas
   termina_com 0 'outra vez a responder' repor "$copia" -SoDocumentos
   sobre_o_estado reposta
@@ -261,19 +322,34 @@ copias() {
   local codigo
   codigo=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")
   [ -n "$codigo" ]
+  # Com o Windows a registar as linhas de comandos e o que o PowerShell corre. Primeiro, que se encontra o que lá está.
+  ps "(Get-Date).ToString('o') | Set-Content '$RUNNER_TEMP\desde.txt'
+      \$linhas = New-Item -Force 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit'
+      New-ItemProperty -Force -Path \$linhas.PSPath -Name ProcessCreationIncludeCmdLine_Enabled -Value 1 -PropertyType DWord | Out-Null
+      \$blocos = New-Item -Force 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
+      New-ItemProperty -Force -Path \$blocos.PSPath -Name EnableScriptBlockLogging -Value 1 -PropertyType DWord | Out-Null
+      auditpol /set '/subcategory:{0CCE922B-69AE-11D9-BED3-505054503030}' /success:enable | Out-Null
+      if (\$LASTEXITCODE) { throw 'auditpol' }
+      wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true; if (\$LASTEXITCODE) { throw 'wevtutil' }"
+  local controlo="CONTROLO-$RANDOM-$RANDOM" visto onde
+  ps "eventcreate /T INFORMATION /ID 1 /L APPLICATION /SO prova /D '$controlo' | Out-Null; Set-Content 'C:\ProgramData\GestPro\logs\controlo.txt' '$controlo'"
+  visto=$(procurar "$controlo")
+  for onde in Application Security Microsoft-Windows-PowerShell/Operational 'C:\ProgramData\GestPro\logs\controlo.txt'; do
+    grep -qxF -- "$onde" <<<"$visto" || { echo "O controlo não se encontrou em «$onde»: a prova não vale. Encontrou-se em: $visto" >&2; return 1; }
+  done
+  ps "Remove-Item 'C:\ProgramData\GestPro\logs\controlo.txt'"
   GESTPRO_CODIGO_DE_RECUPERACAO=$codigo termina_com 0 'fica a valer' repor "$copia" -SemSalvaguarda
-  if grep -aqF -- "$codigo" "$RUNNER_TEMP/dito.txt"; then echo 'O Código aparece no que se mostra.' >&2; return 1; fi
-  CODIGO=$codigo ps "
-    \$onde = @(foreach (\$r in 'System', 'Application', 'Security', 'Windows PowerShell', 'Microsoft-Windows-PowerShell/Operational', 'Microsoft-Windows-TaskScheduler/Operational') {
-      Get-WinEvent -FilterHashtable @{LogName=\$r; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object { \$_.ToXml().Contains(\$env:CODIGO) } | ForEach-Object { \"\$r \$(\$_.Id)\" } })
-    \$onde += @(Get-ChildItem 'C:\ProgramData\GestPro\logs' -File | Select-String -SimpleMatch -List \$env:CODIGO | ForEach-Object Path)
-    if (\$onde) { throw \"O Código ficou registado: \$onde\" }"
+  # Sem outro programa, que o levava na linha de comandos.
+  if [[ $(<"$RUNNER_TEMP/dito.txt") == *"$codigo"* ]]; then echo 'O Código aparece no que se mostra.' >&2; return 1; fi
+  visto=$(procurar "$codigo")
+  if [ -n "$visto" ]; then echo "O Código ficou registado: $visto" >&2; return 1; fi
+  [ "$(procurar 'GestPro - copias' | grep -c TaskScheduler)" = 1 ] # as tarefas registaram-se
   # Com as séries por decidir, o serviço não escreve num destino novo, e é normal.
   termina_com 0 'depois de o administrador decidir as s' destino 'C:\depois de repor'
   termina_com 0 'no mesmo disco dos dados' destino "$pasta"
   sobre_o_estado reposta
   sem_restos
-  passo 'Cópia reposta com o Código de recuperação, e nada fica da ferramenta'
+  passo 'O Código não fica em nenhum registo; cópia reposta com o Código de recuperação, e nada fica da ferramenta'
 
   # Uma pen em exFAT, que não tem permissões.
   printf 'create vdisk file="%s\\pen.vhd" maximum=300\nattach vdisk\ncreate partition primary\nformat fs=exfat quick\nassign letter=P\n' "$RUNNER_TEMP" >"$RUNNER_TEMP/por.txt"
@@ -301,6 +377,7 @@ ps "New-Item -ItemType Directory '$base\\novo\\dados' -Force | Out-Null; Set-Con
 
 correr "$(cygpath -w "$servidor")"
 ps "if (Test-Path '$base\\novo') { throw 'Ficaram os restos.' }"
+sem_rede
 passo 'Servidor instalado sem rede, por cima dos restos de uma instalação interrompida'
 
 ps "if ((Get-Service GestProServidor, GestProBaseDados | Where-Object Status -ne Running)) { throw 'Um dos serviços não está a correr.' }

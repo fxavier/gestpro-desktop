@@ -165,6 +165,8 @@ trinco_livre() {
 as_series() { sudo bash -c 'cd "/Library/Application Support/GestPro/dados/series" && shasum -a 256 * && stat -f "%N %Su %Lp" *'; }
 
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
+# Uma que está na cópia.
+primeira_factura() { sed -n 's/.*"facturas":\[{"id":"\([^"]*\)".*/\1/p' "$estado"; }
 copias() {
   local codigo_dado pasta='/Users/Shared/Cópias da prova' dados="$SISTEMA/GestPro/dados" copia series pdf pen='/Volumes/Cópias GestPro'
 
@@ -232,6 +234,7 @@ copias() {
   local salvaguarda
   salvaguarda=$(sudo ls "$dados/salvaguardas")
   [ "$(wc -w <<<"$salvaguarda" | tr -d ' ')" = 1 ]
+  grep -qF "repor '$dados/salvaguardas/$salvaguarda'" "$temp/dito.txt" || falhar 'Não diz como repor a salvaguarda.'
   termina_com 0 'outra vez a responder' instalacao repor "$dados/salvaguardas/$salvaguarda" --sem-salvaguarda
   sobre_o_estado salvaguarda
   passo 'A salvaguarda repõe-se, e volta tudo o que havia'
@@ -241,10 +244,15 @@ copias() {
   [ "$(wc -l <"$temp/restos.sh" | tr -d ' ')" = 4 ] # três bases e as salvaguardas
   bash -e "$temp/restos.sh" >/dev/null
   if sudo test -e "$dados/salvaguardas"; then falhar 'As salvaguardas não se apagaram.'; fi
-  pdf=$(sudo find "$dados/faturas" -name '*.pdf' | head -n 1)
-  [ -n "$pdf" ]
+  # Um PDF que não cabe na memória pára a ferramenta depois da troca.
+  pdf=$dados/faturas/$(primeira_factura).pdf
+  sudo test -s "$pdf"
+  sudo perl -e 'truncate($ARGV[0], 3 << 30) or die' "$pdf"
+  termina_com 8 'parou antes de acabar os documentos' instalacao repor "$copia" --sem-salvaguarda
+  grep -qF 'já está no lugar. Faltam os documentos.' "$temp/dito.txt" || falhar 'Não disse que a base já é a da cópia.'
   sudo rm "$pdf"
   termina_com 0 'outra vez a responder' instalacao repor "$copia" --so-documentos
+  sudo test -s "$pdf"
   # Com as séries por decidir, o serviço não escreve num destino novo, e é normal.
   termina_com 0 'só escreve depois de o administrador decidir as séries' instalacao destino /Users/Shared/depois-de-repor
   termina_com 0 'As cópias de segurança vão para' instalacao destino "$pasta"

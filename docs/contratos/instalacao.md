@@ -91,7 +91,7 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 1. Parar o serviço do servidor e deixar a base de dados a correr.
 2. Correr a ferramenta com `repor <pasta>`, **com a conta do serviço**, que tem de conseguir ler a cópia.
 3. Voltar a arrancar o serviço, corra como correr: até à troca, a base que havia fica intacta.
-4. Mostrar tudo o que a ferramenta escreveu. Diz o nome da base anterior e que Postos e utilizadores rever.
+4. Mostrar tudo o que a ferramenta escreveu. Diz o nome da base anterior e que Postos e utilizadores rever. Saia com o que sair, diz também o que as reposições deixaram: cada salvaguarda, com o comando que a repõe, e como apagar tudo.
 
 `gestpro-instalacao` sai com o código da ferramenta. Sai com 1 se recusou antes de a chamar (com 3 se à cópia falta `base.cms`), ou se o servidor não voltou a arrancar, e a mensagem diz qual. Em Windows as opções são `-SemSalvaguarda` e `-SoDocumentos`.
 
@@ -102,7 +102,7 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 | `destino <pasta>` | marca a pasta. Pode repetir-se |
 | `repor <pasta>` | repõe a cópia: a pasta com data, ou uma de `<dados>/salvaguardas/` |
 | `repor <pasta> --sem-salvaguarda` | o mesmo, se a base actual estiver tão estragada que não se consiga copiar. Mesmo assim ela fica, com outro nome |
-| `repor <pasta> --so-documentos` | só os PDF que faltem, depois de uma saída 9 |
+| `repor <pasta> --so-documentos` | só os PDF que faltem, depois de uma saída 9 ou de uma 8 com a base já trocada |
 
 As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=<ficheiro>`, no formato de `servidor.properties`. **Nenhuma palavra-passe nem o código vão na linha de comandos.**
 
@@ -123,17 +123,18 @@ As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=
 | 5 | o Código de recuperação não a abre |
 | 6 | o servidor ainda está a correr, ou há outra reposição |
 | 7 | não se conseguiu guardar a base actual |
-| 8 | falhou a meio |
+| 8 | falhou a meio. **A base pode já ser a da cópia**: ver abaixo |
 | 9 | **a base ficou reposta**, mas faltam PDF. A lista vem escrita |
 | 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
 | 11 | falta espaço no disco dos dados. Vem escrito quanto é preciso |
 
-Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer (a JVM que não arranca, por exemplo) trata-se como 8.
+Em todas, menos 0, 8 e 9, a base que havia fica como estava. Logo que troca as bases, e antes dos documentos, a ferramenta escreve e despeja uma linha que acaba em «Faltam os documentos.». Num 8 com essa linha, a base já é a da cópia: o script di-lo, e completa-se com a mesma cópia e `--so-documentos`. Num 8 sem ela, a base é a que havia, salvo se pararam a ferramenta entre a troca e a linha, ou se a ligação se perdeu nesse momento, e então ela di-lo. Por isso o script não afirma que os dados são os antigos; em caso de dúvida, se o GestPro pedir para decidir as séries, são os da cópia. Com `--so-documentos` a base não muda. Outra saída qualquer (a JVM que não arranca, por exemplo) trata-se como 8.
 
 - **A conta do serviço é obrigatória**, porque o que outra conta escrevesse na pasta de dados o servidor não o conseguia ler. Em Linux, `runuser -u gestpro-servidor --`. Em Windows, onde ninguém entra com `NT SERVICE\GestProServidor` e o sistema recusa a conta a um segundo serviço (erro 1057), é uma tarefa agendada temporária, registada com essa conta e `LogonType` `ServiceAccount`. A documentação da Microsoft só dá esse tipo para as contas de sistema: com a conta virtual está provado no CI, em Windows Server 2025, e **falta provar em Windows 10 e 11**. Se não servir, sai com 8 e nada muda.
-- **O que a tarefa usa** fica numa pasta `ProgramData\GestPro\ferramenta-<id>`, que só a conta do serviço e os administradores lêem: os argumentos, a saída da ferramenta, que o script mostra, e o `--configuracao` com as palavras-passe e o Código. Este último é o Windows que o apaga quando o script acaba, mesmo que o matem; a pasta e a tarefa apagam-se no fim, também com Ctrl-C, e a acção seguinte limpa o que tenha ficado. A tarefa não tem entrada: o Código só se pede depois de uma saída 5, e então repete-se. O limite é de 10 minutos para `destino` e de 12 horas para `repor`; passado ele, sai com 8.
-- **Em Windows, fechar a janela a meio de `repor`** deixa o servidor parado. `destino` ou `repor`, na vez seguinte, mostram o que a ferramenta chegou a dizer, limpam e voltam a arrancá-lo.
-- **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda), e o PostgreSQL escreve a nova duas vezes. A ferramenta exige livres o dobro da base da cópia, mais a actual, se houver salvaguarda, e 300 MB; se não houver, sai com 11 antes de começar. A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` deve dizer como as apagar.
+- **O que a tarefa usa** fica numa pasta `ProgramData\GestPro\ferramenta-<id>`, que só a conta do serviço e os administradores lêem: os argumentos, a saída da ferramenta, que o script mostra, e o `--configuracao` com as palavras-passe e o Código. Este último é o Windows que o apaga quando o script acaba, mesmo que o matem. Num corte de energia não: o ficheiro, com as palavras-passe e o Código, pode ficar no disco, na mesma pasta fechada, até à acção seguinte, que o apaga; num disco sem cifra, quem o tirar do computador lê-o. A pasta e a tarefa apagam-se no fim, também com Ctrl-C, e a acção seguinte limpa o que tenha ficado. A tarefa não tem entrada: o Código só se pede depois de uma saída 5, e então repete-se. O limite é de 10 minutos para `destino` e de 12 horas para `repor`, ou os segundos de `-Limite`; passado ele, sai com 8.
+- **Em Windows, fechar a janela a meio de `repor` ou de `destino`** deixa o servidor parado. Se foi enquanto ele parava, deixa também o serviço desactivado, e reiniciar o computador não chega: é preciso repetir. `destino` ou `repor`, na vez seguinte, param a ferramenta que ainda corra, mostram o que ela chegou a dizer, limpam, e voltam a activar e a arrancar o serviço, mesmo que o comando novo seja recusado. O script avisa disto antes de parar o servidor. A marca é `ProgramData\GestPro Base de Dados\reposicao-a-meio`.
+- **Em Windows, limites aceites:** as pastas que faltem acima do destino criam-se com as permissões que herdam, e só a do destino se fecha; o Código escreve-se à vista, e uma transcrição do PowerShell (`Start-Transcript`, ou a da política do domínio) guarda-o; as pastas de rede (`\\servidor\pasta` e letras de rede) recusam-se, para `destino` e para `repor`.
+- **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda), e o PostgreSQL escreve a nova duas vezes. A ferramenta exige livres o dobro da base da cópia, mais a actual, se houver salvaguarda, e 300 MB; se não houver, sai com 11 antes de começar. A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` diz como as apagar, e como voltar a cada salvaguarda.
 - **A pasta `<dados>/series/` nunca se apaga nem se repõe de uma cópia**, nem para reparar uma instalação: `registo.json` prova os números que saíram e `mostrado.json` guarda o que o destino mostrou deles. São da conta do serviço, com as permissões dos outros ficheiros da pasta, e a ferramenta não lhes toca.
 - **Num computador novo**, instala-se o Servidor, arranca-se uma vez e só depois se repõe. O `id` é outro: é preciso uma Licença nova, encerrar as séries e, para copiar, um destino novo, que pode ser outra pasta do mesmo disco.
 - **Abrir uma cópia sem o GestPro** pede o OpenSSL 3. O `/usr/bin/openssl` do macOS é o LibreSSL, que não lê este formato («content type not enveloped data»): usa-se o do Homebrew (`openssl@3`).

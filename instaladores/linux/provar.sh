@@ -109,6 +109,8 @@ ligar
 if em bash -c 'exec 3<>/dev/tcp/1.1.1.1/443' 2>/dev/null; then echo 'A máquina tem rede.' >&2; exit 1; fi
 
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
+# Uma que está na cópia.
+primeira_factura() { sed -n 's/.*"facturas":\[{"id":"\([^"]*\)".*/\1/p' "$estado"; }
 copias() {
   local pen='/mnt/pen/Cópias de segurança' copia series dito
   # Num Ubuntu a sério é assim; num contentor, o systemd não o faz, e o serviço nunca via o que se monta depois de ele arrancar.
@@ -171,6 +173,7 @@ copias() {
   # O que havia antes de repor volta-se a pôr, com o mesmo comando.
   dito=$(em ls /var/lib/gestpro/dados/salvaguardas)
   [ "$(wc -w <<<"$dito")" -eq 1 ]
+  grep -qF "repor '/var/lib/gestpro/dados/salvaguardas/$dito'" "$RUNNER_TEMP/dito-$versao.txt" # e di-lo
   termina_com 0 'outra vez a responder' em $SCRIPT repor "/var/lib/gestpro/dados/salvaguardas/$dito" --sem-salvaguarda
   sobre_o_estado salvaguarda
   passo 'A salvaguarda repõe-se, e volta tudo o que havia'
@@ -180,8 +183,14 @@ copias() {
   [ "$(wc -l <"$RUNNER_TEMP/restos-$versao.txt")" -eq 4 ] # três bases e as salvaguardas
   em bash -e <"$RUNNER_TEMP/restos-$versao.txt" >/dev/null
   sh_em "if test -e /var/lib/gestpro/dados/salvaguardas; then exit 1; fi"
-  sh_em 'set -- /var/lib/gestpro/dados/faturas/*.pdf; test -f "$1"; rm "$1"'
+  # Um PDF que não cabe na memória pára a ferramenta depois da troca.
+  dito=/var/lib/gestpro/dados/faturas/$(primeira_factura).pdf
+  em truncate -c -s 3G "$dito"
+  termina_com 8 'parou antes de acabar os documentos' em $SCRIPT repor "$copia" --sem-salvaguarda
+  grep -qF 'já está no lugar. Faltam os documentos.' "$RUNNER_TEMP/dito-$versao.txt"
+  em rm "$dito"
   termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia" --so-documentos
+  em test -s "$dito"
   # Com as séries por decidir, o serviço não escreve num destino novo, e é normal.
   termina_com 0 'só escreve depois de o administrador decidir as séries' em $SCRIPT destino /srv/depois-de-repor
   termina_com 0 'As cópias de segurança vão para' em $SCRIPT destino "$pen"
