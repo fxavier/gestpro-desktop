@@ -44,6 +44,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         Map.entry("receberFatura", DINHEIRO), Map.entry("receberNotaDeDebito", DINHEIRO), Map.entry("liquidarNotaDeCredito", DINHEIRO),
         Map.entry("imprimirDocumento", IMPRESSAO), Map.entry("imprimirNotaDeCredito", IMPRESSAO), Map.entry("imprimirNotaDeDebito", IMPRESSAO), Map.entry("registarResultado", IMPRESSAO),
         Map.entry("descarregarFatura", IMPRESSAO), Map.entry("descarregarNotaDeCredito", IMPRESSAO), Map.entry("descarregarNotaDeDebito", IMPRESSAO),
+        Map.entry("iniciarPeriodoProvisorio", "Fica na auditoria, mas só existe com uma cópia reposta noutro computador: prova-se em PeriodoProvisorioTest"),
         Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"),
         Map.entry("fecharSessaoPos", "Só o próprio operador a fecha (SESSAO_POS_DE_OUTRO), e a sessão diz quem é"));
 

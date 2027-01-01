@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ChangeEvent } from 'react';
-import { data as formatar, PORQUE_LEITURA } from './Avisos';
-import { Erro, Espera, Titulo, useAccao } from './comum';
+import { data as formatar, jaTerminou, PORQUE_LEITURA } from './Avisos';
+import { Confirmar, Erro, Espera, mudarEFocar, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
 import { useGuardarDiagnostico, usePedir, useSessao } from './contexto';
 import { Recusa, type CodigoErro, type Esquemas } from './servidor';
@@ -9,6 +9,7 @@ import { Recusa, type CodigoErro, type Esquemas } from './servidor';
 const SITUACOES: Record<Esquemas['Licenca']['situacao'], string> = {
   VALIDA: 'Válida',
   TOLERANCIA: 'Em Tolerância',
+  PROVISORIA: 'Período provisório',
   LEITURA: 'Leitura',
 };
 
@@ -38,6 +39,7 @@ export function Licenca() {
     <>
       <Titulo>Licença</Titulo>
       <Situacao />
+      <PeriodoProvisorio />
       {pode('core_tenancy:configurar') && <Importacao ficheiros={FICHEIROS} />}
       {pode('core_tenancy:ver') && <PedidoDeLicenca />}
       <Diagnostico />
@@ -90,6 +92,77 @@ function Situacao() {
         </ul>
       )}
     </>
+  );
+}
+
+/** Num computador novo, depois de repor uma cópia: trabalhar uns dias com a Licença do anterior. */
+function PeriodoProvisorio() {
+  const { data: licenca } = useLicenca();
+  const { pode } = useSessao();
+  const pedir = usePedir();
+  const consultas = useQueryClient();
+  const { aDecorrer, erro, executar } = useAccao();
+  const [aConfirmar, setAConfirmar] = useState(false);
+  const [iniciado, setIniciado] = useState(false);
+  const titulo = useId();
+  const periodo = licenca?.periodoProvisorio;
+  if (!periodo) return null;
+  const fim = `${formatar(periodo.ate)}, às ${new Date(periodo.ate).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}`;
+  const administrador = pode('core_tenancy:configurar');
+  const iniciar = () =>
+    executar(async () => {
+      setAConfirmar(false);
+      try {
+        await pedir('POST', '/licenca/periodo-provisorio');
+        // O botão desaparece: sem isto o foco perdia-se.
+        mudarEFocar(() => setIniciado(true), '[data-foco="periodo"]');
+      } finally {
+        // Também depois de uma recusa: outro administrador pode tê-lo iniciado.
+        await consultas.invalidateQueries();
+      }
+    });
+  return (
+    <section aria-labelledby={titulo} data-foco="periodo" tabIndex={-1}>
+      <h2 id={titulo}>Período provisório</h2>
+      {iniciado && <p role="status">Período provisório iniciado.</p>}
+      {periodo.porIniciar ? (
+        <p>
+          Este computador é novo e a Licença que veio na cópia é do anterior. Enquanto a nova não chega, pode trabalhar até
+          7 dias com os módulos e limites dessa Licença. Primeiro decidem-se as séries, em «Numeração». Inicia-se uma só
+          vez{administrador ? '.' : ', por um administrador.'}
+        </p>
+      ) : licenca.situacao === 'PROVISORIA' ? (
+        <p>Trabalha com a Licença do computador anterior. O período termina a {fim}, e então a Instalação passa a Leitura.</p>
+      ) : jaTerminou(periodo) ? (
+        <p>O período terminou a {fim} e não se repete.</p>
+      ) : (
+        <p>
+          O período não está a decorrer, embora o fim dele seja a {fim}. Veja se o relógio do servidor está certo e, se
+          estiver, contacte o suporte.
+        </p>
+      )}
+      <p>
+        Peça já a Licença desta Instalação: envie-nos os dados do «Pedido de licença», que está neste ecrã e leva o id deste
+        computador. Quando ela chegar, importe-a aqui.
+      </p>
+      <Erro erro={erro} />
+      {periodo.porIniciar && administrador && !aConfirmar && (
+        <button type="button" aria-disabled={aDecorrer || undefined} onClick={() => !aDecorrer && setAConfirmar(true)}>
+          Iniciar o Período provisório
+        </button>
+      )}
+      {aConfirmar && (
+        <Confirmar
+          titulo="Iniciar o Período provisório?"
+          botao="Iniciar agora"
+          aDecorrer={aDecorrer}
+          confirmar={() => void iniciar()}
+          voltar={() => setAConfirmar(false)}
+        >
+          <p>Os dias começam a contar já e não se interrompem. Se começasse agora, terminava a {fim}.</p>
+        </Confirmar>
+      )}
+    </section>
   );
 }
 

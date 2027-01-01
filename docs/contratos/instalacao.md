@@ -97,7 +97,7 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 | `destino <pasta>` | marca a pasta. Pode repetir-se |
 | `repor <pasta>` | repõe a cópia: a pasta com data, ou uma de `<dados>/salvaguardas/` |
 | `repor <pasta> --sem-salvaguarda` | o mesmo, se a base actual estiver tão estragada que não se consiga copiar. Mesmo assim ela fica, com outro nome |
-| `repor <pasta> --so-documentos` | só os PDF que faltem, depois de uma saída 9 |
+| `repor <pasta> --so-documentos` | só os PDF que faltem e a Licença do computador anterior, depois de uma saída 9. Com a mesma cópia que se repôs |
 
 As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=<ficheiro>`, no formato de `servidor.properties`. **Nenhuma palavra-passe nem o código vão na linha de comandos.**
 
@@ -119,7 +119,7 @@ As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=
 | 6 | o servidor ainda está a correr, ou há outra reposição |
 | 7 | não se conseguiu guardar a base actual |
 | 8 | falhou a meio |
-| 9 | **a base ficou reposta**, mas faltam PDF. A lista vem escrita |
+| 9 | **a base ficou reposta**, mas faltam PDF, ou a Licença do computador anterior, ou ambos. Vem escrito o quê |
 | 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
 | 11 | falta espaço no disco dos dados. Vem escrito quanto é preciso |
 
@@ -128,7 +128,7 @@ Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer 
 - **A conta do serviço é obrigatória**, porque o que outra conta escrevesse na pasta de dados o servidor não o conseguia ler. Em Linux, `runuser -u gestpro-servidor --`. Em Windows, onde ninguém entra com `NT SERVICE\GestProServidor`, o caminho previsto é uma tarefa agendada com essa conta e um `--configuracao` temporário, numa pasta que só ela e os administradores leiam, apagado no fim. A tarefa não tem terminal: a saída da ferramenta vai para um ficheiro nessa pasta, que o script mostra e apaga, e o código vai no `--configuracao`. Só se pede depois de uma saída 5, e então repete-se a tarefa com ele. **Está por provar.**
 - **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda), e o PostgreSQL escreve a nova duas vezes. A ferramenta exige livres o dobro da base da cópia, mais a actual, se houver salvaguarda, e 300 MB; se não houver, sai com 11 antes de começar. A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` deve dizer como as apagar.
 - **A pasta `<dados>/series/` nunca se apaga nem se repõe de uma cópia**, nem para reparar uma instalação: `registo.json` prova os números que saíram e `mostrado.json` guarda o que o destino mostrou deles. São da conta do serviço, com as permissões dos outros ficheiros da pasta, e a ferramenta não lhes toca.
-- **Num computador novo**, instala-se o Servidor, arranca-se uma vez e só depois se repõe. O `id` é outro: é preciso uma Licença nova, encerrar as séries e, para copiar, um destino novo, que pode ser outra pasta do mesmo disco.
+- **Num computador novo**, instala-se o Servidor, arranca-se uma vez e só depois se repõe. O `id` é outro: é preciso uma Licença nova, encerrar as séries (depois disso pode iniciar-se o Período provisório, até 7 dias com a Licença anterior, no ecrã da Licença) e, para copiar, um destino novo, que pode ser outra pasta do mesmo disco.
 - **Abrir uma cópia sem o GestPro** pede o OpenSSL 3. O `/usr/bin/openssl` do macOS é o LibreSSL, que não lê este formato («content type not enveloped data»): usa-se o do Homebrew (`openssl@3`).
 - O `pg_dump` sem cifra de antes de cada actualização continua como está, e não conta como cópia de segurança.
 

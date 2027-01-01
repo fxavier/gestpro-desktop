@@ -45,6 +45,7 @@ import mz.gestprobd.tables.PacoteTaxas;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.PeriodoProvisorio;
 import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Pin;
 import mz.gestprobd.tables.Posto;
@@ -283,6 +284,11 @@ public class Tables {
      * The table <code>partida</code>.
      */
     public static final Partida PARTIDA = Partida.PARTIDA;
+
+    /**
+     * The table <code>periodo_provisorio</code>.
+     */
+    public static final PeriodoProvisorio PERIODO_PROVISORIO = PeriodoProvisorio.PERIODO_PROVISORIO;
 
     /**
      * The table <code>permissao</code>.

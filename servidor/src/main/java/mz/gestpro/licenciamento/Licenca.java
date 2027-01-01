@@ -8,8 +8,8 @@ import mz.gestpro.contratos.DireitoAosModulos.Situacao;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
 
-/** Uma licença já verificada para esta Instalação. A edição e o tipo ficam de fora: nenhuma decisão os usa. */
-record Licenca(String jws, UUID id, int revisao, String cliente, String nuit, Set<Modulo> modulos, Limites limites, Instant emitidaEm, Instant validaAte) {
+/** Uma licença já verificada. É desta Instalação, menos no {@link PeriodoProvisorio}. A edição e o tipo ficam de fora: nenhuma decisão os usa. */
+record Licenca(String jws, String instalacao, UUID id, int revisao, String cliente, String nuit, Set<Modulo> modulos, Limites limites, Instant emitidaEm, Instant validaAte) {
     static final Duration TOLERANCIA = Duration.ofHours(15 * 24);
 
     Instant toleranciaAte() {

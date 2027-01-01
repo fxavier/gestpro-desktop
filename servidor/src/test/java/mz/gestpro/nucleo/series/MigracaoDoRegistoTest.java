@@ -49,7 +49,7 @@ class MigracaoDoRegistoTest extends CenarioDeReposicao {
     /** O contrário da V17, e do que veio depois dela, para ela correr sobre documentos verdadeiros. */
     private void voltarAV16() throws Exception {
         naBase(b -> {
-            for (var sql : List.of("ALTER TABLE recebimento_anulacao DROP COLUMN nao_cobrado, DROP COLUMN ficou_recebido, DROP COLUMN ficou_devolvido", "DROP INDEX fatura_contingencia", "ALTER TABLE fatura DROP CONSTRAINT contingencia, ALTER serie SET NOT NULL",
+            for (var sql : List.of("DROP TABLE periodo_provisorio", "ALTER TABLE recebimento_anulacao DROP COLUMN nao_cobrado, DROP COLUMN ficou_recebido, DROP COLUMN ficou_devolvido", "DROP INDEX fatura_contingencia", "ALTER TABLE fatura DROP CONSTRAINT contingencia, ALTER serie SET NOT NULL",
                 "DELETE FROM papel_permissao WHERE permissao = 'faturacao:contingencia:registar'", "DELETE FROM permissao WHERE codigo = 'faturacao:contingencia:registar'",
                 "DROP TABLE impressao_resultado, impressao", "DROP INDEX movimento_caixa_documento", "DROP TABLE copia, copia_config, chave_das_copias", "DROP TABLE serie_lacuna, restauro, registo_externo", "DROP FUNCTION decidir_restauro_uma_vez", "DROP INDEX serie_aberta",
                 "ALTER TABLE serie_documento DROP ultimo_hash, DROP ultimo_hash_completo, DROP encerrada_em, DROP encerrada_por, ADD CONSTRAINT serie_documento_tipo_ano_key UNIQUE (tipo, ano)",

@@ -466,6 +466,11 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
         return bd.selectFrom(RESTAURO).where(RESTAURO.DECIDIDO_EM.isNull()).fetchOptional();
     }
 
+    @Override
+    public void exigirSeriesDecididas() {
+        if (porDecidir().isPresent()) throw new Recusa(CodigoErro.SERIES_POR_CONFIRMAR);
+    }
+
     private boolean existe() {
         return octetos(FICHEIRO).isPresent();
     }
