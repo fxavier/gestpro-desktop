@@ -196,3 +196,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - **Instaladores com cópias: fechados**, PR #58 (52a6025), CI 13 de 13 em b8d307c, execução 53110186622. Árvore da integração igual ao commit provado. Interface 7 (53110191266): `hdiutil: Resource busy` no Posto de macOS Intel, antes da prova; só esse trabalho se repete.
 - **Interface 7: fechada**, PR #59 (23e4643), CI 13 de 13 em 55e887d, execução 53110191266 (Posto de macOS Intel à segunda tentativa). Árvore igual ao commit provado.
 - Devolução com uma só aprovação: feita em 64b856a. **Decidido**: o valor aprovado vai no pedido e compara-se na transacção, em vez de ficar em memória.
+- Janela fase 2: 2741f1d (valor aprovado no pedido; servidor 1054/0/1, cliente 662, janela 28 passos). Integração junta em f93f6e3, CI 53126759407 a correr; segunda revisão, só do que mudou, a correr.
