@@ -10,6 +10,7 @@ import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.security.KeyPair;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -260,7 +261,10 @@ abstract class CenarioDeCopias extends CenarioDeReposicao {
 
     protected static void escrever(Path ficheiro, byte[] octetos) {
         try {
-            Files.write(ficheiro, octetos);
+            // Troca-se inteiro, como o produto faz: a cópia em segundo plano pode estar a lê-lo.
+            var parte = Files.createTempFile(ficheiro.getParent(), "~", "~");
+            Files.write(parte, octetos);
+            Files.move(parte, ficheiro, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new IllegalStateException(e);
         }

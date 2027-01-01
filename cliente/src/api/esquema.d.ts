@@ -1265,7 +1265,7 @@ export interface paths {
         put?: never;
         /**
          * @description Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
-         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram, mesmo que o dinheiro dele nunca tenha entrado. E com CLIENTE_TECNICO se a factura for do Consumidor Final, que ficava a dever: corrige-se com uma nota de crédito.
+         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram. Com `naoCobrado`, só para CHEQUE e TRANSFERENCIA (senão PEDIDO_INVALIDO), diz-se que o dinheiro nunca entrou, e essa recusa não se aplica: o que as notas devolveram volta a estar em aberto na factura. Um recebimento lançado depois por engano anula-se, se só se voltar a esse ponto e não se tiver devolvido mais nada; um engano de antes anula-se primeiro, e só depois se regista o não cobrado. E com CLIENTE_TECNICO se a factura for do Consumidor Final, que ficava a dever: corrige-se com uma nota de crédito.
          */
         post: operations["anularRecebimento"];
         delete?: never;
@@ -2967,6 +2967,8 @@ export interface components {
             autor: string;
             anulado: boolean;
             motivoAnulacao?: string;
+            /** @description Só vem, e verdadeiro, se foi anulado por o cheque ter voltado ou a transferência ter falhado */
+            naoCobrado?: boolean;
             /** @description Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
             abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
@@ -2977,6 +2979,11 @@ export interface components {
             motivo: string;
             /** Format: uuid */
             sessaoCaixa?: string;
+            /**
+             * @description O cheque voltou ou a transferência falhou: nunca houve dinheiro
+             * @default false
+             */
+            naoCobrado: boolean;
         };
         LinhaACreditar: {
             /** @description A da linha da factura */

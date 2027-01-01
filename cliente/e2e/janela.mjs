@@ -548,6 +548,7 @@ try {
     await aceite(directa, 'PUT', `/terminais-pos/${terminal.id}/posto`, { posto: emparelhado.corpo.id });
     const caixa = await aceite(directa, 'POST', '/caixa/sessoes', { id: randomUUID(), terminal: terminal.id, fundoInicial: '100' });
     assert.deepEqual((await aceite(directa, 'GET', '/caixa/sessoes?estado=ABERTA')).itens.map((s) => s.id), [caixa.id]);
+    const centimos = (v) => BigInt(v.replace('.', ''));
     const emAberto = async () => (await aceite(directa, 'GET', `/faturas/${segunda.id}`)).emAberto;
     const emDinheiro = { id: randomUUID(), valor: '200.50', recebidoEm: new Date(), meio: 'DINHEIRO', sessaoCaixa: caixa.id };
     const recebido = await aceite(directa, 'POST', `/faturas/${segunda.id}/recebimentos`, emDinheiro);
@@ -558,6 +559,31 @@ try {
     assert.equal(await codigoDe('POST', `/recebimentos/${recebido.id}/anulacao`, anulacao), 'RECEBIMENTO_JA_ANULADO');
     assert.equal(await emAberto(), '6381.80');
     passo('Recebimento em dinheiro, repetido sem duplicar, e a sua anulação');
+
+    // Uma factura passada em papel numa paragem, hoje em Maputo, com parte já recebida.
+    const hoje = new Date(Date.now() + 2 * 3600 * 1000).toISOString().slice(0, 10);
+    const emPapel = {
+      id: randomUUID(),
+      numero: 'a 17',
+      cliente: cliente.id,
+      dataEmissao: hoje,
+      dataVencimento: hoje,
+      total: '563.18',
+      linhas: [{ ...linha, quantidade: '1' }],
+      recebimentos: [{ id: randomUUID(), valor: '63.18', recebidoEm: new Date(), meio: 'DINHEIRO', sessaoCaixa: caixa.id }],
+    };
+    const esperadoNoCaixa = async () => centimos((await aceite(directa, 'GET', `/caixa/sessoes/${caixa.id}`)).esperado);
+    const antesDoPapel = await esperadoNoCaixa();
+    const contingencia = await aceite(directa, 'POST', '/faturas/contingencia', emPapel);
+    assert.deepEqual([contingencia.numero, contingencia.contingencia, contingencia.total, contingencia.emAberto], ['A 17', true, '563.18', '500.00']);
+    assert.deepEqual(await aceite(directa, 'POST', '/faturas/contingencia', emPapel), contingencia, 'Repetir o pedido deu outra factura');
+    assert.equal((await esperadoNoCaixa()) - antesDoPapel, 6318n, 'O dinheiro entrou uma só vez no caixa');
+    assert.equal(await codigoDe('POST', '/faturas/contingencia', { ...emPapel, id: randomUUID(), recebimentos: [] }), 'PAPEL_JA_REGISTADO');
+    const doMes = (await aceite(directa, 'GET', `/faturacao/documentos-do-mes?mes=${hoje.slice(0, 7)}`)).itens;
+    assert.deepEqual(doMes.filter((d) => d.contingencia).map((d) => [d.id, d.numero, d.total]), [[emPapel.id, 'A 17', '563.18']]);
+    assert.ok(doMes.some((d) => d.id === primeira.id), 'As nossas continuam nos documentos do mês');
+    assert.deepEqual((await aceite(directa, 'GET', '/faturas/integridade')).falhas, []);
+    passo('Factura de contingência com numerário, repetida sem duplicar, nos documentos do mês');
 
     const porLiquidar = await aceite(directa, 'POST', '/notas-credito', {
       id: randomUUID(),
@@ -676,7 +702,6 @@ try {
     const antesDoReforco = (await aceite(directa, 'GET', `/caixa/sessoes/${caixa.id}`)).esperado;
     await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/reforcos`, reforco);
     const reforcado = await aceite(directa, 'POST', `/caixa/sessoes/${caixa.id}/reforcos`, reforco);
-    const centimos = (v) => BigInt(v.replace('.', ''));
     assert.equal(centimos(reforcado.esperado) - centimos(antesDoReforco), 5000n);
     const sangria = { id: randomUUID(), valor: '999999', motivo: 'Depósito' };
     assert.equal(await codigoDe('POST', `/caixa/sessoes/${caixa.id}/sangrias`, sangria), 'SALDO_DE_CAIXA_INSUFICIENTE');

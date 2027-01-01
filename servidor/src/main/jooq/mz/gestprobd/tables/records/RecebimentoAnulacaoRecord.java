@@ -4,6 +4,7 @@
 package mz.gestprobd.tables.records;
 
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -105,6 +106,48 @@ public class RecebimentoAnulacaoRecord extends UpdatableRecordImpl<RecebimentoAn
         return (Instant) get(5);
     }
 
+    /**
+     * Setter for <code>recebimento_anulacao.nao_cobrado</code>.
+     */
+    public void setNaoCobrado(Boolean value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>recebimento_anulacao.nao_cobrado</code>.
+     */
+    public Boolean getNaoCobrado() {
+        return (Boolean) get(6);
+    }
+
+    /**
+     * Setter for <code>recebimento_anulacao.ficou_recebido</code>.
+     */
+    public void setFicouRecebido(BigDecimal value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>recebimento_anulacao.ficou_recebido</code>.
+     */
+    public BigDecimal getFicouRecebido() {
+        return (BigDecimal) get(7);
+    }
+
+    /**
+     * Setter for <code>recebimento_anulacao.ficou_devolvido</code>.
+     */
+    public void setFicouDevolvido(BigDecimal value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>recebimento_anulacao.ficou_devolvido</code>.
+     */
+    public BigDecimal getFicouDevolvido() {
+        return (BigDecimal) get(8);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -128,7 +171,7 @@ public class RecebimentoAnulacaoRecord extends UpdatableRecordImpl<RecebimentoAn
     /**
      * Create a detached, initialised RecebimentoAnulacaoRecord
      */
-    public RecebimentoAnulacaoRecord(UUID recebimento, String motivo, UUID sessaoCaixa, UUID lancamento, UUID autor, Instant anuladoEm) {
+    public RecebimentoAnulacaoRecord(UUID recebimento, String motivo, UUID sessaoCaixa, UUID lancamento, UUID autor, Instant anuladoEm, Boolean naoCobrado, BigDecimal ficouRecebido, BigDecimal ficouDevolvido) {
         super(RecebimentoAnulacao.RECEBIMENTO_ANULACAO);
 
         setRecebimento(recebimento);
@@ -137,6 +180,9 @@ public class RecebimentoAnulacaoRecord extends UpdatableRecordImpl<RecebimentoAn
         setLancamento(lancamento);
         setAutor(autor);
         setAnuladoEm(anuladoEm);
+        setNaoCobrado(naoCobrado);
+        setFicouRecebido(ficouRecebido);
+        setFicouDevolvido(ficouDevolvido);
         resetTouchedOnNotNull();
     }
 }
