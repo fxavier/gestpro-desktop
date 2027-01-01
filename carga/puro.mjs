@@ -35,14 +35,17 @@ export function idDe(...partes) {
 /** Cada série (o número sem a sua parte final) vai de 1 ao maior, sem falhas nem repetidos. */
 export function falhasDeNumeracao(numeros) {
   const series = new Map();
+  const falhas = [];
   for (const numero of numeros) {
-    const corte = numero.lastIndexOf('/');
-    const serie = numero.slice(0, corte);
+    const [, serie, parte] = /^(.+)\/(\d+)$/.exec(numero) ?? [];
+    if (!serie) {
+      falhas.push(`número ilegível: ${numero}`);
+      continue;
+    }
     if (!series.has(serie)) series.set(serie, new Map());
-    const n = Number(numero.slice(corte + 1));
+    const n = Number(parte);
     series.get(serie).set(n, (series.get(serie).get(n) ?? 0) + 1);
   }
-  const falhas = [];
   for (const [serie, vistos] of series) {
     let maior = 0;
     for (const n of vistos.keys()) maior = Math.max(maior, n);
@@ -58,6 +61,8 @@ export function falhasDeNumeracao(numeros) {
 export function juntar(operacoes, linha) {
   const op = operacoes.get(linha.id) ?? { id: linha.id };
   if (linha.f === 'pede') {
+    // O primeiro envio: é daí que o Posto está à espera, mesmo que se repita noutro processo.
+    op.desde ??= linha.em;
     Object.assign(op, { tipo: linha.tipo, caminho: linha.caminho, meta: linha.meta, corpo: linha.corpo, estado: undefined, resposta: undefined });
   } else {
     Object.assign(op, { estado: linha.estado, resposta: linha.corpo });
@@ -71,9 +76,10 @@ const emNumerario = (meios = []) => meios.filter((m) => m.meio === 'DINHEIRO').r
 /**
  * O que está errado nos dados; vazio se nada se perdeu.
  * @param operacoes o que os diários contam (ver juntar)
- * @param servidor { vendas, faturas, notas, devolucoes: Map(venda → []), caixas: Map(id → {fundoInicial, esperado}), integridade }
+ * @param servidor { vendas, faturas, notas, devolucoes: Map(venda → []), caixas: Map(id → {fundoInicial, esperado} ou null), integridade }
+ * @param parcial há operações sem resposta, que o servidor pode ter feito: só se exige o confirmado, e não se estranha o resto
  */
-export function comparar(operacoes, servidor) {
+export function comparar(operacoes, servidor, { parcial = false } = {}) {
   const erros = [];
   const noServidor = new Map();
   for (const v of servidor.vendas) {
@@ -85,10 +91,12 @@ export function comparar(operacoes, servidor) {
   const devolvidas = new Set();
   const gaveta = new Map();
   const mexer = (caixa, valor) => gaveta.set(caixa, (gaveta.get(caixa) ?? 0) + valor);
-  const faturas = new Set(servidor.faturas);
+  const faturas = new Map();
+  for (const f of servidor.faturas) faturas.set(f.numero, f);
+  const notas = new Map(servidor.notas.map((n) => [n.numero, n]));
 
   for (const op of operacoes.values()) {
-    if (op.estado === undefined) erros.push(`${op.tipo} ${op.id}: sem resposta (corra «conferir» com o servidor de pé)`);
+    if (op.estado === undefined && !parcial) erros.push(`${op.tipo} ${op.id}: sem resposta (corra «conferir» com o servidor de pé)`);
     if (!confirmada(op)) continue;
     const r = op.resposta;
     if (op.tipo === 'venda') {
@@ -105,30 +113,52 @@ export function comparar(operacoes, servidor) {
       for (const campo of ['numero', 'faturaNumero', 'total']) {
         if (s[campo] !== r[campo]) erros.push(`venda ${r.id}: ${campo} ${r[campo]} no diário e ${s[campo]} no servidor`);
       }
-      if (!faturas.has(s.faturaNumero)) erros.push(`venda ${r.id}: a factura ${s.faturaNumero} não está na lista de facturas`);
     } else {
       devolvidas.add(op.id);
       if (r.anulada) anuladas.add(r.id);
       mexer(op.meta.sessaoCaixa, -emNumerario(op.corpo.devolucao));
       const dita = r.devolucoes.find((d) => d.id === op.id);
+      if (r.id !== op.meta.venda) erros.push(`devolução ${op.id}: pedida para a venda ${op.meta.venda} e respondida para a ${r.id}`);
       const achadas = (servidor.devolucoes.get(op.meta.venda) ?? []).filter((d) => d.id === op.id);
-      if (achadas.length !== 1) erros.push(`devolução ${op.id}: confirmada ao Posto e aparece ${achadas.length} vezes no servidor`);
-      else if (achadas[0].total !== dita?.total) erros.push(`devolução ${op.id}: total ${dita?.total} no diário e ${achadas[0].total} no servidor`);
+      if (achadas.length !== 1) {
+        erros.push(`devolução ${op.id}: confirmada ao Posto e aparece ${achadas.length} vezes no servidor`);
+        continue;
+      }
+      const [achada] = achadas;
+      if (achada.total !== dita?.total) erros.push(`devolução ${op.id}: total ${dita?.total} no diário e ${achada.total} no servidor`);
+      if (achada.notaCredito !== dita?.notaCredito) erros.push(`devolução ${op.id}: nota ${dita?.notaCredito} no diário e ${achada.notaCredito} no servidor`);
+      const nota = notas.get(dita?.notaCredito);
+      if (!nota) erros.push(`devolução ${op.id}: a nota ${dita?.notaCredito} não está na lista de notas de crédito`);
+      else if (nota.total !== dita.total) erros.push(`devolução ${op.id}: a nota ${nota.numero} na lista tem ${nota.total} e a devolução ${dita.total}`);
     }
   }
 
+  // Cada venda do POS tem a sua factura, e esta Instalação não emite outras.
+  if (servidor.faturas.length !== servidor.vendas.length) erros.push(`há ${servidor.faturas.length} facturas e ${servidor.vendas.length} vendas`);
+  const usadas = new Set();
   for (const v of noServidor.values()) {
+    if (usadas.has(v.faturaNumero)) erros.push(`a factura ${v.faturaNumero} é de duas vendas`);
+    usadas.add(v.faturaNumero);
+    const f = faturas.get(v.faturaNumero);
+    if (!f) erros.push(`venda ${v.numero}: a factura ${v.faturaNumero} não está na lista de facturas`);
+    else if (f.total !== v.total) erros.push(`factura ${f.numero}: total ${f.total} e a venda diz ${v.total}`);
+    if (anuladas.has(v.id) && !v.anulada) erros.push(`venda ${v.numero}: anulada para o Posto e não no servidor`);
+    if (parcial) continue;
     if (!vistas.has(v.id)) erros.push(`a venda ${v.numero} do servidor não está em nenhum diário`);
-    else if (v.anulada !== anuladas.has(v.id)) erros.push(`venda ${v.numero}: anulada=${v.anulada} no servidor, e os diários dizem o contrário`);
+    else if (v.anulada && !anuladas.has(v.id)) erros.push(`venda ${v.numero}: anulada no servidor e nenhum diário a anulou`);
   }
-  for (const lista of servidor.devolucoes.values()) {
-    for (const d of lista) if (!devolvidas.has(d.id)) erros.push(`a devolução ${d.id} do servidor não está em nenhum diário`);
+  if (!parcial) {
+    for (const lista of servidor.devolucoes.values()) {
+      for (const d of lista) if (!devolvidas.has(d.id)) erros.push(`a devolução ${d.id} do servidor não está em nenhum diário`);
+    }
+    if (servidor.notas.length !== devolvidas.size) erros.push(`há ${servidor.notas.length} notas de crédito e ${devolvidas.size} devoluções confirmadas`);
   }
-  if (servidor.notas.length !== devolvidas.size) erros.push(`há ${servidor.notas.length} notas de crédito e ${devolvidas.size} devoluções confirmadas`);
   erros.push(...falhasDeNumeracao(servidor.vendas.map((v) => v.numero)));
-  erros.push(...falhasDeNumeracao(servidor.faturas));
+  erros.push(...falhasDeNumeracao(servidor.faturas.map((f) => f.numero)));
   erros.push(...falhasDeNumeracao(servidor.notas.map((n) => n.numero)));
   for (const [id, caixa] of servidor.caixas) {
+    if (!caixa) erros.push(`caixa ${id}: não existe no servidor`);
+    if (!caixa || parcial) continue;
     const devia = centimos(caixa.fundoInicial) + (gaveta.get(id) ?? 0);
     if (centimos(caixa.esperado) !== devia) erros.push(`caixa ${id}: o servidor espera ${caixa.esperado} e os diários dão ${dinheiro(devia)}`);
   }

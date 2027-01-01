@@ -2,13 +2,13 @@
 
 Enche um servidor GestPro verdadeiro por HTTPS, põe-no sob carga e confere que nada se perdeu. Só precisa de Node 24 (sem `npm install`). Nunca escreve na base.
 
-Os testes da lógica: `node --test carga/puro.test.mjs`.
+Os testes, sem servidor verdadeiro: `node --test carga/*.test.mjs`.
 
 ## Preparar a máquina Windows
 
 Os passos no Windows ainda não foram experimentados: a ferramenta só correu em macOS.
 
-Na máquina do Servidor (dedicada: os dados são de ensaio e não têm valor fiscal):
+Na máquina do Servidor (dedicada: os dados são de ensaio e não têm valor fiscal). `preparar --jar` **recusa um pacote normal**, sem lhe tocar:
 
 1. Instalar um **pacote de teste** (`docs/contratos/instalacao.md`, «Pacotes de teste»). O pacote pede uma chave pública qualquer; a privada não é precisa, porque a ferramenta troca-a:
 
@@ -30,7 +30,9 @@ Na máquina do Servidor (dedicada: os dados são de ensaio e não têm valor fis
 
 Com uma licença verdadeira para a Instalação, use `--licenca ficheiro.lic` em vez de `--jar`.
 
-A `--pasta` fica com as palavras-passe dos utilizadores de ensaio e os diários. Não a apague entre comandos.
+A `--pasta` fica com as palavras-passe dos utilizadores de ensaio e os diários. Não a apague entre comandos. **Quando guardar uma cópia da base, guarde a `--pasta` do mesmo momento**, com a carga parada; quem repõe uma repõe as duas. Diários mais novos do que a base dão `DADOS ERRADOS`.
+
+Os diários vão para o disco antes de cada pedido. Em Linux e macOS a pasta também, quando o ficheiro se cria; **o Windows não o permite**, e aí fica por conta do sistema de ficheiros que um diário acabado de criar sobreviva a um corte. Faça o primeiro corte só com a carga a correr há mais de um minuto.
 
 **Correr a carga de outro computador** (aconselhado para os cortes): copie a `--pasta` e junte `--endereco https://<servidor>:8443` ao primeiro comando.
 
@@ -56,8 +58,8 @@ Com 300 000 vendas os diários ocupam uns 250 MB, e o `conferir` lê o servidor 
 
 | Meta | Quem a mede |
 | --- | --- |
-| Confirmar uma venda: p95 ≤ 1 s, p99 ≤ 2 s | a ferramenta |
-| Ritmo: pelo menos 90% das vendas pedidas, sem recusas nem pedidos sem resposta | a ferramenta (`--com-cortes` dispensa o ritmo e as faltas de resposta) |
+| Confirmar uma venda: p95 ≤ 1 s, p99 ≤ 2 s | a ferramenta: o que o Posto esperou, do primeiro envio à confirmação, com as repetições (o tempo de cada tentativa vai à parte). Com `--com-cortes`, as vendas que um corte apanhou não contam para a meta |
+| Ritmo: pelo menos 90% das vendas pedidas, sem recusas, respostas 5xx nem pedidos sem resposta | a ferramenta (`--com-cortes` dispensa o ritmo, as faltas de resposta e os 503) |
 | «Com cópia a correr» | à mão: configurar as cópias na janela e carregar em «Copiar agora» durante o pico |
 | 72 h sem falhas de numeração, integridade certa | `conferir` |
 | Memória e ligações sem subida contínua | à mão (abaixo) |
@@ -72,7 +74,7 @@ Saída do comando:
 | 2 | **DADOS ERRADOS**: perdeu-se, duplicou-se ou não bate. É defeito: guarde a `--pasta`, os registos do servidor e a base |
 | 3 | não se conseguiu correr (a ferramenta, a preparação ou o servidor) |
 
-`conferir` prova que: tudo o que um Posto viu confirmado existe, uma vez só e com os mesmos valores; o servidor não tem vendas nem notas de crédito que nenhum Posto pediu; repetir um pedido dá o que já existe; vendas, facturas e notas de crédito estão numeradas sem falhas nem repetidos; a verificação de integridade não acusa nada; e cada caixa bate com o numerário vendido e devolvido. Não confere partidas contabilísticas nem stock.
+`conferir` primeiro só lê, e compara tudo o que foi confirmado; se faltar alguma coisa, para aí, sem repetir pedidos (repetir recriava-a). Só depois repete o que ficou sem resposta e uma amostra, e compara outra vez. Prova que: tudo o que um Posto viu confirmado existe, uma vez só e com os mesmos valores; o servidor não tem vendas nem notas de crédito que nenhum Posto pediu; repetir um pedido dá o que já existe; cada venda tem uma factura, só dela e com o mesmo total, e não há facturas a mais; vendas, facturas e notas de crédito estão numeradas sem falhas nem repetidos; a verificação de integridade não acusa nada; e cada caixa bate com o numerário vendido e devolvido. Não confere partidas contabilísticas nem stock.
 
 Os tempos por minuto e os erros por código ficam em `relatorio-<data>.json` (os de `carga`, desde o último arranque do comando).
 

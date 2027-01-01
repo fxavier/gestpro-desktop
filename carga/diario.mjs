@@ -1,5 +1,33 @@
 // O diário de um Posto: uma linha JSON por facto, numerada, no disco antes de se seguir.
-import { closeSync, existsSync, fsyncSync, openSync, readSync, truncateSync, writeSync } from 'node:fs';
+import fs, { closeSync, existsSync, openSync, readSync, renameSync, truncateSync, writeFileSync, writeSync } from 'node:fs';
+import path from 'node:path';
+
+/**
+ * Um ficheiro novo ou trocado de nome só sobrevive a um corte depois de a pasta ir também para o disco. O Windows não o
+ * deixa fazer a uma pasta: aí, e só essa recusa, passa-se à frente (ver LEIA-ME.md).
+ */
+export function despejarPasta(pasta, plataforma = process.platform) {
+  let descritor;
+  try {
+    descritor = openSync(pasta, 'r');
+    fs.fsyncSync(descritor);
+  } catch (erro) {
+    if (plataforma !== 'win32' || !['EPERM', 'EISDIR', 'EACCES'].includes(erro.code)) throw erro;
+  } finally {
+    if (descritor !== undefined) closeSync(descritor);
+  }
+}
+
+/** Troca o ficheiro inteiro de uma vez: nunca fica meio escrito. */
+export function gravarJson(ficheiro, objecto) {
+  const novo = `${ficheiro}.novo`;
+  writeFileSync(novo, JSON.stringify(objecto, null, 1), { mode: 0o600 });
+  const descritor = openSync(novo, 'r+');
+  fs.fsyncSync(descritor);
+  closeSync(descritor);
+  renameSync(novo, ficheiro);
+  despejarPasta(path.dirname(ficheiro));
+}
 
 /**
  * Lê aos pedaços: o do volume passa do maior texto que o Node aceita. Uma última linha cortada a meio (ou lixo no fim,
@@ -44,12 +72,14 @@ export function abrirDiario(ficheiro, linha) {
   const lido = lerDiario(ficheiro, linha);
   if (lido.erros.length) throw new Error(lido.erros.join('\n'));
   if (existsSync(ficheiro)) truncateSync(ficheiro, lido.bytes);
+  const novo = !existsSync(ficheiro);
   const descritor = openSync(ficheiro, 'a');
+  if (novo) despejarPasta(path.dirname(ficheiro));
   let n = lido.n;
   return {
     escrever(facto) {
       writeSync(descritor, `${JSON.stringify({ n: ++n, ...facto })}\n`);
-      fsyncSync(descritor);
+      fs.fsyncSync(descritor);
     },
     fechar: () => closeSync(descritor),
   };

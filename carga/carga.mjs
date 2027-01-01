@@ -2,14 +2,15 @@
 //   node carga/carga.mjs <preparar|volume|carga|conferir> --pasta <pasta de trabalho> [opções]
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, randomUUID, sign } from 'node:crypto';
-import { closeSync, existsSync, fsyncSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statfsSync, statSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import process from 'node:process';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ligar } from './api.mjs';
-import { abrirDiario, lerDiario } from './diario.mjs';
+import { abrirDiario, gravarJson, lerDiario } from './diario.mjs';
+import { ePacoteDeTeste } from './jar.mjs';
 import { aleatorio, centimos, comparar, confirmada, dinheiro, idDe, juntar, percentil } from './puro.mjs';
 
 const { positionals, values: opcoes } = parseArgs({
@@ -48,14 +49,7 @@ const estado = existsSync(ficheiroDoEstado)
 function novoSegredo() {
   return randomBytes(32).toString('base64url');
 }
-function gravarEstado() {
-  const novo = `${ficheiroDoEstado}.novo`;
-  writeFileSync(novo, JSON.stringify(estado, null, 1), { mode: 0o600 });
-  const descritor = openSync(novo, 'r+');
-  fsyncSync(descritor);
-  closeSync(descritor);
-  renameSync(novo, ficheiroDoEstado);
-}
+const gravarEstado = () => gravarJson(ficheiroDoEstado, estado);
 
 // ---------------------------------------------------------------- falar com o servidor
 
@@ -80,11 +74,15 @@ async function entrar(quem) {
   quem.testemunho = r.corpo.testemunho;
 }
 
-/** Um pedido que se repete, igual, até haver uma resposta que diga o que aconteceu. */
-async function insistir(quem, metodo, caminho, corpo, { prazo, falhas = {} } = {}) {
+/**
+ * Um pedido que se repete, igual, até haver uma resposta que diga o que aconteceu.
+ * @param desde quando o Posto o enviou pela primeira vez
+ * @param semSaber já houve um envio sem resposta: uma recusa que não diz se ficou feito não é definitiva
+ */
+async function insistir(quem, metodo, caminho, corpo, { prazo, falhas = {}, cinco = {}, desde = Date.now(), semSaber = false } = {}) {
   let espera = 500;
   let internos = 0;
-  let semSaber = false;
+  const tentativas = [];
   for (;;) {
     let r;
     let antes;
@@ -98,14 +96,16 @@ async function insistir(quem, metodo, caminho, corpo, { prazo, falhas = {} } = {
       falhas.SEM_RESPOSTA = (falhas.SEM_RESPOSTA ?? 0) + 1;
       semSaber = true;
     }
+    if (antes !== undefined) tentativas.push(Math.round(performance.now() - antes));
     if (r) {
       const codigo = r.estado < 300 ? null : (r.corpo?.codigo ?? `HTTP_${r.estado}`);
       if (codigo === 'SESSAO_INVALIDA') {
         quem.testemunho = undefined;
         continue;
       }
+      if (r.estado >= 500) cinco[r.estado] = (cinco[r.estado] ?? 0) + 1;
       const repetir = r.estado >= 500 || (semSaber && AINDA_NAO.has(codigo));
-      if (!repetir) return { ...r, codigo, ms: Math.round(performance.now() - antes), falhas };
+      if (!repetir) return { ...r, codigo, esperou: Date.now() - desde, tentativas, falhas, cinco };
       falhas[codigo] = (falhas[codigo] ?? 0) + 1;
       semSaber = true;
       if (codigo === 'ERRO_INTERNO' && ++internos === 20) throw new Error(`${metodo} ${caminho}: 20 vezes ERRO_INTERNO`);
@@ -169,6 +169,8 @@ function marcarJar(publica) {
 async function preparar() {
   let emissor;
   if (opcoes.jar) {
+    // Marcar um pacote normal deixava o servidor sem arrancar com a base dele, que pode ser a de uma loja.
+    if (!ePacoteDeTeste(opcoes.jar)) throw new Error(`${opcoes.jar} não é de um pacote de teste: não se lhe toca. Ver LEIA-ME.md.`);
     emissor = licenciador();
     marcarJar(emissor.publica);
     console.log('Jar marcado como de teste. Arranque agora o servidor (se estava a correr, reinicie-o); fico à espera.');
@@ -306,15 +308,18 @@ async function catalogo(quem) {
 const ficheiroDoDiario = (fase, n) => path.join(diarios, `${fase}-posto-${n}.jsonl`);
 const resumoDaResposta = (c) =>
   c?.numero
-    ? { id: c.id, numero: c.numero, faturaNumero: c.faturaNumero, total: c.total, anulada: c.anulada, devolucoes: c.devolucoes.map((d) => ({ id: d.id, total: d.total })) }
+    ? {
+        ...{ id: c.id, numero: c.numero, faturaNumero: c.faturaNumero, total: c.total, anulada: c.anulada },
+        devolucoes: c.devolucoes.map((d) => ({ id: d.id, notaCredito: d.notaCredito, total: d.total })),
+      }
     : { codigo: c?.codigo, detalhes: c?.detalhes };
 
 /** Escreve no diário, pede até saber, escreve a resposta. */
-async function operar(posto, diario, { id, tipo, caminho, corpo, meta }) {
+async function operar(posto, diario, { id, tipo, caminho, corpo, meta, desde = Date.now() }, { semSaber } = {}) {
   diario.escrever({ f: 'pede', id, tipo, caminho, meta, corpo, em: Date.now() });
-  const r = await insistir(posto, 'POST', caminho, corpo);
+  const r = await insistir(posto, 'POST', caminho, corpo, { desde, semSaber });
   const resumo = r.codigo ? { codigo: r.codigo, detalhes: r.corpo?.detalhes } : resumoDaResposta(r.corpo);
-  diario.escrever({ f: 'resp', id, estado: r.estado, corpo: resumo, ms: r.ms, falhas: r.falhas, em: Date.now() });
+  diario.escrever({ f: 'resp', id, estado: r.estado, corpo: resumo, ms: r.esperou, tentativas: r.tentativas, falhas: r.falhas, cinco: r.cinco, em: Date.now() });
   return r;
 }
 
@@ -324,7 +329,7 @@ async function retomar(posto, fase) {
   const diario = abrirDiario(ficheiroDoDiario(fase, posto.n), (l) => juntar(operacoes, l));
   for (const op of operacoes.values()) {
     if (op.estado !== undefined) continue;
-    const r = await operar(posto, diario, op);
+    const r = await operar(posto, diario, op, { semSaber: true });
     juntar(operacoes, { f: 'resp', id: op.id, estado: r.estado, corpo: r.codigo ? { codigo: r.codigo } : resumoDaResposta(r.corpo) });
     console.log(`Posto ${posto.n}: o que ficou sem resposta foi repetido (${op.tipo} → ${r.codigo ?? r.corpo.numero}).`);
   }
@@ -360,6 +365,7 @@ async function vender(posto, diario, catalogoDeCarga, fase, k, semente) {
   ];
   const op = {
     id,
+    desde: Date.now(),
     tipo: 'venda',
     caminho: '/pos/vendas',
     meta: { sessaoCaixa: posto.sessaoCaixa },
@@ -393,6 +399,7 @@ async function devolver(posto, diario, anular, sorte) {
   const meios = (valor) => (venda.meio === 'CREDITO' ? [] : [{ meio: venda.meio, valor }]);
   const op = {
     id,
+    desde: Date.now(),
     tipo: 'devolucao',
     caminho: `/pos/vendas/${venda.id}/devolucoes`,
     meta: { sessaoCaixa: posto.sessaoCaixa, venda: venda.id },
@@ -507,6 +514,7 @@ async function carga() {
   };
   const consultas = [];
   const falhasDeConsulta = {};
+  const cincoDasConsultas = {};
   let esperadas = 0;
   for (let t = inicio; t < fim; t += 1000) esperadas += ((noPico(t) ? pico.ritmo : normal.ritmo) * Math.min(1000, fim - t)) / 3_600_000;
 
@@ -531,9 +539,9 @@ async function carga() {
           if (dado < aDevolver) await devolver(posto, posto.diario, dado < aDevolver / 4, sorte);
           if (dado > 0.95) {
             const caminho = dado > 0.975 ? '/pos/vendas?pagina=0' : `/pos/produtos?terminal=${posto.terminal}&pesquisa=${catalogoDeCarga.produtos[Math.floor(sorte() * catalogoDeCarga.produtos.length)].sku}`;
-            const c = await insistir(posto, 'GET', caminho, undefined, { falhas: falhasDeConsulta });
+            const c = await insistir(posto, 'GET', caminho, undefined, { falhas: falhasDeConsulta, cinco: cincoDasConsultas });
             if (c.codigo) falhasDeConsulta[c.codigo] = (falhasDeConsulta[c.codigo] ?? 0) + 1;
-            else consultas.push(c.ms);
+            else consultas.push(c.esperou);
           }
           // Depois de o servidor ter estado em baixo não se vende em rajada o atraso todo.
           proxima = Math.max(proxima + ((3_600_000 * agora.postos) / agora.ritmo) * (0.5 + sorte()), Date.now() - 60_000);
@@ -544,15 +552,20 @@ async function carga() {
   } finally {
     clearInterval(relogio);
   }
-  const metas = relatorio({ inicio, minutos: total / 60_000, esperadas, consultas, falhasDeConsulta });
+  const metas = relatorio({ inicio, minutos: total / 60_000, esperadas, consultas, falhasDeConsulta, cincoDasConsultas });
   console.log(espaco());
   console.log('Memória e ligações do servidor: a ferramenta não as mede; ver LEIA-ME.md.');
   return metas;
 }
 
 /** Calcula do diário o que esta corrida fez. Devolve as metas falhadas. */
-function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta }) {
+function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta, cincoDasConsultas }) {
   const tempos = { venda: [], devolucao: [] };
+  const tentativas = [];
+  // Com cortes previstos, as metas de tempo julgam as vendas que nenhum corte apanhou.
+  const paraAMeta = [];
+  let interrompidas = 0;
+  const cinco = { ...cincoDasConsultas };
   const porMinuto = new Map();
   const erros = { ...falhasDeConsulta };
   const recusas = [];
@@ -565,6 +578,7 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta }) 
       const tipo = tipos.get(l.id);
       const minuto = Math.floor((l.em - inicio) / 60_000);
       const m = porMinuto.get(minuto) ?? porMinuto.set(minuto, { tempos: [], erros: 0 }).get(minuto);
+      for (const [estadoHttp, n] of Object.entries(l.cinco ?? {})) cinco[estadoHttp] = (cinco[estadoHttp] ?? 0) + n;
       for (const [codigo, n] of Object.entries(l.falhas ?? {})) {
         erros[codigo] = (erros[codigo] ?? 0) + n;
         m.erros += n;
@@ -577,6 +591,9 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta }) 
       }
       tempos[tipo].push(l.ms);
       if (tipo === 'venda') {
+        tentativas.push(...l.tentativas);
+        if (opcoes['com-cortes'] && (l.falhas?.SEM_RESPOSTA || l.cinco?.[503])) interrompidas++;
+        else paraAMeta.push(l.ms);
         vendas++;
         m.tempos.push(l.ms);
       }
@@ -588,7 +605,8 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta }) 
     minutos,
     vendas,
     vendasPorHora: Math.round((vendas * 60) / minutos),
-    ms: { venda: resumir(tempos.venda), devolucao: resumir(tempos.devolucao), consulta: resumir(consultas) },
+    ms: { venda: resumir(tempos.venda), tentativaDeVenda: resumir(tentativas), devolucao: resumir(tempos.devolucao), consulta: resumir(consultas) },
+    interrompidas,
     erros,
     porMinuto: [...porMinuto].sort((a, b) => a[0] - b[0]).map(([minuto, m]) => ({ minuto, ...resumir(m.tempos), erros: m.erros })),
   };
@@ -596,12 +614,16 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta }) 
   writeFileSync(ficheiro, JSON.stringify(resultado, null, 1));
   console.log(`\nVendas: ${vendas} (${resultado.vendasPorHora}/h; pedidas ${Math.round(esperadas)} no total)`);
   for (const [tipo, t] of Object.entries(resultado.ms)) console.log(`  ${tipo}: n=${t.n} p50=${t.p50} ms p95=${t.p95} ms p99=${t.p99} ms`);
+  if (interrompidas) console.log(`  ${interrompidas} vendas apanhadas por cortes: contam nos tempos acima e não nas metas de tempo`);
   console.log(`  erros por código: ${JSON.stringify(erros)}`);
   console.log(`  por minuto e o resto em ${ficheiro}`);
 
   const metas = [];
-  const { p95, p99 } = resultado.ms.venda;
-  if (p95 === null) metas.push('nenhuma venda confirmada');
+  const { p95, p99 } = resumir(paraAMeta);
+  if (p95 === null) metas.push('nenhuma venda confirmada para medir');
+  // Um corte previsto só explica um 503 (a base ainda por levantar).
+  const inesperados = Object.entries(cinco).filter(([estadoHttp]) => !opcoes['com-cortes'] || estadoHttp !== '503');
+  if (inesperados.length) metas.push(`respostas 5xx: ${inesperados.map(([e, n]) => `${n}× ${e}`).join(', ')}`);
   if (p95 > 1000) metas.push(`p95 de confirmar uma venda: ${p95} ms (meta ≤ 1000)`);
   if (p99 > 2000) metas.push(`p99 de confirmar uma venda: ${p99} ms (meta ≤ 2000)`);
   if (recusas.length) metas.push(`${recusas.length} pedidos recusados: ${[...new Set(recusas)].join(', ')}`);
@@ -614,71 +636,101 @@ function relatorio({ inicio, minutos, esperadas, consultas, falhasDeConsulta }) 
 
 // ---------------------------------------------------------------- conferir
 
-async function conferir() {
-  const quem = admin();
-  const operacoes = new Map();
-  const erros = [];
+function lerOsDiarios() {
   const nomes = readdirSync(diarios).filter((n) => /^(volume|carga)-posto-\d+\.jsonl$/.test(n));
   if (!nomes.length) throw new Error(`Não há diários em ${diarios}.`);
-
+  const operacoes = new Map();
+  const erros = [];
   for (const nome of nomes) {
     const [, fase, n] = /^(volume|carga)-posto-(\d+)/.exec(nome);
-    const ficheiro = path.join(diarios, nome);
-    const posto = { ...estado.postos[n - 1] };
     const dele = new Map();
-    const lido = lerDiario(ficheiro, (l) => juntar(dele, l));
-    erros.push(...lido.erros);
-    const pendentes = [...dele.values()].filter((o) => o.estado === undefined);
-    if (pendentes.length && !opcoes['so-ler'] && !lido.erros.length) {
-      await abrirPosto(posto);
-      const retomado = await retomar(posto, fase);
-      retomado.diario.fechar();
-      for (const op of pendentes) {
-        const feita = retomado.operacoes.get(op.id);
-        if (!confirmada(feita)) continue;
-        const outra = await insistir(posto, 'POST', op.caminho, op.corpo);
-        if (outra.codigo || outra.corpo.id !== feita.resposta.id) erros.push(`${op.tipo} ${op.id}: repetir outra vez não deu a mesma coisa (${outra.codigo ?? outra.corpo.id})`);
-      }
-      dele.clear();
-      for (const [id, op] of retomado.operacoes) dele.set(id, op);
-    }
+    erros.push(...lerDiario(path.join(diarios, nome), (l) => juntar(dele, l)).erros);
     for (const [id, op] of dele) {
       if (operacoes.has(id)) erros.push(`a operação ${id} está em dois diários`);
-      operacoes.set(id, { ...op, posto: Number(n) });
+      operacoes.set(id, { ...op, fase, posto: Number(n) });
     }
   }
+  return { operacoes, erros };
+}
 
-  // Repetir um pedido já confirmado, com o mesmo id, tem de dar o que já existe.
-  const confirmadas = [...operacoes.values()].filter(confirmada);
-  const amostra = opcoes['so-ler'] ? 0 : Math.min(numero('amostra', 100), confirmadas.length);
+/** Nulo se o servidor não o tem: é um erro a relatar, e não uma razão para parar. */
+const seHouver = (quem, caminho) =>
+  aceite(quem, 'GET', caminho).catch((erro) => {
+    if (erro.codigo === 'NAO_ENCONTRADO') return null;
+    throw erro;
+  });
+
+/** Só consultas. */
+async function lerOServidor(quem, operacoes) {
+  const vendas = await todasAsPaginas(quem, '/pos/vendas', (v) => v);
+  const faturas = await todasAsPaginas(quem, '/faturas', (f) => ({ numero: f.numero, total: f.total }));
+  const notas = await todasAsPaginas(quem, '/notas-credito', (n) => ({ numero: n.numero, total: n.total }));
+  const devolucoes = new Map();
+  const caixas = new Map();
+  for (const op of operacoes.values()) {
+    if (op.tipo === 'devolucao' && !devolucoes.has(op.meta.venda)) devolucoes.set(op.meta.venda, (await seHouver(quem, `/pos/vendas/${op.meta.venda}`))?.devolucoes ?? []);
+    if (!caixas.has(op.meta.sessaoCaixa)) caixas.set(op.meta.sessaoCaixa, await seHouver(quem, `/caixa/sessoes/${op.meta.sessaoCaixa}`));
+  }
+  const integridade = await aceite(quem, 'GET', '/faturas/integridade', undefined, { prazo: 3_600_000 });
+  return { vendas, faturas, notas, devolucoes, caixas, integridade };
+}
+
+const postoDe = (postos, n) => postos.get(n) ?? postos.set(n, { ...estado.postos[n - 1] }).get(n);
+
+/** Repete o que ficou sem resposta (duas vezes) e uma amostra do confirmado: tem de dar sempre a mesma coisa. */
+async function repetir(operacoes, pendentes, amostra) {
+  const erros = [];
   const postos = new Map();
+  const porDiario = new Set(pendentes.map((op) => `${op.fase} ${op.posto}`));
+  for (const chave of porDiario) {
+    const [fase, n] = chave.split(' ');
+    const posto = postoDe(postos, Number(n));
+    await abrirPosto(posto);
+    const retomado = await retomar(posto, fase);
+    retomado.diario.fechar();
+    for (const op of pendentes.filter((p) => p.fase === fase && p.posto === Number(n))) {
+      const feita = retomado.operacoes.get(op.id);
+      if (!confirmada(feita)) continue;
+      const outra = await insistir(posto, 'POST', op.caminho, op.corpo);
+      if (outra.codigo || outra.corpo.id !== feita.resposta.id) erros.push(`${op.tipo} ${op.id}: repetir outra vez não deu a mesma coisa (${outra.codigo ?? outra.corpo.id})`);
+    }
+  }
+  const confirmadas = [...operacoes.values()].filter(confirmada);
   for (let i = 0; i < amostra; i++) {
     const op = confirmadas[Math.floor((i * confirmadas.length) / amostra)];
-    const posto = postos.get(op.posto) ?? postos.set(op.posto, { ...estado.postos[op.posto - 1] }).get(op.posto);
-    const r = await insistir(posto, 'POST', op.caminho, op.corpo);
+    const r = await insistir(postoDe(postos, op.posto), 'POST', op.caminho, op.corpo);
     if (r.codigo) erros.push(`${op.tipo} ${op.id}: repetir o pedido confirmado deu ${r.codigo}`);
     else if (r.corpo.id !== op.resposta.id || r.corpo.numero !== op.resposta.numero || r.corpo.total !== op.resposta.total) erros.push(`${op.tipo} ${op.id}: repetir o pedido deu outra coisa`);
   }
+  return erros;
+}
 
-  console.log(`${operacoes.size} operações nos diários; a ler o servidor…`);
+async function conferir() {
+  const quem = admin();
+  const soLer = opcoes['so-ler'];
+  let { operacoes, erros } = lerOsDiarios();
+  const pendentes = [...operacoes.values()].filter((o) => o.estado === undefined);
   const inicio = Date.now();
-  const vendas = await todasAsPaginas(quem, '/pos/vendas', (v) => v);
-  const faturas = await todasAsPaginas(quem, '/faturas', (f) => f.numero);
-  const notas = await todasAsPaginas(quem, '/notas-credito', (n) => ({ numero: n.numero }));
-  const devolucoes = new Map();
-  for (const op of operacoes.values()) {
-    if (op.tipo !== 'devolucao' || devolucoes.has(op.meta.venda)) continue;
-    devolucoes.set(op.meta.venda, (await aceite(quem, 'GET', `/pos/vendas/${op.meta.venda}`)).devolucoes);
+  console.log(`${operacoes.size} operações nos diários, ${pendentes.length} sem resposta; a ler o servidor…`);
+  // Primeiro lê-se e compara-se: um pedido repetido antes disto recriava o que se tivesse perdido.
+  let servidor = await lerOServidor(quem, operacoes);
+  erros.push(...comparar(operacoes, servidor, { parcial: !soLer && pendentes.length > 0 }));
+  let repetidos = 0;
+  if (erros.length) {
+    if (!soLer) console.log('Não se repetiu pedido nenhum: repetir podia recriar o que falta e apagar a prova.');
+  } else if (!soLer) {
+    const confirmadas = [...operacoes.values()].filter(confirmada).length;
+    const amostra = Math.min(numero('amostra', 100), confirmadas);
+    repetidos = amostra + pendentes.length;
+    erros = await repetir(operacoes, pendentes, amostra);
+    const depois = lerOsDiarios();
+    operacoes = depois.operacoes;
+    servidor = await lerOServidor(quem, operacoes);
+    erros.push(...depois.erros, ...comparar(operacoes, servidor));
   }
-  const caixas = new Map();
-  for (const op of operacoes.values()) {
-    if (!caixas.has(op.meta.sessaoCaixa)) caixas.set(op.meta.sessaoCaixa, await aceite(quem, 'GET', `/caixa/sessoes/${op.meta.sessaoCaixa}`));
-  }
-  const integridade = await aceite(quem, 'GET', '/faturas/integridade', undefined, { prazo: 3_600_000 });
-  erros.push(...comparar(operacoes, { vendas, faturas, notas, devolucoes, caixas, integridade }));
   console.log(
-    `Conferidas em ${Math.round((Date.now() - inicio) / 1000)} s: ${vendas.length} vendas, ${faturas.length} facturas, ${notas.length} notas de crédito, ` +
-      `${caixas.size} caixas, ${integridade.verificadas} hashes; ${amostra} pedidos repetidos.`,
+    `Conferidas em ${Math.round((Date.now() - inicio) / 1000)} s: ${servidor.vendas.length} vendas, ${servidor.faturas.length} facturas, ${servidor.notas.length} notas de crédito, ` +
+      `${servidor.caixas.size} caixas, ${servidor.integridade.verificadas} hashes; ${repetidos} pedidos repetidos.`,
   );
   return erros;
 }

@@ -1,10 +1,10 @@
 // node --test carga/puro.test.mjs
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import fs, { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { abrirDiario, lerDiario } from './diario.mjs';
+import { abrirDiario, despejarPasta, gravarJson, lerDiario } from './diario.mjs';
 import { aleatorio, centimos, comparar, dinheiro, falhasDeNumeracao, idDe, juntar, percentil } from './puro.mjs';
 
 test('percentis pela posição mais próxima', () => {
@@ -83,23 +83,23 @@ const diarios = () => [
   ...venda('v1', 'DINHEIRO', '232.00', '000001'),
   ...venda('v2', 'MPESA', '116.00', '000002'),
   { f: 'pede', id: 'd1', tipo: 'devolucao', caminho: '/pos/vendas/v1/devolucoes', meta: { sessaoCaixa: 'cx', venda: 'v1' }, corpo: { id: 'd1', devolucao: [{ meio: 'DINHEIRO', valor: '116.00' }] } },
-  { f: 'resp', id: 'd1', estado: 201, corpo: { id: 'v1', devolucoes: [{ id: 'd1', total: '116.00' }] } },
+  { f: 'resp', id: 'd1', estado: 201, corpo: { id: 'v1', devolucoes: [{ id: 'd1', notaCredito: 'NC/2026/000001', total: '116.00' }] } },
 ];
 const servidor = () => ({
   vendas: [
     { id: 'v1', numero: 'VD/2026/000001', faturaNumero: 'FR/2026/000001', total: '232.00', anulada: false },
     { id: 'v2', numero: 'VD/2026/000002', faturaNumero: 'FR/2026/000002', total: '116.00', anulada: false },
   ],
-  faturas: ['FR/2026/000001', 'FR/2026/000002'],
-  notas: [{ numero: 'NC/2026/000001' }],
-  devolucoes: new Map([['v1', [{ id: 'd1', total: '116.00' }]]]),
+  faturas: [{ numero: 'FR/2026/000001', total: '232.00' }, { numero: 'FR/2026/000002', total: '116.00' }],
+  notas: [{ numero: 'NC/2026/000001', total: '116.00' }],
+  devolucoes: new Map([['v1', [{ id: 'd1', notaCredito: 'NC/2026/000001', total: '116.00' }]]]),
   caixas: new Map([['cx', { fundoInicial: '1000.00', esperado: '1116.00' }]]),
   integridade: { verificadas: 2, falhas: [] },
 });
-const conferir = (linhas, s = servidor()) => {
+const conferir = (linhas, s = servidor(), opcoes) => {
   const operacoes = new Map();
   linhas.forEach((l) => juntar(operacoes, l));
-  return comparar(operacoes, s).join('\n');
+  return comparar(operacoes, s, opcoes).join('\n');
 };
 
 test('o que o Posto viu confirmado bate com o servidor', () => assert.equal(conferir(diarios()), ''));
@@ -136,3 +136,76 @@ test('o que ficou sem resposta ou foi recusado não pode contar como venda', () 
   recusada[3] = { f: 'resp', id: 'v2', estado: 409, corpo: { codigo: 'STOCK_INSUFICIENTE' } };
   assert.match(conferir(recusada), /a venda VD\/2026\/000002 do servidor não está em nenhum diário/);
 });
+
+test('uma factura a mais, em falta, partilhada ou com outro total é um erro', () => {
+  const aMais = servidor();
+  aMais.faturas.push({ numero: 'FR/2026/000003', total: '50.00' });
+  assert.match(conferir(diarios(), aMais), /há 3 facturas e 2 vendas/);
+  const partilhada = servidor();
+  partilhada.vendas[1].faturaNumero = 'FR/2026/000001';
+  assert.match(conferir(diarios(), partilhada), /a factura FR\/2026\/000001 é de duas vendas/);
+  const outroTotal = servidor();
+  outroTotal.faturas[1].total = '100.00';
+  assert.match(conferir(diarios(), outroTotal), /FR\/2026\/000002: total 100\.00 e a venda diz 116\.00/);
+});
+
+test('a devolução confirmada compara-se por número, total e venda', () => {
+  const s = servidor();
+  s.devolucoes.get('v1')[0].notaCredito = 'NC/2026/000009';
+  assert.match(conferir(diarios(), s), /devolução d1: nota NC\/2026\/000001 no diário e NC\/2026\/000009 no servidor/);
+  const semNota = servidor();
+  semNota.notas[0].total = '1.00';
+  assert.match(conferir(diarios(), semNota), /a nota NC\/2026\/000001 na lista tem 1\.00/);
+  const outraVenda = diarios();
+  outraVenda[5].corpo.id = 'v2';
+  assert.match(conferir(outraVenda), /devolução d1: pedida para a venda v1 e respondida para a v2/);
+});
+
+test('antes de repetir só se exige o confirmado, que pode haver o de quem não teve resposta', () => {
+  const pendente = diarios().slice(0, 3); // v2 sem resposta, e o servidor já a tem
+  assert.equal(conferir(pendente.slice(0, 3), { ...servidor(), notas: [], devolucoes: new Map(), caixas: new Map([['cx', { fundoInicial: '1000.00', esperado: '1232.00' }]]) }, { parcial: true }), '');
+  const perdida = { ...servidor(), vendas: [], faturas: [] };
+  assert.match(conferir(pendente, perdida, { parcial: true }), /v1: confirmada ao Posto e não existe/);
+});
+
+test('um número que não se lê é um erro, e não NaN', () => {
+  assert.deepEqual(falhasDeNumeracao(['FAT/2026/000001', 'FAT/2026/abc', 'semserie', 'FAT/2026/']), [
+    'número ilegível: FAT/2026/abc',
+    'número ilegível: semserie',
+    'número ilegível: FAT/2026/',
+  ]);
+});
+
+/** Conta os despejos de pastas, e deixa-os acontecer. */
+function pastasDespejadas(t) {
+  const original = fs.fsyncSync;
+  const vistas = [];
+  t.mock.method(fs, 'fsyncSync', (descritor) => {
+    if (fs.fstatSync(descritor).isDirectory()) vistas.push(descritor);
+    return original(descritor);
+  });
+  return vistas;
+}
+
+test('a pasta vai para o disco depois de criar o diário e depois de trocar o estado', (t) =>
+  comPasta((ficheiro) => {
+    const vistas = pastasDespejadas(t);
+    abrirDiario(ficheiro).fechar();
+    assert.equal(vistas.length, 1);
+    gravarJson(`${ficheiro}.estado`, { a: 1 });
+    assert.equal(vistas.length, 2);
+    assert.deepEqual(JSON.parse(readFileSync(`${ficheiro}.estado`, 'utf8')), { a: 1 });
+  })());
+
+test('só no Windows, e só a recusa de despejar uma pasta, é que se deixa passar', (t) =>
+  comPasta((ficheiro) => {
+    let codigo = 'EPERM';
+    t.mock.method(fs, 'fsyncSync', () => {
+      throw Object.assign(new Error(codigo), { code: codigo });
+    });
+    const pasta = path.dirname(ficheiro);
+    despejarPasta(pasta, 'win32');
+    assert.throws(() => despejarPasta(pasta, 'linux'), /EPERM/);
+    codigo = 'EIO';
+    assert.throws(() => despejarPasta(pasta, 'win32'), /EIO/);
+  })());
