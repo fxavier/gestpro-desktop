@@ -127,7 +127,7 @@ As variáveis lêem-se do ambiente e, se lá não estiverem, de `--configuracao=
 | 9 | **a base ficou reposta**, mas faltam PDF, ou a Licença do computador anterior, ou ambos. Vem escrito o quê |
 | 10 | a pasta não serve de destino: é de outra Instalação, ou não se consegue escrever nela |
 | 11 | falta espaço no disco dos dados. Vem escrito quanto é preciso |
-| 12 | a cópia, ou a base que lá está, é de um pacote do outro tipo: de teste num normal, ou ao contrário |
+| 12 | a cópia, ou a base que lá está, é de um pacote do outro tipo: de teste num normal, ou ao contrário, ou um pacote de teste não conseguiu ver de que tipo é a base |
 
 Em todas, menos 0, 8 e 9, a base que havia fica como estava. Logo que troca as bases, e antes dos documentos, a ferramenta escreve e despeja uma linha que acaba em «Faltam os documentos.». Num 8 com essa linha, a base já é a da cópia: o script di-lo, e completa-se com a mesma cópia e `--so-documentos`. Num 8 sem ela, a base é a que havia, salvo se pararam a ferramenta entre a troca e a linha, ou se a ligação se perdeu nesse momento, e então ela di-lo. Por isso o script não afirma que os dados são os antigos; em caso de dúvida, se o GestPro pedir para decidir as séries, são os da cópia. Com `--so-documentos` a base não muda. Outra saída qualquer (a JVM que não arranca, por exemplo) trata-se como 8.
 

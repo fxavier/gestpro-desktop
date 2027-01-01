@@ -74,11 +74,32 @@ class OrigemTest extends CenarioDeReposicao {
             b.execute("DROP TABLE origem");
             return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23");
         });
+        var migracoes = linhas("flyway_schema_history");
         recusa(true);
+        assertThat(linhas("flyway_schema_history")).as("recusa-se antes de migrar").isEqualTo(migracoes);
         deTeste = false;
         arrancar();
         assertThat(linhas("origem").toString()).isEqualTo("[(t,f)]");
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000001");
+    }
+
+    /** Uma instalação que parou antes de criar o administrador ainda não tem dados de ninguém. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void umaBaseSemContasFicaDoTipoDeQuemAAbre(boolean comTabelas) {
+        parar();
+        base = novaBase("");
+        if (comTabelas) {
+            arrancar();
+            parar();
+            naBase(b -> {
+                b.execute("DROP TABLE origem");
+                return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23");
+            });
+        }
+        deTeste = true;
+        arrancar();
+        assertThat(linhas("origem").toString()).isEqualTo("[(t,t)]");
     }
 
     /** Nem por engano: quem lhe pegar com a conta do servidor também não a muda. */

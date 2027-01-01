@@ -19,11 +19,13 @@ export function Postos() {
   const oferece = useOferece('CAIXA');
   const caixa = useModulos().data?.find((m) => m.codigo === 'CAIXA')?.estado;
   const vePos = (caixa === 'ACTIVO' || caixa === 'LEITURA') && pode('caixa:leitura');
-  const { data, error, refetch } = useQuery({
+  // O que fica por baixo espera pela lista desta visita: a guardada pode crescer, e um clique caía na linha de um Posto. Uma falha também conta.
+  const { data, error, refetch, isFetchedAfterMount: postosConhecidos } = useQuery({
     queryKey: ['postos'],
     queryFn: () => pedir<Esquemas['Postos']>('GET', '/postos'),
   });
   const terminais = useTerminais(vePos);
+  const listaConhecida = postosConhecidos && (!vePos || terminais.isFetchedAfterMount); // a coluna deles pode dar mais altura às linhas
   const { aDecorrer, erro, executar } = useAccao();
   const [aDesactivar, setADesactivar] = useState<Posto>();
   const [feito, setFeito] = useState('');
@@ -120,8 +122,8 @@ export function Postos() {
           <p>A sessão que lá esteja termina. Não se reactiva: para voltar, emparelha-se de novo.</p>
         </Confirmar>
       )}
-      {configura && <Convidar />}
-      {vePos && oferece('caixa:configurar') && data && !!terminais.data?.itens.length && (
+      {listaConhecida && configura && <Convidar />}
+      {listaConhecida && vePos && oferece('caixa:configurar') && data && !!terminais.data?.itens.length && (
         <Ligar terminais={terminais.data.itens} postos={activos} />
       )}
     </>

@@ -7,7 +7,7 @@ import { ContextoPos } from './carrinho';
 import { ContextoGuardadas } from './emissao';
 import { ContextoImpulsos, ContextoTaloes, criarTaloes } from './Impressao';
 import { ContextoOperacoes } from './operacao';
-import { CodigoSemSessao, ContextoCodigo, useCodigoPorGuardar } from './Recuperacao';
+import { ContextoCodigo, useCodigoPorGuardar } from './Recuperacao';
 import type { CodigoFalhaLigacao, Ligacao, LigacaoNativa, Metodo, Resposta } from './ligacao/contrato';
 import { codigoDaFalha, MENSAGENS_ERRO, MENSAGENS_LIGACAO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 import pacote from '../package.json?raw';
@@ -191,7 +191,7 @@ export function Ligado({
     [enviar, terminarSessao],
   );
   const porGuardar = useCodigoPorGuardar(servidor.impressaoDigital);
-  const { preso, avisarDaSaida } = porGuardar;
+  const { preso, presoAgora, avisarDaSaida } = porGuardar;
   const contextoSessao = useMemo(
     () => sessao && { utilizador: sessao.utilizador, porPin: sessao.porPin, sair: () => (preso ? avisarDaSaida() : sair(null)) },
     [sessao, sair, preso, avisarDaSaida],
@@ -268,8 +268,6 @@ export function Ligado({
                         <ContextoSessao value={contextoSessao}>
                           <Area />
                         </ContextoSessao>
-                      ) : preso ? (
-                        <CodigoSemSessao recado={recado} />
                       ) : (
                         <Acesso
                           recado={recado}
@@ -277,6 +275,11 @@ export function Ligado({
                           recordar={setRecado}
                           mudarServidor={mudarServidor}
                           entrou={(aberta, porPin = false) => {
+                            // Uma entrada atrasada não esconde o código: fecha-se, e entra-se depois de o guardar.
+                            if (presoAgora()) {
+                              void enviar(aberta.testemunho, 'DELETE', '/sessao').catch(() => undefined);
+                              return;
+                            }
                             testemunho.current = aberta.testemunho;
                             setRecado(null);
                             setSessao({ ...aberta, porPin, desde: Date.now() });
