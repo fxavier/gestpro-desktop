@@ -10,7 +10,11 @@ import java.util.List;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.CategoriaProduto.CategoriaProdutoPath;
+import mz.gestprobd.tables.ContaBancaria.ContaBancariaPath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
+import mz.gestprobd.tables.NotaCreditoLinha.NotaCreditoLinhaPath;
+import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
 import mz.gestprobd.tables.Partida.PartidaPath;
 import mz.gestprobd.tables.records.ContaPgcRecord;
 
@@ -189,6 +193,32 @@ public class ContaPgc extends TableImpl<ContaPgcRecord> {
         return _contaPgc;
     }
 
+    private transient CategoriaProdutoPath _categoriaProduto;
+
+    /**
+     * Get the implicit to-many join path to the <code>categoria_produto</code>
+     * table
+     */
+    public CategoriaProdutoPath categoriaProduto() {
+        if (_categoriaProduto == null)
+            _categoriaProduto = new CategoriaProdutoPath(this, null, Keys.CATEGORIA_PRODUTO__CATEGORIA_PRODUTO_CONTA_VENDAS_FKEY.getInverseKey());
+
+        return _categoriaProduto;
+    }
+
+    private transient ContaBancariaPath _contaBancaria;
+
+    /**
+     * Get the implicit to-many join path to the <code>conta_bancaria</code>
+     * table
+     */
+    public ContaBancariaPath contaBancaria() {
+        if (_contaBancaria == null)
+            _contaBancaria = new ContaBancariaPath(this, null, Keys.CONTA_BANCARIA__CONTA_BANCARIA_CONTA_FKEY.getInverseKey());
+
+        return _contaBancaria;
+    }
+
     private transient FaturaLinhaPath _faturaLinha;
 
     /**
@@ -199,6 +229,31 @@ public class ContaPgc extends TableImpl<ContaPgcRecord> {
             _faturaLinha = new FaturaLinhaPath(this, null, Keys.FATURA_LINHA__FATURA_LINHA_CONTA_VENDAS_FKEY.getInverseKey());
 
         return _faturaLinha;
+    }
+
+    private transient NotaCreditoLinhaPath _notaCreditoLinha;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito_linha</code>
+     * table
+     */
+    public NotaCreditoLinhaPath notaCreditoLinha() {
+        if (_notaCreditoLinha == null)
+            _notaCreditoLinha = new NotaCreditoLinhaPath(this, null, Keys.NOTA_CREDITO_LINHA__NOTA_CREDITO_LINHA_CONTA_VENDAS_FKEY.getInverseKey());
+
+        return _notaCreditoLinha;
+    }
+
+    private transient NotaDebitoPath _notaDebito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_debito</code> table
+     */
+    public NotaDebitoPath notaDebito() {
+        if (_notaDebito == null)
+            _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_CONTA_CREDITO_FKEY.getInverseKey());
+
+        return _notaDebito;
     }
 
     private transient PartidaPath _partida;

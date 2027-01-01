@@ -1,5 +1,7 @@
 package mz.gestpro.identidade;
 
+import java.util.Map;
+import mz.gestpro.contratos.Auditoria;
 import static mz.gestprobd.Tables.PAPEL;
 import static mz.gestprobd.Tables.UTILIZADOR;
 import static mz.gestprobd.Tables.UTILIZADOR_PAPEL;
@@ -28,15 +30,20 @@ public class Utilizadores implements UtilizadoresActivos {
     private final Sessoes sessoes;
     private final PalavrasPasse palavrasPasse;
     private final Falhas falhas;
+    private final Pins pins;
     private final RegistoAcesso registo;
+    private final Auditoria auditoria;
 
-    Utilizadores(DSLContext bd, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, Falhas falhas, RegistoAcesso registo) {
+    Utilizadores(DSLContext bd, Contas contas, Sessoes sessoes, PalavrasPasse palavrasPasse, Falhas falhas, Pins pins, RegistoAcesso registo,
+            Auditoria auditoria) {
         this.bd = bd;
         this.contas = contas;
         this.sessoes = sessoes;
         this.palavrasPasse = palavrasPasse;
         this.falhas = falhas;
+        this.pins = pins;
         this.registo = registo;
+        this.auditoria = auditoria;
     }
 
     @Override
@@ -59,13 +66,16 @@ public class Utilizadores implements UtilizadoresActivos {
         exigirDominio(autor, contas.permissoesDosPapeis(papeis));
         var id = contas.inserir(nomeUtilizador, nome, resumo, papeis);
         registo.acrescentar(Accao.UTILIZADOR_CRIADO, id, autor);
+        auditoria.registar("utilizador", id.toString(), "CRIAR", Map.of(), Map.of("papeis", papeis.stream().sorted().toList()), autor);
         return paraFora(ler(id), papeis, falhas.bloqueados(Set.of(nomeUtilizador)));
     }
 
     public void activar(UUID autor, UUID id) {
         contas.trancar();
         exigirDominio(autor, ler(id));
-        if (mudarActivo(id, true)) registo.acrescentar(Accao.UTILIZADOR_ACTIVADO, id, autor);
+        if (!mudarActivo(id, true)) return;
+        registo.acrescentar(Accao.UTILIZADOR_ACTIVADO, id, autor);
+        auditoria.registar("utilizador", id.toString(), "ACTIVAR", Map.of("activo", false), Map.of("activo", true), autor);
     }
 
     public void desactivar(UUID autor, UUID id) {
@@ -76,6 +86,17 @@ public class Utilizadores implements UtilizadoresActivos {
         if (!mudarActivo(id, false)) return;
         sessoes.terminarTodas(id);
         registo.acrescentar(Accao.UTILIZADOR_DESACTIVADO, id, autor);
+        auditoria.registar("utilizador", id.toString(), "DESACTIVAR", Map.of("activo", true), Map.of("activo", false), autor);
+    }
+
+    /** O PIN bloqueado ou esquecido. Quem o define é sempre o próprio. */
+    public void apagarPin(UUID autor, UUID id) {
+        contas.trancar();
+        exigirDominio(autor, ler(id));
+        // Por esta ordem: quem estiver a entrar com ele acaba primeiro, e a sua sessão já se vê.
+        if (!pins.apagar(id)) return;
+        sessoes.terminarPorPin(id);
+        registo.acrescentar(Accao.PIN_APAGADO, id, autor);
     }
 
     /** Falso se já estava assim: repetir não faz nada. */

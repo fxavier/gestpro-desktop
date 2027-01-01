@@ -2,11 +2,13 @@
 
 mod certificado;
 pub mod documentos;
+pub mod impressora;
 pub mod ligacao;
 
 use documentos::Documentos;
+use impressora::{Ambiente, Impressoras, comandos};
 use ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Resposta, Servidor};
-use tauri::{Manager, State};
+use tauri::{AppHandle, Manager, State};
 
 #[tauri::command]
 async fn pedir(servidor: State<'_, Servidor>, pedido: Pedido) -> Result<Resposta, Falha> {
@@ -20,8 +22,9 @@ async fn abrir_pdf(
     caminho: String,
     testemunho: String,
 ) -> Result<Resposta, Falha> {
-    let pdf = match servidor.pedir_pdf(caminho, testemunho).await? {
-        Documento::Pdf(pdf) => pdf,
+    let pedido = servidor.pedir_ficheiro(caminho, testemunho, "application/pdf");
+    let pdf = match pedido.await? {
+        Documento::Ficheiro(pdf) => pdf,
         Documento::Recusado(resposta) => return Ok(resposta),
     };
     let ficheiro = documentos
@@ -32,6 +35,37 @@ async fn abrir_pdf(
         estado: 200,
         corpo: serde_json::Value::Null,
     })
+}
+
+#[tauri::command]
+async fn guardar_diagnostico(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_diagnostico(&servidor, transferencias, testemunho).await
+}
+
+#[tauri::command]
+async fn guardar_exportacao(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_exportacao(&servidor, transferencias, testemunho).await
+}
+
+#[tauri::command]
+async fn guardar_documentos_do_mes(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+    mes: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_documentos_do_mes(&servidor, transferencias, testemunho, mes).await
 }
 
 #[tauri::command]
@@ -50,13 +84,23 @@ pub fn executar() -> tauri::Result<()> {
         .invoke_handler(tauri::generate_handler![
             pedir,
             abrir_pdf,
+            guardar_diagnostico,
+            guardar_exportacao,
+            guardar_documentos_do_mes,
             obter_ligacao,
-            definir_ligacao
+            definir_ligacao,
+            comandos::listar_impressoras,
+            comandos::obter_impressora,
+            comandos::definir_impressora,
+            comandos::estado_impressora,
+            comandos::imprimir
         ])
         .build(tauri::generate_context!())?;
     // Aqui e não em `setup`, que corre já com a janela aberta e podia perder o primeiro pedido.
-    let pasta = app.path().app_config_dir()?;
+    // A local: em Windows, a de configuração segue o utilizador para outros computadores, e o segredo é só deste.
+    let pasta = app.path().app_local_data_dir()?;
     app.manage(Servidor::abrir(&pasta, Limites::CONTRATO));
+    app.manage(Impressoras::abrir(&pasta, Ambiente::contrato()));
     let cache = app.path().app_cache_dir()?;
     app.manage(Documentos::abrir(&cache));
     app.run(|_, _| {});

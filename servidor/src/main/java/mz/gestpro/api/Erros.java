@@ -27,11 +27,11 @@ class Erros {
     private static final Logger REGISTO = LoggerFactory.getLogger(Erros.class);
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Erro(String type, String title, int status, CodigoErro codigo, Map<String, String> campos) {}
+    record Erro(String type, String title, int status, CodigoErro codigo, Map<String, String> campos, Map<String, String> detalhes) {}
 
     @ExceptionHandler
     ResponseEntity<Erro> recusa(Recusa e) {
-        return responder(e.codigo(), null);
+        return responder(e.codigo(), null, e.detalhes().isEmpty() ? null : e.detalhes());
     }
 
     @ExceptionHandler
@@ -58,8 +58,12 @@ class Erros {
     }
 
     private static ResponseEntity<Erro> responder(CodigoErro codigo, Map<String, String> campos) {
+        return responder(codigo, campos, null);
+    }
+
+    private static ResponseEntity<Erro> responder(CodigoErro codigo, Map<String, String> campos, Map<String, String> detalhes) {
         return ResponseEntity.status(codigo.estadoHttp()).contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(new Erro("about:blank", codigo.mensagem(), codigo.estadoHttp(), codigo, campos));
+            .body(new Erro("about:blank", codigo.mensagem(), codigo.estadoHttp(), codigo, campos, detalhes));
     }
 
     /** Classe 08: ligação. 57P: o PostgreSQL está a parar ou a arrancar. */

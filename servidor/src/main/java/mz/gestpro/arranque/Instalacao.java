@@ -3,6 +3,7 @@ package mz.gestpro.arranque;
 import java.nio.file.Path;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
+import mz.gestpro.contratos.MoradaDoServidor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -17,6 +18,7 @@ import org.springframework.boot.web.server.WebServerFactoryCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
+import org.springframework.core.env.Environment;
 
 /** O que é desta Instalação e vive na pasta de dados: ficheiros, chave e certificado HTTPS. */
 @Configuration
@@ -31,7 +33,9 @@ class Instalacao {
 
     @Bean
     Ficheiros ficheiros(PastaDeDados dados) {
-        return new FicheirosNaPasta(dados.caminho());
+        var ficheiros = new FicheirosNaPasta(dados.caminho());
+        ficheiros.limparTemporarios();
+        return ficheiros;
     }
 
     @Bean
@@ -47,10 +51,17 @@ class Instalacao {
         return new Https(lido);
     }
 
+    @Bean
+    MoradaDoServidor moradaDoServidor(Https https, Environment ambiente) {
+        return new MoradaNaRede(https.impressaoDigital, ambiente);
+    }
+
     static final class Https implements WebServerFactoryCustomizer<ConfigurableWebServerFactory>, Ordered {
         private final SslBundle pacote;
+        private final String impressaoDigital;
 
         private Https(CertificadoHttps lido) {
+            this.impressaoDigital = lido.impressaoDigital();
             // O armazém só existe em memória; a palavra-passe é uma exigência da API, não protege nada.
             var senha = "em-memoria";
             try {

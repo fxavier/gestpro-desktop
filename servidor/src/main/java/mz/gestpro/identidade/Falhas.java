@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Do ADR-0029 do gespro vêm as 10 falhas, a janela de 15 minutos e a contagem comum a entrar e a mudar a
  * palavra-passe. São diferentes daqui: a janela conta-se desde a última falha; ao limite bloqueia-se 15 minutos,
- * mesmo com a palavra-passe certa; e não há regra por IP. Por isso, quem estiver na rede local e souber um nome
+ * mesmo com a palavra-passe certa; e não há regra por IP. Por isso, quem estiver num Posto emparelhado e souber um nome
  * consegue mantê-lo bloqueado. O Código de recuperação desbloqueia um administrador; os outros esperam.
  */
 @Component

@@ -23,6 +23,7 @@ import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.Stream;
+import mz.gestpro.PostosDeTeste;
 import mz.gestpro.TesteDoServidor;
 import mz.gestpro.arranque.ClienteFixado;
 import mz.gestpro.contratos.CodigoErro;
@@ -81,8 +82,11 @@ class PontoUnicoTest {
         relogio.agora = INICIO;
         if (pedir("GET", "/arranque", null, null).corpo().get("faltaAdministrador").asBoolean()) {
             var codigo = new String(ficheiros.ler("arranque/codigo-administrador.txt").orElseThrow(), StandardCharsets.UTF_8);
-            assertThat(pedir("POST", "/arranque/administrador", null, Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
-                "palavraPasse", PALAVRA_PASSE)).estado()).isEqualTo(201);
+            var segredo = PostosDeTeste.novoSegredo();
+            var criado = enviarDe(segredo, "POST", "/arranque/administrador", null, corpo(Map.of("codigoArranque", codigo, "nomeUtilizador", "admin", "nome", "Ana",
+                "palavraPasse", PALAVRA_PASSE)));
+            assertThat(criado.estado()).isEqualTo(201);
+            PostosDeTeste.principal(dados, segredo);
         }
         admin = entrar("admin");
         // O relógio pode ter ficado adiantado por outro teste: corrige-se como em produção.
@@ -333,9 +337,15 @@ class PontoUnicoTest {
     }
 
     private String entrar(String nome) {
-        var r = pedir("POST", "/sessao", null, Map.of("nomeUtilizador", nome, "palavraPasse", PALAVRA_PASSE));
+        // Um Posto só tem uma sessão: cada pessoa entra no seu, e o administrador no principal.
+        var segredo = nome.equals("admin") ? PostosDeTeste.principal(dados) : PostosDeTeste.novoSegredo();
+        if (!nome.equals("admin")) enviarDe(segredo, "POST", "/postos", null,
+            corpo(Map.of("codigo", pedir("POST", "/postos/codigos", admin, null).corpo().get("codigo").asString(), "nome", "Balcão de " + nome)));
+        var r = enviarDe(segredo, "POST", "/sessao", null, corpo(Map.of("nomeUtilizador", nome, "palavraPasse", PALAVRA_PASSE)));
         assertThat(r.estado()).isEqualTo(201);
-        return r.corpo().get("testemunho").asString();
+        var testemunho = r.corpo().get("testemunho").asString();
+        PostosDeTeste.abriu(testemunho, segredo);
+        return testemunho;
     }
 
     private String idDe(String nome) {
@@ -351,14 +361,23 @@ class PontoUnicoTest {
     }
 
     private R pedir(String metodo, String caminho, String testemunho, Object corpo) {
-        return enviar(metodo, caminho, testemunho, corpo == null ? BodyPublishers.noBody() : BodyPublishers.ofString(JsonMapper.shared().writeValueAsString(corpo)));
+        return enviar(metodo, caminho, testemunho, corpo(corpo));
+    }
+
+    private static HttpRequest.BodyPublisher corpo(Object corpo) {
+        return corpo == null ? BodyPublishers.noBody() : BodyPublishers.ofString(JsonMapper.shared().writeValueAsString(corpo));
     }
 
     private R enviar(String metodo, String caminho, String testemunho, HttpRequest.BodyPublisher corpo) {
+        return enviarDe(PostosDeTeste.da(testemunho, dados), metodo, caminho, testemunho, corpo);
+    }
+
+    private R enviarDe(String segredo, String metodo, String caminho, String testemunho, HttpRequest.BodyPublisher corpo) {
         var pedido = HttpRequest.newBuilder(URI.create("https://localhost:" + porto + "/api/v1" + caminho))
             .timeout(Duration.ofSeconds(30)).method(metodo, corpo).version(HttpClient.Version.HTTP_1_1)
             .header("Content-Type", "application/json");
         if (testemunho != null) pedido.header("Authorization", "Bearer " + testemunho);
+        if (segredo != null) pedido.header(PostosDeTeste.CABECALHO, segredo);
         try (var cliente = ClienteFixado.cliente(dados)) {
             var r = cliente.send(pedido.build(), BodyHandlers.ofString());
             return new R(r.statusCode(), r.body().isEmpty() ? null : JsonMapper.shared().readTree(r.body()), r.headers().firstValue("Content-Type").orElse(null));

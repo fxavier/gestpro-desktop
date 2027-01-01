@@ -1,5 +1,10 @@
 package mz.gestpro.nucleo.cadastros;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import mz.gestpro.contratos.Auditoria;
+import org.jooq.Record;
 import static mz.gestprobd.Tables.EMPRESA;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
@@ -24,10 +29,12 @@ class EmpresasNaBase implements Empresas {
 
     private final DSLContext bd;
     private final TitularDaInstalacao titular;
+    private final Auditoria auditoria;
 
-    EmpresasNaBase(DSLContext bd, TitularDaInstalacao titular) {
+    EmpresasNaBase(DSLContext bd, TitularDaInstalacao titular, Auditoria auditoria) {
         this.bd = bd;
         this.titular = titular;
+        this.auditoria = auditoria;
     }
 
     @Override
@@ -48,7 +55,8 @@ class EmpresasNaBase implements Empresas {
             .orElseGet(() -> new Empresa(nome, nuit, null, null, null, null, null, null));
     }
 
-    Empresa preencher(OperacoesDaEmpresa.DadosDaEmpresa d) {
+    Empresa preencher(OperacoesDaEmpresa.DadosDaEmpresa d, UUID autor) {
+        var antes = bd.selectFrom(EMPRESA).fetchOptional().map(EmpresasNaBase::valores).orElseGet(LinkedHashMap::new);
         var e = bd.newRecord(EMPRESA);
         e.setUnica(true);
         e.setEndereco(d.endereco());
@@ -58,6 +66,17 @@ class EmpresasNaBase implements Empresas {
         e.setEmail(d.email());
         e.setRegimeIva(d.regimeIva());
         bd.insertInto(EMPRESA).set(e).onConflict(EMPRESA.UNICA).doUpdate().set(e).execute();
+        var depois = valores(e);
+        // O que ficou igual não se regista.
+        depois.entrySet().removeIf(v -> Objects.equals(v.getValue(), antes.get(v.getKey())));
+        antes.keySet().retainAll(depois.keySet());
+        if (!depois.isEmpty()) auditoria.registar("empresa", "empresa", "ALTERAR", antes, depois, autor);
         return consultar();
+    }
+
+    private static Map<String, Object> valores(Record empresa) {
+        var valores = new LinkedHashMap<String, Object>(empresa.intoMap());
+        valores.remove("unica");
+        return valores;
     }
 }

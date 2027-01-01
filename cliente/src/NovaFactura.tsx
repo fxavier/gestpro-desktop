@@ -1,6 +1,6 @@
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from 'react';
-import { camposDe, Campo, ContextoCampos, Erro, Escolha, Espera, mudarEFocar, Titulo } from './comum';
+import { AvisoDeCredito, camposDe, Campo, ContextoCampos, Erro, Escolha, Espera, mudarEFocar, Titulo } from './comum';
 import { useIndisponivel, useTaxas } from './consultas';
 import { useSessao } from './contexto';
 import {
@@ -16,8 +16,8 @@ import {
 } from './dinheiro';
 import { diaDoVencimento, linhaNova, pedidoDe, taxaDaLinha, useEmissao, type Linha, type Rascunho } from './emissao';
 import { Escolher } from './Escolher';
-import { dia, doCampo, paraCampo } from './maputo';
-import { comTaxa } from './Produtos';
+import { taxasNoDia } from './iva';
+import { dia, diaMais, doCampo, paraCampo } from './maputo';
 import type { Esquemas } from './servidor';
 
 /** O que o contrato aceita. */
@@ -43,6 +43,7 @@ export function NovaFactura() {
           </Link>
         </p>
       )}
+      {emitida && !rascunho && <AvisoDeCredito aviso={emitida.avisoDeCredito} />}
       {emitida && !rascunho && (
         <button type="button" onClick={abrir}>
           Emitir outra
@@ -61,6 +62,7 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
   const razao = useIndisponivel('emitir');
   const idRazao = useId();
   const { taxas, erro: falhaDasTaxas, repetir: relerTaxas } = useTaxas();
+  const tabela = taxas?.iva ?? [];
   /** O que a pergunta mostra é o que se envia: fica tudo parado no momento em que se pede. */
   const [aConfirmar, setAConfirmar] = useState<Confirmar | null>(null);
   // Com uma razão para não emitir, a pergunta desaparece de vez, e não volta com o pedido antigo.
@@ -74,8 +76,8 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
   };
 
   // Depois de pedida, a taxa e as datas são as do pedido, mesmo que entretanto mudem.
-  const taxaDe = (linha: Linha, i: number) => pendente?.linhas[i]?.taxaIva ?? taxaDaLinha(linha, taxas);
   const emissao = pendente?.dataEmissao ?? rascunho.dataEmissao ?? new Date().toISOString();
+  const taxaDe = (linha: Linha, i: number) => pendente?.linhas[i]?.taxaIva ?? taxaDaLinha(linha, tabela, emissao);
   const vencimento = pendente ? paraCampo(pendente.dataVencimento).slice(0, 10) : diaDoVencimento(rascunho, emissao);
 
   const estimativas = rascunho.linhas.map((linha, i): ReturnType<typeof estimar> =>
@@ -98,7 +100,7 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
     evento.preventDefault();
     if (razao) return;
     try {
-      const pedido = pedidoDe(rascunho, taxas);
+      const pedido = pedidoDe(rascunho, tabela);
       esquecerErro();
       setAConfirmar({ pedido, cliente: rascunho.cliente?.nome ?? '', total: totais && emDinheiro(totais.total) });
     } catch (falta) {
@@ -148,7 +150,7 @@ function Formulario({ rascunho, noEcra }: { rascunho: Rascunho; noEcra: RefObjec
               key={linha.chave}
               numero={i + 1}
               linha={linha}
-              taxas={taxas}
+              taxas={taxasNoDia(tabela, diaMais(emissao, 0))}
               taxa={taxaDe(linha, i)}
               estimativa={estimativas[i] ?? { excede: {} }}
               comProdutos={pode('produtos:ver')}
@@ -333,7 +335,7 @@ function Cliente({ rascunho, erro }: { rascunho: Rascunho; erro?: string }) {
   );
 }
 
-function LinhaDoRascunho({
+export function LinhaDoRascunho({
   numero,
   linha,
   taxas,
@@ -368,7 +370,7 @@ function LinhaDoRascunho({
             <button
               type="button"
               className="secundario"
-              onClick={() => mudarEFocar(() => mudar({ produto: undefined }), `[data-foco="produto-${numero}"]`)}
+              onClick={() => mudarEFocar(() => mudar({ produto: undefined, taxaIva: taxa }), `[data-foco="produto-${numero}"]`)}
             >
               Retirar produto
             </button>
@@ -386,7 +388,7 @@ function LinhaDoRascunho({
                     produto,
                     descricao: produto.nome,
                     precoUnitario: produto.precoVenda.replace('.', ','),
-                    taxaIva: produto.taxaIva,
+                    taxaIva: '',
                   }),
                 `[name="${chave('descricao')}"]`,
               )
@@ -403,9 +405,10 @@ function LinhaDoRascunho({
       />
       <Campo rotulo="Desconto (MT)" inputMode="decimal" erro={estimativa.excede.desconto} {...texto('desconto')} />
       <Escolha rotulo="Taxa de IVA" name={chave('taxaIva')} value={taxa} onChange={(e) => mudar({ taxaIva: e.target.value })}>
-        {comTaxa(taxas, taxa).map((t) => (
+        {/* A escolhida pode não vigorar no dia: mostra-se na mesma, e o servidor decide. */}
+        {[...new Set([...taxas, taxa])].map((t) => (
           <option key={t} value={t}>
-            {emPercentagem(t)}
+            {t ? emPercentagem(t) : 'Sem taxa em vigor'}
           </option>
         ))}
       </Escolha>

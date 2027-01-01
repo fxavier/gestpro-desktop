@@ -49,7 +49,7 @@ export interface paths {
         put?: never;
         /**
          * @description Só enquanto não existir nenhum utilizador, e com o código de arranque que o servidor escreveu na pasta de dados.
-         *     Devolve o Código de recuperação, que não volta a ser mostrado.
+         *     Devolve o Código de recuperação, que não volta a ser mostrado. Emparelha o Posto que o chama, com o segredo que ele traz em `X-GestPro-Posto`.
          */
         post: operations["criarPrimeiroAdministrador"];
         delete?: never;
@@ -67,8 +67,96 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo. */
+        /**
+         * @description Define uma nova palavra-passe para um administrador com o Código de recuperação, e devolve um código novo.
+         *     Emparelha o Posto que o chama, com o segredo que ele traz em `X-GestPro-Posto`, salvo se já estiver activo. Com o limite cheio substitui o que não se usa há mais tempo e diz qual foi.
+         */
         post: operations["recuperarAdministrador"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recuperacao/codigo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Um Código de recuperação novo, que anula o anterior: para quem o perdeu, ou não chegou a vê-lo porque a resposta se perdeu.
+         *     Pede a palavra-passe outra vez, e uma errada conta para o bloqueio: CREDENCIAIS_INVALIDAS.
+         *     Com `codigoActual`, a chave das cópias de segurança mantém-se, e o código novo abre também as antigas que estejam ao lado de uma posterior; se estiver errado, CODIGO_RECUPERACAO_INVALIDO, sem mudar nada. Sem ele nasce outra chave: as cópias já feitas só abrem com o código da altura.
+         */
+        post: operations["gerarCodigoDeRecuperacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recuperacao/codigo/confirmacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Experimenta um Código de recuperação contra a chave que vai na cópia mais recente do destino. Não muda nada.
+         *     COPIAS_SEM_DESTINO; ou DESTINO_DAS_COPIAS_INDISPONIVEL, com `erro` nos detalhes: um dos de EstadoDasCopias, ou SEM_COPIAS.
+         */
+        post: operations["confirmarCodigo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O destino, a última cópia que correu bem, a última tentativa e o último teste do restauro.
+         *     Um destino que não responda em poucos segundos aparece com DESTINO_INACESSIVEL.
+         */
+        get: operations["consultarCopias"];
+        put?: never;
+        /**
+         * @description Começa uma cópia e responde logo: o fim vê-se em consultarCopias, quando `emCurso` passa a falso.
+         *     COPIAS_SEM_DESTINO, COPIAS_SEM_CODIGO e COPIAS_SEM_ESCOLHA dizem o que falta preparar; COPIA_EM_CURSO, também durante um teste; DESTINO_DAS_COPIAS_INDISPONIVEL, com `erro` nos detalhes.
+         */
+        post: operations["copiarAgora"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/copias/chave-do-fornecedor": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Se nós também podemos abrir as cópias, para quem perca o Código de recuperação. Não há resposta por omissão, e sem ela não se fazem cópias.
+         *     Vale das cópias seguintes em diante: as já feitas não mudam.
+         */
+        put: operations["escolherChaveDoFornecedor"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -214,6 +302,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/licenca/periodo-provisorio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Num computador novo, com uma cópia reposta: 7 × 24 h de trabalho com os módulos e limites da Licença do anterior, sem passar do fim da Tolerância dela. Uma vez por Instalação anterior e Revisão (PERIODO_PROVISORIO_JA_USADO). Importar a Licença desta Instalação termina-o.
+         *     SERIES_POR_CONFIRMAR enquanto as séries não estiverem decididas. PERIODO_PROVISORIO_INDISPONIVEL se nunca se repôs uma cópia de outra Instalação, se a Licença dela não se verifica ou já passou a Tolerância, ou se já houve uma desta.
+         */
+        post: operations["iniciarPeriodoProvisorio"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/licenca/desbloqueio": {
         parameters: {
             query?: never;
@@ -224,6 +332,48 @@ export interface paths {
         get?: never;
         put: operations["importarDesbloqueio"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/registo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O último número de cada série na base e no Registo externo deste servidor, lado a lado. Calcula-se em cada pedido.
+         *     POR_CONFIRMAR: nada se numera até decidirSeries. REGISTO_DE_SERIES_INDISPONIVEL se o ficheiro existir e não se conseguir ler: não é o mesmo que faltar. ATRASADO: o registo ainda não tem tudo o que a base tem; acerta-se sozinho na emissão seguinte, ou falta espaço no disco.
+         *     `destino` é o que diz a cópia do registo no destino das cópias de segurança. Não prova nada, mas desmente: se estiver à frente do registo, é REGISTO_DIVERGENTE e só se pode encerrar.
+         */
+        get: operations["consultarRegistoDeSeries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/series/decisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. Também SEM_PROVA se o destino das cópias já mostrou, desde que há o que decidir, que o registo está atrasado: tirar a pen ou pôr outra não o desfaz. DESTINO_DAS_COPIAS_INDISPONIVEL se ele não responder: repete-se, ou encerra-se.
+         *     ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+         *     NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje, que encerrar solta (não há documentos desse tipo e ano com data futura): encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
+         */
+        post: operations["decidirSeries"];
         delete?: never;
         options?: never;
         head?: never;
@@ -296,6 +446,7 @@ export interface paths {
         get?: never;
         put: operations["activarCliente"];
         post?: never;
+        /** @description O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele. */
         delete: operations["desactivarCliente"];
         options?: never;
         head?: never;
@@ -312,7 +463,7 @@ export interface paths {
         /** @description Por nome, 50 por página, com os inactivos. */
         get: operations["listarProdutos"];
         put?: never;
-        /** @description Recusado com SKU_EM_USO se já existir. */
+        /** @description Recusado com SKU_EM_USO ou CODIGO_BARRAS_EM_USO se já existir. Uma categoria que não exista dá NAO_ENCONTRADO. */
         post: operations["criarProduto"];
         delete?: never;
         options?: never;
@@ -330,7 +481,10 @@ export interface paths {
             cookie?: never;
         };
         get: operations["consultarProduto"];
-        /** @description Substitui todos os dados. Os documentos já emitidos não mudam. */
+        /**
+         * @description Substitui todos os dados. Os documentos já emitidos não mudam.
+         *     Deixar de controlar stock dá PRODUTO_COM_STOCK se houver saldo em algum armazém ou se o produto estiver numa contagem aberta.
+         */
         put: operations["alterarProduto"];
         post?: never;
         delete?: never;
@@ -394,6 +548,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contabilidade/contas/{codigo}/lancamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O que se lançou numa conta entre dois dias de Maputo, inclusive, do mais antigo para o mais recente, 50 por página. Os débitos e os créditos somam os do balancete do mesmo período.
+         *     NAO_ENCONTRADO se a conta não existir.
+         */
+        get: operations["listarLancamentosDaConta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contabilidade/lancamentos/{id}": {
         parameters: {
             query?: never;
@@ -437,6 +611,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/faturas/contingencia": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description PROVISÓRIO até à resposta à questão C7. Regista uma factura já passada em papel numa paragem, com o número e a data do papel. Conta como as outras na dívida, no IVA, na conta-corrente e nos documentos do mês, e recebe-se e corrige-se como elas. Não gasta números nossos, não tem PDF (FATURA_SEM_PDF) e não mexe em stock: a saída regista-se à parte.
+         *     O `id` é escolhido pelo Posto, como em emitirFatura: repetir devolve a mesma, e com outros dados recusa com FATURA_JA_EMITIDA. O número guarda-se em maiúsculas e sem espaços a mais; se já houver uma factura com ele, PAPEL_JA_REGISTADO, com o id dela em `fatura` nos detalhes.
+         *     O total que fica é o do papel. Se diferir do das linhas até 0,01 por linha, a diferença vai para o IVA da linha com mais IVA; se for mais, ou se todas forem isentas, TOTAL_DIFERENTE_DO_PAPEL, com `calculado` nos detalhes.
+         *     Os `recebimentos` gravam-se no mesmo passo, com as regras e as recusas de receberFatura; se um falhar, não fica nada. O dinheiro entra na sessão de caixa aberta agora, com a data de hoje. Com cliente identificado são opcionais e podem ser parciais. Do Consumidor Final têm de somar o total do papel: PAGAMENTOS_NAO_BATEM_TOTAL, com `total` nos detalhes.
+         *     As datas são dias de Maputo. Uma data futura dá PEDIDO_INVALIDO; pode ser anterior à da última factura, e as taxas são as que vigoravam nesse dia (TAXA_IVA_SEM_VIGENCIA). Um produto arquivado aceita-se.
+         *     Outras recusas: EMPRESA_POR_PREENCHER, NAO_ENCONTRADO (cliente ou produto), CLIENTE_NAO_ATIVO, MOTIVO_ISENCAO_EM_FALTA, DESCONTO_EXCEDE_A_LINHA, VENCIMENTO_ANTERIOR_A_EMISSAO.
+         */
+        post: operations["registarFaturaDeContingencia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/faturas/integridade": {
         parameters: {
             query?: never;
@@ -444,8 +642,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Recalcula a cadeia de hashes de todas as séries e confere cada fatura com o seu lançamento. */
+        /** @description Recalcula a cadeia de hashes de todas as séries, e a das facturas de contingência, e confere cada fatura com o seu lançamento. Uma de contingência que falte no meio da cadeia aparece como CONTINGENCIA/0/ e a ordem em que se registou. */
         get: operations["verificarFaturas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/integridade/ultima": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A última verificação de integridade, pedida ou feita sozinha pelo servidor (uma vez por noite; ver servidor.md). Sem `feitaEm`, ainda não houve nenhuma nesta base. Com `feitaEm` e sem `resultado`, começou e não chegou ao fim. */
+        get: operations["consultarUltimaVerificacao"];
         put?: never;
         post?: never;
         delete?: never;
@@ -481,10 +696,1583 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
+        /** @description O PDF guardado. Se ainda não existir, gera-o e guarda-o. Uma factura de contingência não tem: FATURA_SEM_PDF. Cada entrega fica no registo de impressões, porque quem tem o ficheiro o pode imprimir: se já houve outra impressão ou entrega deste documento que não se saiba ter falhado, vem com «2.ª via» no alto de cada folha, escrita numa cópia. O guardado não muda. Um HEAD dá NAO_ENCONTRADO, para não gastar uma entrega. Recusado com PDF_POR_GERAR se isso falhar, e com PDF_ALTERADO se o ficheiro guardado faltar ou não bater com o SHA-256 gravado. Recusado com FATURA_ALTERADA se a fatura já não bater com o seu hash, e com SERIE_INCOMPLETA se faltar a anterior. Uma letra que o tipo de letra não tem, ou um carácter de controlo, sai como «?»; o documento guardado e o hash não mudam. */
         get: operations["descarregarFatura"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todas, por nome, incluindo as arquivadas. */
+        get: operations["listarCategorias"];
+        put?: never;
+        /** @description Recusado com CATEGORIA_EM_USO se o nome já existir, mesmo arquivada. */
+        post: operations["criarCategoria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Não muda a conta de vendas. */
+        put: operations["alterarCategoria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarCategoria"];
+        post?: never;
+        /** @description Arquiva-a. Os produtos ficam nela. */
+        delete: operations["desactivarCategoria"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/categorias/{id}/conta-vendas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Vazia: a família volta à 711. Recusado com CONTA_VENDAS_INVALIDA. As facturas já emitidas não mudam. */
+        put: operations["definirContaDeVendas"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/armazens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todos, por código. */
+        get: operations["listarArmazens"];
+        put?: never;
+        /** @description Recusado com ARMAZEM_EM_USO, ou com LIMITE_DE_ARMAZENS se a Licença não permitir mais. */
+        post: operations["criarArmazem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/armazens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description O código não muda: outro dá PEDIDO_INVALIDO. */
+        put: operations["alterarArmazem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/armazens/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Conta para o limite da Licença: LIMITE_DE_ARMAZENS. */
+        put: operations["activarArmazem"];
+        post?: never;
+        /** @description Mesmo com stock, que fica lá. */
+        delete: operations["desactivarArmazem"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/saldos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarSaldos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/alertas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Produtos activos cujo saldo, somado em todos os armazéns, é menor do que o mínimo. Igual não alerta. No máximo 500. */
+        get: operations["listarAlertasDeStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/movimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Do mais recente para o mais antigo. Uma transferência são dois movimentos com o mesmo pedido. */
+        get: operations["listarMovimentosDeStock"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/entradas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+         *     Recusado com ARMAZEM_INACTIVO, PRODUTO_SEM_STOCK ou, com a razão StockInicial, STOCK_INICIAL_REPETIDO.
+         */
+        post: operations["registarEntradaDeStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/saidas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+         *     Recusado com STOCK_INSUFICIENTE; os detalhes trazem produto, nome, disponivel e pedido.
+         */
+        post: operations["registarSaidaDeStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/transferencias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO.
+         *     Imediata. A origem tem de ser diferente do destino.
+         */
+        post: operations["transferirStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarContagens"];
+        put?: never;
+        /** @description De um só armazém. Os itens são os produtos que já lá tiveram stock. Recusado com CONTAGEM_EM_ABERTO. */
+        post: operations["abrirContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Numa contagem cega ainda aberta, os itens não trazem saldoSistema nem diferenca. */
+        get: operations["consultarContagem"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/itens/{produto}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Fixa outra vez o saldo do sistema com o desse momento: vender antes ou depois de contar não estraga a diferença.
+         *     Recontar apaga a justificação. Repetir o mesmo `id` devolve o item como está, mesmo que entretanto se tenha vendido. Um produto que ainda não estava na contagem é acrescentado.
+         */
+        put: operations["contarItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/itens/{produto}/justificacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Aceita a diferença sem ajustar o stock. Só depois de contado: ITEM_POR_CONTAR. */
+        put: operations["justificarItem"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/reconciliacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Aplica as diferenças ao saldo actual e não volta atrás. Recusado com ITENS_PENDENTES.
+         *     Uma diferença acima de 5%, ou qualquer uma sobre saldo zero, ajustada ou justificada, exige também a permissão inventario:contagens:aprovar-discrepancia: DISCREPANCIA_SEM_APROVACAO.
+         *     Se o saldo actual já não chegar para uma diferença, STOCK_INSUFICIENTE.
+         */
+        post: operations["reconciliarContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/conclusao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só depois de reconciliada: CONTAGEM_POR_RECONCILIAR. */
+        post: operations["concluirContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contagens/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só antes de reconciliar: CONTAGEM_NAO_ABERTA. */
+        post: operations["cancelarContagem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todos, por código, com o caixa aberto de cada um. */
+        get: operations["listarTerminais"];
+        put?: never;
+        /** @description Recusado com TERMINAL_EM_USO. */
+        post: operations["criarTerminal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["alterarTerminal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarTerminal"];
+        post?: never;
+        /** @description Recusado com TERMINAL_COM_CAIXA_ABERTO. */
+        delete: operations["desactivarTerminal"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Da mais recente para a mais antiga. */
+        get: operations["listarSessoesDeCaixa"];
+        put?: never;
+        /**
+         * @description Quem abre é o responsável. Repetir com o mesmo id devolve a que já existe. Com outros dados, ou de outra pessoa, dá OPERACAO_JA_REGISTADA.
+         *     Recusado com TERMINAL_INACTIVO ou TERMINAL_COM_CAIXA_ABERTO.
+         */
+        post: operations["abrirCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Aberta, os totais somam-se dos movimentos; terminada, são os do fecho. */
+        get: operations["consultarSessaoDeCaixa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/movimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["listarMovimentosDeCaixa"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/reforcos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir com o mesmo id não o faz duas vezes; com outros dados dá MOVIMENTO_JA_REGISTADO. Recusado com SESSAO_CAIXA_FECHADA.
+         *     No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
+         */
+        post: operations["reforcarCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/sangrias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Como o reforço. Recusado também com SALDO_DE_CAIXA_INSUFICIENTE.
+         *     No caixa de outra pessoa exige caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO.
+         */
+        post: operations["sangrarCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/fecho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Fecha também as sessões POS que lá estejam. Uma diferença não impede o fecho.
+         *     O caixa de outra pessoa exige também caixa:fechar_de_outro: SESSAO_CAIXA_DE_OUTRO. Recusado com SESSAO_CAIXA_FECHADA.
+         */
+        post: operations["fecharCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só sem movimentos além da abertura: CAIXA_COM_MOVIMENTOS. De outra pessoa, como no fecho. */
+        post: operations["cancelarCaixa"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/{id}/recebimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["listarRecebimentos"];
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
+         *     Recusado com PAGAMENTO_EXCEDE_SALDO, ou PAGAMENTO_ANTERIOR_A_EMISSAO (comparam-se dias de Maputo).
+         */
+        post: operations["receberFatura"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recebimentos/{id}/anulacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Lançamento contrário ao do recebimento. O dinheiro sai da sessão de caixa indicada. Recusado com RECEBIMENTO_JA_ANULADO, SALDO_DE_CAIXA_INSUFICIENTE ou, se esse Terminal POS é de outro Posto, TERMINAL_DE_OUTRO_POSTO.
+         *     Recusado com RECEBIMENTO_JA_DEVOLVIDO se, sem ele, ficasse recebido menos do que as notas de crédito da factura já devolveram. Com `naoCobrado`, só para CHEQUE e TRANSFERENCIA (senão PEDIDO_INVALIDO), diz-se que o dinheiro nunca entrou, e essa recusa não se aplica: o que as notas devolveram volta a estar em aberto na factura. Um recebimento lançado depois por engano anula-se, se só se voltar a esse ponto e não se tiver devolvido mais nada; um engano de antes anula-se primeiro, e só depois se regista o não cobrado. E com CLIENTE_TECNICO se a factura for do Consumidor Final, que ficava a dever: corrige-se com uma nota de crédito.
+         */
+        post: operations["anularRecebimento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarNotasDeCredito"];
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+         *     Cada linha credita uma linha da factura, com o preço, a taxa e a conta dela. A que esgota a quantidade leva o que sobra do valor.
+         *     Não muda o que está em aberto na factura: isso faz a liquidação. Recusado com NC_EXCEDE_FATURA ou NOTA_ANTERIOR_A_FATURA. As outras recusas são as de emitirFatura.
+         */
+        post: operations["emitirNotaDeCredito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarNotaDeCredito"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Como descarregarFatura. */
+        get: operations["descarregarNotaDeCredito"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito/{id}/liquidacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Abate primeiro o que está em aberto na factura e devolve o resto, que nunca passa do que se recebeu. Só pede meio se houver o que devolver: DEVOLUCAO_SEM_MEIO, com aDevolver nos detalhes.
+         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, CONTA_BANCARIA_INVALIDA.
+         *     Recusado com NOTA_JA_TERMINADA se já estiver liquidada ou cancelada.
+         */
+        post: operations["liquidarNotaDeCredito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA. */
+        post: operations["cancelarNotaDeCredito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarNotasDeDebito"];
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+         *     A natureza dá a conta creditada: ACERTO_PRECO 711, JUROS_MORA 781, PENALIZACAO 769. As outras pedem-na: CONTA_CREDITO_INVALIDA se faltar ou não for da classe certa.
+         *     Recusado com FATURA_DE_OUTRO_CLIENTE. As outras recusas são as de emitirFatura.
+         */
+        post: operations["emitirNotaDeDebito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarNotaDeDebito"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Como descarregarFatura. */
+        get: operations["descarregarNotaDeDebito"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito/{id}/recebimentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, CONTA_BANCARIA_INVALIDA.
+         *     Pelo total, de uma só vez: outro valor dá PAGAMENTO_EXCEDE_SALDO ou PEDIDO_INVALIDO.
+         */
+        post: operations["receberNotaDeDebito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Como a de crédito. Só por receber: NOTA_JA_TERMINADA. */
+        post: operations["cancelarNotaDeDebito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturacao/documentos-do-mes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Todos os documentos de um mês de Maputo, para conferir e para o ficheiro mensal da AT. O formato oficial desse ficheiro não é conhecido e não se produz aqui. */
+        get: operations["listarDocumentosDoMes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturacao/documentos-do-mes/csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os mesmos documentos num CSV para o contabilista, uma linha por documento e as colunas `base_` e `iva_` de cada taxa que o mês tenha. Não é o ficheiro oficial da AT. Os valores são os do documento, sempre positivos; a coluna `efeito` (1, -1 numa nota de crédito, 0 num cancelado) diz por quanto se multiplicam para somar o mês. Um de cada vez por utilizador: EXPORTACAO_EM_CURSO. O formato está em `exportacao.md`. */
+        get: operations["exportarDocumentosDoMes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}/conta-corrente": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description O que o cliente deve e os documentos que o explicam, do mais recente para o mais antigo. As notas de débito contam. */
+        get: operations["consultarContaCorrente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/{id}/historico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Os documentos do cliente (facturas, notas, recebimentos e anulações, devoluções e cancelamentos), com o número da venda nos que vieram do POS, e as vezes que foi desactivado e activado. A linha COMPENSACAO, que a conta-corrente não tem, mostra o que uma nota de crédito abateu a uma factura: não é um segundo crédito, não tem débito nem crédito e não muda nenhum saldo. Do mais recente para o mais antigo, 50 por página. Calcula-se na leitura. */
+        get: operations["consultarHistoricoDoCliente"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/diagnostico": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O pacote para o suporte: um zip com um ficheiro JSON por assunto (versões, base de dados, licença e módulos, séries, taxas, cópias de segurança, disco, configuração e os registos recentes, só desde o arranque). Sem dados pessoais nem segredos. Funciona em Leitura e sem licença. */
+        get: operations["descarregarDiagnostico"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/exportacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Tudo o que é do cliente, num zip: um CSV por tabela, os PDF fiscais guardados, um LEIA-ME e um manifesto com o SHA-256 de cada ficheiro. O formato está em `exportacao.md`.
+         *     Funciona em Leitura, sem Licença, com o relógio recuado e seja qual for o estado dos módulos. Tem dados pessoais, e não serve para repor: para isso há as cópias.
+         *     É MANUTENCAO porque fica na auditoria. Uma de cada vez: EXPORTACAO_EM_CURSO. O corpo não traz o tamanho, e uma falha a meio corta a ligação: um corpo que não acabe como deve ser não presta.
+         */
+        get: operations["exportarTudo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fornecedores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarFornecedores"];
+        put?: never;
+        /** @description Recusado com FORNECEDOR_EM_USO se o código ou o NUIT já existir. */
+        post: operations["criarFornecedor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fornecedores/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarFornecedor"];
+        put: operations["alterarFornecedor"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fornecedores/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarFornecedor"];
+        post?: never;
+        /** @description O motivo é opcional e fica na Auditoria; o do cliente aparece também no histórico dele. */
+        delete: operations["desactivarFornecedor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-bancarias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarContasBancarias"];
+        put?: never;
+        /** @description A conta do plano tem de ser de depósitos (12) e aceitar lançamentos: CONTA_BANCARIA_INVALIDA. */
+        post: operations["criarContaBancaria"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-bancarias/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["alterarContaBancaria"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-bancarias/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["activarContaBancaria"];
+        post?: never;
+        delete: operations["desactivarContaBancaria"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/auditoria": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Do mais recente para o mais antigo. */
+        get: operations["listarAuditoria"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/produtos/importacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+         *     O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+         */
+        post: operations["importarProdutos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/clientes/importacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+         *     O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+         */
+        post: operations["importarClientes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/fornecedores/importacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+         *     O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+         */
+        post: operations["importarFornecedores"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/stock/importacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Tudo ou nada. Com erros, responde 200 com eles todos, por linha, e não grava. Com simular, nunca grava.
+         *     O mesmo ficheiro duas vezes dá IMPORTACAO_REPETIDA. Aceita .csv e .xlsx, até 5 MB e 20 000 linhas: FICHEIRO_ILEGIVEL. As colunas estão em importacao.md.
+         */
+        post: operations["importarStockInicial"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/terminais/{id}/armazem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description NAO_ENCONTRADO enquanto não se definir. */
+        get: operations["consultarArmazemDoTerminal"];
+        /** @description De que armazém este Terminal POS vende. */
+        put: operations["definirArmazemDoTerminal"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/sessoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description A sessão do próprio no caixa aberto deste terminal. Se já a tiver aberta, devolve-a. Recusado com TERMINAL_SEM_CAIXA ou TERMINAL_SEM_ARMAZEM. */
+        post: operations["abrirSessaoPos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/sessoes/{id}/fecho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Só a própria: SESSAO_POS_DE_OUTRO. */
+        post: operations["fecharSessaoPos"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/produtos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Por nome, código ou código de barras exacto. Só activos, no máximo 50, com o disponível no armazém do terminal. */
+        get: operations["procurarProdutosPos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/vendas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarVendas"];
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+         *     Stock, factura, lançamento e caixa na mesma transacção. O preço e a taxa são os do produto. Os pagamentos, sem o troco, somam o total ao cêntimo: PAGAMENTOS_NAO_BATEM_TOTAL, com total nos detalhes.
+         *     Sem parte a crédito sai uma Factura-Recibo; com ela, uma Factura, e é preciso cliente: CLIENTE_OBRIGATORIO.
+         *     Recusado com SESSAO_POS_FECHADA, SESSAO_POS_DE_OUTRO, SESSAO_CAIXA_FECHADA, STOCK_INSUFICIENTE, PRODUTO_INACTIVO e com as recusas de emitirFatura.
+         */
+        post: operations["vender"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/vendas/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarVenda"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/vendas/{id}/devolucoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Repetir o pedido com o mesmo id e os mesmos dados devolve o que já existe; com outros dados dá OPERACAO_JA_REGISTADA.
+         *     Sem linhas anula o que resta da venda; com elas devolve parte. Emite a nota de crédito, repõe o stock no armazém de onde saiu e devolve o dinheiro que passe da dívida.
+         *     Anular exige vendas:cancelar e devolver exige vendas:devolucoes:processar. O dinheiro sai do caixa onde o autor tem sessão POS aberta: SESSAO_POS_FECHADA, SALDO_DE_CAIXA_INSUFICIENTE. Os meios têm de somar o que há a devolver: PAGAMENTOS_NAO_BATEM_TOTAL, com aDevolver nos detalhes.
+         *     Cada meio pede ainda a sua permissão, a quem devolve ou a quem aprova: caixa:operar para o dinheiro, financas:banca:escrita para os outros. Senão, MEIO_PAGAMENTO_SEM_PERMISSAO.
+         *     A aprovação só se pede depois de o valor estar certo: APROVACAO_NECESSARIA e MEIO_PAGAMENTO_SEM_PERMISSAO trazem `total` nos detalhes, o da nota de crédito, para quem aprova o ver. O pedido aprovado devolve-o em `totalAprovado`: se faltar, ou já não for o total da nota, a aprovação não serve e volta a APROVACAO_NECESSARIA, com o valor certo. Quem tem a permissão não precisa de o mandar, mas se mandar outro valor recusa-se da mesma maneira.
+         *     Recusado com VENDA_JA_ANULADA ou NC_EXCEDE_FATURA. Anular recusa-se com VENDA_COM_NOTA_CREDITO enquanto a factura tiver uma nota de crédito por liquidar.
+         */
+        post: operations["devolverVenda"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarPostos"];
+        put?: never;
+        /**
+         * @description Gasta um código de Emparelhamento. O Posto fica com o segredo que traz em `X-GestPro-Posto`: é a ligação nativa que o cria e o guarda, antes de pedir. Se esse segredo já for de um Posto activo, devolve-o e não gasta o código.
+         *     Código errado, gasto ou expirado: CODIGO_EMPARELHAMENTO_INVALIDO. LIMITE_DE_POSTOS não gasta o código. Passa em Leitura.
+         */
+        post: operations["emparelharPosto"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/codigos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Vale 10 minutos e uma só vez. Anula o código anterior de quem o pede. */
+        post: operations["gerarCodigoDeEmparelhamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Termina a sessão desse Posto. Não se reactiva: emparelha-se de novo. Recusa o Posto de quem pede com POSTO_EM_USO. */
+        delete: operations["desactivarPosto"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/terminais-pos/{id}/posto": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** @description Passa o Terminal POS para outro Posto, mesmo com o caixa aberto. O Posto larga o Terminal que tinha. Sem `posto`, fica sem nenhum. */
+        put: operations["ligarTerminalAoPosto"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessao/operadores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Quem pode entrar por PIN neste Posto: conta activa, PIN definido e permissão pos:operar. Exige o Posto, não a sessão. */
+        get: operations["listarOperadores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sessao/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** @description O próprio, com a palavra-passe actual. Recusa repetidos e sequências com PIN_FRACO. */
+        put: operations["definirPin"];
+        /** @description Abre uma sessão que só passa nas operações com `x-por-pin` e termina a anterior deste Posto. À quinta falha seguida, PIN_BLOQUEADO até a pessoa entrar com a palavra-passe. */
+        post: operations["entrarComPin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/utilizadores/{id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Mesma regra de desactivarUtilizador sobre quem pode gerir quem. */
+        delete: operations["apagarPin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/taxas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O pacote de taxas em uso e a tabela do IVA, com as que já acabaram e as que ainda não começaram. Basta a sessão. */
+        get: operations["consultarTaxas"];
+        /**
+         * @description Um ficheiro `.taxas`: ver `taxas-v1.md`. Passa em Leitura. Repetir o mesmo não altera nada.
+         *     TAXAS_ILEGIVEIS, CHAVE_DESCONHECIDA, ASSINATURA_INVALIDA, VERSAO_NAO_SUPORTADA, PACOTE_ANTERIOR, PACOTE_EM_CONFLITO, TAXAS_INCOMPLETAS.
+         */
+        put: operations["importarTaxas"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/taxas/documentos-afectados": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Os documentos emitidos com uma taxa que a tabela em uso não tem em vigor na data deles, por ordem de emissão: ver «Documentos afectados» em `taxas-v1.md`.
+         *     Calcula-se em cada pedido, e nenhum documento se altera. As notas de crédito não contam. Responde também com a Faturação desligada.
+         */
+        get: operations["listarDocumentosAfectados"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/faturas/{id}/impressoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Talões e entregas do PDF desta factura, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso. */
+        get: operations["listarImpressoes"];
+        put?: never;
+        /**
+         * @description O talão da factura ou da Factura-Recibo, que é o próprio documento fiscal, em octetos ESC/POS para o comando nativo `imprimir`. Regista a impressão antes de a entregar.
+         *     Leva «2.ª via» se já houve outra impressão, ou entrega do PDF, que não se saiba ter falhado. Só a primeira via de uma venda com numerário abre a gaveta.
+         *     Numa venda do POS mostra cada meio de pagamento com o que o cliente entregou, o troco e o que fica em dívida.
+         *     O `id` é do Posto. Repetir o pedido depois de uma falha de rede devolve os mesmos octetos. Dá OPERACAO_JA_REGISTADA com outros dados, de outra pessoa ou de outro Posto, e também depois de se dizer o resultado: para imprimir outra vez usa-se outro `id`.
+         *     Recusado com FATURA_ALTERADA e SERIE_INCOMPLETA, como o PDF, e com REGISTO_DE_SERIES_INDISPONIVEL se o número ainda não estiver no Registo externo: nada fica registado.
+         */
+        post: operations["imprimirDocumento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-credito/{id}/impressoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Talões e entregas do PDF desta nota, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso. */
+        get: operations["listarImpressoesDaNotaDeCredito"];
+        put?: never;
+        /** @description Como imprimirDocumento. Nunca abre a gaveta. */
+        post: operations["imprimirNotaDeCredito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/notas-debito/{id}/impressoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Talões e entregas do PDF desta nota, do mais antigo para o mais recente, 50 por página. Sem `resultado`, não se sabe: conta como impresso. */
+        get: operations["listarImpressoesDaNotaDeDebito"];
+        put?: never;
+        /** @description Como imprimirDocumento. Nunca abre a gaveta. */
+        post: operations["imprimirNotaDeDebito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/impressoes/{id}/resultado": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description O que aconteceu a uma impressão. Só o Posto que a pediu o diz; de outro dá NAO_ENCONTRADO. Cada uma tem um só resultado: repetir o mesmo não faz nada, outro dá OPERACAO_JA_REGISTADA.
+         *     Um PDF entregue conta sempre: com FALHOU dá PEDIDO_INVALIDO.
+         *     Só com FALHOU a impressão deixa de contar para a «2.ª via». Por isso, numa impressora que não confirma, só se envia quando o operador diz que não saiu ou segue em frente.
+         */
+        put: operations["registarResultado"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/impressoes/prova": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Folha para escolher a largura e a página de código da impressora, em octetos ESC/POS. Traz as quatro páginas com o número que a Epson lhes dá, e a do pedido se for outra. Não grava nada nem abre a gaveta. */
+        post: operations["folhaDeTeste"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/caixa/sessoes/{id}/resumo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description O resumo de um caixa já fechado ou cancelado, em octetos ESC/POS. Com ele aberto dá TERMINAL_COM_CAIXA_ABERTO, porque a contagem é cega e o papel mostrava o esperado. Não é um documento fiscal: não se regista nem leva «2.ª via», e não abre a gaveta. */
+        post: operations["imprimirResumoDeCaixa"];
         delete?: never;
         options?: never;
         head?: never;
@@ -507,9 +2295,18 @@ export interface components {
             campos?: {
                 [key: string]: string;
             };
+            /** @description O que ajuda a resolver, nas operações que o dizem. Os nomes estão na descrição de cada uma. */
+            detalhes?: {
+                [key: string]: string;
+            };
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL" | "PERIODO_PROVISORIO_INDISPONIVEL" | "PERIODO_PROVISORIO_JA_USADO" | "EXPORTACAO_EM_CURSO";
+        /** @description Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre. */
+        AvisoDeCredito: {
+            utilizado: components["schemas"]["Dinheiro"];
+            limite: components["schemas"]["Dinheiro"];
+        };
         Saude: {
             /** @enum {string} */
             servidor: "OK";
@@ -523,6 +2320,8 @@ export interface components {
         Papeis: ("ADMIN" | "GESTOR" | "FINANCEIRO" | "OPERADOR" | "LEITURA")[];
         CodigoRecuperacao: {
             codigoRecuperacao: string;
+            /** @description Nome do Posto que a recuperação desactivou, por o limite estar cheio */
+            postoSubstituido?: string;
         };
         UtilizadorAutenticado: {
             /** Format: uuid */
@@ -554,10 +2353,13 @@ export interface components {
             dependeDe: components["schemas"]["CodigoModulo"][];
         };
         Licenca: {
-            /** @enum {string} */
-            situacao: "VALIDA" | "TOLERANCIA" | "LEITURA";
+            /**
+             * @description PROVISORIA: num computador novo, vale por uns dias a Licença do anterior, que é a que aqui se descreve
+             * @enum {string}
+             */
+            situacao: "VALIDA" | "TOLERANCIA" | "PROVISORIA" | "LEITURA";
             relogioRecuado: boolean;
-            /** @description Há mais utilizadores activos do que a Licença permite */
+            /** @description Há mais utilizadores activos */
             excedida: boolean;
             /**
              * @description Porque não há licença verificável. Ausente se ela existe, mesmo expirada.
@@ -570,12 +2372,22 @@ export interface components {
             validaAte?: string;
             /** Format: date-time */
             toleranciaAte?: string;
-            /** @description Até validaAte ou, em Tolerância, até toleranciaAte. Períodos de 24 h, arredondados para cima. Ausente em LEITURA. A interface avisa os administradores a partir de 30, com mais destaque a partir de 15 e de 7, e sempre em Tolerância */
+            /** @description Até validaAte; em Tolerância, até toleranciaAte; em PROVISORIA, até periodoProvisorio.ate. Períodos de 24 h, arredondados para cima. Ausente em LEITURA. A interface avisa os administradores a partir de 30, com mais destaque a partir de 15 e de 7, e sempre em Tolerância */
             diasRestantes?: number;
             limites?: {
                 utilizadores: number | null;
                 postos: number | null;
                 armazens: number | null;
+            };
+            /** @description Só num computador novo, depois de repor uma cópia que traga a Licença do anterior, e até se importar uma desta Instalação. */
+            periodoProvisorio?: {
+                /** @description Pode pedir-se com iniciarPeriodoProvisorio. Falso se está a decorrer ou já terminou */
+                porIniciar: boolean;
+                /**
+                 * Format: date-time
+                 * @description O fim, já passado se terminou. Por iniciar, o que teria se começasse agora
+                 */
+                ate: string;
             };
         };
         /** @description Resposta. Sempre com 2 casas */
@@ -621,6 +2433,8 @@ export interface components {
             endereco?: string;
             cidade?: string;
             diasPagamento: number;
+            /** @description Só avisa. `0` retira-o. Ausente: fica como está, ou sem limite num cliente novo */
+            limiteCredito?: string;
         };
         Cliente: {
             /** Format: uuid */
@@ -637,13 +2451,21 @@ export interface components {
             endereco?: string;
             cidade?: string;
             diasPagamento: number;
+            /** @description Só avisa. Ausente: sem limite */
+            limiteCredito?: string;
         };
         DadosDoProduto: {
             sku: string;
             nome: string;
             unidadeMedida: string;
             precoVenda: components["schemas"]["Preco"];
-            taxaIva: components["schemas"]["Taxa"];
+            categoriaIva: components["schemas"]["CategoriaIva"];
+            /** Format: uuid */
+            categoria?: string;
+            codigoBarras?: string;
+            stockMinimo?: components["schemas"]["QuantidadeOuZero"];
+            /** @description Por omissão, verdadeiro. Falso num serviço: vende-se sem baixar stock */
+            controlaStock?: boolean;
         };
         Produto: {
             /** Format: uuid */
@@ -653,7 +2475,15 @@ export interface components {
             nome: string;
             unidadeMedida: string;
             precoVenda: components["schemas"]["Dinheiro"];
-            taxaIva: components["schemas"]["Taxa"];
+            categoriaIva: components["schemas"]["CategoriaIva"];
+            /** @description A que vigora hoje. Ausente se a categoria não tem taxa neste dia: não se vende */
+            taxaIva?: string;
+            /** Format: uuid */
+            categoria?: string;
+            codigoBarras?: string;
+            stockMinimo: components["schemas"]["QuantidadeOuZero"];
+            /** @description Falso num serviço */
+            controlaStock: boolean;
         };
         PaginaClientes: {
             itens: components["schemas"]["Cliente"][];
@@ -704,6 +2534,27 @@ export interface components {
             valorTotal: components["schemas"]["Dinheiro"];
             partidas: components["schemas"]["Partida"][];
         };
+        PaginaLancamentosDaConta: {
+            itens: components["schemas"]["LancamentoDaConta"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        /** @description Uma partida desta conta. Um lançamento com duas aparece duas vezes */
+        LancamentoDaConta: {
+            /** Format: uuid */
+            lancamento: string;
+            /** Format: date-time */
+            data: string;
+            diario: string;
+            periodo: string;
+            /** @description Seis algarismos */
+            numero: string;
+            /** @description O da partida */
+            historico: string;
+            /** @enum {string} */
+            lado: "DEBITO" | "CREDITO";
+            valor: components["schemas"]["Dinheiro"];
+        };
         PedidoDeLinha: {
             /** Format: uuid */
             produto?: string;
@@ -727,6 +2578,27 @@ export interface components {
             dataVencimento: string;
             observacoes?: string;
             linhas: components["schemas"]["PedidoDeLinha"][];
+        };
+        PedidoDeContingencia: {
+            /** Format: uuid */
+            id: string;
+            /** @description O do papel. Letras, algarismos (pelo menos um), espaços, ponto, traço e barra, sem a forma dos nossos números (FAT/2026/000001) */
+            numero: string;
+            /**
+             * Format: uuid
+             * @description O do Consumidor Final é sempre 00000000-0000-4000-8000-000000000999
+             */
+            cliente: string;
+            /** Format: date */
+            dataEmissao: string;
+            /** Format: date */
+            dataVencimento: string;
+            observacoes?: string;
+            /** @description O que está escrito no papel, com IVA */
+            total: components["schemas"]["Preco"];
+            linhas: components["schemas"]["PedidoDeLinha"][];
+            /** @description Obrigatório no Consumidor Final, e a somar o total. `recebidoEm` tem de ser de hoje */
+            recebimentos?: components["schemas"]["NovoRecebimento"][];
         };
         LinhaDeFatura: {
             /** Format: uuid */
@@ -752,9 +2624,14 @@ export interface components {
             dataEmissao: string;
             /** Format: date-time */
             dataVencimento: string;
-            /** @description Calculado na leitura. Passou o dia de vencimento em Maputo */
+            /** @description Calculado na leitura. Passou o dia de vencimento em Maputo e há valor em aberto */
             vencida: boolean;
             total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO";
+            emAberto: components["schemas"]["Dinheiro"];
+            /** @description Só nas facturas registadas do papel, e sempre verdadeiro. Não têm PDF */
+            contingencia?: boolean;
         };
         Fatura: {
             /** Format: uuid */
@@ -767,9 +2644,14 @@ export interface components {
             dataEmissao: string;
             /** Format: date-time */
             dataVencimento: string;
-            /** @description Calculado na leitura. Passou o dia de vencimento em Maputo */
+            /** @description Calculado na leitura. Passou o dia de vencimento em Maputo e há valor em aberto */
             vencida: boolean;
             total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO";
+            emAberto: components["schemas"]["Dinheiro"];
+            /** @description Só nas facturas registadas do papel, e sempre verdadeiro. Não têm PDF */
+            contingencia?: boolean;
             /** Format: uuid */
             cliente: string;
             clienteNuit: components["schemas"]["Nuit"];
@@ -781,15 +2663,1116 @@ export interface components {
             /** Format: uuid */
             lancamento: string;
             linhas: components["schemas"]["LinhaDeFatura"][];
+            avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
+            /** @description Só na resposta ao registo de uma factura de contingência com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
+        };
+        RegistoDeSeries: {
+            /** @enum {string} */
+            situacao: "EM_DIA" | "ATRASADO" | "POR_CONFIRMAR";
+            /**
+             * @description Só com POR_CONFIRMAR
+             * @enum {string}
+             */
+            motivo?: "REPOSICAO" | "BASE_ATRASADA" | "REGISTO_EM_FALTA" | "REGISTO_DIVERGENTE";
+            /** Format: date-time */
+            detectadoEm?: string;
+            /**
+             * Format: date-time
+             * @description De quando é a cópia reposta, se se sabe
+             */
+            copiaDe?: string;
+            /** @description Só vem se for verdadeiro: a cópia do registo no destino está lá e não se percebe o que diz */
+            destinoIlegivel?: boolean;
+            /** @description Verdadeiro se há o que decidir, o registo prova os últimos números e o destino das cópias nunca o desmentiu e responde */
+            podeContinuar: boolean;
+            /**
+             * @description Porque é que ENCERRAR é a única decisão que agora se aceita. Só vem nesse caso, e calcula-se em cada pedido.
+             *     RELOGIO_ADIANTADO: não há nada por decidir, mas encerrou-se com o relógio adiantado, e há uma série aberta, sem números, que só aceita datas depois de hoje e que encerrar solta. Não vem se o que a prende são documentos já emitidos com data futura. DESMENTIDO: o destino das cópias já mostrou que o registo está atrasado, e isso não se desfaz. DESTINO_SEM_RESPOSTA: o registo prova, mas é preciso ouvir o destino; quando ele responder, pode passar a continuar-se. SEM_PROVA: os outros casos.
+             * @enum {string}
+             */
+            soEncerrar?: "RELOGIO_ADIANTADO" | "DESMENTIDO" | "DESTINO_SEM_RESPOSTA" | "SEM_PROVA";
+            series: {
+                /** @description Prefixo e ano, por exemplo FAT/2027 ou FAT-7F3K/2027 */
+                serie: string;
+                encerrada: boolean;
+                /** @description Último número na base. Falta se a base não conhece a série */
+                base?: number;
+                /** @description Último número no registo. Falta se ele não a conhece */
+                registo?: number;
+                /** @description Último número na cópia do registo no destino. Falta se lá não estiver, ou se não se consegue ler */
+                destino?: number;
+            }[];
+        };
+        /**
+         * @description Os que começam por TESTE são do teste do restauro. Nunca vem a saída dos programas, que pode trazer dados.
+         *     DESTINO_EM_FALTA: a pasta não tem o ficheiro que a marca, porque a pen saiu ou nunca se preparou. FICHEIRO_GRANDE_DEMAIS: o disco está em FAT32. TESTE_SEM_BASE_DE_PROVA: falta a base que o instalador cria.
+         *     TESTE_NAO_ABRE, TESTE_NAO_REPOE, TESTE_NAO_BATE_CERTO e COPIA_NAO_CONFERE: a cópia não serve. TESTE_DOCUMENTO_ESTRAGADO: um PDF no destino estragou-se, e a cópia seguinte volta a escrevê-lo.
+         * @enum {string}
+         */
+        ErroDeCopia: "DESTINO_EM_FALTA" | "DESTINO_DE_OUTRA_INSTALACAO" | "DESTINO_CHEIO" | "FICHEIRO_GRANDE_DEMAIS" | "DESTINO_INACESSIVEL" | "POSTGRES_EM_FALTA" | "PG_DUMP_FALHOU" | "COPIA_NAO_CONFERE" | "ERRO_INTERNO" | "TESTE_SEM_BASE_DE_PROVA" | "TESTE_SEM_ESPACO" | "TESTE_NAO_ABRE" | "TESTE_NAO_REPOE" | "TESTE_NAO_BATE_CERTO" | "TESTE_DOCUMENTO_ESTRAGADO";
+        TentativaDeCopia: {
+            /** Format: date-time */
+            em: string;
+            /** @description O nome dela no destino, por exemplo 2027-01-15T090000Z */
+            pasta?: string;
+            /** @description PDF que a base refere e que o servidor já não tem. Só numa cópia que correu bem */
+            documentosEmFalta?: number;
+            erro?: components["schemas"]["ErroDeCopia"];
+        };
+        EstadoDasCopias: {
+            /**
+             * @description SEM_CODIGO: a Instalação é de antes das cópias, e é preciso gerarCodigoDeRecuperacao
+             * @enum {string}
+             */
+            situacao: "ACTIVAS" | "SEM_DESTINO" | "SEM_CODIGO" | "SEM_ESCOLHA";
+            /** @description Uma cópia ou um teste */
+            emCurso: boolean;
+            /** @description Estão activas, e a última que correu bem tem mais de 24 horas ou não existe */
+            atrasada: boolean;
+            destino?: {
+                pasta: string;
+                /** @description Se esse disco avariar, perdem-se os dados e as cópias */
+                noDiscoDosDados: boolean;
+                erro?: components["schemas"]["ErroDeCopia"];
+            };
+            /** @description Falso se esta versão do programa ainda não a traz. A escolha faz-se na mesma */
+            haChaveDoFornecedor: boolean;
+            /** @description A escolha do cliente. Falta enquanto não a fizer */
+            chaveDoFornecedor?: boolean;
+            ultimaCopia?: components["schemas"]["TentativaDeCopia"];
+            ultimaTentativa?: components["schemas"]["TentativaDeCopia"];
+            ultimoTeste?: components["schemas"]["TentativaDeCopia"];
+        };
+        DecisaoDasSeries: {
+            /** @enum {string} */
+            decisao: "CONTINUAR" | "ENCERRAR";
         };
         Integridade: {
             verificadas: number;
+            /** @description Números que saíram e que um restauro perdeu, por intervalos. Não são falhas. Falta se não houver. */
+            perdidos?: {
+                desde: string;
+                ate: string;
+            }[];
             /** @description Vazio se bate certo tudo o que o hash cobre. No máximo 1000; com 1000 pode haver mais. O que fica de fora está em servidor.md */
             falhas: {
                 numero: string;
                 /** @enum {string} */
-                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "NUMERO_ACIMA_DO_ULTIMO" | "TOTAIS_NAO_BATEM" | "LANCAMENTO_NAO_BATE" | "FATURA_EM_FALTA";
+                motivo: "HASH_NAO_BATE" | "NUMERO_EM_FALTA" | "NUMERO_ACIMA_DO_ULTIMO" | "TOTAIS_NAO_BATEM" | "LANCAMENTO_NAO_BATE" | "FATURA_EM_FALTA" | "LACUNA_NAO_BATE";
             }[];
+        };
+        /** @description Até 4 casas, 10 algarismos antes do ponto num pedido. Na resposta, sempre com 4 */
+        QuantidadeOuZero: string;
+        DiferencaDeStock: string;
+        UltimaVerificacao: {
+            /**
+             * Format: date-time
+             * @description Quando começou
+             */
+            feitaEm?: string;
+            /** @description Falso se alguém a pediu */
+            automatica?: boolean;
+            resultado?: components["schemas"]["Integridade"];
+        };
+        DadosDaCategoria: {
+            nome: string;
+            descricao?: string;
+        };
+        Categoria: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            descricao?: string;
+            activa: boolean;
+            /** @description Ausente: 711 */
+            contaVendas?: string;
+        };
+        Categorias: {
+            itens: components["schemas"]["Categoria"][];
+        };
+        ContaDeVendas: {
+            conta?: string;
+        };
+        DadosDoArmazem: {
+            codigo: string;
+            nome: string;
+            endereco?: string;
+        };
+        Armazem: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+            nome: string;
+            endereco?: string;
+            activo: boolean;
+        };
+        Armazens: {
+            itens: components["schemas"]["Armazem"][];
+        };
+        SaldoDeStock: {
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            unidadeMedida: string;
+            /** Format: uuid */
+            armazem: string;
+            saldo: components["schemas"]["QuantidadeOuZero"];
+        };
+        PaginaSaldos: {
+            itens: components["schemas"]["SaldoDeStock"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        AlertaDeStock: {
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            saldo: components["schemas"]["QuantidadeOuZero"];
+            minimo: components["schemas"]["QuantidadeOuZero"];
+        };
+        AlertasDeStock: {
+            itens: components["schemas"]["AlertaDeStock"][];
+        };
+        EntradaDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            produto: string;
+            /** Format: uuid */
+            armazem: string;
+            quantidade: components["schemas"]["Quantidade"];
+            /** @enum {string} */
+            razao: "Manual" | "StockInicial";
+            motivo?: string;
+            /** @description Só com StockInicial. Guarda-se para mais tarde e ainda não entra em nenhuma conta */
+            custoUnitario?: string;
+        };
+        SaidaDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            produto: string;
+            /** Format: uuid */
+            armazem: string;
+            quantidade: components["schemas"]["Quantidade"];
+            /** @enum {string} */
+            razao: "Manual" | "Perda";
+            motivo: string;
+        };
+        TransferenciaDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            produto: string;
+            /** Format: uuid */
+            origem: string;
+            /** Format: uuid */
+            destino: string;
+            quantidade: components["schemas"]["Quantidade"];
+            motivo: string;
+        };
+        MovimentoDeStock: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            pedido: string;
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            /** Format: uuid */
+            armazem: string;
+            /** @enum {string} */
+            tipo: "ENTRADA" | "SAIDA" | "TRANSFERENCIA_ENTRADA" | "TRANSFERENCIA_SAIDA";
+            quantidade: components["schemas"]["Quantidade"];
+            /** @enum {string} */
+            documentoTipo: "Venda" | "DevolucaoVenda" | "AjusteInventario" | "StockInicial" | "Perda" | "Manual";
+            /** Format: uuid */
+            documento?: string;
+            motivo?: string;
+            /** Format: uuid */
+            criadoPor: string;
+            /** Format: date-time */
+            criadoEm: string;
+        };
+        PaginaMovimentos: {
+            itens: components["schemas"]["MovimentoDeStock"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        NovaContagem: {
+            /** Format: uuid */
+            armazem: string;
+            /** Format: uuid */
+            categoria?: string;
+            cega: boolean;
+            observacoes?: string;
+        };
+        ItemContado: {
+            /**
+             * Format: uuid
+             * @description Escolhido por quem conta. Repetir o mesmo não conta outra vez
+             */
+            id: string;
+            quantidade: components["schemas"]["QuantidadeOuZero"];
+        };
+        Justificacao: {
+            justificacao: string;
+        };
+        Motivo: {
+            motivo: string;
+        };
+        ItemDaContagem: {
+            /** Format: uuid */
+            produto: string;
+            sku: string;
+            nome: string;
+            /** @enum {string} */
+            estado: "PENDENTE" | "CONTADO" | "JUSTIFICADO" | "AJUSTADO";
+            saldoSistema?: components["schemas"]["QuantidadeOuZero"];
+            contada?: components["schemas"]["QuantidadeOuZero"];
+            diferenca?: components["schemas"]["DiferencaDeStock"];
+            justificacao?: string;
+        };
+        ResumoDeContagem: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            armazem: string;
+            /** Format: uuid */
+            categoria?: string;
+            cega: boolean;
+            /** @enum {string} */
+            estado: "EM_CONTAGEM" | "RECONCILIADA" | "CONCLUIDA" | "CANCELADA";
+            /** Format: uuid */
+            abertaPor: string;
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: date-time */
+            terminadaEm?: string;
+        };
+        PaginaContagens: {
+            itens: components["schemas"]["ResumoDeContagem"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        Contagem: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            armazem: string;
+            /** Format: uuid */
+            categoria?: string;
+            cega: boolean;
+            /** @enum {string} */
+            estado: "EM_CONTAGEM" | "RECONCILIADA" | "CONCLUIDA" | "CANCELADA";
+            observacoes?: string;
+            motivoCancelamento?: string;
+            /** Format: uuid */
+            abertaPor: string;
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: uuid */
+            reconciliadaPor?: string;
+            /** Format: date-time */
+            reconciliadaEm?: string;
+            /** Format: date-time */
+            terminadaEm?: string;
+            itens: components["schemas"]["ItemDaContagem"][];
+        };
+        DadosDoTerminal: {
+            codigo: string;
+            nome: string;
+        };
+        TerminalPos: {
+            /** Format: uuid */
+            id: string;
+            codigo: string;
+            nome: string;
+            activo: boolean;
+            /**
+             * Format: uuid
+             * @description Sessão de caixa aberta
+             */
+            caixaAberto?: string;
+            /**
+             * Format: uuid
+             * @description Posto em que funciona. Ausente se ainda não tem nenhum
+             */
+            posto?: string;
+            /** @description Funciona no Posto de onde vem o pedido */
+            destePosto: boolean;
+        };
+        TerminaisPos: {
+            itens: components["schemas"]["TerminalPos"][];
+        };
+        AberturaDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            terminal: string;
+            fundoInicial: components["schemas"]["Preco"];
+        };
+        MovimentoManualDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            valor: components["schemas"]["Preco"];
+            motivo: string;
+        };
+        FechoDeCaixa: {
+            contado: components["schemas"]["Preco"];
+            observacoes?: string;
+        };
+        SessaoDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            terminal: string;
+            /** Format: uuid */
+            responsavel: string;
+            /** @enum {string} */
+            estado: "ABERTA" | "FECHADA" | "CANCELADA";
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: date-time */
+            terminadaEm?: string;
+            /** Format: uuid */
+            terminadaPor?: string;
+            fundoInicial: components["schemas"]["Dinheiro"];
+            totalEntradas: components["schemas"]["Dinheiro"];
+            totalSaidas: components["schemas"]["Dinheiro"];
+            esperado: components["schemas"]["Saldo"];
+            contado?: components["schemas"]["Dinheiro"];
+            diferenca?: components["schemas"]["Saldo"];
+            observacoes?: string;
+            motivoCancelamento?: string;
+            /** @description Só na resposta a uma sangria ou a um reforço, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
+        };
+        PaginaSessoesDeCaixa: {
+            itens: components["schemas"]["SessaoDeCaixa"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        MovimentoDeCaixa: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "ABERTURA" | "VENDA" | "RECEBIMENTO" | "REFORCO" | "SANGRIA" | "DEVOLUCAO" | "PAGAMENTO" | "FECHAMENTO";
+            valor: components["schemas"]["Dinheiro"];
+            descricao: string;
+            documentoTipo?: string;
+            /** Format: uuid */
+            documento?: string;
+            /** Format: uuid */
+            criadoPor: string;
+            /** Format: date-time */
+            criadoEm: string;
+        };
+        PaginaMovimentosDeCaixa: {
+            itens: components["schemas"]["MovimentoDeCaixa"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        NovoRecebimento: {
+            /** Format: uuid */
+            id: string;
+            valor: components["schemas"]["Preco"];
+            /** Format: date-time */
+            recebidoEm: string;
+            /** @enum {string} */
+            meio: "DINHEIRO" | "TRANSFERENCIA" | "CHEQUE" | "MPESA" | "EMOLA";
+            /** Format: uuid */
+            contaBancaria?: string;
+            /** Format: uuid */
+            sessaoCaixa?: string;
+            observacoes?: string;
+        };
+        Recebimento: {
+            /** Format: uuid */
+            id: string;
+            valor: components["schemas"]["Dinheiro"];
+            /** Format: date-time */
+            recebidoEm: string;
+            /** @enum {string} */
+            meio: "DINHEIRO" | "TRANSFERENCIA" | "CHEQUE" | "MPESA" | "EMOLA";
+            /** Format: uuid */
+            contaBancaria?: string;
+            /** Format: uuid */
+            sessaoCaixa?: string;
+            observacoes?: string;
+            /** Format: uuid */
+            lancamento: string;
+            /** Format: uuid */
+            autor: string;
+            anulado: boolean;
+            motivoAnulacao?: string;
+            /** @description Só vem, e verdadeiro, se foi anulado por o cheque ter voltado ou a transferência ter falhado */
+            naoCobrado?: boolean;
+            /** @description Só na resposta a um recebimento em numerário, também ao repetir, ou à anulação de um: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
+        };
+        Recebimentos: {
+            itens: components["schemas"]["Recebimento"][];
+        };
+        AnulacaoDeRecebimento: {
+            motivo: string;
+            /** Format: uuid */
+            sessaoCaixa?: string;
+            /**
+             * @description O cheque voltou ou a transferência falhou: nunca houve dinheiro
+             * @default false
+             */
+            naoCobrado: boolean;
+        };
+        LinhaACreditar: {
+            /** @description A da linha da factura */
+            ordem: number;
+            quantidade: components["schemas"]["Quantidade"];
+        };
+        NovaNotaDeCredito: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fatura: string;
+            motivo: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            linhas: components["schemas"]["LinhaACreditar"][];
+        };
+        ResumoDeNotaDeCredito: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fatura: string;
+            faturaNumero: string;
+            clienteNome: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            estado: "EMITIDA" | "LIQUIDADA" | "CANCELADA";
+        };
+        PaginaNotasDeCredito: {
+            itens: components["schemas"]["ResumoDeNotaDeCredito"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        LiquidacaoFeita: {
+            /** @enum {string} */
+            forma: "COMPENSACAO" | "DEVOLUCAO";
+            valor: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            meio?: "DINHEIRO" | "CARTAO" | "CHEQUE" | "TRANSFERENCIA" | "MPESA" | "EMOLA";
+        };
+        NotaDeCredito: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fatura: string;
+            faturaNumero: string;
+            clienteNome: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            estado: "EMITIDA" | "LIQUIDADA" | "CANCELADA";
+            /** Format: uuid */
+            cliente: string;
+            clienteNuit: components["schemas"]["Nuit"];
+            subtotal: components["schemas"]["Dinheiro"];
+            ivaTotal: components["schemas"]["Dinheiro"];
+            motivo: string;
+            hash: string;
+            /** Format: uuid */
+            lancamento: string;
+            linhas: components["schemas"]["LinhaDeFatura"][];
+            liquidacoes: components["schemas"]["LiquidacaoFeita"][];
+            /** @description Só na resposta a uma liquidação que devolveu numerário: envia-se à impressora, que abre a gaveta sem gastar papel */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
+        };
+        LiquidacaoDeNota: {
+            /** @enum {string} */
+            meio?: "DINHEIRO" | "TRANSFERENCIA" | "CHEQUE" | "MPESA" | "EMOLA";
+            /** Format: uuid */
+            contaBancaria?: string;
+            /** Format: uuid */
+            sessaoCaixa?: string;
+        };
+        LinhaDeNotaDeDebito: {
+            descricao: string;
+            quantidade: components["schemas"]["Quantidade"];
+            precoUnitario: components["schemas"]["Preco"];
+            desconto: components["schemas"]["Preco"];
+            taxaIva: components["schemas"]["Taxa"];
+            motivoIsencao?: string;
+        };
+        NovaNotaDeDebito: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            cliente: string;
+            /** Format: uuid */
+            fatura?: string;
+            /** @enum {string} */
+            natureza: "ACERTO_PRECO" | "JUROS_MORA" | "PENALIZACAO" | "DESPESAS_REPERCUTIDAS" | "OUTRO";
+            contaCredito?: string;
+            motivo: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            linhas: components["schemas"]["LinhaDeNotaDeDebito"][];
+        };
+        ResumoDeNotaDeDebito: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fatura?: string;
+            faturaNumero?: string;
+            clienteNome: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            estado: "EMITIDA" | "LIQUIDADA" | "CANCELADA";
+            /** @enum {string} */
+            natureza: "ACERTO_PRECO" | "JUROS_MORA" | "PENALIZACAO" | "DESPESAS_REPERCUTIDAS" | "OUTRO";
+        };
+        PaginaNotasDeDebito: {
+            itens: components["schemas"]["ResumoDeNotaDeDebito"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        NotaDeDebito: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fatura?: string;
+            faturaNumero?: string;
+            clienteNome: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            estado: "EMITIDA" | "LIQUIDADA" | "CANCELADA";
+            /** @enum {string} */
+            natureza: "ACERTO_PRECO" | "JUROS_MORA" | "PENALIZACAO" | "DESPESAS_REPERCUTIDAS" | "OUTRO";
+            contaCredito: string;
+            /** Format: uuid */
+            cliente: string;
+            clienteNuit: components["schemas"]["Nuit"];
+            subtotal: components["schemas"]["Dinheiro"];
+            ivaTotal: components["schemas"]["Dinheiro"];
+            motivo: string;
+            hash: string;
+            /** Format: uuid */
+            lancamento: string;
+            linhas: components["schemas"]["LinhaDeFatura"][];
+            recebimento?: components["schemas"]["Recebimento"];
+        };
+        BasePorTaxa: {
+            taxaIva: components["schemas"]["Taxa"];
+            base: components["schemas"]["Dinheiro"];
+            iva: components["schemas"]["Dinheiro"];
+        };
+        DocumentoDoMes: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO";
+            numero: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            clienteNome: string;
+            clienteNuit: components["schemas"]["Nuit"];
+            /** @description Número da factura referida por uma nota */
+            refere?: string;
+            subtotal: components["schemas"]["Dinheiro"];
+            ivaTotal: components["schemas"]["Dinheiro"];
+            total: components["schemas"]["Dinheiro"];
+            hash: string;
+            cancelado: boolean;
+            /**
+             * Format: date-time
+             * @description Só se cancelado. Pode ser de um mês posterior
+             */
+            canceladoEm?: string;
+            /** @description Só nas facturas registadas do papel, e sempre verdadeiro */
+            contingencia?: boolean;
+            bases: components["schemas"]["BasePorTaxa"][];
+        };
+        DocumentosDoMes: {
+            itens: components["schemas"]["DocumentoDoMes"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        Desactivacao: {
+            motivo?: string;
+        };
+        MovimentoDaConta: {
+            /** Format: uuid */
+            documento: string;
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO" | "RECEBIMENTO" | "ANULACAO" | "DEVOLUCAO" | "CANCELAMENTO";
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            debito: components["schemas"]["Dinheiro"];
+            credito: components["schemas"]["Dinheiro"];
+        };
+        FactoDoCliente: {
+            /**
+             * Format: uuid
+             * @description O do documento, ou o do facto na Auditoria
+             */
+            id: string;
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_CREDITO" | "NOTA_DEBITO" | "RECEBIMENTO" | "ANULACAO" | "DEVOLUCAO" | "COMPENSACAO" | "CANCELAMENTO" | "ACTIVACAO" | "DESACTIVACAO";
+            /** Format: date-time */
+            data: string;
+            /** @description Só nos documentos, como o débito e o crédito */
+            numero?: string;
+            debito?: components["schemas"]["Dinheiro"];
+            credito?: components["schemas"]["Dinheiro"];
+            /** @description Número da venda do POS de onde veio o documento */
+            venda?: string;
+            /** @description De uma desactivação, se se deu um */
+            motivo?: string;
+            /**
+             * Format: uuid
+             * @description De uma activação ou desactivação
+             */
+            autor?: string;
+            /** @description Só numa compensação: o que a nota de crédito (numero) abateu */
+            valor?: components["schemas"]["Dinheiro"];
+            /** @description Só numa compensação: o número da factura abatida */
+            fatura?: string;
+        };
+        HistoricoDoCliente: {
+            itens: components["schemas"]["FactoDoCliente"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        ContaCorrente: {
+            emAberto: components["schemas"]["Dinheiro"];
+            vencido: components["schemas"]["Dinheiro"];
+            creditoUtilizado: components["schemas"]["Dinheiro"];
+            /** @description Ausente: sem limite */
+            limiteCredito?: string;
+            itens: components["schemas"]["MovimentoDaConta"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        DadosDoFornecedor: {
+            codigo: string;
+            nome: string;
+            /** @enum {string} */
+            tipo: "FISICA" | "JURIDICA";
+            nuit: components["schemas"]["Nuit"];
+            /** Format: email */
+            email?: string;
+            telefone?: string;
+            endereco?: string;
+            cidade?: string;
+            diasPagamento: number;
+        };
+        Fornecedor: {
+            /** Format: uuid */
+            id: string;
+            activo: boolean;
+            codigo: string;
+            nome: string;
+            /** @enum {string} */
+            tipo: "FISICA" | "JURIDICA";
+            nuit: components["schemas"]["Nuit"];
+            /** Format: email */
+            email?: string;
+            telefone?: string;
+            endereco?: string;
+            cidade?: string;
+            diasPagamento: number;
+        };
+        PaginaFornecedores: {
+            itens: components["schemas"]["Fornecedor"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        DadosDaContaBancaria: {
+            nome: string;
+            /** @enum {string} */
+            tipo: "BANCO" | "CARTEIRA_MOVEL";
+            conta: string;
+        };
+        ContaBancaria: {
+            /** Format: uuid */
+            id: string;
+            activa: boolean;
+            nome: string;
+            /** @enum {string} */
+            tipo: "BANCO" | "CARTEIRA_MOVEL";
+            conta: string;
+        };
+        ContasBancarias: {
+            itens: components["schemas"]["ContaBancaria"][];
+        };
+        FactoDeAuditoria: {
+            /** Format: uuid */
+            id: string;
+            entidade: string;
+            entidadeId: string;
+            operacao: string;
+            antes?: {
+                [key: string]: unknown;
+            };
+            depois?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            autor: string;
+            /** Format: date-time */
+            registadoEm: string;
+        };
+        PaginaAuditoria: {
+            itens: components["schemas"]["FactoDeAuditoria"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        Importacao: {
+            nomeFicheiro: string;
+            /** @description Em base64 */
+            conteudo: string;
+            simular: boolean;
+        };
+        ErroDeLinha: {
+            /** @description Número da linha no ficheiro */
+            linha: number;
+            coluna?: string;
+            mensagem: string;
+        };
+        ResultadoDaImportacao: {
+            linhas: number;
+            gravadas: number;
+            /** @description No máximo 1000 */
+            erros: components["schemas"]["ErroDeLinha"][];
+        };
+        ArmazemDoTerminal: {
+            /** Format: uuid */
+            armazem: string;
+        };
+        NovaSessaoPos: {
+            /** Format: uuid */
+            terminal: string;
+        };
+        SessaoPos: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sessaoCaixa: string;
+            /** Format: uuid */
+            terminal: string;
+            /** Format: uuid */
+            operador: string;
+            /** Format: date-time */
+            abertaEm: string;
+            /** Format: date-time */
+            fechadaEm?: string;
+        };
+        ProdutoPos: {
+            /** Format: uuid */
+            id: string;
+            sku: string;
+            nome: string;
+            unidadeMedida: string;
+            precoVenda: components["schemas"]["Dinheiro"];
+            /** @description A de hoje. Ausente se a categoria não tem taxa em vigor: não se vende */
+            taxaIva?: components["schemas"]["Taxa"];
+            codigoBarras?: string;
+            /** @description Ausente se não controla stock */
+            disponivel?: string;
+        };
+        ProdutosPos: {
+            itens: components["schemas"]["ProdutoPos"][];
+        };
+        LinhaDeVenda: {
+            /** Format: uuid */
+            produto: string;
+            quantidade: components["schemas"]["Quantidade"];
+            /** @description De 0 a 100. Por agora o servidor só aceita 0: PEDIDO_INVALIDO */
+            descontoPercentagem?: string;
+        };
+        PagamentoDeVenda: {
+            /** @enum {string} */
+            meio: "DINHEIRO" | "CARTAO" | "TRANSFERENCIA" | "MPESA" | "EMOLA" | "CREDITO";
+            valor: components["schemas"]["Preco"];
+            /** @description Só com DINHEIRO. O servidor calcula o troco */
+            recebido?: string;
+            referencia?: string;
+        };
+        NovaVenda: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            sessaoPos: string;
+            /** Format: uuid */
+            cliente?: string;
+            linhas: components["schemas"]["LinhaDeVenda"][];
+            pagamentos: components["schemas"]["PagamentoDeVenda"][];
+        };
+        PagamentoFeito: {
+            /** @enum {string} */
+            meio: "DINHEIRO" | "CARTAO" | "TRANSFERENCIA" | "MPESA" | "EMOLA" | "CREDITO";
+            valor: components["schemas"]["Dinheiro"];
+            troco: components["schemas"]["Dinheiro"];
+            referencia?: string;
+        };
+        DevolucaoDeVenda: {
+            /** Format: uuid */
+            id: string;
+            anulacao: boolean;
+            /** @description Número */
+            notaCredito: string;
+            motivo: string;
+            /** Format: uuid */
+            autor: string;
+            /** Format: uuid */
+            aprovadaPor?: string;
+            /** Format: date-time */
+            feitaEm: string;
+            total: components["schemas"]["Dinheiro"];
+        };
+        ResumoDeVenda: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            faturaNumero: string;
+            clienteNome?: string;
+            /** Format: date-time */
+            vendidaEm: string;
+            total: components["schemas"]["Dinheiro"];
+            anulada: boolean;
+        };
+        PaginaVendas: {
+            itens: components["schemas"]["ResumoDeVenda"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        Venda: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fatura: string;
+            faturaNumero: string;
+            /** @enum {string} */
+            faturaTipo: "FATURA" | "FATURA_RECIBO";
+            /** Format: uuid */
+            sessaoPos: string;
+            /** Format: uuid */
+            operador: string;
+            /** Format: date-time */
+            vendidaEm: string;
+            /** Format: uuid */
+            cliente?: string;
+            clienteNome: string;
+            subtotal: components["schemas"]["Dinheiro"];
+            ivaTotal: components["schemas"]["Dinheiro"];
+            total: components["schemas"]["Dinheiro"];
+            anulada: boolean;
+            linhas: components["schemas"]["LinhaDeFatura"][];
+            pagamentos: components["schemas"]["PagamentoFeito"][];
+            devolucoes: components["schemas"]["DevolucaoDeVenda"][];
+            avisoDeCredito?: components["schemas"]["AvisoDeCredito"];
+            /** @description Só na resposta a uma devolução ou anulação com numerário, também ao repetir: envia-se à impressora, que abre a gaveta sem gastar papel. Falta se o caixa entretanto fechou ou se o Terminal dele não é deste Posto */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
+        };
+        PagamentoADevolver: {
+            /** @enum {string} */
+            meio: "DINHEIRO" | "CARTAO" | "TRANSFERENCIA" | "MPESA" | "EMOLA";
+            valor: components["schemas"]["Preco"];
+        };
+        NovaDevolucao: {
+            /** Format: uuid */
+            id: string;
+            motivo: string;
+            linhas?: components["schemas"]["LinhaACreditar"][];
+            devolucao: components["schemas"]["PagamentoADevolver"][];
+            /** @description O valor da nota de crédito que viu quem aprovou. Obrigatório se for precisa a aprovação de outra pessoa. Não conta para saber se um pedido repetido é igual */
+            totalAprovado?: string;
+        };
+        Posto: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+            /** Format: date-time */
+            emparelhadoEm: string;
+            /** Format: date-time */
+            ultimoUsoEm: string;
+            activo: boolean;
+            /** @description É o Posto de onde vem o pedido */
+            esteProprio: boolean;
+        };
+        Postos: {
+            itens: components["schemas"]["Posto"][];
+            /** @description Da Licença. Ausente sem limite */
+            limite?: number;
+        };
+        Convite: {
+            codigo: string;
+            /** Format: date-time */
+            expiraEm: string;
+            impressaoDigital: string;
+            /** @description Origens HTTPS do servidor na rede */
+            enderecos: string[];
+        };
+        PedidoDeEmparelhamento: {
+            codigo: string;
+            nome: string;
+        };
+        PostoDoTerminal: {
+            /** Format: uuid */
+            posto?: string;
+        };
+        Operador: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+        };
+        Operadores: {
+            itens: components["schemas"]["Operador"][];
+        };
+        EntradaPorPin: {
+            /** Format: uuid */
+            utilizador: string;
+            pin: string;
+        };
+        DefinicaoDePin: {
+            palavraPasse: string;
+            pin: string;
+        };
+        SessaoAberta: {
+            testemunho: string;
+            /** Format: date-time */
+            expiraEm: string;
+            utilizador: components["schemas"]["UtilizadorAutenticado"];
+        };
+        /**
+         * @description A taxa de cada uma vem da tabela, conforme o dia. O produto guarda a categoria, para não se editar quando a lei muda
+         * @enum {string}
+         */
+        CategoriaIva: "NORMAL" | "REDUZIDA" | "ISENTA";
+        TaxaDaTabela: {
+            categoria: components["schemas"]["CategoriaIva"];
+            taxa: components["schemas"]["Taxa"];
+            /** Format: date */
+            desde: string;
+            /**
+             * Format: date
+             * @description Último dia em que vale. Ausente sem fim marcado
+             */
+            ate?: string;
+        };
+        Taxas: {
+            /** @description 0 nas que vêm com o programa */
+            numero: number;
+            /** Format: date-time */
+            emitidoEm: string;
+            iva: components["schemas"]["TaxaDaTabela"][];
+        };
+        TaxasImportadas: components["schemas"]["Taxas"] & {
+            /** @description Quantos há agora, também ao repetir o mesmo pacote */
+            documentosAfectados: number;
+        };
+        DocumentoAfectado: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "FATURA" | "FATURA_RECIBO" | "NOTA_DEBITO";
+            numero: string;
+            /** Format: date-time */
+            dataEmissao: string;
+            /** @description Só as que não vigoravam nesse dia, da maior para a menor */
+            taxas: {
+                usada: components["schemas"]["Taxa"];
+                /** @description A da mesma categoria nesse dia. Ausente se não houver nenhuma, ou se a taxa usada for de mais de uma categoria */
+                emVigor?: components["schemas"]["Taxa"];
+            }[];
+        };
+        DocumentosAfectados: {
+            itens: components["schemas"]["DocumentoAfectado"][];
+            total: number;
+        };
+        /** @description Octetos ESC/POS para o comando nativo `imprimir`, até 1 MB */
+        ConteudoEscPos: string;
+        Octetos: {
+            conteudo: components["schemas"]["ConteudoEscPos"];
+        };
+        PaginaDeCodigo: {
+            /** @enum {string} */
+            nome: "windows-1252" | "IBM00858" | "IBM860" | "IBM850";
+            /** @description O que a impressora lhe dá em `ESC t`. Depende do modelo */
+            numero: number;
+        };
+        ConfiguracaoDaImpressora: {
+            /** @enum {integer} */
+            colunas: 32 | 42 | 48;
+            paginaDeCodigo: components["schemas"]["PaginaDeCodigo"];
+        };
+        PedidoDeImpressao: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {integer} */
+            colunas: 32 | 42 | 48;
+            paginaDeCodigo: components["schemas"]["PaginaDeCodigo"];
+        };
+        ImpressaoPedida: {
+            /** Format: uuid */
+            id: string;
+            segundaVia: boolean;
+            conteudo: components["schemas"]["ConteudoEscPos"];
+        };
+        /** @enum {string} */
+        ResultadoDaImpressao: "IMPRESSA" | "SEM_CONFIRMACAO" | "FALHOU";
+        ResultadoDeImpressao: {
+            resultado: components["schemas"]["ResultadoDaImpressao"];
+            /** @description O código da ligação nativa, ou o que disse o operador */
+            motivo?: string;
+        };
+        Impressao: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            formato: "TALAO" | "A4";
+            /** @description O que se imprimiu */
+            segundaVia: boolean;
+            /** Format: uuid */
+            pedidaPor: string;
+            /** Format: uuid */
+            posto: string;
+            /** Format: date-time */
+            pedidaEm: string;
+            resultado?: components["schemas"]["ResultadoDaImpressao"];
+            motivo?: string;
+            /**
+             * Format: uuid
+             * @description Quem disse o resultado
+             */
+            registadoPor?: string;
+            /** Format: date-time */
+            registadoEm?: string;
+        };
+        PaginaImpressoes: {
+            itens: components["schemas"]["Impressao"][];
+            /** @description De todas as páginas */
+            total: number;
         };
     };
     responses: {
@@ -927,6 +3910,129 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["CodigoRecuperacao"];
                 };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    gerarCodigoDeRecuperacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    palavraPasse: components["schemas"]["PalavraPasse"];
+                    /** @description O Código de recuperação que ainda vale, se se souber */
+                    codigoActual?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CodigoRecuperacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    confirmarCodigo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    codigoRecuperacao: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        abre: boolean;
+                    };
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarCopias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EstadoDasCopias"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    copiarAgora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Começou */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    escolherChaveDoFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    autorizar: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Guardado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Erro"];
         };
@@ -1254,6 +4360,27 @@ export interface operations {
             default: components["responses"]["Erro"];
         };
     };
+    iniciarPeriodoProvisorio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Iniciado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Licenca"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
     importarDesbloqueio: {
         parameters: {
             query?: never;
@@ -1264,6 +4391,50 @@ export interface operations {
         requestBody: components["requestBodies"]["FicheiroAssinado"];
         responses: {
             /** @description Aplicado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarRegistoDeSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistoDeSeries"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    decidirSeries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisaoDasSeries"];
+            };
+        };
+        responses: {
+            /** @description Decidido */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -1449,7 +4620,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Desactivacao"];
+            };
+        };
         responses: {
             /** @description Desactivado */
             204: {
@@ -1648,6 +4823,33 @@ export interface operations {
             default: components["responses"]["Erro"];
         };
     };
+    listarLancamentosDaConta: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaLancamentosDaConta"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
     consultarLancamento: {
         parameters: {
             query?: never;
@@ -1721,6 +4923,31 @@ export interface operations {
             default: components["responses"]["Erro"];
         };
     };
+    registarFaturaDeContingencia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeContingencia"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fatura"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
     verificarFaturas: {
         parameters: {
             query?: never;
@@ -1737,6 +4964,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Integridade"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarUltimaVerificacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UltimaVerificacao"];
                 };
             };
             default: components["responses"]["Erro"];
@@ -1783,6 +5031,2550 @@ export interface operations {
                 };
                 content: {
                     "application/pdf": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarCategorias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categorias"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaCategoria"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaCategoria"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarCategoria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    definirContaDeVendas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContaDeVendas"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Categoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarArmazens: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Armazens"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoArmazem"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Armazem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoArmazem"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Armazem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarArmazem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarSaldos: {
+        parameters: {
+            query?: {
+                pesquisa?: string;
+                armazem?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaSaldos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarAlertasDeStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AlertasDeStock"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarMovimentosDeStock: {
+        parameters: {
+            query?: {
+                produto?: string;
+                armazem?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMovimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarEntradaDeStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaDeStock"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaldoDeStock"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarSaidaDeStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaidaDeStock"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SaldoDeStock"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    transferirStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferenciaDeStock"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarContagens: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaContagens"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    abrirContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaContagem"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    contarItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemContado"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDaContagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    justificarItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                produto: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Justificacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemDaContagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    reconciliarContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    concluirContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarContagem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Contagem"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarTerminais: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminaisPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TerminalPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarSessoesDeCaixa: {
+        parameters: {
+            query?: {
+                terminal?: string;
+                estado?: "ABERTA" | "FECHADA" | "CANCELADA";
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaSessoesDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    abrirCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AberturaDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarSessaoDeCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarMovimentosDeCaixa: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaMovimentosDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    reforcarCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimentoManualDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    sangrarCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovimentoManualDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    fecharCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FechoDeCaixa"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoDeCaixa"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarRecebimentos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recebimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    receberFatura: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoRecebimento"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recebimento"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    anularRecebimento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnulacaoDeRecebimento"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recebimento"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarNotasDeCredito: {
+        parameters: {
+            query?: {
+                pesquisa?: string;
+                fatura?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaNotasDeCredito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    emitirNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaNotaDeCredito"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeCredito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeCredito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    liquidarNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LiquidacaoDeNota"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeCredito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeCredito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarNotasDeDebito: {
+        parameters: {
+            query?: {
+                pesquisa?: string;
+                cliente?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaNotasDeDebito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    emitirNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaNotaDeDebito"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeDebito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeDebito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    receberNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoRecebimento"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Recebimento"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Motivo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotaDeDebito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarDocumentosDoMes: {
+        parameters: {
+            query: {
+                mes: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentosDoMes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    exportarDocumentosDoMes: {
+        parameters: {
+            query: {
+                mes: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarContaCorrente: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaCorrente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarHistoricoDoCliente: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HistoricoDoCliente"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarDiagnostico: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    exportarTudo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarFornecedores: {
+        parameters: {
+            query?: {
+                pesquisa?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaFornecedores"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoFornecedor"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fornecedor"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fornecedor"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoFornecedor"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Fornecedor"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarFornecedor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["Desactivacao"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarContasBancarias: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContasBancarias"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarContaBancaria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaContaBancaria"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaBancaria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarContaBancaria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaContaBancaria"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaBancaria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarContaBancaria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarContaBancaria: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarAuditoria: {
+        parameters: {
+            query?: {
+                entidade?: string;
+                entidadeId?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaAuditoria"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    importarProdutos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Importacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoDaImportacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    importarClientes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Importacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoDaImportacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    importarFornecedores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Importacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoDaImportacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    importarStockInicial: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Importacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResultadoDaImportacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarArmazemDoTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ArmazemDoTerminal"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    definirArmazemDoTerminal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ArmazemDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    abrirSessaoPos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaSessaoPos"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    fecharSessaoPos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    procurarProdutosPos: {
+        parameters: {
+            query: {
+                terminal: string;
+                pesquisa?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProdutosPos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarVendas: {
+        parameters: {
+            query?: {
+                pesquisa?: string;
+                sessaoCaixa?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaVendas"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    vender: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaVenda"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venda"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarVenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venda"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    devolverVenda: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaDevolucao"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Venda"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarPostos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Postos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    emparelharPosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeEmparelhamento"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Posto"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    gerarCodigoDeEmparelhamento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Convite"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    desactivarPosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    ligarTerminalAoPosto: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PostoDoTerminal"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarOperadores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operadores"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    definirPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DefinicaoDePin"];
+            };
+        };
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    entrarComPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EntradaPorPin"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessaoAberta"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    apagarPin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Feito */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarTaxas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Taxas"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    importarTaxas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: components["requestBodies"]["FicheiroAssinado"];
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxasImportadas"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarDocumentosAfectados: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DocumentosAfectados"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarImpressoes: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaImpressoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirDocumento: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpressaoPedida"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarImpressoesDaNotaDeCredito: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaImpressoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirNotaDeCredito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpressaoPedida"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarImpressoesDaNotaDeDebito: {
+        parameters: {
+            query?: {
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaImpressoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirNotaDeDebito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PedidoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registada */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImpressaoPedida"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarResultado: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResultadoDeImpressao"];
+            };
+        };
+        responses: {
+            /** @description Registado */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    folhaDeTeste: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfiguracaoDaImpressora"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Octetos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    imprimirResumoDeCaixa: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfiguracaoDaImpressora"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Octetos"];
                 };
             };
             default: components["responses"]["Erro"];

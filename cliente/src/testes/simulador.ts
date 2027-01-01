@@ -1,5 +1,14 @@
 import type { components, paths } from '../api/esquema';
-import type { Ligacao, LigacaoNativa, Pedido, Resposta } from '../ligacao/contrato';
+import type {
+  EstadoImpressora,
+  Impressora,
+  ImpressoraNativa,
+  Ligacao,
+  LigacaoNativa,
+  Pedido,
+  Resposta,
+  ResultadoImpressao,
+} from '../ligacao/contrato';
 
 /** Uma rota do OpenAPI: um caminho errado nos testes não compila. */
 export type Rota = `${Pedido['metodo']} ${keyof paths}`;
@@ -27,7 +36,16 @@ export function resposta<Corpo>(estado: number, corpo?: NoInfer<Corpo>): Respost
 }
 
 /** O servidor simulado, visto pela interface através de uma LigacaoNativa. */
-export class Simulador implements LigacaoNativa {
+export class Simulador implements LigacaoNativa, ImpressoraNativa {
+  impressora: Impressora | null = null;
+  filas: string[] = [];
+  estadoDaImpressora: EstadoImpressora = 'DESCONHECIDO';
+  falhaNasFilas: string | null = null;
+  falhaAoGuardarImpressora: string | null = null;
+  /** O que foi à impressora, por ordem. */
+  impressos: string[] = [];
+  resultadoDaImpressora: ResultadoImpressao = 'IMPRESSA';
+  falhaAoImprimir: string | null = null;
   ligacao: Ligacao | null = { endereco: 'https://192.168.1.10:8443', impressaoDigital: 'a'.repeat(64) };
   /** Enquanto definida, nenhum pedido chega ao servidor. */
   falha: string | null = null;
@@ -36,7 +54,35 @@ export class Simulador implements LigacaoNativa {
   rotas: { [R in Rota]?: Tratar<R> } = {
     'GET /saude': () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' }),
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
+    'GET /sessao/operadores': () => resposta(200, { itens: [] }),
+    'GET /series/registo': () => resposta(200, { situacao: 'EM_DIA', podeContinuar: false, series: [] }),
+    'GET /faturas/integridade/ultima': () => resposta(200, {}),
+    'GET /copias': () => resposta(200, { situacao: 'ACTIVAS', emCurso: false, atrasada: false, haChaveDoFornecedor: false }),
   };
+
+  async listarImpressoras() {
+    if (this.falhaNasFilas) throw { codigo: this.falhaNasFilas };
+    return this.filas;
+  }
+
+  async obterImpressora() {
+    return this.impressora;
+  }
+
+  async definirImpressora(impressora: Impressora | null) {
+    if (this.falhaAoGuardarImpressora) throw { codigo: this.falhaAoGuardarImpressora };
+    this.impressora = structuredClone(impressora);
+  }
+
+  async estadoImpressora() {
+    return this.estadoDaImpressora;
+  }
+
+  async imprimir(conteudo: string) {
+    if (this.falhaAoImprimir) throw { codigo: this.falhaAoImprimir };
+    this.impressos.push(conteudo);
+    return this.resultadoDaImpressora;
+  }
 
   async obterLigacao() {
     return this.ligacao;
@@ -53,12 +99,24 @@ export class Simulador implements LigacaoNativa {
     return this.pedir({ metodo: 'GET', caminho, testemunho });
   }
 
+  async guardarDiagnostico(testemunho: string) {
+    return this.pedir({ metodo: 'GET', caminho: '/diagnostico', testemunho });
+  }
+
+  async guardarExportacao(testemunho: string) {
+    return this.pedir({ metodo: 'GET', caminho: '/exportacao', testemunho });
+  }
+
+  async guardarDocumentosDoMes(mes: string, testemunho: string) {
+    return this.pedir({ metodo: 'GET', caminho: `/faturacao/documentos-do-mes/csv?mes=${mes}`, testemunho });
+  }
+
   async pedir(pedido: Pedido): Promise<Resposta> {
     this.pedidos.push(structuredClone(pedido));
     if (this.falha) throw { codigo: this.falha };
     for (const [rota, tratar] of Object.entries(this.rotas) as [Rota, Tratar<Rota>][]) {
       const [metodo, caminho = ''] = rota.split(' ');
-      const padrao = new RegExp(`^${caminho.replace(/\{\w+\}/, '([^/]+)')}$`);
+      const padrao = new RegExp(`^${caminho.replace(/\{\w+\}/g, '([^/]+)')}$`);
       const encontrado = padrao.exec(pedido.caminho.split('?')[0] ?? '');
       if (metodo === pedido.metodo && encontrado) return tratar(pedido, encontrado[1] ?? '');
     }

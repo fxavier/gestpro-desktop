@@ -58,7 +58,7 @@ A série onde se registam as facturas passadas em papel durante uma paragem, com
 _Evitar_: Série manual
 
 **Registo externo de séries**:
-A prova, guardada fora da base de dados, do último número emitido em cada série. Só ela permite continuar uma série depois de um restauro.
+A prova, guardada no servidor mas fora da base de dados, do último número emitido em cada série. Só ela permite continuar uma série depois de um restauro. A cópia que vai com as cópias de segurança pode estar atrasada, por isso não prova.
 
 **Código de recuperação**:
 O código impresso, entregue ao cliente na instalação, que abre as cópias de segurança e repõe o acesso do administrador.
@@ -67,6 +67,14 @@ _Evitar_: Palavra-passe mestra
 **Segunda via**:
 Qualquer impressão de um documento fiscal depois da primeira bem-sucedida, marcada como «2.ª via».
 _Evitar_: Cópia, duplicado
+
+**Exportação integral**:
+Tudo o que é da empresa em ficheiros que se abrem sem o GestPro, para o cliente ficar com os seus dados mesmo que deixe de o usar. Não serve para repor a Instalação.
+_Evitar_: Cópia de segurança, ficheiro da AT
+
+**Categoria de IVA**:
+Normal, reduzida ou isenta: o que um produto é para o IVA. A taxa de cada uma muda com a lei; a categoria do produto não.
+_Evitar_: Taxa do produto
 
 **Pacote de taxas**:
 O conjunto de taxas legais (IVA, IRPS, INSS) com datas de vigência, assinado por nós. O cliente instala-o, mas não o altera.

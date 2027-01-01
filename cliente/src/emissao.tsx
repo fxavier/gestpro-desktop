@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePedir, useSessao } from './contexto';
 import { decimalDigitado, PEDE_A_VIRGULA, pontoAmbiguo, taxaZero } from './dinheiro';
+import { taxaNoDia } from './iva';
 import { instanteNoDia, diaMais } from './maputo';
 import { codigoDaFalha, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
@@ -12,7 +13,7 @@ export interface Linha {
   quantidade: string;
   precoUnitario: string;
   desconto: string;
-  /** Vazio enquanto não se escolher: vale a primeira taxa em vigor. */
+  /** Vazio enquanto não se escolher: vale, no dia da emissão, a da categoria do produto ou, sem ele, a normal. */
   taxaIva: string;
   motivoIsencao: string;
 }
@@ -50,10 +51,14 @@ const rascunhoNovo = (): Rascunho => ({
 export const diaDoVencimento = (r: Rascunho, emissao: string) =>
   r.vencimento ?? diaMais(emissao, r.cliente?.diasPagamento ?? 0);
 
-export const taxaDaLinha = (linha: Linha, taxas: string[]) => linha.taxaIva || (taxas[0] ?? '');
+type Tabela = Esquemas['Taxas']['iva'];
+
+/** Vazia se nenhuma vigora nesse dia. */
+export const taxaDaLinha = (linha: Linha, tabela: Tabela, emissao: string) =>
+  linha.taxaIva || (taxaNoDia(tabela, linha.produto?.categoriaIva ?? 'NORMAL', diaMais(emissao, 0)) ?? '');
 
 /** O pedido, ou uma recusa com o que a interface já sabe que está mal. */
-export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura'] {
+export function pedidoDe(r: Rascunho, tabela: Tabela): Esquemas['PedidoDeFatura'] {
   const emissao = r.dataEmissao ?? new Date().toISOString();
   const dia = emissao ? diaDoVencimento(r, emissao) : '';
   const vencimento = emissao ? instanteNoDia(dia, emissao) : '';
@@ -64,7 +69,9 @@ export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura
   else if (dia < diaMais(emissao, 0)) faltam.dataVencimento = MENSAGENS_ERRO.VENCIMENTO_ANTERIOR_A_EMISSAO;
   r.linhas.forEach((linha, i) => {
     if (pontoAmbiguo(linha.quantidade)) faltam[`linhas[${i}].quantidade`] = PEDE_A_VIRGULA;
-    if (taxaZero(taxaDaLinha(linha, taxas)) && !linha.motivoIsencao.trim()) {
+    const taxaIva = taxaDaLinha(linha, tabela, emissao);
+    if (!taxaIva && tabela.length) faltam[`linhas[${i}].taxaIva`] = MENSAGENS_ERRO.TAXA_IVA_SEM_VIGENCIA;
+    if (taxaZero(taxaIva) && !linha.motivoIsencao.trim()) {
       faltam[`linhas[${i}].motivoIsencao`] = 'Indique o motivo de isenção ou de não sujeição.';
     }
   });
@@ -76,7 +83,7 @@ export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura
     dataVencimento: vencimento,
     observacoes: r.observacoes.trim() || undefined,
     linhas: r.linhas.map((linha) => {
-      const taxaIva = taxaDaLinha(linha, taxas);
+      const taxaIva = taxaDaLinha(linha, tabela, emissao);
       return {
         produto: linha.produto?.id,
         descricao: linha.descricao.trim(),
@@ -90,7 +97,7 @@ export function pedidoDe(r: Rascunho, taxas: string[]): Esquemas['PedidoDeFatura
   };
 }
 
-/** Recusas dadas antes de o servidor procurar o id: não dizem se uma tentativa anterior ficou emitida. */
+/** Recusas que não olham para o id: não dizem se uma tentativa anterior ficou emitida. */
 const NAO_DIZEM: CodigoErro[] = [
   'SESSAO_INVALIDA',
   'SEM_PERMISSAO',
@@ -99,13 +106,20 @@ const NAO_DIZEM: CodigoErro[] = [
   'MODULO_DESLIGADO',
   'MODULO_INDISPONIVEL',
   'MODULO_EM_LEITURA',
+  'POSTO_NAO_EMPARELHADO',
+  'EXIGE_PALAVRA_PASSE',
+  'PIN_ERRADO',
+  'PIN_BLOQUEADO',
+  'APROVACAO_NECESSARIA',
+  // Ao repetir, também sai do fim de um pedido já gravado, quando o Registo externo não bate certo.
+  'SERIES_POR_CONFIRMAR',
 ];
 
 /**
  * Se, depois desta falha, a factura pode ter ficado emitida. Na primeira tentativa, só sem uma resposta que se
  * perceba ou com um erro do servidor; numa repetição, a dúvida só se desfaz quando o servidor responde sobre o id.
  */
-function ficaEmDuvida(erro: unknown, repeticao: boolean) {
+export function ficaEmDuvida(erro: unknown, repeticao: boolean) {
   if (erro instanceof Recusa) {
     return erro.estado >= 500 || (repeticao && (!erro.codigo || NAO_DIZEM.includes(erro.codigo)));
   }
@@ -181,6 +195,8 @@ function useEstado() {
       if (!montado.current) return null;
       const jaEmitida = falha instanceof Recusa && falha.codigo === 'FATURA_JA_EMITIDA';
       if (jaEmitida || !ficaEmDuvida(falha, repeticao)) resolvida();
+      // Outro Posto importou um pacote com este rascunho aberto.
+      if (falha instanceof Recusa && falha.codigo === 'TAXA_IVA_SEM_VIGENCIA') await consultas.invalidateQueries({ queryKey: ['taxas'] });
       setSituacao({ aEmitir: false, erro: falha, jaEmitida });
       return null;
     } finally {

@@ -74,7 +74,7 @@ class ClientesTest extends CenarioDaApi {
         var criado = criar(com(cliente(), "endereco", "Av. 25 de Setembro, 10", "cidade", "Maputo"));
         var id = UUID.fromString(criado.texto("id"));
         var adquirente = clientes.paraCredito(id);
-        assertThat(adquirente).isEqualTo(new Clientes.Adquirente(id, "Mercearia Central", criado.texto("nuit"), "Av. 25 de Setembro, 10, Maputo"));
+        assertThat(adquirente).isEqualTo(new Clientes.Adquirente(id, "Mercearia Central", criado.texto("nuit"), "Av. 25 de Setembro, 10, Maputo", criado.corpo().get("diasPagamento").asInt(), new java.math.BigDecimal("0.00")));
         assertThat(clientes.paraCredito(UUID.fromString(criar(com(cliente(), "cidade", "Beira")).texto("id"))).morada()).isEqualTo("Beira");
         assertThat(clientes.paraCredito(UUID.fromString(criar(cliente()).texto("id"))).morada()).isNull();
 
@@ -107,6 +107,33 @@ class ClientesTest extends CenarioDaApi {
         criar(com(cliente(), "nome", "😀".repeat(200), "diasPagamento", 365, "cidade", "x".repeat(100), "telefone", "1".repeat(20)));
         var criado = criar(cliente());
         recusaOCampo("PUT", "/clientes/" + criado.texto("id"), com(cliente(), "nome", "a\u0000b"), "nome");
+    }
+
+    @Test
+    void oLimiteDeCreditoSoMudaSeVierNoPedido() {
+        var criado = criar(com(cliente(), "limiteCredito", "5000.5"));
+        var id = UUID.fromString(criado.texto("id"));
+        assertThat(criado.texto("limiteCredito")).isEqualTo("5000.50");
+        assertThat(clientes.obter(id).limiteCredito()).isEqualByComparingTo("5000.50");
+        for (var limite : List.of("-1", "1.234", "1234567890123", "1,5", "", "abc")) recusaOCampo("PUT", "/clientes/" + id, com(cliente(), "limiteCredito", limite), "limiteCredito");
+        assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", 5000)).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", "999999999999.99")).texto("limiteCredito")).isEqualTo("999999999999.99");
+        // Quem só corrige o telefone, num ecrã que não o mostra, não pode apagá-lo sem dar por isso.
+        assertThat(pedir("PUT", "/clientes/" + id, admin, cliente()).texto("limiteCredito")).isEqualTo("999999999999.99");
+        assertThat(pedir("PUT", "/clientes/" + id, admin, com(cliente(), "limiteCredito", "0")).corpo().has("limiteCredito")).isFalse();
+        assertThat(clientes.obter(id).limiteCredito()).isZero();
+        assertThat(criar(com(cliente(), "limiteCredito", "0")).corpo().has("limiteCredito")).isFalse();
+    }
+
+    @Test
+    void oConsumidorFinalNaoSeAlteraNemDesactiva() {
+        var caminho = "/clientes/" + Clientes.CONSUMIDOR_FINAL;
+        var antes = pedir("GET", caminho, admin, null);
+        assertThat(antes.estado()).isEqualTo(200);
+        assertThat(List.of(pedir("PUT", caminho, admin, cliente()), pedir("DELETE", caminho + "/activacao", admin, null), pedir("PUT", caminho + "/activacao", admin, null)))
+            .extracting(R::codigo).containsOnly(CLIENTE_TECNICO);
+        assertThat(pedir("GET", caminho, admin, null).corpo()).isEqualTo(antes.corpo());
+        assertThat(antes.corpo().get("activo").asBoolean()).isTrue();
     }
 
     @Test

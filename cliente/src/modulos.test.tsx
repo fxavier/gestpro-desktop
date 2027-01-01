@@ -1,9 +1,9 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import { onlineManager } from '@tanstack/react-query';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO } from './servidor';
 import { abrir, comSessao, entrar } from './testes/apoio';
-import { LICENCA_VALIDA, modulos, OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
+import { adiada, LICENCA_VALIDA, modulos, OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
 
 function comModulos(estados: Parameters<typeof modulos>[0], quem?: typeof OPERADOR) {
   const simulador = new Simulador();
@@ -53,7 +53,7 @@ it('um módulo abre uma página própria, que avisa quando está em leitura', as
   await menu();
   await utilizador.click(screen.getByRole('link', { name: 'Faturação (só leitura)' }));
   expect(await screen.findByRole('heading', { name: 'Faturação' })).toHaveFocus();
-  expect(screen.getByText(/pode consultar e exportar, mas não gravar/)).toBeVisible();
+  expect(screen.getByText(/pode consultar, mas não gravar/)).toBeVisible();
 });
 
 it('a lista de módulos mostra os quatro estados e permite ligar e desligar', async () => {
@@ -137,4 +137,36 @@ it('se o servidor cair a meio, pára a operação sem perder a sessão', async (
   simulador.falha = null;
   await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await screen.findByRole('link', { name: 'Faturação' })).toBeVisible();
+});
+
+// O menu não muda de sítio depois de aparecer: um clique rápido caía na ligação vizinha.
+const FIXAS = ['Início', 'Impressora', 'Lista de módulos', 'Clientes'];
+const ADMINISTRADOR = { ...OPERADOR, permissoes: ['clientes:ver'] };
+
+it('enquanto não se conhecem os módulos não há ligações que possam descer', async () => {
+  const simulador = comModulos({ FATURACAO: 'ACTIVO' }, ADMINISTRADOR);
+  const lenta = adiada();
+  simulador.rotas['GET /modulos'] = () => lenta.promessa;
+  await entrar(abrir(simulador));
+  expect(await screen.findByText('Escolha um módulo no menu.')).toBeVisible();
+  expect(screen.getByText('A carregar…')).toBeVisible();
+  for (const nome of FIXAS) expect(screen.queryByRole('link', { name: nome })).not.toBeInTheDocument();
+  await act(async () => lenta.entregar(resposta(200, modulos({ FATURACAO: 'ACTIVO' }))));
+  for (const nome of FIXAS) expect(await screen.findByRole('link', { name: nome })).toBeVisible();
+});
+
+it('se a lista de módulos falhar, as ligações que não dependem dela aparecem', async () => {
+  const simulador = comModulos({}, ADMINISTRADOR);
+  simulador.rotas['GET /modulos'] = () => recusa('ERRO_INTERNO', 500);
+  const utilizador = abrir(simulador);
+  await entrar(utilizador);
+  for (const nome of FIXAS) expect(await screen.findByRole('link', { name: nome })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+  // Mudar de ecrã volta a pedir a lista: as ligações não desaparecem entretanto.
+  simulador.rotas['GET /modulos'] = () => adiada().promessa;
+  await utilizador.click(screen.getByRole('link', { name: 'Impressora' }));
+  await screen.findByRole('heading', { name: 'Impressora deste computador' });
+  for (const nome of FIXAS) expect(screen.getByRole('link', { name: nome })).toBeVisible();
+  // Nem a falha dá lugar a «A carregar…», mais baixo, que puxava as ligações para cima.
+  expect(within(screen.getByRole('navigation', { name: 'Módulos' })).getByRole('alert')).toBeVisible();
 });

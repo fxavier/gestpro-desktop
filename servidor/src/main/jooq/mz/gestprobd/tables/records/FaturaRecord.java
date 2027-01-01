@@ -358,6 +358,48 @@ public class FaturaRecord extends UpdatableRecordImpl<FaturaRecord> {
         return (Instant) get(23);
     }
 
+    /**
+     * Setter for <code>fatura.tipo</code>.
+     */
+    public void setTipo(String value) {
+        set(24, value);
+    }
+
+    /**
+     * Getter for <code>fatura.tipo</code>.
+     */
+    public String getTipo() {
+        return (String) get(24);
+    }
+
+    /**
+     * Setter for <code>fatura.recebido_na_emissao</code>.
+     */
+    public void setRecebidoNaEmissao(BigDecimal value) {
+        set(25, value);
+    }
+
+    /**
+     * Getter for <code>fatura.recebido_na_emissao</code>.
+     */
+    public BigDecimal getRecebidoNaEmissao() {
+        return (BigDecimal) get(25);
+    }
+
+    /**
+     * Setter for <code>fatura.hash_completo</code>.
+     */
+    public void setHashCompleto(String value) {
+        set(26, value);
+    }
+
+    /**
+     * Getter for <code>fatura.hash_completo</code>.
+     */
+    public String getHashCompleto() {
+        return (String) get(26);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -381,7 +423,7 @@ public class FaturaRecord extends UpdatableRecordImpl<FaturaRecord> {
     /**
      * Create a detached, initialised FaturaRecord
      */
-    public FaturaRecord(UUID id, UUID serie, Integer sequencia, String numero, UUID cliente, Instant dataEmissao, Instant dataVencimento, BigDecimal subtotal, BigDecimal ivaTotal, BigDecimal total, Integer numeroDeLinhas, String observacoes, String emitenteNome, String emitenteNuit, String emitenteMorada, String emitenteContacto, String emitenteRegimeIva, String clienteNome, String clienteNuit, String clienteMorada, String hash, UUID lancamento, UUID emitidaPor, Instant emitidaEm) {
+    public FaturaRecord(UUID id, UUID serie, Integer sequencia, String numero, UUID cliente, Instant dataEmissao, Instant dataVencimento, BigDecimal subtotal, BigDecimal ivaTotal, BigDecimal total, Integer numeroDeLinhas, String observacoes, String emitenteNome, String emitenteNuit, String emitenteMorada, String emitenteContacto, String emitenteRegimeIva, String clienteNome, String clienteNuit, String clienteMorada, String hash, UUID lancamento, UUID emitidaPor, Instant emitidaEm, String tipo, BigDecimal recebidoNaEmissao, String hashCompleto) {
         super(Fatura.FATURA);
 
         setId(id);
@@ -408,6 +450,9 @@ public class FaturaRecord extends UpdatableRecordImpl<FaturaRecord> {
         setLancamento(lancamento);
         setEmitidaPor(emitidaPor);
         setEmitidaEm(emitidaEm);
+        setTipo(tipo);
+        setRecebidoNaEmissao(recebidoNaEmissao);
+        setHashCompleto(hashCompleto);
         resetTouchedOnNotNull();
     }
 }

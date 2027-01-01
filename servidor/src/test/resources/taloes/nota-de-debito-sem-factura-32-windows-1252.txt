@@ -1,0 +1,42 @@
+[início][página 16][negrito]         Exemplo, Lda.
+[normal]        NUIT: 400000000
+ Av. 24 de Julho, 100, Maputo,
+             Maputo
+       +258 84 000 0000 ·
+       loja@exemplo.co.mz
+--------------------------------
+[negrito]Nota de débito
+Nº ND/2027/000002
+[normal]Data de emissão: 15/01/2027
+Moeda: MZN
+Regime IVA: NORMAL
+--------------------------------
+Adquirente: Mercearia São João &
+Irmãos
+NUIT: 400000011
+Rua da Resistência, 12, Matola
+Motivo: Portes
+--------------------------------
+[negrito]Portes
+[normal]1,00 x 50,00
+Incid. 50,00 + IVA 16% 8,00
+                           58,00
+--------------------------------
+Resumo de IVA
+16% sobre 50,00             8,00
+--------------------------------
+Subtotal (incidência)  MZN 50,00
+IVA                     MZN 8,00
+[negrito]TOTAL                  MZN 58,00
+[normal]--------------------------------
+Hash de integridade
+e469350d8f9a3edda7aa33dd0e0f5086
+fef946acd52424b8e38121d20a12ce1e
+
+IVA incluído às taxas indicadas
+(16%).
+Documento processado por
+programa informático.
+Documento emitido nos termos do
+Código do IVA (Moçambique).
+[corte]

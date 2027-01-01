@@ -8,26 +8,22 @@ import static mz.gestpro.faturacao.Papel.MARGEM;
 import static mz.gestpro.faturacao.Papel.SUAVE;
 import static mz.gestpro.faturacao.Papel.TINTA;
 import static mz.gestpro.faturacao.Papel.entrelinha;
+import static mz.gestpro.nucleo.Formatos.dia;
+import static mz.gestpro.nucleo.Formatos.numero;
+import static mz.gestpro.nucleo.Formatos.percentagem;
 
 import java.awt.Color;
 import java.io.IOException;
 import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.text.DecimalFormat;
-import java.text.DecimalFormatSymbols;
-import java.time.Instant;
-import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
-import java.util.stream.Collectors;
-import mz.gestpro.faturacao.Faturas.Fatura;
-import mz.gestpro.nucleo.Maputo;
+import java.util.Objects;
+import java.util.stream.Stream;
+import mz.gestpro.nucleo.Formatos;
 
 /** O documento que o cliente recebe. Mostra o que ficou gravado na emissão; não volta a fazer contas. */
 final class PdfDaFatura {
-    private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/uuuu");
     private static final float PEQUENA = 8, BASE = 9;
     private static final String[] TITULOS = {"Descrição", "Qtd.", "Preço", "Desc.", "IVA", "Incid.", "Valor IVA", "Total"};
     private static final float[] COLUNAS = {3, 1, 1.2f, 1, 0.9f, 1.2f, 1.2f, 1.3f};
@@ -35,67 +31,70 @@ final class PdfDaFatura {
     private static final float[] COLUNAS_DO_RESUMO = {1, 2, 2};
 
     private final Papel papel;
-    private final Fatura fatura;
+    private final Documento<?> documento;
 
-    private PdfDaFatura(Papel papel, Fatura fatura) {
+    private PdfDaFatura(Papel papel, Documento<?> documento) {
         this.papel = papel;
-        this.fatura = fatura;
+        this.documento = documento;
     }
 
-    static byte[] gerar(Fatura fatura) throws IOException {
+    static byte[] gerar(Documento<?> documento) throws IOException {
         try (var papel = new Papel()) {
-            return new PdfDaFatura(papel, fatura).desenhar();
+            return new PdfDaFatura(papel, documento).desenhar();
         }
     }
 
     private byte[] desenhar() throws IOException {
-        var f = fatura.cabecalho();
         var info = papel.documento.getDocumentInformation();
-        info.setTitle("Factura " + f.getNumero());
-        info.setAuthor(f.getEmitenteNome());
+        info.setTitle(documento.designacao() + " " + documento.texto("numero"));
+        info.setAuthor(documento.texto("emitente_nome"));
         info.setCreator("GestPro");
         info.setProducer("GestPro");
         papel.documento.getDocumentCatalog().setLanguage("pt-MZ");
 
         cabecalho();
         adquirenteEDocumento();
+        if (documento.especie() != Especie.FATURA) {
+            rotulo("Motivo");
+            for (var paragrafo : documento.texto("motivo").split("\\R")) texto(paragrafo, TINTA);
+        }
         titulo("Linhas");
         linhas();
         titulo("Resumo de IVA");
         resumo();
         totais();
-        if (f.getObservacoes() != null) {
+        if (documento.especie() == Especie.FATURA && documento.texto("observacoes") != null) {
             rotulo("Observações");
-            for (var paragrafo : f.getObservacoes().split("\\R")) texto(paragrafo, TINTA);
+            for (var paragrafo : documento.texto("observacoes").split("\\R")) texto(paragrafo, TINTA);
         }
         rotulo("Hash de integridade");
-        texto(f.getHash(), SUAVE);
-        return papel.terminar(String.join("  ·  ", mencoes()));
+        texto(documento.texto("hash"), SUAVE);
+        return papel.terminar(String.join("  ·  ", documento.mencoes()));
     }
 
     private void cabecalho() throws IOException {
-        var f = fatura.cabecalho();
         float metade = LARGURA * 0.6f, direita = MARGEM + metade + 10, larguraDireita = LARGURA - metade - 10;
-        float y = papel.paragrafo(f.getEmitenteNome(), MARGEM, papel.y, metade, 14, MARCA);
-        y = papel.paragrafo("NUIT: " + f.getEmitenteNuit(), MARGEM, y, metade, PEQUENA, SUAVE);
-        y = papel.paragrafo(f.getEmitenteMorada(), MARGEM, y, metade, PEQUENA, SUAVE);
-        if (f.getEmitenteContacto() != null) y = papel.paragrafo(f.getEmitenteContacto(), MARGEM, y, metade, PEQUENA, SUAVE);
-        papel.texto("Factura", direita, papel.y, larguraDireita, 16, TINTA, true);
-        papel.texto("Nº " + f.getNumero(), direita, papel.y - entrelinha(16), larguraDireita, PEQUENA, SUAVE, true);
+        float y = papel.paragrafo(documento.texto("emitente_nome"), MARGEM, papel.y, metade, 14, MARCA);
+        y = papel.paragrafo("NUIT: " + documento.texto("emitente_nuit"), MARGEM, y, metade, PEQUENA, SUAVE);
+        y = papel.paragrafo(documento.texto("emitente_morada"), MARGEM, y, metade, PEQUENA, SUAVE);
+        if (documento.texto("emitente_contacto") != null) y = papel.paragrafo(documento.texto("emitente_contacto"), MARGEM, y, metade, PEQUENA, SUAVE);
+        papel.texto(documento.designacao(), direita, papel.y, larguraDireita, 16, TINTA, true);
+        papel.texto("Nº " + documento.texto("numero"), direita, papel.y - entrelinha(16), larguraDireita, PEQUENA, SUAVE, true);
         papel.y = y - 6;
         papel.rectangulo(MARGEM, papel.y, LARGURA, 2, MARCA, true);
         papel.y -= 18;
     }
 
     private void adquirenteEDocumento() throws IOException {
-        var f = fatura.cabecalho();
         float topo = papel.y, largura = (LARGURA - 12) / 2, util = largura - 16, x = MARGEM + 8, x2 = x + largura + 12;
         float y = papel.paragrafo("ADQUIRENTE", x, topo - 8, util, PEQUENA, SUAVE);
-        y = papel.paragrafo(f.getClienteNome(), x, y, util, BASE, TINTA);
-        y = papel.paragrafo("NUIT: " + f.getClienteNuit(), x, y, util, PEQUENA, TINTA);
-        if (f.getClienteMorada() != null) y = papel.paragrafo(f.getClienteMorada(), x, y, util, PEQUENA, SUAVE);
+        y = papel.paragrafo(documento.texto("cliente_nome"), x, y, util, BASE, TINTA);
+        y = papel.paragrafo("NUIT: " + documento.texto("cliente_nuit"), x, y, util, PEQUENA, TINTA);
+        if (documento.texto("cliente_morada") != null) y = papel.paragrafo(documento.texto("cliente_morada"), x, y, util, PEQUENA, SUAVE);
         float y2 = papel.paragrafo("DOCUMENTO", x2, topo - 8, util, PEQUENA, SUAVE);
-        for (var linha : List.of("Data de emissão: " + dia(f.getDataEmissao()), "Vencimento: " + dia(f.getDataVencimento()), "Moeda: MZN", "Regime IVA: " + f.getEmitenteRegimeIva()))
+        var fatura = documento.especie() == Especie.FATURA ? null : documento.texto("fatura_numero");
+        var segunda = documento.especie() == Especie.FATURA ? "Vencimento: " + dia(documento.instante("data_vencimento")) : fatura == null ? null : "Refere-se à factura " + fatura;
+        for (var linha : Stream.of("Data de emissão: " + dia(documento.instante("data_emissao")), segunda, "Moeda: MZN", "Regime IVA: " + documento.texto("emitente_regime_iva")).filter(Objects::nonNull).toList())
             y2 = papel.paragrafo(linha, x2, y2, util, PEQUENA, TINTA);
         float altura = topo - Math.min(y, y2) + 4;
         papel.rectangulo(MARGEM, topo, largura, altura, LINHA, false);
@@ -105,7 +104,7 @@ final class PdfDaFatura {
 
     private void linhas() throws IOException {
         cabecalhoDaTabela(TITULOS, COLUNAS);
-        for (var l : fatura.linhas()) {
+        for (var l : documento.linhas()) {
             float largura = largura(COLUNAS, 0);
             var descricao = papel.partir(l.descricao(), largura, PEQUENA);
             var motivo = l.motivoIsencao() == null ? List.<String>of() : papel.partir("Motivo de isenção: " + l.motivoIsencao(), largura, PEQUENA);
@@ -121,31 +120,31 @@ final class PdfDaFatura {
                 papel.texto(texto, MARGEM + 3, y, largura, PEQUENA, SUAVE, false);
                 y -= entrelinha(PEQUENA);
             }
-            celulas(COLUNAS, 1, numero(l.quantidade()), numero(l.precoUnitario()), numero(l.desconto()), percentagem(l.taxaIva()), numero(l.subtotal()), numero(l.iva()), numero(l.total()));
+            celulas(COLUNAS, 1, Formatos.quantidade(l.quantidade()), numero(l.precoUnitario()), numero(l.desconto()), percentagem(l.taxaIva()), numero(l.subtotal()), numero(l.iva()), numero(l.total()));
             fimDaLinha(altura);
         }
     }
 
     private void resumo() throws IOException {
         cabecalhoDaTabela(TITULOS_DO_RESUMO, COLUNAS_DO_RESUMO);
-        for (var taxa : porTaxa().entrySet()) {
+        for (var taxa : documento.porTaxa().entrySet()) {
             float altura = entrelinha(PEQUENA) + 6;
             if (papel.garantir(altura)) cabecalhoDaTabela(TITULOS_DO_RESUMO, COLUNAS_DO_RESUMO);
             papel.texto(taxa.getKey(), MARGEM + 3, papel.y - 3, largura(COLUNAS_DO_RESUMO, 0), PEQUENA, TINTA, false);
-            celulas(COLUNAS_DO_RESUMO, 1, numero(Faturas.somar(taxa.getValue(), LinhaDeFatura::subtotal)), numero(Faturas.somar(taxa.getValue(), LinhaDeFatura::iva)));
+            celulas(COLUNAS_DO_RESUMO, 1, numero(Documento.somar(taxa.getValue(), LinhaDeFatura::subtotal)), numero(Documento.somar(taxa.getValue(), LinhaDeFatura::iva)));
             fimDaLinha(altura);
         }
     }
 
     private void totais() throws IOException {
-        var f = fatura.cabecalho();
         papel.garantir(70);
         papel.y -= 10;
-        total("Subtotal (incidência)", f.getSubtotal(), BASE);
-        total("IVA", f.getIvaTotal(), BASE);
+        total("Subtotal (incidência)", documento.valor("subtotal"), BASE);
+        total("IVA", documento.valor("iva_total"), BASE);
         papel.rectangulo(MARGEM + LARGURA - 240, papel.y, 240, 1, TINTA, true);
         papel.y -= 4;
-        total("Total", f.getTotal(), 11);
+        total("Total", documento.valor("total"), 11);
+        if (documento.especie() == Especie.FATURA && documento.valor("recebido_na_emissao").signum() > 0) total("Recebido", documento.valor("recebido_na_emissao"), BASE);
     }
 
     private void total(String nome, BigDecimal valor, float corpo) throws IOException {
@@ -205,36 +204,5 @@ final class PdfDaFatura {
         float soma = 0;
         for (var c : colunas) soma += c;
         return (LARGURA - 6 - 4 * (colunas.length - 1)) * colunas[i] / soma;
-    }
-
-    /** Pela ordem em que as taxas aparecem nas linhas. */
-    private LinkedHashMap<String, List<LinhaDeFatura>> porTaxa() {
-        return fatura.linhas().stream().collect(Collectors.groupingBy(l -> percentagem(l.taxaIva()), LinkedHashMap::new, Collectors.toList()));
-    }
-
-    private List<String> mencoes() {
-        var taxas = porTaxa().keySet();
-        return List.of(
-            taxas.stream().allMatch("0%"::equals) ? "Isento de IVA nos termos do Código do IVA." : "IVA incluído às taxas indicadas (" + String.join(", ", taxas) + ").",
-            "Documento processado por programa informático.",
-            "Documento emitido nos termos do Código do IVA (Moçambique).");
-    }
-
-    static String percentagem(BigDecimal taxa) {
-        return taxa.movePointRight(2).setScale(2, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString() + "%";
-    }
-
-    /** Como o gespro: duas casas, vírgula, e espaço nos milhares só a partir de cinco algarismos. */
-    static String numero(BigDecimal valor) {
-        var simbolos = new DecimalFormatSymbols(Locale.ROOT);
-        simbolos.setDecimalSeparator(',');
-        simbolos.setGroupingSeparator('\u00a0');
-        var formato = new DecimalFormat(valor.abs().compareTo(new BigDecimal("9999.995")) < 0 ? "0.00" : "#,##0.00", simbolos);
-        formato.setRoundingMode(RoundingMode.HALF_UP);
-        return formato.format(valor);
-    }
-
-    private static String dia(Instant instante) {
-        return DIA.format(Maputo.dia(instante));
     }
 }

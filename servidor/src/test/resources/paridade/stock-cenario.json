@@ -1,0 +1,765 @@
+{
+ "inicio": "2026-03-02T06:00:00Z",
+ "empresa": {
+  "nome": "Construções Índico, Lda",
+  "nuit": "400123456",
+  "endereco": "Av. 24 de Julho, 100",
+  "cidade": "Maputo",
+  "provincia": "Maputo",
+  "telefone": "840000000",
+  "email": "geral@indico.example",
+  "regimeIva": "NORMAL"
+ },
+ "terminais": {
+  "T1": {
+   "nome": "Balcão 1"
+  },
+  "T2": {
+   "nome": "Balcão 2"
+  },
+  "TX": {
+   "nome": "Avariado",
+   "ativo": false
+  }
+ },
+ "utilizadores": [
+  "Operador",
+  "Supervisor"
+ ],
+ "categorias": {
+  "Construção": "712",
+  "Geral": null
+ },
+ "produtos": {
+  "A": {
+   "nome": "Cimento 50 kg",
+   "categoria": "Construção",
+   "precoVenda": "100.00",
+   "taxaIva": "0.16"
+  },
+  "B": {
+   "nome": "Tinta branca",
+   "categoria": "Geral",
+   "precoVenda": "37.25",
+   "taxaIva": "0.16"
+  },
+  "C": {
+   "nome": "Livro escolar",
+   "categoria": "Geral",
+   "precoVenda": "12.50",
+   "taxaIva": "0"
+  },
+  "E": {
+   "nome": "Pregos",
+   "categoria": "Geral",
+   "precoVenda": "9.99",
+   "taxaIva": "0.16"
+  },
+  "F": {
+   "nome": "Nunca se moveu",
+   "categoria": "Geral",
+   "precoVenda": "5.00",
+   "taxaIva": "0.16"
+  },
+  "G": {
+   "nome": "Carne",
+   "categoria": "Geral",
+   "precoVenda": "10.00",
+   "taxaIva": "0.16"
+  }
+ },
+ "armazens": {
+  "L1": {
+   "nome": "Loja"
+  },
+  "L2": {
+   "nome": "Depósito"
+  }
+ },
+ "clientes": {},
+ "passos": [
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-03-02T06:05:00.000Z",
+   "id": "CX1",
+   "terminal": "T1",
+   "fundo": 500
+  },
+  {
+   "nome": "abrir a sessão POS",
+   "op": "abrirPos",
+   "hora": "2026-03-02T06:10:00.000Z",
+   "id": "POS1",
+   "caixa": "CX1"
+  },
+  {
+   "nome": "entrada de A",
+   "op": "entrada",
+   "hora": "2026-03-02T06:15:00.000Z",
+   "produto": "A",
+   "armazem": "L1",
+   "quantidade": 100,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "entrada de B",
+   "op": "entrada",
+   "hora": "2026-03-02T06:20:00.000Z",
+   "produto": "B",
+   "armazem": "L1",
+   "quantidade": 10.5,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "entrada de C",
+   "op": "entrada",
+   "hora": "2026-03-02T06:25:00.000Z",
+   "produto": "C",
+   "armazem": "L1",
+   "quantidade": 10,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "entrada de zero",
+   "op": "entrada",
+   "hora": "2026-03-02T06:30:00.000Z",
+   "produto": "A",
+   "armazem": "L1",
+   "quantidade": 0
+  },
+  {
+   "nome": "entrada negativa",
+   "op": "entrada",
+   "hora": "2026-03-02T06:35:00.000Z",
+   "produto": "A",
+   "armazem": "L1",
+   "quantidade": -1
+  },
+  {
+   "nome": "entrada de um produto que não existe",
+   "op": "entrada",
+   "hora": "2026-03-02T06:40:00.000Z",
+   "produto": "Z",
+   "armazem": "L1",
+   "quantidade": 1
+  },
+  {
+   "nome": "entrada num armazém que não existe",
+   "op": "entrada",
+   "hora": "2026-03-02T06:45:00.000Z",
+   "produto": "A",
+   "armazem": "L9",
+   "quantidade": 1
+  },
+  {
+   "nome": "baixa por perda",
+   "op": "baixa",
+   "hora": "2026-03-02T06:50:00.000Z",
+   "produto": "A",
+   "armazem": "L1",
+   "quantidade": 30,
+   "documento": "Perda",
+   "motivo": "Sacos molhados"
+  },
+  {
+   "nome": "baixa acima do disponível",
+   "op": "baixa",
+   "hora": "2026-03-02T06:55:00.000Z",
+   "produto": "B",
+   "armazem": "L1",
+   "quantidade": 10.51,
+   "documento": "Perda"
+  },
+  {
+   "nome": "baixa de um produto que nunca se moveu",
+   "op": "baixa",
+   "hora": "2026-03-02T07:00:00.000Z",
+   "produto": "F",
+   "armazem": "L1",
+   "quantidade": 1
+  },
+  {
+   "nome": "transferência",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:05:00.000Z",
+   "produto": "A",
+   "de": "L1",
+   "para": "L2",
+   "quantidade": 25.25,
+   "motivo": "Repor o depósito"
+  },
+  {
+   "nome": "transferência para o mesmo armazém",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:10:00.000Z",
+   "produto": "A",
+   "de": "L1",
+   "para": "L1",
+   "quantidade": 1,
+   "motivo": "Engano"
+  },
+  {
+   "nome": "transferência sem motivo",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:15:00.000Z",
+   "produto": "A",
+   "de": "L1",
+   "para": "L2",
+   "quantidade": 1,
+   "motivo": ""
+  },
+  {
+   "nome": "transferência acima do disponível",
+   "op": "transferencia",
+   "hora": "2026-03-02T07:20:00.000Z",
+   "produto": "B",
+   "de": "L1",
+   "para": "L2",
+   "quantidade": 11,
+   "motivo": "Repor o depósito"
+  },
+  {
+   "nome": "venda com o mesmo produto em duas linhas e duas contas de vendas",
+   "op": "vender",
+   "hora": "2026-03-02T07:25:00.000Z",
+   "id": "V1",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "A",
+     "quantidade": 2
+    },
+    {
+     "produto": "B",
+     "quantidade": 0.5
+    },
+    {
+     "produto": "A",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 400
+    }
+   ]
+  },
+  {
+   "nome": "venda sem stock na segunda linha",
+   "op": "vender",
+   "hora": "2026-03-02T07:30:00.000Z",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "A",
+     "quantidade": 1
+    },
+    {
+     "produto": "C",
+     "quantidade": 11
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CARTAO",
+     "valor": 253.5
+    }
+   ]
+  },
+  {
+   "nome": "anular a venda: tudo volta ao armazém",
+   "op": "anular",
+   "hora": "2026-03-02T07:35:00.000Z",
+   "venda": "V1",
+   "motivo": "Cliente desistiu"
+  },
+  {
+   "nome": "abrir a contagem",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T07:40:00.000Z",
+   "id": "CTG1",
+   "armazem": "L1",
+   "cega": false
+  },
+  {
+   "nome": "segunda contagem no mesmo armazém",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T07:45:00.000Z",
+   "id": "NADA",
+   "armazem": "L1",
+   "cega": false
+  },
+  {
+   "nome": "reconciliar com itens por contar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T07:50:00.000Z",
+   "contagem": "CTG1",
+   "aprovar": true
+  },
+  {
+   "nome": "contar A: 4,80% a menos",
+   "op": "contar",
+   "hora": "2026-03-02T07:55:00.000Z",
+   "contagem": "CTG1",
+   "produto": "A",
+   "quantidade": "42.60"
+  },
+  {
+   "nome": "contar B, engano",
+   "op": "contar",
+   "hora": "2026-03-02T08:00:00.000Z",
+   "contagem": "CTG1",
+   "produto": "B",
+   "quantidade": "10"
+  },
+  {
+   "nome": "recontar B: 5,05% a menos",
+   "op": "contar",
+   "hora": "2026-03-02T08:05:00.000Z",
+   "contagem": "CTG1",
+   "produto": "B",
+   "quantidade": "9.97"
+  },
+  {
+   "nome": "contar C: 2% a menos",
+   "op": "contar",
+   "hora": "2026-03-02T08:10:00.000Z",
+   "contagem": "CTG1",
+   "produto": "C",
+   "quantidade": "9.8"
+  },
+  {
+   "nome": "contar uma quantidade negativa",
+   "op": "contar",
+   "hora": "2026-03-02T08:15:00.000Z",
+   "contagem": "CTG1",
+   "produto": "A",
+   "quantidade": "-1"
+  },
+  {
+   "nome": "contar um produto fora da contagem",
+   "op": "contar",
+   "hora": "2026-03-02T08:20:00.000Z",
+   "contagem": "CTG1",
+   "produto": "F",
+   "quantidade": "1"
+  },
+  {
+   "nome": "justificação curta de mais",
+   "op": "justificar",
+   "hora": "2026-03-02T08:25:00.000Z",
+   "contagem": "CTG1",
+   "produto": "C",
+   "texto": "sim"
+  },
+  {
+   "nome": "justificar C: não se ajusta",
+   "op": "justificar",
+   "hora": "2026-03-02T08:30:00.000Z",
+   "contagem": "CTG1",
+   "produto": "C",
+   "texto": "Exemplar emprestado"
+  },
+  {
+   "nome": "vender depois de contar",
+   "op": "vender",
+   "hora": "2026-03-02T08:35:00.000Z",
+   "id": "V2",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "C",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 20
+    }
+   ]
+  },
+  {
+   "nome": "reconciliar sem poder aprovar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T08:40:00.000Z",
+   "contagem": "CTG1",
+   "aprovar": false
+  },
+  {
+   "nome": "reconciliar com aprovação",
+   "op": "reconciliar",
+   "hora": "2026-03-02T08:45:00.000Z",
+   "contagem": "CTG1",
+   "aprovar": true,
+   "utilizador": "Supervisor"
+  },
+  {
+   "nome": "reconciliar outra vez",
+   "op": "reconciliar",
+   "hora": "2026-03-02T08:50:00.000Z",
+   "contagem": "CTG1",
+   "aprovar": true
+  },
+  {
+   "nome": "contar depois de reconciliar",
+   "op": "contar",
+   "hora": "2026-03-02T08:55:00.000Z",
+   "contagem": "CTG1",
+   "produto": "A",
+   "quantidade": "42.60"
+  },
+  {
+   "nome": "concluir",
+   "op": "concluirContagem",
+   "hora": "2026-03-02T09:00:00.000Z",
+   "contagem": "CTG1"
+  },
+  {
+   "nome": "cancelar uma contagem concluída",
+   "op": "cancelarContagem",
+   "hora": "2026-03-02T09:05:00.000Z",
+   "contagem": "CTG1",
+   "motivo": "Tarde de mais"
+  },
+  {
+   "nome": "entrada de C para 20",
+   "op": "entrada",
+   "hora": "2026-03-02T09:10:00.000Z",
+   "produto": "C",
+   "armazem": "L1",
+   "quantidade": 11
+  },
+  {
+   "nome": "segunda contagem",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T09:15:00.000Z",
+   "id": "CTG2",
+   "armazem": "L1",
+   "cega": true
+  },
+  {
+   "nome": "A sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T09:20:00.000Z",
+   "contagem": "CTG2",
+   "produto": "A",
+   "quantidade": "42.6"
+  },
+  {
+   "nome": "B sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T09:25:00.000Z",
+   "contagem": "CTG2",
+   "produto": "B",
+   "quantidade": "9.97"
+  },
+  {
+   "nome": "C: exactamente 5%",
+   "op": "contar",
+   "hora": "2026-03-02T09:30:00.000Z",
+   "contagem": "CTG2",
+   "produto": "C",
+   "quantidade": "21"
+  },
+  {
+   "nome": "exactamente 5% passa sem aprovação",
+   "op": "reconciliar",
+   "hora": "2026-03-02T09:35:00.000Z",
+   "contagem": "CTG2",
+   "aprovar": false
+  },
+  {
+   "nome": "concluir a segunda",
+   "op": "concluirContagem",
+   "hora": "2026-03-02T09:40:00.000Z",
+   "contagem": "CTG2"
+  },
+  {
+   "nome": "entrada de E",
+   "op": "entrada",
+   "hora": "2026-03-02T09:45:00.000Z",
+   "produto": "E",
+   "armazem": "L1",
+   "quantidade": 3
+  },
+  {
+   "nome": "baixa de E até zero",
+   "op": "baixa",
+   "hora": "2026-03-02T09:50:00.000Z",
+   "produto": "E",
+   "armazem": "L1",
+   "quantidade": 3
+  },
+  {
+   "nome": "terceira contagem, da família Geral",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T09:55:00.000Z",
+   "id": "CTG3",
+   "armazem": "L1",
+   "categoria": "Geral",
+   "cega": false
+  },
+  {
+   "nome": "contar B até zero",
+   "op": "contar",
+   "hora": "2026-03-02T10:00:00.000Z",
+   "contagem": "CTG3",
+   "produto": "B",
+   "quantidade": "0"
+  },
+  {
+   "nome": "C sem diferença na terceira",
+   "op": "contar",
+   "hora": "2026-03-02T10:05:00.000Z",
+   "contagem": "CTG3",
+   "produto": "C",
+   "quantidade": "21"
+  },
+  {
+   "nome": "E: sistema a zero, contado 1",
+   "op": "contar",
+   "hora": "2026-03-02T10:10:00.000Z",
+   "contagem": "CTG3",
+   "produto": "E",
+   "quantidade": "1"
+  },
+  {
+   "nome": "reconciliar um total em falta sem poder aprovar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T10:15:00.000Z",
+   "contagem": "CTG3",
+   "aprovar": false
+  },
+  {
+   "nome": "recontar B sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T10:20:00.000Z",
+   "contagem": "CTG3",
+   "produto": "B",
+   "quantidade": "9.97"
+  },
+  {
+   "nome": "saldo zero está sempre acima do limiar",
+   "op": "reconciliar",
+   "hora": "2026-03-02T10:25:00.000Z",
+   "contagem": "CTG3",
+   "aprovar": false
+  },
+  {
+   "nome": "saldo zero com aprovação",
+   "op": "reconciliar",
+   "hora": "2026-03-02T10:30:00.000Z",
+   "contagem": "CTG3",
+   "aprovar": true,
+   "utilizador": "Supervisor"
+  },
+  {
+   "nome": "contagem para cancelar",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T10:35:00.000Z",
+   "id": "CTG4",
+   "armazem": "L2",
+   "cega": false
+  },
+  {
+   "nome": "cancelar sem motivo que chegue",
+   "op": "cancelarContagem",
+   "hora": "2026-03-02T10:40:00.000Z",
+   "contagem": "CTG4",
+   "motivo": "não"
+  },
+  {
+   "nome": "cancelar",
+   "op": "cancelarContagem",
+   "hora": "2026-03-02T10:45:00.000Z",
+   "contagem": "CTG4",
+   "motivo": "Aberta por engano"
+  },
+  {
+   "nome": "a contagem seguinte recebe o número seguinte",
+   "op": "abrirContagem",
+   "hora": "2026-03-02T10:50:00.000Z",
+   "id": "CTG5",
+   "armazem": "L2",
+   "cega": false
+  },
+  {
+   "nome": "A no depósito sem diferença",
+   "op": "contar",
+   "hora": "2026-03-02T10:55:00.000Z",
+   "contagem": "CTG5",
+   "produto": "A",
+   "quantidade": "25.25"
+  },
+  {
+   "nome": "reconciliar sem ajustes",
+   "op": "reconciliar",
+   "hora": "2026-03-02T11:00:00.000Z",
+   "contagem": "CTG5",
+   "aprovar": false
+  },
+  {
+   "nome": "venda com a família na conta 712",
+   "op": "vender",
+   "hora": "2026-03-02T11:05:00.000Z",
+   "id": "V3",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "A",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CARTAO",
+     "valor": 116
+    }
+   ]
+  },
+  {
+   "nome": "conta de vendas fora do grupo 71",
+   "op": "definirContaVendas",
+   "hora": "2026-03-02T11:10:00.000Z",
+   "categoria": "Construção",
+   "conta": "111"
+  },
+  {
+   "nome": "a família volta à conta 711",
+   "op": "definirContaVendas",
+   "hora": "2026-03-02T11:15:00.000Z",
+   "categoria": "Construção",
+   "conta": null
+  },
+  {
+   "nome": "a nota de crédito estorna na conta da factura, 712",
+   "op": "anular",
+   "hora": "2026-03-02T11:20:00.000Z",
+   "venda": "V3",
+   "motivo": "Preço errado"
+  },
+  {
+   "nome": "venda depois da mudança: 711",
+   "op": "vender",
+   "hora": "2026-03-02T11:25:00.000Z",
+   "id": "V4",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "A",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "CARTAO",
+     "valor": 116
+    }
+   ]
+  },
+  {
+   "nome": "venda tirada do depósito",
+   "op": "vender",
+   "hora": "2026-03-02T11:30:00.000Z",
+   "id": "V5",
+   "pos": "POS1",
+   "armazem": "L2",
+   "linhas": [
+    {
+     "produto": "A",
+     "quantidade": 0.25
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 29
+    }
+   ]
+  },
+  {
+   "nome": "a anulação devolve ao depósito",
+   "op": "anular",
+   "hora": "2026-03-02T11:35:00.000Z",
+   "venda": "V5",
+   "motivo": "Cliente desistiu"
+  },
+  {
+   "nome": "entrada de G",
+   "op": "entrada",
+   "hora": "2026-03-02T11:40:00.000Z",
+   "produto": "G",
+   "armazem": "L1",
+   "quantidade": 10,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "venda com três casas",
+   "op": "vender",
+   "hora": "2026-03-02T11:45:00.000Z",
+   "id": "V6",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "G",
+     "quantidade": 0.335
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 5
+    }
+   ],
+   "diferenca": "quantidade com mais de 2 casas: o gespro arredonda o stock"
+  },
+  {
+   "nome": "venda com quatro casas",
+   "op": "vender",
+   "hora": "2026-03-02T11:50:00.000Z",
+   "id": "V7",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "G",
+     "quantidade": 1.2345
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 20
+    }
+   ],
+   "diferenca": "quantidade com mais de 2 casas: o gespro arredonda o stock"
+  },
+  {
+   "nome": "anular a venda com três casas",
+   "op": "anular",
+   "hora": "2026-03-02T11:55:00.000Z",
+   "venda": "V6",
+   "motivo": "Peso errado",
+   "diferenca": "quantidade com mais de 2 casas: o gespro arredonda o stock"
+  },
+  {
+   "nome": "fechar o caixa certo",
+   "op": "fecharCaixa",
+   "hora": "2026-03-02T12:00:00.000Z",
+   "caixa": "CX1",
+   "contado": 526.83
+  }
+ ],
+ "balancetes": [
+  [
+   "2026-03-01",
+   "2026-03-31"
+  ],
+  [
+   "2026-01-01",
+   "2026-12-31"
+  ]
+ ]
+}

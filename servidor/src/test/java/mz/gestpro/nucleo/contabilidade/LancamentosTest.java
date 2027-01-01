@@ -56,6 +56,30 @@ class LancamentosTest {
     }
 
     @Test
+    void estornarTrocaOsLadosEApontaParaODesfeitoEUmSoSeDesfazUmaVez() {
+        var id = registar("CX", "2024-05-10T10:00:00Z");
+        var autor = UUID.randomUUID();
+        var quando = Instant.parse("2024-06-01T10:00:00Z");
+        var contrario = new TransactionTemplate(gestor).execute(t -> lancamentos.estornar(id, quando, autor));
+        var original = bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(id));
+        var l = bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(contrario));
+        assertThat(List.of(l.getEstorna(), l.getDocumentoId(), l.getDocumentoTipo(), l.getDiario(), l.getPeriodo(), l.getData(), l.getHistorico(), l.getOrigem(), l.getCriadoPor(), l.getValorTotal()))
+            .containsExactly(id, id, "Lancamento", "CX", "2024-06", quando, "ESTORNO: " + original.getHistorico(), original.getOrigem(), autor, original.getValorTotal());
+        assertThat(partidas(contrario)).isNotEmpty().isEqualTo(partidas(id).stream().map(p -> p.contains("DEBITO") ? p.replace("DEBITO", "CREDITO") : p.replace("CREDITO", "DEBITO")).toList());
+        assertThatThrownBy(() -> new TransactionTemplate(gestor).execute(t -> lancamentos.estornar(id, quando, autor))).hasMessageContaining("estorna");
+        assertThatThrownBy(() -> lancamentos.estornar(id, quando, autor)).isInstanceOf(IllegalTransactionStateException.class);
+    }
+
+    private List<String> partidas(UUID lancamento) {
+        return bd.selectFrom(PARTIDA).where(PARTIDA.LANCAMENTO.eq(lancamento)).orderBy(PARTIDA.ORDEM).fetch(p -> p.getConta() + " " + p.getLado() + " " + p.getValor());
+    }
+
+    @Test
+    void soAceitaAsContasDeMovimento() {
+        assertThat(List.of("711", "71", "71199")).extracting(lancamentos::aceita).containsExactly(true, false, false);
+    }
+
+    @Test
     void cadaDiarioECadaMesDeMaputoTemASuaNumeracao() {
         assertThat(numerado(registar("CX", "2026-03-31T21:59:59.999999Z"))).isEqualTo("2026-03/1");
         assertThat(numerado(registar("CX", "2026-03-31T22:00:00Z"))).isEqualTo("2026-04/1");

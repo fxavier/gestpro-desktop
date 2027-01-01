@@ -11,6 +11,7 @@ import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.DireitoAosModulos;
 import mz.gestpro.contratos.Ficheiros;
@@ -52,9 +53,10 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
     private final DSLContext bd;
     private final Clock clock;
     private final TransactionTemplate transaccao;
+    private final PeriodoProvisorio provisorio;
 
     LicencaDaInstalacao(VerificadorDeFicheiros verificador, RelogioDaInstalacao relogio, IdentidadeDaInstalacao instalacao,
-            Ficheiros ficheiros, DSLContext bd, Clock clock, PlatformTransactionManager transaccoes) {
+            Ficheiros ficheiros, DSLContext bd, Clock clock, PlatformTransactionManager transaccoes, PeriodoProvisorio provisorio) {
         this.verificador = verificador;
         this.relogio = relogio;
         this.instalacao = instalacao;
@@ -62,6 +64,7 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
         this.bd = bd;
         this.clock = clock;
         this.transaccao = new TransactionTemplate(transaccoes);
+        this.provisorio = provisorio;
     }
 
     @EventListener(ApplicationReadyEvent.class)
@@ -74,21 +77,46 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
     public Direito actual() {
         var licenca = guardada().licenca();
         var agora = relogio.ver(clock.instant());
-        if (licenca == null || licenca.situacao(agora) == Situacao.LEITURA) return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty());
-        var utilizadores = licenca.limites().utilizadores();
-        return new Direito(licenca.situacao(agora), licenca.modulos(), utilizadores == null ? OptionalInt.empty() : OptionalInt.of(utilizadores));
+        var situacao = licenca == null ? Situacao.LEITURA : licenca.situacao(agora);
+        if (licenca == null) {
+            var anterior = provisorio.anterior().filter(a -> a.aDecorrer(agora));
+            if (anterior.isPresent()) {
+                licenca = anterior.get().licenca();
+                situacao = Situacao.PROVISORIA;
+            }
+        }
+        var postos = licenca == null ? OptionalInt.of(1) : limite(licenca.limites().postos());
+        if (situacao == Situacao.LEITURA)
+            return new Direito(Situacao.LEITURA, Set.of(), OptionalInt.empty(), OptionalInt.empty(), postos);
+        return new Direito(situacao, licenca.modulos(), limite(licenca.limites().utilizadores()), limite(licenca.limites().armazens()), postos);
     }
 
     @Override
     public Optional<Titular> titular() {
-        return Optional.ofNullable(guardada().licenca()).map(l -> new Titular(l.cliente(), l.nuit()));
+        // A de antes continua a dizer de quem são os documentos, também antes e depois do Período provisório.
+        return Optional.ofNullable(guardada().licenca()).or(() -> provisorio.anterior().map(PeriodoProvisorio.Anterior::licenca)).map(l -> new Titular(l.cliente(), l.nuit()));
     }
 
     public InformacaoDaLicenca consultar() {
         var guardada = guardada();
         var agora = relogio.ver(clock.instant());
-        return guardada.licenca() != null ? informacao(guardada.licenca(), agora)
-            : new InformacaoDaLicenca(Situacao.LEITURA, relogio.recuado(), Optional.of(guardada.motivo()), Optional.empty(), OptionalInt.empty());
+        return guardada.licenca() != null ? informacao(guardada.licenca(), agora) : semLicencaPropria(guardada.motivo(), agora);
+    }
+
+    /** Na mesma transacção da auditoria. Devolve a situação que passa a valer. */
+    @Transactional
+    public InformacaoDaLicenca iniciarPeriodoProvisorio(UUID autor) {
+        provisorio.iniciar(autor);
+        return consultar();
+    }
+
+    private InformacaoDaLicenca semLicencaPropria(Motivo motivo, Instant agora) {
+        var anterior = provisorio.anterior();
+        var periodo = anterior.flatMap(a -> a.informacao(agora));
+        if (anterior.isEmpty() || !anterior.get().aDecorrer(agora))
+            return new InformacaoDaLicenca(Situacao.LEITURA, relogio.recuado(), Optional.of(motivo), Optional.empty(), OptionalInt.empty(), periodo);
+        return new InformacaoDaLicenca(Situacao.PROVISORIA, relogio.recuado(), Optional.empty(), Optional.of(dados(anterior.get().licenca())),
+            OptionalInt.of(diasAte(anterior.get().ate(agora), agora)), periodo);
     }
 
     /** Recusa com o código da primeira regra do contrato que falhar. Importar outra vez a mesma repõe o ficheiro. */
@@ -152,7 +180,7 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
 
     /** Só dentro de uma transacção. Devolve a recusa em vez de a lançar, para não estragar a transacção de quem só consulta. */
     private Optional<CodigoErro> aplicar(Licenca licenca) {
-        bd.execute("SELECT pg_advisory_xact_lock(hashtext('licenciamento:licenca'))");
+        RevisaoAplicada.trancar(bd);
         var recusa = maiorRevisao().flatMap(m -> m.recusa(licenca));
         if (recusa.isPresent()) return recusa;
         int novas = bd.insertInto(LICENCA_REVISAO)
@@ -168,24 +196,28 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
     }
 
     private Optional<RevisaoAplicada> maiorRevisao() {
-        return bd.select(LICENCA_REVISAO.REVISAO, LICENCA_REVISAO.SHA256).from(LICENCA_REVISAO)
-            .where(LICENCA_REVISAO.INSTALACAO.eq(instalacao.id()))
-            .orderBy(LICENCA_REVISAO.REVISAO.desc()).limit(1)
-            .fetchOptional(r -> new RevisaoAplicada(r.value1(), r.value2()));
+        return RevisaoAplicada.maior(bd, instalacao.id());
     }
 
     private InformacaoDaLicenca informacao(Licenca l, Instant agora) {
         var situacao = l.situacao(agora);
-        var dados = new Dados(l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), l.limites());
         var dias = switch (situacao) {
             case VALIDA -> OptionalInt.of(diasAte(l.validaAte(), agora));
             case TOLERANCIA -> OptionalInt.of(diasAte(l.toleranciaAte(), agora));
-            case LEITURA -> OptionalInt.empty();
+            case LEITURA, PROVISORIA -> OptionalInt.empty();
         };
-        return new InformacaoDaLicenca(situacao, relogio.recuado(), Optional.empty(), Optional.of(dados), dias);
+        return new InformacaoDaLicenca(situacao, relogio.recuado(), Optional.empty(), Optional.of(dados(l)), dias, Optional.empty());
+    }
+
+    private static Dados dados(Licenca l) {
+        return new Dados(l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), l.limites());
     }
 
     private static int diasAte(Instant fim, Instant agora) {
         return Math.toIntExact(Duration.between(agora, fim).plusDays(1).minusNanos(1).toDays());
+    }
+
+    private static OptionalInt limite(Integer valor) {
+        return valor == null ? OptionalInt.empty() : OptionalInt.of(valor);
     }
 }

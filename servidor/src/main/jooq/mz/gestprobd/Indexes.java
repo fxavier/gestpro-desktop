@@ -4,12 +4,27 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.ContagemStock;
 import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.Fatura;
+import mz.gestprobd.tables.Impressao;
 import mz.gestprobd.tables.Lancamento;
+import mz.gestprobd.tables.MovimentoCaixa;
+import mz.gestprobd.tables.MovimentoStock;
+import mz.gestprobd.tables.NotaCredito;
+import mz.gestprobd.tables.NotaCreditoLiquidacao;
+import mz.gestprobd.tables.NotaDebito;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.Posto;
+import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RegistoAcesso;
+import mz.gestprobd.tables.RegistoAuditoria;
+import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.SessaoCaixa;
+import mz.gestprobd.tables.SessaoPos;
+import mz.gestprobd.tables.Venda;
+import mz.gestprobd.tables.VendaDevolucao;
 
 import org.jooq.Index;
 import org.jooq.OrderField;
@@ -29,9 +44,35 @@ public class Indexes {
 
     public static final Index FALHA_ENTRADA_ULTIMA_EM = Internal.createIndex(DSL.name("falha_entrada_ultima_em"), FalhaEntrada.FALHA_ENTRADA, new OrderField[] { FalhaEntrada.FALHA_ENTRADA.ULTIMA_EM }, false);
     public static final Index FATURA_CLIENTE = Internal.createIndex(DSL.name("fatura_cliente"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.CLIENTE }, false);
+    public static final Index FATURA_CONTINGENCIA = Internal.createIndex(DSL.name("fatura_contingencia"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.SEQUENCIA }, true);
     public static final Index FATURA_DATA = Internal.createIndex(DSL.name("fatura_data"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.DATA_EMISSAO.desc(), Fatura.FATURA.ID }, false);
+    public static final Index IMPRESSAO_DOCUMENTO = Internal.createIndex(DSL.name("impressao_documento"), Impressao.IMPRESSAO, new OrderField[] { Impressao.IMPRESSAO.DOCUMENTO_TIPO, Impressao.IMPRESSAO.DOCUMENTO_ID }, false);
     public static final Index LANCAMENTO_DATA = Internal.createIndex(DSL.name("lancamento_data"), Lancamento.LANCAMENTO, new OrderField[] { Lancamento.LANCAMENTO.DATA }, false);
+    public static final Index MOVIMENTO_CAIXA_DOCUMENTO = Internal.createIndex(DSL.name("movimento_caixa_documento"), MovimentoCaixa.MOVIMENTO_CAIXA, new OrderField[] { MovimentoCaixa.MOVIMENTO_CAIXA.DOCUMENTO_ID }, false);
+    public static final Index MOVIMENTO_CAIXA_SESSAO = Internal.createIndex(DSL.name("movimento_caixa_sessao"), MovimentoCaixa.MOVIMENTO_CAIXA, new OrderField[] { MovimentoCaixa.MOVIMENTO_CAIXA.SESSAO, MovimentoCaixa.MOVIMENTO_CAIXA.CRIADO_EM }, false);
+    public static final Index MOVIMENTO_STOCK_DATA = Internal.createIndex(DSL.name("movimento_stock_data"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.CRIADO_EM.desc(), MovimentoStock.MOVIMENTO_STOCK.ID }, false);
+    public static final Index MOVIMENTO_STOCK_DOCUMENTO = Internal.createIndex(DSL.name("movimento_stock_documento"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.DOCUMENTO_ID }, false);
+    public static final Index MOVIMENTO_STOCK_PEDIDO = Internal.createIndex(DSL.name("movimento_stock_pedido"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.PEDIDO }, false);
+    public static final Index MOVIMENTO_STOCK_PRODUTO = Internal.createIndex(DSL.name("movimento_stock_produto"), MovimentoStock.MOVIMENTO_STOCK, new OrderField[] { MovimentoStock.MOVIMENTO_STOCK.PRODUTO, MovimentoStock.MOVIMENTO_STOCK.CRIADO_EM }, false);
+    public static final Index NOTA_CREDITO_DATA = Internal.createIndex(DSL.name("nota_credito_data"), NotaCredito.NOTA_CREDITO, new OrderField[] { NotaCredito.NOTA_CREDITO.DATA_EMISSAO.desc(), NotaCredito.NOTA_CREDITO.ID }, false);
+    public static final Index NOTA_CREDITO_FATURA = Internal.createIndex(DSL.name("nota_credito_fatura"), NotaCredito.NOTA_CREDITO, new OrderField[] { NotaCredito.NOTA_CREDITO.FATURA }, false);
+    public static final Index NOTA_CREDITO_LIQUIDACAO_NOTA = Internal.createIndex(DSL.name("nota_credito_liquidacao_nota"), NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO, new OrderField[] { NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO.NOTA }, false);
+    public static final Index NOTA_DEBITO_CLIENTE = Internal.createIndex(DSL.name("nota_debito_cliente"), NotaDebito.NOTA_DEBITO, new OrderField[] { NotaDebito.NOTA_DEBITO.CLIENTE }, false);
+    public static final Index NOTA_DEBITO_DATA = Internal.createIndex(DSL.name("nota_debito_data"), NotaDebito.NOTA_DEBITO, new OrderField[] { NotaDebito.NOTA_DEBITO.DATA_EMISSAO.desc(), NotaDebito.NOTA_DEBITO.ID }, false);
     public static final Index PARTIDA_CONTA = Internal.createIndex(DSL.name("partida_conta"), Partida.PARTIDA, new OrderField[] { Partida.PARTIDA.CONTA }, false);
+    public static final Index POSTO_SEGREDO_ACTIVO = Internal.createIndex(DSL.name("posto_segredo_activo"), Posto.POSTO, new OrderField[] { Posto.POSTO.SEGREDO_SHA256 }, true);
+    public static final Index RECEBIMENTO_FATURA = Internal.createIndex(DSL.name("recebimento_fatura"), Recebimento.RECEBIMENTO, new OrderField[] { Recebimento.RECEBIMENTO.FATURA }, false);
+    public static final Index RECEBIMENTO_NOTA_DEBITO = Internal.createIndex(DSL.name("recebimento_nota_debito"), Recebimento.RECEBIMENTO, new OrderField[] { Recebimento.RECEBIMENTO.NOTA_DEBITO }, false);
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);
+    public static final Index REGISTO_AUDITORIA_DATA = Internal.createIndex(DSL.name("registo_auditoria_data"), RegistoAuditoria.REGISTO_AUDITORIA, new OrderField[] { RegistoAuditoria.REGISTO_AUDITORIA.REGISTADO_EM.desc(), RegistoAuditoria.REGISTO_AUDITORIA.ID }, false);
+    public static final Index REGISTO_AUDITORIA_ENTIDADE = Internal.createIndex(DSL.name("registo_auditoria_entidade"), RegistoAuditoria.REGISTO_AUDITORIA, new OrderField[] { RegistoAuditoria.REGISTO_AUDITORIA.ENTIDADE, RegistoAuditoria.REGISTO_AUDITORIA.ENTIDADE_ID }, false);
+    public static final Index SERIE_ABERTA = Internal.createIndex(DSL.name("serie_aberta"), SerieDocumento.SERIE_DOCUMENTO, new OrderField[] { SerieDocumento.SERIE_DOCUMENTO.TIPO, SerieDocumento.SERIE_DOCUMENTO.ANO }, true);
     public static final Index SESSAO_UTILIZADOR = Internal.createIndex(DSL.name("sessao_utilizador"), Sessao.SESSAO, new OrderField[] { Sessao.SESSAO.UTILIZADOR }, false);
+    public static final Index UM_CAIXA_ABERTO = Internal.createIndex(DSL.name("um_caixa_aberto"), SessaoCaixa.SESSAO_CAIXA, new OrderField[] { SessaoCaixa.SESSAO_CAIXA.TERMINAL }, true);
+    public static final Index UMA_ANULACAO = Internal.createIndex(DSL.name("uma_anulacao"), VendaDevolucao.VENDA_DEVOLUCAO, new OrderField[] { VendaDevolucao.VENDA_DEVOLUCAO.VENDA }, true);
+    public static final Index UMA_CONTAGEM_ABERTA = Internal.createIndex(DSL.name("uma_contagem_aberta"), ContagemStock.CONTAGEM_STOCK, new OrderField[] { ContagemStock.CONTAGEM_STOCK.ARMAZEM }, true);
+    public static final Index UMA_SESSAO_POS_ABERTA = Internal.createIndex(DSL.name("uma_sessao_pos_aberta"), SessaoPos.SESSAO_POS, new OrderField[] { SessaoPos.SESSAO_POS.SESSAO_CAIXA, SessaoPos.SESSAO_POS.OPERADOR }, true);
+    public static final Index VENDA_DATA = Internal.createIndex(DSL.name("venda_data"), Venda.VENDA, new OrderField[] { Venda.VENDA.VENDIDA_EM.desc(), Venda.VENDA.ID }, false);
+    public static final Index VENDA_DEVOLUCAO_VENDA = Internal.createIndex(DSL.name("venda_devolucao_venda"), VendaDevolucao.VENDA_DEVOLUCAO, new OrderField[] { VendaDevolucao.VENDA_DEVOLUCAO.VENDA }, false);
+    public static final Index VENDA_SESSAO = Internal.createIndex(DSL.name("venda_sessao"), Venda.VENDA, new OrderField[] { Venda.VENDA.SESSAO_POS }, false);
 }

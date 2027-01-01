@@ -1,0 +1,471 @@
+{
+  "descricao": "Vectores do contrato taxas-v1. Chaves efémeras: as privadas não foram guardadas. Antes de cada caso a Instalação tem as taxas do pacote 0 (0, 0.05 e 0.16 desde 2023-01-01) ou, se houver, as de jwsDoUltimo. A regra 9 depende de documentos e prova-se no servidor.",
+  "chaves": {
+    "taxas-1": "MCowBQYDK2VwAyEAoa3aYE/P6xVtGeY2ha8RqXo/+buVuy7ealFMQBxciC4=",
+    "taxas-2": "MCowBQYDK2VwAyEAy6AVk3TkjYxbUkOwKb2a9dcHKZDWGz5bLo/rEPqQyFs="
+  },
+  "chaveDasLicencas": {
+    "licenca-1": "MCowBQYDK2VwAyEAybvg6plb9yM4B5DHZZ/nD1inc6uizoJJRyWxQosh39M="
+  },
+  "casos": [
+    {
+      "nome": "válido, com as taxas de hoje",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "numero": 4,
+        "iva": [
+          {
+            "categoria": "ISENTA",
+            "taxa": "0",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "REDUZIDA",
+            "taxa": "0.05",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.16",
+            "desde": "2023-01-01",
+            "ate": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "assinado pela segunda chave",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMiIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.rdg33ZDBcgPLz7WwZMIA1I1aEcaiy4ugXTZGI1GQEJJOd-EYrUmdupXttheRcFYKRY_OdtvKvvaS8yFYQYgmAw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "numero": 4,
+        "iva": [
+          {
+            "categoria": "ISENTA",
+            "taxa": "0",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "REDUZIDA",
+            "taxa": "0.05",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.16",
+            "desde": "2023-01-01",
+            "ate": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "espaços e mudança de linha nas pontas",
+      "jws": "  eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw\n",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "numero": 4,
+        "iva": [
+          {
+            "categoria": "ISENTA",
+            "taxa": "0",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "REDUZIDA",
+            "taxa": "0.05",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.16",
+            "desde": "2023-01-01",
+            "ate": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "a taxa normal muda a 1 de Janeiro",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NSwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOiIyMDI3LTEyLTMxIn0seyJjYXRlZ29yaWEiOiJOT1JNQUwiLCJ0YXhhIjoiMC4xNyIsImRlc2RlIjoiMjAyOC0wMS0wMSIsImF0ZSI6bnVsbH1dLCJpcnBzIjpbXSwiaW5zcyI6W119.zFcjclESj5jr06gzcWzFtMZvp7UoVSs1texcgU3-Z__pTlaxw3bUzNBshlqfPoZ77QdHwfRgbY9FR_hio0naCw",
+      "ultimoNumero": 4,
+      "jwsDoUltimo": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "resultado": {
+        "numero": 5,
+        "iva": [
+          {
+            "categoria": "ISENTA",
+            "taxa": "0",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "REDUZIDA",
+            "taxa": "0.05",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.16",
+            "desde": "2023-01-01",
+            "ate": "2027-12-31"
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.17",
+            "desde": "2028-01-01",
+            "ate": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "campo desconhecido ignora-se",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdLCJmdXR1cm8iOnRydWV9.-1Qlemti0MrkvcOAZaiEsFO8E8PRTK8ClV4E0ETFndSn7mgdHxpsAgAemzcNzUBpXUFeCA1qDknz0GxylpZIAQ",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "numero": 4,
+        "iva": [
+          {
+            "categoria": "ISENTA",
+            "taxa": "0",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "REDUZIDA",
+            "taxa": "0.05",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.16",
+            "desde": "2023-01-01",
+            "ate": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "o mesmo pacote outra vez",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "ultimoNumero": 4,
+      "jwsDoUltimo": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "resultado": {
+        "numero": 4,
+        "iva": [
+          {
+            "categoria": "ISENTA",
+            "taxa": "0",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "REDUZIDA",
+            "taxa": "0.05",
+            "desde": "2023-01-01",
+            "ate": null
+          },
+          {
+            "categoria": "NORMAL",
+            "taxa": "0.16",
+            "desde": "2023-01-01",
+            "ate": null
+          }
+        ]
+      }
+    },
+    {
+      "nome": "duas partes",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "base64url com preenchimento",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw=",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "chave desconhecida",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtOSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.ER2sH7WeRrdeUgkoSK25wTw-CooAmjrv8pifzHcedpDBja7s_3LS2-FOskpx4OjUrcx4fDX7_LMBRX7y9mgMBw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "assinado com a chave das licenças e o seu kid",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoibGljZW5jYS0xIiwidHlwIjoiZ2VzdHByby10YXhhcytqd3MifQ.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.eazeefba8dkdW7LghXdL_nadq1jp_qmRNMQWQfaBWUxzi68tpzJSJrfRt66tX5enzasA1EGqCtTlSGoRt7H9Cg",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "tipo de uma licença",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tbGljZW5jYStqd3MifQ.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.popp5UdKUi0O2o7LG7WTXM33kkU511XjfOr0TsuLhQz_Iy46pSW5B-uRcUrY6UgPIahs6u8mz9o2ZfGJS3BDAw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "CHAVE_DESCONHECIDA"
+      }
+    },
+    {
+      "nome": "assinado por outra chave com um kid conhecido",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.Cv1-iA_CSa7V0IUXoZoLrJBOiNVS6yGdA-vUUzVh8WBhu0RgJqJWUZko8bBusdr797jMxKMNQXAT7Vk0LjRXBw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "ASSINATURA_INVALIDA"
+      }
+    },
+    {
+      "nome": "conteúdo alterado",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6OSwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "ASSINATURA_INVALIDA"
+      }
+    },
+    {
+      "nome": "sem assinatura",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "ASSINATURA_INVALIDA"
+      }
+    },
+    {
+      "nome": "versão 2",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjIsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.pu59FLtEobwEUsBWKU36xrYZyWhCDzrXtmIJAieDQ9utJJr1UZKP4upertY6_hFb4qkgCT-U701Kk5SMe093BQ",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "VERSAO_NAO_SUPORTADA"
+      }
+    },
+    {
+      "nome": "versão 2 e sem taxas: decide a versão",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjIsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpcnBzIjpbXSwiaW5zcyI6W119.nXvRrS5nHovBuwlMWL7h_6Ctgsh-39fUKvgiVKcE-ic5G-h1eEORBOlgszZD3g0MEGGvplsdlLKAY5rXkUYwCw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "VERSAO_NAO_SUPORTADA"
+      }
+    },
+    {
+      "nome": "conteúdo que não é JSON",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.dGF4YXM.f_xK-3aMXDKegEhDH1BtxjoTXm96xOJ9e8AaTqpHv6jnpFfHhX0eodrVFbMOrtVsSNxS3hrv5GLChipEBSURBg",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "sem numero",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsImVtaXRpZG9FbSI6IjIwMjctMDEtMTBUMDg6MDA6MDBaIiwiaXZhIjpbeyJjYXRlZ29yaWEiOiJJU0VOVEEiLCJ0YXhhIjoiMCIsImRlc2RlIjoiMjAyMy0wMS0wMSIsImF0ZSI6bnVsbH0seyJjYXRlZ29yaWEiOiJSRURVWklEQSIsInRheGEiOiIwLjA1IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6Ik5PUk1BTCIsInRheGEiOiIwLjE2IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfV0sImlycHMiOltdLCJpbnNzIjpbXX0.rYzL28l7Fla_1qKqqRkLxk_eVZwBmpF0yNzjVIBJ1thlBGIvjj_R2gVEyzObTAJO_UZy-HupWTGrK_1gCX6gCA",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "sem emitidoEm",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiaXZhIjpbeyJjYXRlZ29yaWEiOiJJU0VOVEEiLCJ0YXhhIjoiMCIsImRlc2RlIjoiMjAyMy0wMS0wMSIsImF0ZSI6bnVsbH0seyJjYXRlZ29yaWEiOiJSRURVWklEQSIsInRheGEiOiIwLjA1IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6Ik5PUk1BTCIsInRheGEiOiIwLjE2IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfV0sImlycHMiOltdLCJpbnNzIjpbXX0.hVYZMm57ApEgSkSHgnlFfE0xTVayrLTxUWXGmEpX4ojviHrxSicDX6JKNtKfrm1Iv0z2nLxtPsCSDYU4eulyDQ",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "sem iva",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpcnBzIjpbXSwiaW5zcyI6W119.nMn_816FwM2yfA3zPgwb6mc2V72INMrc9byAZukI_4ScL4a8-_0IZjUG8ZLSwKQT1Lx-XlvGQA96oTbQNIMoCQ",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "sem irps",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaW5zcyI6W119.aSevbwK6D5uWqIMGxV0lerzEyvXM3KAiIg3Ue6mBVIAW5k0KmuFDUoJr33hxQODz68kk6EY41FZhf-MweMiYAw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "sem inss",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W119.keftBdHZpiJObknTmwmbOEw44CwDvlAhlLR4H1lqYe7oQmWwe7rF3Ps00PCnwC0NB25OQW1bZaYwqd1dGSFoAw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "número zero",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6MCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.JF4GIzRN2j3QmNM7SLIAMiju1L5IUyFfpF1U9MSObqKnrlHm_A9zHsA03sVfGJchXzWjBmjrunOXjs5vY67qCg",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "lista de IVA vazia",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOltdLCJpcnBzIjpbXSwiaW5zcyI6W119.RqcQQpdMZxnxdreLKydSIEnHqBwMLIj78nAS2TYGw1gW9OGlhsSZ2bToVTV-kY--oMPnY9NnpDKGJiWpbGf4Bw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "taxa em número e não em texto",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6MC4xNiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfV0sImlycHMiOltdLCJpbnNzIjpbXX0.oy8TjMfW4lFugAEA5l6WBFmxJUCC6tXYgt1C9mP_GNVDxn_nNjt7ygpVYHZe7YQqWd1cw69dWzxCMUrNAgEDDA",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "taxa em percentagem",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjE2IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfV0sImlycHMiOltdLCJpbnNzIjpbXX0.ZEunQOUzOBYrPsntoO3oMhuPCLTNYjx7J8SQE23J81x_ZtFUx2zNfRc3lxMcoojyysKNIxBjPHEAj_rRlcRKCw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "taxa com 7 casas",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYwMDAwMSIsImRlc2RlIjoiMjAyMy0wMS0wMSIsImF0ZSI6bnVsbH1dLCJpcnBzIjpbXSwiaW5zcyI6W119.AGyJHkmDB71CIjXR0VqwQK4JCFoPtV_dT0Jd3p_pjqRYkV8uwznN66OrbsDFXHNowZUyLRP0n5iwrGFOpOpCCA",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "taxa normal a zero",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.0n5ywQLuv5HqsX8up5CO9fupRXyanV_e0JNwJBKmNmCiMdPGMYxzpFoU8FUyfkz5gObXZJAH_yol0j6xQmX7Dw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "isenta diferente de zero",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwLjAxIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.7kBqPKDhp3vF64YW-5jAHpFR0N-dh8iuPQyXYFIXzGSfHj9UaqhLPTte_vrWbixvX3TWi1WDIB0SM6C_dqKeBw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "categoria desconhecida",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTFVYTyIsInRheGEiOiIwLjE2IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfV0sImlycHMiOltdLCJpbnNzIjpbXX0.5GcJzP47LTWgihHK1cJrM4-i3VhvizGsZ9OfhFQ5uCIfd5-B65ajyCrv9FJdYZacvaUDpFXjuuoTsYghyS_1Dw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "dia que não existe",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDItMzAiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.jmcMPj8eY3-1i-3kujNLu79uBMYfY6OOH0xFa1SqyHQ1fG8N-wHR2jPKqlKZnJ_RHz5O_ISMIrXW-vrKPLwpDg",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "acaba antes de começar",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOiIyMDIyLTEyLTMxIn1dLCJpcnBzIjpbXSwiaW5zcyI6W119.J-1w2hsxqULnniqgnMkMHBdEG3-esIbhuGJKST7R6PfJVFKaQAIKIG_V1uYyzYYEjr7TEcIX0bZqgpT48BBkCw",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "períodos que se tocam no mesmo dia",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOiIyMDI3LTEyLTMxIn0seyJjYXRlZ29yaWEiOiJOT1JNQUwiLCJ0YXhhIjoiMC4xNyIsImRlc2RlIjoiMjAyNy0xMi0zMSIsImF0ZSI6bnVsbH1dLCJpcnBzIjpbXSwiaW5zcyI6W119.6iclzHJcXLkFR1-ztrn_XZyAHLmu_soTEYelOFmIkHvn38GxyY0pGRkIBBMT1rpssUHe1j7J1VpPMBBdNIsGCg",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_ILEGIVEIS"
+      }
+    },
+    {
+      "nome": "número anterior ao aplicado",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "ultimoNumero": 5,
+      "jwsDoUltimo": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NSwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOiIyMDI3LTEyLTMxIn0seyJjYXRlZ29yaWEiOiJOT1JNQUwiLCJ0YXhhIjoiMC4xNyIsImRlc2RlIjoiMjAyOC0wMS0wMSIsImF0ZSI6bnVsbH1dLCJpcnBzIjpbXSwiaW5zcyI6W119.zFcjclESj5jr06gzcWzFtMZvp7UoVSs1texcgU3-Z__pTlaxw3bUzNBshlqfPoZ77QdHwfRgbY9FR_hio0naCw",
+      "resultado": {
+        "codigo": "PACOTE_ANTERIOR"
+      }
+    },
+    {
+      "nome": "mesmo número, conteúdo diferente",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOiIyMDI3LTEyLTMxIn0seyJjYXRlZ29yaWEiOiJOT1JNQUwiLCJ0YXhhIjoiMC4xNyIsImRlc2RlIjoiMjAyOC0wMS0wMSIsImF0ZSI6bnVsbH1dLCJpcnBzIjpbXSwiaW5zcyI6W119.d73DDEvHzVljvOTfZBBEp9GBjmRfbjBlFnAUdyVuSeUbyNGx0lPVK88yA4qfEuXUzlqvbDnJQbWY_pJYsXUsBA",
+      "ultimoNumero": 4,
+      "jwsDoUltimo": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.8v9AUkDsHM9LhToXj4c5nHL71fziq_42cQbpE_jTWPyzDmKpRrGonxiaF2aCunQeCHd9wUHtYrKyLnSYIEWSAw",
+      "resultado": {
+        "codigo": "PACOTE_EM_CONFLITO"
+      }
+    },
+    {
+      "nome": "falta uma taxa que a Instalação já tem",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6Ik5PUk1BTCIsInRheGEiOiIwLjE2IiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfV0sImlycHMiOltdLCJpbnNzIjpbXX0.U9b-h9ZF-fBbMBws12L3h7ZUzX5VB6E4WnZtQccnxLpCDY5NRLDBMGWthuNROPFzzXz-LJTr_A8cAPvrlcXCBQ",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_INCOMPLETAS"
+      }
+    },
+    {
+      "nome": "muda a data de início de uma taxa que já existe",
+      "jws": "eyJhbGciOiJFZDI1NTE5Iiwia2lkIjoidGF4YXMtMSIsInR5cCI6Imdlc3Rwcm8tdGF4YXMrandzIn0.eyJ2ZXJzYW8iOjEsIm51bWVybyI6NCwiZW1pdGlkb0VtIjoiMjAyNy0wMS0xMFQwODowMDowMFoiLCJpdmEiOlt7ImNhdGVnb3JpYSI6IklTRU5UQSIsInRheGEiOiIwIiwiZGVzZGUiOiIyMDIzLTAxLTAxIiwiYXRlIjpudWxsfSx7ImNhdGVnb3JpYSI6IlJFRFVaSURBIiwidGF4YSI6IjAuMDUiLCJkZXNkZSI6IjIwMjMtMDEtMDEiLCJhdGUiOm51bGx9LHsiY2F0ZWdvcmlhIjoiTk9STUFMIiwidGF4YSI6IjAuMTYiLCJkZXNkZSI6IjIwMjQtMDEtMDEiLCJhdGUiOm51bGx9XSwiaXJwcyI6W10sImluc3MiOltdfQ.1hPqFs7htOipJtUdiVYuaaqXioXddk-fAMdEGGdxjVwATR4yYKMVt4PQV_DS0BzYqDl0sU4kZv60JlQ12L4jAg",
+      "ultimoNumero": 0,
+      "jwsDoUltimo": null,
+      "resultado": {
+        "codigo": "TAXAS_INCOMPLETAS"
+      }
+    }
+  ]
+}

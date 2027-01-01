@@ -13,6 +13,7 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.Posto.PostoPath;
 import mz.gestprobd.tables.Utilizador.UtilizadorPath;
 import mz.gestprobd.tables.records.RegistoAcessoRecord;
 
@@ -87,6 +88,11 @@ public class RegistoAcesso extends TableImpl<RegistoAcessoRecord> {
      * The column <code>registo_acesso.autor</code>.
      */
     public final TableField<RegistoAcessoRecord, UUID> AUTOR = createField(DSL.name("autor"), SQLDataType.UUID, this, "");
+
+    /**
+     * The column <code>registo_acesso.posto</code>.
+     */
+    public final TableField<RegistoAcessoRecord, UUID> POSTO = createField(DSL.name("posto"), SQLDataType.UUID, this, "");
 
     private RegistoAcesso(Name alias, Table<RegistoAcessoRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
@@ -172,7 +178,7 @@ public class RegistoAcesso extends TableImpl<RegistoAcessoRecord> {
 
     @Override
     public List<ForeignKey<RegistoAcessoRecord, ?>> getReferences() {
-        return Arrays.asList(Keys.REGISTO_ACESSO__REGISTO_ACESSO_AUTOR_FKEY, Keys.REGISTO_ACESSO__REGISTO_ACESSO_UTILIZADOR_FKEY);
+        return Arrays.asList(Keys.REGISTO_ACESSO__REGISTO_ACESSO_AUTOR_FKEY, Keys.REGISTO_ACESSO__REGISTO_ACESSO_POSTO_FKEY, Keys.REGISTO_ACESSO__REGISTO_ACESSO_UTILIZADOR_FKEY);
     }
 
     private transient UtilizadorPath _registoAcessoAutorFkey;
@@ -186,6 +192,18 @@ public class RegistoAcesso extends TableImpl<RegistoAcessoRecord> {
             _registoAcessoAutorFkey = new UtilizadorPath(this, Keys.REGISTO_ACESSO__REGISTO_ACESSO_AUTOR_FKEY, null);
 
         return _registoAcessoAutorFkey;
+    }
+
+    private transient PostoPath _posto;
+
+    /**
+     * Get the implicit join path to the <code>posto</code> table.
+     */
+    public PostoPath posto() {
+        if (_posto == null)
+            _posto = new PostoPath(this, Keys.REGISTO_ACESSO__REGISTO_ACESSO_POSTO_FKEY, null);
+
+        return _posto;
     }
 
     private transient UtilizadorPath _registoAcessoUtilizadorFkey;

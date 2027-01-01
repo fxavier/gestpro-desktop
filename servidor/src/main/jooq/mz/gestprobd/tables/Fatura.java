@@ -18,7 +18,11 @@ import mz.gestprobd.tables.Cliente.ClientePath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
 import mz.gestprobd.tables.FaturaPdf.FaturaPdfPath;
 import mz.gestprobd.tables.Lancamento.LancamentoPath;
+import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
+import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
+import mz.gestprobd.tables.Recebimento.RecebimentoPath;
 import mz.gestprobd.tables.SerieDocumento.SerieDocumentoPath;
+import mz.gestprobd.tables.Venda.VendaPath;
 import mz.gestprobd.tables.records.FaturaRecord;
 
 import org.jooq.Check;
@@ -76,7 +80,7 @@ public class Fatura extends TableImpl<FaturaRecord> {
     /**
      * The column <code>fatura.serie</code>.
      */
-    public final TableField<FaturaRecord, UUID> SERIE = createField(DSL.name("serie"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<FaturaRecord, UUID> SERIE = createField(DSL.name("serie"), SQLDataType.UUID, this, "");
 
     /**
      * The column <code>fatura.sequencia</code>.
@@ -188,6 +192,21 @@ public class Fatura extends TableImpl<FaturaRecord> {
      */
     public final TableField<FaturaRecord, Instant> EMITIDA_EM = createField(DSL.name("emitida_em"), SQLDataType.INSTANT.nullable(false), this, "");
 
+    /**
+     * The column <code>fatura.tipo</code>.
+     */
+    public final TableField<FaturaRecord, String> TIPO = createField(DSL.name("tipo"), SQLDataType.CLOB.nullable(false).defaultValue(DSL.field(DSL.raw("'FATURA'::text"), SQLDataType.CLOB)), this, "");
+
+    /**
+     * The column <code>fatura.recebido_na_emissao</code>.
+     */
+    public final TableField<FaturaRecord, BigDecimal> RECEBIDO_NA_EMISSAO = createField(DSL.name("recebido_na_emissao"), SQLDataType.NUMERIC(18, 2).nullable(false).defaultValue(DSL.field(DSL.raw("0"), SQLDataType.NUMERIC)), this, "");
+
+    /**
+     * The column <code>fatura.hash_completo</code>.
+     */
+    public final TableField<FaturaRecord, String> HASH_COMPLETO = createField(DSL.name("hash_completo"), SQLDataType.CLOB.nullable(false), this, "");
+
     private Fatura(Name alias, Table<FaturaRecord> aliased) {
         this(alias, aliased, (Field<?>[]) null, null);
     }
@@ -257,7 +276,7 @@ public class Fatura extends TableImpl<FaturaRecord> {
 
     @Override
     public List<Index> getIndexes() {
-        return Arrays.asList(Indexes.FATURA_CLIENTE, Indexes.FATURA_DATA);
+        return Arrays.asList(Indexes.FATURA_CLIENTE, Indexes.FATURA_CONTINGENCIA, Indexes.FATURA_DATA);
     }
 
     @Override
@@ -335,14 +354,66 @@ public class Fatura extends TableImpl<FaturaRecord> {
         return _faturaPdf;
     }
 
+    private transient NotaCreditoPath _notaCredito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_credito</code> table
+     */
+    public NotaCreditoPath notaCredito() {
+        if (_notaCredito == null)
+            _notaCredito = new NotaCreditoPath(this, null, Keys.NOTA_CREDITO__NOTA_CREDITO_FATURA_FKEY.getInverseKey());
+
+        return _notaCredito;
+    }
+
+    private transient NotaDebitoPath _notaDebito;
+
+    /**
+     * Get the implicit to-many join path to the <code>nota_debito</code> table
+     */
+    public NotaDebitoPath notaDebito() {
+        if (_notaDebito == null)
+            _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_FATURA_FKEY.getInverseKey());
+
+        return _notaDebito;
+    }
+
+    private transient RecebimentoPath _recebimento;
+
+    /**
+     * Get the implicit to-many join path to the <code>recebimento</code> table
+     */
+    public RecebimentoPath recebimento() {
+        if (_recebimento == null)
+            _recebimento = new RecebimentoPath(this, null, Keys.RECEBIMENTO__RECEBIMENTO_FATURA_FKEY.getInverseKey());
+
+        return _recebimento;
+    }
+
+    private transient VendaPath _venda;
+
+    /**
+     * Get the implicit to-many join path to the <code>venda</code> table
+     */
+    public VendaPath venda() {
+        if (_venda == null)
+            _venda = new VendaPath(this, null, Keys.VENDA__VENDA_FATURA_FKEY.getInverseKey());
+
+        return _venda;
+    }
+
     @Override
     public List<Check<FaturaRecord>> getChecks() {
         return Arrays.asList(
+            Internal.createCheck(this, DSL.name("contingencia"), "(((serie IS NOT NULL) OR ((tipo = 'FATURA'::text) AND (recebido_na_emissao = (0)::numeric) AND (numero ~ '^[0-9A-Z][0-9A-Z ./-]{0,29}$'::text) AND (numero ~ '[0-9]'::text) AND (numero !~ '^(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+$'::text))))", true),
             Internal.createCheck(this, DSL.name("fatura_check"), "((data_vencimento >= data_emissao))", true),
             Internal.createCheck(this, DSL.name("fatura_check1"), "((total = (subtotal + iva_total)))", true),
             Internal.createCheck(this, DSL.name("fatura_hash_check"), "((hash ~ '^[0-9a-f]{64}$'::text))", true),
+            Internal.createCheck(this, DSL.name("fatura_hash_completo_check"), "((hash_completo ~ '^[0-9a-f]{64}$'::text))", true),
             Internal.createCheck(this, DSL.name("fatura_numero_de_linhas_check"), "((numero_de_linhas >= 1))", true),
-            Internal.createCheck(this, DSL.name("fatura_sequencia_check"), "((sequencia >= 1))", true)
+            Internal.createCheck(this, DSL.name("fatura_sequencia_check"), "((sequencia >= 1))", true),
+            Internal.createCheck(this, DSL.name("fatura_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'FATURA_RECIBO'::text])))", true),
+            Internal.createCheck(this, DSL.name("recebido_certo"), "((((recebido_na_emissao >= (0)::numeric) AND (recebido_na_emissao <= total)) AND ((tipo = 'FATURA'::text) OR (recebido_na_emissao = total))))", true)
         );
     }
 

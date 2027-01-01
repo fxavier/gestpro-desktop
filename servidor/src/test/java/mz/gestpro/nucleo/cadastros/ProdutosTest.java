@@ -4,6 +4,7 @@ import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -20,7 +21,7 @@ class ProdutosTest extends CenarioDaApi {
     @Autowired Produtos produtos;
 
     static Map<String, Object> produto() {
-        return Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "450", "taxaIva", "0.16");
+        return Map.of("sku", "P" + unico(), "nome", "Arroz 5 kg", "unidadeMedida", "un", "precoVenda", "450", "categoriaIva", "NORMAL");
     }
 
     private R criar(Map<String, Object> dados) {
@@ -31,16 +32,21 @@ class ProdutosTest extends CenarioDaApi {
 
     @Test
     void criaComDinheiroETaxaEmTextoEOTextoAparado() {
-        var criado = criar(com(produto(), "sku", " ARZ-1 ", "nome", " Arroz ", "precoVenda", "450.5", "taxaIva", "0.160000"));
-        assertThat(criado.corpo().propertyNames()).containsExactlyInAnyOrder("id", "activo", "sku", "nome", "unidadeMedida", "precoVenda", "taxaIva");
+        var criado = criar(com(produto(), "sku", " ARZ-1 ", "nome", " Arroz ", "precoVenda", "450.5", "categoriaIva", " NORMAL "));
+        assertThat(criado.corpo().propertyNames()).containsExactlyInAnyOrder("id", "activo", "sku", "nome", "unidadeMedida", "precoVenda", "categoriaIva", "taxaIva",
+            "stockMinimo", "controlaStock");
+        assertThat(criado.texto("stockMinimo")).isEqualTo("0.0000");
+        assertThat(criado.corpo().get("controlaStock").asBoolean()).isTrue();
         assertThat(criado.texto("sku")).isEqualTo("ARZ-1");
         assertThat(criado.texto("nome")).isEqualTo("Arroz");
         assertThat(criado.corpo().get("precoVenda").isString()).isTrue();
         assertThat(criado.texto("precoVenda")).isEqualTo("450.50");
         assertThat(criado.corpo().get("taxaIva").isString()).isTrue();
         assertThat(criado.texto("taxaIva")).isEqualTo("0.16");
+        assertThat(criado.texto("categoriaIva")).isEqualTo("NORMAL");
+        assertThat(criar(com(produto(), "categoriaIva", "REDUZIDA")).texto("taxaIva")).isEqualTo("0.05");
         assertThat(pedir("GET", "/produtos/" + criado.texto("id"), admin, null).corpo()).isEqualTo(criado.corpo());
-        var isento = criar(com(produto(), "precoVenda", "999999999999.99", "taxaIva", "0.0"));
+        var isento = criar(com(produto(), "precoVenda", "999999999999.99", "categoriaIva", "ISENTA"));
         assertThat(isento.texto("precoVenda")).isEqualTo("999999999999.99");
         assertThat(isento.texto("taxaIva")).isEqualTo("0");
     }
@@ -48,7 +54,7 @@ class ProdutosTest extends CenarioDaApi {
     @Test
     void alterarSubstituiEActivarEDesactivarNaoImpedemFaturar() {
         var id = criar(produto()).texto("id");
-        var alterado = pedir("PUT", "/produtos/" + id, admin, com(produto(), "sku", "NOVO-" + unico(), "precoVenda", "1.01", "taxaIva", "0"));
+        var alterado = pedir("PUT", "/produtos/" + id, admin, com(produto(), "sku", "NOVO-" + unico(), "precoVenda", "1.01", "categoriaIva", "ISENTA"));
         assertThat(alterado.estado()).isEqualTo(200);
         assertThat(alterado.texto("precoVenda")).isEqualTo("1.01");
         assertThat(alterado.texto("taxaIva")).isEqualTo("0");
@@ -81,8 +87,9 @@ class ProdutosTest extends CenarioDaApi {
             new Object[] {"unidadeMedida", null}, new Object[] {"unidadeMedida", "x".repeat(21)}, new Object[] {"unidadeMedida", "\u0000"},
             new Object[] {"precoVenda", null}, new Object[] {"precoVenda", "-1"}, new Object[] {"precoVenda", "1.005"}, new Object[] {"precoVenda", "1,5"},
             new Object[] {"precoVenda", "1e3"}, new Object[] {"precoVenda", "1000000000000"},
-            new Object[] {"taxaIva", null}, new Object[] {"taxaIva", "16"}, new Object[] {"taxaIva", "1"}, new Object[] {"taxaIva", "-0.16"},
-            new Object[] {"taxaIva", "0.1600000"});
+            new Object[] {"categoriaIva", null}, new Object[] {"categoriaIva", "0.16"}, new Object[] {"categoriaIva", "normal"},
+            new Object[] {"codigoBarras", "x".repeat(51)}, new Object[] {"codigoBarras", "a\u0000"},
+            new Object[] {"stockMinimo", "-1"}, new Object[] {"stockMinimo", "1.00001"}, new Object[] {"stockMinimo", "10000000000"});
         for (var caso : casos) recusaOCampo("POST", "/produtos", com(produto(), (String) caso[0], caso[1]), (String) caso[0]);
         var criado = criar(com(produto(), "sku", "x".repeat(50), "nome", "x".repeat(200), "unidadeMedida", "x".repeat(20)));
         recusaOCampo("PUT", "/produtos/" + criado.texto("id"), com(produto(), "precoVenda", "dez"), "precoVenda");
@@ -90,19 +97,74 @@ class ProdutosTest extends CenarioDaApi {
     }
 
     @Test
-    void aTaxaTemDeVigorarHoje() {
-        assertThat(pedir("POST", "/produtos", admin, com(produto(), "taxaIva", "0.17")).codigo()).isEqualTo(TAXA_IVA_SEM_VIGENCIA);
-        var dados = produto();
+    void osDadosDeStockGravamSeAlteramSeEVoltamAoQueSaoPorOmissao() {
+        var categoria = pedir("POST", "/categorias", admin, Map.of("nome", "C" + unico())).texto("id");
+        var barras = "560" + unico();
+        var dados = com(produto(), "categoria", categoria, "codigoBarras", " " + barras + " ", "stockMinimo", "2.1255", "controlaStock", false);
         var id = criar(dados).texto("id");
-        assertThat(pedir("PUT", "/produtos/" + id, admin, com(dados, "taxaIva", "0.12")).codigo()).isEqualTo(TAXA_IVA_SEM_VIGENCIA);
+        var lido = pedir("GET", "/produtos/" + id, admin, null);
+        assertThat(lido.texto("categoria")).isEqualTo(categoria);
+        assertThat(lido.texto("codigoBarras")).isEqualTo(barras);
+        assertThat(lido.texto("stockMinimo")).isEqualTo("2.1255");
+        assertThat(lido.corpo().get("controlaStock").asBoolean()).isFalse();
+        assertThat(pedir("GET", "/produtos?pesquisa=" + barras, admin, null).corpo().get("itens").valueStream()).containsExactly(lido.corpo());
+        assertThat(skus(barras.substring(0, 11))).as("o código de barras só serve inteiro").isEmpty();
 
+        var alterado = pedir("PUT", "/produtos/" + id, admin, produto()).corpo();
+        assertThat(alterado.has("categoria") || alterado.has("codigoBarras")).isFalse();
+        assertThat(alterado.get("stockMinimo").asString()).isEqualTo("0.0000");
+        assertThat(alterado.get("controlaStock").asBoolean()).isTrue();
+        assertThat(pedir("POST", "/produtos", admin, com(produto(), "categoria", UUID.randomUUID())).codigo()).isEqualTo(NAO_ENCONTRADO);
+    }
+
+    @Test
+    void oCodigoDeBarrasNaoSeRepeteESemEleHaMuitos() {
+        var barras = "561" + unico();
+        criar(com(produto(), "codigoBarras", barras));
+        assertThat(pedir("POST", "/produtos", admin, com(produto(), "codigoBarras", barras)).codigo()).isEqualTo(CODIGO_BARRAS_EM_USO);
+        var outro = criar(com(produto(), "codigoBarras", " ")).texto("id");
+        criar(produto());
+        assertThat(pedir("PUT", "/produtos/" + outro, admin, com(produto(), "codigoBarras", barras)).codigo()).isEqualTo(CODIGO_BARRAS_EM_USO);
+    }
+
+    @Test
+    void osOutrosModulosRecebemOsDadosDeQuePrecisam() {
+        var dados = com(produto(), "precoVenda", "12.5", "stockMinimo", "3", "codigoBarras", "563" + unico());
+        var id = UUID.fromString(criar(dados).texto("id"));
+        assertThat(produtos.obter(Set.of(id))).containsOnlyKeys(id);
+        var p = produtos.obter(Set.of(id)).get(id);
+        assertThat(p).isEqualTo(new Produtos.Produto(id, (String) dados.get("sku"), (String) dados.get("codigoBarras"), "Arroz 5 kg", "un", new BigDecimal("12.50"), new BigDecimal("0.160000"), true, true, "711"));
+        assertThat(produtos.obter(Set.of())).isEmpty();
+        assertThatThrownBy(() -> produtos.obter(Set.of(id, UUID.randomUUID()))).hasMessage("NAO_ENCONTRADO");
+    }
+
+    /** Para o POS: o código certo vem à frente, e o que está desactivado não se vende. */
+    @Test
+    void aPesquisaDoPosPoeOCodigoCertoAFrenteERespeitaOLimite() {
+        var chave = "Z" + unico();
+        var barras = "562" + unico();
+        criar(com(produto(), "sku", chave + "-B", "nome", "A " + chave));
+        criar(com(produto(), "sku", chave, "nome", "Z último pelo nome", "codigoBarras", barras));
+        var inactivo = criar(com(produto(), "sku", chave + "-C", "nome", "B " + chave)).texto("id");
+        assertThat(pedir("DELETE", "/produtos/" + inactivo + "/activacao", admin, null).estado()).isEqualTo(204);
+        assertThat(produtos.pesquisar(chave, 10)).extracting(Produtos.Produto::sku).containsExactly(chave, chave + "-B");
+        assertThat(produtos.pesquisar(chave, 1)).extracting(Produtos.Produto::sku).containsExactly(chave);
+        assertThat(produtos.pesquisar(barras, 10)).extracting(Produtos.Produto::sku).containsExactly(chave);
+        assertThat(produtos.pesquisar(barras.substring(1), 10)).isEmpty();
+    }
+
+    @Test
+    void aTaxaEADoDiaEUmaTaxaExplicitaJaNaoSeAceita() {
+        assertThat(pedir("POST", "/produtos", admin, com(produto(), "taxaIva", "0.16")).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        var id = criar(produto()).texto("id");
         // As taxas valem desde 2023-01-01, dia de Maputo, que começa às 22:00 UTC da véspera.
         relogio.agora = Instant.parse("2022-12-31T21:59:59.999Z");
         admin = entrar("admin");
-        assertThat(pedir("POST", "/produtos", admin, produto()).codigo()).isEqualTo(TAXA_IVA_SEM_VIGENCIA);
+        assertThat(pedir("GET", "/produtos/" + id, admin, null).corpo().has("taxaIva")).isFalse();
+        assertThat(criar(produto()).corpo().has("taxaIva")).as("cria-se na mesma").isFalse();
         relogio.agora = Instant.parse("2022-12-31T22:00:00Z");
         admin = entrar("admin");
-        criar(produto());
+        assertThat(pedir("GET", "/produtos/" + id, admin, null).texto("taxaIva")).isEqualTo("0.16");
     }
 
     @Test

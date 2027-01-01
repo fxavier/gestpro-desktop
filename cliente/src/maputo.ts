@@ -24,5 +24,8 @@ export function instanteNoDia(dia: string, emissao: string) {
 
 export const dia = (instante: string) => new Date(instante).toLocaleDateString('pt-PT', { timeZone: 'Africa/Maputo' });
 
+export const hora = (instante: string) =>
+  new Date(instante).toLocaleTimeString('pt-PT', { timeZone: 'Africa/Maputo', hour: '2-digit', minute: '2-digit' });
+
 export const diaEHora = (instante: string) =>
   new Date(instante).toLocaleString('pt-PT', { timeZone: 'Africa/Maputo', dateStyle: 'short', timeStyle: 'short' });

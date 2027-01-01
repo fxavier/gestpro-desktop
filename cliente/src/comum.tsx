@@ -8,11 +8,15 @@ import {
   type ButtonHTMLAttributes,
   type FormEvent,
   type InputHTMLAttributes,
+  type MouseEvent,
   type ReactNode,
   type SelectHTMLAttributes,
 } from 'react';
 import { flushSync } from 'react-dom';
-import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro } from './servidor';
+import { Link } from '@tanstack/react-router';
+import { useSessao } from './contexto';
+import { emDinheiro, emQuantidade } from './dinheiro';
+import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 /** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
 export function Titulo({ children }: { children: ReactNode }) {
@@ -26,8 +30,11 @@ export function Titulo({ children }: { children: ReactNode }) {
 }
 
 const ROTULOS: Record<string, string> = {
+  numero: 'Número do papel',
+  total: 'Total do papel',
   codigoArranque: 'Código de arranque',
   codigoRecuperacao: 'Código de recuperação',
+  codigoActual: 'Código actual',
   nomeUtilizador: 'Nome de utilizador',
   nome: 'Nome',
   palavraPasse: 'Palavra-passe',
@@ -48,6 +55,11 @@ const ROTULOS: Record<string, string> = {
   unidadeMedida: 'Unidade',
   precoVenda: 'Preço de venda',
   taxaIva: 'Taxa de IVA',
+  categoriaIva: 'Categoria de IVA',
+  categoria: 'Categoria',
+  codigoBarras: 'Código de barras',
+  stockMinimo: 'Stock mínimo',
+  controlaStock: 'Controla stock',
   cliente: 'Cliente',
   dataEmissao: 'Data de emissão',
   dataVencimento: 'Data de vencimento',
@@ -59,12 +71,34 @@ const ROTULOS: Record<string, string> = {
   precoUnitario: 'Preço unitário',
   desconto: 'Desconto',
   motivoIsencao: 'Motivo de isenção',
+  codigo: 'Código',
+  armazem: 'Armazém',
+  origem: 'Armazém de origem',
+  destino: 'Armazém de destino',
+  razao: 'Razão',
+  motivo: 'Motivo',
+  custoUnitario: 'Custo unitário',
+  justificacao: 'Justificação',
+  limiteCredito: 'Limite de crédito',
+  conta: 'Conta do plano',
+  contaBancaria: 'Conta bancária',
+  sessaoCaixa: 'Sessão de caixa',
+  meio: 'Meio de pagamento',
+  valor: 'Valor',
+  recebidoEm: 'Data do recebimento',
+  fatura: 'Factura',
+  natureza: 'Natureza',
+  contaCredito: 'Conta a creditar',
+  conteudo: 'Ficheiro',
+  nomeFicheiro: 'Nome do ficheiro',
 };
 
 /** «linhas[0].quantidade» é «Linha 1, Quantidade». */
 function rotuloDe(campo: string) {
-  const [, indice, resto] = /^linhas\[(\d+)\]\.(\w+)$/.exec(campo) ?? [];
-  return resto ? `Linha ${Number(indice) + 1}, ${ROTULOS[resto] ?? resto}` : (ROTULOS[campo] ?? campo);
+  const [, lista, indice, resto] = /^(linhas|recebimentos)\[(\d+)\]\.(\w+)$/.exec(campo) ?? [];
+  if (!resto) return ROTULOS[campo] ?? campo;
+  const rotulo = resto === 'valor' ? 'Valor' : (ROTULOS[resto] ?? resto);
+  return `${lista === 'linhas' ? 'Linha' : 'Pagamento'} ${Number(indice) + 1}, ${rotulo}`;
 }
 
 /** Os erros por campo da última recusa: cada campo vai buscar o seu pelo nome. */
@@ -74,15 +108,38 @@ export const ContextoCampos = createContext<Record<string, string>>({});
 const CAMPO_DA_RECUSA: Partial<Record<CodigoErro, string>> = {
   NUIT_EM_USO: 'nuit',
   SKU_EM_USO: 'sku',
+  CODIGO_BARRAS_EM_USO: 'codigoBarras',
+  PRODUTO_COM_STOCK: 'controlaStock',
   CLIENTE_NAO_ATIVO: 'cliente',
   VENCIMENTO_ANTERIOR_A_EMISSAO: 'dataVencimento',
   DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE: 'dataEmissao',
+  NOTA_ANTERIOR_A_FATURA: 'dataEmissao',
+  ARMAZEM_EM_USO: 'codigo',
+  ARMAZEM_INACTIVO: 'armazem',
+  PRODUTO_SEM_STOCK: 'produto',
+  STOCK_INSUFICIENTE: 'quantidade',
+  CONTAGEM_EM_ABERTO: 'armazem',
+  CONTA_BANCARIA_EM_USO: 'nome',
+  PAGAMENTO_EXCEDE_SALDO: 'valor',
+  PAGAMENTO_ANTERIOR_A_EMISSAO: 'recebidoEm',
+  MEIO_PAGAMENTO_SEM_PERMISSAO: 'meio',
+  DEVOLUCAO_SEM_MEIO: 'meio',
+  SESSAO_CAIXA_FECHADA: 'sessaoCaixa',
+  SALDO_DE_CAIXA_INSUFICIENTE: 'sessaoCaixa',
+  CONTA_BANCARIA_INVALIDA: 'contaBancaria',
+  CONTA_CREDITO_INVALIDA: 'contaCredito',
+  CONTA_VENDAS_INVALIDA: 'conta',
+  FATURA_DE_OUTRO_CLIENTE: 'fatura',
 };
 
 export function camposDe(erro: unknown): Record<string, string> {
   if (!(erro instanceof Recusa)) return {};
   const campo = erro.codigo && CAMPO_DA_RECUSA[erro.codigo];
-  return erro.codigo && campo ? { [campo]: MENSAGENS_ERRO[erro.codigo] } : erro.campos;
+  const { codigo } = erro;
+  if (!codigo || !campo) return erro.campos;
+  // No formulário da conta bancária o campo que o servidor recusa é o da conta do plano.
+  const campos = codigo === 'CONTA_BANCARIA_INVALIDA' ? [campo, 'conta'] : [campo];
+  return Object.fromEntries(campos.map((c) => [c, MENSAGENS_ERRO[codigo]]));
 }
 
 /** Faz a mudança, desenha já o ecrã e leva o foco ao primeiro controlo do seletor. */
@@ -91,16 +148,37 @@ export function mudarEFocar(mudanca: () => void, seletor: string) {
   document.querySelector<HTMLElement>(seletor)?.focus();
 }
 
-export function Erro({ erro }: { erro: unknown }) {
+/** O que o servidor junta a uma recusa para ajudar a resolvê-la. */
+function detalheDe({ codigo, detalhes }: Recusa) {
+  if (codigo === 'STOCK_INSUFICIENTE' && detalhes.disponivel && detalhes.pedido) {
+    return `${detalhes.nome ? `${detalhes.nome}. ` : ''}Disponível: ${emQuantidade(detalhes.disponivel)}; pedido: ${emQuantidade(detalhes.pedido)}.`;
+  }
+  if (codigo === 'TOTAL_DIFERENTE_DO_PAPEL' && detalhes.calculado) return `As linhas somam ${emDinheiro(detalhes.calculado)} MT.`;
+  if (codigo === 'PAGAMENTOS_NAO_BATEM_TOTAL' && detalhes.total) return `O total é ${emDinheiro(detalhes.total)} MT.`;
+  if (codigo === 'DEVOLUCAO_SEM_MEIO' && detalhes.aDevolver) return `A devolver: ${emDinheiro(detalhes.aDevolver)} MT.`;
+  return undefined;
+}
+
+/** `semFoco`: o erro que chega quando quem o pediu já pode estar noutra coisa. Anuncia-se e não mexe no ecrã. */
+export function Erro({ erro, semFoco }: { erro: unknown; semFoco?: boolean }) {
   const caixa = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (erro) caixa.current?.focus();
-  }, [erro]);
+    if (erro && !semFoco) caixa.current?.focus();
+  }, [erro, semFoco]);
   if (!erro) return null;
   const campos = erro instanceof Recusa ? Object.entries(erro.campos) : [];
   return (
     <div ref={caixa} role="alert" tabIndex={-1} className="erro">
       <p>{erro instanceof Error && erro.name === 'Aviso' ? erro.message : mensagemDe(erro)}</p>
+      {erro instanceof Recusa && erro.codigo === 'SERIES_POR_CONFIRMAR' && <IrParaNumeracao />}
+      {erro instanceof Recusa && detalheDe(erro) && <p>{detalheDe(erro)}</p>}
+      {erro instanceof Recusa && erro.codigo === 'PAPEL_JA_REGISTADO' && erro.detalhes.fatura && (
+        <p>
+          <Link to="/facturas/$id" params={{ id: erro.detalhes.fatura }}>
+            Ver essa factura
+          </Link>
+        </p>
+      )}
       {campos.length > 0 && (
         <ul>
           {campos.map(([campo, mensagem]) => (
@@ -111,6 +189,27 @@ export function Erro({ erro }: { erro: unknown }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Só com sessão: as recusas de numeração não aparecem antes dela. */
+function IrParaNumeracao() {
+  const { pode, porPin } = useSessao();
+  if (porPin || !pode('core_tenancy:ver')) return null;
+  return (
+    <p>
+      <Link to="/numeracao">Ir para «Numeração»</Link>
+    </p>
+  );
+}
+
+export function AvisoDeCredito({ aviso }: { aviso?: Esquemas['AvisoDeCredito'] }) {
+  if (!aviso) return null;
+  return (
+    <p role="alert" className="aviso urgente">
+      O cliente passa do limite de crédito: deve {emDinheiro(aviso.utilizado)} MT de um limite de{' '}
+      {emDinheiro(aviso.limite)} MT.
+    </p>
   );
 }
 
@@ -162,11 +261,6 @@ export function Formulario(props: {
     <form noValidate onSubmit={submeter}>
       <Erro erro={erro} />
       <ContextoCampos value={camposDe(erro)}>{props.children}</ContextoCampos>
-      {props.indisponivel && (
-        <p id={razao} className="aviso">
-          {props.indisponivel}
-        </p>
-      )}
       <button
         type="submit"
         disabled={aDecorrer || !!props.indisponivel}
@@ -174,6 +268,11 @@ export function Formulario(props: {
       >
         {props.botao}
       </button>
+      {props.indisponivel && (
+        <p id={razao} className="aviso">
+          {props.indisponivel}
+        </p>
+      )}
       {props.desistir && (
         <div className="accoes">
           <button type="button" className="secundario" disabled={aDecorrer} onClick={props.desistir.aoDesistir}>
@@ -237,6 +336,13 @@ export function Escolha({ rotulo, ajuda, erro, ...select }: SelectHTMLAttributes
   );
 }
 
+/** O segundo clique de um duplo clique não activa o que entretanto apareceu no mesmo sítio. */
+export function semSegundoClique(evento: MouseEvent) {
+  if (evento.detail < 2) return;
+  evento.preventDefault();
+  evento.stopPropagation();
+}
+
 /** Uma acção que grava. Quando não pode ser, fica à vista, indisponível e com a razão. */
 export function BotaoDeGravar({ razao, disabled, ...botao }: ButtonHTMLAttributes<HTMLButtonElement> & { razao?: string }) {
   return (
@@ -270,5 +376,58 @@ export function Espera({ erro, repetir }: { erro: unknown; repetir: () => unknow
         Tentar novamente
       </button>
     </>
+  );
+}
+
+/** A pergunta antes de um acto que não se desfaz. */
+export function Confirmar({
+  titulo,
+  botao,
+  aDecorrer,
+  confirmar,
+  voltar,
+  children,
+}: {
+  titulo: string;
+  botao: string;
+  aDecorrer: boolean;
+  confirmar: () => void;
+  voltar: () => void;
+  children?: ReactNode;
+}) {
+  const id = useId();
+  const caixa = useRef<HTMLDivElement>(null);
+  useEffect(() => caixa.current?.focus(), []);
+  return (
+    <div ref={caixa} role="alertdialog" aria-labelledby={id} tabIndex={-1} className="aviso">
+      <h2 id={id}>{titulo}</h2>
+      {children}
+      <div className="accoes">
+        <button type="button" disabled={aDecorrer} onClick={confirmar}>
+          {botao}
+        </button>
+        <button type="button" className="secundario" disabled={aDecorrer} onClick={voltar}>
+          Voltar
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** Termos e valores de um registo; o que não tem valor não se mostra. */
+export function Dados({ linhas }: { linhas: [string, ReactNode][] }) {
+  return (
+    <dl>
+      {linhas.map(
+        ([termo, valor]) =>
+          valor !== undefined &&
+          valor !== '' && (
+            <div key={termo}>
+              <dt>{termo}</dt>
+              <dd>{valor}</dd>
+            </div>
+          ),
+      )}
+    </dl>
   );
 }

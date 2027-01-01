@@ -1,8 +1,10 @@
 name: CI
 
 on:
+  # Só o PR corre a matriz completa num ramo de fase: com as duas entradas, cada push corria duas vezes.
+  # Os ramos pista/** correm só o Servidor e o Cliente em Ubuntu.
   push:
-    branches: ['fase-*/**', main]
+    branches: ['pista/**', main]
   pull_request:
 
 permissions:
@@ -20,15 +22,14 @@ jobs:
   servidor:
     name: Servidor · ${{ matrix.alvo }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 25
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix: &alvos
-        include:
-          - { alvo: Windows, runner: windows-2025 }
-          - { alvo: Ubuntu, runner: ubuntu-24.04 }
-          - { alvo: macOS Apple Silicon, runner: macos-15 }
-          - { alvo: macOS Intel, runner: macos-15-intel }
+        include: >-
+          ${{ fromJSON(startsWith(github.ref, 'refs/heads/pista/')
+          && '[{"alvo":"Ubuntu","runner":"ubuntu-24.04"}]'
+          || '[{"alvo":"Windows","runner":"windows-2025"},{"alvo":"Ubuntu","runner":"ubuntu-24.04"},{"alvo":"macOS Apple Silicon","runner":"macos-15"},{"alvo":"macOS Intel","runner":"macos-15-intel"}]') }}
     env:
       PG_DIR: ${{ github.workspace }}/.pg
     steps:
@@ -44,6 +45,7 @@ jobs:
           key: pg-18.7-3-${{ runner.os }}
       - name: PostgreSQL 18
         run: .github/scripts/postgres.sh
+      - run: node --test instaladores/pacote-de-teste.test.mjs
       - name: Compilar e testar
         working-directory: servidor
         run: ./gradlew build --console=plain
@@ -97,9 +99,25 @@ jobs:
           cargo clippy --all-targets --locked -- -D warnings
           cargo test --locked
           cargo build --locked
+      - name: Impressora numa fila CUPS verdadeira
+        if: runner.os == 'Linux'
+        working-directory: cliente/src-tauri
+        run: |
+          sudo apt-get install -yq cups
+          sudo tee /usr/lib/cups/backend/gestpro-prova >/dev/null <<'FIM'
+          #!/bin/sh
+          umask 022
+          [ $# -eq 0 ] && exit 0
+          cat ${6:+"$6"} >/tmp/gestpro-prova.bin
+          FIM
+          sudo chmod 755 /usr/lib/cups/backend/gestpro-prova
+          sudo systemctl restart cups
+          sudo lpadmin -p prova -E -v gestpro-prova:/
+          GESTPRO_PROVA_FILA=prova GESTPRO_PROVA_FICHEIRO=/tmp/gestpro-prova.bin cargo test --locked --test impressora -- --ignored
 
   ponta-a-ponta:
     name: Ponta a ponta · Ubuntu
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -107,7 +125,7 @@ jobs:
       - name: Dependências do Tauri e da automação da janela
         run: |
           sudo apt-get update -q
-          sudo apt-get install -yq libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb
+          sudo apt-get install -yq libwebkit2gtk-4.1-dev build-essential libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev webkit2gtk-driver xvfb xdotool
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: '25' }
       - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
@@ -130,6 +148,7 @@ jobs:
 
   instalador-windows:
     name: Instalador · Windows
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: windows-2025
     timeout-minutes: 45
     env:
@@ -166,6 +185,7 @@ jobs:
 
   instalador-ubuntu:
     name: Instalador · Ubuntu
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     env:
@@ -220,6 +240,7 @@ jobs:
 
   instalador-macos:
     name: Instalador · ${{ matrix.alvo }}
+    if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     strategy:

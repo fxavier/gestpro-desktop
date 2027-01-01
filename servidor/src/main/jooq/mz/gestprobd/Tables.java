@@ -4,9 +4,18 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.Armazem;
+import mz.gestprobd.tables.CategoriaProduto;
+import mz.gestprobd.tables.ChaveDasCopias;
 import mz.gestprobd.tables.Cliente;
+import mz.gestprobd.tables.CodigoEmparelhamento;
 import mz.gestprobd.tables.CodigoRecuperacao;
+import mz.gestprobd.tables.ContaBancaria;
 import mz.gestprobd.tables.ContaPgc;
+import mz.gestprobd.tables.ContagemStock;
+import mz.gestprobd.tables.ContagemStockItem;
+import mz.gestprobd.tables.Copia;
+import mz.gestprobd.tables.CopiaConfig;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -14,21 +23,56 @@ import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.Fatura;
 import mz.gestprobd.tables.FaturaLinha;
 import mz.gestprobd.tables.FaturaPdf;
+import mz.gestprobd.tables.Fornecedor;
+import mz.gestprobd.tables.Importacao;
+import mz.gestprobd.tables.Impressao;
+import mz.gestprobd.tables.ImpressaoResultado;
 import mz.gestprobd.tables.Lancamento;
 import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
+import mz.gestprobd.tables.MovimentoCaixa;
+import mz.gestprobd.tables.MovimentoStock;
+import mz.gestprobd.tables.NotaCredito;
+import mz.gestprobd.tables.NotaCreditoCancelamento;
+import mz.gestprobd.tables.NotaCreditoLinha;
+import mz.gestprobd.tables.NotaCreditoLiquidacao;
+import mz.gestprobd.tables.NotaCreditoPdf;
+import mz.gestprobd.tables.NotaDebito;
+import mz.gestprobd.tables.NotaDebitoCancelamento;
+import mz.gestprobd.tables.NotaDebitoLinha;
+import mz.gestprobd.tables.NotaDebitoPdf;
+import mz.gestprobd.tables.Origem;
+import mz.gestprobd.tables.PacoteTaxas;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.PeriodoProvisorio;
 import mz.gestprobd.tables.Permissao;
+import mz.gestprobd.tables.Pin;
+import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Produto;
+import mz.gestprobd.tables.Recebimento;
+import mz.gestprobd.tables.RecebimentoAnulacao;
 import mz.gestprobd.tables.RegistoAcesso;
+import mz.gestprobd.tables.RegistoAuditoria;
+import mz.gestprobd.tables.RegistoExterno;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.Restauro;
+import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
+import mz.gestprobd.tables.SerieLacuna;
 import mz.gestprobd.tables.Sessao;
+import mz.gestprobd.tables.SessaoCaixa;
+import mz.gestprobd.tables.SessaoPos;
 import mz.gestprobd.tables.TaxaIva;
+import mz.gestprobd.tables.TerminalArmazem;
+import mz.gestprobd.tables.TerminalPos;
 import mz.gestprobd.tables.Utilizador;
 import mz.gestprobd.tables.UtilizadorPapel;
+import mz.gestprobd.tables.Venda;
+import mz.gestprobd.tables.VendaDevolucao;
+import mz.gestprobd.tables.VendaLinha;
+import mz.gestprobd.tables.VendaPagamento;
 
 
 /**
@@ -38,9 +82,29 @@ import mz.gestprobd.tables.UtilizadorPapel;
 public class Tables {
 
     /**
+     * The table <code>armazem</code>.
+     */
+    public static final Armazem ARMAZEM = Armazem.ARMAZEM;
+
+    /**
+     * The table <code>categoria_produto</code>.
+     */
+    public static final CategoriaProduto CATEGORIA_PRODUTO = CategoriaProduto.CATEGORIA_PRODUTO;
+
+    /**
+     * The table <code>chave_das_copias</code>.
+     */
+    public static final ChaveDasCopias CHAVE_DAS_COPIAS = ChaveDasCopias.CHAVE_DAS_COPIAS;
+
+    /**
      * The table <code>cliente</code>.
      */
     public static final Cliente CLIENTE = Cliente.CLIENTE;
+
+    /**
+     * The table <code>codigo_emparelhamento</code>.
+     */
+    public static final CodigoEmparelhamento CODIGO_EMPARELHAMENTO = CodigoEmparelhamento.CODIGO_EMPARELHAMENTO;
 
     /**
      * The table <code>codigo_recuperacao</code>.
@@ -48,9 +112,34 @@ public class Tables {
     public static final CodigoRecuperacao CODIGO_RECUPERACAO = CodigoRecuperacao.CODIGO_RECUPERACAO;
 
     /**
+     * The table <code>conta_bancaria</code>.
+     */
+    public static final ContaBancaria CONTA_BANCARIA = ContaBancaria.CONTA_BANCARIA;
+
+    /**
      * The table <code>conta_pgc</code>.
      */
     public static final ContaPgc CONTA_PGC = ContaPgc.CONTA_PGC;
+
+    /**
+     * The table <code>contagem_stock</code>.
+     */
+    public static final ContagemStock CONTAGEM_STOCK = ContagemStock.CONTAGEM_STOCK;
+
+    /**
+     * The table <code>contagem_stock_item</code>.
+     */
+    public static final ContagemStockItem CONTAGEM_STOCK_ITEM = ContagemStockItem.CONTAGEM_STOCK_ITEM;
+
+    /**
+     * The table <code>copia</code>.
+     */
+    public static final Copia COPIA = Copia.COPIA;
+
+    /**
+     * The table <code>copia_config</code>.
+     */
+    public static final CopiaConfig COPIA_CONFIG = CopiaConfig.COPIA_CONFIG;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -88,6 +177,26 @@ public class Tables {
     public static final FaturaPdf FATURA_PDF = FaturaPdf.FATURA_PDF;
 
     /**
+     * The table <code>fornecedor</code>.
+     */
+    public static final Fornecedor FORNECEDOR = Fornecedor.FORNECEDOR;
+
+    /**
+     * The table <code>importacao</code>.
+     */
+    public static final Importacao IMPORTACAO = Importacao.IMPORTACAO;
+
+    /**
+     * The table <code>impressao</code>.
+     */
+    public static final Impressao IMPRESSAO = Impressao.IMPRESSAO;
+
+    /**
+     * The table <code>impressao_resultado</code>.
+     */
+    public static final ImpressaoResultado IMPRESSAO_RESULTADO = ImpressaoResultado.IMPRESSAO_RESULTADO;
+
+    /**
      * The table <code>lancamento</code>.
      */
     public static final Lancamento LANCAMENTO = Lancamento.LANCAMENTO;
@@ -101,6 +210,71 @@ public class Tables {
      * The table <code>modulo_desligado</code>.
      */
     public static final ModuloDesligado MODULO_DESLIGADO = ModuloDesligado.MODULO_DESLIGADO;
+
+    /**
+     * The table <code>movimento_caixa</code>.
+     */
+    public static final MovimentoCaixa MOVIMENTO_CAIXA = MovimentoCaixa.MOVIMENTO_CAIXA;
+
+    /**
+     * The table <code>movimento_stock</code>.
+     */
+    public static final MovimentoStock MOVIMENTO_STOCK = MovimentoStock.MOVIMENTO_STOCK;
+
+    /**
+     * The table <code>nota_credito</code>.
+     */
+    public static final NotaCredito NOTA_CREDITO = NotaCredito.NOTA_CREDITO;
+
+    /**
+     * The table <code>nota_credito_cancelamento</code>.
+     */
+    public static final NotaCreditoCancelamento NOTA_CREDITO_CANCELAMENTO = NotaCreditoCancelamento.NOTA_CREDITO_CANCELAMENTO;
+
+    /**
+     * The table <code>nota_credito_linha</code>.
+     */
+    public static final NotaCreditoLinha NOTA_CREDITO_LINHA = NotaCreditoLinha.NOTA_CREDITO_LINHA;
+
+    /**
+     * The table <code>nota_credito_liquidacao</code>.
+     */
+    public static final NotaCreditoLiquidacao NOTA_CREDITO_LIQUIDACAO = NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO;
+
+    /**
+     * The table <code>nota_credito_pdf</code>.
+     */
+    public static final NotaCreditoPdf NOTA_CREDITO_PDF = NotaCreditoPdf.NOTA_CREDITO_PDF;
+
+    /**
+     * The table <code>nota_debito</code>.
+     */
+    public static final NotaDebito NOTA_DEBITO = NotaDebito.NOTA_DEBITO;
+
+    /**
+     * The table <code>nota_debito_cancelamento</code>.
+     */
+    public static final NotaDebitoCancelamento NOTA_DEBITO_CANCELAMENTO = NotaDebitoCancelamento.NOTA_DEBITO_CANCELAMENTO;
+
+    /**
+     * The table <code>nota_debito_linha</code>.
+     */
+    public static final NotaDebitoLinha NOTA_DEBITO_LINHA = NotaDebitoLinha.NOTA_DEBITO_LINHA;
+
+    /**
+     * The table <code>nota_debito_pdf</code>.
+     */
+    public static final NotaDebitoPdf NOTA_DEBITO_PDF = NotaDebitoPdf.NOTA_DEBITO_PDF;
+
+    /**
+     * The table <code>origem</code>.
+     */
+    public static final Origem ORIGEM = Origem.ORIGEM;
+
+    /**
+     * The table <code>pacote_taxas</code>.
+     */
+    public static final PacoteTaxas PACOTE_TAXAS = PacoteTaxas.PACOTE_TAXAS;
 
     /**
      * The table <code>papel</code>.
@@ -118,9 +292,24 @@ public class Tables {
     public static final Partida PARTIDA = Partida.PARTIDA;
 
     /**
+     * The table <code>periodo_provisorio</code>.
+     */
+    public static final PeriodoProvisorio PERIODO_PROVISORIO = PeriodoProvisorio.PERIODO_PROVISORIO;
+
+    /**
      * The table <code>permissao</code>.
      */
     public static final Permissao PERMISSAO = Permissao.PERMISSAO;
+
+    /**
+     * The table <code>pin</code>.
+     */
+    public static final Pin PIN = Pin.PIN;
+
+    /**
+     * The table <code>posto</code>.
+     */
+    public static final Posto POSTO = Posto.POSTO;
 
     /**
      * The table <code>produto</code>.
@@ -128,9 +317,29 @@ public class Tables {
     public static final Produto PRODUTO = Produto.PRODUTO;
 
     /**
+     * The table <code>recebimento</code>.
+     */
+    public static final Recebimento RECEBIMENTO = Recebimento.RECEBIMENTO;
+
+    /**
+     * The table <code>recebimento_anulacao</code>.
+     */
+    public static final RecebimentoAnulacao RECEBIMENTO_ANULACAO = RecebimentoAnulacao.RECEBIMENTO_ANULACAO;
+
+    /**
      * The table <code>registo_acesso</code>.
      */
     public static final RegistoAcesso REGISTO_ACESSO = RegistoAcesso.REGISTO_ACESSO;
+
+    /**
+     * The table <code>registo_auditoria</code>.
+     */
+    public static final RegistoAuditoria REGISTO_AUDITORIA = RegistoAuditoria.REGISTO_AUDITORIA;
+
+    /**
+     * The table <code>registo_externo</code>.
+     */
+    public static final RegistoExterno REGISTO_EXTERNO = RegistoExterno.REGISTO_EXTERNO;
 
     /**
      * The table <code>relogio</code>.
@@ -138,9 +347,24 @@ public class Tables {
     public static final Relogio RELOGIO = Relogio.RELOGIO;
 
     /**
+     * The table <code>restauro</code>.
+     */
+    public static final Restauro RESTAURO = Restauro.RESTAURO;
+
+    /**
+     * The table <code>saldo_stock</code>.
+     */
+    public static final SaldoStock SALDO_STOCK = SaldoStock.SALDO_STOCK;
+
+    /**
      * The table <code>serie_documento</code>.
      */
     public static final SerieDocumento SERIE_DOCUMENTO = SerieDocumento.SERIE_DOCUMENTO;
+
+    /**
+     * The table <code>serie_lacuna</code>.
+     */
+    public static final SerieLacuna SERIE_LACUNA = SerieLacuna.SERIE_LACUNA;
 
     /**
      * The table <code>sessao</code>.
@@ -148,9 +372,29 @@ public class Tables {
     public static final Sessao SESSAO = Sessao.SESSAO;
 
     /**
+     * The table <code>sessao_caixa</code>.
+     */
+    public static final SessaoCaixa SESSAO_CAIXA = SessaoCaixa.SESSAO_CAIXA;
+
+    /**
+     * The table <code>sessao_pos</code>.
+     */
+    public static final SessaoPos SESSAO_POS = SessaoPos.SESSAO_POS;
+
+    /**
      * The table <code>taxa_iva</code>.
      */
     public static final TaxaIva TAXA_IVA = TaxaIva.TAXA_IVA;
+
+    /**
+     * The table <code>terminal_armazem</code>.
+     */
+    public static final TerminalArmazem TERMINAL_ARMAZEM = TerminalArmazem.TERMINAL_ARMAZEM;
+
+    /**
+     * The table <code>terminal_pos</code>.
+     */
+    public static final TerminalPos TERMINAL_POS = TerminalPos.TERMINAL_POS;
 
     /**
      * The table <code>utilizador</code>.
@@ -161,4 +405,24 @@ public class Tables {
      * The table <code>utilizador_papel</code>.
      */
     public static final UtilizadorPapel UTILIZADOR_PAPEL = UtilizadorPapel.UTILIZADOR_PAPEL;
+
+    /**
+     * The table <code>venda</code>.
+     */
+    public static final Venda VENDA = Venda.VENDA;
+
+    /**
+     * The table <code>venda_devolucao</code>.
+     */
+    public static final VendaDevolucao VENDA_DEVOLUCAO = VendaDevolucao.VENDA_DEVOLUCAO;
+
+    /**
+     * The table <code>venda_linha</code>.
+     */
+    public static final VendaLinha VENDA_LINHA = VendaLinha.VENDA_LINHA;
+
+    /**
+     * The table <code>venda_pagamento</code>.
+     */
+    public static final VendaPagamento VENDA_PAGAMENTO = VendaPagamento.VENDA_PAGAMENTO;
 }

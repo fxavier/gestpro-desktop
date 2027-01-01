@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.TesteDoServidor;
@@ -22,6 +24,7 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 @TesteDoServidor
@@ -99,6 +102,55 @@ class OperacoesDeContabilidadeTest {
             assertThat(codigo("/contabilidade/balancete?" + datas)).as(datas).isEqualTo("PEDIDO_INVALIDO");
     }
 
+    /** Mais do que uma página, com datas e números repetidos, e duas partidas da mesma conta no mesmo lançamento. */
+    @Test
+    void osLancamentosDaContaSomamOQueOBalanceteDiz() throws Exception {
+        simples("2003-02-28T21:59:59Z", "6321331", "6321332", "1000.00"); // ainda é Fevereiro em Maputo
+        simples("2003-03-31T22:00:00Z", "6321331", "6321332", "2000.00"); // já é Abril
+        for (int i = 1; i <= 60; i++) {
+            var valor = new BigDecimal(i + ".10");
+            var partidas = new Partida[] {new Partida("6321331", DEBITO, valor, "a"), new Partida("6321331", CREDITO, new BigDecimal("0.10"), "b"),
+                new Partida("6321332", CREDITO, valor.subtract(new BigDecimal("0.10")), "c")};
+            registar(i % 2 == 0 ? "VD" : "CX", "2003-03-10T10:00:00Z", partidas);
+        }
+        var linhas = new ArrayList<JsonNode>();
+        for (int pagina = 0; pagina < 4; pagina++) {
+            var r = api.consultar("/contabilidade/contas/6321331/lancamentos?de=2003-03-01&ate=2003-03-31&pagina=" + pagina);
+            assertThat(r.path("total").asInt()).isEqualTo(120);
+            assertThat(r.path("itens").size()).isEqualTo(List.of(50, 50, 20, 0).get(pagina));
+            r.path("itens").forEach(linhas::add);
+        }
+        assertThat(linhas).as("nem repetidas nem em falta").extracting(l -> l.path("lancamento").asString() + l.path("lado").asString()).doesNotHaveDuplicates();
+        // Os dois diários contam cada um por si, todos no mesmo instante: a ordem é a do número, a do lançamento e a da partida.
+        var ordem = Comparator.comparing((JsonNode l) -> l.path("numero").asString()).thenComparing(l -> l.path("lancamento").asString()).thenComparing(l -> l.path("historico").asString());
+        assertThat(linhas).as("a mesma ordem em todas as páginas").isSortedAccordingTo(ordem);
+        var doBalancete = api.consultar("/contabilidade/balancete?de=2003-03-01&ate=2003-03-31").path("contas").valueStream()
+            .filter(c -> c.path("codigo").asString().equals("6321331")).findFirst().orElseThrow();
+        for (var lado : List.of(DEBITO, CREDITO))
+            assertThat(linhas.stream().filter(l -> l.path("lado").asString().equals(lado.name())).map(l -> new BigDecimal(l.path("valor").asString())).reduce(BigDecimal.ZERO, BigDecimal::add))
+                .as(lado.name()).isEqualTo(new BigDecimal(doBalancete.path(lado == DEBITO ? "debitos" : "creditos").asString()));
+    }
+
+    @Test
+    void cadaLinhaDizOLancamentoDeQueFazParte() throws Exception {
+        var depois = registar("2004-05-11T10:00:00Z", new Partida("411", DEBITO, new BigDecimal("5.00"), "Cliente"), new Partida("711", CREDITO, new BigDecimal("5.00"), "x"));
+        var antes = registar("2004-05-10T10:00:00Z", new Partida("59", DEBITO, new BigDecimal("2.00"), "x"), new Partida("411", CREDITO, new BigDecimal("2.00"), "Recebido"));
+        igual("/contabilidade/contas/411/lancamentos?de=2004-05-01&ate=2004-05-31", """
+            {"itens": [
+               {"lancamento": "%s", "data": "2004-05-10T10:00:00Z", "diario": "VD", "periodo": "2004-05", "numero": "000002", "historico": "Recebido", "lado": "CREDITO", "valor": "2.00"},
+               {"lancamento": "%s", "data": "2004-05-11T10:00:00Z", "diario": "VD", "periodo": "2004-05", "numero": "000001", "historico": "Cliente", "lado": "DEBITO", "valor": "5.00"}],
+             "total": 2}""".formatted(antes, depois));
+    }
+
+    @Test
+    void deUmaContaQueNaoExisteNaoDaUmaListaVazia() throws Exception {
+        assertThat(codigo("/contabilidade/contas/999999/lancamentos?de=2001-03-01&ate=2001-03-31")).isEqualTo("NAO_ENCONTRADO");
+        igual("/contabilidade/contas/6321311/lancamentos?de=2001-03-01&ate=2001-03-31", """
+            {"itens": [], "total": 0}""");
+        for (var pedido : List.of("de=2001-03-02&ate=2001-03-01", "de=2001-03-01", "de=2001-03-01&ate=%2B999999999-12-31", "de=2001-03-01&ate=2001-03-31&pagina=-1", "de=2001-03-01&ate=2001-03-31&pagina=100001"))
+            assertThat(codigo("/contabilidade/contas/411/lancamentos?" + pedido)).as(pedido).isEqualTo("PEDIDO_INVALIDO");
+    }
+
     private void igual(String caminho, String esperado) throws Exception {
         assertThat(api.consultar(caminho)).isEqualTo(JsonMapper.shared().readTree(esperado));
     }
@@ -112,7 +164,11 @@ class OperacoesDeContabilidadeTest {
     }
 
     private UUID registar(String data, Partida... partidas) {
-        return new TransactionTemplate(gestor).execute(t -> lancamentos.registar(new Lancamento("VD", Instant.parse(data), "VENDA", "FATURA",
+        return registar("VD", data, partidas);
+    }
+
+    private UUID registar(String diario, String data, Partida... partidas) {
+        return new TransactionTemplate(gestor).execute(t -> lancamentos.registar(new Lancamento(diario, Instant.parse(data), "VENDA", "FATURA",
             UUID.randomUUID(), "Fatura", UUID.randomUUID(), List.of(partidas))));
     }
 }

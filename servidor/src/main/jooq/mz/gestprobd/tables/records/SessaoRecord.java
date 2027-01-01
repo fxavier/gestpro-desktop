@@ -91,6 +91,34 @@ public class SessaoRecord extends UpdatableRecordImpl<SessaoRecord> {
         return (Instant) get(4);
     }
 
+    /**
+     * Setter for <code>sessao.posto</code>.
+     */
+    public void setPosto(UUID value) {
+        set(5, value);
+    }
+
+    /**
+     * Getter for <code>sessao.posto</code>.
+     */
+    public UUID getPosto() {
+        return (UUID) get(5);
+    }
+
+    /**
+     * Setter for <code>sessao.origem</code>.
+     */
+    public void setOrigem(String value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>sessao.origem</code>.
+     */
+    public String getOrigem() {
+        return (String) get(6);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -114,7 +142,7 @@ public class SessaoRecord extends UpdatableRecordImpl<SessaoRecord> {
     /**
      * Create a detached, initialised SessaoRecord
      */
-    public SessaoRecord(byte[] testemunhoSha256, UUID utilizador, Instant criadaEm, Instant ultimoUsoEm, Instant expiraEm) {
+    public SessaoRecord(byte[] testemunhoSha256, UUID utilizador, Instant criadaEm, Instant ultimoUsoEm, Instant expiraEm, UUID posto, String origem) {
         super(Sessao.SESSAO);
 
         setTestemunhoSha256(testemunhoSha256);
@@ -122,6 +150,8 @@ public class SessaoRecord extends UpdatableRecordImpl<SessaoRecord> {
         setCriadaEm(criadaEm);
         setUltimoUsoEm(ultimoUsoEm);
         setExpiraEm(expiraEm);
+        setPosto(posto);
+        setOrigem(origem);
         resetTouchedOnNotNull();
     }
 }

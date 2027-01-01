@@ -1,15 +1,21 @@
 package mz.gestpro.arranque;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.channels.Channels;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.AclFileAttributeView;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledOnOs;
@@ -39,6 +45,24 @@ class FicheirosNaPastaTest {
         ficheiros.apagar("licenciamento/licenca.jws");
         ficheiros.apagar("licenciamento/licenca.jws");
         assertThat(ficheiros.ler("licenciamento/licenca.jws")).isEmpty();
+    }
+
+    /** Em Windows, um antivírus pode ter o ficheiro aberto por instantes. */
+    @Test
+    void substituirInsisteQuandoOFicheiroEstaPreso() throws IOException {
+        var destino = raiz.resolve("a");
+        FicheirosNaPasta.substituir(destino, "um".getBytes(UTF_8));
+        var vezes = new AtomicInteger();
+        FicheirosNaPasta.substituir(destino, "dois".getBytes(UTF_8), temporario -> {
+            if (vezes.incrementAndGet() < 3) throw new AccessDeniedException(destino.toString());
+            Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING);
+        });
+        assertThat(destino).hasContent("dois");
+        assertThatThrownBy(() -> FicheirosNaPasta.substituir(destino, "nada".getBytes(UTF_8), temporario -> {
+            throw new AccessDeniedException(destino.toString());
+        })).isInstanceOf(AccessDeniedException.class);
+        assertThat(destino).hasContent("dois");
+        assertThat(raiz.toFile().list()).as("sem temporários esquecidos").containsExactly("a");
     }
 
     @ParameterizedTest
@@ -122,5 +146,30 @@ class FicheirosNaPastaTest {
             assertThat(Files.getFileAttributeView(caminho, AclFileAttributeView.class).getAcl())
                 .isNotEmpty().allSatisfy(e -> assertThat(e.principal()).isEqualTo(dono));
         }
+    }
+
+    @Test
+    void umTemporarioEscreveSeLeSeEDesaparece() throws IOException {
+        var pasta = raiz.resolve("temporarios");
+        try (var um = ficheiros.temporario(); var outro = ficheiros.temporario()) {
+            um.write(ByteBuffer.wrap("dados".getBytes(UTF_8)));
+            assertThat(outro.size()).isZero();
+            um.position(0);
+            assertThat(Channels.newInputStream(um).readAllBytes()).isEqualTo("dados".getBytes(UTF_8));
+            if (Permissoes.posix(pasta)) assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(pasta))).isEqualTo("rwx------");
+        }
+        assertThat(pasta).isEmptyDirectory();
+    }
+
+    /** Um corte de energia pode deixá-los, e têm dados do cliente. */
+    @Test
+    void oArranqueApagaOsTemporariosQueFicaram() throws IOException {
+        new Instalacao().ficheiros(new PastaDeDados(raiz)); // sem pasta ainda
+        ficheiros.temporario().close();
+        Files.writeString(raiz.resolve("temporarios/~123~"), "dados");
+        ficheiros.gravar("faturas/um.pdf", new byte[1]);
+        new Instalacao().ficheiros(new PastaDeDados(raiz));
+        assertThat(raiz.resolve("temporarios")).isEmptyDirectory();
+        assertThat(ficheiros.ler("faturas/um.pdf")).isPresent();
     }
 }

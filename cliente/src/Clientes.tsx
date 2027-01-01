@@ -1,4 +1,9 @@
+import { Link } from '@tanstack/react-router';
 import { Campo, Escolha } from './comum';
+import { useEmLeitura, useModulos } from './consultas';
+import { useSessao } from './contexto';
+import { com2Casas, emDinheiro } from './dinheiro';
+import { decimalDe } from './operacao';
 import { opcionais, recusaDoCampo } from './formularios';
 import { Registos } from './Registos';
 import type { Esquemas } from './servidor';
@@ -10,10 +15,15 @@ const TIPOS: Record<Esquemas['Cliente']['tipo'], string> = {
 };
 
 export function Clientes() {
+  const { pode } = useSessao();
+  const emLeitura = useEmLeitura('FATURACAO');
+  const activa = useModulos().data?.find((m) => m.codigo === 'FATURACAO')?.estado === 'ACTIVO';
+  const comConta = (activa || emLeitura) && pode('faturacao:leitura');
   return (
     <Registos<Esquemas['Cliente']>
       titulo="Clientes"
       singular="cliente"
+      comMotivo
       caminho="/clientes"
       permissoes={{ criar: 'clientes:criar', editar: 'clientes:editar', activacao: 'clientes:desativar' }}
       colunas={[
@@ -21,8 +31,24 @@ export function Clientes() {
         ['Código', (c) => c.codigo],
         ['NUIT', (c) => c.nuit],
         ['Cidade', (c) => c.cidade],
+        ['Limite de crédito (MT)', (c) => c.limiteCredito && emDinheiro(com2Casas(c.limiteCredito))],
       ]}
-      corpo={(dados) => {
+      acoes={
+        comConta
+          ? (c) => (
+              <>
+                <Link to="/clientes/$id/conta-corrente" params={{ id: c.id }} aria-label={`Conta-corrente de ${c.nome}`}>
+                  Conta-corrente
+                </Link>{' '}
+                <Link to="/clientes/$id/historico" params={{ id: c.id }} aria-label={`Histórico de ${c.nome}`}>
+                  Histórico
+                </Link>{' '}
+              </>
+            )
+          : undefined
+      }
+      corpo={(dados, actual) => {
+        const limite = decimalDe(dados, 'limiteCredito');
         const dias = dados('diasPagamento').trim();
         if (!/^\d+$/.test(dias) || Number(dias) > 365) {
           throw recusaDoCampo('diasPagamento', 'Um número inteiro de 0 a 365.');
@@ -33,6 +59,10 @@ export function Clientes() {
           nuit: dados('nuit').trim(),
           diasPagamento: Number(dias),
           ...opcionais(dados, 'email', 'telefone', 'endereco', 'cidade'),
+          // Ausente fica como está: apagar o campo de quem tinha limite tem de mandar «0».
+          ...((limite && com2Casas(limite)) !== (actual?.limiteCredito ? com2Casas(actual.limiteCredito) : '') && {
+            limiteCredito: limite || '0',
+          }),
         };
       }}
       campos={(c) => (
@@ -55,6 +85,13 @@ export function Clientes() {
             name="diasPagamento"
             inputMode="numeric"
             defaultValue={c?.diasPagamento ?? 30}
+          />
+          <Campo
+            rotulo="Limite de crédito (MT)"
+            name="limiteCredito"
+            inputMode="decimal"
+            defaultValue={c?.limiteCredito && com2Casas(c.limiteCredito).replace('.', ',')}
+            ajuda="Só avisa. Vazio ou 0: sem limite."
           />
         </>
       )}

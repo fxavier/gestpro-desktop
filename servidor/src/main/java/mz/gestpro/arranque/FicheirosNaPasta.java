@@ -3,6 +3,7 @@ package mz.gestpro.arranque;
 import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static java.nio.file.StandardCopyOption.REPLACE_EXISTING;
+import static java.nio.file.StandardOpenOption.DELETE_ON_CLOSE;
 import static java.nio.file.StandardOpenOption.READ;
 import static java.nio.file.StandardOpenOption.WRITE;
 
@@ -10,6 +11,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
+import java.nio.file.DirectoryIteratorException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
@@ -19,15 +21,20 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.Optional;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.Ficheiros;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * {@link Ficheiros} do desktop: dentro da pasta de dados. Um de cada vez: o Windows recusa substituir um ficheiro que
  * outro pedido esteja a ler, e a licença lê-se em todos os pedidos.
  */
 class FicheirosNaPasta implements Ficheiros {
+    private static final Logger REGISTO = LoggerFactory.getLogger(FicheirosNaPasta.class);
     private static final Pattern SEGMENTO = Pattern.compile("[a-z0-9._-]+");
     // Em Windows estes nomes são dispositivos, com ou sem extensão. Recusam-se em todos os sistemas.
     private static final Pattern DISPOSITIVO = Pattern.compile("(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?");
+
+    private static final String TEMPORARIOS = "temporarios";
 
     private final Path raiz;
 
@@ -67,9 +74,66 @@ class FicheirosNaPasta implements Ficheiros {
         }
     }
 
+    @Override
+    public FileChannel temporario() throws IOException {
+        var pasta = raiz.resolve(TEMPORARIOS);
+        criarPasta(pasta);
+        var ficheiro = Permissoes.criarTemporario(pasta);
+        try {
+            return FileChannel.open(ficheiro, READ, WRITE, DELETE_ON_CLOSE);
+        } catch (IOException | RuntimeException e) {
+            Files.deleteIfExists(ficheiro);
+            throw e;
+        }
+    }
+
+    /** Os que um corte de energia deixou. Só no arranque, quando ainda ninguém os usa. */
+    void limparTemporarios() {
+        var pasta = raiz.resolve(TEMPORARIOS);
+        if (!Files.isDirectory(pasta, NOFOLLOW_LINKS)) return;
+        try (var esquecidos = Files.newDirectoryStream(pasta)) {
+            for (var f : esquecidos) Files.deleteIfExists(f);
+        } catch (IOException | DirectoryIteratorException e) {
+            REGISTO.warn("Não foi possível apagar os temporários que ficaram de antes", e);
+        }
+    }
+
+    @Override
+    public long espacoLivre() {
+        try {
+            return Files.getFileStore(raiz).getUsableSpace();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
+    }
+
     /** Quem lê vê o conteúdo anterior ou o novo, nunca parte; e o novo sobrevive a um corte de energia. */
     static void substituir(Path destino, byte[] conteudo) throws IOException {
-        publicar(destino, conteudo, temporario -> Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING));
+        substituir(destino, conteudo, temporario -> Files.move(temporario, destino, ATOMIC_MOVE, REPLACE_EXISTING));
+    }
+
+    /** Insiste: em Windows, um antivírus pode ter o destino aberto por instantes. */
+    static void substituir(Path destino, byte[] conteudo, Publicacao mover) throws IOException {
+        publicar(destino, conteudo, temporario -> {
+            for (int vez = 1; ; vez++) {
+                try {
+                    mover.de(temporario);
+                    return;
+                } catch (FileSystemException e) {
+                    if (vez == 3) throw e;
+                    esperar(vez * 50L, e);
+                }
+            }
+        });
+    }
+
+    private static void esperar(long milissegundos, IOException falha) throws IOException {
+        try {
+            Thread.sleep(milissegundos);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw falha;
+        }
     }
 
     /** Como {@link #substituir}, mas nunca por cima: se o destino já existir, fica o que lá está. */
@@ -83,7 +147,7 @@ class FicheirosNaPasta implements Ficheiros {
         });
     }
 
-    private interface Publicacao {
+    interface Publicacao {
         void de(Path temporario) throws IOException;
     }
 

@@ -4,7 +4,7 @@ import { ligacaoTauri } from './tauri';
 
 afterEach(clearMocks);
 
-it('chama os quatro comandos com os argumentos do contrato', async () => {
+it('chama os sete comandos da ligação com os argumentos do contrato', async () => {
   const chamadas: unknown[] = [];
   mockIPC((comando, argumentos) => {
     chamadas.push([comando, argumentos]);
@@ -17,11 +17,52 @@ it('chama os quatro comandos com os argumentos do contrato', async () => {
   expect(await ligacaoTauri.obterLigacao()).toBeNull();
   await ligacaoTauri.definirLigacao(ligacao);
   await ligacaoTauri.abrirPdf('/faturas/1/pdf', 'segredo');
+  await ligacaoTauri.guardarDiagnostico('segredo');
+  await ligacaoTauri.guardarExportacao('segredo');
+  await ligacaoTauri.guardarDocumentosDoMes('2027-01', 'segredo');
 
   expect(chamadas).toEqual([
     ['pedir', { pedido }],
     ['obter_ligacao', {}],
     ['definir_ligacao', { ligacao }],
     ['abrir_pdf', { caminho: '/faturas/1/pdf', testemunho: 'segredo' }],
+    ['guardar_diagnostico', { testemunho: 'segredo' }],
+    ['guardar_exportacao', { testemunho: 'segredo' }],
+    ['guardar_documentos_do_mes', { testemunho: 'segredo', mes: '2027-01' }],
+  ]);
+});
+
+it('chama os cinco comandos da impressora com os argumentos do contrato', async () => {
+  const chamadas: unknown[] = [];
+  const respostas: Record<string, unknown> = {
+    listar_impressoras: ['Talões'],
+    obter_impressora: null,
+    estado_impressora: 'PRONTA',
+    imprimir: 'SEM_CONFIRMACAO',
+  };
+  mockIPC((comando, argumentos) => {
+    chamadas.push([comando, argumentos]);
+    return respostas[comando];
+  });
+  const impressora = {
+    ligacao: { tipo: 'REDE', endereco: '192.168.1.50', porta: 9100 },
+    colunas: 42,
+    paginaDeCodigo: { nome: 'windows-1252', numero: 16 },
+  } as const;
+
+  expect(await ligacaoTauri.listarImpressoras()).toEqual(['Talões']);
+  expect(await ligacaoTauri.obterImpressora()).toBeNull();
+  await ligacaoTauri.definirImpressora(impressora);
+  await ligacaoTauri.definirImpressora(null);
+  expect(await ligacaoTauri.estadoImpressora()).toBe('PRONTA');
+  expect(await ligacaoTauri.imprimir('G0A=')).toBe('SEM_CONFIRMACAO');
+
+  expect(chamadas).toEqual([
+    ['listar_impressoras', {}],
+    ['obter_impressora', {}],
+    ['definir_impressora', { impressora }],
+    ['definir_impressora', { impressora: null }],
+    ['estado_impressora', {}],
+    ['imprimir', { conteudo: 'G0A=' }],
   ]);
 });

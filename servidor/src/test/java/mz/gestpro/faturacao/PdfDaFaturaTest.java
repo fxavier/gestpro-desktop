@@ -8,7 +8,8 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import mz.gestpro.faturacao.Faturas.Fatura;
+import java.util.Map;
+import mz.gestpro.nucleo.Formatos;
 import mz.gestprobd.tables.records.FaturaRecord;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
@@ -42,7 +43,7 @@ class PdfDaFaturaTest {
         var linhas = Collections.nCopies(200, LinhaDeFatura.calcular(null, "W".repeat(500), new BigDecimal("9999999999"), new BigDecimal("0.01"), BigDecimal.ZERO, BigDecimal.ZERO, "M".repeat(500)));
         var f = cabecalho();
         f.setObservacoes("ø\n".repeat(500));
-        var lido = ler(PdfDaFatura.gerar(new Fatura(f, linhas)));
+        var lido = ler(PdfDaFatura.gerar(documento(f, linhas)));
         assertThat(lido.folhas).isGreaterThan(100);
         assertThat(lido.texto.chars().filter(c -> c == 'W').count()).isEqualTo(200 * 500);
         assertThat(lido.texto.chars().filter(c -> c == 'ø').count()).isEqualTo(500);
@@ -53,19 +54,21 @@ class PdfDaFaturaTest {
     @Test
     void oQueALetraNaoTemSaiComoInterrogacao() throws Exception {
         var linha = LinhaDeFatura.calcular(null, "Pão 🍞 \u0007 fi\tç 中", BigDecimal.ONE, BigDecimal.TEN, BigDecimal.ZERO, new BigDecimal("0.16"), null);
-        assertThat(ler(PdfDaFatura.gerar(new Fatura(cabecalho(), List.of(linha)))).texto).contains("Pão??fiç?1,00");
+        assertThat(ler(PdfDaFatura.gerar(documento(cabecalho(), List.of(linha)))).texto).contains("Pão??fiç?1,00");
     }
 
     @Test
     void ondeOsNumerosMudamDeFeitio() {
-        assertThat(List.of("0", "0.005", "9999.99", "9999.994", "9999.995", "1234567.8")).extracting(v -> PdfDaFatura.numero(new BigDecimal(v)))
+        assertThat(List.of("0", "0.005", "9999.99", "9999.994", "9999.995", "1234567.8")).extracting(v -> Formatos.numero(new BigDecimal(v)))
             .containsExactly("0,00", "0,01", "9999,99", "9999,99", "10\u00a0000,00", "1\u00a0234\u00a0567,80");
-        assertThat(PdfDaFatura.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
+        assertThat(Formatos.percentagem(new BigDecimal("0.165000"))).isEqualTo("16.5%");
     }
 
-    private static Fatura fatura(JsonNode p) {
+    private static Documento<FaturaRecord> fatura(JsonNode p) {
         var d = p.get("documento");
         var f = new FaturaRecord();
+        f.setTipo("FATURA");
+        f.setRecebidoNaEmissao(BigDecimal.ZERO);
         f.setNumero(texto(d, "numero"));
         f.setDataEmissao(Instant.parse(texto(p, "dataEmissao")));
         f.setDataVencimento(Instant.parse("%3$s-%2$s-%1$sT10:00:00Z".formatted((Object[]) texto(d, "dataVencimento").split("/"))));
@@ -86,7 +89,11 @@ class PdfDaFaturaTest {
         for (var l : p.get("linhas"))
             linhas.add(LinhaDeFatura.calcular(null, texto(l, "descricao"), new BigDecimal(texto(l, "quantidade")), new BigDecimal(texto(l, "precoUnitario")), new BigDecimal(texto(l, "desconto")),
                 new BigDecimal(texto(l, "taxaIva")), texto(l, "motivoIsencao")));
-        return new Fatura(f, linhas);
+        return documento(f, linhas);
+    }
+
+    private static Documento<FaturaRecord> documento(FaturaRecord cabecalho, List<LinhaDeFatura> linhas) {
+        return new Documento<>(cabecalho, Faturas.registos(null, linhas, Map.of()));
     }
 
     private static FaturaRecord cabecalho() {
@@ -103,10 +110,13 @@ class PdfDaFaturaTest {
             .append("DOCUMENTO").append("Data de emissão:").append(diaEmMaputo(p)).append("Vencimento:").append(texto(d, "dataVencimento"))
             .append("Moeda:").append(texto(d, "moeda")).append("Regime IVA:").append(texto(e, "regimeIva"))
             .append("Linhas").append("Descrição Qtd. Preço Desc. IVA Incid. Valor IVA Total");
-        for (var l : d.get("linhas")) {
+        for (int i = 0; i < d.get("linhas").size(); i++) {
+            var l = d.get("linhas").get(i);
             s.append(texto(l, "descricao"));
             if (!l.get("motivoIsencao").isNull()) s.append("Motivo de isenção:").append(texto(l, "motivoIsencao"));
-            for (var campo : List.of("quantidade", "precoUnitario", "desconto", "taxaIvaPercent", "incidencia", "iva", "total")) s.append(texto(l, campo));
+            // Diferença esperada: o gespro arredonda a quantidade a duas casas, e a conta deixava de bater.
+            s.append(Formatos.quantidade(new BigDecimal(texto(p.get("linhas").get(i), "quantidade"))));
+            for (var campo : List.of("precoUnitario", "desconto", "taxaIvaPercent", "incidencia", "iva", "total")) s.append(texto(l, campo));
         }
         s.append("Resumo de IVA").append("Taxa Incidência Valor IVA");
         for (var r : d.get("resumoIva")) s.append(texto(r, "taxaPercent")).append(texto(r, "incidencia")).append(texto(r, "iva"));

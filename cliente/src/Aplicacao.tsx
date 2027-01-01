@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Campo, Erro, Formulario, Titulo } from './comum';
+import { ContextoImpressora } from './Impressora';
 import { Ligado } from './Ligado';
-import type { Ligacao, LigacaoNativa } from './ligacao/contrato';
+import type { ImpressoraNativa, Ligacao, LigacaoNativa } from './ligacao/contrato';
 
-export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
+export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa & ImpressoraNativa }) {
   // undefined: ainda se está a ler; null: nunca se indicou o servidor.
   const [servidor, setServidor] = useState<(Ligacao & { numero: number }) | null | undefined>(undefined);
   const [falha, setFalha] = useState<unknown>(null);
@@ -31,7 +32,7 @@ export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
 
   if (servidor === undefined) return <p role="status">A abrir…</p>;
   return (
-    <>
+    <ContextoImpressora value={ligacao}>
       {(servidor === null || aMudar) && (
         <EcraLigacao
           falha={falha}
@@ -51,7 +52,7 @@ export function Aplicacao({ ligacao }: { ligacao: LigacaoNativa }) {
           <Ligado key={servidor.numero} nativa={ligacao} servidor={servidor} mudarServidor={mudarServidor} />
         </div>
       )}
-    </>
+    </ContextoImpressora>
   );
 }
 
@@ -74,7 +75,7 @@ function EcraLigacao({
       {voltar && (
         <p className="aviso">
           Se ligar de novo, perde a sessão aberta, o que estiver por gravar e um Código de recuperação que esteja no
-          ecrã. «Voltar» deixa tudo como estava.
+          ecrã ou a caminho. «Voltar» deixa tudo como estava.
         </p>
       )}
       <Erro erro={falha} />

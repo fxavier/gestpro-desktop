@@ -4,6 +4,7 @@
 package mz.gestprobd.tables.records;
 
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -105,6 +106,62 @@ public class SerieDocumentoRecord extends UpdatableRecordImpl<SerieDocumentoReco
         return (LocalDate) get(5);
     }
 
+    /**
+     * Setter for <code>serie_documento.ultimo_hash</code>.
+     */
+    public void setUltimoHash(String value) {
+        set(6, value);
+    }
+
+    /**
+     * Getter for <code>serie_documento.ultimo_hash</code>.
+     */
+    public String getUltimoHash() {
+        return (String) get(6);
+    }
+
+    /**
+     * Setter for <code>serie_documento.ultimo_hash_completo</code>.
+     */
+    public void setUltimoHashCompleto(String value) {
+        set(7, value);
+    }
+
+    /**
+     * Getter for <code>serie_documento.ultimo_hash_completo</code>.
+     */
+    public String getUltimoHashCompleto() {
+        return (String) get(7);
+    }
+
+    /**
+     * Setter for <code>serie_documento.encerrada_em</code>.
+     */
+    public void setEncerradaEm(Instant value) {
+        set(8, value);
+    }
+
+    /**
+     * Getter for <code>serie_documento.encerrada_em</code>.
+     */
+    public Instant getEncerradaEm() {
+        return (Instant) get(8);
+    }
+
+    /**
+     * Setter for <code>serie_documento.encerrada_por</code>.
+     */
+    public void setEncerradaPor(UUID value) {
+        set(9, value);
+    }
+
+    /**
+     * Getter for <code>serie_documento.encerrada_por</code>.
+     */
+    public UUID getEncerradaPor() {
+        return (UUID) get(9);
+    }
+
     // -------------------------------------------------------------------------
     // Primary key information
     // -------------------------------------------------------------------------
@@ -128,7 +185,7 @@ public class SerieDocumentoRecord extends UpdatableRecordImpl<SerieDocumentoReco
     /**
      * Create a detached, initialised SerieDocumentoRecord
      */
-    public SerieDocumentoRecord(UUID id, String tipo, String prefixo, Integer ano, Integer proximoNumero, LocalDate ultimaData) {
+    public SerieDocumentoRecord(UUID id, String tipo, String prefixo, Integer ano, Integer proximoNumero, LocalDate ultimaData, String ultimoHash, String ultimoHashCompleto, Instant encerradaEm, UUID encerradaPor) {
         super(SerieDocumento.SERIE_DOCUMENTO);
 
         setId(id);
@@ -137,6 +194,10 @@ public class SerieDocumentoRecord extends UpdatableRecordImpl<SerieDocumentoReco
         setAno(ano);
         setProximoNumero(proximoNumero);
         setUltimaData(ultimaData);
+        setUltimoHash(ultimoHash);
+        setUltimoHashCompleto(ultimoHashCompleto);
+        setEncerradaEm(encerradaEm);
+        setEncerradaPor(encerradaPor);
         resetTouchedOnNotNull();
     }
 }
