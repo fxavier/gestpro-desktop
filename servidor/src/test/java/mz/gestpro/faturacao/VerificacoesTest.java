@@ -2,9 +2,17 @@ package mz.gestpro.faturacao;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import mz.gestpro.contratos.Ficheiros;
 import org.jooq.impl.DSL;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,7 +22,27 @@ import org.springframework.test.context.TestPropertySource;
 /** A verificação de integridade que corre sozinha, e o que fica a saber-se dela. As horas são as de Maputo, duas a mais. */
 @TestPropertySource(properties = "teste.contexto=verificacoes") // adultera uma factura e mexe no ficheiro do resultado
 class VerificacoesTest extends CenarioDeFaturacao {
+    private static final Duration NUNCA = Duration.ofDays(1);
+
     @Autowired Verificacoes verificacoes;
+
+    /** Diz na resposta que vez é esta, sem olhar para a base. */
+    private class DeFaz extends Integridade {
+        final AtomicInteger vezes = new AtomicInteger();
+
+        DeFaz() {
+            super(bd, null, null, null);
+        }
+
+        @Override
+        Resultado verificar(int lote) {
+            return new Resultado(vezes.incrementAndGet(), List.of(), List.of());
+        }
+    }
+
+    private Verificacoes outras(Integridade integridade, Ficheiros onde, Duration cada) {
+        return new Verificacoes(bd, relogio, integridade, onde, cada);
+    }
 
     @BeforeEach
     void nuncaSeVerificou() {
@@ -139,6 +167,114 @@ class VerificacoesTest extends CenarioDeFaturacao {
         assertThat(ultima().corpo().isEmpty()).isTrue();
         ficheiros.gravar(Verificacoes.FICHEIRO, new byte[] {'{'});
         assertThat(ultima().corpo().isEmpty()).as("um ficheiro estragado também não").isTrue();
+    }
+
+    @Test
+    void oServidorAgendaASozinhoAoArrancar() throws Exception {
+        assertThat(verificacoes.isRunning()).as("arrancou com o servidor").isTrue();
+        var agendada = outras(new DeFaz(), ficheiros, Duration.ofMillis(60));
+        agendada.start();
+        try {
+            for (int i = 0; ficheiros.ler(Verificacoes.FICHEIRO).isEmpty(); i++) {
+                assertThat(i).as("ninguém a fez").isLessThan(500);
+                Thread.sleep(20);
+            }
+        } finally {
+            agendada.stop();
+        }
+        assertThat(ultima().corpo().get("automatica").asBoolean()).isTrue();
+    }
+
+    @Test
+    void dasQueSeCruzamFicaAQueComecouDepois() throws Exception {
+        var comecou = new CountDownLatch(1);
+        var podeAcabar = new CountDownLatch(1);
+        var cruzadas = outras(new DeFaz() {
+            @Override
+            Resultado verificar(int lote) {
+                var r = super.verificar(lote);
+                if (r.verificadas() > 1) return r;
+                comecou.countDown();
+                try {
+                    assertThat(podeAcabar.await(10, TimeUnit.SECONDS)).isTrue();
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                return r;
+            }
+        }, ficheiros, NUNCA);
+        cruzadas.start();
+        try (var fio = Executors.newSingleThreadExecutor()) {
+            var primeira = fio.submit(() -> cruzadas.verificar());
+            assertThat(comecou.await(10, TimeUnit.SECONDS)).isTrue();
+            assertThat(cruzadas.verificar().verificadas()).isEqualTo(2);
+            podeAcabar.countDown();
+            assertThat(primeira.get(10, TimeUnit.SECONDS).verificadas()).isEqualTo(1);
+            assertThat(cruzadas.ultima().resultado().verificadas()).isEqualTo(2);
+        } finally {
+            podeAcabar.countDown();
+            cruzadas.stop();
+        }
+    }
+
+    /** Parar o servidor corta a ligação à base: dizer depois que a verificação não chegou ao fim era um falso alarme. */
+    @Test
+    void aQueOFimDoServicoCortaNaoSeGuarda() {
+        var cortada = outras(new DeFaz(), ficheiros, NUNCA);
+        cortada.start();
+        cortada.verificar();
+        cortada.stop();
+        cortada.verificar();
+        assertThat(cortada.ultima().resultado().verificadas()).isEqualTo(1);
+    }
+
+    /** Com o disco cheio lia-se o resultado de antes, e a verificação inteira repetia-se de quarto em quarto de hora. */
+    @Test
+    void seOResultadoNaoSeConsegueGravarValeNaMesmaENaoSeRepete() {
+        verificacoes.verSeEAltura();
+        var cheio = new AtomicInteger(1);
+        var integridade = new DeFaz();
+        var semDisco = outras(integridade, new Ficheiros() {
+            @Override
+            public Optional<byte[]> ler(String caminho) {
+                return ficheiros.ler(caminho);
+            }
+
+            @Override
+            public void gravar(String caminho, byte[] conteudo) {
+                if (cheio.get() == 1) throw new UncheckedIOException(new IOException("No space left on device"));
+                ficheiros.gravar(caminho, conteudo);
+            }
+
+            @Override
+            public void apagar(String caminho) {
+                throw new UnsupportedOperationException();
+            }
+
+            @Override
+            public long espacoLivre() {
+                return 0;
+            }
+        }, NUNCA);
+        semDisco.start();
+        try {
+            relogio.agora = Instant.parse("2027-01-19T09:00:00Z"); // quatro dias depois
+            semDisco.verSeEAltura();
+            semDisco.verSeEAltura();
+            assertThat(integridade.vezes).hasValue(1);
+            assertThat(semDisco.ultima().feitaEm()).isEqualTo(relogio.agora);
+            cheio.set(0);
+            relogio.agora = Instant.parse("2027-01-23T09:00:00Z");
+            semDisco.verSeEAltura();
+            assertThat(feitaEmNoDisco()).as("com espaço volta a ficar no disco").isEqualTo("2027-01-23T09:00:00Z");
+        } finally {
+            relogio.agora = INICIO;
+            semDisco.stop();
+        }
+    }
+
+    private String feitaEmNoDisco() {
+        return tools.jackson.databind.json.JsonMapper.shared().readTree(ficheiros.ler(Verificacoes.FICHEIRO).orElseThrow()).get("ultima").get("feitaEm").asString();
     }
 
     @Test

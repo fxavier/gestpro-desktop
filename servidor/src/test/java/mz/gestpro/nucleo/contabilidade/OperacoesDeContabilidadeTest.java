@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.TesteDoServidor;
@@ -120,7 +121,9 @@ class OperacoesDeContabilidadeTest {
             r.path("itens").forEach(linhas::add);
         }
         assertThat(linhas).as("nem repetidas nem em falta").extracting(l -> l.path("lancamento").asString() + l.path("lado").asString()).doesNotHaveDuplicates();
-        assertThat(linhas).extracting(l -> l.path("numero").asString()).isSorted();
+        // Os dois diários contam cada um por si, todos no mesmo instante: a ordem é a do número, a do lançamento e a da partida.
+        var ordem = Comparator.comparing((JsonNode l) -> l.path("numero").asString()).thenComparing(l -> l.path("lancamento").asString()).thenComparing(l -> l.path("historico").asString());
+        assertThat(linhas).as("a mesma ordem em todas as páginas").isSortedAccordingTo(ordem);
         var doBalancete = api.consultar("/contabilidade/balancete?de=2003-03-01&ate=2003-03-31").path("contas").valueStream()
             .filter(c -> c.path("codigo").asString().equals("6321331")).findFirst().orElseThrow();
         for (var lado : List.of(DEBITO, CREDITO))

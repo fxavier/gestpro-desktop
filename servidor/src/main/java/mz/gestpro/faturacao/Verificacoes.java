@@ -16,6 +16,7 @@ import mz.gestpro.nucleo.Maputo;
 import org.jooq.DSLContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 import tools.jackson.core.JacksonException;
@@ -48,21 +49,25 @@ class Verificacoes implements SmartLifecycle {
     private final Clock clock;
     private final Integridade integridade;
     private final Ficheiros ficheiros;
+    private final Duration cada;
     private final AtomicLong vez = new AtomicLong();
     private long guardada;
+    /** A última, se o disco não a aceitou: senão lia-se a de antes, e repetia-se tudo de quarto em quarto de hora. */
+    private volatile Guardada porGravar;
     private volatile ScheduledExecutorService relogio;
 
-    Verificacoes(DSLContext bd, Clock clock, Integridade integridade, Ficheiros ficheiros) {
+    Verificacoes(DSLContext bd, Clock clock, Integridade integridade, Ficheiros ficheiros, @Value("${gestpro.integridade.verificar-cada:15m}") Duration cada) {
         this.bd = bd;
         this.clock = clock;
         this.integridade = integridade;
         this.ficheiros = ficheiros;
+        this.cada = cada;
     }
 
     @Override
     public void start() {
         relogio = Executors.newSingleThreadScheduledExecutor(Thread.ofPlatform().name("verificacao-da-integridade").daemon().priority(Thread.MIN_PRIORITY).factory());
-        relogio.scheduleWithFixedDelay(this::verSeEAltura, 5, 15, TimeUnit.MINUTES);
+        relogio.scheduleWithFixedDelay(this::verSeEAltura, cada.toMillis() / 3, cada.toMillis(), TimeUnit.MILLISECONDS);
     }
 
     @Override
@@ -82,7 +87,7 @@ class Verificacoes implements SmartLifecycle {
     }
 
     Ultima ultima() {
-        return ficheiros.ler(FICHEIRO).flatMap(Verificacoes::ler).filter(g -> g.base() == base()).map(Guardada::ultima).orElse(Ultima.NENHUMA);
+        return Optional.ofNullable(porGravar).or(() -> ficheiros.ler(FICHEIRO).flatMap(Verificacoes::ler)).filter(g -> g.base() == base()).map(Guardada::ultima).orElse(Ultima.NENHUMA);
     }
 
     /** Nunca lança: uma excepção parava as verificações seguintes. */
@@ -122,8 +127,10 @@ class Verificacoes implements SmartLifecycle {
         if (falhas > 0) LOG.error("A verificação de integridade encontrou documentos que não batem certo: {}", falhas);
         if (numero < guardada || !isRunning()) return;
         try {
-            ficheiros.gravar(FICHEIRO, JsonMapper.shared().writeValueAsBytes(new Guardada(base(), ultima)));
+            porGravar = new Guardada(base(), ultima);
             guardada = numero;
+            ficheiros.gravar(FICHEIRO, JsonMapper.shared().writeValueAsBytes(porGravar));
+            porGravar = null;
         } catch (RuntimeException e) {
             LOG.warn("O resultado da verificação de integridade não ficou guardado: {}", e.getClass().getName());
         }
