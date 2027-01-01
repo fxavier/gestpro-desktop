@@ -171,14 +171,16 @@ it('dias para pagamento que não são um número inteiro não chegam a seguir', 
 
 it('a pesquisa e as páginas vão no pedido', async () => {
   const simulador = servidor();
+  // O pedido periódico de /saude pode meter-se no meio.
+  const ultimo = () => simulador.pedidos.filter((p) => p.caminho.startsWith('/produtos')).at(-1)?.caminho;
   const utilizador = await abrirEm(simulador, 'Produtos');
   expect(await screen.findByText('Página 1 de 3 (120 no total)')).toBeVisible();
   await utilizador.click(screen.getByRole('button', { name: 'Página seguinte' }));
   expect(await screen.findByText('Página 2 de 3 (120 no total)')).toBeVisible();
-  expect(simulador.pedidos.at(-1)?.caminho).toBe('/produtos?pagina=1');
+  expect(ultimo()).toBe('/produtos?pagina=1');
   await preencher(utilizador, { Pesquisar: 'cim & cal' });
   expect(await screen.findByText('Página 1 de 3 (120 no total)')).toBeVisible();
-  expect(simulador.pedidos.at(-1)?.caminho).toBe('/produtos?pesquisa=cim+%26+cal');
+  expect(ultimo()).toBe('/produtos?pesquisa=cim+%26+cal');
 });
 
 it('cria produtos com vírgula decimal e mostra a recusa', async () => {

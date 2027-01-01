@@ -65,8 +65,8 @@ export function useOferece(modulo?: CodigoModulo) {
 
 export function useTaxas() {
   const pedir = usePedir();
-  const { data, error, refetch } = useQuery({ queryKey: ['taxas'], queryFn: () => pedir<Esquemas['Taxas']>('GET', '/taxas') });
-  return { taxas: data, erro: error, repetir: refetch };
+  const { data, error, refetch, isFetchedAfterMount } = useQuery({ queryKey: ['taxas'], queryFn: () => pedir<Esquemas['Taxas']>('GET', '/taxas') });
+  return { taxas: data, erro: error, repetir: refetch, chegaram: isFetchedAfterMount };
 }
 
 export function useTerminais(activa = true) {

@@ -75,7 +75,7 @@ function EcraLigacao({
       {voltar && (
         <p className="aviso">
           Se ligar de novo, perde a sessão aberta, o que estiver por gravar e um Código de recuperação que esteja no
-          ecrã. «Voltar» deixa tudo como estava.
+          ecrã ou a caminho. «Voltar» deixa tudo como estava.
         </p>
       )}
       <Erro erro={falha} />
