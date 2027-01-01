@@ -163,4 +163,15 @@ class ApuramentoDoIvaTest {
             assertThat(List.<ThrowingCallable>of(() -> apurar("44331 C 100", valor), () -> apurar("44331 C " + valor, "0"), () -> apurar("44331 D " + valor, "0")))
                 .allSatisfy(c -> assertThatThrownBy(c).isInstanceOf(IllegalArgumentException.class));
     }
+
+    /** Os do gespro, os da bancada, a tolerância à justa e os meios cêntimos, que arredondam para longe do zero. */
+    @ParameterizedTest
+    @CsvSource({
+        ", 0.16, 160, ", "1000, , 160, ", "1000, 0.160000, 160, ", "1000.0625, 0.160000, 160.00, ", "1000, 0.16, 165.00, 5.00", "1000, 0.16, 155.00, 5.00",
+        "2050.30, 0.1600, 328.00, 0.05", "1100.00, 0.1600, 176.00, ",
+        "1000, 0.16, 160.01, ", "1000, 0.16, 160.02, 0.02", "0, 0.16, 5.00, 5.00",
+        "0.50, 0.05, 0.01, 0.02", "-0.50, 0.05, -0.01, 0.02", "-600, 0.16, -96.00, "})
+    void divergencia(BigDecimal base, BigDecimal taxa, BigDecimal imposto, BigDecimal esperada) {
+        assertThat(ApuramentoDoIva.divergencia(base, taxa, imposto)).isEqualTo(esperada);
+    }
 }
