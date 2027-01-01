@@ -84,7 +84,7 @@ Faça isto no computador do Servidor.
 7. Aparece «Guarde o Código de recuperação». **Escreva-o em papel e guarde-o fora do computador, fechado à chave.** Não volta a ser mostrado.
 8. Marque «Já guardei o Código de recuperação» e carregue em «Continuar».
 
-Se o ecrã disser «Não se sabe se o administrador ficou criado», carregue outra vez em «Criar administrador». Se já existir, passa à entrada.
+Se o ecrã disser «Não se sabe se o administrador ficou criado», carregue outra vez em «Criar administrador». Se já existir, passa à entrada **sem ter mostrado o Código de recuperação**: entre e, no «Início», carregue em «Gerar outro código». Escreva o código novo.
 
 Enquanto aparecer «O código novo vem a caminho. Espere por ele: só se mostra uma vez.», não feche o GestPro.
 
@@ -356,7 +356,7 @@ Não apague nada no computador antigo antes de confirmar que o novo funciona.
 
 | Aviso | O que fazer |
 |---|---|
-| «Não se confirmou que o último Código de recuperação ficou guardado.» ou «Não se sabe se o código mudou.» | Se não tem o código escrito, gere outro. Não deite fora os antigos: abrem as cópias já feitas. |
+| «Não se confirmou que o último Código de recuperação ficou guardado.» ou «Não se sabe se o código mudou.» | Gere outro código, mesmo que tenha um escrito: pode já não ser o que está a valer. Guarde o novo e **não deite fora os antigos**: abrem as cópias já feitas. |
 | «Não se sabe se o acesso foi reposto.» | Volte e experimente entrar com a palavra-passe nova. Se entrar, gere outro Código de recuperação. Se não, repita. |
 | «As cópias de segurança precisam de atenção.» | «Ver as cópias de segurança». Ligue o disco. Se continuar, apoio. |
 | «A numeração está por confirmar» | Apoio, antes de decidir. |

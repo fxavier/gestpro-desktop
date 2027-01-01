@@ -144,7 +144,7 @@ Na primeira ligação, o ecrã fala nos ficheiros `impressao-digital.txt` e `arr
 ## Palavra-passe perdida
 
 - **Administrador:** no ecrã de entrada, «Repor o acesso do administrador»: «Código de recuperação», «Nome de utilizador», «Nova palavra-passe», «Repetir a palavra-passe», «Repor o acesso». Também emparelha esse computador.
-- Se a ligação falhar a meio: «Não se sabe se o acesso foi reposto.» → experimentar entrar com a palavra-passe nova; se entrar, gerar outro código; se não, repetir. No primeiro administrador: «Não se sabe se o administrador ficou criado.» → carregar outra vez em «Criar administrador».
+- Se a ligação falhar a meio: «Não se sabe se o acesso foi reposto.» → experimentar entrar com a palavra-passe nova; se entrar, gerar outro código; se não, repetir. No primeiro administrador: «Não se sabe se o administrador ficou criado.» → carregar outra vez em «Criar administrador». Se passar à entrada, ninguém viu o Código de recuperação: entrar e, no «Início», carregar em «Gerar outro código».
 - «Não se confirmou que o último Código de recuperação ficou guardado.» ou «Não se sabe se o código mudou.»: o cliente gera outro e **não deita fora os antigos**.
 - **Outro utilizador:** nesta versão, **o administrador não consegue mudar a palavra-passe de outra pessoa.** Crie um utilizador novo (outro nome) e carregue em «Desactivar» no antigo.
 - **Sem Código de recuperação e sem nenhum administrador a entrar:** escalar. Não prometa recuperação.
