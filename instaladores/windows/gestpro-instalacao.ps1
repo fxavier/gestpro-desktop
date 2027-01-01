@@ -406,7 +406,7 @@ function Dizer-Restos {
     $inteiras = @($salvaguardas | ForEach-Object { if ($_ -match '\\salvaguardas\\([\dTZ-]+)\\manifesto\.json') { $Matches[1] } } | Sort-Object)
     if ($inteiras) {
         Write-Host 'Cada salvaguarda é uma cópia dos dados que havia antes de uma reposição, com a data dela no nome. Para voltar a esses dados:'
-        foreach ($s in $inteiras) { Write-Host "  & '$PSCommandPath' repor '$PastaServidor\dados\salvaguardas\$s'" }
+        foreach ($s in $inteiras) { Write-Host "  powershell -NoProfile -ExecutionPolicy Bypass -File `"$PSCommandPath`" repor `"$PastaServidor\dados\salvaguardas\$s`"" }
     }
     Write-Host 'As bases de dados anteriores e as salvaguardas ocupam espaço e nunca se apagam sozinhas.'
     Write-Host 'Depois de confirmar que está tudo bem, apague-as assim, no PowerShell como administrador:'

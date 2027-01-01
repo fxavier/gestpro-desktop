@@ -287,7 +287,8 @@ copias() {
       Where-Object { \$_.Trim() -like '*manifesto.json' } | ForEach-Object { \$_.Split([char]92)[-2] }; exit 0")
   [ "$(wc -w <<<"$salvaguarda")" -eq 1 ]
   salvaguarda="C:\\ProgramData\\GestPro\\dados\\salvaguardas\\$salvaguarda"
-  grep -aqF "repor '$salvaguarda'" "$RUNNER_TEMP/dito.txt" # e di-lo
+  # E di-lo, de uma forma que o Windows 10 e o 11 também aceitam: lá, por omissão, não se corre um .ps1 directamente.
+  grep -aqF -- "-ExecutionPolicy Bypass -File \"$script\" repor \"$salvaguarda\"" "$RUNNER_TEMP/dito.txt"
   termina_com 0 'outra vez a responder' repor "$salvaguarda" -SemSalvaguarda
   sobre_o_estado salvaguarda
   passo 'A salvaguarda repõe-se, e volta tudo o que havia'
