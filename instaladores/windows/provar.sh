@@ -193,7 +193,8 @@ copias() {
       \$ErrorActionPreference = 'Continue' # com «Stop», o que o outro escreve nos erros parava isto
       foreach (\$a in @('destino', 'C:\outra'), @('repor', '$copia_ps'), @('instalar'), @('parar')) {
         \$dito = (powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File '$script' @a 2>&1 | Out-String) -replace '\s', ''
-        if (\$LASTEXITCODE -ne 1 -or -not \$dito.Contains('mudan')) { Write-Host \"\$a saiu com \${LASTEXITCODE}: \$dito\"; exit 1 }
+        # A instalação pode já ter trocado os programas: não pode dizer que nada mudou.
+        if (\$LASTEXITCODE -ne 1 -or -not \$dito.Contains('mudan') -or \$dito.Contains('Nadafoialterado') -eq (\$a[0] -eq 'instalar')) { Write-Host \"\$a saiu com \${LASTEXITCODE}: \$dito\"; exit 1 }
       }
       if ((Test-Path 'C:\outra') -or (Get-CimInstance Win32_Service -Filter \"Name='GestProServidor'\").ProcessId -ne \$antes) { Write-Host 'O segundo mexeu em alguma coisa.'; exit 1 }
       exit 0"
@@ -299,12 +300,16 @@ SENHA=$senha ps "
   # Lê e escreve onde pode, com os mesmos comandos: o que falha abaixo é por permissões.
   if ((Outra 'type \"$programa\\pacote\\versao.txt\"') -ne 0) { throw 'A outra conta não lê o que devia: a prova não vale.' }
   if ((Outra 'echo x> \"C:\\Users\\Public\\prova x.dll\"') -ne 0) { throw 'A outra conta não escreve onde devia: a prova não vale.' }
-  if (\$faltam = 'administrador-da-base.txt', 'servidor.properties', 'dados\\PG_VERSION' | Where-Object { -not (Test-Path \"$base\\\$_\") }) { throw \"Não existe: \$faltam\" }
-  foreach (\$f in 'administrador-da-base.txt', 'servidor.properties', 'dados\\PG_VERSION') {
+  Set-Content '$base\\em-curso' x # o trinco, que só existe durante uma operação
+  if (\$faltam = 'administrador-da-base.txt', 'servidor.properties', 'em-curso', 'dados\\PG_VERSION' | Where-Object { -not (Test-Path \"$base\\\$_\") }) { throw \"Não existe: \$faltam\" }
+  foreach (\$f in 'administrador-da-base.txt', 'servidor.properties', 'em-curso', 'dados\\PG_VERSION') {
     if ((Outra \"type \"\"$base\\\$f\"\"\") -eq 0) { throw \"Outra conta lê \$f\" }
   }
+  if ((Outra 'echo x>> \"$base\\em-curso\"') -eq 0) { throw 'Outra conta abre o trinco.' }
+  Remove-Item '$base\\em-curso'
+  if ((Outra 'echo x>> \"$base\\em-curso\"') -eq 0) { throw 'Outra conta cria o trinco.' }
   if ((Outra 'echo x> \"$programa\\pacote\\java\\bin\\x.dll\"') -eq 0) { throw 'Outra conta escreve ao lado do java.' }"
-passo 'Outra conta não lê as palavras-passe nem os dados, nem altera o programa'
+passo 'Outra conta não lê as palavras-passe nem os dados, nem prende o trinco, nem altera o programa'
 
 impressao=$(acesso 'Impressão digital')
 [[ $impressao =~ ^[0-9a-f]{64}$ ]]

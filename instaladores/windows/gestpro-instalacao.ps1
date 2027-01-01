@@ -138,12 +138,22 @@ function Registar-Base {
     Start-Service $ServicoBD
 }
 
-# Uma acção de cada vez neste computador. O ficheiro fecha-se com este processo, acabe ele como acabar.
-function Trancar {
+# Uma acção de cada vez neste computador. O ficheiro fecha-se com este processo, acabe ele como acabar. Está na pasta da base,
+# onde só entram o sistema e os administradores: outra conta que o pudesse abrir impedia qualquer instalação.
+function Trancar([int]$Espera = 0, [string]$Recusa = 'Espere que acabe e repita. Nada foi alterado.') {
     if (-not (Test-Path -LiteralPath $PastaBD)) { return }
     Exigir-Confianca (Get-Item -LiteralPath $PastaBD -Force)
-    try { $script:tranca = [IO.FileStream]::new("$PastaBD\em-curso", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose) }
-    catch [IO.IOException] { throw 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' }
+    $relogio = [Diagnostics.Stopwatch]::StartNew()
+    while ($true) {
+        try {
+            $script:tranca = [IO.FileStream]::new("$PastaBD\em-curso", [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::Write, [IO.FileShare]::None, 1, [IO.FileOptions]::DeleteOnClose)
+            return
+        }
+        catch [IO.IOException] {
+            if ($relogio.Elapsed.TotalSeconds -ge $Espera) { throw "Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. $Recusa" }
+        }
+        Start-Sleep 1
+    }
 }
 
 # A ferramenta que esteja a correr e o que ela deixa. Também o de outra vez, se fecharam a janela a meio.
@@ -404,10 +414,7 @@ function Repor-Copia {
         Write-Host ''
         switch ($codigo) {
             2 { Write-Host 'Falta configuração. Repita a instalação do Servidor e tente outra vez.' }
-            3 {
-                if ($dito -match 'AccessDenied') { Write-Host 'A conta do serviço não consegue ler esta cópia. Copie a pasta das cópias inteira para uma nova em C:\, e repita com essa.' }
-                else { Write-Host 'Escolha outra cópia.' }
-            }
+            3 { if ($dito -match 'AccessDenied') { Write-Host 'A conta do serviço não consegue ler esta cópia. Copie a pasta das cópias inteira para uma nova em C:\, e repita com essa.' } }
             4 { Write-Host 'Instale primeiro a versão mais recente do GestPro, e repita.' }
             5 { Write-Host 'Repita com o Código de recuperação que valia quando se fez a cópia.' }
             6 { Write-Host 'Feche outros programas que estejam a usar a base de dados, e repita.' }
@@ -440,7 +447,8 @@ switch ($Accao) {
     'instalar' {
         $nova = Get-Content -LiteralPath (Join-Path $Pacote 'versao.txt')
         Preparar-Pasta
-        Trancar
+        # O instalador já trocou os programas quando chega aqui: vale a pena esperar um pouco.
+        Trancar 60 'A instalação não chegou ao fim. Quando a outra operação acabar, repita-a: os dados não se perdem.'
         # Só falta numa primeira instalação que não chegou ao fim. Ilegível, não se adivinha.
         $anterior = $null
         if (Test-Path -LiteralPath $VersaoInstalada) {
