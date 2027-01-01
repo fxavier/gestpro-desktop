@@ -112,7 +112,7 @@ class ApuramentoDoIvaTest {
         var acaso = new Random(20270101);
         for (int i = 0; i < 5000; i++) {
             var mes = new ArrayList<Movimento>();
-            for (var conta : List.of("44321", "44322", "44323", "44331", "44332", "44333", "44341", "44342"))
+            for (var conta : List.of("44321", "44322", "44323", "44331", "44332", "44333", "44341", "44342", "4431", "44311", "44312", "44313"))
                 if (acaso.nextBoolean()) mes.add(new Movimento(conta, valor(acaso), valor(acaso)));
             Collections.shuffle(mes, acaso);
             var credito = valor(acaso);
@@ -120,10 +120,13 @@ class ApuramentoDoIvaTest {
 
             var contas = new TreeMap<String, BigDecimal>();
             for (var m : mes) contas.merge(m.conta(), m.debitos().subtract(m.creditos()), BigDecimal::add);
+            var suportado = new TreeMap<>(contas.subMap("4431", "4432"));
+            contas.keySet().removeAll(suportado.keySet());
             var esperado = contas.values().stream().reduce(credito, BigDecimal::add).negate();
             contas.put("4438", credito);
             var equilibrio = BigDecimal.ZERO;
             for (var p : a.partidas()) {
+                assertThat(p.conta()).as("%s", mes).doesNotStartWith("4431");
                 assertThat(p.historico()).as("histórico: %s", p).isNotBlank();
                 assertThat(p.valor()).as("%s: %s", mes, p).isPositive();
                 assertThat(p.valor().scale()).as("%s: %s", mes, p).isLessThanOrEqualTo(2);
@@ -148,9 +151,9 @@ class ApuramentoDoIvaTest {
         return BigDecimal.valueOf(acaso.nextInt(4) == 0 ? 0 : acaso.nextLong(acaso.nextBoolean() ? 5 : 100_000_000_000L), 2);
     }
 
-    /** Ignorá-las escondia dinheiro: a 44343 pede o pro rata, a 4431x ainda não se deduziu e a 4435 e a 4438 só o apuramento as mexe. */
+    /** Ignorá-las escondia dinheiro: a 44343 pede o pro rata, e a 4435 e a 4438 só o apuramento as mexe. */
     @ParameterizedTest
-    @ValueSource(strings = {"44343", "4434", "443", "4431", "44311", "4435", "4438", "411"})
+    @ValueSource(strings = {"44343", "4434", "443", "4435", "4438", "411"})
     void recusaOSaldoQueNaoSabeTratar(String conta) {
         for (var lado : List.of(" D ", " C "))
             assertThatThrownBy(() -> apurar("44331 C 100; " + conta + lado + "0.01", "0"))
@@ -164,6 +167,18 @@ class ApuramentoDoIvaTest {
     @Test
     void naoMexeNoQueJaEDividaOuReembolso() {
         assertThat(apurar("4436 C 50; 4437 D 328; 44331 C 100; 4439 D 7", "0")).isEqualTo(apurar("44331 C 100", "0"));
+    }
+
+    /** O IVA das compras espera na 4431x e vê-se no balancete: não se deduz, nem impede o apuramento. */
+    @ParameterizedTest
+    @ValueSource(strings = {"4431", "44311", "44312", "44313"})
+    void deixaFicarOIvaSuportado(String conta) {
+        for (var lado : List.of(" D ", " C ")) {
+            assertThat(apurar(conta + lado + "48; 44331 C 100", "20")).isEqualTo(apurar("44331 C 100", "20"));
+            var sozinha = apurar(conta + lado + "48", "0");
+            assertThat(sozinha.partidas()).isEmpty();
+            assertThat(totais(sozinha)).isEqualTo("0.00 0.00 0.00 0.00 0.00");
+        }
     }
 
     @Test

@@ -39,14 +39,15 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
     }
 
     /**
-     * Cada grupo de contas sai pela ordem de {@code mes}.
+     * Cada grupo de contas sai pela ordem de {@code mes}. Não se mexe na 4431x, onde o IVA das compras espera até se saber
+     * quanto se deduz, nem na 4436, na 4437 e na 4439, que são dívidas e reembolsos: o saldo delas fica no balancete.
      *
      * @param creditoAnterior o saldo devedor da 4438 antes do mês
      * @throws IllegalArgumentException se alguma conta tiver um saldo que o apuramento não sabe tratar
      */
     static ApuramentoDoIva calcular(List<Movimento> mes, BigDecimal creditoAnterior) {
         for (var m : mes)
-            exigir(m.saldoDevedor().signum() == 0 || m.conta().matches("443[23].*|4434[12]|443[679]"), "Saldo que o apuramento do IVA não trata na conta " + m.conta());
+            exigir(m.saldoDevedor().signum() == 0 || m.conta().matches("443[123].*|4434[12]|443[679]"), "Saldo que o apuramento do IVA não trata na conta " + m.conta());
         var credito = dinheiro(creditoAnterior);
 
         var partidas = new ArrayList<Partida>();
