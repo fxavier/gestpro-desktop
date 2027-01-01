@@ -28,3 +28,7 @@ Sem mutação: `caixa.CaixaConcorrenciaTest`, `caixa.CaixaParidadeTest`, `caixa.
 | N4 | Depois de uma reposição, sem prova do registo a série não continua: só se encerra | apanhada | 14 / 30 | `RestauroDasSeriesTest.duasHistoriasDiferentesSoSeResolvemEncerrando`, `RestauroDasSeriesTest.umRegistoAntigoPostoAMaoNaoProva`, `RestauroDasSeriesTest.umRegistoIlegivelOuDeOutraInstalacaoBloqueia` e mais 11 |
 | N5 | O mesmo pedido de venda ao mesmo tempo dá uma só venda, e os dois recebem-na | apanhada | 1 / 16 | `VenderTest.oMesmoPedidoAoMesmoTempoDaUmaSoVenda` |
 | N6 | Na dúvida sobre a primeira impressão, a seguinte é 2.ª via | apanhada | 6 / 23 | `ImpressoesTest.umPdfEntregueContaSempre`, `ImpressoesTest.aPrimeiraSaiSemMarcaEAsSeguintesComEla`, `ImpressoesTest.aGavetaSoAbreNaPrimeiraViaDeUmaVendaComNumerario` e mais 3 |
+
+## Depois, no commit 9b8dea8
+
+A D2 repetiu-se com o caso novo de `VendasTest` (0,5 × 0,31 a 16%): **apanhada**, 1 falha em 60, `VendasTest.arredondaComoOGespro`. Sem mutação, as mesmas classes ficam verdes. De 03cfb31 para 9b8dea8 só mudaram testes, por isso as outras 19 não se repetiram.
