@@ -204,3 +204,4 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Exportação: correcções em 69beecb (servidor 1079/0/1, cliente 667, Rust verde), integração junta; segunda revisão e CI a correr. **Para o contabilista confirmar**: no CSV do mês, um documento cancelado noutro mês leva efeito 0.
 - Exportação, CI 53134388183: `pos.test.tsx:1329` falhou em macOS Intel («Código desconhecido: 6009876543210cimento 50»). O ramo não toca no POS: intermitência que já está na integração. Diagnóstico em `fase-2/acertos`, porque pode ser do programa. Repete-se só esse trabalho.
 - Pedido do utilizador: integrar a exportação quando a revisão aprovar e o CI ficar verde.
+- **Janela fase 2: fechada**, PR #60 (d526bf5), CI 13 de 13 em d10534a, execução 53130066657. Árvore igual ao commit provado.
