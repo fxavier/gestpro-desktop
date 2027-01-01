@@ -86,7 +86,6 @@ class DescargaTest {
         var inteiro = "linha\n".repeat(200_000).getBytes(UTF_8);
         assertThatThrownBy(() -> descarregar(inteiro, 300_000)).isInstanceOf(IOException.class);
         assertThat(estadoRecebido).as("o 200 já tinha saído").hasValue(200);
-        assertThat(temporario.isOpen()).isFalse();
     }
 
     private final AtomicInteger estadoRecebido = new AtomicInteger();

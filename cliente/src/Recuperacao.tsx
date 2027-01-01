@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { aviso, Campo, Erro, Espera, Formulario, Titulo } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { erroDoDestino, useCopias } from './Copias';
@@ -22,7 +22,7 @@ function useAvisoAoFechar(activo: boolean) {
 /** Só diz que há um código por confirmar, nunca qual: fica em disco porque nada trava o X da janela nem uma falha de energia. */
 const MARCA = 'codigo-por-guardar:';
 const INTERROMPIDO =
-  'O programa fechou antes de se confirmar que o último Código de recuperação ficou guardado. Se não o tem, gere outro. Não deite fora os que tiver escritos: abrem as cópias já feitas.';
+  'Não se confirmou que o último Código de recuperação ficou guardado. Se não o tem, gere outro. Não deite fora os que tiver escritos: abrem as cópias já feitas.';
 
 /**
  * O código que se está a gerar ou que ainda ninguém guardou. Vive fora da sessão, e só em memória: o servidor já o mudou,
@@ -42,7 +42,8 @@ export function useCodigoPorGuardar(servidor: string) {
   const marcar = useCallback(() => localStorage.setItem(marca, 'sim'), [marca]);
   useAvisoAoFechar(aGerar);
 
-  async function gerar(pedido: () => Promise<Codigo>) {
+  /** Uma recusa certa lança-se. Devolve a falha que deixa em dúvida se o código mudou. */
+  async function gerar(pedido: () => Promise<Codigo>): Promise<unknown> {
     setQuisSair(false);
     setAGerar(true);
     marcar();
@@ -52,13 +53,14 @@ export function useCodigoPorGuardar(servidor: string) {
     } catch (falha) {
       if (!ficaEmDuvida(falha, false)) {
         if (!duvida) localStorage.removeItem(marca);
-        throw explicar(falha);
+        throw falha;
       }
       setDuvida(
         aviso(
           `Não se sabe se o código mudou. ${mensagemDe(falha)} Não deite fora o antigo, que abre as cópias já feitas, e gere outro: se o código actual for recusado, é porque mudou, e então diga que não o tem.`,
         ),
       );
+      return falha;
     } finally {
       setAGerar(false);
     }
@@ -90,15 +92,15 @@ export function useCodigo() {
   return codigo;
 }
 
-const A_CAMINHO = 'O código novo vem a caminho. Espere por ele: só se mostra uma vez.';
+export const A_CAMINHO = 'O código novo vem a caminho. Espere por ele: só se mostra uma vez.';
 
-/** A sessão acabou com um código a caminho ou por guardar: só depois dele se volta a entrar. */
-export function CodigoSemSessao({ recado }: { recado: string | null }) {
-  const { codigo, guardado } = useCodigo();
+/** Sem sessão e com um código a caminho ou por guardar: só depois dele se entra. */
+export function CodigoSemSessao({ recado, continuar }: { recado: string | null; continuar: () => void }) {
+  const { codigo } = useCodigo();
   return (
     <main className="cartao">
       {recado && <p role="status">{recado}</p>}
-      {codigo ? <CodigoNovo codigo={codigo} continuar={guardado} /> : <p role="status">{A_CAMINHO}</p>}
+      {codigo ? <CodigoNovo codigo={codigo} continuar={continuar} /> : <p role="status">{A_CAMINHO}</p>}
     </main>
   );
 }
@@ -141,8 +143,14 @@ export function Recuperacao() {
   const { data, error, refetch } = useCopias();
   const { codigo, preso, quisSair, duvida, avisarDaSaida, guardado } = useCodigo();
   const [trocado, setTrocado] = useState(false);
+  // O router só solta o bloqueio depois de o ecrã mudar: um clique nesse intervalo perdia-se sem se dizer nada.
+  const presoAgora = useRef(preso);
+  useLayoutEffect(() => {
+    presoAgora.current = preso;
+  }, [preso]);
   useBlocker({
     shouldBlockFn: () => {
+      if (!presoAgora.current) return false;
       avisarDaSaida();
       return true;
     },
@@ -264,7 +272,9 @@ function Gerar({ primeiro }: { primeiro: boolean }) {
               palavraPasse: dados('palavraPasse'),
               ...(codigoActual && { codigoActual }),
             }),
-          );
+          ).catch((falha: unknown) => {
+            throw explicar(falha);
+          });
         }}
       >
         {!primeiro && (

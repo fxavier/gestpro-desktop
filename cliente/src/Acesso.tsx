@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Campo, CamposDePalavraPasse, Erro, Formulario, mudarEFocar, palavraPasseRepetida, Titulo } from './comum';
+import { aviso, Campo, CamposDePalavraPasse, Erro, Formulario, mudarEFocar, palavraPasseRepetida, Titulo } from './comum';
 import { usePedir } from './contexto';
-import { CodigoNovo } from './Recuperacao';
-import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
+import { A_CAMINHO, CodigoSemSessao, useCodigo } from './Recuperacao';
+import { mensagemDe, MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 import type { operations } from './api/esquema';
 
 export type SessaoAberta = operations['entrar']['responses'][201]['content']['application/json'];
@@ -25,8 +25,10 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
   const pedir = usePedir();
   const [passo, setPasso] = useState<Passo | null>(null);
   const [erro, setErro] = useState<unknown>(null);
-  // Mostrado uma só vez: vive apenas neste estado.
-  const [codigo, setCodigo] = useState<string | null>(null);
+  const { codigo, preso, gerar, guardado } = useCodigo();
+  // Estes dois formulários recebem um código: ficam no ecrã enquanto ele não chega, e uma recusa não os esvazia.
+  const recebeCodigo = passo === 'arranque' || passo === 'recuperar';
+  const espera = preso && <p role="status">{A_CAMINHO}</p>;
 
   const consultarArranque = useCallback(() => {
     setErro(null);
@@ -59,17 +61,15 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
     setPasso(novo);
   };
 
-  if (codigo) {
+  if (codigo || (preso && !recebeCodigo)) {
     return (
-      <main className="cartao">
-        <CodigoNovo
-          codigo={codigo}
-          continuar={() => {
-            setCodigo(null);
-            irPara('entrar');
-          }}
-        />
-      </main>
+      <CodigoSemSessao
+        recado={recado}
+        continuar={() => {
+          guardado();
+          if (recebeCodigo) irPara('entrar');
+        }}
+      />
     );
   }
 
@@ -106,8 +106,12 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
                 palavraPasse: palavraPasseRepetida(dados),
               };
               try {
-                const criado = await pedir<Esquemas['CodigoRecuperacao']>('POST', '/arranque/administrador', corpo);
-                setCodigo(criado.codigoRecuperacao);
+                const falha = await gerar(() => pedir('POST', '/arranque/administrador', corpo));
+                if (falha) {
+                  throw aviso(
+                    `Não se sabe se o administrador ficou criado. ${mensagemDe(falha)} Carregue outra vez em «Criar administrador»: se já existir, passa à entrada.`,
+                  );
+                }
               } catch (falha) {
                 if (!(falha instanceof Recusa && falha.codigo === 'ARRANQUE_JA_FEITO')) throw falha;
                 recordar(MENSAGENS_ERRO.ARRANQUE_JA_FEITO);
@@ -120,6 +124,7 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
             <Campo rotulo="Nome" name="nome" />
             <CamposDePalavraPasse />
           </Formulario>
+          {espera}
         </>
       )}
       {passo === 'entrar' && (
@@ -200,19 +205,25 @@ export function Acesso({ recado, recordar, mudarServidor, entrou, retomas }: Pro
           <Formulario
             botao="Repor o acesso"
             enviar={async (dados) => {
-              const novo = await pedir<Esquemas['CodigoRecuperacao']>('POST', '/recuperacao', {
+              const corpo = {
                 codigoRecuperacao: dados('codigoRecuperacao'),
                 nomeUtilizador: dados('nomeUtilizador'),
                 palavraPasse: palavraPasseRepetida(dados),
-              });
-              setCodigo(novo.codigoRecuperacao);
+              };
+              const falha = await gerar(() => pedir('POST', '/recuperacao', corpo));
+              if (falha) {
+                throw aviso(
+                  `Não se sabe se o acesso foi reposto. ${mensagemDe(falha)} Volte e experimente entrar com a palavra-passe nova: se entrar, gere outro Código de recuperação. Se não entrar, repita.`,
+                );
+              }
             }}
           >
             <Campo rotulo="Código de recuperação" name="codigoRecuperacao" />
             <Campo rotulo="Nome de utilizador" name="nomeUtilizador" />
             <CamposDePalavraPasse rotulo="Nova palavra-passe" />
           </Formulario>
-          <button type="button" className="secundario" onClick={() => irPara('entrar')}>
+          {espera}
+          <button type="button" className="secundario" disabled={preso} onClick={() => irPara('entrar')}>
             Voltar
           </button>
         </>
