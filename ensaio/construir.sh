@@ -17,7 +17,10 @@ echo "RESULTADO binario sem plugin: $(tamanho "$binario")"
 for v in "$@"; do
   # A 0.1.0 instala a seguinte em modo passivo (o de origem); a 0.2.0, em silêncio.
   modo=passive; [ "$v" = 0.2.0 ] && modo=quiet
-  printf '{"version":"%s","plugins":{"updater":{"pubkey":"%s","windows":{"installMode":"%s"}}}}' "$v" "$publica" "$modo" >"$chave/c.json"
+  # Quem actualiza já tem o WebView2: só a primeira instalação o leva.
+  webview=skip; [ "$v" = 0.1.0 ] && webview=offlineInstaller
+  printf '{"version":"%s","plugins":{"updater":{"pubkey":"%s","windows":{"installMode":"%s"}}},"bundle":{"windows":{"webviewInstallMode":{"type":"%s"}}}}' \
+    "$v" "$publica" "$modo" "$webview" >"$chave/c.json"
   pnpm tauri build --features actualizador --bundles "$tipo" --config "$chave/c.json"
   mkdir -p "$saida/$v"
   f=$(ls $alvo/bundle/"$tipo"/GestPro_"$v"_*."$ext")

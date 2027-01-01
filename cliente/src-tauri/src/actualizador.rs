@@ -105,6 +105,14 @@ pub fn ensaiar(app: &tauri::AppHandle) {
             tauri::utils::platform::bundle_type(),
             std::process::id()
         ));
+        #[cfg(windows)]
+        if let Ok(grupos) = std::process::Command::new("whoami").arg("/groups").output() {
+            let nivel = String::from_utf8_lossy(&grupos.stdout)
+                .lines()
+                .find_map(|l| l.split_whitespace().find(|p| p.starts_with("S-1-16-")))
+                .map(str::to_owned);
+            escrever(format!("NIVEL {nivel:?} (8192 médio, 12288 elevado)"));
+        }
         let builder = preparar(&app, &ligacao, Duration::from_secs(30));
         let update = match procurar(builder).await {
             Ok(Some(update)) => update,

@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sistema: [windows-latest, ubuntu-24.04, ubuntu-26.04]
+        sistema: [windows-latest] # os Ubuntu ficaram provados na execução 53176818766
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 60
     steps:
