@@ -149,6 +149,7 @@ it('corre o cenário', async () => {
       reaberturas: mapa(await db.reaberturaPeriodo.findMany({ where: de, include: { periodo: true }, orderBy: { createdAt: 'asc' } }), ['periodo', 'em'], (x) => ({
         periodo: x.periodo.codigo, em: iso(x.createdAt), por: nomeDe(x.reabertoPorId), motivo: x.motivo,
       })),
+      configuracao: mapa(await db.configuracaoFiscal.findMany({ where: de }), [], (x) => ({ sistemaInventario: x.sistemaInventario })),
       regularizacoesInventario: mapa(await db.regularizacaoInventario.findMany(porPeriodo), ['periodo', 'versao'], (x) => ({
         periodo: x.periodo.codigo, versao: x.versao, estado: x.estado, inicial: x.inicial, inventarioInicial: d(x.valorEi), compras: d(x.valorCompras),
         inventarioFinal: d(x.valorEf), custoDasVendas: d(x.cmv), lancamento: nomeDe(x.lancamentoId),
@@ -156,6 +157,12 @@ it('corre o cenário', async () => {
     };
   }
 
+  // O estado de cada lançamento, à parte: a bancada não o mostra. Um estorno muda o do original.
+  const estados = async () => {
+    const ls = await db.lancamento.findMany({ where: de, include: { diario: true } });
+    return new Map<string, string>(ls.map((x: any) => [`${x.diario.codigo} ${x.periodoFiscal} ${x.numero}`, x.status] as [string, string]).sort());
+  };
+  let estadosAntes = await estados();
   let antes = await retrato();
   /** Como na bancada: o novo sai inteiro; do que mudou, a chave e os campos que mudaram. */
   async function oQueMudou(): Promise<Reg> {
@@ -164,13 +171,21 @@ it('corre o cenário', async () => {
     for (const [tabela, e] of Object.entries(agora)) {
       const era = antes[tabela]!;
       for (const k of era.keys()) if (!e.has(k)) throw new Error(`${tabela}: desapareceu uma linha`);
-      // Os 13 períodos nascem todos abertos com o exercício: não se mostram.
+      // Os 13 períodos nascem juntos, com o exercício: só o mês e o estado.
+      if (tabela === 'periodos') {
+        const novos = [...e].filter(([k]) => !era.has(k)).map(([, v]) => [v.periodo, v.estado]);
+        if (novos.length) mudou.periodosCriados = Object.fromEntries(novos);
+      }
       const lista = [...e].filter(([k, v]) => texto(era.get(k)) !== texto(v) && (tabela !== 'periodos' || era.has(k))).map(([k, { chave, ...v }]) => {
         const a = era.get(k);
         return a ? { ...chave, ...Object.fromEntries(Object.entries(v).filter(([campo, x]) => texto(a[campo]) !== texto(x))) } : v;
       });
       if (lista.length) mudou[tabela] = lista;
     }
+    const estadosAgora = await estados();
+    const mudados = [...estadosAgora].filter(([k, v]) => estadosAntes.get(k) !== v);
+    if (mudados.length) mudou.estadosDosLancamentos = Object.fromEntries(mudados);
+    estadosAntes = estadosAgora;
     antes = agora;
     return mudou;
   }
@@ -186,8 +201,9 @@ it('corre o cenário', async () => {
 
   const r = await b.retrato();
   const balancetes = [];
-  for (const [a, z] of c.balancetes) balancetes.push(await b.balancete(a, z));
+  for (const [a, z, diferenca] of c.balancetes) balancetes.push({ ...(diferenca && { diferenca }), ...(await b.balancete(a, z)) });
   const fim = {
+    diferenca: c.diferencaNoFim,
     series: Object.fromEntries([...r.series].filter(([k]: [string]) => /^(VND|FR|FAT|NC|ND|CXS)\//.test(k))),
     periodos: Object.fromEntries([...antes.periodos!.values()].filter((x) => x.estado !== 'ABERTO').map((x) => [x.periodo, x.estado])),
     integridade: await verificarIntegridadeFiscal(de.tenantId, db),

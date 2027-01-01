@@ -1,5 +1,6 @@
 # Escreve os dois cenários fixos do fecho do mês. Correr só quando se quer mudar os casos: python3 paridade/cenario_fecho.py
 # Um passo com «diferenca» é um em que o Java se afasta de propósito, ou que depende de um desses: o teste Java trata-o à parte.
+# Um balancete com um terceiro valor herda um desses passos, e o terceiro valor diz qual.
 import datetime, json, pathlib
 
 EMPRESA = {"nome": "Construções Índico, Lda", "nuit": "400123456", "endereco": "Av. 24 de Julho, 100", "cidade": "Maputo", "provincia": "Maputo", "telefone": "840000000", "email": "geral@indico.example", "regimeIva": "NORMAL"}
@@ -19,8 +20,9 @@ class Cenario:
     def __call__(self, nome, op, **k):
         self.agora += datetime.timedelta(minutes=5)
         self.c["passos"].append({"nome": nome, "op": op, "hora": self.agora.strftime("%Y-%m-%dT%H:%M:%S.000Z"), **k})
-    def gravar(self, nome, *balancetes):
+    def gravar(self, nome, *balancetes, diferenca):
         self.c["balancetes"] = balancetes
+        self.c["diferencaNoFim"] = diferenca
         p = pathlib.Path(__file__).parent.parent / f"servidor/src/test/resources/paridade/{nome}-cenario.json"
         p.write_text(json.dumps(self.c, ensure_ascii=False, indent=1) + "\n")
 
@@ -30,7 +32,7 @@ def fat(d, *linhas, **k): return {"cliente": "K", "data": dia(d), "vencimento": 
 def nc(d, fatura, *linhas, **k): return {"fatura": fatura, "motivo": "Artigo com defeito", "data": dia(d), "linhas": list(linhas), **k}
 def nd(d, fatura, *linhas, **k): return {"cliente": "K", "fatura": fatura, "motivo": "Acerto de preço", "data": dia(d), "linhas": list(linhas), **k}
 def din(valor): return [{"tipo": "DINHEIRO", "valor": valor}]
-def meses(*ms): return [[f"{m}-01", f"{m}-{31 if m[5:] in ('01', '03', '05', '07', '08', '12') else 28 if m[5:] == '02' else 30}"] for m in ms]
+def meses(*ms, diferenca=None): return [[f"{m}-01", f"{m}-{31 if m[5:] in ('01', '03', '05', '07', '08', '12') else 28 if m[5:] == '02' else 30}", *([diferenca] if diferenca else [])] for m in ms]
 
 INV = "o stock não impede o fecho: não há custo das vendas"
 CUSTO = {"P1": "0"}  # a zero, a regularização não lança nada: o diário OP e os balancetes ficam só com o IVA
@@ -48,8 +50,9 @@ s.em("2026-01-12T07:00:00Z")
 s("nota de crédito", "notaCredito", id="NC1", **nc("2026-01-12", "F1", l("P1", 2)))
 s("nota de débito", "notaDebito", id="ND1", **nd("2026-01-12", "F1", l("P1", 1, preco=50)))
 DEV = "aqui a devolução é um só pedido: este passo não existe"
+DEV2 = "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais"
 s("pedir e aprovar a devolução", "pedirDevolucao", id="D1", venda="V1", linhas=[l("P1", 1)], diferenca=DEV)
-s("devolução com reembolso", "processarDevolucao", devolucao="D1", caixa="CX1", armazem="L1")
+s("devolução com reembolso", "processarDevolucao", devolucao="D1", caixa="CX1", armazem="L1", diferenca=DEV2)
 s.em("2026-02-02T07:00:00Z")
 s("fechar com o caixa aberto, sem IVA e sem sistema de inventário", "fechar", **JAN, diferenca=INV)
 s("fechar o caixa", "fecharCaixa", caixa="CX1", contado=732)
@@ -97,9 +100,10 @@ s("estornar um apuramento declarado", "estornarApuramento", motivo="Apareceu out
 s("reabrir com o IVA declarado", "reabrir", motivo="Apareceu outra fatura de Janeiro", **JAN)
 # Fevereiro: só devoluções.
 s.em("2026-02-10T07:00:00Z")
+s("abrir a sessão POS de Fevereiro", "abrirPos", id="POS2", caixa="CX2")
 s("nota de crédito de uma fatura de Janeiro", "notaCredito", id="NC2", **nc("2026-02-10", "F1", l("P1", 5)))
 s("pedir e aprovar a devolução de uma venda de Janeiro", "pedirDevolucao", id="D2", venda="V1", linhas=[l("P1", 1)], diferenca=DEV)
-s("devolução de uma venda de Janeiro", "processarDevolucao", devolucao="D2", caixa="CX2", armazem="L1")
+s("devolução de uma venda de Janeiro", "processarDevolucao", devolucao="D2", caixa="CX2", armazem="L1", diferenca=DEV2)
 s("fechar o caixa de Fevereiro", "fecharCaixa", caixa="CX2", contado=484)
 # Março: um mês normal, com a venda que passa a meia-noite de Maputo.
 s.em("2026-03-10T07:00:00Z")
@@ -134,18 +138,19 @@ s("regularização de IVA a favor da empresa", "lancarAMao", diario="OP", data=d
 s.em("2026-05-04T07:00:00Z")
 acabar("2026-04", "Abril fica a recuperar")
 s.em("2026-05-20T07:00:00Z")
-s("fatura de Maio", "fatura", id="F6", **fat("2026-05-20", l("P1", 10)), diferenca=MAO)
+s("fatura de Maio", "fatura", id="F6", **fat("2026-05-20", l("P1", 10)))
 s.em("2026-06-04T07:00:00Z")
 acabar("2026-05", "em Maio entra o crédito de Abril e ainda sobra")
 s.em("2026-07-03T07:00:00Z")
 acabar("2026-06", "Junho sem movimento, com crédito")
 s.em("2026-07-20T07:00:00Z")
-s("fatura de Julho", "fatura", id="F7", **fat("2026-07-20", l("P1", 10)), diferenca=MAO)
+s("fatura de Julho", "fatura", id="F7", **fat("2026-07-20", l("P1", 10)))
 s.em("2026-08-04T07:00:00Z")
 acabar("2026-07", "em Julho o crédito acaba e há imposto a pagar")
 s.em("2026-09-03T07:00:00Z")
 acabar("2026-08", "Agosto sem movimento nem crédito")
-s.gravar("fecho-so-16", *meses("2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2026-07", "2026-08"), ["2026-01-01", "2026-12-31"])
+s.gravar("fecho-so-16", *meses("2026-01"), *meses("2026-02", "2026-03", diferenca=SO_NC), *meses("2026-04", "2026-05", "2026-06", "2026-07", "2026-08", diferenca=MAO),
+         ["2026-01-01", "2026-12-31", f"{SO_NC}; {MAO}"], diferenca="só nos balancetes que o dizem")
 
 # ── B. Com uma linha isenta ──────────────────────────────────────────────────
 b = Cenario("2026-02-03T07:00:00Z")
@@ -155,11 +160,10 @@ b("apurar um mês sem movimento", "apurar", mes="2026-01", **QUEM)
 b("fechar um mês sem movimento", "fechar", mes="2026-01", **QUEM)
 b.em("2026-02-10T07:00:00Z")
 b("fatura com uma linha a 16% e uma isenta", "fatura", id="F1", **fat("2026-02-10", l("P1", 10), l("P3", 2)))
+b("creditar uma das isentas no mesmo mês", "notaCredito", id="NC1", **nc("2026-02-10", "F1", l("P3", 1)))
 b.em("2026-03-03T07:00:00Z")
-b("apurar com uma fatura isenta", "apurar", mes="2026-02", **QUEM, diferenca=ISENTA)
+b("apurar com uma fatura isenta, mesmo creditada em parte", "apurar", mes="2026-02", **QUEM, diferenca=ISENTA)
 b("fechar sem conseguir apurar", "fechar", mes="2026-02", **QUEM, diferenca=ISENTA)
-b("creditar a linha isenta no mesmo mês", "notaCredito", id="NC1", **nc("2026-02-28", "F1", l("P3", 1)), diferenca=ISENTA)
-b("creditá-la não levanta a recusa", "apurar", mes="2026-02", **QUEM, diferenca=ISENTA)
 b.em("2026-03-10T07:00:00Z")
 b("nota de débito isenta", "notaDebito", id="ND1", **nd("2026-03-10", "F1", l("P3", 1, preco=20)))
 b.em("2026-04-03T07:00:00Z")
@@ -181,7 +185,7 @@ b.em("2026-06-10T07:00:00Z")
 b("fatura só a 16%", "fatura", id="F2", **fat("2026-06-10", l("P1", 10)))
 b.em("2026-07-03T07:00:00Z")
 b("apurar um mês limpo depois dos recusados", "apurar", mes="2026-06", **QUEM)
-b("o mês limpo também não fecha", "fechar", mes="2026-06", **QUEM, diferenca=ISENTA)
+b("o mês limpo também não fecha", "fechar", mes="2026-06", **QUEM)
 ANO = "aqui o mês anterior tem de estar fechado também de um ano para o outro"
 b.em("2027-01-10T07:00:00Z")
 b("fatura de Janeiro de 2027", "fatura", id="F3", **fat("2027-01-10", l("P1", 10)))
@@ -190,8 +194,10 @@ b("apurar Janeiro de 2027", "apurar", mes="2027-01", **QUEM)
 b("fechar Janeiro de 2027 com 2026 por fechar", "fechar", mes="2027-01", **QUEM, diferenca=ANO)
 CEDO = "aqui um mês por acabar não se apura nem se fecha"
 b.em("2027-02-10T07:00:00Z")
-b("fatura de Fevereiro de 2027", "fatura", id="F4", **fat("2027-02-10", l("P1", 1)), diferenca=CEDO)
+b("fatura de Fevereiro de 2027", "fatura", id="F4", **fat("2027-02-10", l("P1", 1)))
 b("apurar a meio do mês", "apurar", mes="2027-02", **QUEM, diferenca=CEDO)
 b("fechar a meio do mês", "fechar", mes="2027-02", **QUEM, diferenca=CEDO)
 b("fatura do próprio dia, com o mês já fechado", "fatura", **fat("2027-02-10", l("P1", 1)), diferenca=CEDO)
-b.gravar("fecho-com-isenta", *meses("2026-02", "2026-03", "2026-04", "2026-05", "2026-06", "2027-01", "2027-02"), ["2026-01-01", "2027-12-31"])
+APURADO = "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento"
+b.gravar("fecho-com-isenta", *meses("2026-02", diferenca=ISENTA), *meses("2026-03", "2026-04", "2026-05", "2026-06", "2027-01", diferenca=APURADO), *meses("2027-02", diferenca=f"{APURADO}; {CEDO}"),
+         ["2026-01-01", "2027-12-31", f"{ISENTA}; {CEDO}"], diferenca="a série FAT/2027, os documentos verificados e os períodos fechados: aqui fecham-se outros meses e sai mais uma fatura")

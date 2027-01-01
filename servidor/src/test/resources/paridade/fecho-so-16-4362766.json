@@ -149,7 +149,25 @@
       }
      ]
     }
-   ]
+   ],
+   "periodosCriados": {
+    "2026-01": "ABERTO",
+    "2026-02": "ABERTO",
+    "2026-03": "ABERTO",
+    "2026-04": "ABERTO",
+    "2026-05": "ABERTO",
+    "2026-06": "ABERTO",
+    "2026-07": "ABERTO",
+    "2026-08": "ABERTO",
+    "2026-09": "ABERTO",
+    "2026-10": "ABERTO",
+    "2026-11": "ABERTO",
+    "2026-12": "ABERTO",
+    "2026-13": "ABERTO"
+   },
+   "estadosDosLancamentos": {
+    "VD 2026-01 000001": "LANCADO"
+   }
   },
   {
    "nome": "fatura com IVA perdido no arredondamento das linhas",
@@ -347,7 +365,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-01 000002": "LANCADO"
+   }
   },
   {
    "nome": "venda POS",
@@ -489,7 +510,10 @@
      "autor": "Operador",
      "data": "2026-01-05T07:30:00.000Z"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-01 000003": "LANCADO"
+   }
   },
   {
    "nome": "nota de crédito",
@@ -564,7 +588,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-01 000004": "LANCADO"
+   }
   },
   {
    "nome": "nota de débito",
@@ -637,7 +664,10 @@
      "hash": "4d51321aa3168ce63e7e077f4db7a4ec86f7eae8075e7066dd72fd0c131241d7",
      "lancamento": "VD 2026-01 000005"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-01 000005": "LANCADO"
+   }
   },
   {
    "nome": "pedir e aprovar a devolução",
@@ -662,6 +692,7 @@
    "nome": "devolução com reembolso",
    "op": "processarDevolucao",
    "hora": "2026-01-12T07:20:00.000Z",
+   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais",
    "series": {
     "NC/2026": 3
    },
@@ -790,7 +821,11 @@
      "estado": "PROCESSADA",
      "notaCredito": "NC/2026/000002"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "CX 2026-01 000001": "LANCADO",
+    "VD 2026-01 000006": "LANCADO"
+   }
   },
   {
    "nome": "fechar com o caixa aberto, sem IVA e sem sistema de inventário",
@@ -842,7 +877,12 @@
    "nome": "escolher o inventário periódico",
    "op": "definirInventario",
    "hora": "2026-02-02T07:15:00.000Z",
-   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+   "diferenca": "o stock não impede o fecho: não há custo das vendas",
+   "configuracao": [
+    {
+     "sistemaInventario": "PERIODICO"
+    }
+   ]
   },
   {
    "nome": "fechar sem IVA e com o inventário por regularizar",
@@ -980,7 +1020,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-01 000001": "LANCADO"
+   }
   },
   {
    "nome": "segundo apuramento",
@@ -1106,7 +1149,10 @@
      "autor": "Operador",
      "data": "2026-02-02T08:25:00.000Z"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "CX 2026-01 000002": "LANCADO"
+   }
   },
   {
    "nome": "estornar o apuramento com motivo curto",
@@ -1172,7 +1218,11 @@
      "versao": 1,
      "estado": "ESTORNADO"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-01 000001": "ESTORNADO",
+    "OP 2026-01 000002": "LANCADO"
+   }
   },
   {
    "nome": "estornar outra vez",
@@ -1265,7 +1315,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-01 000007": "LANCADO"
+   }
   },
   {
    "nome": "voltar a apurar",
@@ -1345,7 +1398,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-01 000003": "LANCADO"
+   }
   },
   {
    "nome": "fechar Janeiro",
@@ -1562,7 +1618,11 @@
      "versao": 2,
      "estado": "ESTORNADO"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-01 000003": "ESTORNADO",
+    "OP 2026-01 000004": "LANCADO"
+   }
   },
   {
    "nome": "fatura no mês reaberto",
@@ -1640,7 +1700,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-01 000008": "LANCADO"
+   }
   },
   {
    "nome": "terceiro apuramento",
@@ -1720,7 +1783,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-01 000005": "LANCADO"
+   }
   },
   {
    "nome": "fechar Janeiro de novo",
@@ -1826,9 +1892,24 @@
    "recusa": "IVA_JA_DECLARADO"
   },
   {
+   "nome": "abrir a sessão POS de Fevereiro",
+   "op": "abrirPos",
+   "hora": "2026-02-10T07:05:00.000Z",
+   "sessoesPos": [
+    {
+     "sessao": "POS2",
+     "caixa": "CXS/2026/000002",
+     "operador": "Operador",
+     "estado": "ABERTA",
+     "abertaEm": "2026-02-10T07:05:00.000Z",
+     "fechadaEm": null
+    }
+   ]
+  },
+  {
    "nome": "nota de crédito de uma fatura de Janeiro",
    "op": "notaCredito",
-   "hora": "2026-02-10T07:05:00.000Z",
+   "hora": "2026-02-10T07:10:00.000Z",
    "series": {
     "NC/2026": 4
    },
@@ -1898,12 +1979,15 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-02 000001": "LANCADO"
+   }
   },
   {
    "nome": "pedir e aprovar a devolução de uma venda de Janeiro",
    "op": "pedirDevolucao",
-   "hora": "2026-02-10T07:10:00.000Z",
+   "hora": "2026-02-10T07:15:00.000Z",
    "diferenca": "aqui a devolução é um só pedido: este passo não existe",
    "series": {
     "NDV/2026": 3
@@ -1922,7 +2006,8 @@
   {
    "nome": "devolução de uma venda de Janeiro",
    "op": "processarDevolucao",
-   "hora": "2026-02-10T07:15:00.000Z",
+   "hora": "2026-02-10T07:20:00.000Z",
+   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais",
    "series": {
     "NC/2026": 5
    },
@@ -1936,7 +2021,7 @@
      "documento": "FR/2026/000001",
      "motivo": "Devolução NDV/2026/000002: DEFEITO",
      "nuitEmitente": "400123456",
-     "dataEmissao": "2026-02-10T07:15:00.000Z",
+     "dataEmissao": "2026-02-10T07:20:00.000Z",
      "subtotal": "100.00",
      "ivaTotal": "16.00",
      "total": "116.00",
@@ -1955,12 +2040,12 @@
        "motivoIsencao": null
       }
      ],
-     "serializacao": "[\"NC/2026/000004\",\"NOTA_CREDITO\",\"MZN\",\"2026-02-10T07:15:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FR/2026/000001\",\"Devolução NDV/2026/000002: DEFEITO\"]",
+     "serializacao": "[\"NC/2026/000004\",\"NOTA_CREDITO\",\"MZN\",\"2026-02-10T07:20:00.000Z\",\"400123456\",\"999999999\",\"100\",\"16\",\"116\",[[\"Cimento 50 kg\",\"1\",\"100\",\"0\",\"0.16\",\"100\",\"16\",\"116\",\"\"]],\"FR/2026/000001\",\"Devolução NDV/2026/000002: DEFEITO\"]",
      "hashAnterior": "fd9c181c0159284afa59649d701900064ab51e7435ea5d1676ca5a5fd1f734ff",
-     "hash": "efb72888ef4de39572c367cd6628948e4fe9ed839cb3a53dda673ea0006609c3",
+     "hash": "42cf0a6fabb9182e4bb65e128c0870f182c021707759f21e9f5295cc95341d6f",
      "lancamento": "VD 2026-02 000002",
      "formaLiquidacao": "DEVOLUCAO",
-     "dataLiquidacao": "2026-02-10T07:15:00.000Z",
+     "dataLiquidacao": "2026-02-10T07:20:00.000Z",
      "lancamentoLiquidacao": "CX 2026-02 000001"
     }
    ],
@@ -1969,7 +2054,7 @@
      "diario": "CX",
      "numero": "000001",
      "periodo": "2026-02",
-     "data": "2026-02-10T07:15:00.000Z",
+     "data": "2026-02-10T07:20:00.000Z",
      "origem": "PAGAMENTO",
      "documento": "NC/2026/000004",
      "historico": "Devolução em numerário da nota de crédito NC/2026/000004",
@@ -1993,7 +2078,7 @@
      "diario": "VD",
      "numero": "000002",
      "periodo": "2026-02",
-     "data": "2026-02-10T07:15:00.000Z",
+     "data": "2026-02-10T07:20:00.000Z",
      "origem": "VENDA",
      "documento": "NC/2026/000004",
      "historico": "Nota de crédito NC/2026/000004",
@@ -2028,7 +2113,7 @@
      "descricao": "Reembolso devolução NDV/2026/000002",
      "documento": "NDV/2026/000002",
      "autor": "Operador",
-     "data": "2026-02-10T07:15:00.000Z"
+     "data": "2026-02-10T07:20:00.000Z"
     }
    ],
    "movimentosStock": [
@@ -2042,7 +2127,7 @@
      "documento": "NDV/2026/000002",
      "motivo": null,
      "autor": "Operador",
-     "data": "2026-02-10T07:15:00.000Z"
+     "data": "2026-02-10T07:20:00.000Z"
     }
    ],
    "devolucoes": [
@@ -2051,21 +2136,32 @@
      "estado": "PROCESSADA",
      "notaCredito": "NC/2026/000004"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "CX 2026-02 000001": "LANCADO",
+    "VD 2026-02 000002": "LANCADO"
+   }
   },
   {
    "nome": "fechar o caixa de Fevereiro",
    "op": "fecharCaixa",
-   "hora": "2026-02-10T07:20:00.000Z",
+   "hora": "2026-02-10T07:25:00.000Z",
    "caixas": [
     {
      "numero": "CXS/2026/000002",
      "estado": "FECHADA",
-     "fechadaEm": "2026-02-10T07:20:00.000Z",
+     "fechadaEm": "2026-02-10T07:25:00.000Z",
      "contado": "484.00",
      "totalEntradas": "100.00",
      "totalSaidas": "116.00",
      "diferenca": "0.00"
+    }
+   ],
+   "sessoesPos": [
+    {
+     "sessao": "POS2",
+     "estado": "FECHADA",
+     "fechadaEm": "2026-02-10T07:25:00.000Z"
     }
    ],
    "movimentosCaixa": [
@@ -2076,7 +2172,7 @@
      "descricao": "Fecho de caixa — fundo final 484.00 MZN",
      "documento": null,
      "autor": "Operador",
-     "data": "2026-02-10T07:20:00.000Z"
+     "data": "2026-02-10T07:25:00.000Z"
     }
    ]
   },
@@ -2156,7 +2252,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-03 000001": "LANCADO"
+   }
   },
   {
    "nome": "caixa do último dia de Março",
@@ -2348,7 +2447,10 @@
      "autor": "Operador",
      "data": "2026-03-31T21:59:00.000Z"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-03 000002": "LANCADO"
+   }
   },
   {
    "nome": "00:05 em Maputo já é Abril",
@@ -2490,7 +2592,10 @@
      "autor": "Operador",
      "data": "2026-03-31T22:05:00.000Z"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-04 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar o caixa já em Abril",
@@ -2666,7 +2771,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-03 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar Março com Fevereiro por fechar",
@@ -2910,7 +3018,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-04 000001": "LANCADO"
+   }
   },
   {
    "nome": "regularizar o inventário: Abril fica a recuperar",
@@ -3025,7 +3136,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-04 000002": "LANCADO"
+   }
   },
   {
    "nome": "fechar: Abril fica a recuperar",
@@ -3110,7 +3224,6 @@
    "nome": "fatura de Maio",
    "op": "fatura",
    "hora": "2026-05-20T07:05:00.000Z",
-   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
    "series": {
     "FAT/2026": 7
    },
@@ -3183,7 +3296,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-05 000001": "LANCADO"
+   }
   },
   {
    "nome": "regularizar o inventário: em Maio entra o crédito de Abril e ainda sobra",
@@ -3304,7 +3420,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-05 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar: em Maio entra o crédito de Abril e ainda sobra",
@@ -3467,7 +3586,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-06 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar: Junho sem movimento, com crédito",
@@ -3512,7 +3634,6 @@
    "nome": "fatura de Julho",
    "op": "fatura",
    "hora": "2026-07-20T07:05:00.000Z",
-   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
    "series": {
     "FAT/2026": 8
    },
@@ -3585,7 +3706,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-07 000001": "LANCADO"
+   }
   },
   {
    "nome": "regularizar o inventário: em Julho o crédito acaba e há imposto a pagar",
@@ -3706,7 +3830,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-07 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar: em Julho o crédito acaba e há imposto a pagar",
@@ -3846,6 +3973,7 @@
   }
  ],
  "fim": {
+  "diferenca": "só nos balancetes que o dizem",
   "series": {
    "FAT/2026": 8,
    "FAT/2027": 1,
@@ -3933,6 +4061,7 @@
     ]
    },
    {
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito",
     "dataInicio": "2026-02-01",
     "dataFim": "2026-02-28",
     "totalDebitos": "812.00",
@@ -3981,6 +4110,7 @@
     ]
    },
    {
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito",
     "dataInicio": "2026-03-01",
     "dataFim": "2026-03-31",
     "totalDebitos": "1628.00",
@@ -4037,6 +4167,7 @@
     ]
    },
    {
+    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-04-01",
     "dataFim": "2026-04-30",
     "totalDebitos": "1000.00",
@@ -4109,6 +4240,7 @@
     ]
    },
    {
+    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-05-01",
     "dataFim": "2026-05-31",
     "totalDebitos": "1728.00",
@@ -4173,6 +4305,7 @@
     ]
    },
    {
+    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-06-01",
     "dataFim": "2026-06-30",
     "totalDebitos": "248.00",
@@ -4237,6 +4370,7 @@
     ]
    },
    {
+    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-07-01",
     "dataFim": "2026-07-31",
     "totalDebitos": "1480.00",
@@ -4301,6 +4435,7 @@
     ]
    },
    {
+    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-08-01",
     "dataFim": "2026-08-31",
     "totalDebitos": "0.00",
@@ -4349,6 +4484,7 @@
     ]
    },
    {
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-01-01",
     "dataFim": "2026-12-31",
     "totalDebitos": "13826.30",

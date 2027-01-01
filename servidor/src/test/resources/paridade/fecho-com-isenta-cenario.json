@@ -100,7 +100,22 @@
    ]
   },
   {
-   "nome": "apurar com uma fatura isenta",
+   "nome": "creditar uma das isentas no mesmo mês",
+   "op": "notaCredito",
+   "hora": "2026-02-10T07:10:00.000Z",
+   "id": "NC1",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-02-10T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "apurar com uma fatura isenta, mesmo creditada em parte",
    "op": "apurar",
    "hora": "2026-03-03T07:05:00.000Z",
    "mes": "2026-02",
@@ -111,30 +126,6 @@
    "nome": "fechar sem conseguir apurar",
    "op": "fechar",
    "hora": "2026-03-03T07:10:00.000Z",
-   "mes": "2026-02",
-   "utilizador": "Contabilista",
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
-  },
-  {
-   "nome": "creditar a linha isenta no mesmo mês",
-   "op": "notaCredito",
-   "hora": "2026-03-03T07:15:00.000Z",
-   "id": "NC1",
-   "fatura": "F1",
-   "motivo": "Artigo com defeito",
-   "data": "2026-02-28T05:00:00.000Z",
-   "linhas": [
-    {
-     "produto": "P3",
-     "quantidade": 1
-    }
-   ],
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
-  },
-  {
-   "nome": "creditá-la não levanta a recusa",
-   "op": "apurar",
-   "hora": "2026-03-03T07:20:00.000Z",
    "mes": "2026-02",
    "utilizador": "Contabilista",
    "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
@@ -280,8 +271,7 @@
    "op": "fechar",
    "hora": "2026-07-03T07:10:00.000Z",
    "mes": "2026-06",
-   "utilizador": "Contabilista",
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
+   "utilizador": "Contabilista"
   },
   {
    "nome": "fatura de Janeiro de 2027",
@@ -326,8 +316,7 @@
      "produto": "P1",
      "quantidade": 1
     }
-   ],
-   "diferenca": "aqui um mês por acabar não se apura nem se fecha"
+   ]
   },
   {
    "nome": "apurar a meio do mês",
@@ -364,35 +353,44 @@
  "balancetes": [
   [
    "2026-02-01",
-   "2026-02-28"
+   "2026-02-28",
+   "sem IVA dedutível o pro rata não muda nada: aqui apura-se"
   ],
   [
    "2026-03-01",
-   "2026-03-31"
+   "2026-03-31",
+   "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento"
   ],
   [
    "2026-04-01",
-   "2026-04-30"
+   "2026-04-30",
+   "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento"
   ],
   [
    "2026-05-01",
-   "2026-05-31"
+   "2026-05-31",
+   "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento"
   ],
   [
    "2026-06-01",
-   "2026-06-30"
+   "2026-06-30",
+   "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento"
   ],
   [
    "2027-01-01",
-   "2027-01-31"
+   "2027-01-31",
+   "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento"
   ],
   [
    "2027-02-01",
-   "2027-02-28"
+   "2027-02-28",
+   "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento; aqui um mês por acabar não se apura nem se fecha"
   ],
   [
    "2026-01-01",
-   "2027-12-31"
+   "2027-12-31",
+   "sem IVA dedutível o pro rata não muda nada: aqui apura-se; aqui um mês por acabar não se apura nem se fecha"
   ]
- ]
+ ],
+ "diferencaNoFim": "a série FAT/2027, os documentos verificados e os períodos fechados: aqui fecham-se outros meses e sai mais uma fatura"
 }

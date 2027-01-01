@@ -5,7 +5,22 @@
    "nome": "abrir o exercício: no gespro os meses só existem depois disto ou do primeiro lançamento",
    "op": "abrirExercicio",
    "hora": "2026-02-03T07:05:00.000Z",
-   "diferenca": "aqui o mês não precisa de ser criado"
+   "diferenca": "aqui o mês não precisa de ser criado",
+   "periodosCriados": {
+    "2026-01": "ABERTO",
+    "2026-02": "ABERTO",
+    "2026-03": "ABERTO",
+    "2026-04": "ABERTO",
+    "2026-05": "ABERTO",
+    "2026-06": "ABERTO",
+    "2026-07": "ABERTO",
+    "2026-08": "ABERTO",
+    "2026-09": "ABERTO",
+    "2026-10": "ABERTO",
+    "2026-11": "ABERTO",
+    "2026-12": "ABERTO",
+    "2026-13": "ABERTO"
+   }
   },
   {
    "nome": "apurar um mês sem movimento",
@@ -141,30 +156,15 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-02 000001": "LANCADO"
+   }
   },
   {
-   "nome": "apurar com uma fatura isenta",
-   "op": "apurar",
-   "hora": "2026-03-03T07:05:00.000Z",
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
-   "recusa": "PRORATA_NAO_SUPORTADO"
-  },
-  {
-   "nome": "fechar sem conseguir apurar",
-   "op": "fechar",
-   "hora": "2026-03-03T07:10:00.000Z",
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
-   "recusa": "IMPEDIMENTOS",
-   "impedimentos": [
-    "IVA_NAO_APURADO"
-   ]
-  },
-  {
-   "nome": "creditar a linha isenta no mesmo mês",
+   "nome": "creditar uma das isentas no mesmo mês",
    "op": "notaCredito",
-   "hora": "2026-03-03T07:15:00.000Z",
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
+   "hora": "2026-02-10T07:10:00.000Z",
    "series": {
     "NC/2026": 2
    },
@@ -175,7 +175,7 @@
      "documento": "FAT/2026/000001",
      "motivo": "Artigo com defeito",
      "nuitEmitente": "400123456",
-     "dataEmissao": "2026-02-28T05:00:00.000Z",
+     "dataEmissao": "2026-02-10T05:00:00.000Z",
      "subtotal": "250.00",
      "ivaTotal": "0.00",
      "total": "250.00",
@@ -194,9 +194,9 @@
        "motivoIsencao": "Isento nos termos do Código do IVA"
       }
      ],
-     "serializacao": "[\"NC/2026/000001\",\"NOTA_CREDITO\",\"MZN\",\"2026-02-28T05:00:00.000Z\",\"400123456\",\"400000011\",\"250\",\"0\",\"250\",[[\"Livro escolar\",\"1\",\"250\",\"0\",\"0\",\"250\",\"0\",\"250\",\"Isento nos termos do Código do IVA\"]],\"FAT/2026/000001\",\"Artigo com defeito\"]",
+     "serializacao": "[\"NC/2026/000001\",\"NOTA_CREDITO\",\"MZN\",\"2026-02-10T05:00:00.000Z\",\"400123456\",\"400000011\",\"250\",\"0\",\"250\",[[\"Livro escolar\",\"1\",\"250\",\"0\",\"0\",\"250\",\"0\",\"250\",\"Isento nos termos do Código do IVA\"]],\"FAT/2026/000001\",\"Artigo com defeito\"]",
      "hashAnterior": "",
-     "hash": "61b8e83b947e428bc246505945e22bd1cdbca4608976a8a5d1540fbc55a0e3f2",
+     "hash": "70f9c9b8e622ea9e02afe2b68807a5904b6429617df665feb0a7a37fc6a1be30",
      "lancamento": "VD 2026-02 000002",
      "formaLiquidacao": null,
      "dataLiquidacao": null,
@@ -208,7 +208,7 @@
      "diario": "VD",
      "numero": "000002",
      "periodo": "2026-02",
-     "data": "2026-02-28T05:00:00.000Z",
+     "data": "2026-02-10T05:00:00.000Z",
      "origem": "VENDA",
      "documento": "NC/2026/000001",
      "historico": "Nota de crédito NC/2026/000001",
@@ -228,14 +228,27 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-02 000002": "LANCADO"
+   }
   },
   {
-   "nome": "creditá-la não levanta a recusa",
+   "nome": "apurar com uma fatura isenta, mesmo creditada em parte",
    "op": "apurar",
-   "hora": "2026-03-03T07:20:00.000Z",
+   "hora": "2026-03-03T07:05:00.000Z",
    "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
    "recusa": "PRORATA_NAO_SUPORTADO"
+  },
+  {
+   "nome": "fechar sem conseguir apurar",
+   "op": "fechar",
+   "hora": "2026-03-03T07:10:00.000Z",
+   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
+   "recusa": "IMPEDIMENTOS",
+   "impedimentos": [
+    "IVA_NAO_APURADO"
+   ]
   },
   {
    "nome": "nota de débito isenta",
@@ -302,7 +315,10 @@
      "hash": "a017f0d93cfdacefe084444288c7eec9243180a1a1e1a703093a9cd093b99242",
      "lancamento": "VD 2026-03 000001"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-03 000001": "LANCADO"
+   }
   },
   {
    "nome": "apurar com uma nota de débito isenta",
@@ -345,8 +361,8 @@
       }
      ],
      "serializacao": "[\"NC/2026/000002\",\"NOTA_CREDITO\",\"MZN\",\"2026-04-10T05:00:00.000Z\",\"400123456\",\"400000011\",\"250\",\"0\",\"250\",[[\"Livro escolar\",\"1\",\"250\",\"0\",\"0\",\"250\",\"0\",\"250\",\"Isento nos termos do Código do IVA\"]],\"FAT/2026/000001\",\"Artigo com defeito\"]",
-     "hashAnterior": "61b8e83b947e428bc246505945e22bd1cdbca4608976a8a5d1540fbc55a0e3f2",
-     "hash": "c097bb325e0ea1d1f44f1bc5a3421e831e139045e4e6099ce00ded438495555f",
+     "hashAnterior": "70f9c9b8e622ea9e02afe2b68807a5904b6429617df665feb0a7a37fc6a1be30",
+     "hash": "ede52e30302412600d76419903dfdd4ba1aefb6cff19577a1ad034d0d3b98fba",
      "lancamento": "VD 2026-04 000001",
      "formaLiquidacao": null,
      "dataLiquidacao": null,
@@ -378,7 +394,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-04 000001": "LANCADO"
+   }
   },
   {
    "nome": "apurar com uma nota de crédito isenta",
@@ -593,7 +612,10 @@
      "autor": "Operador",
      "data": "2026-05-10T07:20:00.000Z"
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-05 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar o caixa",
@@ -723,7 +745,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2026-06 000001": "LANCADO"
+   }
   },
   {
    "nome": "apurar um mês limpo depois dos recusados",
@@ -803,13 +828,15 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2026-06 000001": "LANCADO"
+   }
   },
   {
    "nome": "o mês limpo também não fecha",
    "op": "fechar",
    "hora": "2026-07-03T07:10:00.000Z",
-   "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
    "recusa": "IMPEDIMENTOS",
    "impedimentos": [
     "PERIODO_ANTERIOR_ABERTO"
@@ -891,7 +918,25 @@
       }
      ]
     }
-   ]
+   ],
+   "periodosCriados": {
+    "2027-01": "ABERTO",
+    "2027-02": "ABERTO",
+    "2027-03": "ABERTO",
+    "2027-04": "ABERTO",
+    "2027-05": "ABERTO",
+    "2027-06": "ABERTO",
+    "2027-07": "ABERTO",
+    "2027-08": "ABERTO",
+    "2027-09": "ABERTO",
+    "2027-10": "ABERTO",
+    "2027-11": "ABERTO",
+    "2027-12": "ABERTO",
+    "2027-13": "ABERTO"
+   },
+   "estadosDosLancamentos": {
+    "VD 2027-01 000001": "LANCADO"
+   }
   },
   {
    "nome": "apurar Janeiro de 2027",
@@ -971,7 +1016,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2027-01 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar Janeiro de 2027 com 2026 por fechar",
@@ -1040,7 +1088,6 @@
    "nome": "fatura de Fevereiro de 2027",
    "op": "fatura",
    "hora": "2027-02-10T07:05:00.000Z",
-   "diferenca": "aqui um mês por acabar não se apura nem se fecha",
    "series": {
     "FAT/2027": 3
    },
@@ -1113,7 +1160,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "VD 2027-02 000001": "LANCADO"
+   }
   },
   {
    "nome": "apurar a meio do mês",
@@ -1194,7 +1244,10 @@
       }
      ]
     }
-   ]
+   ],
+   "estadosDosLancamentos": {
+    "OP 2027-02 000001": "LANCADO"
+   }
   },
   {
    "nome": "fechar a meio do mês",
@@ -1268,6 +1321,7 @@
   }
  ],
  "fim": {
+  "diferenca": "a série FAT/2027, os documentos verificados e os períodos fechados: aqui fecham-se outros meses e sai mais uma fatura",
   "series": {
    "FAT/2026": 3,
    "FAT/2027": 3,
@@ -1294,6 +1348,7 @@
   },
   "balancetes": [
    {
+    "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se",
     "dataInicio": "2026-02-01",
     "dataFim": "2026-02-28",
     "totalDebitos": "1910.00",
@@ -1326,6 +1381,7 @@
     ]
    },
    {
+    "diferenca": "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento",
     "dataInicio": "2026-03-01",
     "dataFim": "2026-03-31",
     "totalDebitos": "20.00",
@@ -1358,6 +1414,7 @@
     ]
    },
    {
+    "diferenca": "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento",
     "dataInicio": "2026-04-01",
     "dataFim": "2026-04-30",
     "totalDebitos": "250.00",
@@ -1390,6 +1447,7 @@
     ]
    },
    {
+    "diferenca": "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento",
     "dataInicio": "2026-05-01",
     "dataFim": "2026-05-31",
     "totalDebitos": "250.00",
@@ -1430,6 +1488,7 @@
     ]
    },
    {
+    "diferenca": "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento",
     "dataInicio": "2026-06-01",
     "dataFim": "2026-06-30",
     "totalDebitos": "1480.00",
@@ -1486,6 +1545,7 @@
     ]
    },
    {
+    "diferenca": "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento",
     "dataInicio": "2027-01-01",
     "dataFim": "2027-01-31",
     "totalDebitos": "1480.00",
@@ -1542,6 +1602,7 @@
     ]
    },
    {
+    "diferenca": "aqui Fevereiro de 2026 apura-se, e o saldo anterior traz esse lançamento; aqui um mês por acabar não se apura nem se fecha",
     "dataInicio": "2027-02-01",
     "dataFim": "2027-02-28",
     "totalDebitos": "148.00",
@@ -1598,6 +1659,7 @@
     ]
    },
    {
+    "diferenca": "sem IVA dedutível o pro rata não muda nada: aqui apura-se; aqui um mês por acabar não se apura nem se fecha",
     "dataInicio": "2026-01-01",
     "dataFim": "2027-12-31",
     "totalDebitos": "5538.00",

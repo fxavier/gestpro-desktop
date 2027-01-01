@@ -219,7 +219,8 @@
    "hora": "2026-01-12T07:20:00.000Z",
    "devolucao": "D1",
    "caixa": "CX1",
-   "armazem": "L1"
+   "armazem": "L1",
+   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais"
   },
   {
    "nome": "fechar com o caixa aberto, sem IVA e sem sistema de inventário",
@@ -629,9 +630,16 @@
    "utilizador": "Contabilista"
   },
   {
+   "nome": "abrir a sessão POS de Fevereiro",
+   "op": "abrirPos",
+   "hora": "2026-02-10T07:05:00.000Z",
+   "id": "POS2",
+   "caixa": "CX2"
+  },
+  {
    "nome": "nota de crédito de uma fatura de Janeiro",
    "op": "notaCredito",
-   "hora": "2026-02-10T07:05:00.000Z",
+   "hora": "2026-02-10T07:10:00.000Z",
    "id": "NC2",
    "fatura": "F1",
    "motivo": "Artigo com defeito",
@@ -646,7 +654,7 @@
   {
    "nome": "pedir e aprovar a devolução de uma venda de Janeiro",
    "op": "pedirDevolucao",
-   "hora": "2026-02-10T07:10:00.000Z",
+   "hora": "2026-02-10T07:15:00.000Z",
    "id": "D2",
    "venda": "V1",
    "linhas": [
@@ -660,15 +668,16 @@
   {
    "nome": "devolução de uma venda de Janeiro",
    "op": "processarDevolucao",
-   "hora": "2026-02-10T07:15:00.000Z",
+   "hora": "2026-02-10T07:20:00.000Z",
    "devolucao": "D2",
    "caixa": "CX2",
-   "armazem": "L1"
+   "armazem": "L1",
+   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais"
   },
   {
    "nome": "fechar o caixa de Fevereiro",
    "op": "fecharCaixa",
-   "hora": "2026-02-10T07:20:00.000Z",
+   "hora": "2026-02-10T07:25:00.000Z",
    "caixa": "CX2",
    "contado": 484
   },
@@ -887,8 +896,7 @@
      "produto": "P1",
      "quantidade": 10
     }
-   ],
-   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+   ]
   },
   {
    "nome": "regularizar o inventário: em Maio entra o crédito de Abril e ainda sobra",
@@ -957,8 +965,7 @@
      "produto": "P1",
      "quantidade": 10
     }
-   ],
-   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+   ]
   },
   {
    "nome": "regularizar o inventário: em Julho o crédito acaba e há imposto a pagar",
@@ -1022,35 +1029,44 @@
   ],
   [
    "2026-02-01",
-   "2026-02-28"
+   "2026-02-28",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
   ],
   [
    "2026-03-01",
-   "2026-03-31"
+   "2026-03-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
   ],
   [
    "2026-04-01",
-   "2026-04-30"
+   "2026-04-30",
+   "o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-05-01",
-   "2026-05-31"
+   "2026-05-31",
+   "o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-06-01",
-   "2026-06-30"
+   "2026-06-30",
+   "o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-07-01",
-   "2026-07-31"
+   "2026-07-31",
+   "o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-08-01",
-   "2026-08-31"
+   "2026-08-31",
+   "o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-01-01",
-   "2026-12-31"
+   "2026-12-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
   ]
- ]
+ ],
+ "diferencaNoFim": "só nos balancetes que o dizem"
 }
