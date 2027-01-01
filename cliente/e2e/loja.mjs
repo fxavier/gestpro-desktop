@@ -384,12 +384,15 @@ export async function diaDeLoja(prova, { codigoDeRecuperacao, palavraPasse, clie
   assert.deepEqual([papel.contingencia, papel.total, papel.emAberto], [true, '563.18', '500.00']);
   passo('Loja: factura de contingência copiada do papel, com parte já paga');
 
-  /** Escrita à mão: a ordem das partes é a do idioma da janela, e a seta passa à seguinte. */
+  /**
+   * Escrita à mão: a ordem das partes é a do idioma da janela, e a seta passa à seguinte. O idioma é o que o Intl usa por
+   * omissão, e não o navigator.language: com LANG=C.UTF-8, como na CI, este diz «C», que o Intl recusa.
+   */
   async function escreverData(rotulo, data) {
     const campo = await aVista(controlo(rotulo));
     const [year, month, day] = data.split('-');
     const ordem = await janela('POST', '/execute/sync', {
-      script: "return new Intl.DateTimeFormat(navigator.language).formatToParts().map((p) => p.type).filter((t) => t !== 'literal')",
+      script: "return new Intl.DateTimeFormat().formatToParts().map((p) => p.type).filter((t) => t !== 'literal')",
       args: [],
     });
     const partes = ordem.map((parte) => ({ year, month, day })[parte]);
