@@ -3,6 +3,87 @@ graph: feature   size: L   started: 2026-12-30
 request: Fase 2, primeira versão: Núcleo, Faturação, Inventário, Caixa, POS, periféricos e ficheiro mensal da AT. Critério de saída: venda completa com vários postos de sistemas diferentes; restauro sem números repetidos.
 aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer as outras fases usando subagentes em paralelo», 2026-12-30. Valem as regras de `docs/prompts/01-fase-0-fundacao.md`. `main` só com pedido.
 
+## Passagem a outra sessão (2027-01-01)
+
+**Começar por aqui.** O Registo, mais abaixo, é a história; a tabela `## Nodes` está desactualizada (o que lá está «por fazer» ou «em curso» já entrou, pelos PR #30 a #60). Nada foi integrado nesta passagem e nenhum agente ficou a correr.
+
+`main` está em a7b40e7. `fase-2/integracao` está em **d526bf5** (último PR: #60), com a mesma árvore de d10534a, provada 13 em 13 na execução 53130066657. Faltam três pistas, e o PR #45 (rascunho, para `main`) precisa de descrição nova antes do merge.
+
+### Exportação: `fase-2/exportacao`
+- **Último commit:** 0a69187 (`wip:`), enviado. Já inclui a integração d526bf5.
+- **Feito:** exportação integral (ZIP com CSV e PDF, também em Leitura); CSV do mês composto em ficheiro temporário antes de enviar; coluna `efeito`. Em 69beecb: servidor 1079/0/1, cliente 667, Rust verde.
+- **CI:** 53136897342, em 13828e5: 12 de 13. Falhou «Servidor · Windows», `DocumentosDoMesParadosTest:51`: 409 no pedido feito logo depois de acabar o anterior. 0a69187 tira o `Content-Length` para o corrigir. Testes da exportação 48/0/1 em macOS; **em Windows está por provar**. Execução nova: 53142981237, em fila à hora da passagem.
+- **Vermelho esperado:** `DescargaTest:58` ainda espera `getContentLengthLong() == 4`.
+- **Revisão:** segunda ronda POR CONCLUIR, sem bloqueios novos. O achado alto (o CSV do mês parava todos os Postos) está resolvido: com 15 leitores parados, os outros pedidos respondem em 16 a 67 ms. Falta rever só 0a69187 e o acerto do teste. Não correram: mutações de Java do isolamento e de `efeito`, disco cheio no servidor, Windows.
+- **Próximo passo:** acertar `DescargaTest` ao comportamento novo (o corpo chega inteiro e um corte continua a ver-se como corte), suite completa, CI 13 em 13 no commit final, fechar a revisão, PR para a integração.
+- **Achado baixo por decidir:** `DocumentosDoMes.tsx` («Para o contabilista») não diz que um cancelamento posterior muda um mês já entregue. Basta uma frase.
+
+### Ecrãs em falta: `fase-2/ecras-em-falta`
+- **Último commit:** 5a85af8, enviado. Já inclui a integração d526bf5.
+- **Feito:** ecrãs de integridade, categorias, balancete com os lançamentos da conta e registo de impressões; verificação nocturna; pacotes de teste (`pacotes-de-teste.yml`, `instaladores/pacote-de-teste.mjs`); V23 `origem`; saída 12 de `repor` nos três instaladores.
+- **Testes:** cliente 704, lint e build em 5a85af8. Servidor 1084/0/1 em e7c79ae, **antes** de juntar a integração: a suite completa não correu em 5a85af8.
+- **CI:** primeira execução de sempre, 53142892586, em fila à hora da passagem.
+- **Revisão:** segunda ronda **APPROVED** para b55b080..e7c79ae (G1 e G2 resolvidos). **Não cobre** a junção (fef9734) nem a saída 12 (5a85af8).
+- **Limites baixos, por decidir** (recomendo corrigir os dois primeiros, são poucas linhas):
+  - L1, `nucleo/Origem.java`, `conferir`: a `repor` de um pacote de teste, corrida sobre uma base de antes da V23 que nenhum servidor migrou, troca uma base verdadeira por uma de teste. Ficam a base antiga e a salvaguarda. Correcção: sem `origem` mas com linhas em `utilizador`, tratar como verdadeira antes de migrar.
+  - L2, `faturacao/Verificacoes.java`, `guardar`: se o disco recusar a gravação e o servidor reiniciar, volta a ler-se o resultado bom da véspera. Correcção: tentar apagar o ficheiro antigo.
+  - L3: quem desligar os gatilhos como administrador do PostgreSQL contorna a barreira. Aceite: evita enganos, não fraudes.
+- **Por provar:** sonda D (apagar só a base de teste, manter a pasta de dados e instalar o normal); nenhum `provar.sh` passa pela saída 12; os `.ps1` correram em PowerShell 7 e não em 5.1; o workflow dos pacotes de teste só se pode lançar à mão depois de estar em `main`.
+- **Próximo passo:** suite completa do servidor, rever fef9734 e 5a85af8, decidir L1 e L2, CI, PR. Entra depois da exportação.
+- **Ao juntar com a exportação**, `ExportacaoDasTabelasTest` falha até se decidir `origem`. Decidido: exporta-se. Em `DadosDoNucleo.ficheiros()`: `new Ficheiro("origem", ORIGEM, "Se estes dados são de teste, sem valor fiscal, ou verdadeiros").sem(Map.of(ORIGEM.UNICA, "não diz nada"))`.
+
+### Acertos: `fase-2/acertos`
+- **Último commit:** f3a299f, enviado. Parte de d10534a, a mesma árvore da integração.
+- **Feito:** intermitência do leitor no POS, que era do teste (87b5ac8); datas da Licença em Maputo (f3a299f). Cliente 663 em 663 e lint.
+- **CI:** primeira execução, 53142894878, em fila à hora da passagem. **Revisão:** ainda não houve.
+- **Por explicar:** `recuperacao.test.tsx`, «com o pedido a caminho, «Sair» não deixa o código novo para trás», falhou **uma vez**, sob carga, e perdeu-se a mensagem. Não se reproduziu em 162 repetições. Não se sabe se é do teste ou do programa.
+  - Suspeita, só por leitura: o foco do `Titulo` chega a meio do `preencher` e deixa «Código actual» vazio.
+  - Por ver no programa: «Indicar outro servidor», no ecrã de bloqueio, com o pedido a caminho (`Aplicacao.tsx`): se desmontar `Ligado`, o código perde-se.
+- **Falta:** forçar esses atrasos; passos da janela para a exportação e para os ecrãs novos, depois de as duas pistas entrarem; revisão; CI.
+- **Próximo passo:** os dois commits feitos podem ser revistos e integrados já; o resto espera pelas outras duas.
+
+### Registo e planos: `fase-2/planos`
+Só documentos: este RUN, `entrega.md`, o plano da fase 3 e as regras de Compras. `entrega.md` audita 721697a e está atrasado: faltam-lhe os PR #58 a #60 e as três pistas. As lacunas 3, 4 e 7 já fecharam, a 2 e as 9 a 12 fecham com as pistas; a 8 fica a depender só da Licença de teste e do workflow em `main`. Próximo passo: actualizá-lo depois da última integração.
+
+### Ordens do utilizador que continuam a valer
+- «integra a exportação quando a revisão aprovar e o CI ficar verde»: **por cumprir**. A passagem proibiu merges nesta sessão.
+- Continuar todas as fases em paralelo, e «Qualquer pergunta considere a sua recomendação como resposta». Cada pista: commit, PR e merge para a integração, com revisão aprovada e CI 13 em 13 no commit final.
+- `main` só com pedido explícito. As fases 3 e 4 só têm código depois de fechada a fase 2; `docs/prompts/09-orquestracao.md` (por gravar, na pasta principal) diz quando e prevalece.
+- O Licenciador é de outros agentes. Não se toca nele nem em `docs/contratos/licenca-v1.md`.
+
+### Decisões que faltava escrever
+Tomadas por recomendação nossa, ao abrigo da regra acima:
+- Um só CSV do mês de cada vez por utilizador (`EXPORTACAO_EM_CURSO`, 409), e a resposta vai sem `Content-Length`.
+- A exportação é da classe manutenção e exige `core_tenancy:configurar`: só o administrador.
+- A tabela `origem` exporta-se.
+- A verificação de integridade corre de noite, das 22h às 6h de Maputo. Passados 4 dias sem resultado, o ecrã avisa em vez de dizer «Está tudo certo».
+- `repor` sai com 12 quando a cópia é do outro tipo (teste ou verdadeiro).
+- A V23 é da pista dos ecrãs; a fase 3 começa na V24.
+
+### Perguntas em aberto
+| De quem | O quê | O que trava |
+| --- | --- | --- |
+| AT | Formato do ficheiro mensal | Critério 9 e o fecho da fase |
+| AT | Chave de assinatura por Instalação; conteúdo do QR | Assinatura dos documentos |
+| Parecer fiscal | Contingência (C7) e as outras questões de `entrega.md`, parte 5 | Uso legal no piloto |
+| Contabilista | Um documento cancelado noutro mês leva `efeito` 0 no mês em que foi emitido? | CSV do mês |
+| Contabilista | 5% sem direito a dedução; quem emite com o relógio adiantado fica à espera dessa data | Contas no piloto |
+| Dono | Fechar a fase sem o ficheiro da AT? Merge do #45 | Fecho da fase 2 |
+| Dono | Licença de teste, pessoas e equipamento para o guião manual | Critérios 2 e 7 |
+| Dono | Chaves de produção, certificados de Windows e macOS, cliente piloto e contabilista | Fase 3 |
+| Dono | Windows 10 e 11 reais, pens FAT32 e exFAT | Antes do piloto |
+| Dono | libiconv e libintl (LGPL) no PostgreSQL de macOS: compilar sem elas? | Vender em macOS |
+| Dono | `CLAUDE.md`: estado desactualizado; `xdotool`, `GESTPRO_POSTGRES_BIN` e `GRAVAR_TALOES=1` por documentar | Nada |
+| Licenciador | Texto sobre `PROVISORIA` em `licenca-v1.md` (proposta no Registo) | Nada no nosso código |
+
+### Ferramentas e máquina
+- **`pesado.sh`** está em `/private/tmp/claude-502/s/512890145197/scratchpad/pistas/pesado.sh`. Cópia igual em `.scratch/sdlc/pesado.sh`, deste worktree. Dá a vez a um build pesado de cada vez, por ordem de chegada, com prazo de 60 minutos. O caminho da fila está fixo na linha 3 (`d=`): **mudá-lo para uma pasta que dure**, com uma subpasta `fila`, e usar todos a mesma cópia. Duas cópias com pastas diferentes são duas trancas.
+- Ao lado, também copiados: `suite.sh` (testes do servidor, com resumo), `ci.sh <execução>` (espera pelo CI e repete só o que não teve máquina), `env.sh` (variáveis) e `comum.md` (regras dadas aos executores; fala da fase 0 e de duas vagas, mas hoje há uma). Os dois primeiros também têm caminhos da pasta temporária.
+- **Essa pasta é temporária.** `GESTPRO_POSTGRES_BIN` aponta para lá (`pg18/pgsql/bin`): se desaparecer, os testes de cópias precisam de outras ferramentas do PostgreSQL 18.
+- `sondas/`: o que as revisões acrescentaram para experimentar, para se poder repetir. `rev3.patch` aplica-se a e7c79ae (sondas A a E) e `rev-exportacao2.patch` a 69beecb (**nunca gravar**: tira o `-Werror`). `rep.py`, `par.sh` e `ciclo.sh` são da `recuperacao.test.tsx`.
+- PostgreSQL dos testes: contentor `gestpro-fase0-pg`, **parado** nesta passagem, com os dados guardados. `docker start gestpro-fase0-pg` volta a pô-lo em 127.0.0.1:54318. Tem bases `teste_…` antigas que se podem apagar.
+- Quatro cópias de revisão, sem ramo, na pasta temporária: `rev3`, `rev3v`, `rev-exportacao2` e `rev-interface7`. A última é de uma revisão já fechada e não foi guardada.
+
 ## Nodes
 | id | node | branch | blocked-by | status |
 | --- | --- | --- | --- | --- |

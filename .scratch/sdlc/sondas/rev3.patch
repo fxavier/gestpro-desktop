@@ -1,0 +1,151 @@
+diff --git a/servidor/src/test/java/mz/gestpro/copias/RevTipoTest.java b/servidor/src/test/java/mz/gestpro/copias/RevTipoTest.java
+new file mode 100644
+index 0000000..dd5919b
+--- /dev/null
++++ b/servidor/src/test/java/mz/gestpro/copias/RevTipoTest.java
+@@ -0,0 +1,103 @@
++package mz.gestpro.copias;
++
++import java.nio.file.Path;
++import java.util.List;
++import mz.gestpro.arranque.InstalacaoParada;
++import mz.gestpro.faturacao.PdfsGuardados;
++import mz.gestpro.licenciamento.LicencasNaBase;
++import mz.gestpro.nucleo.Pacote;
++import org.junit.jupiter.api.BeforeEach;
++import org.junit.jupiter.api.Test;
++import org.springframework.context.support.GenericApplicationContext;
++
++class RevTipoTest extends CenarioDeCopias {
++    private boolean deTeste;
++
++    @Override
++    protected void pecas(GenericApplicationContext s) {
++        super.pecas(s);
++        s.registerBean("pacoteDoTeste", Pacote.class, () -> new Pacote(deTeste), d -> d.setPrimary(true));
++    }
++
++    @BeforeEach void copias() { activarCopias(); }
++
++    private Restauro restauro(boolean teste) throws Exception {
++        var i = InstalacaoParada.abrir(Path.of(dados));
++        var servidor = new Ligacao(ambiente().get("GESTPRO_BD_URL"), CONTA, SENHA_DA_CONTA);
++        var admin = new Ligacao(servidor.url(), ambiente().get("GESTPRO_BD_ADMIN_UTILIZADOR"), ambiente().get("GESTPRO_BD_ADMIN_PALAVRA_PASSE"));
++        return new Restauro(servidor, admin, i.dados(), i.ficheiros(), i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), new LicencasNaBase(), relogio, new Pacote(teste), p -> {});
++    }
++
++    private String tenta(java.util.concurrent.Callable<?> c) {
++        try { return "FEITO " + c.call(); } catch (Restauro.Parado e) { return e.motivo + ": " + e.getMessage(); } catch (Exception e) { return e.toString(); }
++    }
++
++    private void antesDaV23() {
++        naBase(b -> { b.execute("DROP TABLE origem"); return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23"); });
++    }
++
++    /** Uma instalação de teste, e a cópia dela. */
++    private record DeTeste(Path copia, String codigo) {}
++
++    private DeTeste deTeste() {
++        deTeste = true;
++        destino = pasta.resolve("destino-de-teste");
++        nascer();
++        activarCopias();
++        return new DeTeste(copia(), codigoDeRecuperacao());
++    }
++
++    @Test
++    void ferramentaDeTesteSobreBaseVerdadeiraDeAntesDaV23() throws Exception {
++        var real = base; var dadosReais = dados;
++        var t = deTeste();
++        parar();
++        base = real; dados = dadosReais;
++        antesDaV23();
++        System.out.println("REV A salvaguarda: " + tenta(() -> restauro(true).repor(t.copia(), true, t::codigo)) + " | bases=" + basesComecadasPor(base).size() + " origem=" + naBase(b -> b.fetchValues("SELECT teste FROM origem")));
++    }
++
++    @Test
++    void soDocumentosESemSalvaguarda() throws Exception {
++        var real = base; var dadosReais = dados;
++        var t = deTeste();
++        parar();
++        base = real; dados = dadosReais;
++        System.out.println("REV B sem-salvaguarda: " + tenta(() -> restauro(true).repor(t.copia(), false, t::codigo)) + " bases=" + basesComecadasPor(base).size());
++        System.out.println("REV B normal repoe copia de teste: " + tenta(() -> restauro(false).repor(t.copia(), false, t::codigo)) + " bases=" + basesComecadasPor(base).size() + " origem=" + naBase(b -> b.fetchValues("SELECT teste FROM origem")));
++        System.out.println("REV B so-documentos: " + tenta(() -> restauro(true).reporSoDocumentos(t.copia(), t::codigo)));
++    }
++
++    @Test
++    void copiaAntigaSemOrigem() throws Exception {
++        antesDaV23();
++        var c = copia();
++        var codigo = codigoDeRecuperacao();
++        deTeste = true;
++        computadorNovo();
++        System.out.println("REV C copia antiga com teste: " + tenta(() -> restauro(true).repor(c, true, () -> codigo)) + " bases=" + basesComecadasPor(base).size());
++        deTeste = false;
++        computadorNovo();
++        System.out.println("REV C copia antiga com normal: " + tenta(() -> restauro(false).repor(c, true, () -> codigo).anterior() != null) + " origem=" + naBase(b -> b.fetchValues("SELECT teste FROM origem")));
++        arrancar();
++        System.out.println("REV C entrou=" + (entrar("admin") != null));
++    }
++
++    /** Apagou-se só a base de teste, e ficou a pasta de dados. */
++    @Test
++    void soSeApagouABaseDeTeste() throws Exception {
++        deTeste();
++        var cliente = pedir("POST", "/clientes", admin, java.util.Map.of("nome", "Mercearia", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30)).texto("id");
++        pedir("PUT", "/empresa", admin, java.util.Map.of("endereco", "Av. 24 de Julho, 100", "cidade", "Maputo", "provincia", "Maputo", "regimeIva", "NORMAL"));
++        var f = java.util.Map.<String, Object>of("id", java.util.UUID.randomUUID(), "cliente", cliente, "dataEmissao", INICIO.plusSeconds(600), "dataVencimento", INICIO.plusSeconds(86_400), "linhas",
++            List.of(java.util.Map.of("descricao", "Cimento", "quantidade", "1", "precoUnitario", "10", "taxaIva", "0.16")));
++        System.out.println("REV D emissao de teste: " + pedir("POST", "/faturas", admin, f).corpo().path("numero"));
++        parar();
++        deTeste = false;
++        base = novaBase("");
++        try { arrancar(); } catch (Exception e) { System.out.println("REV D nao arranca: " + e); return; }
++        System.out.println("REV D origem=" + naBase(b -> b.fetchValues("SELECT teste FROM origem")) + " registo=" + registo());
++        System.out.println("REV D series=" + naBase(b -> b.fetch("SELECT * FROM serie_documento").formatJSON()).replaceAll("\\s+", " "));
++        System.out.println("REV D restauro=" + naBase(b -> b.fetch("SELECT * FROM restauro").formatJSON()).replaceAll("\\s+", " "));
++    }
++}
+diff --git a/servidor/src/test/java/mz/gestpro/faturacao/VerificacoesTest.java b/servidor/src/test/java/mz/gestpro/faturacao/VerificacoesTest.java
+index 15a04ae..b8c99aa 100644
+--- a/servidor/src/test/java/mz/gestpro/faturacao/VerificacoesTest.java
++++ b/servidor/src/test/java/mz/gestpro/faturacao/VerificacoesTest.java
+@@ -273,6 +273,37 @@ class VerificacoesTest extends CenarioDeFaturacao {
+         }
+     }
+ 
++    @Test
++    void revReinicioComDiscoRecusado() {
++        verificacoes.verSeEAltura();
++        var id = emitida(fatura()).texto("id");
++        adulterar("UPDATE fatura SET cliente_nome = 'Outro' WHERE id = '" + id + "'");
++        var recusa = new Ficheiros() {
++            public Optional<byte[]> ler(String c) { return ficheiros.ler(c); }
++            public void gravar(String c, byte[] b) { throw new UncheckedIOException(new IOException("No space left on device")); }
++            public void apagar(String c) { ficheiros.apagar(c); }
++            public long espacoLivre() { return 0; }
++        };
++        var antes = outras(new Integridade(bd, doc(), ser(), lan()), recusa, NUNCA);
++        antes.start();
++        relogio.agora = Instant.parse("2027-01-15T20:00:00Z"); // 22:00
++        antes.verSeEAltura();
++        System.out.println("REV E em memoria=" + antes.ultima());
++        antes.stop();
++        var depois = outras(new Integridade(bd, doc(), ser(), lan()), recusa, NUNCA);
++        depois.start();
++        relogio.agora = Instant.parse("2027-01-16T06:30:00Z"); // 08:30, reinicio
++        depois.verSeEAltura();
++        System.out.println("REV E depois do reinicio=" + depois.ultima());
++        depois.stop();
++        relogio.agora = INICIO;
++        adulterar("UPDATE fatura SET cliente_nome = 'Mercearia Central' WHERE id = '" + id + "'");
++    }
++    @Autowired Documentos revDoc; @Autowired mz.gestpro.nucleo.Series revSer; @Autowired mz.gestpro.nucleo.Lancamentos revLan;
++    private Documentos doc() { return revDoc; }
++    private mz.gestpro.nucleo.Series ser() { return revSer; }
++    private mz.gestpro.nucleo.Lancamentos lan() { return revLan; }
++
+     private String feitaEmNoDisco() {
+         return tools.jackson.databind.json.JsonMapper.shared().readTree(ficheiros.ler(Verificacoes.FICHEIRO).orElseThrow()).get("ultima").get("feitaEm").asString();
+     }
