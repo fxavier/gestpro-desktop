@@ -1,5 +1,6 @@
 ﻿# Serviço Windows do servidor GestPro (WinSW). Corre como administrador.
 #   gestpro-servico.ps1 instalar -Jar <servidor.jar> -Java <java.exe> -Config <servidor.properties> [-WinSW <WinSW-x64.exe>]
+#   gestpro-servico.ps1 configurar -Config <servidor.properties>
 #   gestpro-servico.ps1 arrancar | parar | estado | impressao | codigo | remover
 # O serviço executa o <java.exe> indicado: ele e as pastas acima têm de ser do sistema, dos administradores ou de
 # quem instala, sem ligações, e mais ninguém as pode alterar.
@@ -7,7 +8,7 @@
 # Grupos e contas identificam-se por SID ou enumeração: os nomes mudam com a língua do Windows.
 # A palavra-passe da base de dados vai no ficheiro de configuração, nunca na linha de comandos.
 param(
-    [Parameter(Mandatory)][ValidateSet('instalar', 'arrancar', 'parar', 'estado', 'impressao', 'codigo', 'remover')][string]$Accao,
+    [Parameter(Mandatory)][ValidateSet('instalar', 'configurar', 'arrancar', 'parar', 'estado', 'impressao', 'codigo', 'remover')][string]$Accao,
     [string]$Jar, [string]$Java, [string]$Config, [string]$WinSW
 )
 $ErrorActionPreference = 'Stop'
@@ -55,6 +56,17 @@ function Parar {
         if ($processo) { Get-Process -Id $processo -ErrorAction SilentlyContinue | Where-Object Name -eq $Nome | Wait-Process -Timeout 30 }
     }
     finally { Executar sc.exe config $Nome start= delayed-auto | Out-Null }
+}
+
+function Configurar {
+    $sid = '*' + [regex]::Match((sc.exe showsid $Nome | Out-String), 'S-1-5-80-[\d-]+').Value
+    # Um ficheiro novo, nunca o que já lá estava: quem o tivesse aberto continuaria a lê-lo.
+    $destino = Join-Path $Base 'servidor.properties'
+    if (Test-Path -LiteralPath $destino) { Remove-Item -LiteralPath $destino -Force }
+    New-Item -ItemType File $destino | Out-Null
+    Executar icacls $destino /setowner $Administradores /q
+    Executar icacls $destino /inheritance:r /grant:r "${Sistema}:F" "${Administradores}:F" "${sid}:R" /q
+    Set-Content -LiteralPath $destino (Get-Content -LiteralPath $Config -Raw) -NoNewline
 }
 
 # O porto só abre no fim do arranque: o filho do serviço à escuta é a prova de que o servidor arrancou.
@@ -119,15 +131,9 @@ switch ($Accao) {
         $sid = '*' + [regex]::Match((sc.exe showsid $Nome | Out-String), 'S-1-5-80-[\d-]+').Value
         Executar icacls $Base /grant:r "${sid}:(OI)(CI)M" /q
         Executar icacls "$Base\logs" /setowner $Administradores /q
-
-        # Um ficheiro novo, nunca o que já lá estava: quem o tivesse aberto continuaria a lê-lo.
-        $destino = Join-Path $Base 'servidor.properties'
-        if (Test-Path -LiteralPath $destino) { Remove-Item -LiteralPath $destino -Force }
-        New-Item -ItemType File $destino | Out-Null
-        Executar icacls $destino /setowner $Administradores /q
-        Executar icacls $destino /inheritance:r /grant:r "${Sistema}:F" "${Administradores}:F" "${sid}:R" /q
-        Set-Content -LiteralPath $destino (Get-Content $Config -Raw) -NoNewline
+        Configurar
     }
+    'configurar' { Configurar } # vale no arranque seguinte
     'arrancar' {
         # Se um «parar» foi interrompido a meio, o serviço ficou desactivado.
         if ((Get-Service $Nome).StartType -eq 'Disabled') { Executar sc.exe config $Nome start= delayed-auto | Out-Null }

@@ -93,6 +93,7 @@ public final class Restauro {
     private final Clock clock;
     private final ProgramasDoPostgres programas;
     private final Consumer<Passo> aoComecar;
+    private Runnable aoTrocar = () -> {};
 
     /**
      * @param base          a do servidor, com a conta do servidor: é com ela que se repõe
@@ -115,6 +116,11 @@ public final class Restauro {
         this.clock = clock;
         this.programas = programas;
         this.aoComecar = aoComecar;
+    }
+
+    /** O que fazer logo que a base da cópia esteja no lugar, antes dos documentos: daí em diante, parar já não deixa a que havia. */
+    public void aoTrocar(Runnable aviso) {
+        aoTrocar = aviso;
     }
 
     /** Marca a pasta como destino das cópias desta Instalação. Devolve se fica no mesmo volume dos dados. */
@@ -291,6 +297,7 @@ public final class Restauro {
                 LOG.warn("Perdeu-se a ligação à base depois da troca, que ficou feita.");
             }
             trocada = true;
+            aoTrocar.run();
             return new Resultado(anterior, copia.manifesto().feitaEm(), chave.codigo() == null,
                 new ForaDaBase(reporDocumentos(copia, chave.privada(), referidos), reporLicenca(copia, chave.privada(), true)), porRever);
         } finally {

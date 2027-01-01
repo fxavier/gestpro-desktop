@@ -1,7 +1,7 @@
 #!/bin/sh
 set -e
 case "$1" in
-  upgrade) accao=parar ;;
+  upgrade | failed-upgrade) accao=parar ;;
   *) accao=remover ;;
 esac
 exec /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh "$accao"
