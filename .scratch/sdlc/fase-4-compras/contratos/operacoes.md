@@ -46,7 +46,7 @@ Situação de uma conta na resposta, por esta ordem: `CANCELADA`, `PAGA` (em fal
 | Pedido: editar | `condicoesPagamento`, `prazoEntregaDias`, `entregaPrevista`, `enderecoEntrega`, `observacoes?` |
 | Decisão (requisição e pedido) | `nivel`, `aprovada`, `observacoes?` (obrigatórias ao rejeitar). Um `nivel` que não seja o corrente: `APROVACAO_ENCERRADA` |
 | Recepção | `id`, `data`, `armazem?`, `guia?` ≤ 100, `observacoes?`, `linhas` 1–200: `pedidoLinha`, `recebida` > 0, `aceite`, `rejeitada`, `motivoRejeicao?`, `observacoes?`. A mesma linha do pedido pode repetir-se. Falta o armazém quando é preciso: `PEDIDO_INVALIDO` |
-| Conta à mão | `id`, `fornecedor` (pode estar inactivo), `descricao` 1–500, `valor` > 0, `contaDebito`, `emitidaEm`, `venceEm`, `observacoes?`, `documento?`: `numero` 1–100, `data`; `iva?`: `tipoAquisicao`, `base`, `taxa`, `valor`. `iva` exige `documento` |
+| Conta à mão | `id`, `fornecedor` (pode estar inactivo), `descricao` 1–500, `valor` > 0, `contaDebito`, `emitidaEm`, `venceEm`, `observacoes?`, `documento?`: `numero` 1–100, `data`; `iva?`: `tipoAquisicao`, `base`, `foraDaTaxa?` (0), `taxa`, `valor`. `iva` exige `documento` |
 | Pagamento | `id`, `valor` > 0, `pagoEm`, `meio` (`DINHEIRO`, `TRANSFERENCIA`, `CHEQUE`, `MPESA`, `EMOLA`), `contaBancaria?`, `sessaoCaixa?`, `referencia?` ≤ 200, `observacoes?` |
 | Cancelar, fechar em falta | `motivo` 1–500 |
 

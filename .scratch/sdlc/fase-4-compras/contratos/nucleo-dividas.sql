@@ -18,6 +18,7 @@ CREATE TABLE conta_pagar (
     base             numeric(18,2)  CHECK (base >= 0),
     iva              numeric(18,2)  CHECK (iva >= 0),
     taxa_iva         numeric(9,6),  -- vazia numa recepção com taxas misturadas
+    fora_da_taxa     numeric(18,2)  NOT NULL DEFAULT 0, -- parte da base isenta ou a outra taxa (com o IVA dela). O apuramento lê base − fora_da_taxa
     conta_debito     text           NOT NULL REFERENCES conta_pgc,
     data_emissao     timestamptz(3) NOT NULL, -- numa recepção, a data dela
     data_vencimento  timestamptz(3) NOT NULL,
@@ -39,8 +40,9 @@ CREATE TABLE conta_pagar (
     CHECK ((base IS NULL) = (iva IS NULL)),
     CHECK (base + iva = valor),
     CHECK (taxa_iva IS NULL OR base IS NOT NULL),
+    CHECK (fora_da_taxa = 0 OR (tipo_aquisicao IS NOT NULL AND fora_da_taxa > 0 AND fora_da_taxa < base)),
     CHECK ((documento_numero IS NULL) = (documento_data IS NULL)),
-    CHECK (tipo_aquisicao IS NULL OR (documento_numero IS NOT NULL AND base > 0 AND iva > 0 AND taxa_iva IS NOT NULL AND iva <= base * taxa_iva + 1.00))
+    CHECK (tipo_aquisicao IS NULL OR (documento_numero IS NOT NULL AND base > 0 AND iva > 0 AND taxa_iva IS NOT NULL AND abs(iva - (base - fora_da_taxa) * taxa_iva) <= 1.00))
 );
 CREATE INDEX conta_pagar_fornecedor ON conta_pagar (fornecedor);
 CREATE INDEX conta_pagar_vencimento ON conta_pagar (data_vencimento, id);
