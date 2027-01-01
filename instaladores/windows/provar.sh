@@ -12,7 +12,7 @@ programa='C:\Program Files\GestPro Servidor'
 script="$programa\\pacote\\instalacao\\gestpro-instalacao.ps1"
 base='C:\ProgramData\GestPro Base de Dados'
 estado="$RUNNER_TEMP\\estado.json"
-normal=$(cygpath -w "$PWD/instaladores/windows/sem-privilegios.ps1") # como numa consola de administrador, e não com os poderes que o bash dá
+normal=$(cygpath -w "$PWD/instaladores/windows/provas/sem-privilegios.ps1") # como numa consola de administrador, e não com os poderes que o bash dá
 
 # Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
 exec </dev/null
@@ -97,6 +97,7 @@ interromper() {
         [DllImport(\"kernel32.dll\")] public static extern bool GenerateConsoleCtrlEvent(uint e, uint g);
         [DllImport(\"ntdll.dll\")] public static extern int NtSuspendProcess(IntPtr p);
         [DllImport(\"ntdll.dll\")] public static extern int NtResumeProcess(IntPtr p);'
+      & '$normal'
       [Diagnostics.Process]::EnterDebugMode()
       # Quem lança isto pode ignorar o Ctrl-C, e os filhos herdavam-no.
       [Prova.Nucleo]::SetConsoleCtrlHandler([IntPtr]::Zero, \$false) | Out-Null
