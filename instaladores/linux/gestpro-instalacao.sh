@@ -30,6 +30,9 @@ falhar() { echo "$*" >&2; exit 1; }
 # Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. Solta-se quando este processo e os que
 # ele chamou acabarem, mesmo à força. Os serviços arranca-os o systemd, que não o herda.
 trinco() {
+  # Só root o abre: quem o pudesse ler podia trancá-lo.
+  (umask 077; : >>"$TRINCO")
+  chmod 600 "$TRINCO"
   exec 9>"$TRINCO"
   flock -n 9 || falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.'
 }

@@ -13,7 +13,7 @@ BASE="$SISTEMA/GestPro Base de Dados"
 PROGRAMA="$SISTEMA/GestPro Servidor/pacote"
 SERVIDOR=mz.gestpro.servidor BD=mz.gestpro.base-dados
 DAEMONS=/Library/LaunchDaemons
-TRINCO=/var/run/gestpro-instalacao.lock
+TRINCO=/private/var/db/gestpro-instalacao.lock
 estado=$temp/estado.json
 ocupa=
 
@@ -396,6 +396,17 @@ L
   if sudo -u _gestpro mv /Library/Logs/GestPro/arranque.log /Library/Logs/GestPro/servidor/ 2>/dev/null; then falhar 'O servidor tira o ficheiro que o newsyslog roda.'; fi
   [ "$(stat -f '%Su:%Sg' /Applications)" = root:admin ]
   passo 'Outras contas não lêem as palavras-passe nem os dados, nem alteram o programa'
+
+  # Quem tranca o trinco impede as instalações. Um que já exista aberto fecha-se.
+  [ "$(stat -f '%Su %Lp' "$TRINCO" /private/var/db | tr '\n' ' ')" = 'root 600 root 755 ' ]
+  # shellcheck disable=SC2016 # são variáveis do perl
+  local trancar='open(my $t, "<", $ARGV[0]) or exit 1; exit(flock($t, LOCK_EX | LOCK_NB) ? 0 : 1)'
+  if sudo -u gestprova perl -MFcntl=:flock -e "$trancar" "$TRINCO"; then falhar 'Outra conta tranca as instalações.'; fi
+  sudo chmod 644 "$TRINCO"
+  sudo -u gestprova perl -MFcntl=:flock -e "$trancar" "$TRINCO" || falhar 'Não o tranca nem aberto: a prova não vale.'
+  instalacao instalar
+  if sudo -u gestprova perl -MFcntl=:flock -e "$trancar" "$TRINCO"; then falhar 'O trinco ficou aberto.'; fi
+  passo 'Outra conta não consegue trancar o trinco das instalações'
 
   impressao=$(acesso 'Impressão digital')
   [[ $impressao =~ ^[0-9a-f]{64}$ ]] || falhar "Impressão digital inesperada: $impressao"

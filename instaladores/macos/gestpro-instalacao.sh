@@ -32,7 +32,8 @@ CONTA=_gestpro
 SERVIDOR="/Library/Application Support/GestPro"
 DADOS=$SERVIDOR/dados
 PORTO=8443
-TRINCO=/var/run/gestpro-instalacao.lock
+# Em /var/run também escreve o grupo daemon; aqui, só root.
+TRINCO=/private/var/db/gestpro-instalacao.lock
 
 falhar() { echo "$*" >&2; exit 1; }
 
@@ -40,6 +41,9 @@ falhar() { echo "$*" >&2; exit 1; }
 # e quem fica com ele é o ficheiro aberto aqui. Solta-se quando este processo acabar, mesmo à força.
 trinco() {
   local saida=0
+  # Só root o abre: quem o pudesse ler podia trancá-lo.
+  (umask 077; : >>"$TRINCO")
+  chmod 600 "$TRINCO"
   exec 9>"$TRINCO"
   perl -MFcntl=:flock -e 'open(my $t, ">&=", 9) or exit 2; exit(flock($t, LOCK_EX | LOCK_NB) ? 0 : $!{EWOULDBLOCK} ? 1 : 2)' || saida=$?
   case $saida in

@@ -257,6 +257,14 @@ servidor() {
     [ -z \"\$(find /usr/lib/gestpro-servidor \\( ! -user root -o -perm /022 \\) ! -type l | head -1)\" ]"
   passo 'Outra conta não lê as palavras-passe nem os dados, nem altera o programa'
 
+  # Quem tranca o trinco impede as instalações. Um que já exista aberto fecha-se.
+  sh_em "[ \"\$(stat -c '%U %a' $TRINCO /run | tr '\n' ' ')\" = 'root 600 root 755 ' ]
+    if runuser -u outra -- flock -n $TRINCO true 2>/dev/null; then exit 1; fi
+    chmod 644 $TRINCO; runuser -u outra -- flock -n $TRINCO true; $SCRIPT parar
+    if runuser -u outra -- flock -n $TRINCO true 2>/dev/null; then exit 1; fi
+    rm $TRINCO; (umask 000; $SCRIPT parar); [ \"\$(stat -c '%U %a' $TRINCO)\" = 'root 600' ]; $SCRIPT instalar >/dev/null"
+  passo 'Outra conta não consegue trancar o trinco das instalações'
+
   impressao=$(acesso 'Impressão digital')
   [[ $impressao =~ ^[0-9a-f]{64}$ ]]
   api primeira "$impressao" "$(acesso 'Código de arranque')" "/temp/estado-$versao.json"
