@@ -1,6 +1,7 @@
 package mz.gestpro.nucleo.contabilidade;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -11,9 +12,11 @@ import java.util.Random;
 import java.util.TreeMap;
 import mz.gestpro.nucleo.Lancamentos.Lado;
 import mz.gestpro.nucleo.contabilidade.ApuramentoDoIva.Movimento;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ApuramentoDoIvaTest {
     /** «44331 C 100,00» é um saldo credor de 100,00; separam-se com «;», como as partidas. */
@@ -134,5 +137,30 @@ class ApuramentoDoIvaTest {
     /** Um em cada quatro é zero, e metade dos outros são pequenos, para os saldos também se anularem. */
     private static BigDecimal valor(Random acaso) {
         return BigDecimal.valueOf(acaso.nextInt(4) == 0 ? 0 : acaso.nextLong(acaso.nextBoolean() ? 5 : 100_000_000_000L), 2);
+    }
+
+    /** Ignorá-las escondia dinheiro: a 44343 pede o pro rata, a 4431x ainda não se deduziu e a 4435 e a 4438 só o apuramento as mexe. */
+    @ParameterizedTest
+    @ValueSource(strings = {"44343", "4434", "443", "4431", "44311", "4435", "4438", "411"})
+    void recusaOSaldoQueNaoSabeTratar(String conta) {
+        for (var lado : List.of(" D ", " C "))
+            assertThatThrownBy(() -> apurar("44331 C 100; " + conta + lado + "0.01", "0"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageEndingWith("na conta " + conta);
+        // Um apuramento e o seu estorno, no mesmo mês, anulam-se.
+        var anulada = List.of(new Movimento(conta, BigDecimal.TEN, BigDecimal.TEN));
+        assertThat(ApuramentoDoIva.calcular(anulada, BigDecimal.ZERO).partidas()).isEmpty();
+    }
+
+    /** Pagar o IVA do mês anterior, uma liquidação oficiosa e um reembolso não são IVA deste mês, e ficam onde estão. */
+    @Test
+    void naoMexeNoQueJaEDividaOuReembolso() {
+        assertThat(apurar("4436 C 50; 4437 D 328; 44331 C 100; 4439 D 7", "0")).isEqualTo(apurar("44331 C 100", "0"));
+    }
+
+    @Test
+    void recusaValoresInvalidos() {
+        for (var valor : List.of("-0.01", "0.001"))
+            assertThat(List.<ThrowingCallable>of(() -> apurar("44331 C 100", valor), () -> apurar("44331 C " + valor, "0"), () -> apurar("44331 D " + valor, "0")))
+                .allSatisfy(c -> assertThatThrownBy(c).isInstanceOf(IllegalArgumentException.class));
     }
 }

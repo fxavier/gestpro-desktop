@@ -39,8 +39,11 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
      * Cada grupo de contas sai pela ordem de {@code mes}.
      *
      * @param creditoAnterior o saldo devedor da 4438 antes do mês
+     * @throws IllegalArgumentException se alguma conta tiver um saldo que o apuramento não sabe tratar
      */
     static ApuramentoDoIva calcular(List<Movimento> mes, BigDecimal creditoAnterior) {
+        for (var m : mes)
+            exigir(m.saldoDevedor().signum() == 0 || m.conta().matches("443[23].*|4434[12]|443[679]"), "Saldo que o apuramento do IVA não trata na conta " + m.conta());
         var credito = dinheiro(creditoAnterior);
 
         var partidas = new ArrayList<Partida>();
@@ -81,6 +84,11 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
     }
 
     private static BigDecimal dinheiro(BigDecimal valor) {
+        exigir(valor.signum() >= 0 && valor.stripTrailingZeros().scale() <= 2, "Valor inválido no apuramento do IVA");
         return valor.setScale(2, UNNECESSARY);
+    }
+
+    private static void exigir(boolean condicao, String defeito) {
+        if (!condicao) throw new IllegalArgumentException(defeito);
     }
 }
