@@ -23,8 +23,8 @@ async function abrirLicenca(simulador: Simulador) {
   return utilizador;
 }
 
-const escolher = (utilizador: UserEvent, rotulo: string, nome: string, conteudo = 'cabecalho.conteudo.assinatura') =>
-  utilizador.upload(screen.getByLabelText(rotulo), new File([conteudo], nome));
+const escolher = async (utilizador: UserEvent, rotulo: string, nome: string, conteudo = 'cabecalho.conteudo.assinatura') =>
+  utilizador.upload(await screen.findByLabelText(rotulo), new File([conteudo], nome));
 
 const LIC = 'Importar Licença (ficheiro .lic)';
 const DESBLOQUEIO = 'Importar desbloqueio do relógio (ficheiro .desbloqueio)';
