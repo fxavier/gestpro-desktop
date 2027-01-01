@@ -15,7 +15,7 @@ Destino: secção de `docs/contratos/servidor.md`, ou ficheiro próprio. O contr
 
 ## O que fazemos
 
-**A Instalação não confia no canal.** A Licença passa por `LicencaDaInstalacao.importar` e as taxas pela importação normal, com todas as verificações. Um serviço comprometido só consegue não responder. `ultimaVersao` é só informação: não descarrega nem instala nada.
+**A Instalação não confia no canal.** A Licença passa por `LicencaDaInstalacao.importar` e as taxas pela importação normal, com todas as verificações. Um serviço comprometido só consegue não responder. `ultimaVersao` é só informação: não descarrega nem instala nada, e só se aceita na forma `número.número.número`; outra coisa deita-se fora, para ninguém de fora escrever no nosso ecrã.
 
 ```sql
 CREATE TABLE renovacao (
@@ -57,7 +57,7 @@ A Licença e as taxas importam-se em separado, cada uma na sua transacção: uma
 
 **O endereço fica fixo dentro de cada versão entregue.** É o que não se desfaz: escolher o domínio antes do primeiro pacote ao cliente.
 
-**Ligada por omissão**, com o ecrã a dizer o que envia: «Envia ao nosso serviço o identificador desta Instalação, a revisão da Licença e a versão do programa. Mais nada.»
+**Ligada por omissão [R]**, com o ecrã a dizer o que envia: «Envia ao nosso serviço o identificador desta Instalação, a revisão da Licença e a versão do programa. Como em qualquer ligação, o serviço vê também o endereço de internet da loja e a hora.»
 
 ## Provas
 

@@ -14,7 +14,7 @@ public record Aviso(String codigo, Gravidade gravidade, Instant desde, Map<Strin
 - `desde` é nulo quando não se sabe; nunca se inventa.
 - `dados` só leva números, datas e códigos. Nunca nomes, NUIT nem caminhos: isto vai também no diagnóstico.
 - O texto e o «o que fazer» são do cliente, por código. Um código que o cliente não conheça mostra «Há um aviso que esta versão não conhece. Actualize este Posto.»
-- **Quem vê:** os que pedem acção de administração só aparecem a quem tem `core_tenancy:ver`; `DISCO_CHEIO` urgente e o relógio recuado aparecem a todos, porque param a venda. Filtra o servidor.
+- **Quem vê:** os que pedem acção de administração só aparecem a quem tem `core_tenancy:ver`. O que pára a venda aparece a todos: `DISCO_CHEIO` urgente, `RELOGIO_RECUADO`, `SERIES_POR_CONFIRMAR` e `INSTALACAO_EM_LEITURA`, que já hoje é assim. Aos outros diz-se só que chamem o administrador. Filtra o servidor.
 - O cliente pede ao entrar e de 15 em 15 minutos, e não a cada ecrã.
 
 | Código | Gravidade e quando (a ajustar no piloto) | O que fazer | Fonte |
@@ -25,12 +25,12 @@ public record Aviso(String codigo, Gravidade gravidade, Instant desde, Map<Strin
 | `DISCO_CHEIO` | AVISO abaixo de 2 GB; URGENTE abaixo de 500 MB. A emissão pára aos 200 MB (`RegistoDeSeries`) | Libertar espaço no disco do Servidor | núcleo |
 | `RELOGIO_RECUADO` | URGENTE | Acertar o relógio do Servidor | licenciamento |
 | `LICENCA_A_ACABAR`, `LICENCA_EM_TOLERANCIA`, `INSTALACAO_EM_LEITURA`, `PERIODO_PROVISORIO` | como hoje em `Avisos.tsx`: 30, 15 e 7 dias | Pedir a renovação | licenciamento |
-| `LIMITE_EXCEDIDO` | FORTE: `excedida` | Desactivar utilizadores ou pedir mais | licenciamento |
-| `RENOVACAO_SEM_CONTACTO` | AVISO: ligada, sem nenhum contacto há 14 dias e a 30 dias do fim | Ligar à internet, ou pedir o ficheiro | licenciamento |
-| `TAXAS_ANTIGAS` | AVISO: pacote com mais de 180 dias | Importar o pacote de taxas | núcleo |
+| `LIMITE_EXCEDIDO` | FORTE: `excedida`, com o que se passou: utilizadores, Postos ou armazéns | Desactivar o que está a mais ou pedir mais | licenciamento |
+| `RENOVACAO_SEM_CONTACTO` | AVISO: ligada, sem contacto há 14 dias (contados de `contacto_em`; se nunca houve, de quando se ligou ou do primeiro arranque com esta função) e a 30 dias ou menos do fim | Ligar à internet, ou pedir o ficheiro | licenciamento |
+| `TAXAS_ANTIGAS` | AVISO: pacote com mais de 180 dias. Obriga-nos a emitir um pelo menos de seis em seis meses, mesmo sem mudanças; senão o aviso não desaparece | Importar o pacote de taxas | núcleo |
 | `SERIES_POR_CONFIRMAR` | URGENTE | Abrir a decisão das séries | núcleo |
 | `INTEGRIDADE_FALHADA` | URGENTE: a última verificação deu erro | Não apagar nada; enviar o diagnóstico | faturação |
-| `ACTUALIZACAO_REPOSTA` | FORTE: marca em `REPOSTA` | Continua a vender; enviar o diagnóstico | arranque |
+| `ACTUALIZACAO_REPOSTA` | FORTE durante 7 dias, depois AVISO: marca em `REPOSTA`. Desaparece com uma actualização que chegue a `ACEITE` | Continua a vender; enviar o diagnóstico | arranque |
 | `MES_POR_FECHAR` | AVISO: depois do dia 10, um mês anterior com movimento por fechar. Só para quem pode fechar | Abrir o mês e ver os impedimentos | núcleo |
 
 O plano chamava `SERIE_RECUADA` ao das séries: fica `SERIES_POR_CONFIRMAR`, que já é o código da recusa. Os avisos que `Avisos.tsx` já calcula passam para aqui **no mesmo commit** em que saem de lá, para nunca aparecerem a dobrar.
@@ -44,8 +44,8 @@ A base que não arranca também não deixa arrancar o servidor, e nenhuma API o 
 No computador do Servidor, `gestpro-instalacao diagnostico` (administrador) faz um zip com o servidor parado:
 
 - estado dos dois serviços, versões do programa e do pacote, `versao.txt`, marca de actualização, espaço livre, tamanho das pastas;
-- os últimos registos do servidor, filtrados pela mesma regra dos `RegistosRecentes`: hora, nível, classe e mensagem **sem argumentos**;
+- os últimos registos do servidor, de um ficheiro **à parte, que o servidor escreve já filtrado** pela regra dos `RegistosRecentes` (hora, nível, classe e mensagem sem argumentos), com tamanho limitado. Os registos normais não servem: são texto já composto, com os argumentos dentro, e não se conseguem limpar depois;
 - dos registos do PostgreSQL, **só hora, gravidade e SQLSTATE**, nunca o texto: `DETAIL` pode trazer valores das linhas. Linha que não se reconheça não entra;
 - nunca `servidor.properties`, palavras-passe, chaves, Licença nem nomes de ficheiros de documentos.
 
-`DiagnosticoTest` alarga-se: semeia nome, NUIT e valores únicos e procura-os em todo o zip, também dentro dos registos. O `log_line_prefix` e `log_error_verbosity = sqlstate` mudam-se na configuração da base: **[a provar]** que chega para tirar o texto.
+`DiagnosticoTest` alarga-se: semeia nome, NUIT e valores únicos e procura-os em todo o zip, também dentro dos registos. Na configuração da base mantém-se `log_error_verbosity = terse` e junta-se `%e` (SQLSTATE) a `log_line_prefix`; quem faz o zip lê só o prefixo de cada linha. **[a provar]** com uma violação de chave única que traga um nome.

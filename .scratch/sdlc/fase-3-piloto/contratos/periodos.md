@@ -34,7 +34,9 @@ CREATE TABLE apuramento_iva_declaracao (
 CREATE TABLE fecho_periodo (
   id uuid PRIMARY KEY, periodo text NOT NULL CHECK (periodo ~ '^[0-9]{4}-(0[1-9]|1[0-2])$'), versao integer NOT NULL CHECK (versao >= 1),
   apuramento uuid NOT NULL REFERENCES apuramento_iva,
-  balancete jsonb NOT NULL, sem_custo_das_vendas boolean NOT NULL, por uuid NOT NULL, em timestamptz NOT NULL,
+  balancete jsonb NOT NULL, sem_custo_das_vendas boolean NOT NULL,
+  integridade_aceite text,                                  -- motivo de fechar com a verificação em falha; nulo no caso normal
+  por uuid NOT NULL, em timestamptz NOT NULL,
   UNIQUE (periodo, versao));
 CREATE TABLE reabertura_periodo (
   fecho uuid PRIMARY KEY REFERENCES fecho_periodo, motivo text NOT NULL, por uuid NOT NULL, em timestamptz NOT NULL);
@@ -43,35 +45,42 @@ CREATE TABLE reabertura_periodo (
 - Todas só aceitam acréscimos (trigger `so_acrescimos`, como `lancamento`), e entram em `DonosDasTabelasTest`.
 - **O estado calcula-se, não se grava.** `FECHADO`: há um fecho sem reabertura. `IVA_APURADO`: há um apuramento sem estorno. Senão, `ABERTO`. `DECLARADO` é um apuramento activo com declaração.
 - Um trigger `BEFORE INSERT` em `lancamento` recusa um mês fechado. É a última barreira, não a regra: sem a tranca, dois pedidos cruzados passavam por ele.
+- **Meses saltados.** Um mês sem apuramento próprio, anterior ao último apurado, vale como `FECHADO` para quem lança, e não se apura nem se fecha para trás. Sem isto, um papel de Fevereiro registado depois de apurar Março levava a gastar duas vezes o crédito de Janeiro. Estornar o último apuramento volta a abri-lo.
 - Em relação ao plano, a mais: `fecho_periodo.apuramento`, para o mapa de um mês reaberto e fechado outra vez dizer sobre que apuramento assentou.
 
 ## Trancas
 
-Consultiva `periodo:AAAA-MM`. **Partilhada** para quem lança; **exclusiva** para apurar, estornar, declarar, fechar e reabrir.
+Duas consultivas, sempre por esta ordem:
 
+| Tranca | Quem lança no mês corrente | Quem lança num mês que já passou | Apurar, estornar, declarar, fechar, reabrir |
+| --- | --- | --- | --- |
+| `periodos:passados` | — | partilhada | **exclusiva** |
+| `periodo:AAAA-MM` | partilhada | partilhada, do mais antigo para o mais recente | **exclusiva**, só do mês dela |
+
+- Porquê duas: fechar lê os meses anteriores e reabrir lê os seguintes. Só com a do próprio mês, fechar Março e reabrir Fevereiro ao mesmo tempo passavam os dois. Com uma única para tudo, as vendas de hoje esperavam pelo fecho do mês passado.
+- Basta a do mês a quem lança no corrente, porque só se apura e fecha um mês acabado. Uma venda das 23:59 que ainda corra à meia-noite tem a partilhada desse mês, e quem fecha espera por ela.
+- «Mês corrente» e o mês do documento tiram-se de **um só** instante, lido uma vez e usado até ao fim.
 - Lugar: fim do nível 2 da ordem em `servidor.md`, a seguir a `nucleo:taxas` e antes da sessão de caixa, do stock e das séries. Assim ninguém espera pelo fecho com uma série ou um saldo presos.
-- Dois meses na mesma operação (cancelar uma nota de um mês anterior): por ordem crescente.
-- Apurar lê o crédito do mês anterior e exige-o apurado: toma também `periodo:` do anterior, **partilhada** e primeiro.
-- Quem fecha, apura ou estorna toma só `periodo:` e depois o diário `OP`. A lista dos diários passa a `VD`, `CP`, `CX`, `BN`; `OP` nunca se toma com outro.
-- O estado lê-se numa instrução **posterior** à tranca.
-- O mês de um documento é o dia civil de Maputo da data dele. Com a data de agora, a tranca é a do mês desse instante, lido **uma vez** e usado até ao fim: uma venda à meia-noite não tranca um mês e lança noutro.
+- Quem fecha, apura ou estorna toma só estas duas e depois o diário `OP`. A lista dos diários passa a `VD`, `CP`, `CX`, `BN`; `OP` nunca se toma com outro.
+- Nunca se pede a partilhada e depois a exclusiva na mesma transacção.
+- O estado lê-se numa instrução **posterior** à tranca, em `READ COMMITTED`, o isolamento que temos.
 
-`Lancamentos.exigirPeriodoAberto(Instant data, Set<String> contas)` toma a tranca e recusa com:
+`Lancamentos.exigirPeriodoAberto(Instant data, boolean fiscal)` toma as trancas e recusa. `fiscal` é verdadeiro para facturas, notas, vendas e o cancelamento delas, mesmo a 0%, e para qualquer lançamento em 4432x, 4433x ou 4434x; falso para recebimentos, sangrias e o que só use outras contas (4431x também).
 
-| Estado do mês | Contas | Resultado |
+| Estado do mês | `fiscal` | Resultado |
 | --- | --- | --- |
-| `FECHADO` | quaisquer | `PERIODO_FECHADO` |
-| `IVA_APURADO` | alguma de 4432x, 4433x, 4434x; ou um documento fiscal, mesmo a 0% | `PERIODO_IVA_APURADO` |
-| `IVA_APURADO` | só outras (um recebimento, uma sangria; 4431x também passa) | passa |
-| `ABERTO` | quaisquer | passa |
+| `FECHADO`, ou saltado | qualquer | `PERIODO_FECHADO` |
+| `IVA_APURADO` | sim | `PERIODO_IVA_APURADO` |
+| `IVA_APURADO` | não | passa |
+| `ABERTO` | qualquer | passa |
 
-Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` volta a verificar, e falha como defeito (`IllegalStateException`) se a tranca não tiver sido tomada. Chamadores: `faturacao/{Documentos,Liquidacoes,Recebimentos,NotasDeDebito,NotasDeCredito}`, e quem passa por eles (POS, contingência).
+Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` volta a ler o estado e falha como defeito (`IllegalStateException`) se o mês não aceitar o lançamento; para isso confere também as contas, para um chamador que diga `false` por engano. **Excepção:** o lançamento do apuramento e o do estorno dele entram por um caminho próprio do pacote `nucleo.contabilidade`, que só exige o mês não fechado; sem ela, o estorno recusava-se a si próprio. Chamadores: `faturacao/{Documentos,Liquidacoes,Recebimentos,NotasDeDebito,NotasDeCredito}`, e quem passa por eles (POS, contingência).
 
 ## Apurar
 
 1. O mês tem de ter acabado em Maputo (`PERIODO_POR_TERMINAR`), pelo maior entre o relógio e o último instante visto; com o relógio recuado, recusa-se.
 2. Nem fechado (`PERIODO_FECHADO`) nem apurado (`PERIODO_JA_APURADO`).
-3. **[R]** Nenhum mês anterior com movimento de IVA por apurar (`PERIODO_ANTERIOR_POR_APURAR`). O gespro aceita meses fora de ordem, mas o crédito passa de um para o outro, e fora de ordem conta-se mal.
+3. **[R]** Depois do último apurado (`PERIODO_SEGUINTE_APURADO`), e sem nenhum mês anterior com **qualquer** movimento por apurar (`PERIODO_ANTERIOR_POR_APURAR`): um mês só com recebimentos também se apura, a zero, senão ficava sem se poder fechar. O gespro aceita meses fora de ordem, mas o crédito passa de um para o outro, e fora de ordem conta-se mal.
 4. As partidas vêm de `ApuramentoDoIva.calcular` (ramo `pista/fase3/apuramento`), função pura. Recebe débitos e créditos do mês por conta, **por ordem de conta**, e o crédito anterior, que é o saldo devedor de 4438 **antes** do mês.
 5. Diário `OP`, data no último instante do mês, tipo de documento `ApuramentoIva`. Sem partidas não há lançamento, mas grava-se o apuramento.
 6. As linhas têm a base dos documentos por taxa (facturas + débitos − créditos), também negativa; `divergencia` só acima de 0,01.
@@ -101,7 +110,8 @@ Fechar devolve **todos** os impedimentos de uma vez (`PERIODO_COM_IMPEDIMENTOS`,
 | `MES_ANTERIOR_ABERTO`: um mês anterior com movimento por fechar, também de outro ano. O primeiro com movimento não exige nada | núcleo |
 | `BALANCETE_DESEQUILIBRADO` | núcleo |
 | `SERIES_POR_CONFIRMAR` | núcleo |
-| `INTEGRIDADE_FALHADA`: a última verificação deu erro | faturação |
+| `INTEGRIDADE_POR_VERIFICAR`: não há verificação feita depois do fim do mês, nesta base (depois de uma reposição, a de antes não conta). O ecrã oferece fazê-la | faturação |
+| `INTEGRIDADE_FALHADA`: essa verificação deu erro. **[R]** Um administrador pode fechar mesmo assim, com motivo, que fica em `integridade_aceite` e na Auditoria; senão uma falha sem reparação impedia fechar para sempre | faturação |
 | `CAIXA_ABERTO`, com os terminais | caixa: sessões abertas nesse mês ou antes dele |
 
 ```java
@@ -146,4 +156,4 @@ Não impede o fecho. Exporta-se `GET /faturacao/documentos-do-mes`, com o aviso 
 
 ## Provas que não podem faltar
 
-Paridade com `fecho-so-16` e `fecho-com-isenta` (ramo `pista/fase3/paridade-fecho`); fechar com vendas e contingência a entrar (cada documento fica dentro ou é recusado, e o balancete gravado é igual ao recalculado); dois a fechar; um a apurar contra outro a estornar; uma venda às 23:59:59 de Maputo; `SemFechoDePeriodosTest` sai no mesmo commit.
+O papel de Fevereiro depois de apurar Março (o crédito de Janeiro gasta-se uma vez); fechar Março contra reabrir Fevereiro; estornar; um mês só com recebimentos entre dois com vendas; Paridade com `fecho-so-16` e `fecho-com-isenta` (ramo `pista/fase3/paridade-fecho`); fechar com vendas e contingência a entrar (cada documento fica dentro ou é recusado, e o balancete gravado é igual ao recalculado); dois a fechar; um a apurar contra outro a estornar; uma venda às 23:59:59 de Maputo; `SemFechoDePeriodosTest` sai no mesmo commit.

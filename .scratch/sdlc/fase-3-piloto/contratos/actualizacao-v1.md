@@ -1,6 +1,6 @@
 # Actualização do Servidor e dos Postos, v1 (rascunho)
 
-Destino: `docs/contratos/actualizacao-v1.md`. Nada disto existe ainda. **[a provar]**: pressuposto que a pista A tem de provar antes de construir por cima. O ensaio do plugin está em `../ensaio-actualizador.md`.
+Destino: `docs/contratos/actualizacao-v1.md`. Nada disto existe ainda. **[R]**: recomendação nossa. **[a provar]**: pressuposto que a pista A tem de provar antes de construir por cima. O ensaio do plugin está em `../ensaio-actualizador.md`.
 
 ## Parte 1: Servidor
 
@@ -15,8 +15,8 @@ Destino: `docs/contratos/actualizacao-v1.md`. Nada disto existe ainda. **[a prov
 ### Onde ficam as coisas
 
 - O serviço corre de `programa/<versao>/`, nunca de `pacote/`. O instalador só entrega `pacote/`; quem copia para `programa/` é `gestpro-instalacao`. Guardam-se duas versões: a actual e a anterior.
-- Na primeira actualização a partir de uma versão sem `programa/`, o `preinst` (Ubuntu), o `preinstall` (macOS) ou o `PREINSTALL` (Windows) do pacote **novo** copia o programa antigo para `programa/<anterior>/` antes de qualquer ficheiro ser trocado. No macOS isso tem de vir antes de `preinstall` apagar `pacote`; no Ubuntu, o `prerm upgrade` do pacote antigo corre antes e só pára o serviço.
-- `programa/<versao>/` leva servidor, Java e programas do PostgreSQL. Uma mudança de versão **maior** do PostgreSQL fica fora desta versão do contrato: `instalar` recusa antes de parar.
+- Na primeira actualização a partir de uma versão sem `programa/`, o `preinst` (Ubuntu), o `preinstall` (macOS) ou o `PREINSTALL` (Windows) do pacote **novo** copia o programa antigo para `programa/<anterior>/` antes de qualquer ficheiro ser trocado. **E aponta para lá os dois serviços, o do servidor e o da base de dados**, que hoje usam o Java e o PostgreSQL de `pacote/`. Só depois, com tudo no disco (`sync`), se troca algum ficheiro: um corte a seguir deixa a loja a trabalhar com a antiga. No macOS isso tem de vir antes de `preinstall` apagar `pacote`; no Ubuntu, o `prerm upgrade` do pacote antigo corre antes e só pára o serviço.
+- `programa/<versao>/` leva servidor, Java e programas do PostgreSQL. Avançar ou repor muda sempre os **dois** serviços. Uma mudança de versão **maior** do PostgreSQL fica fora desta versão do contrato: `instalar` recusa antes de parar.
 
 ### A base
 
@@ -42,8 +42,8 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 
 | Estado | O que já aconteceu quando se grava | Se parar aqui |
 | --- | --- | --- |
-| `PREPARADA` | assinatura, versão, tipo de pacote e espaço conferidos; programa anterior guardado | apaga a marca e arranca a antiga |
-| `PARADO` | serviço parado e **desactivado** | repõe |
+| `PREPARADA` | assinatura, versão, tipo de pacote e espaço conferidos; programa anterior guardado | repõe: o arranque automático pode já estar tirado |
+| `PARADO` | serviço sem arranque automático e parado, por esta ordem | repõe |
 | `COPIADA` | `pg_dump` acabado; configuração e resumo guardados | repõe |
 | `MIGRADA` | `gestpro_nova` migrada e conferida com o resumo | repõe: apaga `gestpro_nova` |
 | `EM_PROVA` | grava-se **antes** de trocar os nomes; depois troca-se, e o serviço novo arranca só em `127.0.0.1`, a recusar escritas | repõe: troca os nomes ao contrário, se já tinham sido trocados |
@@ -51,6 +51,7 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 | `A_REPOR` | a voltar atrás | continua a repor |
 | `REPOSTA` | a antiga está no ar, com o motivo em `erro` | nada |
 
+- **Toda a reposição, e todo o avanço, acabam nos mesmos três passos:** pôr os serviços a apontar para a versão certa, devolver o arranque automático, arrancar. Só depois se grava `REPOSTA`. Repetem-se sem mal, e nenhum estado os salta.
 - Como `EM_PROVA` se grava antes da troca, quem repõe não supõe: vê que bases existem. `gestpro_antes_<versao>` existe ⇔ a troca fez-se.
 - `versao.txt` só muda depois de `ACEITE`; `retomar` completa-o se faltar.
 - Depois de `ACEITE` com tudo no ar, a marca fica. Só a apaga a actualização seguinte.
@@ -61,15 +62,18 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 
 - Um arranque único do sistema chama `gestpro-instalacao retomar` **antes** do serviço: `oneshot` com `Before=gestpro-servidor` no systemd, `RunAtLoad` no launchd, tarefa como SYSTEM no Windows. Usa o mesmo trinco que `instalar`, `destino` e `repor`.
 - **Segunda barreira:** o servidor lê a marca ao arrancar e recusa em `PREPARADA`, `PARADO`, `COPIADA`, `MIGRADA` e `A_REPOR`. Em `EM_PROVA` só arranca a versão `para`. Em `ACEITE` só a `para`. Em `REPOSTA` só a `de`. Sem marca, arranca.
-- A versão antiga já entregue **não conhece a marca**: a barreira dela é o serviço estar desactivado. Por isso `PARADO` só se grava depois de desactivado.
+- A versão antiga já entregue **não conhece a marca**: a barreira dela é não arrancar sozinha. Por isso `PARADO` só se grava depois de tirado o arranque automático.
+- **«Sem arranque automático» não é «desactivado»**, porque o servidor tem de arrancar à mão em `EM_PROVA`. Windows: início `demand`, e não `disabled`, e sem as acções de recuperação do serviço. Ubuntu: `systemctl disable`. macOS: o `.plist` fora de `/Library/LaunchDaemons`, carregado à mão com `launchctl bootstrap`. Os comandos de hoje (`gestpro-servico.ps1`, `arrancar` no macOS) voltam a activar ao arrancar: precisam de uma variante que não o faça. **[a provar] nos três.**
+- **Processo morto sem a máquina se desligar:** `instalar`, `actualizar`, `destino` e `repor` retomam primeiro uma marca a meio. O servidor em prova pára sozinho ao fim do limite.
+- **Trinco:** `actualizar` confere o pacote, guarda-o numa pasta só de administradores, **larga o trinco** e só então chama o instalador do sistema. Quem o toma outra vez e grava `PREPARADA` é `instalar`, chamado pelo pacote; senão o `postinst` esperava 5 minutos por quem está à espera dele.
 
 ### A prova (`EM_PROVA`)
 
-Nenhuma escrita, por três razões independentes: escuta só em `127.0.0.1`; o ponto único recusa tudo o que não é CONSULTA com `ACTUALIZACAO_EM_CURSO` (503); a Vigia das cópias e a verificação nocturna não correm. Confere-se, por esta ordem: `/saude` com o certificado fixado; o resumo; a cadeia de hashes; lançamentos equilibrados. Limite: 10 minutos, mais 1 por cada 100 000 documentos.
+Nenhuma escrita, por três razões independentes: escuta só em `127.0.0.1`; o ponto único recusa tudo o que não é CONSULTA com `ACTUALIZACAO_EM_CURSO` (503); a Vigia das cópias e a verificação nocturna não correm. Confere-se, por esta ordem: `/saude` com o certificado fixado; o resumo; a cadeia de hashes; lançamentos equilibrados. Limite **[R]**: 10 minutos, mais 1 por cada 100 000 documentos.
 
 - **Registo de séries:** nada se numera entre `PARADO` e `ACEITE`, e por isso o registo continua certo ao repor. O servidor em prova não escreve em `<dados>/series/` nem no destino das cópias. Os ficheiros têm de ficar iguais octeto a octeto.
 - **Pasta de dados:** é a mesma para as duas versões. Uma versão que mude o formato de um ficheiro de lá escreve-o só depois de `ACEITE`, senão a antiga não o lê ao repor.
-- **Passar de `EM_PROVA` a `ACEITE`:** pára o serviço, grava `ACEITE`, activa e arranca na rede.
+- **Passar de `EM_PROVA` a `ACEITE`:** pára o serviço, grava `ACEITE`, devolve o arranque automático e arranca na rede.
 
 ### Depois de `ACEITE`
 
@@ -99,7 +103,7 @@ E em `gestpro-instalacao`: `actualizar <ficheiro>`, `retomar`, `diagnostico` (ve
 1. `CREATE DATABASE … TEMPLATE` com um ano de dados: tempo e espaço.
 2. O dpkg dirá a versão nova com o programa antigo no ar. O `postinst` sai com erro ao repor, e `dpkg --configure -a` tem de poder repetir a actualização.
 3. O estado do instalador NSIS e do `.pkg` depois de repor.
-4. Que um serviço desactivado não arranca sozinho nos três sistemas depois de um corte, e que `retomar` corre antes dele.
+4. Que um serviço sem arranque automático não arranca sozinho nos três sistemas depois de um corte, e que `retomar` corre antes dele.
 
 Operação HTTP: nenhuma. O resultado aparece em `/avisos` e no diagnóstico. Primeiro passo da pista: guardar dois pacotes verdadeiros de versões diferentes e uma base com dados por versão entregue.
 
@@ -129,7 +133,7 @@ Iguais em maior.menor funcionam juntas; uma correcção pode esperar. O Servidor
 
 Meio: `tauri-plugin-updater` `=2.14.1`, sem funcionalidades por omissão, chamado só do Rust. Comandos novos em `ligacao-nativa.md`: `ver_actualizacao` e `instalar_actualizacao`, sem argumentos.
 
-- `configure_client` com a configuração TLS de `ligacao.rs`; só HTTPS, sem proxy nem redireccionamentos; 5 s para ligar, 30 s sem receber. O plugin não limita a descarga: o nosso código corta nos 400 MB e nos 30 minutos.
+- `configure_client` com a configuração TLS de `ligacao.rs`; só HTTPS, sem proxy nem redireccionamentos; 5 s para ligar, 30 s sem receber. O plugin não limita a descarga: o nosso código corta nos 400 MB e nos 30 minutos **[R]**.
 - `requireSignedVersion: true` e nunca `allowDowngrades`. O manifesto não é assinado; sem isto, um pacote antigo passava por novo.
 - Assina-se à parte, com `tauri signer sign --app-version`, e em Windows **depois** do Authenticode. `createUpdaterArtifacts` fica desligado: obrigava a ter a chave privada em todos os builds.
 - A chave pública fica embebida, e só há uma de cada vez. Trocá-la exige uma versão intermédia; perder a privada obriga a reinstalar cada Posto à mão.
