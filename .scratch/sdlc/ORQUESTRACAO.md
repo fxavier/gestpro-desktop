@@ -12,7 +12,7 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | --- | --- | --- | --- |
 | F2 fechar a fase 2 | orq-fase2 | c103b99 | fase-2-primeira-versao/RUN.md |
 | F3 piloto, ficheiros novos | orq-fase3 | c103b99 | fase-3-piloto/RUN.md |
-| F4 Compras, preparação | orq-compras | c103b99 | fase-4-compras/RUN.md |
+| F4 Compras, preparação | **preparação fechada** (857490b, CI leve 53170519530; contratos b762d06) | c103b99 | fase-4-compras/RUN.md |
 | R reconhecimento | **fechada** (b1c514c) | — | reconhecimento/RUN.md |
 
 Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cada vez.
@@ -22,9 +22,11 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 | --- | --- | --- |
 | CI leve e fim das execuções repetidas | pista/fase2/ci (a645dd4) | CI leve verde, 53158895717; entra com a primeira pista da F2, cujo PR prova a matriz completa |
 
-| `paridade/gerar.sh`: cenário `compras` (texto no relatório da F4, em `fase-4-compras/RUN.md`) | — | fazer junto com o da F3, depois de a pista da F4 estar aprovada |
+| `paridade/gerar.sh`: cenário `compras` | pista/fase4/paridade-compras | aplicado, prova contra o gespro a correr. O fecho (F3) tem script próprio, `gerar-fecho.sh` |
+| Contratos de Compras (b762d06): a correcção da última volta, sobre a dedução a 5%, **ninguém a releu** | — | rever com contexto limpo antes de passarem a docs/contratos/ |
+| Apuramento (F3): ler `base - fora_da_taxa` em `conta_pagar`, nunca `base` nem IVA a dividir pela taxa | — | nos contratos conjuntos |
 | Contratos conjuntos F3 e F4: `periodo:` depois de `nucleo:taxas` e antes de caixa, stock e séries; o apuramento lê 4432x ou recusa o mês que o tenha | — | ao fechar a fase 2 |
-| Séries: cinco tipos novos sem cadeia nem datas crescentes; `criarSeFaltar` não pode herdar um sufixo que repita números depois de uma reposição | — | ao fechar a fase 2, com teste vermelho primeiro |
+| Séries: cinco tipos novos sem cadeia nem datas crescentes; `criarSeFaltar` não pode repetir números depois de uma reposição. **Nenhum tipo da fase 2 cai no caso**: nasce com o primeiro tipo novo, e a correcção entra antes dele | — | ao fechar a fase 2, com teste vermelho primeiro |
 | Uma conta do razão por banco ou carteira (subcontas de 121): hoje `conta_bancaria.conta` só pode apontar para 121 a 123, e ninguém cria outras (V6, V12: confirmado) | — | com os contratos da fase 3, antes do piloto (aceite) |
 | Retirar `rh:payroll:read` a OPERADOR e LEITURA (V4:1147 e 1258: confirmado) | — | na primeira migração da fase 3 (aceite) |
 | Custo no movimento de stock: o CHECK da V10 só o aceita no stock inicial | — | com os contratos de Compras |
@@ -42,7 +44,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 - 2027-01-01, «aceito a Tesouraria e as três recomendações»: o módulo a seguir a Compras é a **Tesouraria** (só arranca depois de Compras); uma conta do razão por banco ou carteira; retirar `rh:payroll:read` a OPERADOR e LEITURA; fixar já as linhas de `irps` e `inss` no pacote de taxas.
 
 ## Por recomendação nossa (F4, a mostrar ao utilizador)
-- Compras 6 e 10: linhas sem produto ficam na conta 211, como no gespro; perguntar ao contabilista antes da primeira recepção de um serviço. 11: uma cotação, um pedido. 12: só decide o nível corrente. 13: IVA a 5% não se deduz. 14: recusar 11, 12, 42 e 443 como conta a debitar. 15: as séries de Compras podem nascer no ano anterior.
+- Compras 6 e 10: linhas sem produto ficam na conta 211, como no gespro; perguntar ao contabilista antes da primeira recepção de um serviço. 11: uma cotação, um pedido. 12: só decide o nível corrente. 13: IVA a 5% não se deduz. 14: recusar 11, 12, 42 e 443 como conta a debitar. 15: as séries de Compras podem nascer no ano anterior. 16: o IVA de uma conta lançada à mão confere-se com a taxa, com folga de 1,00 MT, e as linhas isentas ou a outra taxa declaram-se à parte. G-11: o motivo do cancelamento tem campo próprio, em vez de se juntar às observações. Contabilista: 9, 10, 13 e 16.
 
 ## À espera do utilizador
 - Ao contabilista, para fechar o formato das taxas (perguntas 5 a 7): mínimo ou máximo de base no INSS, taxas de INSS por tipo de trabalhador ou sector, outras tabelas de IRPS. As 13 estão na secção 5 da proposta.
