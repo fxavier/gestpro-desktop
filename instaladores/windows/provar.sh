@@ -156,7 +156,7 @@ copias() {
   # Já usada, e com o ficheiro das séries fechado ao serviço: a ferramenta escreve na pasta, mas ele não o renova.
   ps "\$f = '$pasta_ps\registo-series.json'; (Get-FileHash -LiteralPath \$f).Hash | Set-Content '$RUNNER_TEMP\series.txt'
       icacls \$f /inheritance:r /grant:r '*S-1-5-32-544:F' 'NT SERVICE\GestProServidor:R' /q | Out-Null"
-  termina_com 0 'Veja o estado das c' destino "$pasta"
+  termina_com 0 'veja o estado das c' destino "$pasta"
   grep -aq 'AVISO: o servi' "$RUNNER_TEMP/dito.txt"
   ps "icacls '$pasta_ps\registo-series.json' /reset /q | Out-Null"
   termina_com 0 'no mesmo disco dos dados' destino "$pasta"
@@ -258,6 +258,9 @@ copias() {
       Get-WinEvent -FilterHashtable @{LogName=\$r; StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue | Where-Object { \$_.ToXml().Contains(\$env:CODIGO) } | ForEach-Object { \"\$r \$(\$_.Id)\" } })
     \$onde += @(Get-ChildItem 'C:\ProgramData\GestPro\logs' -File | Select-String -SimpleMatch -List \$env:CODIGO | ForEach-Object Path)
     if (\$onde) { throw \"O Código ficou registado: \$onde\" }"
+  # Com as séries por decidir, o serviço não escreve num destino novo, e é normal.
+  termina_com 0 'depois de o administrador decidir as s' destino 'C:\depois de repor'
+  termina_com 0 'no mesmo disco dos dados' destino "$pasta"
   sobre_o_estado reposta
   sem_restos
   passo 'Cópia reposta com o Código de recuperação, e nada fica da ferramenta'

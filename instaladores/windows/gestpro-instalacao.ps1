@@ -356,7 +356,7 @@ function Escolher-Destino {
         if ($data -and $data -ne $antesDeArrancar) { exit 0 }
         Start-Sleep 1
     }
-    Write-Host "AVISO: o serviço ainda não escreveu em «$destino». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta."
+    Write-Host "AVISO: o serviço ainda não escreveu em «$destino». Se acabou de repor uma cópia, é normal: só escreve depois de o administrador decidir as séries na janela do GestPro. Se não, veja o estado das cópias na mesma janela: se o destino lá aparecer com erro, escolha outra pasta."
     exit 0
 }
 

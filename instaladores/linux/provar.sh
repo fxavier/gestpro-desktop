@@ -175,6 +175,9 @@ copias() {
   sh_em "if test -e /var/lib/gestpro/dados/salvaguardas; then exit 1; fi"
   sh_em 'set -- /var/lib/gestpro/dados/faturas/*.pdf; test -f "$1"; rm "$1"'
   termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia" --so-documentos
+  # Com as séries por decidir, o serviço não escreve num destino novo, e é normal.
+  termina_com 0 'só escreve depois de o administrador decidir as séries' em $SCRIPT destino /srv/depois-de-repor
+  termina_com 0 'As cópias de segurança vão para' em $SCRIPT destino "$pen"
   sobre_o_estado reposta
   passo 'Cópia reposta: os dados voltaram, as séries não se tocaram e nada se emitiu até se decidir'
 

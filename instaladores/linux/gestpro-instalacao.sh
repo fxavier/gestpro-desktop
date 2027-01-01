@@ -265,7 +265,7 @@ destino() {
     if [ -n "$depois" ] && [ "$depois" != "$antes" ]; then return; fi
     sleep 1
   done
-  echo "AVISO: o serviço ainda não escreveu em «$pasta». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta." >&2
+  echo "AVISO: o serviço ainda não escreveu em «$pasta». Se acabou de repor uma cópia, é normal: só escreve depois de o administrador decidir as séries na janela do GestPro. Se não, veja o estado das cópias na mesma janela: se o destino lá aparecer com erro, escolha outra pasta." >&2
 }
 
 # O que as reposições deixam e nunca se apaga sozinho.
