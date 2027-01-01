@@ -17,6 +17,6 @@ jobs:
       - name: Quem fala com o exterior
         shell: powershell
         run: |
-          foreach ($i in 1..12) { Get-NetTCPConnection | Where-Object { $_.RemoteAddress -notmatch '^(127\.|::|0\.)' } | ForEach-Object { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)"; "$($_.State) $($_.RemoteAddress):$($_.RemotePort) $($p.Name) $($p.ExecutablePath)" }; Start-Sleep 5 } | Sort-Object -Unique
+          1..12 | ForEach-Object { Get-NetTCPConnection | Where-Object { $_.RemoteAddress -notmatch '^(127\.|::|0\.)' } | ForEach-Object { $p = Get-CimInstance Win32_Process -Filter "ProcessId=$($_.OwningProcess)"; "$($_.State) $($_.RemoteAddress):$($_.RemotePort) $($p.Name) $($p.ExecutablePath)" }; Start-Sleep 5 } | Sort-Object -Unique
           '--- processos'
           Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -and $_.ExecutablePath -notlike 'C:\Windows\System32\*' } | ForEach-Object { "$($_.ProcessId) <- $($_.ParentProcessId) $($_.ExecutablePath)" } | Sort-Object -Unique
