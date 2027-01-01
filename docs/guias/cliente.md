@@ -60,7 +60,7 @@ Faça isto em cada computador onde vai trabalhar, **menos no do Servidor** (esse
 2. Abra um terminal nessa pasta.
 3. Escreva `sudo ./instalar.sh` e dê a palavra-passe do computador.
 
-**macOS**
+**macOS 13 ou posterior**
 
 1. Abra o ficheiro `.dmg` certo para o computador (processador Apple ou Intel). Se não souber, pergunte ao apoio.
 2. Arraste o GestPro para a pasta Aplicações.
@@ -83,6 +83,10 @@ Faça isto no computador do Servidor.
 6. Carregue em «Criar administrador».
 7. Aparece «Guarde o Código de recuperação». **Escreva-o em papel e guarde-o fora do computador, fechado à chave.** Não volta a ser mostrado.
 8. Marque «Já guardei o Código de recuperação» e carregue em «Continuar».
+
+Se o ecrã disser «Não se sabe se o administrador ficou criado», carregue outra vez em «Criar administrador». Se já existir, passa à entrada.
+
+Enquanto aparecer «O código novo vem a caminho. Espere por ele: só se mostra uma vez.», não feche o GestPro.
 
 Sem o Código de recuperação não se abrem as cópias de segurança noutro computador. **Se o perder e o Servidor avariar, os dados podem perder-se. Nós não os conseguimos recuperar nesta versão.**
 
@@ -352,6 +356,8 @@ Não apague nada no computador antigo antes de confirmar que o novo funciona.
 
 | Aviso | O que fazer |
 |---|---|
+| «Não se confirmou que o último Código de recuperação ficou guardado.» ou «Não se sabe se o código mudou.» | Se não tem o código escrito, gere outro. Não deite fora os antigos: abrem as cópias já feitas. |
+| «Não se sabe se o acesso foi reposto.» | Volte e experimente entrar com a palavra-passe nova. Se entrar, gere outro Código de recuperação. Se não, repita. |
 | «As cópias de segurança precisam de atenção.» | «Ver as cópias de segurança». Ligue o disco. Se continuar, apoio. |
 | «A numeração está por confirmar» | Apoio, antes de decidir. |
 | «Há séries que só aceitam datas futuras» | Confirme a data do Servidor. Ligue para o apoio. |
@@ -391,7 +397,9 @@ No fim, abra cada Posto. Se disser «Versão diferente do servidor», falta actu
 
 Nesta versão não há um fecho do mês. Pode:
 
-1. Abrir «Documentos do mês», escolher o «Mês» e carregar em «Guardar para o contabilista (CSV)». Não é o ficheiro oficial da AT.
+1. Abrir «Documentos do mês», escolher o «Mês» e carregar em «Guardar para o contabilista (CSV)». Não é o ficheiro oficial da AT. Este ecrã só aparece a quem pode exportar a facturação e entrou com a palavra-passe; com PIN não aparece.
+
+   O ficheiro que já entregou **deixa de estar certo** se depois emitir um documento com data desse mês, registar uma factura de contingência com data desse mês, ou cancelar (mesmo noutro mês) uma nota de crédito ou de débito dele. Se isso acontecer, guarde o ficheiro de novo e entregue-o outra vez.
 2. Abrir «Balancete» para ver os saldos.
 3. Continuar a entregar à AT o que entrega hoje, a partir do seu sistema actual.
 
@@ -407,6 +415,7 @@ Já está decidido como vai ser, mas **ainda não está feito**. Não conte com 
 - **Passar a produção:** começa-se numa base nova. Produtos, clientes e stock entram por ficheiro CSV. Os documentos de ensaio não passam.
 - **Actualizar os Postos** a partir do Servidor, e voltar atrás sozinho se falhar. No Ubuntu, o próprio programa instala o `.deb`; a pasta sem internet, com `instalar.sh`, fica como recurso.
 - **Fecho do mês:** sem o custo das vendas, com um aviso que fica gravado. Mostra só o IVA das vendas. O contabilista ainda não validou esta forma de fechar.
+- **Pacote de Windows só para actualizar**, mais pequeno (cerca de 3 MB, sem o WebView2).
 - Ficheiro mensal para a AT.
 - Renovar a Licença pela internet.
 - Uma página com todos os avisos.
