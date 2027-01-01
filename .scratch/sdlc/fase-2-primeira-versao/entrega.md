@@ -1,38 +1,36 @@
 # Entrega da fase 2: o que está provado e o que falta
 
-Auditoria independente, só de leitura, feita em 2027-01-01. Não corri nenhuma suite: «provado» quer dizer que li o teste, vi que verifica o critério e confirmei a execução de CI.
+Começou por uma auditoria independente a 721697a, só de leitura, em 2027-01-01. Foi actualizada no mesmo dia pela frente F2, depois de entrarem os PR #58 a #63 e o do fecho (#65). «Provado» quer dizer que um teste verifica o critério e que essa execução do CI ficou verde.
 
-**Conclusão: a fase 2 ainda não se pode dar por terminada.** As regras no servidor estão bem provadas. Faltam o ficheiro mensal da AT, a exportação de dados, os comandos de cópia e reposição nos instaladores, uma execução de CI do código final e toda a prova com equipamento e computadores reais.
+**Conclusão: o código da fase 2 está completo, menos o ficheiro mensal da AT.** O utilizador aceitou, em 2027-01-01, fechar a fase sem ele. Continuam por provar, porque pedem equipamento real: Postos de sistemas diferentes a vender ao mesmo tempo (critério 2) e impressora, gaveta e leitor (critério 7).
 
-## O que foi auditado
+**Facturas legais:** enquanto a AT não der o formato do ficheiro e a autorização, as facturas legais do cliente saem do sistema que ele já usa. O GestPro não as substitui.
+
+## O que foi provado e onde
 
 | O quê | Commit | Prova de CI |
 | --- | --- | --- |
-| Código lido | `721697a` (`fase-2/interface-7`) | **Nenhuma.** Não tem execução de CI e, segundo o RUN.md, falta-lhe a suite completa do servidor |
-| Último código com CI completo | `8141566` (`fase-2/provisorio`) | **53081800436**: 13 trabalhos em 13 verdes, à primeira |
-| Integração publicada | `b5bc762` (`fase-2/integracao`) | A mesma árvore de `8141566`; as suas próprias execuções foram canceladas |
-| Instaladores com `destino` e `repor` | `44cef08` (`prova/windows-ferramenta`), **por juntar** | **53087614364**: os 4 trabalhos de instaladores verdes (Windows, Ubuntu, macOS Apple Silicon e macOS Intel), à primeira. Não correu a suite do servidor. A anterior, 53084825581 (`513b386`), tinha falhado em Windows |
+| Exportação, ecrãs em falta, V23 e CI leve | 65e8447, a mesma árvore da integração 0a05f08 | 53167946826: 13 trabalhos em 13 |
+| Fecho: robustez, recuperação e janela | @COMMIT@ | @CI@ |
 
-«CI base» é sempre a 53081800436. Corre o servidor e o cliente em Windows Server 2025, Ubuntu 24.04, macOS 15 Apple Silicon e macOS 15 Intel, a ponta a ponta em Ubuntu e os quatro instaladores.
-
-De `8141566` para `721697a` mudaram no servidor a ferramenta de reposição, a leitura de Licenças e a decisão das séries, e cerca de 1700 linhas no cliente. O ramo dos instaladores também altera código do servidor e só correu os trabalhos de instaladores.
+O CI corre o servidor e o cliente em Windows Server 2025, Ubuntu 24.04, macOS 15 Apple Silicon e macOS 15 Intel, a ponta a ponta com a janela verdadeira em Ubuntu, e os quatro instaladores. Uma matriz só corre com um PR aberto: um ramo sem execução não está verde.
 
 Os testes do servidor estão em `servidor/src/test/java/mz/gestpro/`. Os caminhos das tabelas partem daí, salvo indicação.
 
 ## 1. Os 11 critérios de aceitação
 
-| # | Critério | Estado | Prova (CI base) | O que falta |
+| # | Critério | Estado | Prova | O que falta |
 | --- | --- | --- | --- | --- |
 | 1 | Venda numa só transacção | **Provado** | `vendaspos/AtomicidadeTest.umaAvariaEmQualquerPassoDaVendaNaoDeixaNada` e `.umaAvariaEmQualquerPassoDaAnulacaoOuDaDevolucaoNaoDeixaNada` | Nada |
 | 2 | Vários Postos ao mesmo tempo | **Provado em parte** | `vendaspos/PosConcorrenciaTest.variosPostosAoMesmoTempoSemImpassesESemPerderNada` (19 fios, 4 balcões); `StockDaVendaTest`, `SeriesTest`, `FaturasTest` | Os Postos do teste são simulados numa só máquina. Nunca houve uma venda com Postos reais de sistemas diferentes, que é o critério de saída da análise |
 | 3 | Repetir o pedido não duplica | **Provado** | `vendaspos/VenderTest.oMesmoPedidoAoMesmoTempoDaUmaSoVenda`; `FaturasTest`; `cliente/e2e/janela.mjs`, passo «Venda ao balcão e a sua anulação, repetidas sem duplicar» (API, 4 sistemas) | Nada |
 | 4 | Paridade com o gespro | **Provado** | `PosParidadeTest` (71 de 72 passos), `StockParidadeTest` (68 de 72), `CaixaParidadeTest`, `FaturaParidadeTest`, `HashDaFaturaParidadeTest`, `LancamentosParidadeTest` | Os passos saltados são diferenças previstas ou estão noutro teste. A referência guardada não se regenera no CI: confirma-se à mão com `paridade/gerar.sh` |
-| 5 | Postos: emparelhar, limitar, desactivar | **Provado** | `api/PostosTest` (incl. `desactivarUmPostoTerminaASuaSessaoELibertaONome`), `api/LimiteDePostosTest`, `PostosSemLicencaTest`; Rust `cliente/src-tauri/tests/ligacao/main.rs`; ponta a ponta pela API | Os ecrãs só correram contra um simulador |
-| 6 | PIN e aprovação do supervisor | **Provado** | `api/PinTest` (bloqueio à 5.ª falha, mesmo com 20 tentativas ao mesmo tempo); `vendaspos/DevolverTest.porPinVendeSeEUmSupervisorAprovaAAnulacaoFicandoOsDois`; ponta a ponta pela API | Os ecrãs só correram contra um simulador |
+| 5 | Postos: emparelhar, limitar, desactivar | **Provado** | `api/PostosTest` (incl. `desactivarUmPostoTerminaASuaSessaoELibertaONome`), `api/LimiteDePostosTest`, `PostosSemLicencaTest`; Rust `cliente/src-tauri/tests/ligacao/main.rs`; ponta a ponta pela API e na janela (`cliente/e2e/loja.mjs`) | Nada |
+| 6 | PIN e aprovação do supervisor | **Provado** | `api/PinTest` (bloqueio à 5.ª falha, mesmo com 20 tentativas ao mesmo tempo); `vendaspos/DevolverTest.porPinVendeSeEUmSupervisorAprovaAAnulacaoFicandoOsDois`; ponta a ponta pela API e na janela | Nada |
 | 7 | Talão, gaveta e leitor | **Provado em parte** | `vendaspos/ImpressoesTest` (incl. `aImpressoraFalharNaoTocaNaVenda` e `aPrimeiraSaiSemMarcaEAsSeguintesComEla`), `TaloesDeReferenciaTest`, `nucleo/TalaoTest`; Rust `tests/impressora/rede.rs` e `fila_windows.rs` | Todo o equipamento: papel, corte, acentos, gaveta e leitor. A rede usa uma impressora falsa. Em macOS não se provou uma fila verdadeira |
-| 8 | Restauro sem números repetidos | **Provado no servidor; em parte na instalação** | `nucleo/series/RestauroDasSeriesTest` (incl. `umRegistoAntigoPostoAMaoNaoProva`), `HistoriasDasSeriesTest`, `copias/RestauroTest` (ferramenta e `pg_dump` verdadeiros) | O comando `repor` não está nos instaladores da integração. No ramo por juntar, os quatro instaladores estão verdes (53087614364) |
-| 9 | Ficheiro mensal da AT | **Bloqueado por terceiros** | Só existe a consulta: `faturacao/DocumentosDoMesTest` | O ficheiro não existe. O formato oficial não é conhecido (`docs/contratos/api-v1.yaml:1338`) |
-| 10 | Importação | **Provado** | `nucleo/cadastros/ImportacaoTest` (todos os erros por linha e nada gravado), `inventario/ImportacaoDeStockTest` (CSV e Excel), `nucleo/importacao/LeituraDeFicheirosTest` | A ponta a ponta só cobre clientes em CSV; o ecrã só correu contra um simulador |
+| 8 | Restauro sem números repetidos | **Provado** | `nucleo/series/RestauroDasSeriesTest` (incl. `umRegistoAntigoPostoAMaoNaoProva`), `HistoriasDasSeriesTest`, `copias/RestauroTest` (ferramenta e `pg_dump` verdadeiros) | Em computadores reais, a parte G do guião. Há um caso por decidir com pacotes de teste (parte 6) |
+| 9 | Ficheiro mensal da AT | **Pendente, bloqueado pela AT, aceite pelo utilizador em 2027-01-01** | Há a consulta e o CSV para o contabilista, que não é oficial: `faturacao/DocumentosDoMesTest` | O ficheiro não existe. Faltam o formato oficial e a autorização |
+| 10 | Importação | **Provado** | `nucleo/cadastros/ImportacaoTest` (todos os erros por linha e nada gravado), `inventario/ImportacaoDeStockTest` (CSV e Excel), `nucleo/importacao/LeituraDeFicheirosTest` | Na janela provam-se produtos e stock em CSV; o Excel só no servidor |
 | 11 | Limites e módulos da Licença | **Provado** | `api/PontoUnicoTest`, `api/LimiteDePostosTest`, `inventario/InventarioELicencaTest`, `vendaspos/PosELicencaTest`, `api/OperacoesDoContratoTest` | Nada |
 
 Nota ao critério 1: se o ficheiro externo das séries não se conseguir gravar **depois** de a venda estar na base, o servidor responde com erro mas a venda fica feita. Repetir o pedido devolve a mesma venda (`FalhasDoRegistoTest`). É um comportamento decidido.
@@ -48,21 +46,21 @@ Nota ao critério 1: se o ficheiro externo das séries não se conseguir gravar 
 | Reposição sem registo | **Provado** | `RestauroDasSeriesTest` (sem repetidos, mesmo repondo duas vezes); `RestauroTest.numComputadorNovoAbreComOCodigoESoEncerrarPassa` | Nada |
 | Cópias e códigos de recuperação | **Provado** | `copias/CopiasTest.abreComOCodigoEComOOpensslEContinuaAAbrirDepoisDeOTrocar`, `CifraTest`, `RestauroTest` | Nada |
 | Leitura: fecha caixa, copia, não vende | **Provado** | `caixa/CaixaEmLeituraTest`, `vendaspos/PosELicencaTest`, `CopiasTest.emLeituraCopiaSeDecideSeEGeraSeCodigo` | Nada |
-| Leitura: exporta e produz o ficheiro da AT | **Por provar** | Nenhuma | Nenhuma das duas funções existe |
+| Leitura: exporta | **Provado** | `vendaspos/ExportacaoELicencaTest`, `ExportacaoTest` | Nada |
+| Leitura: produz o ficheiro da AT | **Pendente** | Nenhuma | Critério 9 |
 | Dependências entre módulos | **Provado em parte** | `vendaspos/PosELicencaTest`, `NotasEmLeituraTest.comOModuloDesligadoNadaResponde` | Fora da Licença, o POS passa a Leitura e consulta-se. **Desligado à mão, a consulta também é recusada** até se voltar a ligar: segue a análise, mas contraria a letra do prompt. Desligar um módulo de que o POS depende é recusado |
 | Mutações apanhadas pelos testes | **Não verificável** | Só contagens no RUN.md | Não há script, relatório nem ferramenta no repositório que permita repeti-las |
 | Estado que só os testes sabem criar | **Sem problemas** | Revi os testes que escrevem por SQL: são adulterações propositadas, gatilhos ou migrações | Nada |
-| Ecrãs contra o servidor verdadeiro | **Por provar** | `cliente/e2e/janela.mjs:474`: tudo o que é da fase 2 corre só pela API | Nenhum ecrã de POS, Caixa, PIN, Postos, Impressora, Cópias, Numeração ou contingência foi guiado numa janela verdadeira. Cópias e reposição nem pela API estão na ponta a ponta |
+| Ecrãs contra o servidor verdadeiro | **Provado em Ubuntu** | `cliente/e2e/loja.mjs`: um dia de loja na janela verdadeira, com Postos, PIN, caixa, POS, devolução, cheque, notas, contingência, cópias, CSV do mês, exportação, integridade, categorias, balancete e impressões | O CI não guia a janela em Windows nem em macOS. «Numeração» depois de uma reposição e o ecrã da impressora não passam pela janela |
 
 ## 3. Guião de testes manuais
 
-### Antes de começar: hoje este guião não se consegue executar
+### Antes de começar
 
 Quem preparar o teste tem de entregar primeiro:
 
-1. **Instaladores de teste com uma chave de Licença de teste.** Os actuais trazem `servidor/src/main/resources/licenciamento/chaves-publicas.json` vazio e recusam todas as Licenças. O CI também não guarda os pacotes que constrói.
+1. **Pacotes de teste com uma chave de Licença de teste.** Fazem-se com o workflow «Pacotes de teste» (`.github/workflows/pacotes-de-teste.yml`), que só se pode lançar depois de estar em `main`. Os documentos que emitem dizem que não têm valor fiscal.
 2. **Uma Licença de teste** com Facturação, Inventário, Caixa e POS, para pelo menos 3 Postos, feita depois de receber o Pedido de licença do passo B3. Para a parte H são precisas mais duas, com números de revisão sempre a subir: uma terminada há mais de 15 dias e, a seguir, uma válida.
-3. **Os instaladores com `destino` e `repor`.** Sem eles, a parte G não se faz.
 
 Os instaladores não são assinados: os avisos do sistema são esperados.
 
@@ -145,7 +143,7 @@ Se um Posto não chegar ao Servidor: em Windows, a rede tem de estar marcada com
 | F9 | Facturas > «Registar factura de contingência» com número, data e total de um papel; «Conferir» | Fica numa série própria, com o número e a data do papel |
 | F10 | Como administrador, em Postos, «Desactivar» o Posto 2 com alguém a usá-lo | O Posto 2 volta ao emparelhamento e diz porquê |
 
-### G. Cópias e reposição (com os instaladores novos)
+### G. Cópias e reposição
 
 Comandos, num terminal do **Servidor** com permissões de administrador. Trocar `destino "<pasta>"` por `repor "<pasta da cópia>"` para repor.
 
@@ -219,7 +217,7 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 | Jurista | Cláusula sobre a nossa chave que abre cópias do cliente (ADR 0003) | Oferecer essa opção |
 | Dono do produto | Equipamento e pessoas para o guião da parte 3 | Critérios 2 e 7 |
 | Dono do produto | Cliente-piloto | Fase 3 |
-| Dono do produto | Decidir se a fase fecha sem o ficheiro da AT; ordem para juntar a `main` (PR #45, em rascunho) | Fecho da fase |
+| Dono do produto | Ordem para juntar a `main` (PR #45, em rascunho) | Pacotes de teste e fase 3 |
 
 ## 6. Limites conhecidos e aceites
 
@@ -244,52 +242,49 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 
 **Cópias**
 - Só para discos e pens locais. O índice da cópia não é assinado, e ainda não se abre uma cópia com a nossa chave.
+- Sem base nenhuma e com uma pasta de dados verdadeira, um pacote de teste ainda repõe uma cópia de teste, que fica com o registo de séries verdadeiro. A pasta não diz de que tipo é.
+- O CSV do mês de um pacote de teste não diz «sem valor fiscal»; a exportação integral di-lo em `dados/origem.csv`.
 - Repor outra vez uma cópia anterior ao Período provisório dá mais 7 dias. Fecha-se na fase 3.
 
 **Segurança e sistemas**
 - O hash não tem chave: não detecta quem refaça a cadeia inteira.
 - Em Mac Intel só há Posto.
 
-## 7. Lacunas, por gravidade
+## 7. Lacunas
 
-### Impedem dizer «fase 2 terminada»
+### Aceites pelo utilizador para fechar a fase
 
-1. **Não há ficheiro mensal da AT** (critério 9). `docs/contratos/api-v1.yaml:1338`, `cliente/src/DocumentosDoMes.tsx:22`. Depende da AT.
-2. **Não há exportação de dados, e o programa promete-a.** A análise exige-a mesmo sem Licença (`docs/analise/analise-e-arquitectura.md:269`, `:272`, `:380`) e os avisos dizem «pode consultar e exportar»: `cliente/src/servidor.ts:43` e `:47`, `cliente/src/Avisos.tsx:42`, `cliente/src/Area.tsx:358`. Não existe nenhuma operação que o faça.
-3. **Uma instalação feita com a integração actual não consegue fazer cópias.** O ecrã manda correr `destino` e `repor` (`cliente/src/Copias.tsx:184-240`), que não existem em `instaladores/linux/gestpro-instalacao.sh:144` nem no `.ps1`. Estão num ramo por juntar (`44cef08`), já com os quatro instaladores verdes.
-4. **O código final não tem CI.** `721697a` não correu, e o ramo dos instaladores altera o servidor sem ter corrido a sua suite. É preciso juntar tudo e ter os 13 trabalhos verdes nesse commit.
-5. **Nunca se vendeu com Postos reais de sistemas diferentes.** É o critério de saída da fase.
-6. **Nunca se usou uma impressora, uma gaveta ou um leitor reais** (critério 7).
-7. **Nenhum ecrã da fase 2 correu contra o servidor verdadeiro.** `cliente/e2e/janela.mjs:474`.
-8. **O teste manual não se pode fazer hoje.** Não há pacotes que aceitem uma Licença (`servidor/src/main/resources/licenciamento/chaves-publicas.json`) nem Licença de teste com os quatro módulos. Sem isto, as lacunas 5 e 6 não se fecham.
+1. **Não há ficheiro mensal da AT** (critério 9). Depende do formato e da autorização da AT.
 
-### Importantes, a decidir antes do piloto
+### Só se fecham com equipamento e pessoas
 
-9. **Ninguém consegue verificar se as facturas foram adulteradas.** A verificação existe no servidor (`OperacoesDeFaturacao.java:158`, `api-v1.yaml:638`), mas nenhum ecrã a usa e nada a corre sozinho.
-10. **Não há ecrã para criar ou alterar categorias nem a sua conta de vendas.** O servidor tem-no (`api-v1.yaml:682-724`); `cliente/src/Produtos.tsx:16` só as lê. Hoje só nascem por importação.
-11. **Não há ecrã do balancete nem dos lançamentos** (`api-v1.yaml:568` e `:583`).
-12. **O registo de impressões e segundas vias não se vê em ecrã nenhum** (`api-v1.yaml:1805`, `:1835`, `:1861`).
-13. **Desligar um módulo esconde também o que já foi gravado**, até se voltar a ligar. Contraria a letra do prompt; coincide com a análise (linha 268).
-14. **Windows 10 e 11 nunca foram provados.** O CI só usa Windows Server 2025. Windows em português também está por provar (#13).
-15. **Pontos da #15 em aberto:** a recuperação de acesso não limita tentativas (`identidade/Acesso.java:203-220`); não há limite de ligações por endereço (`application.yaml:21`); o número de verificações de palavra-passe em simultâneo é fixo (`PalavrasPasse.java:22`).
+2. **Nunca se vendeu com Postos reais de sistemas diferentes** (critério 2, e critério de saída na análise). Guião, partes D e F.
+3. **Nunca se usou uma impressora, uma gaveta ou um leitor reais** (critério 7). Guião, parte E. Na prova, o leitor é um teclado simulado e a impressora de rede é falsa.
+4. **Windows 10 e 11 nunca foram provados.** O CI usa Windows Server 2025. Windows em português também está por provar (#13).
+
+### A decidir antes do piloto
+
+5. **Desligar um módulo esconde também o que já foi gravado**, até se voltar a ligar. Contraria a letra do prompt; coincide com a análise.
+6. **Pontos da #15 em aberto:** a recuperação de acesso não limita tentativas; não há limite de ligações por endereço; o número de verificações de palavra-passe em simultâneo é fixo.
 
 ### Menores
 
-16. As mutações só estão contadas no RUN.md e não se conseguem repetir.
-17. `paridade/gerar.sh` não corre no CI.
-18. Em macOS não se provou uma fila de impressão verdadeira.
-19. A ponta a ponta da importação só cobre clientes em CSV.
-20. Documentação desactualizada: `CLAUDE.md:7` diz que não há stock, caixa nem POS; `docs/contratos/paridade.md:24-32` diz que não há pagamentos e que tudo vai para a conta 711; `docs/contratos/licenca-v1.md` não fala do Período provisório; a tabela de tarefas do RUN.md dá por fazer o que está feito.
-21. As issues #8, #13 e #15 têm caixas por marcar.
-22. O ramo dos instaladores traz um workflow temporário, `.github/workflows/prova-windows-ferramenta.yml`, a retirar antes de juntar.
+7. As mutações só estão contadas no RUN.md e não se conseguem repetir.
+8. `paridade/gerar.sh` não corre no CI.
+9. Em macOS não se provou uma fila de impressão verdadeira.
+10. `recuperacao.test.tsx` falhou uma vez, sob carga, num caso de «Sair». A causa não se demonstrou e não voltou a acontecer.
+11. Nenhum `provar.sh` passa pela saída 12 de `repor`: está provada na ferramenta e só lida nos scripts.
+12. Documentação desactualizada: `CLAUDE.md` diz que não há stock, caixa nem POS; `docs/contratos/paridade.md`, na parte da fase 1, diz que não há pagamentos; `docs/contratos/licenca-v1.md` não fala do Período provisório.
+13. As issues #8, #13 e #15 têm caixas por marcar.
+
+### Fechadas desde a primeira auditoria
+
+Exportação de dados (#61); comandos de cópia e reposição nos instaladores (#58); ecrãs contra o servidor verdadeiro (#60 e #65); integridade, categorias, balancete e registo de impressões em ecrã (#62); pacotes de teste (#62); CI no código final.
 
 ## O que não foi possível verificar
 
-- **Suites:** não corri nenhuma. Para `721697a` falta correr `./gradlew build` no servidor e os 13 trabalhos de CI.
-- **A junção do ramo dos instaladores com `721697a`:** ainda não existe, por isso não tem prova.
-- **Referência de paridade:** não confirmei que se regenera igual. Confirma-se com `GESPRO=../gespro paridade/gerar.sh`.
-- **Mutações e medições de desempenho:** só as conheço pelo RUN.md.
-- **Registos do CI:** vi o resultado de cada trabalho, não li os registos completos.
-- **Equipamento, Windows 10 e 11, e o aspecto dos talões e PDFs em papel.**
-- **O repositório do Licenciador:** não o abri.
+- **Equipamento, Windows 10 e 11, e o aspecto dos talões e PDF em papel.**
+- **Referência de paridade:** confirma-se à mão com `GESPRO=../gespro paridade/gerar.sh`. Não se repetiu neste fecho.
+- **Mutações e medições de desempenho:** só constam do RUN.md.
+- **O repositório do Licenciador:** não se abriu.
 - **O guião da parte 3:** os nomes de menus, botões e comandos foram lidos no código; ninguém o seguiu do princípio ao fim.

@@ -30,7 +30,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 
 ## Passagem a outra sessão (2027-01-01)
 
-O Registo, mais abaixo, é a história; a tabela `## Nodes` está desactualizada (o que lá está «por fazer» ou «em curso» já entrou, pelos PR #30 a #60). Nada foi integrado nesta passagem e nenhum agente ficou a correr.
+O Registo, mais abaixo, é a história; Nada foi integrado nesta passagem e nenhum agente ficou a correr.
 
 `main` está em a7b40e7. `fase-2/integracao` está em **d526bf5** (último PR: #60), com a mesma árvore de d10534a, provada 13 em 13 na execução 53130066657. Faltam três pistas, e o PR #45 (rascunho, para `main`) precisa de descrição nova antes do merge.
 
@@ -110,23 +110,23 @@ Tomadas por recomendação nossa, ao abrigo da regra acima:
 - Quatro cópias de revisão, sem ramo, na pasta temporária: `rev3`, `rev3v`, `rev-exportacao2` e `rev-interface7`. A última é de uma revisão já fechada e não foi guardada.
 
 ## Nodes
-| id | node | branch | blocked-by | status |
-| --- | --- | --- | --- | --- |
-| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | — | a corrigir a revisão |
-| E1 | regras: inventário | — | — | fechado |
-| E2 | regras: caixa e POS | — | — | fechado |
-| E3 | regras: pagamentos, notas, importação e o resto da faturação | — | — | fechado |
-| E4 | desenho: Postos, PIN, cópias, periféricos | — | — | fechado |
-| P | referência de paridade: inventário, caixa e POS | fase-2/paridade | E1 E2 | fechado (PR #30) |
-| N1a | contratos de inventário e caixa (V9 a V11) | fase-2/integracao | E1 E2 | fechado |
-| N1b | contratos de faturação, núcleo e POS (V12 a V14) | fase-2/integracao | E3 | fechado |
-| N1c | contratos de Postos, PIN, cópias e periféricos | fase-2/integracao | E4 | feito, menos taxas na API, cópias e impressões |
-| I | inventário, categorias e produto | fase-2/inventario | N1a | fechado (PR #32) |
-| C | caixa e terminais | fase-2/caixa | N1b | fechado |
-| F | factura-recibo, notas, recebimentos, segundo hash | fase-2/faturacao | N1b | fechado (PR #33) |
-| NU | fornecedores, contas bancárias, limite de crédito, auditoria, importação | fase-2/nucleo | N1b | fechado, menos importar produtos (depende de D6) |
-| V | POS | fase-2/pos | I C F | em curso (3040294) |
-| D1 a D8 | Postos e PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface (`regras/desktop.md`) | — | N1c | por fazer |
+| id | node | ramo | estado |
+| --- | --- | --- | --- |
+| M | instalador de macOS (fim da fase 1) | fase-1/instalador-macos | fechado |
+| E1 a E4 | regras: inventário, caixa e POS, facturação e núcleo, desktop | — | fechado |
+| P | referência de paridade | fase-2/paridade | fechado (#30) |
+| N1a, N1b, N1c | contratos (V9 a V22) | fase-2/integracao | fechado |
+| I, C, F, NU, V | inventário, caixa, facturação, núcleo, POS | fase-2/… | fechado (#31 a #57) |
+| D1 a D8 | Postos, PIN, registo externo, cópias, talões, periféricos, taxas, período provisório, interface | fase-2/… | fechado (até #59) |
+| J | um dia de loja na janela, devolução com uma só aprovação | fase-2/janela-fase2 | fechado (#60) |
+| EF | ecrãs em falta, pacotes de teste, V23 | fase-2/ecras-em-falta | fechado (#62) |
+| A | acertos: leitor no POS, datas em Maputo | fase-2/acertos | fechado (#63) |
+| X | exportação integral, CSV do mês, CI leve | fase-2/exportacao | fechado (#61) |
+| R | robustez | pista/fase2/robustez | APPROVED, no #65 |
+| RC | recuperação | pista/fase2/recuperacao | 2.ª revisão a correr, no #65 |
+| JE | janela estável e passos novos | pista/fase2/janela-estavel | em curso |
+| AT | ficheiro mensal da AT (critério 9) | — | pendente, bloqueado pela AT, aceite pelo utilizador |
+| G6 | auditoria independente | — | depois do #65 |
 
 ## Registo
 - 2026-12-30: o utilizador aceitou as recomendações para caixa e POS («aceito as tuas recomendações para o caixa e POS. E depois implementa a fase 2»): Q-1 a Q-11 de `regras/caixa-e-pos.md`. Q-1: o caixa é do terminal, com um responsável que o abre e fecha, e cada operador vende nele com a sua sessão POS.
