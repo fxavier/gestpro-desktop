@@ -87,6 +87,8 @@ class VendasTest extends CenarioComDinheiro {
     void arredondaComoOGespro() {
         assertThat(vender(List.of(linha(produto("10.01", "0.16"), "1.5", null)), por(DINHEIRO, "17.42")).total()).isEqualByComparingTo("17.42");
         assertThat(vender(List.of(linha(produto("500", "0.16"), "1", "0.01")), por(MPESA, "579.94")).total()).isEqualByComparingTo("579.94");
+        // 0,155 sobe para 0,16: sobre ele o IVA é 0,03, e sobre o valor por arredondar seria 0,02.
+        assertThat(vender(List.of(linha(produto("0.31", "0.16"), "0.5", null)), por(DINHEIRO, "0.19")).total()).isEqualByComparingTo("0.19");
     }
 
     private void recusada(CodigoErro codigo, Runnable venda) {

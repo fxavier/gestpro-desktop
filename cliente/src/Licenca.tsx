@@ -3,7 +3,7 @@ import { useId, useState, type ChangeEvent } from 'react';
 import { data as formatar, jaTerminou, PORQUE_LEITURA } from './Avisos';
 import { Confirmar, Erro, Espera, mudarEFocar, Titulo, useAccao } from './comum';
 import { useLicenca, useModulos } from './consultas';
-import { useGuardarDiagnostico, usePedir, useSessao } from './contexto';
+import { useDescargas, usePedir, useSessao } from './contexto';
 import { hora } from './maputo';
 import { Recusa, type CodigoErro, type Esquemas } from './servidor';
 
@@ -36,14 +36,24 @@ const FICHEIROS: Ficheiro[] = [
 
 export function Licenca() {
   const { pode } = useSessao();
+  const veInstalacao = pode('core_tenancy:ver');
+  // Cada parte espera pelas de cima, que ao chegarem a empurravam para debaixo de outro clique. Uma falha também conta:
+  // é quando a Licença falha que estes botões mais fazem falta.
+  const licenca = useLicenca().isFetchedAfterMount;
+  const modulos = useModulos().isFetchedAfterMount;
+  const instalacao = useInstalacao(veInstalacao).isFetchedAfterMount || !veInstalacao;
   return (
     <>
       <Titulo>Licença</Titulo>
       <Situacao />
-      <PeriodoProvisorio />
-      {pode('core_tenancy:configurar') && <Importacao ficheiros={FICHEIROS} />}
-      {pode('core_tenancy:ver') && <PedidoDeLicenca />}
-      <Diagnostico />
+      {licenca && modulos && (
+        <>
+          <PeriodoProvisorio />
+          {pode('core_tenancy:configurar') && <Importacao ficheiros={FICHEIROS} />}
+          {veInstalacao && <PedidoDeLicenca />}
+          {instalacao && <Diagnostico />}
+        </>
+      )}
     </>
   );
 }
@@ -175,7 +185,7 @@ export function Diagnostico() {
 }
 
 function GuardarDiagnostico() {
-  const guardar = useGuardarDiagnostico();
+  const { diagnostico: guardar } = useDescargas();
   const { aDecorrer, erro, executar } = useAccao();
   const [ficheiro, setFicheiro] = useState('');
   return (
@@ -256,12 +266,17 @@ export function Importacao({ ficheiros }: { ficheiros: Ficheiro[] }) {
   );
 }
 
-function PedidoDeLicenca() {
+function useInstalacao(activa = true) {
   const pedir = usePedir();
-  const { data, error, refetch } = useQuery({
+  return useQuery({
     queryKey: ['instalacao'],
     queryFn: () => pedir<{ versao: 1; id: string; chavePublica: string }>('GET', '/instalacao'),
+    enabled: activa,
   });
+}
+
+function PedidoDeLicenca() {
+  const { data, error, refetch } = useInstalacao();
   const [copia, setCopia] = useState<string | null>(null);
   const texto = data ? JSON.stringify(data) : '';
   return (

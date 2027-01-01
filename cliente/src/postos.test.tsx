@@ -1,9 +1,9 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar, preencher } from './testes/apoio';
 import { comPermissoes, LICENCA_EM_LEITURA } from './testes/dados';
-import { daqui, modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { adiada, daqui, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const SEM_POSTO = () => recusa('POSTO_NAO_EMPARELHADO', 401);
 
@@ -107,6 +107,34 @@ it('gera o convite de Emparelhamento, mesmo em Leitura', async () => {
   expect(convite).toHaveTextContent('https://servidor:8443');
 });
 
+it('o que fica por baixo da lista só aparece com ela, também quando se volta ao ecrã', async () => {
+  const simulador = servidor();
+  const utilizador = abrir(simulador);
+  await entrar(utilizador);
+  const botoes = () => screen.queryAllByRole('button', { name: /^(Gerar código de emparelhamento|Ligar o Terminal POS)$/ });
+  for (let volta = 1; volta <= 2; volta++) {
+    const lista = adiada();
+    simulador.rotas['GET /postos'] = () => lista.promessa;
+    await utilizador.click(await screen.findByRole('link', { name: 'Postos' }));
+    await screen.findByRole('heading', { level: 1, name: 'Postos' });
+    expect(botoes()).toHaveLength(0);
+    lista.entregar(resposta(200, { itens: [BALCAO, ARMAZEM_PC] }));
+    await waitFor(() => expect(botoes()).toHaveLength(2));
+    await utilizador.click(screen.getByRole('link', { name: 'Lista de módulos' }));
+  }
+});
+
+it('o botão de emparelhar também espera pelos Terminais, que alargam a lista, e aparece se falharem', async () => {
+  const simulador = servidor();
+  const terminais = adiada();
+  simulador.rotas['GET /terminais-pos'] = () => terminais.promessa;
+  await abrirPostos(simulador);
+  const gerar = { name: 'Gerar código de emparelhamento' };
+  expect(screen.queryByRole('button', gerar)).not.toBeInTheDocument();
+  terminais.entregar(recusa('ERRO_INTERNO', 500));
+  expect(await screen.findByRole('button', gerar)).toBeEnabled();
+});
+
 it('desactiva um Posto só depois de confirmar', async () => {
   const simulador = servidor();
   simulador.rotas['DELETE /postos/{id}/activacao'] = () => resposta(204);
@@ -151,6 +179,7 @@ it('mostra o erro da lista e deixa tentar de novo', async () => {
   await entrar(utilizador);
   await utilizador.click(await screen.findByRole('link', { name: 'Postos' }));
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+  expect(screen.getByRole('button', { name: 'Gerar código de emparelhamento' })).toBeEnabled();
   simulador.rotas['GET /postos'] = () => resposta(200, { itens: [] });
   await utilizador.click(screen.getByRole('button', { name: 'Tentar novamente' }));
   expect(await screen.findByText('Ainda não há Postos.')).toBeVisible();

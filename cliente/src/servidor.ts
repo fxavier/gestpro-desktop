@@ -40,11 +40,11 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   NOME_UTILIZADOR_EM_USO: 'Já existe um utilizador com esse nome de utilizador.',
   ULTIMO_ADMINISTRADOR: 'A Instalação tem de manter pelo menos um administrador activo.',
   LIMITE_DE_UTILIZADORES: 'A Licença não permite mais utilizadores activos.',
-  INSTALACAO_EM_LEITURA: 'A Instalação está em Leitura: pode consultar e exportar, mas não iniciar nem emitir.',
+  INSTALACAO_EM_LEITURA: 'A Instalação está em Leitura: pode consultar, mas não iniciar nem emitir. Um administrador exporta tudo em «Exportar os dados».',
   RELOGIO_RECUADO: `O relógio do servidor está atrasado. Acerte-o para voltar a emitir. ${RELOGIO_CERTO}`,
   MODULO_DESLIGADO: 'Este módulo está desligado.',
   MODULO_INDISPONIVEL: 'Este módulo não está disponível nesta Instalação.',
-  MODULO_EM_LEITURA: 'Este módulo está em Leitura: só pode consultar e exportar.',
+  MODULO_EM_LEITURA: 'Este módulo está em Leitura: só pode consultar. Um administrador exporta tudo em «Exportar os dados».',
   MODULO_COM_DEPENDENTES: 'Há módulos ligados que precisam deste. Desligue-os primeiro.',
   MODULO_SEM_DIREITO: 'A Licença não inclui este módulo.',
   MODULO_DEPENDENCIA_INACTIVA: 'Falta activar um módulo de que este depende.',
@@ -156,6 +156,7 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   PERIODO_PROVISORIO_INDISPONIVEL:
     'Não há um Período provisório para iniciar. Só existe num computador novo, depois de repor uma cópia que traga a Licença do anterior ainda dentro da Tolerância.',
   PERIODO_PROVISORIO_JA_USADO: 'O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação.',
+  EXPORTACAO_EM_CURSO: 'Já há uma exportação a decorrer, neste ou noutro Posto. Espere que acabe e exporte outra vez.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {

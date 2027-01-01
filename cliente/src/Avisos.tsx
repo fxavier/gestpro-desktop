@@ -40,8 +40,8 @@ function useAvisosDaLicenca() {
     ),
     licenca?.situacao === 'LEITURA' && (
       <p key="leitura" className="aviso urgente">
-        <strong>Instalação em Leitura.</strong> {porqueLeitura(licenca)} Pode consultar, exportar e fechar o que ficou a
-        meio; não se inicia nem se emite nada.
+        <strong>Instalação em Leitura.</strong> {porqueLeitura(licenca)} Pode consultar e fechar o que ficou a meio; não
+        se inicia nem se emite nada. Um administrador exporta tudo em «Exportar os dados».
       </p>
     ),
     licenca?.relogioRecuado && (
