@@ -44,6 +44,7 @@ jobs:
           key: pg-18.7-3-${{ runner.os }}
       - name: PostgreSQL 18
         run: .github/scripts/postgres.sh
+      - run: node --test instaladores/pacote-de-teste.test.mjs
       - name: Compilar e testar
         working-directory: servidor
         run: ./gradlew build --console=plain
