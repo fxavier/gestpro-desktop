@@ -548,6 +548,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contabilidade/contas/{codigo}/lancamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O que se lançou numa conta entre dois dias de Maputo, inclusive, do mais antigo para o mais recente, 50 por página. Os débitos e os créditos somam os do balancete do mesmo período.
+         *     NAO_ENCONTRADO se a conta não existir.
+         */
+        get: operations["listarLancamentosDaConta"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/contabilidade/lancamentos/{id}": {
         parameters: {
             query?: never;
@@ -2474,6 +2494,27 @@ export interface components {
             historico: string;
             valorTotal: components["schemas"]["Dinheiro"];
             partidas: components["schemas"]["Partida"][];
+        };
+        PaginaLancamentosDaConta: {
+            itens: components["schemas"]["LancamentoDaConta"][];
+            /** @description De todas as páginas */
+            total: number;
+        };
+        /** @description Uma partida desta conta. Um lançamento com duas aparece duas vezes */
+        LancamentoDaConta: {
+            /** Format: uuid */
+            lancamento: string;
+            /** Format: date-time */
+            data: string;
+            diario: string;
+            periodo: string;
+            /** @description Seis algarismos */
+            numero: string;
+            /** @description O da partida */
+            historico: string;
+            /** @enum {string} */
+            lado: "DEBITO" | "CREDITO";
+            valor: components["schemas"]["Dinheiro"];
         };
         PedidoDeLinha: {
             /** Format: uuid */
@@ -4736,6 +4777,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Balancete"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarLancamentosDaConta: {
+        parameters: {
+            query: {
+                de: string;
+                ate: string;
+                pagina?: number;
+            };
+            header?: never;
+            path: {
+                codigo: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaLancamentosDaConta"];
                 };
             };
             default: components["responses"]["Erro"];
