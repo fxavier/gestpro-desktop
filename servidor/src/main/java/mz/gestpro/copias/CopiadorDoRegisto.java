@@ -1,6 +1,7 @@
 package mz.gestpro.copias;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -30,6 +31,8 @@ class CopiadorDoRegisto implements SmartLifecycle {
     private volatile long aEscrever;
     private final List<Thread> presos = new ArrayList<>();
     private String ultimoAviso;
+    /** Se este processo já lá escreveu alguma coisa. */
+    private volatile boolean jaEscreveu;
 
     @Autowired
     CopiadorDoRegisto(DestinoDasCopias destino, RegistoParaCopiar registo, DiscoDoDestino disco) {
@@ -88,9 +91,16 @@ class CopiadorDoRegisto implements SmartLifecycle {
             if (visto.erro() != null) throw new Falha(visto.erro());
             if (visto.registoIlegivel()) throw new IOException("ilegível");
             var novo = registo.paraODestino(visto.registo());
-            if (novo.isEmpty()) return;
-            aEscrever = System.nanoTime() | 1;
-            disco.<RuntimeException>gravar(onde.pasta(Destino.REGISTO), saida -> saida.write(novo.get()));
+            var ficheiro = onde.pasta(Destino.REGISTO);
+            if (novo.isPresent()) {
+                aEscrever = System.nanoTime() | 1;
+                disco.<RuntimeException>gravar(ficheiro, saida -> saida.write(novo.get()));
+            } else if (!jaEscreveu && visto.registo().isPresent()) {
+                // Já está igual, ou não se lhe pode tocar: só a data muda. É por ela que quem instala sabe que o serviço escreve aqui.
+                aEscrever = System.nanoTime() | 1;
+                renovarData(ficheiro);
+            } else return;
+            jaEscreveu = true;
             ultimoAviso = null;
         } catch (Falha | IOException | RuntimeException e) {
             var porque = e instanceof Falha f ? f.erro.name() : e.getClass().getName();
@@ -98,6 +108,14 @@ class CopiadorDoRegisto implements SmartLifecycle {
             ultimoAviso = porque; // uma pen fora de casa dizia o mesmo de 15 em 15 minutos
         } finally {
             if (eOActual()) aEscrever = 0;
+        }
+    }
+
+    private void renovarData(Path ficheiro) throws Falha {
+        try {
+            disco.renovarData(ficheiro);
+        } catch (IOException e) {
+            throw new Falha(ErroDeCopia.DESTINO_INACESSIVEL);
         }
     }
 

@@ -1,4 +1,7 @@
 #!/bin/sh
 # Também depois de uma actualização ou remoção que não foi avante: volta a pôr tudo a correr.
 set -e
-exec /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh instalar
+# Se recuou porque outra operação tem o trinco, nada parou, e é ela que volta a arrancar o que precisar.
+trinco=/run/gestpro-instalacao.lock
+case "$1" in abort-*) if [ -e $trinco ]; then chmod 600 $trinco; flock -n $trinco true || exit 0; fi ;; esac
+exec /usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh instalar 300

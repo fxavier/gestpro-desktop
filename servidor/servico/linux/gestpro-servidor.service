@@ -6,6 +6,8 @@ StartLimitIntervalSec=0
 [Service]
 User=gestpro-servidor
 Group=gestpro-servidor
+# Sem isto, num sistema sem língua definida, a JVM não abre pastas com acentos no nome.
+Environment=LC_CTYPE=C.UTF-8
 ExecStart="@JAVA@" -XX:+ExitOnOutOfMemoryError -jar /usr/lib/gestpro/servidor.jar --spring.config.import=file:/etc/gestpro/servidor.properties --gestpro.dados=/var/lib/gestpro/dados
 # A JVM sai com 143 quando lhe pedem para parar.
 SuccessExitStatus=143

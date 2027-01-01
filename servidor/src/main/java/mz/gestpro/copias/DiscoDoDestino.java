@@ -15,6 +15,7 @@ import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -49,6 +50,11 @@ class DiscoDoDestino {
         } finally {
             Files.deleteIfExists(parte);
         }
+    }
+
+    /** Sem mexer no conteúdo. Falha onde não se pode escrever. */
+    void renovarData(Path ficheiro) throws IOException {
+        Files.setLastModifiedTime(ficheiro, FileTime.fromMillis(System.currentTimeMillis()));
     }
 
     static void sincronizar(Path caminho) throws IOException {
