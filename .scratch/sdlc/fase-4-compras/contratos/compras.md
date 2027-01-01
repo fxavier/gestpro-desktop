@@ -1,9 +1,9 @@
 # Contratos de Compras (RASCUNHO)
 
 Para o coordenador fechar **ao mesmo tempo** que os da fase 3 (`fase-3-piloto/plano.md`, 2.3), antes de qualquer pista. Base: c103b99. Regras e provas: `../regras/compras.md` (C-n, G-n, N-n).
-Corpos, filtros e estados aceites por operação: `operacoes.md`. Tabelas: `nucleo-dividas.sql`, `inventario-recepcao.sql`, `compras.sql`, por esta ordem. Aplicam-se por cima de V1 a V23 no PostgreSQL 18, e as barreiras da base recusaram os 13 casos tentados. Os ficheiros não têm número: a V24 pode ser da fase 3.
+Corpos, filtros e estados aceites por operação: `operacoes.md`. Tabelas: `nucleo-dividas.sql`, `inventario-recepcao.sql`, `compras.sql`, por esta ordem. Aplicam-se por cima de V1 a V23 no PostgreSQL 18, e as barreiras da base recusaram os 14 casos tentados e aceitaram os legítimos. Os ficheiros não têm número: a V24 pode ser da fase 3.
 
-O que está marcado **[novo]** saiu da revisão e não estava nas nove recomendações aceites: precisa de um sim (secção 9).
+O que está marcado **[novo]** saiu da revisão e não estava nas nove recomendações aceites: segue **por recomendação nossa**, ainda sem resposta do utilizador (secção 9).
 
 ## 1. Donos
 
@@ -75,7 +75,7 @@ public interface Stock {
 }
 ```
 
-O armazém é obrigatório se alguma linha aceite controlar stock, e por isso Compras tem de o saber antes: usa `Produtos.trancar` e decide por `controlaStock`. Se vier sem ser preciso, grava-se tal como veio, para o mesmo pedido repetido ser igual ao gravado.
+O armazém é obrigatório se alguma linha aceite controlar stock, e por isso Compras tem de o saber antes: usa `Produtos.trancar` e decide por `controlaStock`. Se vier sem ser preciso, grava-se tal como veio, para o mesmo pedido repetido ser igual ao gravado. Venha ou não a ser preciso, verifica-se sempre com `Armazens.exigirActivo`, **depois** de ver se o pedido é repetido: inexistente dá `NAO_ENCONTRADO`, não um erro da chave estrangeira, e uma repetição não falha por o armazém se ter desactivado entretanto.
 
 `StockNaBase.Razao` e o enum `documentoTipo` de `api-v1.yaml` recebem `RecebimentoCompra`, senão a consulta de movimentos falha.
 
@@ -110,7 +110,16 @@ O `enum` passa a dizer duas coisas de cada tipo, e deixa de haver a lista `Regis
 - **Ano anterior:** hoje uma série só nasce no ano corrente ou no seguinte (`SeriesNaBase.numerar`). Uma factura de Dezembro registada em Janeiro, numa loja que não tinha registado nenhuma nesse ano, dava `SERIE_NAO_ENCONTRADA`.
 - Entram no Registo externo e em `ENCERRAR` como todas, só com o número.
 - **Prefixo de um tipo que ainda não tem série:** `criarSeFaltar` só herda o sufixo de uma série aberta **do mesmo tipo**. Um tipo novo, numa base que já encerrou séries, nascia com o prefixo simples, contra `servidor.md` («nenhum prefixo simples nasce depois de se encerrar»), e podia repetir um número: emite-se `PC/2027/000001`; o computador morre; num novo repõe-se, com um programa de antes desta fase, uma cópia também de antes; encerra-se, e só os tipos antigos ganham sufixo; actualiza-se, e sai outro `PC/2027/000001`. Sem série aberta do mesmo tipo, herda-se o sufixo de qualquer série aberta que o tenha (são todos iguais, da última decisão).
-- **Testes obrigatórios na série do coordenador:** o caso do ponto anterior; e uma cópia de antes desta migração, reposta ao lado de um registo que já tem `CP/2027`. A base não conhece a série; o número não pode voltar a sair.
+- **Nenhum tipo da fase 2 cai neste caso.** `ENCERRAR` abre uma série por cada `Tipo.values()` (`DecisaoDasSeries.encerrar`), por isso só fica de fora um tipo que o programa que encerra não conheça. Os sete de hoje já existiam todos em cbbfd87, antepassado de 7100020, o commit que trouxe o Registo externo e `ENCERRAR`; 7100020 e c103b99 (ponta da integração da fase 2) têm os mesmos sete. O programa que está em `main` só conhece `FATURA`, mas não sabe encerrar. As facturas de contingência não têm série. O caso nasce com o primeiro tipo que uma fase posterior acrescente, seja ela qual for: a correcção tem de entrar com esse tipo ou antes.
+- **O teste que o mostra vermelho antes da correcção** (`umTipoNovoDepoisDeEncerrarNaoNasceComOPrefixoSimples`, ao lado de `MigracaoDoRegistoTest`, sobre `CenarioDeReposicao`):
+  1. emitir uma factura e um pedido: `FAT/2027/000001` e `PC/2027/000001`. Este último já está nas mãos do fornecedor;
+  2. parar; pôr a base como a deixaria um programa de antes desta fase (desfazer a migração, como `voltarAV16`, e apagar as séries dos cinco tipos novos) e apagar o registo: é o computador novo com a cópia antiga;
+  3. encerrar **como o programa antigo**, que só conhece sete tipos. O teste não tem esse programa: arranca-se o de hoje, decide-se `ENCERRAR`, pára-se, e apagam-se outra vez da base e do registo as séries dos cinco tipos novos. Confirmar antes de seguir que `FAT-XXXX/2027` está aberta e que não há nenhuma série `PEDIDO_COMPRA`, senão o teste não prova nada;
+  4. arrancar, o que volta a aplicar a migração, e criar um pedido de 2027.
+  - Vermelho hoje: sai `PC/2027/000001`, o mesmo número do passo 1. Verde depois: `PC-XXXX/2027/000001`, com o `XXXX` da factura do passo 3.
+  - Contraprova, verde antes e depois: numa base que nunca encerrou, o primeiro pedido é `PC/2027/000001`.
+  - Ainda não foi corrido: precisa dos tipos novos no `enum`, que é código do produto.
+- **Outro teste obrigatório na série do coordenador:** uma cópia de antes desta migração, reposta ao lado de um registo que já tem `CP/2027`. A base não conhece a série; o número não pode voltar a sair.
 
 Anos: `REQ` e `PC` pela data do documento; `RFQ` e um `PC` convertido, por hoje; `CP` pela emissão ou recepção; `PAG` pela data do pagamento. Tudo na mesma transacção do documento: nenhum número se perde (no gespro perdem-se, C-63).
 
@@ -118,7 +127,7 @@ Anos: `REQ` e `PC` pela data do documento; `RFQ` e um `PC` convertido, por hoje;
 
 Encaixa em `servidor.md`, «Ordem das trancas em toda a aplicação», com `periodo:` da fase 3 no fim do nível 2. Texto a acrescentar a cada nível:
 
-1. `requisicao:`, `cotacao:`, `pedido:`, `recepcao:`, `conta-pagar:`, `pagamento:` com o `id` do Posto (nenhuma operação usa mais de uma);
+1. `circuito:`, `requisicao:`, `cotacao:`, `pedido:`, `recepcao:`, `conta-pagar:`, `pagamento:` com o `id` do Posto (nenhuma operação usa mais de uma);
 2. as linhas de `circuito_aprovacao` (`FOR SHARE` ao submeter e enviar, `FOR NO KEY UPDATE` ao mudar), `requisicao_compra`, `cotacao_compra`, `pedido_compra`, `fornecedor` (`FOR NO KEY UPDATE`, só ao registar uma conta com número de documento), `conta_pagar`; depois `nucleo:taxas`; **por fim `periodo:AAAA-MM`, partilhada**;
 3. a sessão de caixa, com `exigirAbertaComSaldo`;
 4. produtos `FOR SHARE`, saldos;
@@ -134,6 +143,8 @@ Encaixa em `servidor.md`, «Ordem das trancas em toda a aplicação», com `peri
 | Cancelar conta | | conta, `periodo:` de hoje | | | | `CP` |
 | Pagar | `pagamento:` | conta, `periodo:` do pagamento | caixa | | PAG | `CX` ou `BN` |
 | Submeter, enviar, decidir | | circuito, requisição ou pedido | | | | |
+| Criar um circuito | `circuito:` | | | | | |
+| Mudar ou activar um circuito | | circuito | | | | |
 | Responder, adjudicar, cancelar e enviar uma cotação | | cotação | | | | |
 | Editar, cancelar requisição ou pedido; confirmar, pôr em trânsito, fechar em falta | | requisição ou pedido | | | | |
 | Criar requisição ou cotação | `requisicao:` ou `cotacao:` | | | | REQ ou RFQ | |
@@ -170,7 +181,7 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 | `POST /compras/cotacoes` | `compras:cotacao:criar` | EMISSAO |
 | `POST …/{id}/envio` | `compras:cotacao:enviar` | ESCRITA |
 | `PUT …/{id}/respostas/{fornecedor}` | `compras:cotacao:resposta` | ESCRITA |
-| `POST …/{id}/adjudicacao` `{fornecedor, observacoes}` | `compras:cotacao:adjudicar` | ESCRITA |
+| `POST …/{id}/adjudicacao` `{fornecedor}` | `compras:cotacao:adjudicar` | ESCRITA |
 | `POST …/{id}/cancelamento` `{motivo}` | `compras:cotacao:cancelar` | ESCRITA |
 | `GET /compras/pedidos`, `/{id}` (com recepções e a dívida de cada uma) | `compras:ver` | CONSULTA |
 | `POST /compras/pedidos` | `compras:pedido:criar` | EMISSAO |
@@ -200,7 +211,7 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 - **Conversão:** linhas, quantidades e preços da cotação vencedora, sem desconto; recusa `COTACAO_INCOMPLETA` se faltar o preço de alguma. Taxa: a do produto no dia; sem produto, a NORMAL; sem nenhuma, `TAXA_IVA_SEM_VIGENCIA`. Uma cotação e uma requisição convertem-se uma só vez.
 - **Aprovação:** ao submeter ou enviar com um circuito activo grava-se a fotografia de **todos** os níveis cuja banda inclui o valor (limites incluídos); nenhum: o mais alto. Nível corrente: o primeiro, por ordem, sem quórum. Só nesse se decide, uma vez cada pessoa. Uma rejeição acaba com o documento. Sem circuito activo, a requisição fica APROVADA e o pedido confirma-se à mão. Cada aprovador verifica-se (activo, com `compras:aprovacao:decidir`) ao gravar o circuito e outra vez ao submeter ou enviar: `APROVADOR_SEM_PERMISSAO`, com os nomes nos detalhes. Se deixar de o poder ser depois disso e o quórum ficar impossível, cancela-se o documento, que em EM_APROVACAO e em ENVIADO se pode cancelar.
 - **Pedido com circuito:** em ENVIADO com aprovações por decidir, `confirmacao` recusa com `PEDIDO_EM_APROVACAO`. O último quórum põe-no CONFIRMADO; a rejeição, CANCELADO, com o motivo.
-- **Conta à mão:** lança na data do documento, ou na da emissão se não houver. Com bloco `iva`: D conta base, D 4432x IVA, C 421; sem ele: D conta total, C 421. `base > 0`, `base + IVA = valor`, e o IVA não se afasta de `base × taxa` mais de 0,01: senão `IVA_NAO_BATE`. Taxa da categoria NORMAL no dia do documento. **[novo]** o gespro não confere o IVA com a taxa. O mesmo número de documento do mesmo fornecedor, no mesmo ano, só entra uma vez enquanto a conta não for cancelada: lê-se com o fornecedor trancado.
+- **Conta à mão:** lança na data do documento, ou na da emissão se não houver. Com bloco `iva`: D conta base, D 4432x IVA, C 421; sem ele: D conta total, C 421. `base > 0`, `base + IVA = valor`, e `IVA ≤ base × taxa + 1,00`: senão `IVA_NAO_BATE`. Taxa da categoria NORMAL no dia do documento. **[novo]** o gespro não confere o IVA com a taxa. Só há limite de cima, que é o que impede deduzir a mais: o metical de folga é para o IVA arredondado linha a linha, e um IVA abaixo é o de uma factura que também tem linhas isentas (base 200, IVA 16). Por isso a base tributável de uma conta **não** se lê de `base`: o apuramento da fase 3 tira-a de `IVA ÷ taxa`, ou pede-a à parte. O mesmo número de documento do mesmo fornecedor, no mesmo ano, só entra uma vez enquanto a conta não for cancelada: lê-se com o fornecedor trancado.
 - **Cancelar conta:** estorno com a data de hoje, no diário `CP`. Nem de recepção, nem com pagamentos.
 - **Pagar:** D 421, C conta do meio; origem `PAGAMENTO`, documento `PagamentoFornecedor`. Não mais do que falta, sem tolerância. Data não anterior à emissão.
 - **Vencimento:** data + dias de pagamento do fornecedor. Vencida é estar em falta com o dia de Maputo do vencimento já passado, mesmo paga em parte.
@@ -253,7 +264,9 @@ As nove recomendações estão aceites (2027-01-01). O que mudava se uma voltass
 | 8 | Sessão indicada pelo Posto, recusa sem saldo | Nada a mudar na base |
 | 9 | 211 cresce sem custo das vendas: **por confirmar pelo contabilista** | Só lançamentos futuros; os feitos corrigem-se por estorno |
 
-## 9. Por decidir, que a revisão trouxe
+## 9. O que a revisão trouxe: por recomendação nossa
+
+Nenhuma destas tem resposta do utilizador. Os contratos seguem com a recomendação, e o coordenador leva-as. A 10 e a 13, como a 9 da secção 8, são de contabilidade: **por confirmar pelo contabilista**. A 6 ficou aceite com as nove; o que falta dela (a conta das linhas sem stock) é a 10.
 
 | # | Pergunta | Recomendação, já escrita aqui | Desfazer |
 | --- | --- | --- | --- |
@@ -263,3 +276,4 @@ As nove recomendações estão aceites (2027-01-01). O que mudava se uma voltass
 | 13 | IVA a 5% numa conta à mão. O campo `dedutivel` no pacote de taxas, que `regras/compras.md` propunha, contraria `taxas-v1.md` («todos os campos são obrigatórios») e obrigava a mexer no Licenciador | Não mexer no pacote. Só se deduz à taxa da categoria NORMAL; às outras, `IVA_NAO_DEDUTIVEL`, e o valor inteiro vai ao gasto, como o gespro já faz sem tipo de aquisição | Fácil: tirar a recusa. As contas já lançadas cancelam-se e refazem-se |
 | 14 | Contas a debitar numa conta à mão: no gespro qualquer uma, até 421 ou 111 (N-8) | Recusar 11, 12, 42 e 443 | Fácil |
 | 15 | As séries de Compras podem nascer no ano anterior | Sim | Os números emitidos ficam |
+| 16 | Quanto pode o IVA de uma conta à mão passar de `base × taxa` | 1,00 MT, só para cima. Abaixo aceita-se, por causa das facturas com linhas isentas | Fácil: uma constante e um CHECK. As contas lançadas ficam |
