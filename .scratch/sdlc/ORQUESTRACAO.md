@@ -20,7 +20,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 ## Zonas em série (coordenador)
 | O quê | Ramo | Estado |
 | --- | --- | --- |
-| CI leve e fim das execuções repetidas | pista/fase2/ci | enviado, à espera do CI |
+| CI leve e fim das execuções repetidas | pista/fase2/ci (a645dd4) | CI leve verde, 53158895717; entra com a primeira pista da F2, cujo PR prova a matriz completa |
 
 ## Ferramentas
 - Tranca: `pesado.sh`, com `lockf` (a antiga, na pasta temporária da outra sessão, já não se usa). Exclusão, prazo e libertação provados. Medidas em `.claude/worktrees/.ferramentas/medidas.log`; ferramentas do PostgreSQL 18 na mesma pasta.
