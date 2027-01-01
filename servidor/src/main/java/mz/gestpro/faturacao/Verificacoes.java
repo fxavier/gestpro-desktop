@@ -133,6 +133,16 @@ class Verificacoes implements SmartLifecycle {
             porGravar = null;
         } catch (RuntimeException e) {
             LOG.warn("O resultado da verificação de integridade não ficou guardado: {}", e.getClass().getName());
+            if (guardada == numero) esquecerADeAntes(); // senão foi a base que não respondeu, e o disco não tem culpa
+        }
+    }
+
+    /** Depois de reiniciar só há o disco: sem nada lá, verifica-se outra vez; com o de antes, dava-se por bom o que já não se sabe. */
+    private void esquecerADeAntes() {
+        try {
+            ficheiros.apagar(FICHEIRO);
+        } catch (RuntimeException e) {
+            LOG.warn("O resultado anterior da verificação de integridade também não se apagou, e volta a ler-se se o servidor reiniciar: {}", e.getClass().getName());
         }
     }
 

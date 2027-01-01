@@ -12,6 +12,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
 import mz.gestpro.contratos.Ficheiros;
 import org.jooq.impl.DSL;
 import org.junit.jupiter.api.BeforeEach;
@@ -37,6 +38,34 @@ class VerificacoesTest extends CenarioDeFaturacao {
         @Override
         Resultado verificar(int lote) {
             return new Resultado(vezes.incrementAndGet(), List.of(), List.of());
+        }
+    }
+
+    /** O disco do servidor, que não grava enquanto estiver cheio. */
+    private class SemDisco implements Ficheiros {
+        private final BooleanSupplier cheio;
+        private final boolean apaga;
+
+        SemDisco(BooleanSupplier cheio, boolean apaga) {
+            this.cheio = cheio;
+            this.apaga = apaga;
+        }
+
+        @Override
+        public Optional<byte[]> ler(String caminho) {
+            return ficheiros.ler(caminho);
+        }
+
+        @Override
+        public void gravar(String caminho, byte[] conteudo) {
+            if (cheio.getAsBoolean()) throw new UncheckedIOException(new IOException("No space left on device"));
+            ficheiros.gravar(caminho, conteudo);
+        }
+
+        @Override
+        public void apagar(String caminho) {
+            if (!apaga) throw new UncheckedIOException(new IOException("Read-only file system"));
+            ficheiros.apagar(caminho);
         }
     }
 
@@ -234,28 +263,7 @@ class VerificacoesTest extends CenarioDeFaturacao {
         verificacoes.verSeEAltura();
         var cheio = new AtomicInteger(1);
         var integridade = new DeFaz();
-        var semDisco = outras(integridade, new Ficheiros() {
-            @Override
-            public Optional<byte[]> ler(String caminho) {
-                return ficheiros.ler(caminho);
-            }
-
-            @Override
-            public void gravar(String caminho, byte[] conteudo) {
-                if (cheio.get() == 1) throw new UncheckedIOException(new IOException("No space left on device"));
-                ficheiros.gravar(caminho, conteudo);
-            }
-
-            @Override
-            public void apagar(String caminho) {
-                throw new UnsupportedOperationException();
-            }
-
-            @Override
-            public long espacoLivre() {
-                return 0;
-            }
-        }, NUNCA);
+        var semDisco = outras(integridade, new SemDisco(() -> cheio.get() == 1, false), NUNCA);
         semDisco.start();
         try {
             relogio.agora = Instant.parse("2027-01-19T09:00:00Z"); // quatro dias depois
@@ -269,6 +277,32 @@ class VerificacoesTest extends CenarioDeFaturacao {
             assertThat(feitaEmNoDisco()).as("com espaço volta a ficar no disco").isEqualTo("2027-01-23T09:00:00Z");
         } finally {
             relogio.agora = INICIO;
+            semDisco.stop();
+        }
+    }
+
+    /** O servidor que arranca a seguir só tem o disco: mais vale não saber, e verificar outra vez, do que dar por boa a da véspera. */
+    @Test
+    void oResultadoDaVesperaNaoVoltaSeODeHojeNaoSeGravou() {
+        verificacoes.verSeEAltura();
+        var semDisco = outras(new DeFaz(), new SemDisco(() -> true, true), NUNCA);
+        semDisco.start();
+        semDisco.verificar();
+        assertThat(semDisco.ultima().resultado().verificadas()).as("até parar, sabe-se").isEqualTo(1);
+        semDisco.stop();
+        assertThat(outras(new DeFaz(), ficheiros, NUNCA).ultima()).isEqualTo(Verificacoes.Ultima.NENHUMA);
+    }
+
+    /** Num disco que também não deixa apagar não há nada a fazer, mas quem pediu a verificação tem a resposta. */
+    @Test
+    void seTambemNaoSeConsegueApagarQuemPediuTemAResposta() {
+        verificacoes.verSeEAltura();
+        var semDisco = outras(new DeFaz(), new SemDisco(() -> true, false), NUNCA);
+        semDisco.start();
+        try {
+            assertThat(semDisco.verificar().verificadas()).isEqualTo(1);
+            assertThat(semDisco.ultima().resultado().verificadas()).isEqualTo(1);
+        } finally {
             semDisco.stop();
         }
     }
