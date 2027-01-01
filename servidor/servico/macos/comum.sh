@@ -13,7 +13,7 @@ exigir_de_root() {
     if [ -e "$caminho" ]; then
       read -r dono grupo modo <<<"$(stat -f '%u %g %Lp' "$caminho")"
       if [ "$dono" != 0 ] || (( 8#$modo & 2 )) || { (( 8#$modo & 16 )) && [ "$grupo" != 0 ] && [ "$grupo" != 80 ]; }; then
-        echo "«$caminho» tem de ser de root e não pode ser alterado por outras contas: não se instala aqui." >&2
+        echo "«${caminho}» tem de ser de root e não pode ser alterado por outras contas: não se instala aqui." >&2
         exit 1
       fi
     fi
@@ -48,7 +48,7 @@ criar_conta() {
       # A Apple vai até aos 440 e tal, e as pessoas começam em 501.
       gid=450
       while grep -qx "$gid" <<<"$ocupados"; do gid=$((gid + 1)); done
-      [ "$gid" -lt 500 ] || { echo "Não há nenhum número livre para a conta «$conta»." >&2; exit 1; }
+      [ "$gid" -lt 500 ] || { echo "Não há nenhum número livre para a conta «${conta}»." >&2; exit 1; }
     fi
     dscl . -create "/Groups/$conta"
     dscl . -create "/Groups/$conta" PrimaryGroupID "$gid"

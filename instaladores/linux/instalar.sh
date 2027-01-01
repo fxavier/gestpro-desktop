@@ -19,6 +19,12 @@ opcoes=(-o "Dir::Etc::SourceList=$tmp/fontes.list" -o Dir::Etc::SourceParts=- -o
 export DEBIAN_FRONTEND=noninteractive
 apt-get "${opcoes[@]}" -qq update
 pacote=$(cat "$aqui/pacote.txt")
+# Cada passo do pacote volta a pedi-lo. Aqui é para recusar antes de o apt começar. Se não existe, ninguém o tem: não se cria.
+trinco=/run/gestpro-instalacao.lock
+if [ "$pacote" = gest-pro-servidor ] && [ -e $trinco ] && ! { chmod 600 $trinco && flock -n $trinco true; }; then
+  echo 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.' >&2
+  exit 1
+fi
 nova=$(dpkg-deb -f "$aqui"/pacotes/GestPro*.deb Version)
 # Uma instalação cortada a meio, por exemplo por falta de luz, deixa o dpkg à espera disto.
 dpkg --configure -a || true
