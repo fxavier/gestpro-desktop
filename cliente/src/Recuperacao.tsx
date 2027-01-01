@@ -38,6 +38,12 @@ export function useCodigoPorGuardar(servidor: string) {
   const [quisSair, setQuisSair] = useState(false);
   /** Um código que pode ter mudado sem ninguém o ver. Acaba com outro, ou com quem diga que o tem guardado. */
   const [duvida, setDuvida] = useState<unknown>(() => localStorage.getItem(marca) && aviso(INTERROMPIDO));
+  const preso = aGerar || codigo !== undefined;
+  const ultimo = useRef(preso);
+  useLayoutEffect(() => {
+    ultimo.current = preso;
+  }, [preso]);
+  const presoAgora = useCallback(() => ultimo.current, []);
   const avisarDaSaida = useCallback(() => setQuisSair(true), []);
   const marcar = useCallback(() => localStorage.setItem(marca, 'sim'), [marca]);
   useAvisoAoFechar(aGerar);
@@ -69,7 +75,9 @@ export function useCodigoPorGuardar(servidor: string) {
   return {
     codigo,
     /** Não se sai daqui: há um código a caminho ou por guardar. */
-    preso: aGerar || codigo !== undefined,
+    preso,
+    /** O mesmo, para quem ficou à espera de uma resposta e traz o valor de antes. */
+    presoAgora,
     quisSair,
     duvida,
     gerar,
@@ -141,16 +149,12 @@ export function CodigoNovo({ codigo, continuar }: { codigo: string; continuar: (
 export function Recuperacao() {
   const { pode } = useSessao();
   const { data, error, refetch } = useCopias();
-  const { codigo, preso, quisSair, duvida, avisarDaSaida, guardado } = useCodigo();
+  const { codigo, preso, presoAgora, quisSair, duvida, avisarDaSaida, guardado } = useCodigo();
   const [trocado, setTrocado] = useState(false);
   // O router só solta o bloqueio depois de o ecrã mudar: um clique nesse intervalo perdia-se sem se dizer nada.
-  const presoAgora = useRef(preso);
-  useLayoutEffect(() => {
-    presoAgora.current = preso;
-  }, [preso]);
   useBlocker({
     shouldBlockFn: () => {
-      if (!presoAgora.current) return false;
+      if (!presoAgora()) return false;
       avisarDaSaida();
       return true;
     },

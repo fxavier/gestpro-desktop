@@ -191,7 +191,7 @@ export function Ligado({
     [enviar, terminarSessao],
   );
   const porGuardar = useCodigoPorGuardar(servidor.impressaoDigital);
-  const { preso, avisarDaSaida } = porGuardar;
+  const { preso, presoAgora, avisarDaSaida } = porGuardar;
   const contextoSessao = useMemo(
     () => sessao && { utilizador: sessao.utilizador, porPin: sessao.porPin, sair: () => (preso ? avisarDaSaida() : sair(null)) },
     [sessao, sair, preso, avisarDaSaida],
@@ -275,6 +275,11 @@ export function Ligado({
                           recordar={setRecado}
                           mudarServidor={mudarServidor}
                           entrou={(aberta, porPin = false) => {
+                            // Uma entrada atrasada não esconde o código: fecha-se, e entra-se depois de o guardar.
+                            if (presoAgora()) {
+                              void enviar(aberta.testemunho, 'DELETE', '/sessao').catch(() => undefined);
+                              return;
+                            }
                             testemunho.current = aberta.testemunho;
                             setRecado(null);
                             setSessao({ ...aberta, porPin, desde: Date.now() });
