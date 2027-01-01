@@ -32,8 +32,22 @@ CONTA=_gestpro
 SERVIDOR="/Library/Application Support/GestPro"
 DADOS=$SERVIDOR/dados
 PORTO=8443
+TRINCO=/var/run/gestpro-instalacao.lock
 
 falhar() { echo "$*" >&2; exit 1; }
+
+# Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. O macOS não traz o flock: pede-o o perl,
+# e quem fica com ele é o ficheiro aberto aqui. Solta-se quando este processo acabar, mesmo à força.
+trinco() {
+  local saida=0
+  exec 9>"$TRINCO"
+  perl -MFcntl=:flock -e 'open(my $t, ">&=", 9) or exit 2; exit(flock($t, LOCK_EX | LOCK_NB) ? 0 : $!{EWOULDBLOCK} ? 1 : 2)' || saida=$?
+  case $saida in
+    0) ;;
+    1) falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste Mac. Espere que acabe e repita. Nada foi alterado.' ;;
+    *) falhar 'Não se consegue confirmar que não há outra instalação ou reposição a decorrer. Nada foi alterado. Contacte o suporte do GestPro.' ;;
+  esac
+}
 
 # Escreve ao lado e troca: com o disco cheio, fica o ficheiro antigo inteiro.
 escrever() {
@@ -127,6 +141,15 @@ CONF
   mv "$novo/dados" "$DADOS_BD"
 }
 
+# Depois de um corte de energia, a base pode ter de recuperar antes de responder.
+esperar_pela_base() {
+  for _ in $(seq 300); do
+    if "$BIN/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)"; then return; fi
+    sleep 1
+  done
+  return 1
+}
+
 registar_base() {
   local porto
   if porto_ocupado "$(porto_da_base)"; then
@@ -139,11 +162,7 @@ registar_base() {
   chmod 644 "$PLIST_BD"
   launchctl enable system/$SERVICO_BD
   launchctl bootstrap system "$PLIST_BD"
-  # Depois de um corte de energia, a base pode ter de recuperar antes de responder.
-  for _ in $(seq 300); do
-    if "$BIN/pg_isready" -q -h 127.0.0.1 -p "$(porto_da_base)"; then return; fi
-    sleep 1
-  done
+  if esperar_pela_base; then return; fi
   # shellcheck disable=SC2016 # quem o expande é a outra conta
   como_base /bin/sh -c 'tail -n 20 "$1"/log/*.log' - "$DADOS_BD" >&2 || true
   falhar 'A base de dados não arrancou. Os dados não se perderam: pode repetir a instalação.'
@@ -231,11 +250,14 @@ barreira() {
   if [ -n "$acima" ]; then echo "$acima"; elif ! como_conta test -x "$1"; then echo "$1"; fi
 }
 
+# A data do que o serviço escreve no destino. Vazia se não está lá ou não se vê.
+data_do_registo() { como_conta stat -f %m "$1/registo-series.json" 2>/dev/null || true; }
+
 destino() {
-  local pasta disco criada='' onde codigo=0
+  local pasta disco criada='' onde codigo=0 antes depois
   pasta=$(absoluto "$1")
   case $pasta in
-    *[\"\\\$]* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «..» nem mudanças de linha. Nada foi alterado.' ;;
+    *[\"\\\$]* | *'#{'* | *[[:cntrl:]]* | */.. | */../*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «#{», «..» nem mudanças de linha. Nada foi alterado.' ;;
     /Users/Shared/*) ;;
     / | /Users | /Users/* | /private/tmp | /private/tmp/* | /private/var | /private/var/* | /System | /System/* | /Volumes | /dev | /dev/*)
       falhar "O serviço do GestPro não chega a «${pasta}», ou o macOS apaga o que lá está. Escolha um disco externo ou uma pasta como «/Users/Shared/Copias do GestPro». Nada foi alterado." ;;
@@ -254,7 +276,8 @@ destino() {
   [ -d "$pasta" ] || falhar "«${pasta}» não é uma pasta. Nada foi alterado."
   # Só se muda o dono do que está vazio: uma pasta com outras coisas é de alguém. Num disco sem donos não faz nada.
   if ! como_conta test -w "$pasta" && [ -z "$(ls -A "$pasta")" ]; then
-    { chown -h $CONTA:$CONTA "$pasta" && chmod 700 "$pasta"; } 2>/dev/null || true
+    # O chmod segue ligações: com a conta do serviço, uma que alguém ponha aqui entretanto não chega ao que é dos outros.
+    { chown -h $CONTA:$CONTA "$pasta" && como_conta chmod 700 "$pasta"; } 2>/dev/null || true
   fi
   if ! como_conta test -w "$pasta" -a -x "$pasta"; then
     onde=$(barreira "$pasta")
@@ -279,10 +302,17 @@ destino() {
   bash "$SERVICO" configurar "$CONFIG"
   trap voltar_a_arrancar EXIT # mesmo que alguém interrompa isto
   bash "$SERVICO" parar
+  antes=$(data_do_registo "$pasta")
   bash "$SERVICO" arrancar || falhar 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.'
   # O macOS decide o acesso a discos amovíveis pelo programa que começou tudo: o Terminal pode ter um que o serviço não tem.
-  # Só o que o serviço lá escreve prova que chega à pasta.
-  for _ in $(seq 20); do if como_conta test -e "$pasta/registo-series.json"; then return; fi; sleep 1; done
+  # Só o que o serviço lá escreve prova que chega à pasta. Numa pasta já usada o ficheiro está lá, e ao arrancar o serviço
+  # muda-lhe a data. Comparada com a de antes e não com o relógio, que num disco de rede é outro, e em FAT anda de 2 em 2
+  # segundos: o servidor demora mais do que isso a arrancar.
+  for _ in $(seq 20); do
+    depois=$(data_do_registo "$pasta")
+    if [ -n "$depois" ] && [ "$depois" != "$antes" ]; then return; fi
+    sleep 1
+  done
   echo "AVISO: o serviço ainda não escreveu em «${pasta}». Veja o estado das cópias na janela do GestPro. Se o destino lá aparecer com" >&2
   echo "erro, dê o acesso em Definições > Privacidade e segurança > Acesso total ao disco a «$PACOTE/java/bin/java» e repita, ou escolha outra pasta." >&2
 }
@@ -308,9 +338,14 @@ repor() {
   shift
   [ -d "$pasta" ] || falhar "«${pasta}» não existe. Se está numa pen, ligue-a. Nada foi alterado."
   [ -e "$pasta/manifesto.json" ] || falhar "«${pasta}» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+  if [ ! -e "$pasta/base.cms" ]; then
+    echo "A cópia «${pasta}» está incompleta: falta o ficheiro «base.cms». Nada foi alterado." >&2
+    echo 'Escolha outra cópia.' >&2
+    exit 3
+  fi
   como_conta test -r "$pasta/manifesto.json" -a -r "$pasta/base.cms" ||
     falhar "A conta do serviço ($CONTA) não consegue ler «${pasta}». Copie a pasta das cópias inteira para «/Users/Shared/copia-gestpro», dê-lha com «sudo chown -R $CONTA /Users/Shared/copia-gestpro», e repita com a que lá ficou. Nada foi alterado."
-  carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD" || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
+  { carregado $SERVICO_BD || launchctl bootstrap system "$PLIST_BD"; } && esperar_pela_base || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
   # Aconteça o que acontecer, o servidor volta a arrancar: até à troca, a base que havia está intacta.
   trap voltar_a_arrancar EXIT
   trap : INT TERM HUP
@@ -347,10 +382,11 @@ repor() {
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
 case "${1:-}" in
   verificar) verificar ;;
-  instalar) instalar ;;
-  parar) parar_tudo ;;
+  instalar) trinco; instalar ;;
+  parar) trinco; parar_tudo ;;
   remover)
     # Os dados ficam em «GestPro» e «GestPro Base de Dados»: nunca se apagam sozinhos.
+    trinco
     parar_tudo
     bash "$SERVICO" remover
     rm -f "$PLIST_BD"
@@ -379,11 +415,13 @@ case "${1:-}" in
     ;;
   destino)
     [ $# = 2 ] && [ -n "$2" ] || { echo "Uso: $0 destino <pasta>" >&2; exit 2; }
+    trinco
     exigir_instalado
     destino "$2"
     ;;
   repor)
     case "$#${3:-}" in 2 | 3--sem-salvaguarda | 3--so-documentos) ;; *) echo "Uso: $0 repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]" >&2; exit 2 ;; esac
+    trinco
     exigir_instalado
     shift
     repor "$@"

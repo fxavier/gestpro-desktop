@@ -18,6 +18,7 @@ maquina=gestpro-prova-$parte-$versao ecra=gestpro-ecra-$parte-$versao
 imagem=gestpro-limpo:$versao
 BASE=/var/lib/gestpro-bd
 SCRIPT=/usr/lib/gestpro-servidor/pacote/instalacao/gestpro-instalacao.sh
+TRINCO=/run/gestpro-instalacao.lock
 estado=$RUNNER_TEMP/estado-$versao.json
 
 # Nada aqui pergunta nada: uma entrada que ninguém fecha deixava a prova à espera.
@@ -60,6 +61,12 @@ arrancado() {
   for _ in $(seq 60); do case "$(em systemctl is-system-running 2>/dev/null || true)" in running | degraded) return ;; esac; sleep 1; done
   echo 'O sistema não arrancou.' >&2
   return 1
+}
+# O servidor parado mostra que quem o mandou parar já tem o trinco. Não se pergunta pelo trinco: tirava-se a quem o ia pedir.
+sem_servidor() { sh_em 'for _ in $(seq 150); do if [ "$(systemctl is-active gestpro-servidor)" = inactive ]; then exit 0; fi; sleep 0.2; done; echo "O servidor não parou." >&2; exit 1'; }
+prender_o_trinco() {
+  docker exec -d "$maquina" flock $TRINCO sh -c 'touch /run/preso; sleep 300'
+  sh_em 'for _ in $(seq 100); do if [ -e /run/preso ]; then rm /run/preso; exit 0; fi; sleep 0.1; done; exit 1'
 }
 # Uma pen com o seu próprio disco, montada como o /etc/fstab a montaria.
 por_pen() { em mount -o loop /var/tmp/pen.img /mnt/pen; }
@@ -109,6 +116,8 @@ copias() {
   por_pen
 
   termina_com 1 'não chega a «/home/ana/copias»' em $SCRIPT destino /home/ana/copias
+  termina_com 1 'não pode ter aspas' em $SCRIPT destino '/srv/#{1+1}'
+  em test ! -e '/srv/#{1+1}'
   sh_em 'mkdir -p /srv/alheia /srv/fechada/copias /srv/de-outra; echo x >/srv/alheia/carta.txt; chmod 700 /srv/fechada; echo outra >/srv/de-outra/gestpro-destino.txt; chown -R gestpro-servidor: /srv/de-outra'
   termina_com 10 'já tem outras coisas' em $SCRIPT destino /srv/alheia
   termina_com 10 'entrar em «/srv/fechada»' em $SCRIPT destino /srv/fechada/copias
@@ -131,11 +140,28 @@ copias() {
   depois
   passo 'Destino numa pasta e numa pen, com espaços e acentos, e a pen sai e volta'
 
+  # Uma pasta já usada, onde a ferramenta escreve e o serviço só lê: o ficheiro que lá está não prova nada.
+  series=$(em sha256sum "$pen/registo-series.json")
+  sh_em "mkdir -p /etc/systemd/system/gestpro-servidor.service.d; printf '[Service]\nReadOnlyPaths=/mnt/pen\n' >/etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf"
+  termina_com 0 'o serviço ainda não escreveu' em $SCRIPT destino "$pen"
+  sh_em 'journalctl -u gestpro-servidor --no-pager | grep "não se copiou para o destino: DESTINO_INACESSIVEL" >/dev/null
+    rm /etc/systemd/system/gestpro-servidor.service.d/zz-prova.conf; systemctl daemon-reload'
+  termina_com 0 'As cópias de segurança vão para' em $SCRIPT destino "$pen"
+  if grep -q AVISO "$RUNNER_TEMP/dito-$versao.txt"; then cat "$RUNNER_TEMP/dito-$versao.txt" >&2; exit 1; fi
+  [ "$(em sha256sum "$pen/registo-series.json")" = "$series" ]
+  depois
+  passo 'Numa pasta já usada, avisa se o serviço não escreve lá e cala-se se escreve, sem mudar o registo das séries'
+
   sobre_o_estado copiar
   copia=$pen/$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
   depois
   sh_em "cp -a '$copia' '$pen/estragada'; echo x >>'$pen/estragada/base.cms'"
   termina_com 3 'Escolha outra cópia' em $SCRIPT repor "$pen/estragada"
+  em chmod 000 "$pen/estragada/base.cms"
+  em chown root: "$pen/estragada/base.cms"
+  termina_com 1 'não consegue ler' em $SCRIPT repor "$pen/estragada"
+  em rm "$pen/estragada/base.cms"
+  termina_com 3 'está incompleta' em $SCRIPT repor "$pen/estragada"
   depois
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
 
@@ -160,6 +186,36 @@ copias() {
   termina_com 0 'O Código de recuperação que usou' em $SCRIPT repor "$copia" --sem-salvaguarda <<<"$dito"
   sobre_o_estado reposta
   passo 'Cópia reposta com o Código de recuperação, dado na entrada'
+
+  # Dois ao mesmo tempo: o primeiro acaba bem, e o segundo não mexe em nada.
+  local primeiro ocupado='Já há outra instalação, mudança de destino ou reposição'
+  em $SCRIPT repor "$copia" <<<"$dito" >"$RUNNER_TEMP/primeiro-$versao.txt" 2>&1 & primeiro=$!
+  sem_servidor
+  termina_com 1 "$ocupado" em $SCRIPT repor "$copia"
+  if em systemctl is-active --quiet gestpro-servidor; then echo 'O segundo arrancou o servidor, ou o primeiro já tinha acabado.' >&2; return 1; fi
+  wait $primeiro || { cat "$RUNNER_TEMP/primeiro-$versao.txt" >&2; return 1; }
+  grep -q 'outra vez a responder' "$RUNNER_TEMP/primeiro-$versao.txt"
+  sobre_o_estado reposta
+  # Se o primeiro morrer, o trinco solta-se.
+  em $SCRIPT repor "$copia" <<<"$dito" >/dev/null 2>&1 & primeiro=$!
+  sem_servidor
+  sleep 5
+  sh_em "pkill -9 -f '[g]estpro-instalacao.sh repor'; pkill -9 -f '[s]ervidor.jar repor' || true"
+  if wait $primeiro; then echo 'Acabou antes de a matarem.' >&2; return 1; fi
+  sh_em "flock -w 10 $TRINCO true"
+  termina_com 0 'outra vez a responder' em $SCRIPT repor "$copia" <<<"$dito"
+  sobre_o_estado reposta
+  # Os outros recusam pela mesma razão, com o servidor sempre a correr.
+  series=$(em systemctl show -p MainPID --value gestpro-servidor)
+  prender_o_trinco
+  termina_com 1 "$ocupado" em $SCRIPT destino /srv/outra
+  termina_com 1 "$ocupado" em $SCRIPT instalar
+  termina_com 1 "$ocupado" em '/media/GestPro Servidor/instalar.sh'
+  em pkill -f 'sleep 300'
+  em test ! -e /srv/outra
+  [ "$(em systemctl show -p MainPID --value gestpro-servidor)" = "$series" ]
+  depois
+  passo 'Duas reposições ao mesmo tempo: a segunda recusa sem mexer em nada, e se a primeira morrer pode repetir-se'
 }
 
 servidor() {
@@ -289,7 +345,15 @@ servidor() {
   # Uma actualização verdadeira: o mesmo pacote com outra versão. Depois, o antigo por cima dela.
   sh_em 'cp /media/GestPro\ Servidor/pacotes/GestPro*.deb /var/tmp/antigo.deb; cd /var/tmp; dpkg-deb -R antigo.deb novo
     sed -i "s/^Version:.*/Version: 99.1.0/" novo/DEBIAN/control; printf 99.1.0 >novo/usr/lib/gestpro-servidor/pacote/versao.txt
-    sed -i "s/$(dpkg-deb -f antigo.deb Version)/99.1.0/g" novo/DEBIAN/preinst; dpkg-deb -Znone -b novo novo.deb >/dev/null; dpkg -i novo.deb'
+    sed -i "s/$(dpkg-deb -f antigo.deb Version)/99.1.0/g" novo/DEBIAN/preinst; dpkg-deb -Znone -b novo novo.deb >/dev/null'
+  # Com outra operação a decorrer, o pacote recusa e fica tudo como estava, também para o dpkg.
+  antes=$(em systemctl show -p MainPID --value gestpro-servidor)
+  prender_o_trinco
+  termina_com 1 'Já há outra instalação, mudança de destino ou reposição' em dpkg -i /var/tmp/novo.deb
+  sh_em '[ "$(dpkg-query -W -f "\${db:Status-Status} \${Version}" gest-pro-servidor)" = "installed $(dpkg-deb -f /var/tmp/antigo.deb Version)" ]'
+  [ "$(em systemctl show -p MainPID --value gestpro-servidor)" = "$antes" ]
+  em pkill -f 'sleep 300'
+  em dpkg -i /var/tmp/novo.deb
   depois
   if em '/media/GestPro Servidor/instalar.sh' >"$RUNNER_TEMP/recusa-$versao.txt" 2>&1; then echo 'A pasta antiga instalou-se.' >&2; exit 1; fi
   grep -q 'já tem a versão 99.1.0' "$RUNNER_TEMP/recusa-$versao.txt"

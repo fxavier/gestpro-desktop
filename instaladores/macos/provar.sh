@@ -13,6 +13,7 @@ BASE="$SISTEMA/GestPro Base de Dados"
 PROGRAMA="$SISTEMA/GestPro Servidor/pacote"
 SERVIDOR=mz.gestpro.servidor BD=mz.gestpro.base-dados
 DAEMONS=/Library/LaunchDaemons
+TRINCO=/var/run/gestpro-instalacao.lock
 estado=$temp/estado.json
 ocupa=
 
@@ -151,15 +152,26 @@ recusa() { # recusa <mensagem exacta> <comando...>
   grep -qF -- "$esperado" "$temp/recusa.txt" || { cat "$temp/recusa.txt" >&2; falhar "Recusou por outra razão, e não por: $esperado"; }
 }
 
+# O servidor parado mostra que quem o mandou parar já tem o trinco.
+sem_servidor() {
+  for _ in $(seq 300); do sudo launchctl print "system/$SERVIDOR" >/dev/null 2>&1 || return 0; sleep 0.1; done
+  falhar 'O servidor não parou.'
+}
+# Depois de matar uma instalação, espera pelo que ela tinha chamado.
+trinco_livre() {
+  # shellcheck disable=SC2016 # são variáveis do perl
+  sudo perl -MFcntl=:flock -e 'open(my $t, ">>", $ARGV[0]) or die; alarm 10; flock($t, LOCK_EX) or die' "$TRINCO" || falhar 'O trinco não se soltou.'
+}
 as_series() { sudo bash -c 'cd "/Library/Application Support/GestPro/dados/series" && shasum -a 256 * && stat -f "%N %Su %Lp" *'; }
 
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
 copias() {
-  local pasta='/Users/Shared/Cópias da prova' dados="$SISTEMA/GestPro/dados" copia series pdf pen='/Volumes/Cópias GestPro'
+  local codigo_dado pasta='/Users/Shared/Cópias da prova' dados="$SISTEMA/GestPro/dados" copia series pdf pen='/Volumes/Cópias GestPro'
 
   termina_com 1 'não chega a «/Users/ana/copias»' instalacao destino /Users/ana/copias
   termina_com 1 'não está ligado' instalacao destino '/Volumes/Não está cá/copias'
-  if [ -e /Users/ana ] || [ -e '/Volumes/Não está cá' ]; then falhar 'A recusa deixou uma pasta.'; fi
+  termina_com 1 'não pode ter aspas' instalacao destino '/Users/Shared/#{1+1}'
+  if [ -e '/Users/Shared/#{1+1}' ] || [ -e /Users/ana ] || [ -e '/Volumes/Não está cá' ]; then falhar 'A recusa deixou uma pasta.'; fi
   sudo bash -ec 'umask 022; cd /Users/Shared; mkdir -p alheia fechada/copias de-outra; echo x >alheia/carta.txt; chmod 700 fechada
     echo outra >de-outra/gestpro-destino.txt; chown -R _gestpro de-outra'
   termina_com 10 'já tem outras coisas' instalacao destino /Users/Shared/alheia
@@ -178,16 +190,34 @@ copias() {
   [ "$(stat -f '%Su %Lp' "$pasta")" = '_gestpro 700' ]
   passo 'Destino numa pasta com espaços e acentos'
 
+  # Uma pasta já usada, onde a ferramenta escreve e o serviço não muda o registo: o ficheiro que lá está não prova nada.
+  series=$(sudo shasum -a 256 "$pasta/registo-series.json")
+  sudo chflags uchg "$pasta/registo-series.json"
+  termina_com 0 'o serviço ainda não escreveu' instalacao destino "$pasta"
+  sudo chflags nouchg "$pasta/registo-series.json"
+  termina_com 0 'As cópias de segurança vão para' instalacao destino "$pasta"
+  if grep -q 'ainda não escreveu' "$temp/dito.txt"; then falhar 'Avisou, e o serviço chega à pasta.'; fi
+  [ "$(sudo shasum -a 256 "$pasta/registo-series.json")" = "$series" ]
+  depois
+  passo 'Numa pasta já usada, avisa se o serviço não escreve lá e cala-se se escreve, sem mudar o registo das séries'
+
   sobre_o_estado copiar
   copia=$pasta/$(sed -n 's/.*"copia":{"nome":"\([^"]*\)".*/\1/p' "$estado")
   depois
   sudo cp -Rp "$copia" "$pasta/estragada"
   echo x | sudo tee -a "$pasta/estragada/base.cms" >/dev/null
   termina_com 3 'Escolha outra cópia' instalacao repor "$pasta/estragada"
+  sudo chown root "$pasta/estragada/base.cms"
+  sudo chmod 000 "$pasta/estragada/base.cms"
+  termina_com 1 'não consegue ler' instalacao repor "$pasta/estragada"
+  sudo rm "$pasta/estragada/base.cms"
+  termina_com 3 'está incompleta' instalacao repor "$pasta/estragada"
   depois
   passo 'Cópia feita e provada; uma estragada recusa-se e o servidor volta com os mesmos dados'
 
   series=$(as_series)
+  tirar $SERVIDOR
+  tirar $BD # repor arranca-a, e espera por ela
   termina_com 0 'gestpro_antes_' instalacao repor "$copia"
   [ "$(as_series)" = "$series" ]
   # O que se diz para apagar o que ficou é mesmo assim que se apaga.
@@ -206,30 +236,60 @@ copias() {
   sudo mv "$dados/copias/chave-local.pem" "$temp/chave-local.pem"
   # Sem terminal, e com uma entrada que ninguém fecha: tem de acabar, e não ficar à espera do Código.
   termina_com 5 'Código de recuperação que valia' instalacao repor "$copia" < <(exec sleep 90 >/dev/null 2>&1)
-  termina_com 0 'O Código de recuperação que usou' instalacao repor "$copia" --sem-salvaguarda \
-    <<<"$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")"
+  codigo_dado=$(sed -n 's/.*"codigoRecuperacao":"\([^"]*\)".*/\1/p' "$estado")
+  termina_com 0 'O Código de recuperação que usou' instalacao repor "$copia" --sem-salvaguarda <<<"$codigo_dado"
   sobre_o_estado reposta
   passo 'Cópia reposta com o Código de recuperação, dado na entrada'
 
-  # Um disco externo, montado por quem usa o Mac e por isso sem donos. O macOS pode não deixar o serviço lá chegar.
+  # Dois ao mesmo tempo: o primeiro acaba bem, e o segundo não mexe em nada.
+  local primeiro antes ocupado='Já há outra instalação, mudança de destino ou reposição'
+  instalacao repor "$copia" <<<"$codigo_dado" >"$temp/primeiro.txt" 2>&1 & primeiro=$!
+  sem_servidor
+  termina_com 1 "$ocupado" instalacao repor "$copia"
+  if sudo launchctl print "system/$SERVIDOR" >/dev/null 2>&1; then falhar 'O segundo arrancou o servidor, ou o primeiro já tinha acabado.'; fi
+  wait $primeiro || { cat "$temp/primeiro.txt" >&2; falhar 'A primeira reposição falhou.'; }
+  grep -q 'outra vez a responder' "$temp/primeiro.txt"
+  sobre_o_estado reposta
+  # Se o primeiro morrer, o trinco solta-se.
+  instalacao repor "$copia" <<<"$codigo_dado" >/dev/null 2>&1 & primeiro=$!
+  sem_servidor
+  sudo pkill -9 -f 'gestpro-instalacao.sh repor' || true
+  sudo pkill -9 -f 'servidor.jar repor' || true
+  if wait $primeiro; then falhar 'Acabou antes de a matarem.'; fi
+  trinco_livre
+  termina_com 0 'outra vez a responder' instalacao repor "$copia" <<<"$codigo_dado"
+  sobre_o_estado reposta
+  # Os outros recusam pela mesma razão, com o servidor sempre a correr.
+  antes=$(corre $SERVIDOR)
+  rm -f "$temp/preso"
+  sudo perl -MFcntl=:flock -e 'open(my $t, ">>", $ARGV[0]) or die; flock($t, LOCK_EX) or die; open(my $p, ">", $ARGV[1]) or die; sleep 300' "$TRINCO" "$temp/preso" & primeiro=$!
+  for _ in $(seq 100); do if [ -e "$temp/preso" ]; then break; fi; sleep 0.1; done
+  [ -e "$temp/preso" ] || falhar 'Ninguém tem o trinco.'
+  termina_com 1 "$ocupado" instalacao destino /Users/Shared/outra
+  termina_com 1 "$ocupado" instalacao instalar
+  recusa "$ocupado" instalar
+  sudo pkill -f "$temp/preso" || true
+  wait $primeiro || true
+  trinco_livre
+  if [ -e /Users/Shared/outra ]; then falhar 'A recusa deixou uma pasta.'; fi
+  [ "$(corre $SERVIDOR)" = "$antes" ]
+  depois
+  passo 'Duas reposições ao mesmo tempo: a segunda recusa sem mexer em nada, e se a primeira morrer pode repetir-se'
+
+  # Um disco externo, montado por quem usa o Mac e por isso sem donos.
   limite 120 hdiutil create -quiet -size 200m -fs APFS -volname 'Cópias GestPro' "$temp/pen.dmg"
   limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
   termina_com 0 'As cópias de segurança vão para' instalacao destino "$pen/GestPro"
-  if grep -q 'Acesso total ao disco' "$temp/dito.txt"; then
-    sobre_o_estado sem-pen DESTINO_INACESSIVEL
-    echo 'A SABER: aqui o macOS não deixou o serviço chegar ao disco externo, e o destino disse-o.'
-  else
-    sobre_o_estado destino "$pen/GestPro"
-    limite 120 hdiutil detach -quiet "$pen"
-    sobre_o_estado sem-pen
-    limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
-    depois
-    echo 'O serviço chega ao disco externo, que saiu e voltou.'
-  fi
+  if grep -q 'ainda não escreveu' "$temp/dito.txt"; then falhar 'O macOS não deixou o serviço chegar ao disco externo.'; fi
+  sobre_o_estado destino "$pen/GestPro"
+  limite 120 hdiutil detach -quiet "$pen"
+  sobre_o_estado sem-pen
+  limite 120 hdiutil attach -quiet -nobrowse "$temp/pen.dmg"
+  depois
   termina_com 0 'As cópias de segurança vão para' instalacao destino "$pasta"
   sobre_o_estado destino "$pasta"
   limite 120 hdiutil detach -quiet "$pen"
-  passo 'Destino num disco externo, e de volta à pasta'
+  passo 'Destino num disco externo, que saiu e voltou, e de volta à pasta'
 }
 
 servidor() {
@@ -274,6 +334,7 @@ servidor() {
   sudo pkill -9 -f 'gestpro-instalacao.sh instalar' || true
   sudo pkill -9 -U _gestprobd || true
   if wait $instalador; then falhar 'A instalação interrompida passou por boa.'; fi
+  trinco_livre
   sudo test -e "$BASE/novo/senha" || falhar 'O corte chegou tarde.'
   if sudo test -e "$BASE/versao.txt" || sudo test -e "$BASE/dados"; then falhar 'O corte chegou tarde.'; fi
   instalar
@@ -497,6 +558,7 @@ C
   done
   [ -n "$a_meio" ] || falhar 'Não se apanhou a actualização a meio.'
   if wait $instalador; then falhar 'A actualização interrompida passou por boa.'; fi
+  trinco_livre
   [ "$(cat "$PROGRAMA/versao.txt")" = 99.1.0 ]
   [ "$(sudo cat "$BASE/versao.txt")" = "$versao" ]
   passo 'Actualização interrompida depois de trocar os programas'

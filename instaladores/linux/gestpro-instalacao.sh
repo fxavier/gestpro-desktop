@@ -23,8 +23,16 @@ ESCRITA_NO_DESTINO=$PASTA_BD/destino.conf
 CONTA=gestpro-servidor
 DADOS=/var/lib/gestpro/dados
 PORTO=8443
+TRINCO=/run/gestpro-instalacao.lock
 
 falhar() { echo "$*" >&2; exit 1; }
+
+# Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. Solta-se quando este processo e os que
+# ele chamou acabarem, mesmo à força. Os serviços arranca-os o systemd, que não o herda.
+trinco() {
+  exec 9>"$TRINCO"
+  flock -n 9 || falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.'
+}
 
 # Escreve ao lado e troca: com o disco cheio, fica o ficheiro antigo inteiro.
 escrever() {
@@ -184,11 +192,14 @@ barreira() {
   if [ -n "$acima" ]; then echo "$acima"; elif ! como_conta test -x "$1"; then echo "$1"; fi
 }
 
+# A data do que o serviço escreve no destino. Vazia se não está lá ou não se vê.
+data_do_registo() { como_conta stat -c %Y -- "$1/registo-series.json" 2>/dev/null || true; }
+
 destino() {
-  local pasta ponto criada='' onde codigo=0
+  local pasta ponto criada='' onde codigo=0 antes depois
   pasta=$(realpath -m -- "$1")
   case $pasta in
-    *[\"\\\$]* | *[[:cntrl:]]*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$» nem mudanças de linha. Nada foi alterado.' ;;
+    *[\"\\\$]* | *'#{'* | *[[:cntrl:]]*) falhar 'O nome da pasta do destino não pode ter aspas, «\», «$», «#{» nem mudanças de linha. Nada foi alterado.' ;;
     / | /home | /home/* | /root | /root/* | /run | /run/* | /tmp | /tmp/* | /var/tmp | /var/tmp/* | /dev | /dev/* | /proc | /proc/* | /sys | /sys/*)
       falhar "O serviço do GestPro não chega a «$pasta»: o sistema fecha-lhe as pastas pessoais e as temporárias. Escolha outra, por exemplo /mnt/copias/gestpro. Nada foi alterado." ;;
   esac
@@ -200,7 +211,8 @@ destino() {
   [ -d "$pasta" ] || falhar "«$pasta» não é uma pasta. Nada foi alterado."
   # Só se muda o dono do que está vazio: uma pasta com outras coisas é de alguém.
   if ! como_conta test -w "$pasta" && [ -z "$(ls -A -- "$pasta")" ]; then
-    { chown -h $CONTA:$CONTA -- "$pasta" && chmod 700 -- "$pasta"; } 2>/dev/null || true # em FAT32 e exFAT não há donos
+    # O chmod segue ligações: com a conta do serviço, uma que alguém ponha aqui entretanto não chega ao que é dos outros.
+    { chown -h $CONTA:$CONTA -- "$pasta" && como_conta chmod 700 -- "$pasta"; } 2>/dev/null || true # em FAT32 e exFAT não há donos
   fi
   if ! como_conta test -w "$pasta" -a -x "$pasta"; then
     onde=$(barreira "$pasta")
@@ -233,9 +245,16 @@ destino() {
   systemctl daemon-reload
   trap 'systemctl start --no-block $NOME' EXIT # mesmo que alguém interrompa isto
   systemctl stop $NOME
+  antes=$(data_do_registo "$pasta")
   bash "$SERVICO" arrancar || falhar 'O destino ficou escolhido, mas o servidor não arrancou. A razão está acima.'
-  # A ferramenta corre fora das limitações do serviço: só o que ele próprio lá escreve prova que chega à pasta.
-  for _ in $(seq 20); do if [ -e "$pasta/registo-series.json" ]; then return; fi; sleep 1; done
+  # A ferramenta corre fora das limitações do serviço: só o que ele próprio lá escreve prova que chega à pasta. Numa pasta
+  # já usada o ficheiro está lá, e ao arrancar o serviço muda-lhe a data. Comparada com a de antes e não com o relógio, que
+  # num disco de rede é outro, e em FAT anda de 2 em 2 segundos: o servidor demora mais do que isso a arrancar.
+  for _ in $(seq 20); do
+    depois=$(data_do_registo "$pasta")
+    if [ -n "$depois" ] && [ "$depois" != "$antes" ]; then return; fi
+    sleep 1
+  done
   echo "AVISO: o serviço ainda não escreveu em «$pasta». Veja o estado das cópias na janela do GestPro: se o destino lá aparecer com erro, escolha outra pasta." >&2
 }
 
@@ -258,6 +277,11 @@ repor() {
   pasta=$(realpath -m -- "$1")
   shift
   [ -e "$pasta/manifesto.json" ] || falhar "«$pasta» não é a pasta de uma cópia: tem de ser a que tem a data no nome. Nada foi alterado."
+  if [ ! -e "$pasta/base.cms" ]; then
+    echo "A cópia «${pasta}» está incompleta: falta o ficheiro «base.cms». Nada foi alterado." >&2
+    echo 'Escolha outra cópia.' >&2
+    exit 3
+  fi
   como_conta test -r "$pasta/manifesto.json" -a -r "$pasta/base.cms" ||
     falhar "A conta do serviço ($CONTA) não consegue ler «$pasta». Copie a pasta das cópias inteira para /var/lib/gestpro-copia e dê-lha (chown -R $CONTA: /var/lib/gestpro-copia), ou monte a pen com uid=$(id -u $CONTA). Nada foi alterado."
   systemctl start $SERVICO_BD || falhar 'A base de dados não arranca, e sem ela não se repõe. Nada foi alterado.'
@@ -296,10 +320,11 @@ repor() {
 
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
 case "${1:-}" in
-  instalar) instalar ;;
-  parar) parar_tudo ;;
+  instalar) trinco; instalar ;;
+  parar) trinco; parar_tudo ;;
   remover)
     # Os dados ficam em /var/lib e /etc/gestpro: nunca se apagam sozinhos.
+    trinco
     parar_tudo
     bash "$SERVICO" remover
     systemctl disable --quiet $SERVICO_BD 2>/dev/null || true
@@ -326,11 +351,13 @@ case "${1:-}" in
     ;;
   destino)
     [ $# = 2 ] && [ -n "$2" ] || { echo "Uso: $0 destino <pasta>" >&2; exit 2; }
+    trinco
     exigir_instalado
     destino "$2"
     ;;
   repor)
     case "$#${3:-}" in 2 | 3--sem-salvaguarda | 3--so-documentos) ;; *) echo "Uso: $0 repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]" >&2; exit 2 ;; esac
+    trinco
     exigir_instalado
     shift
     repor "$@"

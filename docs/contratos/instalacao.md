@@ -46,7 +46,7 @@ O **Servidor** é um `.pkg` só para Apple Silicon; o **Posto** é um `.dmg` par
 - As recusas acontecem antes de trocar ficheiros. A razão fica no Registo do instalador.
 - O instalador não mexe na firewall; se estiver ligada, os dados de acesso dizem o que fazer.
 - Os registos ficam em `/Library/Logs/GestPro` e rodam sozinhos.
-- **Cópias de segurança:** o serviço e a ferramenta correm com `_gestpro` (`sudo -u _gestpro`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco». **Está por provar.**
+- **Cópias de segurança:** o serviço e a ferramenta correm com `_gestpro` (`sudo -u _gestpro`). As pens montam-se em `/Volumes/<nome>`, sem donos por omissão, e o macOS pode negar a um serviço o acesso a volumes amovíveis até um administrador lhe dar «Acesso total ao disco»; nesse caso `destino` avisa. No CI o serviço chegou a um disco externo sem isso ([execução 53049110913](https://github.com/fxavier/gestpro-desktop/actions/runs/53049110913)), mas é uma imagem de disco numa máquina do GitHub, e não uma pen num Mac de cliente.
 
 ## Regras de quem instala
 
@@ -55,6 +55,7 @@ O **Servidor** é um `.pkg` só para Apple Silicon; o **Posto** é um `.dmg` par
 - Antes de mudar de versão faz-se um `pg_dump` da base, que fica sem cifra e só para administradores. A reposição automática fica para a fase 3.
 - Uma versão mais antiga do que `versao.txt` recusa-se, porque as migrações só andam para a frente. Um `versao.txt` ilegível também.
 - Remover tira os programas e os serviços, e em Windows a regra da firewall. Os dados ficam.
+- Instalar, actualizar, remover, `destino` e `repor` correm um de cada vez. O segundo sai com 1, diz porquê e não mexe em nada, nem pára o serviço. O trinco solta-se sozinho se o primeiro morrer; em Linux, só depois de acabar também o que ele tinha chamado.
 - As palavras-passe nunca vão na linha de comandos, e o PostgreSQL não escreve nos registos as instruções nem os pormenores dos erros.
 
 ## Cópias de segurança e reposição
@@ -80,8 +81,8 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 1. Criar a pasta, se faltar, e dar à conta do serviço o direito de lá escrever, só nessa pasta. Em Linux o serviço corre com `ProtectSystem=strict` e `ProtectHome=yes`: é preciso um `ReadWritePaths=-<pasta>` num ficheiro de `gestpro-servidor.service.d/` (o `-` deixa arrancar sem a pen), e uma pasta em `/home` não serve. Numa pen abre-se o ponto de montagem e não a pasta: com a pasta, o systemd monta-a sobre si própria, e uma pen que saia e volte fica invisível até se reiniciar o serviço. O original fica em `/var/lib/gestpro-bd/destino.conf`, porque remover apaga o do systemd. Uma pen em FAT32 ou exFAT não tem donos: monta-se com `uid=` da conta do serviço.
 2. Correr a ferramenta com `destino <pasta>`, **com a conta do serviço**. Marca a pasta e avisa se está no disco dos dados.
 3. Se saiu com 0, escrever `GESTPRO_COPIAS`, no original e na cópia, e reiniciar o serviço.
-4. Só se muda o dono ou as permissões de uma pasta nova ou vazia (em Windows, também de uma já marcada, e uma pasta vazia fica fechada às outras contas; se o destino for recusado, voltam as que havia). Se a conta do serviço não conseguir escrever, sai com 10, diz porquê e o destino fica o que era.
-5. Depois de reiniciar, esperar que o serviço escreva `registo-series.json` no destino (em Windows, com data posterior ao reinício), e avisar se não o fizer: a ferramenta corre fora das limitações do serviço, e pode chegar onde ele não chega.
+4. Um nome com `$` ou `#{` recusa-se: o servidor lia-os como código (`${…}`, `#{…}`) e ia para outra pasta. Só se muda o dono ou as permissões de uma pasta nova ou vazia (em Windows, também de uma já marcada; uma vazia fica fechada às outras contas, e se o destino for recusado voltam as permissões que havia). Se a conta do serviço não conseguir escrever, sai com 10, diz porquê e o destino fica o que era.
+5. Confirmar que o serviço escreve no destino, e avisar se não: a ferramenta corre fora das limitações dele, e pode chegar onde ele não chega. A regra é a mesma nos três sistemas: **com o serviço parado, lê-se a data de modificação de `registo-series.json` (ou que não existe); depois de arrancar, espera-se até 20 segundos que o ficheiro exista com outra data.** Ao arrancar, o servidor escreve-o ou, se já está igual, só lhe muda a data; se nem isso consegue, regista `DESTINO_INACESSIVEL`. Compara-se com a data anterior e não com o relógio: o de um disco de rede é outro, e em FAT as datas andam de 2 em 2 segundos. O script nunca apaga nem altera esse ficheiro, que é prova.
 
 **O que fica às claras no destino**, para quem apanhar a pen: o `id` da Instalação; o último número, a data e os hashes de cada série; o nome da Empresa e o NUIT, na Licença; as datas das cópias, as versões, o tamanho da base, quantos PDF há e o nome de cada um, que é o identificador da factura. A base e o conteúdo dos PDF vão cifrados.
 
@@ -92,7 +93,7 @@ A conta do serviço tem de poder executar o que está em `pgsql/bin`.
 3. Voltar a arrancar o serviço, corra como correr: até à troca, a base que havia fica intacta.
 4. Mostrar tudo o que a ferramenta escreveu. Diz o nome da base anterior e que Postos e utilizadores rever.
 
-`gestpro-instalacao` sai com o código da ferramenta. Sai com 1 se recusou antes de a chamar, ou se o servidor não voltou a arrancar, e a mensagem diz qual. Em Windows as opções são `-SemSalvaguarda` e `-SoDocumentos`.
+`gestpro-instalacao` sai com o código da ferramenta. Sai com 1 se recusou antes de a chamar (com 3 se à cópia falta `base.cms`), ou se o servidor não voltou a arrancar, e a mensagem diz qual. Em Windows as opções são `-SemSalvaguarda` e `-SoDocumentos`.
 
 **A ferramenta:** `<java> -jar servidor.jar <comando>`, com o Java do pacote.
 
@@ -131,7 +132,7 @@ Em todas, menos 0 e 9, a base que havia fica como estava. Outra saída qualquer 
 
 - **A conta do serviço é obrigatória**, porque o que outra conta escrevesse na pasta de dados o servidor não o conseguia ler. Em Linux, `runuser -u gestpro-servidor --`. Em Windows, onde ninguém entra com `NT SERVICE\GestProServidor` e o sistema recusa a conta a um segundo serviço (erro 1057), é uma tarefa agendada temporária, registada com essa conta e `LogonType` `ServiceAccount`. A documentação da Microsoft só dá esse tipo para as contas de sistema: com a conta virtual está provado no CI, em Windows Server 2025, e **falta provar em Windows 10 e 11**. Se não servir, sai com 8 e nada muda.
 - **O que a tarefa usa** fica numa pasta `ProgramData\GestPro\ferramenta-<id>`, que só a conta do serviço e os administradores lêem: os argumentos, a saída da ferramenta, que o script mostra, e o `--configuracao` com as palavras-passe e o Código. Este último é o Windows que o apaga quando o script acaba, mesmo que o matem; a pasta e a tarefa apagam-se no fim, também com Ctrl-C, e a acção seguinte limpa o que tenha ficado. A tarefa não tem entrada: o Código só se pede depois de uma saída 5, e então repete-se. O limite é de 10 minutos para `destino` e de 12 horas para `repor`; passado ele, sai com 8.
-- **Em Windows, uma acção de cada vez:** `instalar`, `parar`, `remover`, `destino` e `repor` seguram um ficheiro fechado, que o Windows larga se o processo morrer. A segunda sai com 1 e não mexe em nada. Fechar a janela a meio de `repor` deixa o servidor parado; `destino` ou `repor`, na vez seguinte, mostram o que a ferramenta chegou a dizer, limpam e voltam a arrancá-lo.
+- **Em Windows, fechar a janela a meio de `repor`** deixa o servidor parado. `destino` ou `repor`, na vez seguinte, mostram o que a ferramenta chegou a dizer, limpam e voltam a arrancá-lo.
 - **Espaço:** até à troca há três cópias da base no disco dos dados (a actual, a nova e a salvaguarda), e o PostgreSQL escreve a nova duas vezes. A ferramenta exige livres o dobro da base da cópia, mais a actual, se houver salvaguarda, e 300 MB; se não houver, sai com 11 antes de começar. A base `gestpro_antes_<data>` e as `salvaguardas/` nunca se apagam sozinhas; `gestpro-instalacao` deve dizer como as apagar.
 - **A pasta `<dados>/series/` nunca se apaga nem se repõe de uma cópia**, nem para reparar uma instalação: `registo.json` prova os números que saíram e `mostrado.json` guarda o que o destino mostrou deles. São da conta do serviço, com as permissões dos outros ficheiros da pasta, e a ferramenta não lhes toca.
 - **Num computador novo**, instala-se o Servidor, arranca-se uma vez e só depois se repõe. O `id` é outro: é preciso uma Licença nova, encerrar as séries e, para copiar, um destino novo, que pode ser outra pasta do mesmo disco.
