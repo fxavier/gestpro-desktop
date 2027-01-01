@@ -182,3 +182,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - **Decidido**: um módulo desligado à mão esconde também a consulta, como diz a análise; a exportação leva os dados dele na mesma.
 - Instaladores com cópias: revisão APPROVED nos três sistemas. Acerto do comando sugerido em Windows 10 e 11 em 91b0bcd; CI completo 53093131233.
 - Interface 7: suite do servidor 1052/0/1 em 721697a. Instaladores juntos em 7cfb2c6, comandos do ecrã conferidos com os scripts finais. CI a correr; entra logo depois dos instaladores.
+- Instaladores, macOS Apple Silicon: 53093131233 ficou **presa 46 min** e o CI cancelou-a (12 de 13 verdes). Causa por apurar. Afastados: o `sudo pkill` a matar-se a si próprio (53099654198, 0 em 120) e o bloco da reposição morta a meio (53099937342, 0 em 510 voltas). O registo mostra que parou no bloco a seguir, o do trinco ocupado: a repetir em 53104902618. A prova ganhou uma guarda de 30 min que mostra os processos (92ca7b6, por enviar).
+- Interface 7: CI 13 de 13 em 7cfb2c6, execução 53094180076, que já inclui os instaladores. Não se integra antes de se saber se a paragem é da prova ou do produto.
+- Exportação: um teste ficou preso 34 min em `HttpClient.close()` e ocupou a fila; corrida terminada, em correcção na pista.
