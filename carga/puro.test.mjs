@@ -213,7 +213,7 @@ test('só no Windows, e só a recusa de despejar uma pasta, é que se deixa pass
 const MIN = 60_000;
 
 test('um corte começa quando metade dos Postos activos perde a ligação, e acaba na primeira venda', () => {
-  const vigia = vigiaDeCortes(() => 5);
+  const vigia = vigiaDeCortes(() => [1, 2, 3, 4, 5]);
   vigia.perdida(1, 10);
   vigia.perdida(1, 11);
   vigia.perdida(2, 12);
@@ -226,7 +226,7 @@ test('um corte começa quando metade dos Postos activos perde a ligação, e aca
 });
 
 test('com um ou dois Postos têm de cair todos, e o que já voltou não conta', () => {
-  const vigia = vigiaDeCortes(() => 2);
+  const vigia = vigiaDeCortes(() => [1, 2]);
   vigia.perdida(1, 10);
   vigia.ligou(1, 11);
   vigia.perdida(2, 12);
@@ -236,11 +236,82 @@ test('com um ou dois Postos têm de cair todos, e o que já voltou não conta', 
 });
 
 test('sem vendas, a janela fecha dez minutos depois de o servidor voltar a aceitar ligações', () => {
-  const vigia = vigiaDeCortes(() => 1);
+  const vigia = vigiaDeCortes(() => [1]);
   vigia.perdida(1, 0);
   vigia.ligou(1, MIN);
   vigia.venda(30 * MIN);
   assert.deepEqual(vigia.janelas(), [{ inicio: 0, fim: 11 * MIN }]);
   vigia.perdida(1, 40 * MIN);
   assert.equal(vigia.janelas().length, 2);
+});
+
+test('um Posto que sai a meio de um corte, ou antes de a janela abrir, não conta para o seguinte', () => {
+  let activos = [1, 2];
+  const vigia = vigiaDeCortes(() => activos);
+  vigia.perdida(1, 10_000);
+  vigia.perdida(2, 10_000);
+  activos = [1]; // o pico acaba a meio do corte
+  vigia.ligou(1, 18_000);
+  vigia.venda(19_000);
+  vigia.perdida(1, 85_000);
+  vigia.venda(90_000);
+  assert.deepEqual(vigia.janelas(100_000), [{ inicio: 10_000, fim: 19_000 }, { inicio: 85_000, fim: 90_000 }]);
+
+  activos = [1, 2, 3];
+  const outra = vigiaDeCortes(() => activos);
+  outra.perdida(3, 1000); // um só em três não abre janela, e sai a seguir
+  activos = [1, 2];
+  outra.perdida(1, 20_000);
+  outra.perdida(2, 20_000);
+  assert.deepEqual(outra.janelas(21_000), [{ inicio: 20_000, fim: Infinity }]);
+});
+
+test('um Posto com a ligação estragada não faz uma janela começar antes da última venda confirmada', () => {
+  const vigia = vigiaDeCortes(() => [1, 2]);
+  for (let t = 0; t <= 60_000; t += 3000) {
+    vigia.perdida(2, t);
+    vigia.venda(t + 1000); // o outro vende, o servidor está de pé
+  }
+  vigia.perdida(1, 70_000);
+  vigia.perdida(2, 70_000);
+  assert.deepEqual(vigia.janelas(71_000), [{ inicio: 70_000, fim: Infinity }]);
+});
+
+test('quem deixa de dar notícias acaba por não contar', () => {
+  const vigia = vigiaDeCortes(() => [1, 2]);
+  vigia.perdida(2, 0); // preso ou parado por outra razão
+  vigia.perdida(1, 120_000);
+  assert.deepEqual(vigia.janelas(121_000), []);
+});
+
+test('propriedade: com cortes e saídas ao acaso, as janelas não se sobrepõem nem passam do corte mais a margem', () => {
+  const MARGEM = 10_000; // o tempo até à primeira venda depois de o servidor voltar
+  for (let corrida = 0; corrida < 200; corrida++) {
+    const sorte = aleatorio('cortes', corrida);
+    const entre = (a, b) => a + Math.floor(sorte() * (b - a));
+    const cortes = [];
+    for (let t = entre(5000, 40_000); cortes.length < 5; t = cortes.at(-1).fim + entre(15_000, 120_000)) cortes.push({ inicio: t, fim: t + entre(3000, 60_000) });
+    let activos = [1, 2, 3, 4, 5, 6, 7, 8];
+    const vigia = vigiaDeCortes(() => activos);
+    const fim = cortes.at(-1).fim + 30_000;
+    for (let t = 0; t < fim; t += 1000) {
+      if (sorte() < 0.08) activos = [1, 2, 3, 4, 5, 6, 7, 8].slice(0, entre(1, 9));
+      const emCorte = cortes.some((c) => t >= c.inicio && t < c.fim);
+      // Cada Posto activo dá notícias de 1 a 5 s; os outros calam-se.
+      for (const posto of activos) {
+        if ((t / 1000 + posto) % 5 && sorte() < 0.5) continue;
+        if (emCorte) vigia.perdida(posto, t);
+        else vigia.ligou(posto, t);
+      }
+      // Com o servidor de pé há uma venda pelo menos de 5 em 5 s: é o que a margem supõe.
+      if (!emCorte && (t % 5000 === 0 || sorte() < 0.4)) vigia.venda(t);
+    }
+    const janelas = vigia.janelas(fim);
+    janelas.forEach((j, i) => {
+      const onde = `corrida ${corrida}: ${JSON.stringify(j)} em ${JSON.stringify(cortes)}`;
+      if (i) assert.ok(j.inicio >= janelas[i - 1].fim, `começa antes de a anterior acabar, ${onde}`);
+      const corte = cortes.find((c) => j.inicio >= c.inicio && j.inicio < c.fim);
+      assert.ok(corte && j.fim <= corte.fim + MARGEM, `passa do corte, ${onde}`);
+    });
+  }
 });

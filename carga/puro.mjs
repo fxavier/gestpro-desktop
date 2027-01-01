@@ -58,39 +58,54 @@ export function falhasDeNumeracao(numeros) {
 }
 
 const DEPOIS_DE_VOLTAR = 10 * 60_000;
+/** Um Posto em baixo dá notícias pelo menos de 33 em 33 s (o prazo de um pedido e a pausa até o repetir). */
+const SEM_NOTICIAS = 45_000;
 
 /**
  * As janelas de corte que os Postos viram: começa quando a ligação se perde em metade dos activos (em todos, se forem um
  * ou dois) e acaba na primeira venda confirmada, ou 10 minutos depois de o servidor voltar a aceitar ligações. Um 503 ou
  * um pedido lento com a ligação aberta não é um corte: o servidor está lá.
- * @param activos quantos Postos estão a vender neste momento
+ *
+ * Só conta o que é recente e de quem está a vender: uma perda antiga que ficasse na memória fazia a janela seguinte
+ * começar nela, e escondia tudo o que houve no meio.
+ * @param activos os Postos que estão a vender neste momento
  */
 export function vigiaDeCortes(activos) {
-  const emBaixo = new Map(); // posto → desde quando
+  const emBaixo = new Map(); // posto → { desde, ultima }
   const fechadas = [];
   let aberta = null;
   const fechar = (fim) => {
     fechadas.push({ inicio: aberta.inicio, fim });
     aberta = null;
+    emBaixo.clear();
   };
   const passouOPrazo = (t) => aberta?.voltou !== undefined && t > aberta.voltou + DEPOIS_DE_VOLTAR && fechar(aberta.voltou + DEPOIS_DE_VOLTAR);
+  /** O que o tempo e as saídas mudam, antes de se olhar para o que chegou. Devolve os Postos activos. */
+  const acertar = (t) => {
+    passouOPrazo(t);
+    const lista = activos();
+    for (const [posto, perda] of emBaixo) if (!lista.includes(posto) || t - perda.ultima > SEM_NOTICIAS) emBaixo.delete(posto);
+    return lista;
+  };
   return {
     perdida(posto, t = Date.now()) {
-      passouOPrazo(t);
-      if (!emBaixo.has(posto)) emBaixo.set(posto, t);
-      const n = activos();
-      if (emBaixo.size < (n <= 2 ? n : Math.ceil(n / 2))) return;
-      aberta ??= { inicio: Math.min(...emBaixo.values()) };
+      const lista = acertar(t);
+      if (!lista.includes(posto)) return;
+      emBaixo.set(posto, { desde: emBaixo.get(posto)?.desde ?? t, ultima: t });
+      if (emBaixo.size < (lista.length <= 2 ? lista.length : Math.ceil(lista.length / 2))) return;
+      aberta ??= { inicio: Math.min(...[...emBaixo.values()].map((p) => p.desde)) };
       aberta.voltou = undefined; // caiu outra vez antes de haver uma venda
     },
     ligou(posto, t = Date.now()) {
-      passouOPrazo(t);
+      acertar(t);
       emBaixo.delete(posto);
       if (aberta) aberta.voltou ??= t;
     },
     venda(t = Date.now()) {
-      passouOPrazo(t);
+      acertar(t);
+      // Uma venda confirmada prova o servidor de pé: o que se perdeu antes dela não é do corte que vier.
       if (aberta) fechar(t);
+      else emBaixo.clear();
     },
     janelas(agora = Date.now()) {
       passouOPrazo(agora);

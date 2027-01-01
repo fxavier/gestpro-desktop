@@ -47,7 +47,7 @@ const feita = (n, corpo) => ({
  * O que o comando pede, e pouco mais: vender com um id repetido dá o que já há, e um id que se perdeu volta a criar-se.
  * @param aoVender pode responder [estado, corpo] no lugar do normal
  */
-async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer) {
+async function comFalso({ vendas = [], faturasAMais = [], aoVender, aoPedir, postos = 1 } = {}, fazer) {
   const { key, cert, impressao } = certificado();
   const guardadas = new Map(vendas.map((v) => [v.id, v]));
   const pedidos = [];
@@ -82,10 +82,13 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
     pedido.on('end', () => {
       const corpo = partes.length ? JSON.parse(Buffer.concat(partes)) : undefined;
       pedidos.push(`${pedido.method} ${pedido.url}`);
+      const atraso = aoPedir?.(`${pedido.method} ${pedido.url}`, cortar);
       const resposta_ = responder(pedido.method, pedido.url, corpo);
       if (resposta_ === 'CORTE') return void cortar(3000);
       const [estado, dado] = resposta_;
-      resposta.writeHead(estado, { 'Content-Type': 'application/json' }).end(JSON.stringify(dado));
+      const responderAgora = () => resposta.writeHead(estado, { 'Content-Type': 'application/json' }).end(JSON.stringify(dado));
+      if (atraso) setTimeout(responderAgora, atraso);
+      else responderAgora();
     });
   });
   await new Promise((pronto) => servidor.listen(0, '127.0.0.1', pronto));
@@ -103,7 +106,7 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
     marca: 'm',
     segredoAdmin: 's',
     admin: { nome: 'a', palavraPasse: 'p', criado: true },
-    postos: [{ n: 1, segredo: 's1', utilizador: 'u', palavraPasse: 'p', terminal: 't1', id: 'i1' }],
+    postos: Array.from({ length: postos }, (_, i) => ({ n: i + 1, segredo: `s${i + 1}`, utilizador: 'u', palavraPasse: 'p', terminal: 't1', id: `i${i + 1}` })),
     endereco: `https://127.0.0.1:${porto}`,
     impressao,
   };
@@ -121,7 +124,7 @@ async function comFalso({ vendas = [], faturasAMais = [], aoVender } = {}, fazer
 
 function correr(pasta, [comando, ...argumentos]) {
   const programa = fileURLToPath(new URL('carga.mjs', import.meta.url));
-  const filho = spawn(process.execPath, [programa, comando, '--pasta', pasta, ...argumentos], { timeout: 30_000 });
+  const filho = spawn(process.execPath, [programa, comando, '--pasta', pasta, ...argumentos], { timeout: 90_000 });
   let saida = '';
   filho.stdout.on('data', (d) => (saida += d));
   filho.stderr.on('data', (d) => (saida += d));
@@ -288,4 +291,30 @@ test('só a ligação recusada, perdida ou que não se chega a fazer conta como 
     ligacoes.forEach((l) => l.destroy());
     surdo.close();
   }
+});
+
+test('um corte que apanha o fim do pico não esconde o que vem entre ele e o corte seguinte', () => {
+  let inicio;
+  const agendados = [];
+  // A primeira sondagem marca o começo da corrida. Cortes dos 4 aos 8,5 s e dos 32 aos 35 s; entre eles, vendas lentas.
+  const aoPedir = (pedido, cortar) => {
+    if (!inicio && pedido.startsWith('GET /api/v1/saude')) {
+      inicio = Date.now();
+      agendados.push(setTimeout(cortar, 4000, 4500), setTimeout(cortar, 32_000, 3000));
+    }
+    return inicio && Date.now() - inicio > 9000 && pedido.startsWith('POST /api/v1/pos/vendas') ? 1700 : 0;
+  };
+  // O segundo Posto só existe no pico (os primeiros 7,5 s), e vende de 15 em 15 s: sai sem voltar a dar notícias.
+  return comFalso({ aoPedir, postos: 2 }, async ({ pasta, correr }) => {
+    const { codigo, saida } = await correr(
+      ...['carga', '--postos', '1', '--ritmo', '3600', '--pico-postos', '2', '--pico-ritmo', '480', '--pico-aos', '0', '--pico-min', '0.125'],
+      ...['--duracao', '40s', '--devolucoes', '0', '--com-cortes', '--sem-conferir'],
+    );
+    agendados.forEach(clearTimeout);
+    const { cortes, ms } = relatorioDe(pasta);
+    assert.equal(cortes.length, 2, saida);
+    assert.ok(cortes.every((c) => c.segundos < 25), JSON.stringify(cortes));
+    assert.equal(codigo, 1, `${saida}\n${JSON.stringify(ms)}`);
+    assert.match(saida, /p95 de confirmar uma venda/);
+  });
 });

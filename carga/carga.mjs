@@ -517,7 +517,7 @@ async function carga() {
     const t = agora - inicio - picoAos;
     return t >= 0 && (picoCada ? t % picoCada : t) < pico.ms;
   };
-  if (opcoes['com-cortes']) vigia = vigiaDeCortes(() => Math.min(postos.length, noPico(Date.now()) ? pico.postos : normal.postos));
+  if (opcoes['com-cortes']) vigia = vigiaDeCortes(() => postos.slice(0, (noPico(Date.now()) ? pico : normal).postos).filter((p) => !p.parou).map((p) => p.n));
   const consultas = [];
   const falhasDeConsulta = {};
   const cincoDasConsultas = {};
@@ -561,6 +561,7 @@ async function carga() {
           // Depois de o servidor ter estado em baixo não se vende em rajada o atraso todo.
           proxima = Math.max(proxima + ((3_600_000 * agora.postos) / agora.ritmo) * (0.5 + sorte()), Date.now() - 60_000);
         }
+        posto.parou = true; // já não dá notícias: não conta para os cortes
         posto.diario.fechar();
       }),
     );
