@@ -62,9 +62,12 @@ arrancado() {
   echo 'O sistema não arrancou.' >&2
   return 1
 }
-# Espera que alguém o tenha, sem o pedir: tirava-o a quem se espera.
-com_o_trinco() { sh_em "for _ in \$(seq 100); do if grep -q \":\$(stat -c %i $TRINCO) \" /proc/locks; then exit 0; fi; sleep 0.1; done; echo 'Ninguém tem o trinco.' >&2; exit 1"; }
-prender_o_trinco() { docker exec -d "$maquina" flock $TRINCO sleep 300; com_o_trinco; }
+# O servidor parado mostra que quem o mandou parar já tem o trinco. Não se pergunta pelo trinco: tirava-se a quem o ia pedir.
+sem_servidor() { sh_em 'for _ in $(seq 150); do if [ "$(systemctl is-active gestpro-servidor)" = inactive ]; then exit 0; fi; sleep 0.2; done; echo "O servidor não parou." >&2; exit 1'; }
+prender_o_trinco() {
+  docker exec -d "$maquina" flock $TRINCO sh -c 'touch /run/preso; sleep 300'
+  sh_em 'for _ in $(seq 100); do if [ -e /run/preso ]; then rm /run/preso; exit 0; fi; sleep 0.1; done; exit 1'
+}
 # Uma pen com o seu próprio disco, montada como o /etc/fstab a montaria.
 por_pen() { em mount -o loop /var/tmp/pen.img /mnt/pen; }
 ocupar_porto() {
@@ -187,16 +190,15 @@ copias() {
   # Dois ao mesmo tempo: o primeiro acaba bem, e o segundo não mexe em nada.
   local primeiro ocupado='Já há outra instalação, mudança de destino ou reposição'
   em $SCRIPT repor "$copia" >"$RUNNER_TEMP/primeiro-$versao.txt" 2>&1 & primeiro=$!
-  com_o_trinco
+  sem_servidor
   termina_com 1 "$ocupado" em $SCRIPT repor "$copia"
-  # Ainda é o primeiro, e o segundo não arrancou o servidor.
-  sh_em 'for _ in $(seq 50); do if [ "$(systemctl is-active gestpro-servidor)" = inactive ]; then exit 0; fi; sleep 0.2; done; exit 1'
+  if em systemctl is-active --quiet gestpro-servidor; then echo 'O segundo arrancou o servidor, ou o primeiro já tinha acabado.' >&2; return 1; fi
   wait $primeiro || { cat "$RUNNER_TEMP/primeiro-$versao.txt" >&2; return 1; }
   grep -q 'outra vez a responder' "$RUNNER_TEMP/primeiro-$versao.txt"
   sobre_o_estado reposta
   # Se o primeiro morrer, o trinco solta-se.
   em $SCRIPT repor "$copia" >/dev/null 2>&1 & primeiro=$!
-  com_o_trinco
+  sem_servidor
   sleep 5
   sh_em "pkill -9 -f '[g]estpro-instalacao.sh repor'; pkill -9 -f '[s]ervidor.jar repor' || true"
   if wait $primeiro; then echo 'Acabou antes de a matarem.' >&2; return 1; fi
