@@ -310,7 +310,7 @@ copias() {
   grep -q 'instalar 300$' "$aqui/postinstall"
   recusa "$ocupado" instalar
   [ "$(corre $SERVIDOR)" = "$antes" ]
-  (sleep 15; sudo pkill -f "$temp/preso") &
+  (sleep 15; sudo pkill -f "^perl .*$temp/preso") & # só ao perl: com o sinal nos dois, o sudo por vezes não dá pela morte do filho e fica à espera para sempre
   termina_com 0 'espera-se que acabe' instalacao instalar 300
   wait $primeiro || true
   trinco_livre
