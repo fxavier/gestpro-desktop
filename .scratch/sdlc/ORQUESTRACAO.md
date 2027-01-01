@@ -22,7 +22,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 | --- | --- | --- |
 | CI leve e fim das execuções repetidas | pista/fase2/ci (a645dd4) | CI leve verde, 53158895717; entra com a primeira pista da F2, cujo PR prova a matriz completa |
 
-| `paridade/gerar.sh`: cenário `compras` | pista/fase4/paridade-compras | aplicado, prova contra o gespro a correr. O fecho (F3) tem script próprio, `gerar-fecho.sh` |
+| `paridade/gerar.sh`: cenário `compras` | pista/fase4/paridade-compras | feito em b1d7b5e: as quatro referências confirmadas contra o gespro. A pista espera pelo commit-base da fase 2. O fecho (F3) tem script próprio, `gerar-fecho.sh` |
 | Contratos de Compras (b762d06): a correcção da última volta, sobre a dedução a 5%, **ninguém a releu** | — | rever com contexto limpo antes de passarem a docs/contratos/ |
 | Apuramento (F3): ler `base - fora_da_taxa` em `conta_pagar`, nunca `base` nem IVA a dividir pela taxa | — | nos contratos conjuntos |
 | Contratos conjuntos F3 e F4: `periodo:` depois de `nucleo:taxas` e antes de caixa, stock e séries; o apuramento lê 4432x ou recusa o mês que o tenha | — | ao fechar a fase 2 |
