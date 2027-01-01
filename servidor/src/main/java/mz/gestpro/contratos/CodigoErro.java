@@ -16,11 +16,11 @@ public enum CodigoErro {
     NOME_UTILIZADOR_EM_USO(409, "Já existe um utilizador com esse nome."),
     ULTIMO_ADMINISTRADOR(409, "A Instalação tem de manter um administrador activo."),
     LIMITE_DE_UTILIZADORES(409, "A Licença não permite mais utilizadores activos."),
-    INSTALACAO_EM_LEITURA(403, "A Instalação está em Leitura: só pode consultar e exportar."),
+    INSTALACAO_EM_LEITURA(403, "A Instalação está em Leitura: só pode consultar. Um administrador pode exportar os dados."),
     RELOGIO_RECUADO(409, "O relógio do servidor está atrasado. Acerte-o para voltar a emitir."),
     MODULO_DESLIGADO(403, "Este módulo está desligado."),
     MODULO_INDISPONIVEL(403, "Este módulo não está incluído na Licença."),
-    MODULO_EM_LEITURA(403, "Este módulo está em Leitura: só pode consultar e exportar."),
+    MODULO_EM_LEITURA(403, "Este módulo está em Leitura: só pode consultar. Um administrador pode exportar os dados."),
     MODULO_COM_DEPENDENTES(409, "Há módulos ligados que precisam deste."),
     MODULO_SEM_DIREITO(409, "A Licença não inclui este módulo."),
     MODULO_DEPENDENCIA_INACTIVA(409, "Falta activar um módulo de que este depende."),
@@ -130,7 +130,8 @@ public enum CodigoErro {
     COPIA_EM_CURSO(409, "Já está a ser feita uma cópia de segurança."),
     DESTINO_DAS_COPIAS_INDISPONIVEL(409, "O destino das cópias de segurança não está acessível. Veja se o disco ou a pen estão ligados ao servidor."),
     PERIODO_PROVISORIO_INDISPONIVEL(409, "Não há um Período provisório para iniciar. Só existe num computador novo, depois de repor uma cópia que traga a Licença do anterior ainda dentro da Tolerância."),
-    PERIODO_PROVISORIO_JA_USADO(409, "O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação.");
+    PERIODO_PROVISORIO_JA_USADO(409, "O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação."),
+    EXPORTACAO_EM_CURSO(409, "Já há uma exportação a decorrer. Espere que acabe e tente outra vez.");
 
     private final int estadoHttp;
     private final String mensagem;

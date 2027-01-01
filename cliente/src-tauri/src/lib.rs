@@ -48,6 +48,27 @@ async fn guardar_diagnostico(
 }
 
 #[tauri::command]
+async fn guardar_exportacao(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_exportacao(&servidor, transferencias, testemunho).await
+}
+
+#[tauri::command]
+async fn guardar_documentos_do_mes(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+    mes: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_documentos_do_mes(&servidor, transferencias, testemunho, mes).await
+}
+
+#[tauri::command]
 fn obter_ligacao(servidor: State<'_, Servidor>) -> Option<Ligacao> {
     servidor.obter()
 }
@@ -64,6 +85,8 @@ pub fn executar() -> tauri::Result<()> {
             pedir,
             abrir_pdf,
             guardar_diagnostico,
+            guardar_exportacao,
+            guardar_documentos_do_mes,
             obter_ligacao,
             definir_ligacao,
             comandos::listar_impressoras,

@@ -410,6 +410,26 @@ it('os documentos do mês pedem o mês e mostram as bases por taxa', async () =>
   expect(simulador.pedidos.at(-1)?.caminho).toBe('/faturacao/documentos-do-mes?mes=2026-03');
 });
 
+it('o CSV do mês guarda-se e diz que não é o ficheiro da AT', async () => {
+  const simulador = servidor();
+  const guardado = '/home/ana/Transferências/gestpro-documentos-2026-03-nao-oficial-1.csv';
+  simulador.rotas['GET /faturacao/documentos-do-mes/csv'] = () => Promise.resolve({ estado: 200, corpo: { ficheiro: guardado } });
+  const utilizador = await abrirEm(simulador, 'Documentos do mês');
+  const campo = screen.getByLabelText('Mês');
+  await utilizador.clear(campo);
+  await utilizador.type(campo, '2026-03');
+  expect(screen.getByText(/Não é o ficheiro oficial da AT/)).toBeVisible();
+  expect(screen.getByText(/cancelar um documento, mesmo noutro mês, o efeito dele passa a 0 no mês em que foi emitido/)).toBeVisible();
+  await clicar(utilizador, 'Guardar para o contabilista (CSV)');
+  expect(await screen.findByText(guardado, { exact: false })).toHaveAttribute('role', 'status');
+  expect(simulador.pedidos.at(-1)).toMatchObject({ metodo: 'GET', caminho: '/faturacao/documentos-do-mes/csv?mes=2026-03' });
+
+  simulador.rotas['GET /faturacao/documentos-do-mes/csv'] = () => recusa('SEM_PERMISSAO', 403);
+  await clicar(utilizador, 'Guardar para o contabilista (CSV)');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SEM_PERMISSAO);
+  expect(screen.queryByText(guardado, { exact: false })).not.toBeInTheDocument();
+});
+
 const IMPULSO = 'aW1w';
 
 it('receber em numerário e anular o recebimento abrem a gaveta', async () => {
