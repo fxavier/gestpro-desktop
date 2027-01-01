@@ -25,10 +25,11 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 | `paridade/gerar.sh`: cenário `compras` (texto no relatório da F4, em `fase-4-compras/RUN.md`) | — | fazer junto com o da F3, depois de a pista da F4 estar aprovada |
 | Contratos conjuntos F3 e F4: `periodo:` depois de `nucleo:taxas` e antes de caixa, stock e séries; o apuramento lê 4432x ou recusa o mês que o tenha | — | ao fechar a fase 2 |
 | Séries: cinco tipos novos sem cadeia nem datas crescentes; `criarSeFaltar` não pode herdar um sufixo que repita números depois de uma reposição | — | ao fechar a fase 2, com teste vermelho primeiro |
-| Uma conta do razão por banco ou carteira (subcontas de 121): hoje `conta_bancaria.conta` só pode apontar para 121 a 123, e ninguém cria outras (V6, V12: confirmado) | — | com os contratos da fase 3, antes do piloto, se o utilizador aceitar |
-| Retirar `rh:payroll:read` a OPERADOR e LEITURA (V4:1147 e 1258: confirmado) | — | na primeira migração da fase 3, se o utilizador aceitar |
+| Uma conta do razão por banco ou carteira (subcontas de 121): hoje `conta_bancaria.conta` só pode apontar para 121 a 123, e ninguém cria outras (V6, V12: confirmado) | — | com os contratos da fase 3, antes do piloto (aceite) |
+| Retirar `rh:payroll:read` a OPERADOR e LEITURA (V4:1147 e 1258: confirmado) | — | na primeira migração da fase 3 (aceite) |
 | Custo no movimento de stock: o CHECK da V10 só o aceita no stock inicial | — | com os contratos de Compras |
 | Notas para a fase 5 em `package-info.java`, `Ficheiros.java` e `servidor.md` | — | com os contratos da fase 3; sem urgência |
+| `irps` e `inss` no pacote de taxas | — | rascunho pedido à frente R (`reconhecimento/taxas-rh-proposta.md`); passo-o a `taxas-v1.md` depois de revisto, e o Licenciador tem de o aplicar |
 
 ## Ferramentas
 - Tranca: `pesado.sh`, com `lockf` (a antiga, na pasta temporária da outra sessão, já não se usa). Exclusão, prazo e libertação provados. Medidas em `.claude/worktrees/.ferramentas/medidas.log`; ferramentas do PostgreSQL 18 na mesma pasta.
@@ -38,11 +39,11 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
   - **Fase 3** (`fase-3-piloto/plano.md`, secção 4): 1. piloto com Licença `DEMONSTRACAO`, séries `ENS-`, marca «sem valor fiscal» e base nova para produção; 2. Postos Ubuntu em `.deb`, pelo plugin, com a pasta offline como recurso; 3. fecho sem custo das vendas, com aviso gravado, e só o IVA das vendas; 4. metas da carga da secção 4.4.
   - **Compras** (`fase-4-compras/regras/compras.md`, secção 7): as nove recomendações. A 9 é confirmar com o contabilista: continua por confirmar.
 - 2027-01-01, «sim, fecha a fase 2 sem o ficheiro da AT»: o critério 9 fica **pendente, bloqueado pela AT**, e não impede o fecho. Não dispensa os outros critérios, a matriz verde nem o G6, e não autoriza o merge do PR #45.
+- 2027-01-01, «aceito a Tesouraria e as três recomendações»: o módulo a seguir a Compras é a **Tesouraria** (só arranca depois de Compras); uma conta do razão por banco ou carteira; retirar `rh:payroll:read` a OPERADOR e LEITURA; fixar já as linhas de `irps` e `inss` no pacote de taxas.
 
 ## Por recomendação nossa (F4, a mostrar ao utilizador)
 - Compras 6 e 10: linhas sem produto ficam na conta 211, como no gespro; perguntar ao contabilista antes da primeira recepção de um serviço. 11: uma cotação, um pedido. 12: só decide o nível corrente. 13: IVA a 5% não se deduz. 14: recusar 11, 12, 42 e 443 como conta a debitar. 15: as séries de Compras podem nascer no ano anterior.
 
 ## À espera do utilizador
-- Da frente R (`reconhecimento/comparacao.md`): Tesouraria a seguir a Compras; subcontas bancárias; permissão dos salários; linhas de `irps` e `inss` no pacote de taxas, que também são do Licenciador.
 - Ao contabilista: serviços em 711 ou 72 (afecta a primeira versão); base de IRPS e INSS; lançamentos dos activos.
 - Formato e autorização da AT; certificado do Windows; chaves de produção; cliente piloto e contabilista; Windows 10 e 11, impressora, gaveta, leitor e dois Postos reais.
