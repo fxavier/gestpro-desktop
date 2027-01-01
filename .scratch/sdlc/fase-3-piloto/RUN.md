@@ -6,12 +6,12 @@ Decisões 4.1 a 4.4: aceites pelo utilizador (`../ORQUESTRACAO.md`). O contabili
 
 | Pista | Ramo e worktree | Último commit | Agente | Estado |
 | --- | --- | --- | --- | --- |
-| 1 Contratos | `contratos/` em planos | — | orq-fase3 | a escrever |
-| 2 Apuramento | pista/fase3/apuramento, fase3-apuramento | 88391f7 | ac977408383c5044a (opus) | feito, 46 testes; CI 53170679960; em 1.ª revisão |
-| 3 Paridade do fecho | pista/fase3/paridade-fecho, fase3-paridade-fecho | 4608d08 | a0e57ebed8decc933 (opus) | 1.ª revisão (a61a48c8b1bf99d0f): 2 passos sem `diferenca`; a corrigir |
-| 4 Ensaio do actualizador | pista/fase3/ensaio-actualizador, fase3-ensaio-actualizador | a645dd4 | opus | lançado; nunca se integra |
-| 5 Carga | pista/fase3/carga, fase3-carga | a645dd4 | por lançar | à espera de vaga |
-| 6 Guias | pista/fase3/guias, fase3-guias | 13ac071 | a7c4117f0376edfc0 (sonnet) | feito; por rever |
+| 1 Contratos | `contratos/` em planos | 3d94317 | orq-fase3 | escritos; por rever |
+| 2 Apuramento | pista/fase3/apuramento, fase3-apuramento | 88391f7 | ac977408383c5044a (opus) | 46 testes; CI leve 53170679960 verde; em 1.ª revisão |
+| 3 Paridade do fecho | pista/fase3/paridade-fecho, fase3-paridade-fecho | 9d527b9 | a0e57ebed8decc933 (opus) | corrigida; CI leve 53171904867 verde; por rever a 2.ª volta (revisor a61a48c8b1bf99d0f) |
+| 4 Ensaio do actualizador | pista/fase3/ensaio-actualizador, fase3-ensaio-actualizador | c8e5489 | ab19a44b411ce1870 (opus) | **fechado**: `ensaio-actualizador.md`; o plugin serve; nunca se integra |
+| 5 Carga | pista/fase3/carga, fase3-carga (base 0a05f08) | 0a05f08 | sonnet | lançado |
+| 6 Guias | pista/fase3/guias, fase3-guias | 1ae8569 (com 0a05f08) | a7c4117f0376edfc0 (sonnet) | 13ac071 feito; por rever |
 
 ## Achados que mudam o plano
 - **R21 e R22 contradizem-se.** No gespro um mês só de devoluções apura zero e o IVA a favor fica esquecido na 44331 (96,00 na bancada). A função salda todas as contas seja qual for o sinal: Fevereiro −96,00, Março 80,00 em vez de 176,00. Diferença deliberada, a validar pelo contabilista.
