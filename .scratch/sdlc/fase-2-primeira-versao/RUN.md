@@ -3,11 +3,11 @@ graph: feature   size: L   started: 2026-12-30
 request: Fase 2, primeira versão: Núcleo, Faturação, Inventário, Caixa, POS, periféricos e ficheiro mensal da AT. Critério de saída: venda completa com vários postos de sistemas diferentes; restauro sem números repetidos.
 aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer as outras fases usando subagentes em paralelo», 2026-12-30. Valem as regras de `docs/prompts/01-fase-0-fundacao.md`. `main` só com pedido.
 
-## Estado actual (orq-fase2, 2027-01-02, PR #65 integrado)
+## Estado actual (orq-fase2, 2027-01-01, PR #65 integrado)
 
 **Começar por aqui.** A passagem, mais abaixo, é o ponto de partida desta sessão.
 
-`fase-2/integracao` = **256c451** (PR #65, 2027-01-01 22:42 UTC). Mesma árvore de 9b8dea8, 13 em 13 na execução 53198876330 (o «Cliente · macOS Apple Silicon» só teve máquina à 3.ª tentativa). A matriz do PR #45 neste commit é a **53210418466**, a correr.
+`fase-2/integracao` = **256c451** (PR #65). Mesma árvore de 9b8dea8, 13 em 13 na execução 53198876330 (o «Cliente · macOS Apple Silicon» só teve máquina à 3.ª tentativa). A matriz do PR #45 neste commit é a **53210418466**, a correr.
 
 **Falha ponta a ponta em c103b99 (53157317885): causa provada, é do programa.** Em «Postos», o botão «Gerar código de emparelhamento» está a y=254 enquanto a lista carrega e desce para 451 quando ela chega. Na janela verdadeira (contentor `f2-janela`), com a lista atrasada 0 a 118 ms, 2 de 120 cliques perderam-se: com 8 ms o clique caiu na tabela («TH Balcão da prova», y=274), com 16 ms entre o premir e o largar. O resultado é o do CI: nenhum erro, botão parado, convite por aparecer. Uma pessoa apanha o mesmo, por isso corrige-se o ecrã. O mesmo defeito está em «Licença» (diagnóstico: y=1108 para 1245) e em «Cópias de segurança» (ligação do código: 710 para 687), medido pelo executor da janela.
 
