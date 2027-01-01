@@ -18,7 +18,7 @@ import { ProvedorDeVenda } from './carrinho';
 import { Categorias } from './Categorias';
 import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
-import { Balancete, Lancamento } from './Contabilidade';
+import { Balancete, Lancamento, LancamentosDaConta } from './Contabilidade';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
 import { Erro, Espera, Titulo } from './comum';
@@ -106,6 +106,8 @@ function criarRouter() {
       rota('/produtos', Produtos),
       rota('/categorias', Categorias),
       rota('/balancete', Balancete),
+      rota('/balancete/$de/$ate', Balancete),
+      rota('/balancete/$de/$ate/$codigo', LancamentosDaConta),
       rota('/lancamentos/$id', Lancamento),
       rota('/integridade', Integridade),
       rota('/facturas', Facturas),

@@ -5,15 +5,23 @@ import { Campo, Dados, Espera, Titulo } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro } from './dinheiro';
 import { dia, diaMais } from './maputo';
+import { Paginas } from './Paginas';
 import type { Esquemas } from './servidor';
 
 /** O contrato só aceita anos de quatro algarismos; um campo a meio de se escrever vem vazio. */
 const DIA = /^\d{4}-\d\d-\d\d$/;
 
+interface Periodo {
+  de: string;
+  ate: string;
+}
+
+/** O período vem no endereço quando se volta de uma conta; pelo menu, é o mês corrente. */
 export function Balancete() {
+  const pedido = useParams({ strict: false }) as Partial<Periodo>;
   const [{ de, ate }, mudar] = useState(() => {
     const hoje = diaMais(new Date().toISOString(), 0);
-    return { de: `${hoje.slice(0, 7)}-01`, ate: hoje };
+    return { de: pedido.de ?? `${hoje.slice(0, 7)}-01`, ate: pedido.ate ?? hoje };
   });
   const erro = !DIA.test(de) || !DIA.test(ate) ? 'Indique os dois dias.' : de > ate ? 'O primeiro dia não pode ser depois do último.' : undefined;
   return (
@@ -30,8 +38,9 @@ export function Balancete() {
   );
 }
 
-function ContasDoPeriodo({ de, ate }: { de: string; ate: string }) {
+function ContasDoPeriodo({ de, ate }: Periodo) {
   const pedir = usePedir();
+  const { pode } = useSessao();
   const { data, error, refetch } = useQuery({
     queryKey: ['balancete', de, ate],
     queryFn: () => pedir<Esquemas['Balancete']>('GET', `/contabilidade/balancete?de=${de}&ate=${ate}`),
@@ -55,7 +64,13 @@ function ContasDoPeriodo({ de, ate }: { de: string; ate: string }) {
           {data.contas.map((c) => (
             <tr key={c.codigo}>
               <th scope="row">
-                {c.codigo} {c.nome}
+                {pode('financas:ver') ? (
+                  <Link to="/balancete/$de/$ate/$codigo" params={{ de, ate, codigo: c.codigo }}>
+                    {c.codigo} {c.nome}
+                  </Link>
+                ) : (
+                  `${c.codigo} ${c.nome}`
+                )}
               </th>
               <td className="numero">{emDinheiro(c.saldoAnterior)}</td>
               <td className="numero">{emDinheiro(c.debitos)}</td>
@@ -75,6 +90,56 @@ function ContasDoPeriodo({ de, ate }: { de: string; ate: string }) {
         </tfoot>
       </table>
     </div>
+  );
+}
+
+const porExtenso = (data: string) => dia(`${data}T12:00:00Z`);
+
+export function LancamentosDaConta() {
+  const { codigo, de, ate } = useParams({ strict: false }) as Periodo & { codigo: string };
+  return (
+    <>
+      <Titulo>Conta {codigo}</Titulo>
+      <p>
+        O que se lançou de {porExtenso(de)} a {porExtenso(ate)}.{' '}
+        <Link to="/balancete/$de/$ate" params={{ de, ate }}>
+          Voltar ao balancete
+        </Link>
+      </p>
+      <Paginas<Esquemas['LancamentoDaConta']>
+        caminho={`/contabilidade/contas/${encodeURIComponent(codigo)}/lancamentos?de=${de}&ate=${ate}`}
+        pesquisavel={false}
+        tabela={(linhas) => (
+          <table aria-label={`Lançamentos da conta ${codigo}`}>
+            <thead>
+              <tr>
+                {['Lançamento', 'Data', 'Descrição', 'Débito (MT)', 'Crédito (MT)'].map((nome) => (
+                  <th key={nome} scope="col">
+                    {nome}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {linhas.map((l, i) => (
+                // O mesmo lançamento pode ter duas partidas desta conta.
+                <tr key={`${l.lancamento} ${i}`}>
+                  <th scope="row">
+                    <Link to="/lancamentos/$id" params={{ id: l.lancamento }}>
+                      {l.diario} {l.periodo}/{l.numero}
+                    </Link>
+                  </th>
+                  <td>{dia(l.data)}</td>
+                  <td>{l.historico}</td>
+                  <td className="numero">{l.lado === 'DEBITO' && emDinheiro(l.valor)}</td>
+                  <td className="numero">{l.lado === 'CREDITO' && emDinheiro(l.valor)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      />
+    </>
   );
 }
 

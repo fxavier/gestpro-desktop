@@ -27,6 +27,12 @@ const LANCAMENTO: Esquemas['Lancamento'] = {
     { conta: '4433', nomeDaConta: 'IVA liquidado', lado: 'CREDITO', valor: '776.80', historico: 'IVA' },
   ],
 };
+const DA_CONTA: Esquemas['PaginaLancamentosDaConta'] = {
+  itens: [
+    { lancamento: FACTURA.lancamento, data: '2026-03-10T22:30:00.000Z', diario: 'VD', periodo: '2026-03', numero: '000001', historico: 'Cliente', lado: 'DEBITO', valor: '6381.80' },
+  ],
+  total: 51,
+};
 const VER = ['financas:relatorios:leitura', 'financas:ver', 'faturacao:ver'];
 
 function servidor(quem = comPermissoes(VER)) {
@@ -34,6 +40,7 @@ function servidor(quem = comPermissoes(VER)) {
   simulador.rotas['GET /modulos'] = () => resposta(200, modulos({ FATURACAO: 'ACTIVO' }));
   simulador.rotas['GET /contabilidade/balancete'] = () => resposta(200, BALANCETE);
   simulador.rotas['GET /contabilidade/lancamentos/{id}'] = () => resposta(200, LANCAMENTO);
+  simulador.rotas['GET /contabilidade/contas/{codigo}/lancamentos'] = () => resposta(200, DA_CONTA);
   simulador.rotas['GET /faturas'] = () => resposta(200, { itens: [FACTURA], total: 1 });
   simulador.rotas['GET /faturas/{id}'] = () => resposta(200, FACTURA);
   simulador.rotas['GET /faturas/{id}/recebimentos'] = () => resposta(200, { itens: [] });
@@ -56,6 +63,42 @@ it('o balancete abre no mês corrente e volta a pedir-se quando o período muda'
   await utilizador.type(de, '2026-01-01');
   await screen.findByRole('table', { name: 'Balancete' });
   expect(pedidos(simulador).at(-1)).toMatch(/\?de=2026-01-01&ate=/);
+});
+
+it('do balancete vai-se à conta com o mesmo período, daí ao lançamento, e volta-se ao mesmo período', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirArea(simulador, 'Balancete');
+  const de = screen.getByLabelText('De');
+  await utilizador.clear(de);
+  await utilizador.type(de, '2026-01-01');
+  const ate = screen.getByLabelText('Até');
+  await utilizador.clear(ate);
+  await utilizador.type(ate, '2026-03-31');
+  await utilizador.click(await screen.findByRole('link', { name: '411 Clientes c/c' }));
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Conta 411' })).toHaveFocus();
+  expect(screen.getByText(/01\/01\/2026 a 31\/03\/2026/)).toBeVisible();
+  const linha = within(await screen.findByRole('table', { name: 'Lançamentos da conta 411' })).getByRole('row', { name: /VD 2026-03\/000001/ });
+  expect(linha).toHaveTextContent(/11\/03\/2026.*Cliente.*6\s?381,80/);
+  const daConta = () => simulador.pedidos.map((p) => p.caminho).filter((c) => c.startsWith('/contabilidade/contas/'));
+  expect(daConta()[0]).toBe('/contabilidade/contas/411/lancamentos?de=2026-01-01&ate=2026-03-31');
+  await utilizador.click(screen.getByRole('button', { name: 'Página seguinte' }));
+  await screen.findByText(/Página 2 de 2/);
+  expect(daConta().at(-1)).toBe('/contabilidade/contas/411/lancamentos?de=2026-01-01&ate=2026-03-31&pagina=1');
+
+  await utilizador.click(screen.getByRole('link', { name: 'Voltar ao balancete' }));
+  expect(await screen.findByLabelText('De')).toHaveValue('2026-01-01');
+  expect(screen.getByLabelText('Até')).toHaveValue('2026-03-31');
+
+  await utilizador.click(await screen.findByRole('link', { name: '411 Clientes c/c' }));
+  await utilizador.click(await screen.findByRole('link', { name: 'VD 2026-03/000001' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Lançamento VD 2026-03/000001' })).toHaveFocus();
+});
+
+it('sem permissão de ver lançamentos as contas do balancete não são ligações', async () => {
+  await abrirArea(servidor(comPermissoes(['financas:relatorios:leitura'])), 'Balancete');
+  await screen.findByRole('rowheader', { name: '411 Clientes c/c' });
+  expect(screen.queryByRole('link', { name: '411 Clientes c/c' })).not.toBeInTheDocument();
 });
 
 it('um período ao contrário não se pede', async () => {
