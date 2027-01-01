@@ -3,11 +3,11 @@ graph: feature   size: L   started: 2026-12-30
 request: Fase 2, primeira versão: Núcleo, Faturação, Inventário, Caixa, POS, periféricos e ficheiro mensal da AT. Critério de saída: venda completa com vários postos de sistemas diferentes; restauro sem números repetidos.
 aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer as outras fases usando subagentes em paralelo», 2026-12-30. Valem as regras de `docs/prompts/01-fase-0-fundacao.md`. `main` só com pedido.
 
-## Estado actual (orq-fase2, 2027-01-01, 18:50)
+## Estado actual (orq-fase2, 2027-01-02, PR #65 integrado)
 
 **Começar por aqui.** A passagem, mais abaixo, é o ponto de partida desta sessão.
 
-`fase-2/integracao` = **0a05f08** (PR #61, exportação e CI leve). Mesma árvore de 65e8447, 13 em 13 na execução 53167946826.
+`fase-2/integracao` = **256c451** (PR #65, 2027-01-01 22:42 UTC). Mesma árvore de 9b8dea8, 13 em 13 na execução 53198876330 (o «Cliente · macOS Apple Silicon» só teve máquina à 3.ª tentativa). A matriz do PR #45 neste commit é a **53210418466**, a correr.
 
 **Falha ponta a ponta em c103b99 (53157317885): causa provada, é do programa.** Em «Postos», o botão «Gerar código de emparelhamento» está a y=254 enquanto a lista carrega e desce para 451 quando ela chega. Na janela verdadeira (contentor `f2-janela`), com a lista atrasada 0 a 118 ms, 2 de 120 cliques perderam-se: com 8 ms o clique caiu na tabela («TH Balcão da prova», y=274), com 16 ms entre o premir e o largar. O resultado é o do CI: nenhum erro, botão parado, convite por aparecer. Uma pessoa apanha o mesmo, por isso corrige-se o ecrã. O mesmo defeito está em «Licença» (diagnóstico: y=1108 para 1245) e em «Cópias de segurança» (ligação do código: 710 para 687), medido pelo executor da janela.
 
@@ -17,9 +17,9 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 | Recuperação: o código novo não se perde em nenhum ecrã, frase do mês | fase2-recuperacao | pista/fase2/recuperacao, ad2033d (já com 0a05f08) | adfed6f8420d8e29e | APPROVED à 3.ª volta (a9c3ab68cee7e5196) | leve 53184017562 a correr | nada |
 | Janela: passos da exportação e dos ecrãs novos; ecrãs que fugiam ao clique | fase2-janela | pista/fase2/janela-estavel, 03cfb31 (com robustez e ad2033d) | a90b680245c9f832b | APPROVED à 2.ª volta (a6d16f65e318aabf3) | 5 corridas seguidas verdes no contentor | nada |
 
-**PR #65** (`fase-2/fecho`, worktree `fase2-fecho`): **9b8dea8**, as três pistas e um commit só de testes. Revisões todas APPROVED. 03cfb31 deu 13 em 13 (53190884929); a matriz de 9b8dea8 é a **53198876330**, a correr.
+As três pistas entraram pelo PR #65, com revisões APPROVED.
 
-**Próximo passo:** com a 53198876330 a 13 verdes, juntar o #65 à integração; esperar pela matriz que o PR #45 corre nesse commit; preencher `@COMMIT@`, `@INT@` e `@CI@` em `entrega.md` e na descrição do #45; pedir ao auditor (ab7e0402af9c050d3) o parecer final sobre esse commit; mandar tudo ao coordenador numa só mensagem. O merge do #45 é só dele.
+**Próximo passo:** com a 53210418466 a 13 verdes, preencher `@COMMIT@` e `@CI@` em `entrega.md`, publicar a descrição do #45, pedir ao auditor (ab7e0402af9c050d3) o parecer final sobre 256c451 e mandar tudo ao coordenador numa só mensagem. O merge do #45 é só dele.
 
 - **G6:** APROVADO COM CORRECÇÕES À ENTREGA sobre 03cfb31 (ab7e0402af9c050d3); correcções aplicadas. Mutações: 20, com programa em `mutacoes/` (8fa6ec7); a que sobreviveu (IVA do POS) tem teste em 9b8dea8. `paridade/gerar.sh`: «Referência confirmada» em 03cfb31.
 - **Revisões fechadas:** #63, fef9734 e 5a85af8 APPROVED (a978140a5d2ec8bec); exportação APPROVED em 65e8447 (a87098bb11efb3f70).
@@ -29,7 +29,7 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - **Testes nesta máquina:** só as classes da pista, com `--tests`. A suite inteira corre no CI leve.
 - **CI:** um ramo `fase-2/*` sem PR, ou com o PR em conflito, não corre nada. «Sem execução» não é verde.
 - **Critério 9 (ficheiro mensal da AT):** pendente, bloqueado pela AT, aceite pelo utilizador em 2027-01-01. Não impede o fecho. Os critérios 2 e 7 continuam por provar com equipamento real. O merge do PR #45 espera por pedido do utilizador.
-- **Bases usadas:** f2_exportacao, f2_robustez, f2_janela, f2_recuperacao. Contentor meu: `f2-janela`, a remover no fecho.
+- **Bases usadas:** f2_exportacao, f2_robustez, f2_janela, f2_recuperacao. Apagadas no fecho, com o contentor `f2-janela`.
 
 ## Passagem a outra sessão (2027-01-01)
 
@@ -125,9 +125,9 @@ Tomadas por recomendação nossa, ao abrigo da regra acima:
 | EF | ecrãs em falta, pacotes de teste, V23 | fase-2/ecras-em-falta | fechado (#62) |
 | A | acertos: leitor no POS, datas em Maputo | fase-2/acertos | fechado (#63) |
 | X | exportação integral, CSV do mês, CI leve | fase-2/exportacao | fechado (#61) |
-| R | robustez | pista/fase2/robustez | APPROVED, no #65 |
-| RC | recuperação | pista/fase2/recuperacao | APPROVED à 3.ª volta em ad2033d |
-| JE | janela estável e passos novos | pista/fase2/janela-estavel | APPROVED, no #65 |
+| R | robustez | pista/fase2/robustez | fechado (#65) |
+| RC | recuperação | pista/fase2/recuperacao | fechado (#65) |
+| JE | janela estável e passos novos | pista/fase2/janela-estavel | fechado (#65) |
 | AT | ficheiro mensal da AT (critério 9) | — | pendente, bloqueado pela AT, aceite pelo utilizador |
 | G6 | auditoria independente | — | aprovada com correcções; falta o parecer sobre o commit final |
 
