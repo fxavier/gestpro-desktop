@@ -148,6 +148,23 @@ procurar() {
       if (Get-WinEvent -FilterHashtable @{LogName=\$r; StartTime=\$desde} -ErrorAction SilentlyContinue | Where-Object { \$_.ToXml().Contains(\$env:PROCURADO) } | Select-Object -First 1) { \$r } }
     Get-ChildItem 'C:\ProgramData\GestPro\logs' -File | Select-String -SimpleMatch -List \$env:PROCURADO | ForEach-Object Path; exit 0"
 }
+# Escreve um texto novo nos registos e espera até o encontrar: o «Security» chega atrasado.
+controlar() {
+  local controlo="CONTROLO-$RANDOM-$RANDOM" visto onde falta prazo
+  ps "eventcreate /T INFORMATION /ID 1 /L APPLICATION /SO prova /D '$controlo' | Out-Null; Set-Content 'C:\ProgramData\GestPro\logs\controlo.txt' '$controlo'"
+  prazo=$((SECONDS + 120))
+  while :; do
+    visto=$(procurar "$controlo")
+    falta=
+    for onde in Application Security Microsoft-Windows-PowerShell/Operational 'C:\ProgramData\GestPro\logs\controlo.txt'; do
+      grep -qxF -- "$onde" <<<"$visto" || { falta=$onde; break; }
+    done
+    [ -n "$falta" ] || break
+    if [ "$SECONDS" -ge "$prazo" ]; then echo "O controlo não se encontrou em «$falta»: a prova não vale. Encontrou-se em: $visto" >&2; return 1; fi
+    sleep 2
+  done
+  ps "Remove-Item 'C:\ProgramData\GestPro\logs\controlo.txt'"
+}
 
 # Daqui em diante, cada «depois» confere também que o servidor continua a ver o destino.
 copias() {
@@ -337,16 +354,13 @@ copias() {
       auditpol /set '/subcategory:{0CCE922B-69AE-11D9-BED3-505054503030}' /success:enable | Out-Null
       if (\$LASTEXITCODE) { throw 'auditpol' }
       wevtutil sl Microsoft-Windows-TaskScheduler/Operational /e:true; if (\$LASTEXITCODE) { throw 'wevtutil' }"
-  local controlo="CONTROLO-$RANDOM-$RANDOM" visto onde
-  ps "eventcreate /T INFORMATION /ID 1 /L APPLICATION /SO prova /D '$controlo' | Out-Null; Set-Content 'C:\ProgramData\GestPro\logs\controlo.txt' '$controlo'"
-  visto=$(procurar "$controlo")
-  for onde in Application Security Microsoft-Windows-PowerShell/Operational 'C:\ProgramData\GestPro\logs\controlo.txt'; do
-    grep -qxF -- "$onde" <<<"$visto" || { echo "O controlo não se encontrou em «$onde»: a prova não vale. Encontrou-se em: $visto" >&2; return 1; }
-  done
-  ps "Remove-Item 'C:\ProgramData\GestPro\logs\controlo.txt'"
+  controlar
   GESTPRO_CODIGO_DE_RECUPERACAO=$codigo termina_com 0 'fica a valer' repor "$copia" -SemSalvaguarda
   # Sem outro programa, que o levava na linha de comandos.
   if [[ $(<"$RUNNER_TEMP/dito.txt") == *"$codigo"* ]]; then echo 'O Código aparece no que se mostra.' >&2; return 1; fi
+  # Os registos chegam atrasados: quando lá está o que se escreveu depois do «repor», também já lá está o que ele deixou.
+  controlar
+  local visto
   visto=$(procurar "$codigo")
   if [ -n "$visto" ]; then echo "O Código ficou registado: $visto" >&2; return 1; fi
   [ "$(procurar 'GestPro - copias' | grep -c TaskScheduler)" = 1 ] # as tarefas registaram-se
