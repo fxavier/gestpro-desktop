@@ -37,7 +37,7 @@ public final class Descarga {
     public static void enviarDepoisDeComposto(HttpServletResponse resposta, Ficheiros ficheiros, String tipo, String nome, Escrita escrita) throws IOException {
         try (var composto = ficheiros.temporario()) {
             escrita.para(Channels.newOutputStream(composto));
-            resposta.setContentLengthLong(composto.size());
+            // Sem dizer o tamanho: quem recebe só dá o ficheiro por completo depois de este pedido acabar e soltar o que ocupava.
             composto.position(0);
             enviar(resposta, tipo, nome, saida -> Channels.newInputStream(composto).transferTo(saida));
         }
