@@ -1,6 +1,6 @@
 #!/bin/bash
 # O que o pacote do Servidor faz antes e depois de copiar os ficheiros. Corre como root.
-#   gestpro-instalacao.sh verificar | instalar | parar | remover | acesso
+#   gestpro-instalacao.sh verificar | instalar [segundos à espera do trinco] | parar | remover | acesso
 #   gestpro-instalacao.sh destino <pasta>
 #   gestpro-instalacao.sh repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
@@ -32,20 +32,35 @@ CONTA=_gestpro
 SERVIDOR="/Library/Application Support/GestPro"
 DADOS=$SERVIDOR/dados
 PORTO=8443
-TRINCO=/var/run/gestpro-instalacao.lock
+# Em /var/run também escreve o grupo daemon; aqui, só root.
+TRINCO=/private/var/db/gestpro-instalacao.lock
 
 falhar() { echo "$*" >&2; exit 1; }
 
 # Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. O macOS não traz o flock: pede-o o perl,
 # e quem fica com ele é o ficheiro aberto aqui. Solta-se quando este processo acabar, mesmo à força.
+# Com segundos, é o pacote que já trocou os ficheiros: recusar logo deixava tudo parado, por isso espera.
 trinco() {
-  local saida=0
+  local saida fim=$((SECONDS + ${1:-0})) avisou=
+  # Só root o abre: quem o pudesse ler podia trancá-lo.
+  (umask 077; : >>"$TRINCO")
+  chmod 600 "$TRINCO"
   exec 9>"$TRINCO"
-  perl -MFcntl=:flock -e 'open(my $t, ">&=", 9) or exit 2; exit(flock($t, LOCK_EX | LOCK_NB) ? 0 : $!{EWOULDBLOCK} ? 1 : 2)' || saida=$?
+  while :; do
+    saida=0
+    perl -MFcntl=:flock -e 'open(my $t, ">&=", 9) or exit 2; exit(flock($t, LOCK_EX | LOCK_NB) ? 0 : $!{EWOULDBLOCK} ? 1 : 2)' || saida=$?
+    if [ $saida != 1 ] || [ $SECONDS -ge $fim ]; then break; fi
+    if [ -z "$avisou" ]; then echo "Há outra operação a decorrer: espera-se que acabe, no máximo $1 segundos."; avisou=1; fi
+    sleep 1
+  done
   case $saida in
     0) ;;
-    1) falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste Mac. Espere que acabe e repita. Nada foi alterado.' ;;
-    *) falhar 'Não se consegue confirmar que não há outra instalação ou reposição a decorrer. Nada foi alterado. Contacte o suporte do GestPro.' ;;
+    1)
+      if [ -n "${1:-}" ]; then
+        falhar "Os ficheiros do GestPro já foram trocados, mas a outra operação não acabou a tempo e a instalação ficou a meio: o servidor pode estar parado. Os dados não se perderam. Quando ela acabar, volte a abrir o instalador."
+      fi
+      falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste Mac. Espere que acabe e repita. Nada foi alterado.' ;;
+    *) falhar 'Não se consegue confirmar que não há outra instalação ou reposição a decorrer. Contacte o suporte do GestPro.' ;;
   esac
 }
 
@@ -382,7 +397,7 @@ repor() {
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
 case "${1:-}" in
   verificar) verificar ;;
-  instalar) trinco; instalar ;;
+  instalar) trinco "${2:-}"; instalar ;;
   parar) trinco; parar_tudo ;;
   remover)
     # Os dados ficam em «GestPro» e «GestPro Base de Dados»: nunca se apagam sozinhos.
