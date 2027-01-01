@@ -245,7 +245,7 @@ it('uma recusa certa solta a saída', async () => {
   const utilizador = await abrirEcra(simulador);
   await trocar(utilizador);
   await screen.findByRole('alert');
-  expect(fecharAvisa()).toBe(false);
+  await waitFor(() => expect(fecharAvisa()).toBe(false)); // o React só solta a janela depois de desenhar o erro
   await sair(utilizador);
   expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
   expect(screen.queryByText(/Não se sabe se o código mudou/)).not.toBeInTheDocument();
@@ -315,11 +315,28 @@ it('indicar outro servidor com o pedido a caminho avisa antes de o código se pe
   await act(async () => lenta.entregar(resposta(201, { codigoRecuperacao: NOVO })));
   expect(screen.queryByText(NOVO)).not.toBeInTheDocument();
   expect(screen.queryByText(INTERROMPIDO)).not.toBeInTheDocument();
+  const copias = await screen.findByRole('link', { name: 'Cópias de segurança' });
   simulador.falha = 'SERVIDOR_INACESSIVEL';
-  await utilizador.click(screen.getByRole('link', { name: 'Cópias de segurança' }));
+  await utilizador.click(copias);
   await utilizador.click(await screen.findByRole('button', { name: 'Indicar outro servidor' }));
   await ligar('a'.repeat(64));
   expect(await screen.findByText(INTERROMPIDO)).toBeVisible();
+});
+
+it('mal se diz a dúvida, o menu já deixa sair', async () => {
+  const simulador = servidor();
+  const lenta = adiada();
+  simulador.rotas['POST /recuperacao/codigo'] = () => lenta.promessa;
+  await trocar(await abrirEcra(simulador));
+  // Carrega assim que a dúvida entra no ecrã, antes dos efeitos que o React deixa para depois.
+  const aEspreita = new MutationObserver(() => {
+    if (!screen.queryByText(/Não se sabe se o código mudou/)) return;
+    aEspreita.disconnect();
+    screen.getByRole('link', { name: 'Início' }).click();
+  });
+  aEspreita.observe(document.body, { childList: true, subtree: true });
+  lenta.falhar({ codigo: 'RESPOSTA_INVALIDA' });
+  expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeVisible();
 });
 
 it('a dúvida sobre o código não se perde ao mudar de ecrã nem ao sair, e acaba com o código seguinte', async () => {
@@ -366,7 +383,7 @@ it('sem o código actual é preciso dizê-lo, e explica-se o que se perde', asyn
   const utilizador = await abrirEcra(simulador);
   await preencher(utilizador, { 'A sua palavra-passe': PASSE });
   await gerar(utilizador);
-  expect(await screen.findByLabelText('Código actual')).toBeInvalid();
+  await waitFor(() => expect(screen.getByLabelText('Código actual')).toBeInvalid());
   expect(gerados(simulador)).toEqual([]);
   await utilizador.click(screen.getByLabelText('Não tenho o código actual'));
   expect(screen.queryByLabelText('Código actual')).not.toBeInTheDocument();

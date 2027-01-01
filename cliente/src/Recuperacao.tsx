@@ -1,5 +1,5 @@
 import { useBlocker } from '@tanstack/react-router';
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { aviso, Campo, Erro, Espera, Formulario, Titulo } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { erroDoDestino, useCopias } from './Copias';
@@ -141,8 +141,14 @@ export function Recuperacao() {
   const { data, error, refetch } = useCopias();
   const { codigo, preso, quisSair, duvida, avisarDaSaida, guardado } = useCodigo();
   const [trocado, setTrocado] = useState(false);
+  // O router só solta o bloqueio depois de o ecrã mudar: um clique nesse intervalo perdia-se sem se dizer nada.
+  const presoAgora = useRef(preso);
+  useLayoutEffect(() => {
+    presoAgora.current = preso;
+  }, [preso]);
   useBlocker({
     shouldBlockFn: () => {
+      if (!presoAgora.current) return false;
       avisarDaSaida();
       return true;
     },
