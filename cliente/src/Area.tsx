@@ -19,9 +19,10 @@ import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
-import { Espera, Titulo } from './comum';
+import { Erro, Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
+import { avisosDasCopias, Copias, useCopias } from './Copias';
 import { DocumentosDoMes } from './DocumentosDoMes';
 import { useModulos, useOferece } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
@@ -42,6 +43,7 @@ import { MeuPin } from './Pin';
 import { Pos } from './Pos';
 import { Postos } from './Postos';
 import { Produtos } from './Produtos';
+import { Recuperacao, useCodigo } from './Recuperacao';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
@@ -84,6 +86,8 @@ function criarRouter() {
       rota('/taxas', Taxas),
       rota('/postos', Postos),
       rota('/numeracao', Numeracao),
+      rota('/copias', Copias),
+      rota('/copias/codigo', Recuperacao),
       rota('/impressora', ImpressoraDoPosto),
       rota('/terminais', Terminais),
       rota('/caixa', Caixa),
@@ -176,6 +180,11 @@ function Moldura() {
                     {pode('core_tenancy:ver') && (
                       <li>
                         <Link to="/numeracao">Numeração</Link>
+                      </li>
+                    )}
+                    {pode('core_tenancy:ver') && (
+                      <li>
+                        <Link to="/copias">Cópias de segurança</Link>
                       </li>
                     )}
                     {pode('admin:ver_utilizadores') && (
@@ -289,14 +298,39 @@ function MenuDeAreas() {
 
 function Inicio() {
   const { pode, porPin } = useSessao();
-  const registo = useRegisto(!porPin && pode('core_tenancy:ver')).data;
+  const { duvida, confirmar } = useCodigo();
+  const consulta = !porPin && pode('core_tenancy:ver');
+  const registo = useRegisto(consulta).data;
+  const copias = useCopias({ activa: consulta }).data;
   return (
     <>
       <Titulo>Início</Titulo>
+      {!!duvida && !porPin && pode('core_tenancy:configurar') && (
+        <>
+          <Erro erro={duvida} semFoco />
+          <p>
+            <Link to="/copias/codigo">Gerar outro código</Link>{' '}
+            <button type="button" onClick={confirmar}>
+              Já tenho guardado o código que está a valer
+            </button>
+          </p>
+        </>
+      )}
       {registo?.situacao === 'POR_CONFIRMAR' && (
         <p className="aviso urgente">
           A numeração está por confirmar: não se emite nem se numera nada até se decidir.{' '}
           <Link to="/numeracao">Ver a numeração</Link>
+        </p>
+      )}
+      {registo?.soEncerrar === 'RELOGIO_ADIANTADO' && (
+        <p className="aviso urgente">
+          Há séries que só aceitam datas futuras, porque se encerraram com o relógio adiantado.{' '}
+          <Link to="/numeracao">Ver a numeração</Link>
+        </p>
+      )}
+      {copias && avisosDasCopias(copias).some(({ grave }) => grave) && (
+        <p className="aviso urgente">
+          As cópias de segurança precisam de atenção. <Link to="/copias">Ver as cópias de segurança</Link>
         </p>
       )}
       <p>Escolha um módulo no menu.</p>

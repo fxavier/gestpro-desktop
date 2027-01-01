@@ -578,15 +578,46 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
         arrancar();
         admin = entrar("admin");
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(situacao().has("soEncerrar")).isFalse();
         assertThat(decidir("ENCERRAR").codigo()).as("com o relógio como estava, não há o que decidir").isEqualTo(NAO_ENCONTRADO);
         acertarRelogio(em("2027-01-16T10:00:00Z"));
         assertThat(emitir(fatura()).codigo()).isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+        assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("RELOGIO_ADIANTADO");
         assertThat(decidir("CONTINUAR").codigo()).isEqualTo(NAO_ENCONTRADO);
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        assertThat(situacao().has("soEncerrar")).isFalse();
         sairam.addAll(emitir(2));
         assertThat(sairam).doesNotHaveDuplicates();
         assertThat(decidir("ENCERRAR").codigo()).isEqualTo(NAO_ENCONTRADO);
         assertThat(integridade().get("falhas")).isEmpty();
+    }
+
+    /** O tipo com documentos de datas futuras não se solta encerrando: cada tentativa só abria mais catorze séries. */
+    @Test
+    void oQueSeEmitiuComORelogioAdiantadoNaoPedeParaEncerrarSemFim() throws Exception {
+        emitir(2);
+        relogio.agora = em("2027-06-20T10:00:00Z");
+        admin = entrar("admin");
+        emitir(1);
+        parar();
+        Files.delete(ficheiroDoRegisto());
+        arrancar();
+        admin = entrar("admin");
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+        acertarRelogio(em("2027-01-16T10:00:00Z"));
+        assertThat(situacao().path("soEncerrar").asString("")).as("os outros tipos ainda se soltam").isEqualTo("RELOGIO_ADIANTADO");
+        assertThat(pedir("POST", "/notas-debito", admin, notaDeDebito()).codigo()).isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
+
+        var series = contar("serie_documento");
+        assertThat(situacao().has("soEncerrar")).isFalse();
+        assertThat(decidir("ENCERRAR").codigo()).isEqualTo(NAO_ENCONTRADO);
+        assertThat(contar("serie_documento")).isEqualTo(series);
+        assertThat(pedir("POST", "/notas-debito", admin, notaDeDebito()).estado()).isEqualTo(201);
+        assertThat(emitir(fatura()).codigo()).as("a data mínima é regra fiscal").isEqualTo(DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+        acertarRelogio(em("2027-06-20T11:00:00Z"));
+        emitir(1);
     }
 
     @Test

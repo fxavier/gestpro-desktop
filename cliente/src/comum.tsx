@@ -34,6 +34,7 @@ const ROTULOS: Record<string, string> = {
   total: 'Total do papel',
   codigoArranque: 'Código de arranque',
   codigoRecuperacao: 'Código de recuperação',
+  codigoActual: 'Código actual',
   nomeUtilizador: 'Nome de utilizador',
   nome: 'Nome',
   palavraPasse: 'Palavra-passe',

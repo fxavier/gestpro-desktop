@@ -57,11 +57,14 @@ class DecisaoDasSeries {
 
     enum Situacao { EM_DIA, ATRASADO, POR_CONFIRMAR }
 
+    /** Porque é que só se aceita ENCERRAR. Só para o ecrã: quem decide é {@code decidir}. */
+    enum SoEncerrar { RELOGIO_ADIANTADO, DESMENTIDO, DESTINO_SEM_RESPOSTA, SEM_PROVA }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Linha(String serie, boolean encerrada, Integer base, Integer registo, Integer destino) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Estado(Situacao situacao, Motivo motivo, Instant detectadoEm, Instant copiaDe, boolean podeContinuar, Boolean destinoIlegivel, List<Linha> series) {}
+    record Estado(Situacao situacao, Motivo motivo, Instant detectadoEm, Instant copiaDe, boolean podeContinuar, SoEncerrar soEncerrar, Boolean destinoIlegivel, List<Linha> series) {}
 
     private final DSLContext bd;
     private final Clock clock;
@@ -112,10 +115,12 @@ class DecisaoDasSeries {
         var ilegivel = visto.estado() == CopiaDoRegisto.Estado.ILEGIVEL ? true : null;
         if (porDecidir.isEmpty() && motivo == null) {
             var atrasado = linhas.stream().anyMatch(l -> l.base() != null && (l.registo() == null || l.registo() < l.base()));
-            return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false, ilegivel, linhas);
+            return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false,
+                presa(base, Maputo.dia(clock.instant())) ? SoEncerrar.RELOGIO_ADIANTADO : null, ilegivel, linhas);
         }
+        var soEncerrar = desmentido(porDecidir) ? SoEncerrar.DESMENTIDO : !prova(motivo) ? SoEncerrar.SEM_PROVA : semResposta(visto) ? SoEncerrar.DESTINO_SEM_RESPOSTA : null;
         return new Estado(Situacao.POR_CONFIRMAR, porDecidir.map(r -> Motivo.valueOf(r.getMotivo())).orElse(motivo), porDecidir.map(RestauroRecord::getDetectadoEm).orElse(null),
-            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), prova(motivo) && !desmentido(porDecidir) && !semResposta(visto), ilegivel, linhas);
+            porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), soEncerrar == null, soEncerrar, ilegivel, linhas);
     }
 
     private static Map<String, Entrada> series(Ficheiro ficheiro) {
@@ -176,9 +181,17 @@ class DecisaoDasSeries {
         LOG.info("Séries decididas: {}", decisao);
     }
 
-    /** Encerrou-se com o relógio adiantado: há uma série que ainda não deu números e que só os daria daqui a meses. */
+    /**
+     * Encerrou-se com o relógio adiantado: há uma série que ainda não deu números e que só os daria daqui a meses. Se há
+     * documentos desse tipo e ano com data futura, encerrar não a solta: a que nascesse ficava com a mesma data mínima.
+     */
     private static boolean presa(Map<String, SerieDocumentoRecord> base, LocalDate hoje) {
-        return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && s.getUltimaData() != null && s.getUltimaData().isAfter(hoje));
+        return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && depois(s.getUltimaData(), hoje)
+            && !depois(minima(base, Tipo.valueOf(s.getTipo()), s.getAno(), hoje), hoje));
+    }
+
+    private static boolean depois(LocalDate data, LocalDate hoje) {
+        return data != null && data.isAfter(hoje);
     }
 
     private static boolean prova(Motivo motivo) {

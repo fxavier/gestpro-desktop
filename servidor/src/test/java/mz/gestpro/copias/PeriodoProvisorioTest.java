@@ -360,6 +360,17 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
         assertThat(iniciar().codigo()).isEqualTo(PERIODO_PROVISORIO_INDISPONIVEL);
     }
 
+    /** Os PDF vêm de uma cópia de depois da renovação, e a base reposta, de antes dela, ainda não conhece essa Licença. */
+    @Test
+    void noMesmoComputadorALicencaRenovadaTambemEDestaInstalacao() {
+        var segunda = copiaComRevisao(2);
+        assertThat(ferramentaRepor(copia).codigo()).isZero();
+        assertThat(semParar(segunda, "--so-documentos")).isEqualTo(new Saida(0, ""));
+        assertThat(anterior()).doesNotExist();
+        voltar();
+        assertThat(situacaoDaLicenca()).isEqualTo("VALIDA");
+    }
+
     @Test
     void reporNoMesmoComputadorNaoDaPeriodo() {
         var r = ferramentaRepor(copia);
@@ -491,7 +502,7 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
         Files.writeString(pastaDaLicenca, "um ficheiro no lugar da pasta");
         var r = ferramentaRepor(copia);
         assertThat(r.codigo()).as(r.texto()).isEqualTo(9);
-        assertThat(r.texto()).contains("está reposta", "Falta a Licença do computador anterior", "--so-documentos").doesNotContain("pode iniciar");
+        assertThat(r.texto()).contains("está reposta", "Falta a Licença do computador anterior", "--so-documentos").doesNotContain("por iniciar");
         assertThat(contar("fatura")).as("a base ficou reposta").isEqualTo(2);
         r = semParar(copia, "--so-documentos");
         assertThat(r.codigo()).as(r.texto()).isEqualTo(9);
@@ -500,7 +511,7 @@ class PeriodoProvisorioTest extends CenarioDeCopias {
         Files.delete(pastaDaLicenca);
         r = semParar(copia, "--so-documentos");
         assertThat(r.codigo()).as(r.texto()).isZero();
-        assertThat(r.texto()).contains("pode iniciar");
+        assertThat(r.texto()).contains("por iniciar");
         voltar();
         assertThat(decidir("ENCERRAR").estado()).isEqualTo(204);
         iniciado();

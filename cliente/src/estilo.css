@@ -203,6 +203,8 @@ button[aria-disabled='true'] {
   align-self: start;
   height: calc(100vh - 5rem);
   overflow-y: auto;
+  /* Com Tab, o contorno do foco tem de caber: 3px, e 2px de afastamento. */
+  scroll-padding: 0.5rem;
   padding: 0.75rem;
   background: #16324a;
 }
