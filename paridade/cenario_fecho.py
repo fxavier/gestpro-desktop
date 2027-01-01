@@ -50,7 +50,9 @@ s.em("2026-01-12T07:00:00Z")
 s("nota de crédito", "notaCredito", id="NC1", **nc("2026-01-12", "F1", l("P1", 2)))
 s("nota de débito", "notaDebito", id="ND1", **nd("2026-01-12", "F1", l("P1", 1, preco=50)))
 DEV = "aqui a devolução é um só pedido: este passo não existe"
-DEV2 = "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais"
+DEV2 = "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais"
+REC = "mudam o documento do lançamento e do caixa (aqui é o recebimento) e os históricos das partidas (no gespro vazios); número e valores são iguais"
+TEXTO = "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
 s("pedir e aprovar a devolução", "pedirDevolucao", id="D1", venda="V1", linhas=[l("P1", 1)], diferenca=DEV)
 s("devolução com reembolso", "processarDevolucao", devolucao="D1", caixa="CX1", armazem="L1", diferenca=DEV2)
 s.em("2026-02-02T07:00:00Z")
@@ -61,7 +63,7 @@ s("fechar sem IVA e com o inventário por regularizar", "fechar", **JAN, diferen
 s("regularizar o inventário sem dizer o custo", "regularizarInventario", **JAN, diferenca=INV)
 s("regularizar o inventário de Janeiro", "regularizarInventario", custos=CUSTO, **JAN, diferenca=INV)
 s("fechar sem apurar o IVA", "fechar", **JAN)
-s("apurar o IVA", "apurar", **JAN)
+s("apurar o IVA", "apurar", **JAN, diferenca=TEXTO)
 s("segundo apuramento", "apurar", **JAN)
 s("abrir o caixa de Fevereiro", "abrirCaixa", id="CX2", terminal="T1", fundo=500)
 s("fatura com o IVA apurado", "fatura", **fat("2026-01-31", l("P1", 1)))
@@ -70,13 +72,13 @@ s("nota de crédito com o IVA apurado", "notaCredito", **nc("2026-01-31", "F1", 
 s("nota de débito com o IVA apurado", "notaDebito", **nd("2026-01-31", "F1", l("P1", 1)))
 s("cancelar uma nota de crédito com o IVA apurado", "cancelarNotaCredito", nota="NC1", motivo="Emitida por engano")
 s("cancelar uma nota de débito com o IVA apurado", "cancelarNotaDebito", nota="ND1", motivo="Emitida por engano")
-s("receber com o IVA apurado: passa, não toca no IVA", "receber", fatura="F1", valor=100, data=dia("2026-01-31"))
+s("receber com o IVA apurado: passa, não toca no IVA", "receber", fatura="F1", valor=100, data=dia("2026-01-31"), diferenca=REC)
 s("estornar o apuramento com motivo curto", "estornarApuramento", motivo="Engano", **JAN)
-s("estornar o apuramento", "estornarApuramento", motivo="Faltava uma fatura de Janeiro", **JAN)
+s("estornar o apuramento", "estornarApuramento", motivo="Faltava uma fatura de Janeiro", **JAN, diferenca=TEXTO)
 s("estornar outra vez", "estornarApuramento", motivo="Faltava uma fatura de Janeiro", **JAN)
 s("fechar com o apuramento estornado", "fechar", **JAN)
 s("a fatura que faltava", "fatura", id="F3", **fat("2026-01-31", l("P1", 1)))
-s("voltar a apurar", "apurar", **JAN)
+s("voltar a apurar", "apurar", **JAN, diferenca=TEXTO)
 s("fechar Janeiro", "fechar", **JAN)
 s("fechar outra vez", "fechar", **JAN)
 s("fatura no mês fechado", "fatura", **fat("2026-01-31", l("P1", 1)))
@@ -90,9 +92,9 @@ s("reabrir com motivo curto", "reabrir", motivo="Engano", **JAN)
 s("reabrir Janeiro", "reabrir", motivo="Apareceu outra fatura de Janeiro", **JAN)
 s("reabrir um mês aberto", "reabrir", motivo="Apareceu outra fatura de Janeiro", **JAN)
 s("reabrir não desfaz o apuramento", "fatura", **fat("2026-01-31", l("P1", 1)))
-s("estornar o segundo apuramento", "estornarApuramento", motivo="Apareceu outra fatura de Janeiro", **JAN)
+s("estornar o segundo apuramento", "estornarApuramento", motivo="Apareceu outra fatura de Janeiro", **JAN, diferenca=TEXTO)
 s("fatura no mês reaberto", "fatura", id="F4", **fat("2026-01-31", l("P1", 1)))
-s("terceiro apuramento", "apurar", **JAN)
+s("terceiro apuramento", "apurar", **JAN, diferenca=TEXTO)
 s("fechar Janeiro de novo", "fechar", **JAN)
 s("declarar o IVA", "declarar", data="2026-02-02T00:00:00.000Z", referencia="AT-2026-01", **JAN)
 s("declarar outra vez", "declarar", data="2026-02-02T00:00:00.000Z", referencia="AT-2026-01", **JAN)
@@ -149,7 +151,7 @@ s.em("2026-08-04T07:00:00Z")
 acabar("2026-07", "em Julho o crédito acaba e há imposto a pagar")
 s.em("2026-09-03T07:00:00Z")
 acabar("2026-08", "Agosto sem movimento nem crédito")
-s.gravar("fecho-so-16", *meses("2026-01"), *meses("2026-02", "2026-03", diferenca=SO_NC), *meses("2026-04", "2026-05", "2026-06", "2026-07", "2026-08", diferenca=MAO),
+s.gravar("fecho-so-16", *meses("2026-01"), *meses("2026-02", "2026-03", diferenca=SO_NC), *meses("2026-04", "2026-05", "2026-06", "2026-07", "2026-08", diferenca=f"{SO_NC}; {MAO}"),
          ["2026-01-01", "2026-12-31", f"{SO_NC}; {MAO}"], diferenca="só nos balancetes que o dizem")
 
 # ── B. Com uma linha isenta ──────────────────────────────────────────────────
@@ -184,13 +186,13 @@ b("fechar com uma venda POS isenta", "fechar", mes="2026-05", **QUEM, diferenca=
 b.em("2026-06-10T07:00:00Z")
 b("fatura só a 16%", "fatura", id="F2", **fat("2026-06-10", l("P1", 10)))
 b.em("2026-07-03T07:00:00Z")
-b("apurar um mês limpo depois dos recusados", "apurar", mes="2026-06", **QUEM)
+b("apurar um mês limpo depois dos recusados", "apurar", mes="2026-06", **QUEM, diferenca=TEXTO)
 b("o mês limpo também não fecha", "fechar", mes="2026-06", **QUEM)
 ANO = "aqui o mês anterior tem de estar fechado também de um ano para o outro"
 b.em("2027-01-10T07:00:00Z")
 b("fatura de Janeiro de 2027", "fatura", id="F3", **fat("2027-01-10", l("P1", 10)))
 b.em("2027-02-03T07:00:00Z")
-b("apurar Janeiro de 2027", "apurar", mes="2027-01", **QUEM)
+b("apurar Janeiro de 2027", "apurar", mes="2027-01", **QUEM, diferenca=TEXTO)
 b("fechar Janeiro de 2027 com 2026 por fechar", "fechar", mes="2027-01", **QUEM, diferenca=ANO)
 CEDO = "aqui um mês por acabar não se apura nem se fecha"
 b.em("2027-02-10T07:00:00Z")

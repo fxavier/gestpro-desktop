@@ -692,7 +692,7 @@
    "nome": "devolução com reembolso",
    "op": "processarDevolucao",
    "hora": "2026-01-12T07:20:00.000Z",
-   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais",
+   "diferenca": "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais",
    "series": {
     "NC/2026": 3
    },
@@ -946,6 +946,7 @@
    "nome": "apurar o IVA",
    "op": "apurar",
    "hora": "2026-02-02T07:40:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",
@@ -1106,6 +1107,7 @@
    "nome": "receber com o IVA apurado: passa, não toca no IVA",
    "op": "receber",
    "hora": "2026-02-02T08:25:00.000Z",
+   "diferenca": "mudam o documento do lançamento e do caixa (aqui é o recebimento) e os históricos das partidas (no gespro vazios); número e valores são iguais",
    "documentos": [
     {
      "numero": "FAT/2026/000001",
@@ -1167,6 +1169,7 @@
    "nome": "estornar o apuramento",
    "op": "estornarApuramento",
    "hora": "2026-02-02T08:35:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",
@@ -1324,6 +1327,7 @@
    "nome": "voltar a apurar",
    "op": "apurar",
    "hora": "2026-02-02T08:55:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",
@@ -1567,6 +1571,7 @@
    "nome": "estornar o segundo apuramento",
    "op": "estornarApuramento",
    "hora": "2026-02-02T10:05:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",
@@ -1709,6 +1714,7 @@
    "nome": "terceiro apuramento",
    "op": "apurar",
    "hora": "2026-02-02T10:15:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",
@@ -2007,7 +2013,7 @@
    "nome": "devolução de uma venda de Janeiro",
    "op": "processarDevolucao",
    "hora": "2026-02-10T07:20:00.000Z",
-   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais",
+   "diferenca": "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais",
    "series": {
     "NC/2026": 5
    },
@@ -4167,7 +4173,7 @@
     ]
    },
    {
-    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-04-01",
     "dataFim": "2026-04-30",
     "totalDebitos": "1000.00",
@@ -4240,7 +4246,7 @@
     ]
    },
    {
-    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-05-01",
     "dataFim": "2026-05-31",
     "totalDebitos": "1728.00",
@@ -4305,7 +4311,7 @@
     ]
    },
    {
-    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-06-01",
     "dataFim": "2026-06-30",
     "totalDebitos": "248.00",
@@ -4370,7 +4376,7 @@
     ]
    },
    {
-    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-07-01",
     "dataFim": "2026-07-31",
     "totalDebitos": "1480.00",
@@ -4435,7 +4441,7 @@
     ]
    },
    {
-    "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe",
+    "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe",
     "dataInicio": "2026-08-01",
     "dataFim": "2026-08-31",
     "totalDebitos": "0.00",

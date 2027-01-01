@@ -754,6 +754,7 @@
    "nome": "apurar um mês limpo depois dos recusados",
    "op": "apurar",
    "hora": "2026-07-03T07:05:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",
@@ -942,6 +943,7 @@
    "nome": "apurar Janeiro de 2027",
    "op": "apurar",
    "hora": "2027-02-03T07:05:00.000Z",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais",
    "lancamentos": [
     {
      "diario": "OP",

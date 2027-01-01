@@ -264,7 +264,8 @@
    "op": "apurar",
    "hora": "2026-07-03T07:05:00.000Z",
    "mes": "2026-06",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "o mês limpo também não fecha",
@@ -293,7 +294,8 @@
    "op": "apurar",
    "hora": "2027-02-03T07:05:00.000Z",
    "mes": "2027-01",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "fechar Janeiro de 2027 com 2026 por fechar",

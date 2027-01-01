@@ -220,7 +220,7 @@
    "devolucao": "D1",
    "caixa": "CX1",
    "armazem": "L1",
-   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais"
+   "diferenca": "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais"
   },
   {
    "nome": "fechar com o caixa aberto, sem IVA e sem sistema de inventário",
@@ -284,7 +284,8 @@
    "op": "apurar",
    "hora": "2026-02-02T07:40:00.000Z",
    "mes": "2026-01",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "segundo apuramento",
@@ -378,7 +379,8 @@
    "hora": "2026-02-02T08:25:00.000Z",
    "fatura": "F1",
    "valor": 100,
-   "data": "2026-01-31T05:00:00.000Z"
+   "data": "2026-01-31T05:00:00.000Z",
+   "diferenca": "mudam o documento do lançamento e do caixa (aqui é o recebimento) e os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "estornar o apuramento com motivo curto",
@@ -394,7 +396,8 @@
    "hora": "2026-02-02T08:35:00.000Z",
    "motivo": "Faltava uma fatura de Janeiro",
    "mes": "2026-01",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "estornar outra vez",
@@ -431,7 +434,8 @@
    "op": "apurar",
    "hora": "2026-02-02T08:55:00.000Z",
    "mes": "2026-01",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "fechar Janeiro",
@@ -564,7 +568,8 @@
    "hora": "2026-02-02T10:05:00.000Z",
    "motivo": "Apareceu outra fatura de Janeiro",
    "mes": "2026-01",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "fatura no mês reaberto",
@@ -586,7 +591,8 @@
    "op": "apurar",
    "hora": "2026-02-02T10:15:00.000Z",
    "mes": "2026-01",
-   "utilizador": "Contabilista"
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
   },
   {
    "nome": "fechar Janeiro de novo",
@@ -672,7 +678,7 @@
    "devolucao": "D2",
    "caixa": "CX2",
    "armazem": "L1",
-   "diferenca": "mudam só os históricos da devolução do dinheiro e o documento do caixa e do stock; com o motivo desta nota no pedido, número, valores e hash são iguais"
+   "diferenca": "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais"
   },
   {
    "nome": "fechar o caixa de Fevereiro",
@@ -1040,27 +1046,27 @@
   [
    "2026-04-01",
    "2026-04-30",
-   "o crédito nasce de um lançamento à mão, que aqui não existe"
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-05-01",
    "2026-05-31",
-   "o crédito nasce de um lançamento à mão, que aqui não existe"
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-06-01",
    "2026-06-30",
-   "o crédito nasce de um lançamento à mão, que aqui não existe"
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-07-01",
    "2026-07-31",
-   "o crédito nasce de um lançamento à mão, que aqui não existe"
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-08-01",
    "2026-08-31",
-   "o crédito nasce de um lançamento à mão, que aqui não existe"
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
   ],
   [
    "2026-01-01",
