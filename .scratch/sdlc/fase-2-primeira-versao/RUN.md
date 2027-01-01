@@ -198,3 +198,6 @@ aprovação: «faz o merge do PR 29 quando o CI ficar verde. E continua a fazer 
 - Devolução com uma só aprovação: feita em 64b856a. **Decidido**: o valor aprovado vai no pedido e compara-se na transacção, em vez de ficar em memória.
 - Janela fase 2: 2741f1d (valor aprovado no pedido; servidor 1054/0/1, cliente 662, janela 28 passos). Integração junta em f93f6e3, CI 53126759407 a correr; segunda revisão, só do que mudou, a correr.
 - Exportação integral: revisão **BLOQUEIA** só pelo CSV do mês (escrevia com a transacção aberta; 10 leitores parados davam 503 a todos os Postos). Segredos, ZIP e falhas a meio: bem. **Decidido**: compor para ficheiro temporário e fechar a transacção antes de enviar; coluna `efeito` para o contabilista somar.
+- Janela fase 2: segunda revisão APPROVED. CI 53126759407: a ponta a ponta falhou por a prova usar `navigator.language`, que com `LANG=C.UTF-8` é «C»; o produto pede sempre `pt-PT`. Corrigido em d10534a (28 passos com C.UTF-8, en_US.UTF-8 e sem LANG), CI 53130066657 a correr.
+- **Para a última pista (acertos)**: `Avisos.tsx:7` e `Licenca.tsx:110` mostram datas da Licença no fuso do computador e não no de Maputo; passos da janela para a exportação e os ecrãs novos.
+- Pedido do utilizador: integrar o histórico e a contingência. Já estavam na integração (#47, #53, #52, #54); nada a juntar.
