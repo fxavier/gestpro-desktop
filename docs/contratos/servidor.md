@@ -9,7 +9,7 @@ O que `licenciamento`, `identidade`, `arranque` e o ponto único de aplicação 
 | `PostosActivos` | identidade | caixa, ao ligar um Terminal |
 | `MoradaDoServidor` | arranque | ponto único, no convite de Emparelhamento: impressão digital e endereços |
 | `DireitoAosModulos` | licenciamento | ponto único |
-| `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias |
+| `Ficheiros` | arranque | licenciamento, identidade, núcleo, cópias, faturação |
 | `LicencasConhecidas` | licenciamento | cópias, na ferramenta de restauro: se a Licença de uma cópia é a que a base conhece |
 | `DocumentosGuardados` | faturação | cópias: os PDF que uma base refere, com o SHA-256 |
 | `identidade.AoMudarCodigoDeRecuperacao` | cópias | identidade, na transacção que muda o código |
@@ -56,6 +56,15 @@ O Código de recuperação tem o mesmo formato, com seis grupos.
 ## Chaves públicas da licença
 
 `licenciamento` lê-as do recurso embebido `/licenciamento/chaves-publicas.json` (`{ "<kid>": "<SubjectPublicKeyInfo em base64>" }`) para um bean público `ChavesDeLicenca`. **Nenhuma propriedade, variável de ambiente ou ficheiro externo as altera**: isso deixaria o cliente confiar na sua própria chave. Os testes substituem o bean. Até haver chaves de produção, o recurso é `{}` e nenhuma licença é aceite. As dos pacotes de taxas são outras, em `/taxas/chaves-publicas.json`, com as mesmas regras.
+
+Um **pacote de teste** confia noutras, as de `/licenciamento/chaves-de-teste.json`, que só existe no `.jar` desse pacote: põe-o lá o `instaladores/preparar.sh`, ao mesmo tempo que `build.teste=true` no `build-info.properties`. As duas coisas não se separam. Sem a marca, o servidor nem lê as chaves de teste; com a marca e sem elas, não arranca. Marcado, não confia nas de produção, avisa ao arrancar, diz a versão com `-teste` em `/saude` e no diagnóstico, e escreve «PACOTE DE TESTE, SEM VALOR FISCAL» em cada PDF que entrega e em cada talão de documento fiscal. O PDF guardado, o SHA-256 e os hashes ficam como num pacote normal: marca-se a cópia, como na «2.ª via». As cópias de segurança, a exportação e os comprovativos de caixa não levam a marca. `build.version` não muda, porque a reposição e os instaladores comparam números. Quem altera o `.jar` já podia trocar as chaves: a marca evita enganos, não fraudes. Lê-se directamente do `.jar` (`nucleo.Pacote`), e não do `BuildProperties`, que `spring.info.build.location` pode desviar.
+
+**Os dados de teste e os verdadeiros não se misturam.** A tabela `origem` (V23), de uma só linha que nunca muda, diz que tipo de pacote criou a base. Escreve-se no primeiro arranque; as Instalações de antes da V23 são normais. Está na base para ir também nas cópias. `nucleo.Origem` confere-a antes de migrar, e é por aí que passam os dois que migram:
+
+- **o servidor** não arranca com uma base do outro tipo. A razão sai no fim dos registos, por um `FailureAnalyzer`, sem a pilha;
+- **a ferramenta `repor`** acaba com a saída 12 e nada alterado, se a cópia ou a base que lá está forem do outro tipo. A que lá está também conta, porque o registo de séries da pasta de dados é o dela.
+
+Limite: numa base de antes da V23, um pacote de teste aplica as migrações que faltem antes de recusar. Não perde nada, e o pacote normal da mesma versão abre-a.
 
 ## Chaves e certificado da Instalação
 
@@ -235,6 +244,19 @@ Cada módulo publica a sua parte do pacote como um `contratos.SeccaoDoDiagnostic
 ## O segundo hash
 
 `hash_completo` é o SHA-256 da serialização, no formato do primeiro, de: versão («1»), todos os campos do documento e das linhas que o hash do gespro deixa de fora, o próprio `hash` e o `hash_completo` do documento anterior da série (vazio se não houver). Não tem chave: detecta alterações, não impede quem refaça a cadeia inteira. Recebimentos, liquidações, cancelamentos e lançamentos ficam de fora.
+
+## Verificação de integridade automática
+
+O servidor corre sozinho a mesma verificação de `verificarIntegridade`, num fio seu e de prioridade mínima. Vê se é altura cinco minutos depois de arrancar e de 15 em 15 minutos:
+
+- uma vez por noite, entre as 22h e as 6h de Maputo, depois de meia hora sem facturas;
+- a qualquer hora, se nunca se fez, se a última já tem três dias (o computador desliga-se à noite) ou se ela está no futuro.
+
+Só lê, aos lotes e sem trancar: quem vende não espera por ela, só partilha o disco e o processador. Duas automáticas nunca se cruzam.
+
+`integridade/ultima.json`, na pasta de dados, guarda quando começou a última, se foi automática e o que deu, também quando alguém a pediu. Não está na base: não é um facto do negócio, e a base é o que se vigia. Se o disco não o aceitar, vale o que ficou em memória até o servidor parar, para não se ler o de antes nem repetir a verificação de 15 em 15 minutos. Leva o `oid` da base, e por isso depois de uma reposição diz-se que ainda não há verificação. Uma que não chegou ao fim fica sem `resultado`, e a janela di-lo; a que o fim do serviço corta a meio não conta. A janela avisa no Início quem pode tratar disso, também se a última tiver mais de quatro dias: com essa idade já não diz que está tudo certo.
+
+**Limites.** O ficheiro não tem assinatura: quem escreve na pasta de dados pode alterá-lo ou apagá-lo. O que a verificação não apanha está em «Núcleo e módulos vendidos». Pedida à mão numa base muito grande, pode passar dos 30 segundos que a janela espera; acaba na mesma, e o resultado fica guardado.
 
 ## Cópias de segurança
 

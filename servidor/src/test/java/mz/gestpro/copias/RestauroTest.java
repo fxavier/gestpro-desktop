@@ -255,7 +255,7 @@ class RestauroTest extends CenarioDeCopias {
         var i = InstalacaoParada.abrir(Path.of(dados));
         var servidor = new Ligacao(ambiente().get("GESTPRO_BD_URL"), CONTA, SENHA_DA_CONTA);
         var admin = new Ligacao(servidor.url(), ambiente().get("GESTPRO_BD_ADMIN_UTILIZADOR"), ambiente().get("GESTPRO_BD_ADMIN_PALAVRA_PASSE"));
-        return new Restauro(servidor, admin, i.dados(), disco == null ? i.ficheiros() : disco, i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), new LicencasNaBase(), relogio, falha).repor(copia, true, () -> "");
+        return new Restauro(servidor, admin, i.dados(), disco == null ? i.ficheiros() : disco, i.identidade().id(), new ProgramasDoPostgres(postgres()), new PdfsGuardados(), new LicencasNaBase(), relogio, new mz.gestpro.nucleo.Pacote(false), falha).repor(copia, true, () -> "");
     }
 
     @ParameterizedTest

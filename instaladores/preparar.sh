@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Junta em instaladores/pacote tudo o que o pacote do Servidor leva: Java reduzido, PostgreSQL, servidor e scripts.
 # Corre no sistema a que o pacote se destina, depois de `servidor/gradlew bootJar`. Precisa de JAVA_HOME (JDK 25).
+# GESTPRO_CHAVES_PUBLICAS=<ficheiro> faz um pacote de teste: ver «Pacotes de teste» em docs/contratos/instalacao.md.
 set -euo pipefail
+chaves=${GESTPRO_CHAVES_PUBLICAS:+$(realpath "$GESTPRO_CHAVES_PUBLICAS")}
 cd "$(dirname "$0")"
+if [ -n "$chaves" ]; then node pacote-de-teste.mjs conferir "$chaves"; fi
 
 pacote=pacote
 rm -rf "$pacote"
@@ -11,6 +14,10 @@ mkdir -p "$pacote/instalacao"
 jar=$(find ../servidor/build/libs -name '*.jar' ! -name '*-plain.jar')
 [ "$(wc -l <<<"$jar")" -eq 1 ] || { echo "Há mais do que um servidor compilado." >&2; exit 1; }
 cp "$jar" "$pacote/servidor.jar"
+if [ -n "$chaves" ]; then
+  node pacote-de-teste.mjs marcar "$chaves" "$pacote/servidor.jar"
+  echo "Pacote de teste do GestPro. O que com ele se emite não tem valor fiscal." >"$pacote/PACOTE-DE-TESTE.txt"
+fi
 versao=$(sed -n 's/^version = "\(.*\)"/\1/p' ../servidor/build.gradle.kts)
 grep -q "\"version\": \"$versao\"" ../cliente/src-tauri/tauri.conf.json || { echo "O servidor e a janela têm versões diferentes." >&2; exit 1; }
 printf %s "$versao" >"$pacote/versao.txt"
@@ -69,3 +76,4 @@ while IFS= read -r b; do
 done < <(find "$pacote/pgsql/bin" -name '*.dll'; find "$pacote/pgsql/lib" -maxdepth 1 \( -name '*.dylib' -o -name 'lib*.so*' \))
 ls "$pacote/licencas"
 du -sh "$pacote"/*
+if [ -n "$chaves" ]; then echo "PACOTE DE TESTE: aceita as Licenças assinadas pelas chaves de $chaves. Não o entregue a clientes."; fi

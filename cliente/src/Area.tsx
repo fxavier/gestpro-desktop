@@ -15,8 +15,10 @@ import { Auditoria } from './Auditoria';
 import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
+import { Categorias } from './Categorias';
 import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
+import { Balancete, Lancamento, LancamentosDaConta } from './Contabilidade';
 import { ContaCorrente } from './ContaCorrente';
 import { ContasBancarias } from './ContasBancarias';
 import { Erro, Espera, Titulo } from './comum';
@@ -33,6 +35,7 @@ import { Fornecedores } from './Fornecedores';
 import { Historico } from './Historico';
 import { ImpressoraDoPosto } from './Impressora';
 import { Importacao } from './Importacao';
+import { Integridade, useAvisoDaIntegridade, useVeIntegridade } from './Integridade';
 import { Licenca } from './Licenca';
 import { Modulos } from './Modulos';
 import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
@@ -101,6 +104,12 @@ function criarRouter() {
       rota('/empresa', Empresa),
       rota('/clientes', Clientes),
       rota('/produtos', Produtos),
+      rota('/categorias', Categorias),
+      rota('/balancete', Balancete),
+      rota('/balancete/$de/$ate', Balancete),
+      rota('/balancete/$de/$ate/$codigo', LancamentosDaConta),
+      rota('/lancamentos/$id', Lancamento),
+      rota('/integridade', Integridade),
       rota('/facturas', Facturas),
       rota('/facturas/nova', NovaFactura),
       rota('/facturas/contingencia', Contingencia),
@@ -133,6 +142,7 @@ function Moldura() {
   const caminho = useRouterState({ select: (estado) => estado.location.pathname });
   // Sem a lista, o que chega depois empurrava as ligações e um clique rápido caía na vizinha. Uma falha também conta.
   const { isFetched: menuConhecido } = useModulos();
+  const veIntegridade = useVeIntegridade();
   // Cada mudança de ecrã relê o estado: é calculado pelo servidor no momento.
   useEffect(() => void consultas.invalidateQueries(), [consultas, caminho]);
 
@@ -185,6 +195,11 @@ function Moldura() {
                     {pode('core_tenancy:ver') && (
                       <li>
                         <Link to="/copias">Cópias de segurança</Link>
+                      </li>
+                    )}
+                    {veIntegridade && (
+                      <li>
+                        <Link to="/integridade">Integridade das facturas</Link>
                       </li>
                     )}
                     {pode('admin:ver_utilizadores') && (
@@ -243,7 +258,7 @@ function MenuDeModulos() {
 const DO_POS = ['/pos', '/pos/vendas', '/caixa'];
 
 function MenuDeAreas() {
-  const { pode, porPin } = useSessao();
+  const { pode, porPin, soVende } = useSessao();
   const modulos = useModulos().data;
   const usavel = (codigo: Esquemas['CodigoModulo']) => {
     const estado = modulos?.find((m) => m.codigo === codigo)?.estado;
@@ -260,8 +275,10 @@ function MenuDeAreas() {
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
     { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
+    { para: '/categorias', nome: 'Categorias', visivel: !soVende && pode('produtos:ver') },
     { para: '/fornecedores', nome: 'Fornecedores', visivel: pode('fornecedores:ver') },
     { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
+    { para: '/balancete', nome: 'Balancete', visivel: !soVende && pode('financas:relatorios:leitura') },
     { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
     { para: '/notas-credito', nome: 'Notas de crédito', visivel: faturacao && pode('faturacao:leitura') },
     { para: '/notas-debito', nome: 'Notas de débito', visivel: faturacao && pode('faturacao:leitura') },
@@ -302,6 +319,7 @@ function Inicio() {
   const consulta = !porPin && pode('core_tenancy:ver');
   const registo = useRegisto(consulta).data;
   const copias = useCopias({ activa: consulta }).data;
+  const integridade = useAvisoDaIntegridade(useVeIntegridade());
   return (
     <>
       <Titulo>Início</Titulo>
@@ -331,6 +349,11 @@ function Inicio() {
       {copias && avisosDasCopias(copias).some(({ grave }) => grave) && (
         <p className="aviso urgente">
           As cópias de segurança precisam de atenção. <Link to="/copias">Ver as cópias de segurança</Link>
+        </p>
+      )}
+      {integridade && (
+        <p className="aviso urgente">
+          {integridade} <Link to="/integridade">Ver a integridade das facturas</Link>
         </p>
       )}
       <p>Escolha um módulo no menu.</p>

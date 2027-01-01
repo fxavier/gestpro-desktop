@@ -8,12 +8,14 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.Pacote;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.slf4j.Logger;
@@ -35,21 +37,26 @@ class PdfsDasFaturas {
     private final Ficheiros ficheiros;
     private final Impressoes impressoes;
     private final TransactionTemplate transaccao;
+    private final boolean deTeste;
     private final Semaphore vez = new Semaphore(2);
 
-    PdfsDasFaturas(DSLContext bd, Clock clock, Documentos documentos, Ficheiros ficheiros, Impressoes impressoes, PlatformTransactionManager gestor) {
+    PdfsDasFaturas(DSLContext bd, Clock clock, Documentos documentos, Ficheiros ficheiros, Impressoes impressoes, PlatformTransactionManager gestor, Pacote pacote) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.ficheiros = ficheiros;
         this.impressoes = impressoes;
         this.transaccao = new TransactionTemplate(gestor);
+        this.deTeste = pacote.deTeste();
     }
 
-    /** O ficheiro guardado, na primeira vez. Nas seguintes, uma cópia marcada: o que está guardado não muda. */
+    /** O ficheiro guardado, na primeira vez. Nas seguintes, e sempre num pacote de teste, uma cópia marcada: o que está guardado não muda. */
     byte[] entregar(Especie especie, UUID id, UtilizadorAutenticado autor) {
         var pdf = obter(especie, id);
-        return impressoes.entregarPdf(especie, id, autor) ? naSuaVez(id, () -> Papel.marcar(pdf, TalaoFiscal.SEGUNDA_VIA)) : pdf;
+        var marcas = new ArrayList<String>();
+        if (deTeste) marcas.add(TalaoFiscal.DE_TESTE);
+        if (impressoes.entregarPdf(especie, id, autor)) marcas.add(TalaoFiscal.SEGUNDA_VIA);
+        return marcas.isEmpty() ? pdf : naSuaVez(id, () -> Papel.marcar(pdf, String.join(" · ", marcas)));
     }
 
     private byte[] obter(Especie especie, UUID id) {

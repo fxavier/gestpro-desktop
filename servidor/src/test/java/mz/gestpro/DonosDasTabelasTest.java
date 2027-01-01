@@ -58,6 +58,7 @@ class DonosDasTabelasTest {
         entry("conta_bancaria", "nucleo"),
         entry("registo_auditoria", "nucleo"),
         entry("importacao", "nucleo"),
+        entry("origem", "nucleo"),
         entry("nota_credito", "faturacao"),
         entry("nota_credito_linha", "faturacao"),
         entry("nota_credito_liquidacao", "faturacao"),

@@ -31,7 +31,13 @@ export function useSessao() {
   const sessao = useContext(ContextoSessao);
   if (!sessao) throw new Error('Falta o ContextoSessao');
   // As permissões só servem para não mostrar o que o servidor iria recusar.
-  return { ...sessao, pode: (permissao: string) => sessao.utilizador.permissoes.includes(permissao) };
+  const { papeis, permissoes } = sessao.utilizador;
+  return {
+    ...sessao,
+    pode: (permissao: string) => permissoes.includes(permissao),
+    /** O papel de operador traz permissões de consulta que não são do seu dia-a-dia: só encurta o menu. */
+    soVende: papeis.length > 0 && papeis.every((papel) => papel === 'OPERADOR'),
+  };
 }
 
 /** Abre no programa de PDF do Posto o documento que está nesse caminho. */

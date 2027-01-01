@@ -39,6 +39,12 @@ class OperacoesDeContabilidade {
 
     record Balancete(List<ContaDoBalancete> contas, String totalDebitos, String totalCreditos) {}
 
+    record LancamentoDaConta(UUID lancamento, Instant data, String diario, String periodo, String numero, String historico, String lado, String valor) {}
+
+    record PaginaLancamentosDaConta(List<LancamentoDaConta> itens, int total) {}
+
+    private static final int POR_PAGINA = 50;
+
     private final DSLContext bd;
 
     OperacoesDeContabilidade(DSLContext bd) {
@@ -59,10 +65,8 @@ class OperacoesDeContabilidade {
     @GetMapping("/balancete")
     @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "financas:relatorios:leitura")
     Balancete consultarBalancete(@RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate de, @RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate ate) {
-        // Os anos do contrato têm quatro algarismos; os que o Java aceita a mais não cabem na base.
-        if (de.isAfter(ate) || de.getYear() < 1 || ate.getYear() > 9999) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
-        var inicio = de.atStartOfDay(Maputo.FUSO).toInstant();
-        var fim = ate.plusDays(1).atStartOfDay(Maputo.FUSO).toInstant();
+        var inicio = inicio(de, ate);
+        var fim = fim(ate);
 
         var antes = LANCAMENTO.DATA.lt(inicio);
         var durante = LANCAMENTO.DATA.ge(inicio);
@@ -84,6 +88,32 @@ class OperacoesDeContabilidade {
             return new ContaDoBalancete(c.value1(), c.value2(), texto(anterior), texto(c.value5()), texto(c.value6()), texto(anterior.add(movimento)));
         });
         return new Balancete(contas, texto(total(linhas.getValues(debitos))), texto(total(linhas.getValues(creditos))));
+    }
+
+    /** O número só é único no seu diário e mês, e um lançamento pode ter duas partidas da conta: a ordem usa tudo, para nenhuma linha mudar de página. */
+    @GetMapping("/contas/{codigo}/lancamentos")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "financas:ver")
+    PaginaLancamentosDaConta listarLancamentosDaConta(@PathVariable String codigo, @RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate de,
+            @RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate ate, @RequestParam(defaultValue = "0") int pagina) {
+        if (pagina < 0 || pagina > 100_000) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+        var filtro = PARTIDA.CONTA.eq(codigo).and(LANCAMENTO.DATA.ge(inicio(de, ate))).and(LANCAMENTO.DATA.lt(fim(ate)));
+        if (!bd.fetchExists(CONTA_PGC, CONTA_PGC.CODIGO.eq(codigo))) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        var partidas = PARTIDA.join(LANCAMENTO).on(LANCAMENTO.ID.eq(PARTIDA.LANCAMENTO));
+        var itens = bd.select(LANCAMENTO.ID, LANCAMENTO.DATA, LANCAMENTO.DIARIO, LANCAMENTO.PERIODO, LANCAMENTO.NUMERO, PARTIDA.HISTORICO, PARTIDA.LADO, PARTIDA.VALOR)
+            .from(partidas).where(filtro).orderBy(LANCAMENTO.DATA, LANCAMENTO.NUMERO, LANCAMENTO.ID, PARTIDA.ORDEM)
+            .limit(POR_PAGINA).offset((long) pagina * POR_PAGINA)
+            .fetch(l -> new LancamentoDaConta(l.value1(), l.value2(), l.value3(), l.value4(), "%06d".formatted(l.value5()), l.value6(), l.value7(), texto(l.value8())));
+        return new PaginaLancamentosDaConta(itens, bd.fetchCount(bd.selectOne().from(partidas).where(filtro)));
+    }
+
+    private static Instant inicio(LocalDate de, LocalDate ate) {
+        // Os anos do contrato têm quatro algarismos; os que o Java aceita a mais não cabem na base.
+        if (de.isAfter(ate) || de.getYear() < 1 || ate.getYear() > 9999) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+        return de.atStartOfDay(Maputo.FUSO).toInstant();
+    }
+
+    private static Instant fim(LocalDate ate) {
+        return ate.plusDays(1).atStartOfDay(Maputo.FUSO).toInstant();
     }
 
     private static Field<BigDecimal> soma(Lado lado, Condition quando) {

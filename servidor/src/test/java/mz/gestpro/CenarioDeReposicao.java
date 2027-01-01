@@ -226,6 +226,15 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
         PostosDeTeste.principal(dados, segredo);
     }
 
+    /** Outra Instalação, do princípio: base e pasta novas, e o administrador criado. */
+    protected void nascer() {
+        parar();
+        dados = pasta.resolve("instalacao-" + UUID.randomUUID()).toString();
+        base = novaBase("");
+        arrancar();
+        administrador();
+    }
+
     /** Põe o relógio certo, com desbloqueio e uma Licença que valha nesse dia. */
     protected void acertarRelogio(Instant agora) {
         relogio.agora = agora;
