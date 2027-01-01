@@ -20,11 +20,12 @@ export function Postos() {
   const caixa = useModulos().data?.find((m) => m.codigo === 'CAIXA')?.estado;
   const vePos = (caixa === 'ACTIVO' || caixa === 'LEITURA') && pode('caixa:leitura');
   // O que fica por baixo espera pela lista desta visita: a guardada pode crescer, e um clique caía na linha de um Posto. Uma falha também conta.
-  const { data, error, refetch, isFetchedAfterMount: listaConhecida } = useQuery({
+  const { data, error, refetch, isFetchedAfterMount: postosConhecidos } = useQuery({
     queryKey: ['postos'],
     queryFn: () => pedir<Esquemas['Postos']>('GET', '/postos'),
   });
   const terminais = useTerminais(vePos);
+  const listaConhecida = postosConhecidos && (!vePos || terminais.isFetchedAfterMount); // a coluna deles pode dar mais altura às linhas
   const { aDecorrer, erro, executar } = useAccao();
   const [aDesactivar, setADesactivar] = useState<Posto>();
   const [feito, setFeito] = useState('');

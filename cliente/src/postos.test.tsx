@@ -124,6 +124,17 @@ it('o que fica por baixo da lista só aparece com ela, também quando se volta a
   }
 });
 
+it('o botão de emparelhar também espera pelos Terminais, que alargam a lista, e aparece se falharem', async () => {
+  const simulador = servidor();
+  const terminais = adiada();
+  simulador.rotas['GET /terminais-pos'] = () => terminais.promessa;
+  await abrirPostos(simulador);
+  const gerar = { name: 'Gerar código de emparelhamento' };
+  expect(screen.queryByRole('button', gerar)).not.toBeInTheDocument();
+  terminais.entregar(recusa('ERRO_INTERNO', 500));
+  expect(await screen.findByRole('button', gerar)).toBeEnabled();
+});
+
 it('desactiva um Posto só depois de confirmar', async () => {
   const simulador = servidor();
   simulador.rotas['DELETE /postos/{id}/activacao'] = () => resposta(204);
