@@ -360,8 +360,13 @@ servidor() {
   termina_com 1 'Já há outra instalação, mudança de destino ou reposição' em dpkg -i /var/tmp/novo.deb
   sh_em '[ "$(dpkg-query -W -f "\${db:Status-Status} \${Version}" gest-pro-servidor)" = "installed $(dpkg-deb -f /var/tmp/antigo.deb Version)" ]'
   [ "$(em systemctl show -p MainPID --value gestpro-servidor)" = "$antes" ]
+  termina_com 1 'já foram trocados' em $SCRIPT instalar 2
   em pkill -f 'sleep 300'
-  em dpkg -i /var/tmp/novo.deb
+  # Alguém apanha o trinco entre o «parar» e o «instalar» do pacote: espera-se por ele.
+  docker exec -d "$maquina" sh -c "while systemctl is-active -q gestpro-servidor; do sleep 0.1; done; exec flock $TRINCO sh -c 'touch /run/apanhou; sleep 20'"
+  termina_com 0 'espera-se que acabe' em dpkg -i /var/tmp/novo.deb
+  em test -e /run/apanhou
+  sh_em '[ "$(dpkg-query -W -f "\${db:Status-Status} \${Version}" gest-pro-servidor)" = "installed 99.1.0" ]'
   depois
   if em '/media/GestPro Servidor/instalar.sh' >"$RUNNER_TEMP/recusa-$versao.txt" 2>&1; then echo 'A pasta antiga instalou-se.' >&2; exit 1; fi
   grep -q 'já tem a versão 99.1.0' "$RUNNER_TEMP/recusa-$versao.txt"

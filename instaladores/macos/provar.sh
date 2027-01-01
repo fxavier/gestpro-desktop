@@ -267,12 +267,16 @@ copias() {
   [ -e "$temp/preso" ] || falhar 'Ninguém tem o trinco.'
   termina_com 1 "$ocupado" instalacao destino /Users/Shared/outra
   termina_com 1 "$ocupado" instalacao instalar
+  termina_com 1 'já foram trocados' instalacao instalar 2
+  # O passo do pacote depois de trocar os ficheiros espera por ele.
+  grep -q 'instalar 300$' "$aqui/postinstall"
   recusa "$ocupado" instalar
-  sudo pkill -f "$temp/preso" || true
+  [ "$(corre $SERVIDOR)" = "$antes" ]
+  (sleep 15; sudo pkill -f "$temp/preso") &
+  termina_com 0 'espera-se que acabe' instalacao instalar 300
   wait $primeiro || true
   trinco_livre
   if [ -e /Users/Shared/outra ]; then falhar 'A recusa deixou uma pasta.'; fi
-  [ "$(corre $SERVIDOR)" = "$antes" ]
   depois
   passo 'Duas reposições ao mesmo tempo: a segunda recusa sem mexer em nada, e se a primeira morrer pode repetir-se'
 

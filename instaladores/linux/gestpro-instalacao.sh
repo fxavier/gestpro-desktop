@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # O que o pacote do Servidor faz depois de copiar os ficheiros. Corre como root.
-#   gestpro-instalacao.sh instalar | parar | remover | acesso
+#   gestpro-instalacao.sh instalar [segundos à espera do trinco] | parar | remover | acesso
 #   gestpro-instalacao.sh destino <pasta>
 #   gestpro-instalacao.sh repor <pasta da cópia> [--sem-salvaguarda | --so-documentos]
 # Repetir «instalar» completa uma instalação interrompida e nunca toca nos dados que já existem.
@@ -29,12 +29,19 @@ falhar() { echo "$*" >&2; exit 1; }
 
 # Um de cada vez: dois ao mesmo tempo paravam e arrancavam o servidor um ao outro. Solta-se quando este processo e os que
 # ele chamou acabarem, mesmo à força. Os serviços arranca-os o systemd, que não o herda.
+# Com segundos, é o pacote que já trocou os ficheiros: recusar logo deixava tudo parado, por isso espera.
 trinco() {
   # Só root o abre: quem o pudesse ler podia trancá-lo.
   (umask 077; : >>"$TRINCO")
   chmod 600 "$TRINCO"
   exec 9>"$TRINCO"
-  flock -n 9 || falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.'
+  if flock -n 9; then return; fi
+  if [ -n "${1:-}" ]; then
+    echo "Há outra operação a decorrer: espera-se que acabe, no máximo $1 segundos."
+    if flock -w "$1" 9; then return; fi
+    falhar "Os ficheiros do GestPro já foram trocados, mas a outra operação não acabou a tempo e a instalação ficou a meio: o servidor pode estar parado. Os dados não se perderam. Quando ela acabar, repita a instalação, ou corra: sudo dpkg --configure -a."
+  fi
+  falhar 'Já há outra instalação, mudança de destino ou reposição a decorrer neste computador. Espere que acabe e repita. Nada foi alterado.'
 }
 
 # Escreve ao lado e troca: com o disco cheio, fica o ficheiro antigo inteiro.
@@ -323,7 +330,7 @@ repor() {
 
 [ "$(id -u)" = 0 ] || falhar 'Execute com sudo.'
 case "${1:-}" in
-  instalar) trinco; instalar ;;
+  instalar) trinco "${2:-}"; instalar ;;
   parar) trinco; parar_tudo ;;
   remover)
     # Os dados ficam em /var/lib e /etc/gestpro: nunca se apagam sozinhos.
