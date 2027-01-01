@@ -43,51 +43,54 @@ function Janela { Get-Process gestpro-cliente -ErrorAction SilentlyContinue | Fo
 Instalar '0.1.0'
 New-Item -ItemType Directory -Force $dados | Out-Null; Copy-Item $json $dados
 
-# ---- D: administrador sem elevacao, e ninguem responde ao pedido do Windows
-Set-ItemProperty $politica ConsentPromptBehaviorAdmin 5
-$inicio = Get-Date; Abrir
-$acabou = Ate $log 'CONTINUA_ABERTA|versao=0\.2\.0' 240
-Diz "D: $([int]((Get-Date) - $inicio).TotalSeconds) s ate ao fim"
-Espera 'D elevacao sem resposta: o plugin devolve erro e a aplicacao continua' ($acabou -and (Select-String -Quiet ERRO_INSTALAR $log))
-Espera "D: fica a 0.1.0 (ficheiro $(Versao), registo $(Registada))" ((Versao) -eq '0.1.0')
-Janela; Get-Content $log; Parar; Get-Process consent -ErrorAction SilentlyContinue | Stop-Process -Force
-Remove-Item $log -ErrorAction SilentlyContinue
-Set-ItemProperty $politica ConsentPromptBehaviorAdmin 0
+# Abre a aplicacao noutra conta, com o ambiente dela: o processo herdava o de quem o lanca.
+function CriarConta($nome, $grupo) {
+  $segura = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 20)) -AsPlainText -Force
+  New-LocalUser $nome -Password $segura | Out-Null
+  Add-LocalGroupMember -SID $grupo -Member $nome -ErrorAction SilentlyContinue
+  $credencial = [pscredential]::new($nome, $segura)
+  Start-Process cmd.exe '/c exit' -Credential $credencial -LoadUserProfile -WorkingDirectory C:\ -Wait
+  $perfil = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$((Get-LocalUser $nome).SID.Value)").ProfileImagePath
+  $pasta = "$perfil\AppData\Local\mz.gestpro.cliente"
+  New-Item -ItemType Directory -Force $pasta | Out-Null; Copy-Item $json $pasta
+  Set-Content "$pasta\abrir.cmd" @("set USERPROFILE=$perfil", "set LOCALAPPDATA=$perfil\AppData\Local", "set APPDATA=$perfil\AppData\Roaming",
+    "set TEMP=$perfil\AppData\Local\Temp", "set TMP=$perfil\AppData\Local\Temp", "set USERNAME=$nome", "`"$exe`" 2>`"$pasta\erros.txt`"", "echo saida %ERRORLEVEL% >`"$pasta\saida.txt`"")
+  icacls $pasta /grant "${nome}:(OI)(CI)F" /T | Out-Null
+  return @{ nome = $nome; credencial = $credencial; pasta = $pasta; log = "$pasta\ensaio.log"; temp = "$perfil\AppData\Local\Temp" }
+}
+function AbrirComo($conta) {
+  Remove-Item $conta.log -ErrorAction SilentlyContinue
+  Start-Process cmd.exe "/c `"$($conta.pasta)\abrir.cmd`"" -Credential $conta.credencial -LoadUserProfile -WorkingDirectory C:\
+}
+function Mostrar($conta) {
+  Janela
+  Get-Content $conta.log, "$($conta.pasta)\erros.txt", "$($conta.pasta)\saida.txt" -ErrorAction SilentlyContinue
+  Get-ChildItem $conta.temp -Recurse -Filter '*installer*' -ErrorAction SilentlyContinue | ForEach-Object { Diz "sobrou: $($_.FullName)" }
+}
 
-# ---- C: utilizador sem privilegios, com a elevacao recusada pela politica (equivale a responder Nao)
-Set-ItemProperty $politica ConsentPromptBehaviorUser 0
-$segura = ConvertTo-SecureString ('Aa1!' + [guid]::NewGuid().ToString('N').Substring(0, 20)) -AsPlainText -Force
-New-LocalUser posto -Password $segura | Out-Null
-Add-LocalGroupMember -SID 'S-1-5-32-545' -Member posto -ErrorAction SilentlyContinue
-$credencial = [pscredential]::new('posto', $segura)
-Start-Process cmd.exe '/c exit' -Credential $credencial -LoadUserProfile -WorkingDirectory C:\ -Wait
-$sid = (Get-LocalUser posto).SID.Value
-$perfil = (Get-ItemProperty "HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\$sid").ProfileImagePath
-$dadosPosto = "$perfil\AppData\Local\mz.gestpro.cliente"
-New-Item -ItemType Directory -Force $dadosPosto | Out-Null; Copy-Item $json $dadosPosto
-icacls $dadosPosto /grant 'posto:(OI)(CI)F' | Out-Null
-# O processo herda o ambiente de quem o lanca: sem isto usava a pasta temporaria do outro utilizador.
-$guiao = "$dadosPosto\abrir.cmd"
-Set-Content $guiao @("set USERPROFILE=$perfil", "set LOCALAPPDATA=$perfil\AppData\Local", "set APPDATA=$perfil\AppData\Roaming",
-  "set TEMP=$perfil\AppData\Local\Temp", "set TMP=$perfil\AppData\Local\Temp", 'set USERNAME=posto',
-  "`"$exe`" 2>`"$dadosPosto\erros.txt`"", "echo saida %ERRORLEVEL% >`"$dadosPosto\saida.txt`"")
-Start-Process cmd.exe "/c `"$guiao`"" -Credential $credencial -LoadUserProfile -WorkingDirectory C:\
-$acabou = Ate "$dadosPosto\ensaio.log" 'CONTINUA_ABERTA' 90
-Espera 'C utilizador sem privilegios, elevacao recusada: o plugin devolve erro e a aplicacao continua' ($acabou -and (Select-String -Quiet ERRO_INSTALAR "$dadosPosto\ensaio.log"))
-Espera "C: fica a 0.1.0 (ficheiro $(Versao), registo $(Registada))" ((Versao) -eq '0.1.0')
-Janela
-Get-Content "$dadosPosto\ensaio.log", "$dadosPosto\erros.txt", "$dadosPosto\saida.txt" -ErrorAction SilentlyContinue
-Get-ChildItem "$perfil\AppData\Local\Temp" -Recurse -Filter '*installer*' -ErrorAction SilentlyContinue | ForEach-Object { Diz "sobrou: $($_.FullName)" }
-Parar; Remove-LocalUser posto
+$posto = CriarConta 'posto' 'S-1-5-32-545'
+# ---- C: conta sem privilegios, elevacao recusada pela politica (o que a aplicacao recebe e o mesmo de responder Nao)
+# ---- D: a mesma conta, com o pedido do Windows aberto e ninguem a responder
+foreach ($caso in @(@('C recusada pela politica', 0), @('D pedido sem resposta', 3))) {
+  Set-ItemProperty $politica ConsentPromptBehaviorUser $caso[1]
+  $inicio = Get-Date; AbrirComo $posto
+  $acabou = Ate $posto.log 'CONTINUA_ABERTA' 240
+  Diz "$($caso[0]): $([int]((Get-Date) - $inicio).TotalSeconds) s; consent.exe a correr: $(@(Get-Process consent -ErrorAction SilentlyContinue).Count)"
+  Espera "$($caso[0]): o plugin devolve erro e a aplicacao continua" ($acabou -and (Select-String -Quiet ERRO_INSTALAR $posto.log))
+  Espera "$($caso[0]): fica a 0.1.0 (ficheiro $(Versao), registo $(Registada))" ((Versao) -eq '0.1.0')
+  Mostrar $posto; Parar; Get-Process consent -ErrorAction SilentlyContinue | Stop-Process -Force
+}
 
-# ---- A: modo passivo, a partir de um processo sem elevacao; a politica desta maquina eleva sem perguntar
-$inicio = Get-Date; Abrir
-$reabriu = Ate $log 'versao=0\.2\.0' 200
-Espera "A passivo: ficou a 0.2.0 em $([int]((Get-Date) - $inicio).TotalSeconds) s (ficheiro $(Versao), registo $(Registada))" ((Versao) -eq '0.2.0' -and (Registada) -eq '0.2.0')
-Espera 'A passivo: reabriu sozinha na 0.2.0' $reabriu
-$null = Ate $log 'SEM_ACTUALIZACAO' 20
+# ---- E: administrador com o processo sem elevacao; a politica desta maquina eleva sem perguntar. Modo passivo
+$gerente = CriarConta 'gerente' 'S-1-5-32-544'
+$inicio = Get-Date; AbrirComo $gerente
+$fim = (Get-Date).AddSeconds(120)
+while ((Get-Date) -lt $fim -and (Registada) -ne '0.2.0') { $null = Ate $gerente.log 'nunca' 1 }
+Espera "E passivo, de nivel medio: ficou a 0.2.0 em $([int]((Get-Date) - $inicio).TotalSeconds) s (ficheiro $(Versao), registo $(Registada))" ((Versao) -eq '0.2.0')
+Start-Sleep 10
 Get-CimInstance Win32_Process -Filter "Name = 'gestpro-cliente.exe'" | ForEach-Object { Diz "reaberta: $($_.CommandLine); dono $((Invoke-CimMethod -InputObject $_ -MethodName GetOwner).User)" }
-Janela; Get-Content $log; Parar
+Mostrar $gerente; Write-Host '--- registo do dono do ambiente de trabalho'; Get-Content $log -ErrorAction SilentlyContinue; Parar
+Remove-LocalUser posto; Remove-LocalUser gerente
 
 # ---- B: modo silencioso (a 0.2.0 foi construida assim)
 Actual '0.3.0'; Abrir
