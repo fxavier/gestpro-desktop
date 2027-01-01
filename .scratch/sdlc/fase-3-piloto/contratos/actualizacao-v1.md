@@ -51,7 +51,8 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 | `A_REPOR` | a voltar atrás | continua a repor |
 | `REPOSTA` | a antiga está no ar, com o motivo em `erro` | nada |
 
-- **Toda a reposição, e todo o avanço, acabam nos mesmos três passos:** pôr os serviços a apontar para a versão certa, devolver o arranque automático, arrancar. Só depois se grava `REPOSTA`. Repetem-se sem mal, e nenhum estado os salta.
+- **Repor é sempre:** parar; repor os nomes das bases; pôr os dois serviços a apontar para a antiga; devolver o arranque automático; gravar `REPOSTA`; arrancar. A marca vem antes de arrancar porque uma versão que a conheça recusa arrancar em `A_REPOR`. Um corte antes dela repete tudo; depois dela, a antiga arranca sozinha.
+- **Avançar é sempre**, já com `ACEITE` gravado: apontar os dois serviços para a nova; devolver o arranque automático; completar `versao.txt`; arrancar. Também se repete.
 - Como `EM_PROVA` se grava antes da troca, quem repõe não supõe: vê que bases existem. `gestpro_antes_<versao>` existe ⇔ a troca fez-se.
 - `versao.txt` só muda depois de `ACEITE`; `retomar` completa-o se faltar.
 - Depois de `ACEITE` com tudo no ar, a marca fica. Só a apaga a actualização seguinte.
@@ -60,6 +61,7 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 
 ### Quem arranca e quem retoma
 
+- **Regista-se antes de gravar `PREPARADA`**, também na primeira actualização, e corre de uma cópia própria, fora de `pacote/` e de `programa/`: repetir a instalação a meio apagava-o. Cada versão nova substitui essa cópia só depois de `ACEITE`, excepto na primeira vez.
 - Um arranque único do sistema chama `gestpro-instalacao retomar` **antes** do serviço: `oneshot` com `Before=gestpro-servidor` no systemd, `RunAtLoad` no launchd, tarefa como SYSTEM no Windows. Usa o mesmo trinco que `instalar`, `destino` e `repor`.
 - **Segunda barreira:** o servidor lê a marca ao arrancar e recusa em `PREPARADA`, `PARADO`, `COPIADA`, `MIGRADA` e `A_REPOR`. Em `EM_PROVA` só arranca a versão `para`. Em `ACEITE` só a `para`. Em `REPOSTA` só a `de`. Sem marca, arranca.
 - A versão antiga já entregue **não conhece a marca**: a barreira dela é não arrancar sozinha. Por isso `PARADO` só se grava depois de tirado o arranque automático.

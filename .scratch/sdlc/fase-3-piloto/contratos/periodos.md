@@ -43,7 +43,7 @@ CREATE TABLE reabertura_periodo (
 ```
 
 - Todas só aceitam acréscimos (trigger `so_acrescimos`, como `lancamento`), e entram em `DonosDasTabelasTest`.
-- **O estado calcula-se, não se grava.** `FECHADO`: há um fecho sem reabertura. `IVA_APURADO`: há um apuramento sem estorno. Senão, `ABERTO`. `DECLARADO` é um apuramento activo com declaração.
+- **O estado calcula-se, não se grava.** `FECHADO`: há um fecho sem reabertura, desse mês **ou de um mês posterior**, senão um recebimento antigo mudava o saldo acumulado que já ficou gravado. `IVA_APURADO`: há um apuramento sem estorno. Senão, `ABERTO`. `DECLARADO` é um apuramento activo com declaração.
 - Um trigger `BEFORE INSERT` em `lancamento` recusa um mês fechado. É a última barreira, não a regra: sem a tranca, dois pedidos cruzados passavam por ele.
 - **Meses saltados.** Um mês sem apuramento próprio, anterior ao último apurado, vale como `FECHADO` para quem lança, e não se apura nem se fecha para trás. Sem isto, um papel de Fevereiro registado depois de apurar Março levava a gastar duas vezes o crédito de Janeiro. Estornar o último apuramento volta a abri-lo.
 - Em relação ao plano, a mais: `fecho_periodo.apuramento`, para o mapa de um mês reaberto e fechado outra vez dizer sobre que apuramento assentou.
@@ -74,7 +74,7 @@ Duas consultivas, sempre por esta ordem:
 | `IVA_APURADO` | não | passa |
 | `ABERTO` | qualquer | passa |
 
-Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` volta a ler o estado e falha como defeito (`IllegalStateException`) se o mês não aceitar o lançamento; para isso confere também as contas, para um chamador que diga `false` por engano. **Excepção:** o lançamento do apuramento e o do estorno dele entram por um caminho próprio do pacote `nucleo.contabilidade`, que só exige o mês não fechado; sem ela, o estorno recusava-se a si próprio. Chamadores: `faturacao/{Documentos,Liquidacoes,Recebimentos,NotasDeDebito,NotasDeCredito}`, e quem passa por eles (POS, contingência).
+Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` confirma que a transacção tem a tranca do mês (como já se faz onde outra é obrigatória, ou por `pg_locks`), volta a ler o estado, e falha como defeito (`IllegalStateException`) se faltar a tranca ou o mês não aceitar o lançamento; para isso confere também as contas, para um chamador que diga `false` por engano. **Excepção:** o lançamento do apuramento e o do estorno dele entram por um caminho próprio do pacote `nucleo.contabilidade`, que só exige o mês não fechado; sem ela, o estorno recusava-se a si próprio. Chamadores: `faturacao/{Documentos,Liquidacoes,Recebimentos,NotasDeDebito,NotasDeCredito}`, e quem passa por eles (POS, contingência).
 
 ## Apurar
 
@@ -93,11 +93,12 @@ Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` volta a ler o e
 
 - a base de uma conta a pagar lê-se em `conta_pagar` como `base - fora_da_taxa`; nunca `base`, nem o IVA a dividir pela taxa;
 - 4431x (recebido sem factura do fornecedor) não entra no apuramento. A função pura **recusa** hoje uma 4431x com saldo: nessa altura tem de passar a deixá-la, como à 4436;
-- com 4432x, ou se lê e se resolve o pro rata, ou se recusa o mês. `sem_iva_das_compras` passa a falso só no primeiro caso.
+- com 4432x é preciso resolver o pro rata **antes** de a primeira empresa ligar Compras. Recusar o mês não serve: pela ordem de apurar, parava também todos os seguintes. Só então `sem_iva_das_compras` passa a falso;
+- o contrato de Compras foi escrito com uma só tranca e com `contas`: tem de passar a tomar `periodos:passados` antes de `periodo:` quando a data é de um mês que já passou, e a usar `exigirPeriodoAberto(data, fiscal)`. Senão uma recepção de Fevereiro cruza-se com o apuramento de Março e Abril nunca mais se apura.
 
 ## Estornar e declarar
 
-- Estornar: só o apuramento activo de um mês não fechado e não declarado; motivo de 10 ou mais caracteres; data no último instante do mês; por `Lancamentos.estornar`. **[R]** Só o do último mês apurado (`PERIODO_SEGUINTE_APURADO`): o seguinte já gastou o crédito dele.
+- Estornar: só o apuramento activo de um mês não fechado e não declarado; motivo de 10 ou mais caracteres; data no último instante do mês; pelo caminho próprio das «Trancas», com as mesmas partidas trocadas de `Lancamentos.estornar`, que aqui se recusava. **[R]** Só o do último mês apurado (`PERIODO_SEGUINTE_APURADO`): o seguinte já gastou o crédito dele.
 - Declarar: apuramento activo; `entregue_em` não anterior ao fim do mês nem futura; definitivo. Pode fazer-se antes ou depois do fecho.
 
 ## Fechar e reabrir
@@ -156,4 +157,4 @@ Não impede o fecho. Exporta-se `GET /faturacao/documentos-do-mes`, com o aviso 
 
 ## Provas que não podem faltar
 
-O papel de Fevereiro depois de apurar Março (o crédito de Janeiro gasta-se uma vez); fechar Março contra reabrir Fevereiro; estornar; um mês só com recebimentos entre dois com vendas; Paridade com `fecho-so-16` e `fecho-com-isenta` (ramo `pista/fase3/paridade-fecho`); fechar com vendas e contingência a entrar (cada documento fica dentro ou é recusado, e o balancete gravado é igual ao recalculado); dois a fechar; um a apurar contra outro a estornar; uma venda às 23:59:59 de Maputo; `SemFechoDePeriodosTest` sai no mesmo commit.
+O papel de Fevereiro depois de apurar Março (o crédito de Janeiro gasta-se uma vez); fechar Março contra reabrir Fevereiro; um recebimento de Fevereiro, apurado e por fechar, depois de fechar Março; estornar; um mês só com recebimentos entre dois com vendas; Paridade com `fecho-so-16` e `fecho-com-isenta` (ramo `pista/fase3/paridade-fecho`); fechar com vendas e contingência a entrar (cada documento fica dentro ou é recusado, e o balancete gravado é igual ao recalculado); dois a fechar; um a apurar contra outro a estornar; uma venda às 23:59:59 de Maputo; `SemFechoDePeriodosTest` sai no mesmo commit.
