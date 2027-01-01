@@ -14,6 +14,10 @@ Aceitação: o orquestrador confirma no código uma amostra das afirmações que
 | 6 | Produção | pronto (0,5; 0,65 com quantidade boa e custo) | explosão, reserva, conclusão, cancelamento, CHECK da V10 | 5171c66 |
 | 7 | Activos | pronto (0,6) | quotas, teto, abate, contas da V6 | 8b69fdf |
 | 8 | Transporte | pronto (0,65) | abastecimento, bloqueio por documentos, ocupação, entregas | fa7ed79 |
-| 9 | Analytics | pronto (0,2; 0,3 com todas as fontes) | vendas, caixa, stock, 43 pontos, cenário | este |
-| 10 | fase-5-suposicoes.md | a correr | | |
-| 11 | comparacao.md | por fazer | | |
+| 9 | Analytics | pronto (0,2; 0,3 com todas as fontes) | vendas, caixa, stock, 43 pontos, cenário | d17a3c7 |
+| 10 | fase-5-suposicoes.md | pronto (≈ 3,2, grosseiro) | F5-1, 2, 3, 11, 17, 18, 27 | este |
+| 11 | comparacao.md | pronto: Tesouraria, depois RH | contas 12x e taxas confirmadas no Java | este |
+
+**Fechada.** Nada a correr. Agentes: um explorador sonnet por linha, em série, sem worktree nem ramo próprios (só leitura); commits em `fase-2/planos`.
+Limites: ninguém correu testes do gespro; as ligações regra→teste vêm muitas vezes dos títulos (cada relatório diz quais no §12); nenhuma lei foi lida no Boletim da República. A amostra conferida está no último ponto de cada relatório; o resto não foi revisto por uma segunda pessoa.
+Retomar: pedidos ao coordenador em `comparacao.md` (fim) e `fase-5-suposicoes.md` (§3).
