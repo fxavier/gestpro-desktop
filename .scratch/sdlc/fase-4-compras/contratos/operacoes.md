@@ -46,7 +46,7 @@ Situação de uma conta na resposta, por esta ordem: `CANCELADA`, `PAGA` (em fal
 | Pedido: editar | `condicoesPagamento`, `prazoEntregaDias`, `entregaPrevista`, `enderecoEntrega`, `observacoes?` |
 | Decisão (requisição e pedido) | `nivel`, `aprovada`, `observacoes?` (obrigatórias ao rejeitar). Um `nivel` que não seja o corrente: `APROVACAO_ENCERRADA` |
 | Recepção | `id`, `data`, `armazem?`, `guia?` ≤ 100, `observacoes?`, `linhas` 1–200: `pedidoLinha`, `recebida` > 0, `aceite`, `rejeitada`, `motivoRejeicao?`, `observacoes?`. A mesma linha do pedido pode repetir-se. Falta o armazém quando é preciso: `PEDIDO_INVALIDO` |
-| Conta à mão | `id`, `fornecedor` (pode estar inactivo), `descricao` 1–500, `valor` > 0, `contaDebito`, `emitidaEm`, `venceEm`, `observacoes?`, `documento?`: `numero` 1–100, `data`; `iva?`: `tipoAquisicao`, `base`, `foraDaTaxa?` (0), `taxa`, `valor`. `iva` exige `documento` |
+| Conta à mão | `id`, `fornecedor` (pode estar inactivo), `descricao` 1–500, `valor` > 0, `contaDebito`, `emitidaEm`, `venceEm`, `observacoes?`, `documento?`: `numero` 1–100, `data`; `iva?`: `tipoAquisicao`, `linhas` ≥ 1: `taxa` sem repetir, `base`, `iva`. `iva` exige `documento` |
 | Pagamento | `id`, `valor` > 0, `pagoEm`, `meio` (`DINHEIRO`, `TRANSFERENCIA`, `CHEQUE`, `MPESA`, `EMOLA`), `contaBancaria?`, `sessaoCaixa?`, `referencia?` ≤ 200, `observacoes?` |
 | Cancelar, fechar em falta | `motivo` 1–500 |
 
@@ -68,11 +68,11 @@ Cada `GET …/{id}`, e cada criação ou mudança, devolve o documento inteiro:
 - **requisição:** cabeçalho, linhas, níveis (com `corrente`, aprovadores e decisões), e o pedido em que deu;
 - **cotação:** cabeçalho, linhas, convidados com a resposta, vencedor, `vencida`;
 - **pedido:** cabeçalho, totais, linhas com `recebida` (soma do aceite) e `emFalta`, níveis, recepções (com `comDivergencia`, e a conta: id, número, valor, em falta, vencimento), requisição e cotação;
-- **conta:** cabeçalho, documento e IVA, origem, `pago`, `emFalta`, `situacao`, pagamentos, cancelamento;
+- **conta:** cabeçalho, documento, IVA por taxa, `lancadaEm`, origem, `pago`, `emFalta`, `situacao`, pagamentos, cancelamento;
 - **pagamento:** o pagamento, a conta como ficou e `abrirGaveta?`.
 
 `GET /compras/aprovadores`: lista de `id` e `nome`, por nome, sem páginas.
 
 `GET /contas-a-pagar/antiguidade`: por fornecedor, `corrente`, `de1a30`, `de31a60`, `de61a90`, `mais90` e `total`, em dias civis de Maputo depois do vencimento. Só contas em falta.
 
-**Exportar:** sem operação própria. `fase-2/exportacao` (ainda por integrar em c103b99) traz a exportação geral, em que cada dono publica as suas tabelas por `contratos.DadosExportaveis` e passa em Leitura. Compras e o Núcleo juntam lá as vinte tabelas. Confirmar quando essa pista entrar.
+**Exportar:** sem operação própria. Compras e o Núcleo publicam as vinte e uma tabelas por `contratos.DadosExportaveis`, que passa também em Leitura.

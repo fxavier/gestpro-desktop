@@ -57,7 +57,7 @@ Mantém-se o `pg_dump` de hoje para `copias-de-actualizacao/`, para o caso de o 
 - `versao.txt` só muda depois de `ACEITE`; `retomar` completa-o se faltar.
 - Depois de `ACEITE` com tudo no ar, a marca fica. Só a apaga a actualização seguinte.
 
-**O resumo**, com o serviço parado: contagem de facturas, notas, recebimentos, vendas, movimentos de stock, sessões de caixa e lançamentos; soma do valor total dos lançamentos; e, por série, o último número e o hash. Calcula-se igual antes e depois. Uma versão que mude estas tabelas tem de o calcular com as mesmas consultas nos dois esquemas.
+**O resumo**, com o serviço parado: contagem de facturas, notas, recebimentos, vendas, movimentos de stock, sessões de caixa, contas a pagar, pagamentos a fornecedores (quando existirem nos dois esquemas) e lançamentos; soma do valor total dos lançamentos; e, por série, o último número e o hash. Calcula-se igual antes e depois. Uma versão que mude estas tabelas tem de o calcular com as mesmas consultas nos dois esquemas.
 
 ### Quem arranca e quem retoma
 

@@ -15,15 +15,13 @@ CREATE TABLE conta_pagar (
     fornecedor_nuit  text           NOT NULL,
     descricao        text           NOT NULL,
     valor            numeric(18,2)  NOT NULL CHECK (valor > 0),
-    base             numeric(18,2)  CHECK (base >= 0),
-    iva              numeric(18,2)  CHECK (iva >= 0),
-    taxa_iva         numeric(9,6),  -- vazia numa recepção com taxas misturadas
-    fora_da_taxa     numeric(18,2)  NOT NULL DEFAULT 0, -- parte da base isenta ou a outra taxa (com o IVA dela). O apuramento lê base − fora_da_taxa
+    base             numeric(18,2)  CHECK (base >= 0), -- o que se debitou em conta_debito; por taxa, em conta_pagar_iva
+    iva              numeric(18,2)  CHECK (iva >= 0),  -- o que se debitou em 44311
     conta_debito     text           NOT NULL REFERENCES conta_pgc,
     data_emissao     timestamptz(3) NOT NULL, -- numa recepção, a data dela
     data_vencimento  timestamptz(3) NOT NULL,
     -- O documento do fornecedor. Numa recepção fica vazio: a guia não é a factura.
-    tipo_aquisicao   text           CHECK (tipo_aquisicao IN ('INVENTARIOS', 'ATIVOS', 'OUTROS_BENS_SERVICOS')), -- IVA a deduzir: 44321, 44322, 44323
+    tipo_aquisicao   text           CHECK (tipo_aquisicao IN ('INVENTARIOS', 'ATIVOS', 'OUTROS_BENS_SERVICOS')), -- para onde o IVA há-de passar: 44321, 44322, 44323
     documento_numero text           CHECK (documento_numero = upper(btrim(documento_numero)) AND documento_numero <> ''),
     documento_data   timestamptz(3),
     -- De onde nasceu, sem chave estrangeira: é de outro módulo. Vazia numa conta lançada à mão.
@@ -39,14 +37,22 @@ CREATE TABLE conta_pagar (
     CHECK (data_vencimento >= data_emissao),
     CHECK ((base IS NULL) = (iva IS NULL)),
     CHECK (base + iva = valor),
-    CHECK (taxa_iva IS NULL OR base IS NOT NULL),
-    CHECK (fora_da_taxa = 0 OR (tipo_aquisicao IS NOT NULL AND fora_da_taxa > 0 AND fora_da_taxa < base)),
     CHECK ((documento_numero IS NULL) = (documento_data IS NULL)),
-    CHECK (tipo_aquisicao IS NULL OR (documento_numero IS NOT NULL AND base > 0 AND iva > 0 AND taxa_iva IS NOT NULL AND abs(iva - (base - fora_da_taxa) * taxa_iva) <= 1.00))
+    CHECK (tipo_aquisicao IS NULL OR documento_numero IS NOT NULL)
 );
 CREATE INDEX conta_pagar_fornecedor ON conta_pagar (fornecedor);
 CREATE INDEX conta_pagar_vencimento ON conta_pagar (data_vencimento, id);
 CREATE INDEX conta_pagar_por_documento ON conta_pagar (fornecedor, documento_numero);
+
+-- A base e o IVA de cada taxa, como vieram na factura ou na recepção. Só informa: o lançamento não depende disto.
+CREATE TABLE conta_pagar_iva (
+    conta uuid          NOT NULL REFERENCES conta_pagar,
+    taxa  numeric(9,6)  NOT NULL CHECK (taxa >= 0 AND taxa < 1),
+    base  numeric(18,2) NOT NULL CHECK (base >= 0),
+    iva   numeric(18,2) NOT NULL CHECK (iva >= 0),
+    PRIMARY KEY (conta, taxa),
+    CHECK (base + iva > 0)
+);
 
 CREATE TABLE conta_pagar_cancelamento (
     conta        uuid        PRIMARY KEY REFERENCES conta_pagar,
@@ -114,7 +120,7 @@ CREATE TRIGGER em_aberto AFTER INSERT ON conta_pagar_cancelamento FOR EACH ROW E
 DO $$
 DECLARE t text;
 BEGIN
-    FOREACH t IN ARRAY ARRAY['conta_pagar', 'conta_pagar_cancelamento', 'conta_pagar_documento', 'pagamento_fornecedor']
+    FOREACH t IN ARRAY ARRAY['conta_pagar', 'conta_pagar_iva', 'conta_pagar_cancelamento', 'conta_pagar_documento', 'pagamento_fornecedor']
     LOOP EXECUTE format('CREATE TRIGGER so_acrescimos BEFORE UPDATE OR DELETE OR TRUNCATE ON %I EXECUTE FUNCTION recusar_alteracao()', t);
     END LOOP;
 END $$;

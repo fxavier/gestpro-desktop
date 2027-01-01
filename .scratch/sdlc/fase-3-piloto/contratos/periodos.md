@@ -23,7 +23,7 @@ CREATE TABLE apuramento_iva (
   CHECK (saldo = liquidado - dedutivel + regularizacoes - credito_anterior));
 CREATE TABLE apuramento_iva_linha (
   apuramento uuid NOT NULL REFERENCES apuramento_iva, ordem integer NOT NULL, conta text NOT NULL REFERENCES conta_pgc,
-  taxa numeric(5,4), base numeric(18,2), imposto numeric(18,2) NOT NULL, divergencia numeric(18,2),
+  taxa numeric(9,6), base numeric(18,2), imposto numeric(18,2) NOT NULL, divergencia numeric(18,2),
   PRIMARY KEY (apuramento, ordem));
 CREATE TABLE apuramento_iva_estorno (
   apuramento uuid PRIMARY KEY REFERENCES apuramento_iva, lancamento uuid UNIQUE REFERENCES lancamento,
@@ -65,7 +65,7 @@ Duas consultivas, sempre por esta ordem:
 - Nunca se pede a partilhada e depois a exclusiva na mesma transacção.
 - O estado lê-se numa instrução **posterior** à tranca, em `READ COMMITTED`, o isolamento que temos.
 
-`Lancamentos.exigirPeriodoAberto(Instant data, boolean fiscal)` toma as trancas e recusa. `fiscal` é verdadeiro para facturas, notas, vendas e o cancelamento delas, mesmo a 0%, e para qualquer lançamento em 4432x, 4433x ou 4434x; falso para recebimentos, sangrias e o que só use outras contas (4431x também).
+`Lancamentos.exigirPeriodoAberto(Instant data, boolean fiscal)` toma as trancas e recusa. `fiscal` é verdadeiro para facturas, notas, vendas e o cancelamento delas, mesmo a 0%, e para qualquer lançamento em 4432x, 4433x ou 4434x; falso para recebimentos, sangrias e o que só use outras contas (4431x também, e por isso tudo o que Compras e as contas a pagar lançam). `boolean aceitaLancamento(Instant data, boolean fiscal)` toma as mesmas trancas e responde sem recusar: serve a quem tem outra data para usar (factura de fornecedor atrasada). Quem usa as duas datas toma primeiro o mês mais antigo.
 
 | Estado do mês | `fiscal` | Resultado |
 | --- | --- | --- |
@@ -74,7 +74,19 @@ Duas consultivas, sempre por esta ordem:
 | `IVA_APURADO` | não | passa |
 | `ABERTO` | qualquer | passa |
 
-Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` confirma que a transacção tem a tranca do mês (como já se faz onde outra é obrigatória, ou por `pg_locks`), volta a ler o estado, e falha como defeito (`IllegalStateException`) se faltar a tranca ou o mês não aceitar o lançamento; para isso confere também as contas, para um chamador que diga `false` por engano. **Excepção:** o lançamento do apuramento e o do estorno dele entram por um caminho próprio do pacote `nucleo.contabilidade`, que só exige o mês não fechado; sem ela, o estorno recusava-se a si próprio. Chamadores: `faturacao/{Documentos,Liquidacoes,Recebimentos,NotasDeDebito,NotasDeCredito}`, e quem passa por eles (POS, contingência).
+Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` confirma que a transacção tem a tranca do mês (como já se faz onde outra é obrigatória, ou por `pg_locks`), volta a ler o estado, e falha como defeito (`IllegalStateException`) se faltar a tranca ou o mês não aceitar o lançamento; para isso confere também as contas, para um chamador que diga `false` por engano. **Excepção:** o lançamento do apuramento e o do estorno dele entram por um caminho próprio do pacote `nucleo.contabilidade`, que só exige o mês não fechado; sem ela, o estorno recusava-se a si próprio. 
+
+**Onde se chama.** Nunca junto ao lançamento: aí o caixa, o stock e a série já estão presos, e um fecho à espera fazia um impasse. Os pontos são estes:
+
+| Operação | Ponto |
+| --- | --- |
+| Venda e devolução no POS | `VendasNaBase.preparar` e `prepararCredito`, depois de `nucleo:taxas` |
+| Factura, nota de débito, nota de crédito | `Faturas.emitir`, `NotasDeDebito.emitir`, `NotasDeCredito.emitir`, depois das taxas |
+| Cancelar uma nota | no início, a seguir à linha do documento |
+| Receber, anular um recebimento, liquidar | `Recebimentos.receber` e `anular`, `Liquidacoes.liquidar`, **antes** da sessão de caixa |
+| Contingência | `Contingencia.registar`, antes de `exigirAberta`: o mês do papel e o de hoje, do mais antigo para o mais recente |
+
+**A corrigir antes, no mesmo commit ou num anterior:** `VendasDoPos.devolver` tranca o caixa e só depois, em `stock.trancarDaVenda`, toma `nucleo:taxas`. `prepararCredito` passa a tomá-la primeiro; sem isso, «o período depois das taxas» é falso nessa operação. Prova: devolução em numerário, importação de taxas e recebimento no mesmo caixa, ao mesmo tempo, sem impasse.
 
 ## Apurar
 
@@ -83,18 +95,18 @@ Chama-se cedo, no seu lugar da ordem. `LancamentosNaBase.gravar` confirma que a 
 3. **[R]** Depois do último apurado (`PERIODO_SEGUINTE_APURADO`), e sem nenhum mês anterior com **qualquer** movimento por apurar (`PERIODO_ANTERIOR_POR_APURAR`): um mês só com recebimentos também se apura, a zero, senão ficava sem se poder fechar. O gespro aceita meses fora de ordem, mas o crédito passa de um para o outro, e fora de ordem conta-se mal.
 4. As partidas vêm de `ApuramentoDoIva.calcular` (ramo `pista/fase3/apuramento`), função pura. Recebe débitos e créditos do mês por conta, **por ordem de conta**, e o crédito anterior, que é o saldo devedor de 4438 **antes** do mês.
 5. Diário `OP`, data no último instante do mês, tipo de documento `ApuramentoIva`. Sem partidas não há lançamento, mas grava-se o apuramento.
-6. As linhas têm a base dos documentos por taxa (facturas + débitos − créditos), também negativa; `divergencia` só acima de 0,01.
+6. As linhas têm a base dos documentos por taxa (facturas + débitos − créditos), também negativa; `divergencia` só acima de 0,01. O Núcleo não lê tabelas da Faturação: `DocumentosComIva`, que ela já implementa, ganha `List<BasePorTaxa> basePorTaxa(YearMonth mes)`, com `BasePorTaxa(BigDecimal taxa, BigDecimal base, BigDecimal iva)`. Um documento cancelado noutro mês soma no mês dele e subtrai no do cancelamento, como os lançamentos.
 
 **Diferença deliberada [R]:** uma conta 4432x, 4433x, 44341 ou 44342 com saldo do lado contrário salda-se também. O gespro ignora-a: num mês em que as devoluções passam as vendas, a empresa perdia o crédito (na bancada, 96,00). Aqui passa a 4438 e entra no mês seguinte.
 
-**Operações isentas ou a 5%:** não impedem. O pro rata só reparte IVA dedutível, e aqui não há. Se alguma 4432x tiver saldo, `PRORATA_NAO_SUPORTADO`.
+**Operações isentas ou a 5%:** não impedem. O pro rata só reparte IVA dedutível, e aqui não há. Nenhuma operação lança em 4432x (ver a seguir); se mesmo assim alguma tiver saldo, `PRORATA_NAO_SUPORTADO`.
 
-**Quando Compras estiver ligado (fase 4).** A regra tem de estar escrita antes do primeiro cliente:
+**Compras e contas a pagar (fase 4).** As contas a pagar são do Núcleo e existem em todas as Instalações, mesmo sem o módulo Compras. Por isso a regra vale já, e é uma só: **[R]**
 
-- a base de uma conta a pagar lê-se em `conta_pagar` como `base - fora_da_taxa`; nunca `base`, nem o IVA a dividir pela taxa;
-- 4431x (recebido sem factura do fornecedor) não entra no apuramento. A função pura **recusa** hoje uma 4431x com saldo: nessa altura tem de passar a deixá-la, como à 4436;
-- com 4432x é preciso resolver o pro rata **antes** de a primeira empresa ligar Compras. Recusar o mês não serve: pela ordem de apurar, parava também todos os seguintes. Só então `sem_iva_das_compras` passa a falso;
-- o contrato de Compras foi escrito com uma só tranca e com `contas`: tem de passar a tomar `periodos:passados` antes de `periodo:` quando a data é de um mês que já passou, e a usar `exigirPeriodoAberto(data, fiscal)`. Senão uma recepção de Fevereiro cruza-se com o apuramento de Março e Abril nunca mais se apura.
+- todo o IVA de compras fica em 44311, nas recepções e nas contas à mão, e nada chega a 4432x. Nenhum mês fica impossível de apurar, e o IVA não se perde: está no balancete, e por taxa em `conta_pagar_iva`;
+- `ApuramentoDoIva` deixa passar 4431x com saldo, sem a saldar, como à 4436. Essa mudança, com teste, entra **antes** de qualquer operação lançar em 4431x;
+- `sem_iva_das_compras` fica verdadeiro, e o contabilista desconta esse IVA fora do sistema;
+- quando o contabilista responder sobre o pro rata e os 5%, uma entrega própria passa 44311 a 4432x, pelo `tipo_aquisicao` e pelas linhas de `conta_pagar_iva`. A base lê-se sempre nessas linhas, nunca do IVA a dividir pela taxa.
 
 ## Estornar e declarar
 
@@ -142,7 +154,7 @@ Em Leitura não se fecha nem se apura, mas consulta-se e exporta-se. O mapa sai 
 
 **Erros novos (409), a acrescentar a `CodigoErro`:** `PERIODO_FECHADO`, `PERIODO_IVA_APURADO`, `PERIODO_POR_TERMINAR`, `PERIODO_COM_IMPEDIMENTOS`, `PERIODO_JA_FECHADO`, `PERIODO_NAO_FECHADO`, `PERIODO_SEGUINTE_FECHADO`, `PERIODO_JA_APURADO`, `PERIODO_NAO_APURADO` (estornar ou declarar sem apuramento activo; o gespro diz `TRANSICAO_INVALIDA`), `PERIODO_ANTERIOR_POR_APURAR`, `PERIODO_SEGUINTE_APURADO`, `IVA_JA_DECLARADO`, `NC_PERIODO_IVA_APURADO`, `ND_PERIODO_IVA_APURADO`, `PRORATA_NAO_SUPORTADO`.
 
-Cancelar uma nota de um mês **fechado** dá também `NC_PERIODO_IVA_APURADO` ou `ND_PERIODO_IVA_APURADO`, como no gespro. As recusas de `ApuramentoDoIva` por uma conta que não sabe tratar são defeitos: nenhum ecrã da primeira versão lança nessas contas.
+Cancelar uma nota de um mês **fechado** dá também `NC_PERIODO_IVA_APURADO` ou `ND_PERIODO_IVA_APURADO`, como no gespro. As recusas de `ApuramentoDoIva` por uma conta que não sabe tratar são defeitos: nenhum ecrã lança nessas contas. 4431x não é uma delas: deixa-se passar sem a saldar.
 
 ## Sem ficheiro da AT
 
@@ -154,7 +166,9 @@ Não impede o fecho. Exporta-se `GET /faturacao/documentos-do-mes`, com o aviso 
 2. Crédito de IVA que a empresa traga do sistema anterior: por onde entra? Hoje não há lançamentos à mão, e sem isso o primeiro mês ignora-o.
 3. Documento em papel encontrado depois de o mês estar declarado.
 4. Pagamento do IVA ao Estado (saldar 4437): fora do sistema na primeira versão?
+5. IVA das compras: fica em 44311 até haver resposta sobre o pro rata e os 5%. Aceita descontá-lo fora do sistema até lá? Numa factura que chega depois de o mês estar declarado, em que mês se deduz?
+6. Uma empresa no regime `ISENTO` pode deduzir IVA das compras?
 
 ## Provas que não podem faltar
 
-O papel de Fevereiro depois de apurar Março (o crédito de Janeiro gasta-se uma vez); fechar Março contra reabrir Fevereiro; um recebimento de Fevereiro, apurado e por fechar, depois de fechar Março; estornar; um mês só com recebimentos entre dois com vendas; Paridade com `fecho-so-16` e `fecho-com-isenta` (ramo `pista/fase3/paridade-fecho`); fechar com vendas e contingência a entrar (cada documento fica dentro ou é recusado, e o balancete gravado é igual ao recalculado); dois a fechar; um a apurar contra outro a estornar; uma venda às 23:59:59 de Maputo; `SemFechoDePeriodosTest` sai no mesmo commit.
+O papel de Fevereiro depois de apurar Março (o crédito de Janeiro gasta-se uma vez); fechar Março contra reabrir Fevereiro; um recebimento de Fevereiro, apurado e por fechar, depois de fechar Março; estornar; um mês só com recebimentos entre dois com vendas; Paridade com `fecho-so-16` e `fecho-com-isenta` (ramo `pista/fase3/paridade-fecho`); fechar com vendas e contingência a entrar (cada documento fica dentro ou é recusado, e o balancete gravado é igual ao recalculado); dois a fechar; um a apurar contra outro a estornar; uma venda às 23:59:59 de Maputo; um mês com recepções e contas à mão com IVA, que se apura, se fecha e deixa 44311 como estava; `SemFechoDePeriodosTest` sai no mesmo commit.

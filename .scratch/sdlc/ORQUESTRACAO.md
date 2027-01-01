@@ -31,8 +31,8 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 | docs/contratos da `robustez` (quatro textos) | pista/fase2/robustez | autorizados à F2, conferidos com o código em a94a36b |
 
 | `paridade/gerar.sh`: cenário `compras` | pista/fase4/paridade-compras | feito em b1d7b5e: as quatro referências confirmadas contra o gespro. A pista espera pelo commit-base da fase 2. O fecho (F3) tem script próprio, `gerar-fecho.sh` |
-| Contratos de Compras (b762d06): a correcção da última volta, sobre a dedução a 5%, **ninguém a releu** | — | rever com contexto limpo antes de passarem a docs/contratos/ |
-| Apuramento (F3): ler `base - fora_da_taxa` em `conta_pagar`, nunca `base` nem IVA a dividir pela taxa | — | nos contratos conjuntos |
+| Contratos conjuntos de períodos, séries de ensaio e Compras | — | 1.ª revisão conjunta: **BLOQUEIA** (B1 a B3, G1 a G6). Corrigidos; SQL aplicado por cima da V23 numa base descartável. Em 2.ª revisão |
+| IVA de compras: fica todo em 44311 até o contabilista responder sobre o pro rata; valores por taxa em `conta_pagar_iva` (substitui `base - fora_da_taxa`). `ApuramentoDoIva` tem de deixar passar 4431x | pista/fase3/apuramento | pedido à F3 |
 | Contratos conjuntos F3 e F4: `periodo:` depois de `nucleo:taxas` e antes de caixa, stock e séries; o apuramento lê 4432x ou recusa o mês que o tenha | — | ao fechar a fase 2 |
 | Séries: cinco tipos novos sem cadeia nem datas crescentes; `criarSeFaltar` não pode repetir números depois de uma reposição. **Nenhum tipo da fase 2 cai no caso**: nasce com o primeiro tipo novo, e a correcção entra antes dele | — | ao fechar a fase 2, com teste vermelho primeiro |
 | Uma conta do razão por banco ou carteira (subcontas de 121): hoje `conta_bancaria.conta` só pode apontar para 121 a 123, e ninguém cria outras (V6, V12: confirmado) | — | com os contratos da fase 3, antes do piloto (aceite) |
@@ -55,6 +55,7 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 - 2027-01-01, «aceito o segundo pacote de Windows só para actualizações»: a pista D da fase 3 gera e prova, em cada versão, o instalador completo e o pacote só de actualização (3,3 MB em vez de 302 MB no ensaio).
 
 ## Por recomendação nossa (F4, a mostrar ao utilizador)
+- Contratos conjuntos (coordenador, 2027-01-01, **a mostrar ao utilizador**): o IVA das contas à mão vai a 44311 e não a 4432x; guarda-se o IVA por taxa; uma factura de fornecedor que chegue depois do fecho guarda a sua data e lança-se na do registo. As dúvidas 13 e 16 ficam como está em `contratos/compras.md`.
 - Compras 6 e 10: linhas sem produto ficam na conta 211, como no gespro; perguntar ao contabilista antes da primeira recepção de um serviço. 11: uma cotação, um pedido. 12: só decide o nível corrente. 13: IVA a 5% não se deduz. 14: recusar 11, 12, 42 e 443 como conta a debitar. 15: as séries de Compras podem nascer no ano anterior. 16: o IVA de uma conta lançada à mão confere-se com a taxa, com folga de 1,00 MT, e as linhas isentas ou a outra taxa declaram-se à parte. G-11: o motivo do cancelamento tem campo próprio, em vez de se juntar às observações. Contabilista: 9, 10, 13 e 16.
 
 ## À espera do utilizador
