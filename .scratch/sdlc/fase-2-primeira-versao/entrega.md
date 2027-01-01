@@ -49,7 +49,7 @@ Nota ao critério 1: se o ficheiro externo das séries não se conseguir gravar 
 | Leitura: exporta | **Provado** | `vendaspos/ExportacaoELicencaTest`, `ExportacaoTest` | Nada |
 | Leitura: produz o ficheiro da AT | **Pendente** | Nenhuma | Critério 9 |
 | Dependências entre módulos | **Provado em parte** | `vendaspos/PosELicencaTest`, `NotasEmLeituraTest.comOModuloDesligadoNadaResponde` | Fora da Licença, o POS passa a Leitura e consulta-se. **Desligado à mão, a consulta também é recusada** até se voltar a ligar: segue a análise, mas contraria a letra do prompt. Desligar um módulo de que o POS depende é recusado |
-| Mutações apanhadas pelos testes | **Provado** | `mutacoes/` ao lado deste ficheiro: 20 mutações de dinheiro, stock e numeração, com o programa que as repete. 19 apanhadas em 03cfb31; a outra (IVA do POS sobre o valor por arredondar) é apanhada por um caso novo de `VendasTest` | Nada. Só correu em macOS Intel |
+| Mutações apanhadas pelos testes | **Provado** | `mutacoes/` ao lado deste ficheiro: 20 mutações de dinheiro, stock e numeração, com o programa que as repete. 19 apanhadas em 03cfb31; a outra (IVA do POS sobre o valor por arredondar) é apanhada por um caso novo de `VendasTest`, em 9b8dea8. Antes disso a D4 também tinha sobrevivido, por faltar na lista a classe que a apanha | É uma amostra escolhida: não muta as tabelas de taxas nem a cadeia de hash. Só correu em macOS Intel |
 | Estado que só os testes sabem criar | **Sem problemas** | Revi os testes que escrevem por SQL: são adulterações propositadas, gatilhos ou migrações | Nada |
 | Ecrãs contra o servidor verdadeiro | **Provado em Ubuntu** | `cliente/e2e/loja.mjs`: um dia de loja na janela verdadeira, com Postos, PIN, caixa, POS, devolução, cheque, notas, contingência, cópias, CSV do mês, exportação, integridade, categorias, balancete e impressões (estes seis últimos, desde 03cfb31) | O CI não guia a janela em Windows nem em macOS. «Numeração» depois de uma reposição e o ecrã da impressora não passam pela janela |
 
@@ -157,9 +157,9 @@ Comandos, num terminal do **Servidor** com permissões de administrador. Trocar 
 | G2 | Cópias de segurança > «Código de recuperação e a nossa chave»: gerar o código, guardá-lo em papel, voltar a escrevê-lo em «Experimentar o código que guardou», e responder a «Podemos nós também abrir as cópias?» | O código é aceite e a escolha fica guardada |
 | G3 | «Copiar agora» | A cópia termina e aparece na pen uma pasta com data e hora |
 | G4 | **Registo em dia:** emitir mais 3 facturas, anotar o último número e correr `repor` com a cópia de G3, sem apagar mais nada | As 3 facturas desaparecem. Numeração pede uma decisão e permite «Continuar»; a factura seguinte leva o número a seguir ao anotado |
+| G7 | **No computador novo, antes de G5**, tentar repor com o código errado. No Servidor original o código não chega a ser pedido: a chave dele abre a cópia | Recusado (saída 5), e nada muda |
 | G5 | **Computador novo:** instalar o Servidor noutro computador e repor lá, com o Código de recuperação, uma pen cuja cópia foi **copiada à parte antes** de mais facturas. Ligar a janela com o endereço e a impressão digital novos. Em Numeração, encerrar; depois, em Licença, «Iniciar o Período provisório» e «Iniciar agora» (ou importar uma Licença para esta Instalação) | Só se pode «Encerrar as séries e abrir outras». Antes disso não se emite. Depois, a factura sai numa série nova; nenhum número se repete |
 | G6 | Tirar a pen e «Copiar agora» | Diz que falhou e porquê; continua a poder vender-se |
-| G7 | **No computador novo, antes de G5**, tentar repor com o código errado. No Servidor original o código não chega a ser pedido: a chave dele abre a cópia | Recusado (saída 5), e nada muda |
 
 Em Windows, não fechar a janela a meio de `repor`: o servidor fica parado.
 
@@ -263,12 +263,12 @@ O próprio `paridade.md` tem linhas desactualizadas (ver a parte 7).
 
 2. **Nunca se vendeu com Postos reais de sistemas diferentes** (critério 2, e critério de saída na análise). Guião, partes D e F.
 3. **Nunca se usou uma impressora, uma gaveta ou um leitor reais** (critério 7). Guião, parte E. Na prova, o leitor é um teclado simulado e a impressora de rede é falsa.
-4. **Windows 10 e 11 nunca foram provados.** O CI usa Windows Server 2025. Windows em português, e pens FAT32 e exFAT, também estão por provar (#13).
+4. **Windows 10 e 11 nunca foram provados.** O CI usa Windows Server 2025. Windows em português (#13) e pens FAT32 e exFAT também estão por provar.
 
 ### A decidir antes do piloto
 
 5. **Desligar um módulo esconde também o que já foi gravado**, até se voltar a ligar. Contraria a letra do prompt; coincide com a análise.
-6. **Pontos da #15 em aberto:** a recuperação de acesso não limita tentativas; não há limite de ligações por endereço; o número de verificações de palavra-passe em simultâneo é fixo; HTTP malformado não tem tratamento próprio; o problema relatado ao mudar de servidor não se reproduziu.
+6. **Pontos da #15 em aberto:** a recuperação de acesso não limita tentativas; não há limite de ligações por endereço; o número de verificações de palavra-passe em simultâneo é fixo; HTTP malformado não tem tratamento próprio; ao mudar de servidor, um pedido pode levar o testemunho antigo ao servidor novo (visto no código, não reproduzido).
 
 ### Menores
 
