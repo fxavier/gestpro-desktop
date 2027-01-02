@@ -221,7 +221,39 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         assertThat(List.of(iguais, soPosteriores, assinalados)).as("passos iguais, só com diferenças que o cenário não assinala, e assinalados").containsExactly(106, 54, 34);
     }
 
-    /** Cada diferença tem a sua linha em paridade.md; as linhas que o cenário não prova citam um teste; e todo o teste citado existe e corre. */
+    /** As linhas de paridade.md em que o lado do gespro só se leu no código. Levam a marca; as que o cenário prova são as de Diferenca. */
+    private static final Set<String> SO_LIDAS = Set.of(
+        "Comprar a um fornecedor desactivado",
+        "IVA de uma conta à mão contra a taxa",
+        "Mesmo documento do mesmo fornecedor",
+        "Número do documento do fornecedor sem a data",
+        "Contas a debitar numa conta à mão",
+        "Factura de um mês fechado",
+        "Recepção num mês fechado",
+        "Conta à mão com IVA num mês com o IVA apurado",
+        "Permissão do meio ao pagar a um fornecedor",
+        "Aprovador desactivado ou sem permissão",
+        "Tipo de um circuito que já existe",
+        "Passar uma requisição para outro ano",
+        "Pedido à mão com requisição ou cotação",
+        "Taxa de IVA de uma linha com produto",
+        "Taxa reduzida de 5% num pedido",
+        "Produto que não existe numa linha",
+        "Datas futuras em Compras",
+        "Recepção anterior ao pedido",
+        "Folga nas quantidades de uma recepção",
+        "Armazém de uma recepção que não mexe em stock",
+        "Pagamento anterior à emissão da conta",
+        "Pagar a um fornecedor mais do que há no caixa",
+        "Caixa de onde sai o pagamento a um fornecedor",
+        "Conta bancária num pagamento em numerário",
+        "Criar duas vezes o mesmo documento de compra",
+        "Limites dos corpos de Compras",
+        "Observações de uma linha, resposta, decisão ou pagamento",
+        "Antiguidade das dívidas a fornecedores",
+        "Indicadores das cotações");
+
+    /** As linhas de paridade.md são as diferenças do cenário e as que só se leram, nem mais nem menos; estas têm a marca e citam um teste; e todo o teste citado na secção existe e corre. */
     @Test
     void asDiferencasSaoAsDeParidade() throws Exception {
         var texto = Files.readString(Path.of("../docs/contratos/paridade.md"));
@@ -231,20 +263,19 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         // As duas primeiras linhas são o cabeçalho.
         var linhas = seccao.lines().filter(l -> l.startsWith("| ")).skip(2).collect(Collectors.toMap(l -> l.substring(2, l.indexOf(" | ", 2)), l -> l));
         var doCenario = Stream.of(Diferenca.values()).map(d -> d.linha).toList();
-        assertThat(linhas.keySet()).containsAll(doCenario);
+        assertThat(linhas.keySet()).containsExactlyInAnyOrderElementsOf(Stream.concat(doCenario.stream(), SO_LIDAS.stream()).toList());
+        assertThat(linhas.keySet().stream().filter(l -> linhas.get(l).contains("lido, não corrido"))).as("as que levam a marca").containsExactlyInAnyOrderElementsOf(SO_LIDAS);
+        var citacao = Pattern.compile("`(\\w+Test)\\.(\\w+)`");
+        for (var l : SO_LIDAS) assertThat(citacao.matcher(linhas.get(l)).find()).as("%s: que teste a prova?", l).isTrue();
         try (var ficheiros = Files.walk(Path.of("src/test/java"))) {
             var classes = ficheiros.filter(f -> f.toString().endsWith("Test.java")).collect(Collectors.toMap(f -> f.getFileName().toString().replace(".java", ""),
                 f -> Path.of("src/test/java").relativize(f).toString().replace(".java", "").replaceAll("[/\\\\]", "."), (a, b) -> a + " e " + b));
-            for (var l : linhas.entrySet()) {
-                var citados = Pattern.compile("`(\\w+Test)\\.(\\w+)`").matcher(l.getValue()).results().toList();
-                if (!doCenario.contains(l.getKey())) assertThat(citados).as("%s: que teste a prova?", l.getKey()).isNotEmpty();
-                for (var c : citados) {
-                    assertThat(classes).as(l.getKey()).containsKey(c.group(1));
-                    var classe = Class.forName(classes.get(c.group(1)), false, getClass().getClassLoader());
-                    assertThat(classe.isAnnotationPresent(Disabled.class)).as(c.group()).isFalse();
-                    assertThat(classe.getDeclaredMethods()).as(c.group()).anyMatch(m -> m.getName().equals(c.group(2)) && !m.isAnnotationPresent(Disabled.class)
-                        && (m.isAnnotationPresent(Test.class) || m.isAnnotationPresent(ParameterizedTest.class)));
-                }
+            for (var c : citacao.matcher(seccao).results().toList()) {
+                assertThat(classes).as(c.group()).containsKey(c.group(1));
+                var classe = Class.forName(classes.get(c.group(1)), false, getClass().getClassLoader());
+                assertThat(classe.isAnnotationPresent(Disabled.class)).as(c.group()).isFalse();
+                assertThat(classe.getDeclaredMethods()).as(c.group()).anyMatch(m -> m.getName().equals(c.group(2)) && !m.isAnnotationPresent(Disabled.class)
+                    && (m.isAnnotationPresent(Test.class) || m.isAnnotationPresent(ParameterizedTest.class)));
             }
         }
     }

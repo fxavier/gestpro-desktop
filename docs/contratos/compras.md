@@ -232,7 +232,7 @@ Situação de uma conta na resposta, por esta ordem: `CANCELADA`, `PAGA` (em fal
 ### Filtros e respostas
 
 Além de `pesquisa` e `pagina`: requisições `estado`, `prioridade`; cotações `estado` (com `VENCIDA`, calculada: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas), `requisicao`; pedidos `estado`, `fornecedor`; contas `situacao`, `fornecedor`, `venceDesde`, `venceAte`. Da mais recente para a mais antiga; as contas, da que vence primeiro para a que vence depois. 
-Cada página traz `indicadores`, sobre todos os documentos e não só os filtrados, como no gespro:
+Cada página traz `indicadores`, sobre todos os documentos e não só os filtrados, como no gespro; nas cotações, ao contrário do gespro, as vencidas não contam como abertas nem como respondidas:
 
 | Lista | `indicadores` |
 | --- | --- |

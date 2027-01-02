@@ -70,6 +70,16 @@ class RecepcoesTest extends CenarioDeRecepcoes {
         assertThat(conta(daRecepcao(lido(p), terceira))).containsExactly("1087.46", "1000.00", "2027-02-14T09:00:00Z");
     }
 
+    /** O gespro dá o pedido por recebido com 0,0001 por entregar. */
+    @Test
+    void enquantoFaltarUmDecimoDeMilesimoOPedidoNaoEstaRecebido() {
+        var p = aCaminho(List.of(doProduto(criarProduto(), "10", "100")));
+        var quase = recebido(p, recepcao(chegou(1, "9.9999")));
+        assertThat(estado(quase)).isEqualTo("RECEBIDO_PARCIAL");
+        assertThat(lista(quase, "linhas", "recebida", "emFalta")).containsExactly(List.of("9.9999", "0.0001"));
+        assertThat(estado(recebido(p, recepcao(chegou(1, "0.0001"))))).isEqualTo("RECEBIDO_TOTAL");
+    }
+
     @Test
     void repetirAMesmaRecepcaoEntraUmaVez() throws Exception {
         var produto = criarProduto();

@@ -1,6 +1,6 @@
 name: Paridade
 
-# Corre o gespro congelado sobre os cenários do fecho do mês e compara com as referências guardadas.
+# Corre o gespro congelado sobre os cenários de gerar.sh (fatura, stock, POS e Compras) e os do fecho do mês, e compara com as referências guardadas.
 # As entradas só mudam com estes ficheiros, e por isso só eles a fazem correr. O gespro é público: não precisa de segredos.
 on:
   push:
