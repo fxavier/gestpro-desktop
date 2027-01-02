@@ -2155,7 +2155,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número, do departamento ou do nome de quem pede', schema: { type: string, maxLength: 100 } }
         - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, EM_APROVACAO, APROVADA, REJEITADA, CANCELADA, CONVERTIDA] } }
@@ -2172,7 +2171,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:requisicao:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaRequisicao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2184,7 +2182,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2196,7 +2193,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:editar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaRequisicao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2212,7 +2208,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:submeter
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2226,7 +2221,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:aprovacao:decidir
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDeAprovacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2241,7 +2235,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }

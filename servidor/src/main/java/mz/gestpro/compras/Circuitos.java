@@ -20,7 +20,6 @@ import mz.gestpro.contratos.Pessoas.Pessoa;
 import mz.gestpro.contratos.Recusa;
 import mz.gestprobd.tables.records.CircuitoAprovacaoRecord;
 import org.jooq.DSLContext;
-import org.jooq.impl.DSL;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -48,12 +47,14 @@ class Circuitos {
 
     private final DSLContext bd;
     private final Clock clock;
+    private final DocumentosDeCompra documentos;
     private final Pessoas pessoas;
     private final Auditoria auditoria;
 
-    Circuitos(DSLContext bd, Clock clock, Pessoas pessoas, Auditoria auditoria) {
+    Circuitos(DSLContext bd, Clock clock, DocumentosDeCompra documentos, Pessoas pessoas, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
+        this.documentos = documentos;
         this.pessoas = pessoas;
         this.auditoria = auditoria;
     }
@@ -67,7 +68,7 @@ class Circuitos {
     }
 
     Circuito criar(UUID id, Aprovavel tipo, Dados d, UUID autor) {
-        bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended({0}, 0))", DSL.val("circuito:" + id));
+        documentos.trancar("circuito", id);
         var gravado = bd.fetchOne(CIRCUITO_APROVACAO, CIRCUITO_APROVACAO.ID.eq(id));
         if (gravado != null) {
             if (!gravado.getTipo().equals(tipo.name()) || !dados(gravado).equals(d)) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);

@@ -17,7 +17,7 @@ class CircuitosTest extends CenarioDeCompras {
         return feito(200, pedir("GET", "/compras/circuitos", admin, null)).corpo().valueStream().filter(c -> c.get("id").asString().equals(id)).findFirst().orElse(null);
     }
 
-    private List<Integer> gravado() {
+    private List<Integer> circuitosGravados() {
         return Stream.of("circuito_aprovacao", "circuito_nivel", "circuito_aprovador").map(t -> contar("SELECT count(*) FROM " + t)).toList();
     }
 
@@ -70,7 +70,7 @@ class CircuitosTest extends CenarioDeCompras {
         criado("/compras/circuitos", circuito(PEDIDO, nivel(1, "0", "1000", "QUALQUER_UM", ana)));
         var parado = com(circuito(REQUISICAO, nivel(1, "0", "1000", "QUALQUER_UM", ana)), "activo", false);
         criado("/compras/circuitos", parado);
-        var antes = gravado();
+        var antes = circuitosGravados();
         var caminho = "/compras/circuitos/" + parado.get("id");
 
         assertThat(pedir("POST", "/compras/circuitos", admin, com(activo, "id", UUID.randomUUID(), "activo", false)).codigo()).isEqualTo(CIRCUITO_EM_USO);
@@ -78,7 +78,7 @@ class CircuitosTest extends CenarioDeCompras {
         assertThat(pedir("POST", "/compras/circuitos", admin, circuito(REQUISICAO, nivel(1, "0", "1", "TODOS", ana))).codigo()).isEqualTo(CIRCUITO_ACTIVO_REPETIDO);
         assertThat(pedir("PUT", caminho, admin, dados(parado, "activo", true)).codigo()).isEqualTo(CIRCUITO_ACTIVO_REPETIDO);
         assertThat(pedir("POST", caminho + "/activacao", admin, Map.of("activo", true)).codigo()).isEqualTo(CIRCUITO_ACTIVO_REPETIDO);
-        assertThat(gravado()).isEqualTo(antes);
+        assertThat(circuitosGravados()).isEqualTo(antes);
         assertThat(daLista(parado.get("id")).get("activo").asBoolean()).isFalse();
         assertThat(auditoria((String) parado.get("id"))).containsExactly("CRIAR");
 
@@ -98,13 +98,13 @@ class CircuitosTest extends CenarioDeCompras {
         var saiu = criarPessoa("GESTOR");
         desactivar(saiu);
         var desconhecido = new Pessoa(UUID.randomUUID().toString(), "", null);
-        var antes = gravado();
+        var antes = circuitosGravados();
 
         var r = pedir("POST", "/compras/circuitos", admin, circuito(REQUISICAO, nivel(1, "0", "1000", "TODOS", ana, operador), nivel(2, "1000", "2000", "TODOS", saiu, operador)));
         assertThat(r.codigo()).isEqualTo(APROVADOR_SEM_PERMISSAO);
         assertThat(r.corpo().get("detalhes").get("nomes").asString().split("; ")).containsExactlyInAnyOrder(operador.nome(), saiu.nome());
         assertThat(pedir("POST", "/compras/circuitos", admin, circuito(REQUISICAO, nivel(1, "0", "1", "TODOS", desconhecido))).codigo()).isEqualTo(APROVADOR_SEM_PERMISSAO);
-        assertThat(gravado()).isEqualTo(antes);
+        assertThat(circuitosGravados()).isEqualTo(antes);
 
         // Quem deixa de poder aprovar não prende o circuito: desactiva-se, mas não volta a activar-se assim.
         var c = circuito(REQUISICAO, nivel(1, "0", "1000", "TODOS", ana));
@@ -148,7 +148,7 @@ class CircuitosTest extends CenarioDeCompras {
         var ana = criarPessoa("GESTOR");
         var bom = nivel(1, "0", "1000", "TODOS", ana);
         var c = circuito(REQUISICAO, bom);
-        var antes = gravado();
+        var antes = circuitosGravados();
         var semId = new java.util.HashMap<>(c);
         semId.remove("id");
         var maus = new ArrayList<Map<String, Object>>(List.of(semId, com(c, "tipo", "OUTRO"), com(c, "nome", "  "), com(c, "nome", "x".repeat(101)), com(c, "activo", null), com(c, "niveis", List.of()), com(c, "a mais", 1),
@@ -157,7 +157,7 @@ class CircuitosTest extends CenarioDeCompras {
             new Object[] {"quorum", "DOIS"}, new Object[] {"quorum", null}, new Object[] {"aprovadores", List.of()}, new Object[] {"aprovadores", List.of(ana.id(), ana.id())}))
             maus.add(com(c, "niveis", List.of(com(bom, mudanca))));
         for (var mau : maus) assertThat(pedir("POST", "/compras/circuitos", admin, mau).codigo()).as("%s", mau).isEqualTo(PEDIDO_INVALIDO);
-        assertThat(gravado()).isEqualTo(antes);
+        assertThat(circuitosGravados()).isEqualTo(antes);
 
         criado("/compras/circuitos", c);
         assertThat(pedir("PUT", "/compras/circuitos/" + c.get("id"), admin, com(dados(c), "tipo", PEDIDO)).codigo()).as("o tipo não muda").isEqualTo(PEDIDO_INVALIDO);
