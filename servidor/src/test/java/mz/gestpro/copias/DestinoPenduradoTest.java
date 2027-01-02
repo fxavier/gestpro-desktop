@@ -2,6 +2,7 @@ package mz.gestpro.copias;
 
 import static mz.gestpro.contratos.CodigoErro.COPIA_EM_CURSO;
 import static mz.gestpro.contratos.CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL;
+import static mz.gestpro.contratos.CodigoErro.NATUREZA_DIFERENTE;
 import static mz.gestpro.contratos.CodigoErro.SEM_PROVA;
 import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -10,6 +11,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import java.nio.file.Files;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -24,6 +26,13 @@ import tools.jackson.databind.json.JsonMapper;
 /** Um disco que não dá erro: não responde, e quem lhe pediu alguma coisa fica à espera para sempre. */
 class DestinoPenduradoTest extends CenarioDeCopias {
     private volatile CountDownLatch solta = new CountDownLatch(0);
+    private String tipo = "PRODUCAO";
+
+    @Override
+    protected void alterarLicenca(Map<String, Object> licenca) {
+        super.alterarLicenca(licenca);
+        licenca.put("tipo", tipo);
+    }
 
     @BeforeEach
     void comCopias() {
@@ -142,12 +151,7 @@ class DestinoPenduradoTest extends CenarioDeCopias {
     /** Depois de repor, ainda ninguém viu o destino: não se continua sem o ouvir. Quando responder, continua-se. */
     @Test
     void depoisDeReporEsperaSePelaRespostaDoDestino() {
-        var copia = copia();
-        parar();
-        assertThat(ferramenta("", "repor", copia.toString()).codigo()).isZero();
-        pendurar();
-        arrancar();
-        admin = entrar("admin");
+        reporSemResposta(copia());
         semPoderContinuar(DESTINO_DAS_COPIAS_INDISPONIVEL);
         assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("DESTINO_SEM_RESPOSTA");
         soltar();
@@ -155,6 +159,36 @@ class DestinoPenduradoTest extends CenarioDeCopias {
         assertThat(situacao().has("soEncerrar")).isFalse();
         assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
         assertThat(numero(fatura())).isEqualTo("FAT/2027/000002");
+    }
+
+    private void reporSemResposta(java.nio.file.Path copia) {
+        parar();
+        relogio.agora = relogio.agora.plus(Duration.ofMinutes(1)); // cada salvaguarda tem a sua data
+        var r = ferramenta("", "repor", copia.toString());
+        assertThat(r.codigo()).as(r.texto()).isZero();
+        pendurar();
+        arrancar();
+        admin = entrar("admin");
+    }
+
+    /** Ligar o disco não resolvia nada: as séries do registo são da outra natureza, e só se pode encerrar. */
+    @Test
+    void comSeriesDaOutraNaturezaNaoMandaLigarODisco() {
+        tipo = "DEMONSTRACAO";
+        destino = pasta.resolve("outro-destino");
+        nascer();
+        activarCopias();
+        var vazia = copia();
+        reporSemResposta(vazia);
+        soltar();
+        assertThat(decidir("ENCERRAR").estado()).isEqualTo(204); // abre-as de ensaio, sem números
+        reporSemResposta(vazia);
+        assertThat(situacao().path("soEncerrar").asString("")).as("com a Licença de ensaio, só falta o disco").isEqualTo("DESTINO_SEM_RESPOSTA");
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(DESTINO_DAS_COPIAS_INDISPONIVEL);
+        tipo = "PRODUCAO";
+        acertarRelogio(relogio.agora);
+        assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("OUTRA_NATUREZA");
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(NATUREZA_DIFERENTE);
     }
 
     /** Uma escrita que nunca volta: ao fim de quatro horas, a cópia seguinte faz-se, e a presa conta como falhada. */
