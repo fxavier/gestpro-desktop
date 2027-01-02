@@ -75,11 +75,16 @@ class SaldosDasContas {
             .when(PAGO.gt(NADA), inline(Situacao.PARCIALMENTE_PAGA.name())).otherwise(inline(Situacao.ABERTA.name()));
     }
 
+    Saldo saldo(UUID id) {
+        return bd.select(PAGO, EM_FALTA, situacao(hoje())).from(CONTAS).where(CONTA_PAGAR.ID.eq(id))
+            .fetchOptional(r -> new Saldo(r.value1(), r.value2(), Situacao.valueOf(r.value3()))).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    /** O documento inteiro. */
     Conta conta(UUID id) {
-        var situacao = situacao(hoje());
-        var r = bd.select(CONTA_PAGAR, PAGO, EM_FALTA, situacao, LANCAMENTO.DATA).from(CONTAS.join(LANCAMENTO).on(LANCAMENTO.ID.eq(CONTA_PAGAR.LANCAMENTO))).where(CONTA_PAGAR.ID.eq(id))
-            .fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
-        return new Conta(r.value1(), new Saldo(r.value2(), r.value3(), Situacao.valueOf(r.value4())), r.value5(),
+        var saldo = saldo(id);
+        var conta = bd.fetchSingle(CONTA_PAGAR, CONTA_PAGAR.ID.eq(id));
+        return new Conta(conta, saldo, bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(conta.getLancamento())).getData(),
             bd.selectFrom(CONTA_PAGAR_IVA).where(CONTA_PAGAR_IVA.CONTA.eq(id)).orderBy(CONTA_PAGAR_IVA.TAXA.desc()).fetch(),
             bd.selectFrom(PAGAMENTO_FORNECEDOR).where(PAGAMENTO_FORNECEDOR.CONTA.eq(id)).orderBy(PAGAMENTO_FORNECEDOR.REGISTADO_EM, PAGAMENTO_FORNECEDOR.ID).fetch(),
             bd.fetchOne(CONTA_PAGAR_CANCELAMENTO, CONTA_PAGAR_CANCELAMENTO.CONTA.eq(id)));

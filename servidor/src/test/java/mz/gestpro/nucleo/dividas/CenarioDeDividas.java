@@ -60,6 +60,33 @@ abstract class CenarioDeDividas extends CenarioDaApi {
         return pedir("POST", "/contas-a-pagar/" + conta + "/cancelamento", admin, com(Map.of(), "motivo", motivo));
     }
 
+    String contaBancaria(String tipo, String conta) {
+        return feito(201, pedir("POST", "/contas-bancarias", admin, Map.of("nome", tipo + " " + unico(), "tipo", tipo, "conta", conta))).texto("id");
+    }
+
+    /** No Posto do administrador, que fica com o Terminal. */
+    String abrirCaixa(String fundo) {
+        var terminal = feito(201, pedir("POST", "/terminais-pos", admin, Map.of("codigo", "T" + unico(), "nome", "Balcão"))).texto("id");
+        feito(204, pedir("PUT", "/terminais-pos/" + terminal + "/posto", admin, Map.of("posto", postoDe(admin))));
+        return feito(201, pedir("POST", "/caixa/sessoes", admin, Map.of("id", UUID.randomUUID(), "terminal", terminal, "fundoInicial", fundo))).texto("id");
+    }
+
+    Map<String, Object> emDinheiro(String valor, String caixa) {
+        return Map.of("id", UUID.randomUUID(), "valor", valor, "pagoEm", relogio.agora, "meio", "DINHEIRO", "sessaoCaixa", caixa);
+    }
+
+    Map<String, Object> porBanco(String valor, String meio, String contaBancaria) {
+        return Map.of("id", UUID.randomUUID(), "valor", valor, "pagoEm", relogio.agora, "meio", meio, "contaBancaria", contaBancaria);
+    }
+
+    R pagar(Object conta, Map<String, Object> pagamento) {
+        return pedir("POST", "/contas-a-pagar/" + conta + "/pagamentos", admin, pagamento);
+    }
+
+    R pago(Object conta, Map<String, Object> pagamento) {
+        return feito(201, pagar(conta, pagamento));
+    }
+
     R consultar(Object conta) {
         return feito(200, pedir("GET", "/contas-a-pagar/" + conta, admin, null));
     }

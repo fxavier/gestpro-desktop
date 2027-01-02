@@ -23,6 +23,7 @@ import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.ContasAPagar.PorTaxa;
+import mz.gestpro.nucleo.dividas.MeiosDePagamento.Meio;
 import mz.gestprobd.tables.records.PagamentoFornecedorRecord;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -40,7 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 class OperacoesDeContasAPagar {
     private static final String FALTA = "É obrigatório.", PRECO = "[0-9]{1,12}(\\.[0-9]{1,2})?", DUAS_CASAS = "Indique um valor com até 2 casas decimais.", POSITIVO = "Tem de ser maior do que zero.";
     /** Como nos cadastros: sem o carácter nulo nem substitutos soltos, que a base não aceita. */
-    private static final String CARACTER = "[^\\x00\\p{Cs}]", DE_1_A_20 = CARACTER + "{1,20}", DE_1_A_100 = CARACTER + "{1,100}", DE_1_A_500 = CARACTER + "{1,500}", ATE_2000 = CARACTER + "{0,2000}";
+    private static final String CARACTER = "[^\\x00\\p{Cs}]", DE_1_A_20 = CARACTER + "{1,20}", DE_1_A_100 = CARACTER + "{1,100}", DE_1_A_500 = CARACTER + "{1,500}", ATE_200 = CARACTER + "{0,200}", ATE_2000 = CARACTER + "{0,2000}";
     private static final String TAMANHO = "Tem caracteres a mais, ou algum que não se pode guardar.";
 
     /** Os anos de um documento no gespro: de 2000 a 2100. */
@@ -82,6 +83,23 @@ class OperacoesDeContasAPagar {
         }
     }
 
+    record NovoPagamentoAoFornecedor(@NotNull(message = FALTA) UUID id,
+            @NotNull(message = FALTA) @Pattern(regexp = PRECO, message = DUAS_CASAS) @DecimalMin(value = "0", inclusive = false, message = POSITIVO) String valor,
+            @NotNull(message = FALTA) Instant pagoEm, @NotNull(message = FALTA) Meio meio, UUID contaBancaria, UUID sessaoCaixa,
+            @Pattern(regexp = ATE_200, message = TAMANHO) String referencia, @Pattern(regexp = ATE_2000, message = TAMANHO) String observacoes) {
+        NovoPagamentoAoFornecedor {
+            referencia = aparar(referencia);
+            observacoes = aparar(observacoes);
+        }
+
+        Pagamentos.NovoPagamento pedido() {
+            return new Pagamentos.NovoPagamento(id, dinheiro(valor), data(pagoEm), meio, contaBancaria, sessaoCaixa, referencia, observacoes);
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record PagamentoAoFornecedorFeito(PagamentoAoFornecedor pagamento, ContaAPagar conta, byte[] abrirGaveta) {}
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record PagamentoAoFornecedor(UUID id, String numero, String valor, Instant pagoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String referencia, String observacoes, UUID lancamento, UUID autor) {
         static PagamentoAoFornecedor de(PagamentoFornecedorRecord p) {
@@ -110,10 +128,14 @@ class OperacoesDeContasAPagar {
 
     private final ContasNaBase contas;
     private final SaldosDasContas saldos;
+    private final Pagamentos pagamentos;
+    private final MeiosDePagamento meios;
 
-    OperacoesDeContasAPagar(ContasNaBase contas, SaldosDasContas saldos) {
+    OperacoesDeContasAPagar(ContasNaBase contas, SaldosDasContas saldos, Pagamentos pagamentos, MeiosDePagamento meios) {
         this.contas = contas;
         this.saldos = saldos;
+        this.pagamentos = pagamentos;
+        this.meios = meios;
     }
 
     private static String aparar(String texto) {
@@ -155,5 +177,13 @@ class OperacoesDeContasAPagar {
     ContaAPagar cancelarContaAPagar(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MotivoDeCompra p) {
         contas.cancelar(id, p.motivo(), autor.id());
         return consultarContaAPagar(id);
+    }
+
+    @PostMapping("/{id}/pagamentos")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = EMISSAO, modulo = NUCLEO, permissao = "compras:pagamento:registar")
+    PagamentoAoFornecedorFeito pagarContaAPagar(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoPagamentoAoFornecedor p) {
+        var feito = pagamentos.pagar(id, p.pedido(), autor);
+        return new PagamentoAoFornecedorFeito(PagamentoAoFornecedor.de(feito), consultarContaAPagar(id), meios.impulso(feito.getSessaoCaixa(), autor.posto()));
     }
 }

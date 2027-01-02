@@ -56,6 +56,16 @@ class DividasComMesFechadoTest extends CenarioDeDividas {
         assertThat(ler("SELECT l.periodo FROM conta_pagar_cancelamento c JOIN lancamento l ON l.id = c.lancamento WHERE c.conta = ?::uuid", conta)).containsExactly("2027-01");
     }
 
+    /** Não há outra data que sirva: quem paga usa a de hoje. */
+    @Test
+    void umPagamentoNumMesFechadoRecusaSe() {
+        var banco = contaBancaria("BANCO", "121");
+        var conta = registada(conta("emitidaEm", DEZEMBRO)).texto("id");
+        meses.fechado = YearMonth.of(2026, 12);
+        recusa(PERIODO_FECHADO, () -> pagar(conta, com(porBanco("100", "TRANSFERENCIA", banco), "pagoEm", DEZEMBRO)));
+        pago(conta, porBanco("100", "TRANSFERENCIA", banco));
+    }
+
     /** A taxa normal é a do dia do documento, e não uma constante: 16% até dia 9, 17% desde dia 10. */
     @Test
     void separaSeOIvaDaTaxaNormalDoDiaDoDocumento() {

@@ -2617,7 +2617,6 @@ paths:
         Recusas: CONTA_A_PAGAR_TERMINADA, PAGAMENTO_EXCEDE_SALDO, PAGAMENTO_ANTERIOR_A_EMISSAO, PERIODO_FECHADO.
       x-classe: EMISSAO
       x-permissao: compras:pagamento:registar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoPagamentoAoFornecedor' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PagamentoAoFornecedorFeito' } } } }
