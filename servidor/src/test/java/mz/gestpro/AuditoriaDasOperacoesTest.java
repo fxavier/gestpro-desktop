@@ -62,6 +62,12 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
     /** O que nunca pode aparecer na auditoria. */
     private final List<String> segredos = new ArrayList<>(List.of(PALAVRA_PASSE, "outra palavra-passe", PIN));
 
+    @Override
+    protected void alterarLicenca(Map<String, Object> licenca) {
+        super.alterarLicenca(licenca);
+        licenca.put("modulos", List.of("FATURACAO", "INVENTARIO", "CAIXA", "VENDAS_POS", "COMPRAS"));
+    }
+
     @Test
     void todasAsEscritasDeixamRastoDeQuemAsFez() {
         // Feito antes de cada teste, pelo cenário.
@@ -76,6 +82,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         armazensEContagens();
         terminais();
         documentos();
+        compras();
         series();
 
         var doContrato = OperacaoDoContrato.todas().stream().filter(o -> !o.porConstruir() && Set.of("ESCRITA", "MANUTENCAO", "ENCERRAMENTO").contains(o.classe())).map(OperacaoDoContrato::id).toList();
@@ -238,6 +245,15 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var debito = feito(201, pedir("POST", "/notas-debito", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", "Atraso", "dataEmissao", relogio.agora,
             "linhas", List.of(Map.of("descricao", "Juros", "quantidade", "1", "precoUnitario", "100", "desconto", "0", "taxaIva", "0.16"))))).texto("id");
         audita("cancelarNotaDeDebito", "nota_debito", "CANCELAR", () -> feito(200, pedir("POST", "/notas-debito/" + debito + "/cancelamento", admin, Map.of("motivo", "Emitida por engano"))));
+    }
+
+    private void compras() {
+        var eu = bd.fetchOne("SELECT id::text FROM utilizador WHERE nome_utilizador = 'admin'").get(0, String.class);
+        var niveis = List.of(Map.of("nivel", 1, "nome", "Gerência", "minimo", "0", "maximo", "1000", "quorum", "TODOS", "aprovadores", List.of(eu)));
+        var id = UUID.randomUUID();
+        audita("criarCircuito", "circuito_aprovacao", "CRIAR", () -> feito(201, pedir("POST", "/compras/circuitos", admin, Map.of("id", id, "tipo", "REQUISICAO_COMPRA", "nome", "Requisições", "activo", false, "niveis", niveis))));
+        audita("alterarCircuito", "circuito_aprovacao", "ALTERAR", () -> feito(200, pedir("PUT", "/compras/circuitos/" + id, admin, Map.of("nome", "Gerência", "activo", false, "niveis", niveis))));
+        audita("activarCircuito", "circuito_aprovacao", "ACTIVAR", () -> feito(200, pedir("POST", "/compras/circuitos/" + id + "/activacao", admin, Map.of("activo", true))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */

@@ -2094,7 +2094,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:configurar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Circuito' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2106,7 +2105,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoCircuito' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
@@ -2121,7 +2119,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCircuito' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
@@ -2135,7 +2132,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActivacaoDoCircuito' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
@@ -2148,7 +2144,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:configurar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Aprovador' } } } } }
         default: { $ref: '#/components/responses/Erro' }
