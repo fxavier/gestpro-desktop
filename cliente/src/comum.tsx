@@ -174,7 +174,7 @@ const CAMPO_DA_RECUSA: Partial<Record<CodigoErro, string | string[]>> = {
   DOCUMENTO_DO_FORNECEDOR_REPETIDO: 'documento.numero',
   CONTA_DEBITO_INVALIDA: 'contaDebito',
   CIRCUITO_EM_USO: 'nome',
-  FORNECEDOR_INACTIVO: 'fornecedor',
+  FORNECEDOR_INACTIVO: ['fornecedor', 'fornecedores'],
   RECEPCAO_ANTERIOR_AO_PEDIDO: 'data',
 };
 

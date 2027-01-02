@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { diaMais } from './maputo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrirArea, clicar, comSessao, corpos, escolher, perdida, preencher, procurar } from './testes/apoio';
 import { CIMENTO, comPermissoes, MOCAL } from './testes/dados';
@@ -266,4 +267,29 @@ it('com o módulo em Leitura consulta-se, e não se cria nem se responde', async
   await waitFor(() => expect(screen.getByRole('button', { name: 'Nova cotação' })).toBeDisabled());
   await u.click(await screen.findByRole('link', { name: 'RFQ/2026/000001' }));
   expect(await screen.findByRole('button', { name: `Registar a resposta de ${MOCAL.nome}` })).toBeDisabled();
+});
+
+it('uma validade já passada não segue; a de hoje segue', async () => {
+  const u = await abrirArea(servidor(), 'Cotações');
+  await clicar(u, 'Nova cotação');
+  await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), -1), Descrição: 'Lona', Unidade: 'm2', Quantidade: '1' });
+  await clicar(u, 'Rever a cotação');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Válida até: A validade não pode ter já passado.');
+  expect(screen.getByLabelText('Válida até')).toBeInvalid();
+  await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), 0) });
+  await clicar(u, 'Rever a cotação');
+  expect(await screen.findByRole('alertdialog')).toBeVisible();
+});
+
+it('um convidado desactivado entretanto fica assinalado junto da pesquisa', async () => {
+  const s = servidor();
+  s.rotas['POST /compras/cotacoes'] = () => recusa('FORNECEDOR_INACTIVO', 409);
+  const u = await abrirArea(s, 'Cotações');
+  await clicar(u, 'Nova cotação');
+  await preencher(u, { 'Válida até': '2099-12-31', Descrição: 'Lona', Unidade: 'm2', Quantidade: '1' });
+  await procurar(u, 'Convidar fornecedor', MOCAL.nome);
+  await clicar(u, 'Rever a cotação');
+  await clicar(u, 'Confirmar e criar');
+  await screen.findByRole('alert');
+  expect(screen.getByLabelText('Convidar fornecedor')).toHaveAccessibleDescription(MENSAGENS_ERRO.FORNECEDOR_INACTIVO);
 });

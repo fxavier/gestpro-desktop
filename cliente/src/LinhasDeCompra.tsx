@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
-import { Campo } from './comum';
+import { Campo, mudarEFocar } from './comum';
 import { obrigatorio } from './compras';
 import { useSessao } from './contexto';
-import { emDinheiro, emQuantidade, estimar } from './dinheiro';
-import { Escolher } from './Escolher';
+import { emCentimos, emDinheiro, emQuantidade, quantidadeDigitada } from './dinheiro';
+import { Escolher, Escolhido } from './Escolher';
 import { opcionais, recusaDoCampo } from './formularios';
 import { decimalDe } from './operacao';
 import { Recusa, type Esquemas } from './servidor';
@@ -45,15 +45,22 @@ export function opcionalDaLinha<N extends string>(dados: (nome: string) => strin
   return (valor ? { [nome]: valor } : {}) as { [K in N]?: string };
 }
 
-/** Uma estimativa do ecrã para se rever o que se escreveu; o que fica no documento é o que o servidor calcula. */
-export function totalEstimado(linhas: { quantidade: string; precoUnitario: string; desconto?: string; taxaIva?: string }[]) {
+/**
+ * Uma estimativa do ecrã, sem IVA, para se rever o que se escreveu; o que fica no documento é o que o servidor calcula.
+ * Arredonda-se como ele: a requisição soma linhas já arredondadas, e o pedido arredonda a soma de uma vez.
+ */
+export function totalEstimado(linhas: { quantidade: string; precoUnitario: string; desconto?: string }[], arredonda: 'por linha' | 'a soma') {
+  // Quantidade a 4 casas vezes preço a 2: 6 casas.
+  const aosCentimos = (valor: bigint) => (valor + 5_000n) / 10_000n;
   let soma = 0n;
   for (const l of linhas) {
-    const { valores } = estimar({ quantidade: l.quantidade, precoUnitario: l.precoUnitario, desconto: l.desconto ?? '', taxaIva: l.taxaIva ?? '0' });
-    if (!valores) return undefined;
-    soma += valores.total;
+    const [quantidade, preco, desconto] = [quantidadeDigitada(l.quantidade), emCentimos(l.precoUnitario), emCentimos(l.desconto ?? '0')];
+    if (!quantidade || preco === undefined || desconto === undefined) return undefined;
+    const liquido = quantidade * preco - desconto * 10_000n;
+    if (liquido < 0n) return undefined;
+    soma += arredonda === 'por linha' ? aosCentimos(liquido) * 10_000n : liquido;
   }
-  return `${emDinheiro(soma)} MT`;
+  return `${emDinheiro(aosCentimos(soma))} MT`;
 }
 
 export function Linhas({
@@ -96,35 +103,39 @@ function LinhaDeCompra({
   retirar?: () => void;
 }) {
   const { pode } = useSessao();
-  const [produto, setProduto] = useState<{ id: string; nome: string; unidadeMedida: string } | undefined>(
-    inicial?.produto ? { id: inicial.produto, nome: inicial.descricao, unidadeMedida: inicial.unidadeMedida } : undefined,
+  const [produto, setProduto] = useState<{ id: string; nome: string } | undefined>(
+    inicial?.produto ? { id: inicial.produto, nome: inicial.descricao } : undefined,
   );
+  // Só escolher um produto volta a preencher o nome e a unidade: tirá-lo deixa o que lá estiver, corrigido ou não.
+  const [modelo, setModelo] = useState({ vez: 0, descricao: inicial?.descricao, unidadeMedida: inicial?.unidadeMedida });
   const nome = (campo: string) => `linhas[${numero - 1}].${campo}`;
+  const escolher = (p: Esquemas['Produto']) =>
+    mudarEFocar(() => {
+      setProduto(p);
+      setModelo({ vez: modelo.vez + 1, descricao: p.nome, unidadeMedida: p.unidadeMedida });
+    }, `[name="${nome('descricao')}"]`);
   return (
     <fieldset>
       <legend>Linha {numero}</legend>
       <input type="hidden" name={nome('produto')} value={produto?.id ?? ''} />
       {produto ? (
-        <p>
-          Produto: {produto.nome}{' '}
-          <button type="button" className="secundario" onClick={() => setProduto(undefined)}>
-            Tirar o produto
-          </button>
-        </p>
+        <Escolhido campo={nome('produto')} foco={nome('produto')} botao="Tirar o produto" mudar={() => setProduto(undefined)}>
+          Produto: {produto.nome}
+        </Escolhido>
       ) : (
         pode('produtos:ver') && (
           <Escolher<Esquemas['Produto']>
             rotulo="Pesquisar produto"
             foco={nome('produto')}
+            campo={nome('produto')}
             caminho="/produtos"
             detalhe={(p) => p.sku}
-            escolher={setProduto}
+            escolher={escolher}
           />
         )
       )}
-      {/* A chave põe o nome e a unidade do produto que se escolheu; depois podem mudar-se. */}
-      <Campo key={`d ${produto?.id}`} rotulo="Descrição" name={nome('descricao')} maxLength={500} defaultValue={produto?.nome ?? inicial?.descricao} />
-      <Campo key={`u ${produto?.id}`} rotulo="Unidade" name={nome('unidadeMedida')} maxLength={30} defaultValue={produto?.unidadeMedida ?? inicial?.unidadeMedida} />
+      <Campo key={`d ${modelo.vez}`} rotulo="Descrição" name={nome('descricao')} maxLength={500} defaultValue={modelo.descricao} />
+      <Campo key={`u ${modelo.vez}`} rotulo="Unidade" name={nome('unidadeMedida')} maxLength={30} defaultValue={modelo.unidadeMedida} />
       <Campo rotulo="Quantidade" name={nome('quantidade')} inputMode="decimal" defaultValue={inicial && emQuantidade(inicial.quantidade)} />
       {campos(nome, !!produto)}
       {retirar && (
