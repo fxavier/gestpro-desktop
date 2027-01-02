@@ -46,6 +46,7 @@ class PeriodosTest {
     @Autowired Lancamentos lancamentos;
     @Autowired LancamentosNaBase naBase;
     @Autowired Periodos periodos;
+    @Autowired Meses meses;
     @Autowired DSLContext bd;
     @Autowired PlatformTransactionManager gestor;
 
@@ -76,6 +77,7 @@ class PeriodosTest {
             assertThat(lancamentos.aceitaLancamento(em(MES), false)).isEqualTo(naoFiscal == null);
             exigir(fiscal, true);
             exigir(naoFiscal, false);
+            assertThat(meses.ler().estado(MES)).as("quem consulta vê o mesmo que quem lança").isEqualTo(periodos.estado(MES));
         });
     }
 

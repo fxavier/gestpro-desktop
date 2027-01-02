@@ -614,7 +614,6 @@ paths:
         Os meses com movimento ou com apuramento, do mais recente para o mais antigo. Um mês não precisa de ser criado.
       x-classe: CONSULTA
       x-permissao: financas:iva:mapas
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Periodo' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -626,7 +625,6 @@ paths:
         Traz também o que falta para o fechar. Um mês sem movimento existe na mesma, ABERTO.
       x-classe: CONSULTA
       x-permissao: financas:iva:mapas
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -639,7 +637,6 @@ paths:
         Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
       x-classe: ESCRITA
       x-permissao: financas:iva:apurar
-      x-por-construir: true
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ApuramentoDoIva' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -652,7 +649,6 @@ paths:
         Recusas: PERIODO_NAO_APURADO, PERIODO_FECHADO, PERIODO_SEGUINTE_APURADO, IVA_JA_DECLARADO.
       x-classe: ESCRITA
       x-permissao: financas:iva:apurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDoPeriodo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
@@ -666,7 +662,6 @@ paths:
         Recusas: PERIODO_NAO_APURADO, IVA_JA_DECLARADO.
       x-classe: ESCRITA
       x-permissao: financas:iva:declarar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeclaracaoDoIva' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
@@ -679,7 +674,6 @@ paths:
         O do apuramento activo, tal como ficou gravado. PERIODO_NAO_APURADO se não houver.
       x-classe: CONSULTA
       x-permissao: financas:iva:mapas
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { text/csv: { schema: { type: string, format: binary } } } }
         default: { $ref: '#/components/responses/Erro' }

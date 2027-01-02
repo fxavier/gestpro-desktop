@@ -76,6 +76,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         armazensEContagens();
         terminais();
         documentos();
+        periodos();
         series();
 
         var doContrato = OperacaoDoContrato.todas().stream().filter(o -> !o.porConstruir() && Set.of("ESCRITA", "MANUTENCAO", "ENCERRAMENTO").contains(o.classe())).map(OperacaoDoContrato::id).toList();
@@ -238,6 +239,16 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var debito = feito(201, pedir("POST", "/notas-debito", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", "Atraso", "dataEmissao", relogio.agora,
             "linhas", List.of(Map.of("descricao", "Juros", "quantidade", "1", "precoUnitario", "100", "desconto", "0", "taxaIva", "0.16"))))).texto("id");
         audita("cancelarNotaDeDebito", "nota_debito", "CANCELAR", () -> feito(200, pedir("POST", "/notas-debito/" + debito + "/cancelamento", admin, Map.of("motivo", "Emitida por engano"))));
+    }
+
+    /** Dezembro não teve movimento: apura-se na mesma, a zero. */
+    private void periodos() {
+        var mes = "/contabilidade/periodos/2026-12";
+        var motivo = Map.of("motivo", "Um engano no apuramento");
+        audita("apurarIva", "apuramento_iva", "APURAR", () -> feito(201, pedir("POST", mes + "/iva", admin, null)));
+        audita("estornarApuramentoDoIva", "apuramento_iva", "ESTORNAR", () -> feito(200, pedir("POST", mes + "/iva/estorno", admin, motivo)));
+        feito(201, pedir("POST", mes + "/iva", admin, null));
+        audita("declararIva", "apuramento_iva", "DECLARAR", () -> feito(200, pedir("POST", mes + "/iva/declaracao", admin, Map.of("entregueEm", "2027-01-10", "referencia", "AT-1"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */
