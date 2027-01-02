@@ -61,8 +61,13 @@ it('em Leitura, quem vê compras consulta os circuitos, sem nenhum botão para o
 it('em Leitura, se o servidor não deixa ler os circuitos, diz que falta a permissão', async () => {
   const s = servidor(['compras:ver'], 'LEITURA');
   s.rotas['GET /compras/circuitos'] = () => recusa('SEM_PERMISSAO', 403);
-  await abrirArea(s, 'Circuitos de aprovação');
-  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SEM_PERMISSAO);
+  const u = abrir(s);
+  await entrar(u);
+  await u.click(await screen.findByRole('link', { name: 'Circuitos de aprovação' }));
+  const recusado = await screen.findByRole('alert');
+  expect(recusado).toHaveTextContent(MENSAGENS_ERRO.SEM_PERMISSAO);
+  // A recusa fica com o foco, e não o título.
+  await waitFor(() => expect(recusado).toHaveFocus());
 });
 
 it('cria um circuito com dois níveis; repetir manda o mesmo pedido', async () => {
