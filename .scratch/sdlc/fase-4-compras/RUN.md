@@ -29,7 +29,7 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 | B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1; testes em a9d142b). APPROVED sobre 70e844a. 580dc61: 13 mutações mortas, CI leve verde |
 | C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | **integrada** (6093def e f6fc6a4). APPROVED sobre 94193aa, fac2561 e 745b970 (`JsonEstrito`), CI leve verde em 745b970 |
 | E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | 55cb9a4: volta 1 CHANGES NEEDED (revisor aa400925eb1a582bc), 1 importante e 8 menores, a corrigir |
-| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | a714d07: passa com SO_API=1; primeira execução com a janela 53284718947 a correr. Traz a linha do `ci.yml` |
+| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | a714d07 (com os ecrãs em 55cb9a4): **execução verde 53284718947**, com a janela; instaladores saltados. Repete-se depois das correcções dos ecrãs. Traz a linha do `ci.yml` |
 | F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 58181d7, CI leve verde: 105 passos iguais, 87 com diferença declarada, 0 por decidir. 34 linhas aceites pelo coordenador, com três acertos a fazer; depois, revisão |
 
 C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b junta B e C sem ter corrido no CI: nada mais entra antes de uma pista que o contenha ficar verde. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
@@ -38,6 +38,19 @@ C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b junta 
 - exportação integral: os ficheiros `compras-*` e os das contas a pagar e pagamentos;
 - os comprovativos e resumos de caixa que mostrem um pagamento a fornecedor em numerário.
 Nenhum ecrã de Compras imprime nem gera PDF, e nenhum tem exportação própria. Um pedido impresso para o fornecedor não está no contrato: se vier a existir, entra nesta lista.
+
+## Percurso de Compras, pela janela e contra o servidor verdadeiro
+Execução 53284718947 (a714d07), Ubuntu, `cliente/e2e/compras.mjs`. O dia de loja corre antes, inteiro. Passos:
+1. circuito de aprovação activo; requisição criada e submetida, à espera;
+2. aprovada pela aprovadora do nível, que não é quem pediu;
+3. cotação com a resposta de dois fornecedores, adjudicada à mais barata;
+4. convertida em pedido, enviado, confirmado e posto em trânsito;
+5. recepção de parte, com um saco rejeitado, e depois do resto, cada uma com a sua dívida;
+6. a primeira dívida paga em duas vezes: 1000,00 por transferência e 703,50 em numerário do caixa;
+7. saldos conferidos pela API: por pagar 1715,84; banco −1000,00; caixa −703,50; mercadorias 2959,61; IVA em 44311 459,73; balancete equilibrado; stock e custo de cada produto;
+8. recusa: um pedido a um fornecedor desactivado não se envia e fica em rascunho.
+
+Conta à parte: 2959,61 + 459,73 = 3419,34 = 1703,50 pago + 1715,84 por pagar.
 
 ## Quando a pista B da F3 entrar: o que se troca
 O mês fechado e o IVA apurado são hoje substitutos. Passam a fazer-se pelas operações de `/contabilidade/periodos` (apurar, declarar, fechar, reabrir), como em `faturacao/CenarioDePeriodos`. Caminhos em `servidor/src/test/java/mz/gestpro/`.
