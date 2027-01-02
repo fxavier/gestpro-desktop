@@ -54,6 +54,7 @@ export function Ligado({
   const [bloqueio, setBloqueio] = useState<Bloqueio | null>(null);
   const [verificado, setVerificado] = useState(false);
   const [deTeste, setDeTeste] = useState(false);
+  const [deEnsaio, setDeEnsaio] = useState(false);
   // Com o alarme do certificado no ecrã, só uma acção do utilizador o tira.
   const alarme = useRef(false);
   const alarmes = useRef(0);
@@ -156,6 +157,8 @@ export function Ligado({
         if (pedidoPeloUtilizador && alarmes.current === antes) alarme.current = false;
         // Quem o diz é o servidor: é a ele que se instala a chave de teste, e qualquer Posto se pode ligar a ele.
         if (saude?.versao) setDeTeste(saude.versao.endsWith('-teste'));
+        // Sem base de dados não vem: mantém-se o que já se mostrava.
+        if (typeof saude?.ensaio === 'boolean') setDeEnsaio(saude.ensaio);
         if (saude?.baseDados === 'INDISPONIVEL') bloquear({ tipo: 'baseDados' });
         else if (!saude?.versao) bloquear({ tipo: 'ligacao', codigo: 'RESPOSTA_INVALIDA' });
         else if (maiorMenor(saude.versao) !== maiorMenor(VERSAO_DO_POSTO)) {
@@ -238,9 +241,9 @@ export function Ligado({
 
   return (
     <>
-      {deTeste && (
+      {(deTeste || deEnsaio) && (
         <p className="faixa-de-teste">
-          <strong>Pacote de teste.</strong> O que aqui se emite não tem valor fiscal.
+          <strong>{!deEnsaio ? 'Pacote de teste' : deTeste ? 'Pacote de teste e base de ensaio' : 'Base de ensaio'}.</strong> O que aqui se emite não tem valor fiscal.
         </p>
       )}
       {bloqueio && (

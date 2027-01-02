@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { Aplicacao } from './Aplicacao';
 import type { CodigoFalhaLigacao } from './ligacao/contrato';
-import { MENSAGENS_ERRO, MENSAGENS_LIGACAO } from './servidor';
+import { MENSAGENS_ERRO, MENSAGENS_LIGACAO, type Esquemas } from './servidor';
 import { abrir, comSessao, entrar } from './testes/apoio';
 import { recusa, resposta, Simulador } from './testes/simulador';
 
@@ -134,6 +134,47 @@ describe('o servidor de um pacote de teste', () => {
     render(<Aplicacao ligacao={new Simulador()} />);
     expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
     expect(screen.queryByText(AVISO)).not.toBeInTheDocument();
+  });
+});
+
+describe('o servidor com uma base de ensaio', () => {
+  const faixa = () => screen.queryByText(/não tem valor fiscal/);
+  const saude = (ensaio: boolean, versao = '0.1.0') => () => resposta<Esquemas['Saude']>(200, { servidor: 'OK', baseDados: 'OK', versao, ensaio });
+
+  it('di-lo antes da sessão, depois de entrar, e também sem servidor ou sem base de dados', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const simulador = new Simulador();
+      simulador.rotas['GET /saude'] = saude(true);
+      comSessao(simulador);
+      const utilizador = abrir(simulador);
+      expect(await screen.findByRole('heading', { name: 'Entrar' })).toBeVisible();
+      expect(faixa()).toHaveTextContent('Base de ensaio. O que aqui se emite não tem valor fiscal.');
+      await entrar(utilizador);
+      expect(faixa()).toBeVisible();
+      simulador.falha = 'SERVIDOR_INACESSIVEL';
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByRole('alertdialog', { name: 'Servidor indisponível' })).toBeVisible();
+      expect(faixa()).toBeVisible();
+      simulador.falha = null;
+      // Sem base de dados o servidor não sabe: vale o que já se mostrava.
+      simulador.rotas['GET /saude'] = () => resposta(503, { servidor: 'OK', baseDados: 'INDISPONIVEL', versao: '0.1.0' });
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(screen.getByRole('alertdialog', { name: 'Base de dados indisponível' })).toBeVisible();
+      expect(faixa()).toBeVisible();
+      simulador.rotas['GET /saude'] = saude(false);
+      await act(() => vi.advanceTimersByTimeAsync(15_000));
+      expect(faixa()).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('com um pacote de teste, a mesma faixa diz as duas coisas', async () => {
+    const simulador = new Simulador();
+    simulador.rotas['GET /saude'] = saude(true, '0.1.0-teste');
+    abrir(simulador);
+    expect(await screen.findByText(/não tem valor fiscal/)).toHaveTextContent('Pacote de teste e base de ensaio. O que aqui se emite não tem valor fiscal.');
   });
 });
 
