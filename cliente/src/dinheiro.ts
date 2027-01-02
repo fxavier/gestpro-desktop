@@ -113,3 +113,6 @@ export function passaDe(quantidade: string, disponivel: string) {
   const pedida = escalado(decimalDigitado(quantidade), 10, 4);
   return pedida !== undefined && (disponivel.startsWith('-') || pedida > (escalado(disponivel, 14, 4) ?? 0n));
 }
+
+/** A quantidade do contrato ou do ecrã em décimas de milésimo; undefined se não for uma quantidade. */
+export const quantidadeDigitada = (texto: string) => escalado(decimalDigitado(texto), 10, 4);
