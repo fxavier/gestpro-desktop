@@ -10,6 +10,7 @@ public interface Auditoria {
      * @param entidade nome da tabela
      * @param antes    só os campos que mudaram, ou vazio ao criar. Nunca palavras-passe, PIN ou códigos
      * @param depois   os mesmos campos, com o valor novo
+     * @param autor    nulo só quando foi o próprio Servidor, a importar a Licença ou as taxas na renovação automática: a base recusa-o no resto
      */
     void registar(String entidade, String id, String operacao, Map<String, ?> antes, Map<String, ?> depois, UUID autor);
 

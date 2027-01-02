@@ -454,6 +454,7 @@ paths:
       description: |
         CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. Também SEM_PROVA se o destino das cópias já mostrou, desde que há o que decidir, que o registo está atrasado: tirar a pen ou pôr outra não o desfaz. DESTINO_DAS_COPIAS_INDISPONIVEL se ele não responder: repete-se, ou encerra-se.
         ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+        LICENCA_EM_FALTA, só ao encerrar numa base que ainda não tem natureza, sem Licença desta Instalação nem a que veio na cópia: importa-se primeiro. Ainda não se dá: vem com as séries de ensaio (`servidor.md`).
         NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje, que encerrar solta (não há documentos desse tipo e ano com data futura): encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
@@ -1692,8 +1693,8 @@ paths:
     get:
       operationId: listarAvisos
       description: |
-        O que precisa de atenção agora, primeiro o mais grave. Calcula-se em cada pedido; nunca se grava. Os que pedem acção de administração só vêm a quem tem core_tenancy:ver; os que param a venda vêm a todos. O servidor filtra.
-        Uma parte que falhe ou demore não derruba as outras: no lugar dela vem AVISO_INDISPONIVEL. Os códigos, a quem aparecem e o que cada um traz em `dados` estão em `avisos.md`.
+        O que precisa de atenção agora, primeiro o mais grave. Calcula-se em cada pedido; nunca se grava. Os que pedem acção de administração só vêm a quem tem core_tenancy:configurar; os que param a venda vêm a todos. O servidor filtra.
+        Uma parte que falhe ou demore não derruba as outras: no lugar dela, e também só para esses, vem AVISO_INDISPONIVEL. Os códigos, a quem aparecem e o que cada um traz em `dados` estão em `avisos.md`.
       x-classe: CONSULTA
       x-por-pin: true
       x-transaccao: propria
@@ -1941,7 +1942,7 @@ paths:
     get:
       operationId: descarregarActualizacaoDoPosto
       description: |
-        O pacote que procurarActualizacaoDoPosto indica. NAO_ENCONTRADO se não houver. No máximo dois de cada vez: DEMASIADAS_DESCARGAS, com `Retry-After`.
+        O pacote que procurarActualizacaoDoPosto indica. NAO_ENCONTRADO se não houver. No máximo dois de cada vez: DEMASIADAS_DESCARGAS, com `Retry-After`. Cada descarga tem 30 minutos: passados eles, o servidor corta-a e liberta o lugar.
       security: []
       x-sem-posto: true
       x-classe: CONSULTA
@@ -2906,6 +2907,7 @@ components:
         - NATUREZA_DIFERENTE
         - ACTUALIZACAO_EM_CURSO
         - DEMASIADAS_DESCARGAS
+        - LICENCA_EM_FALTA
         - RENOVACAO_INDISPONIVEL
         - DOCUMENTO_NOUTRO_ESTADO
         - CIRCUITO_EM_USO
@@ -3985,7 +3987,7 @@ components:
         itens: { type: array, items: { $ref: '#/components/schemas/ContaBancaria' } }
     FactoDeAuditoria:
       type: object
-      required: [id, entidade, entidadeId, operacao, autor, registadoEm]
+      required: [id, entidade, entidadeId, operacao, registadoEm]
       properties:
         id: { type: string, format: uuid }
         entidade: { type: string }
@@ -3993,7 +3995,7 @@ components:
         operacao: { type: string }
         antes: { type: object, additionalProperties: true }
         depois: { type: object, additionalProperties: true }
-        autor: { type: string, format: uuid }
+        autor: { type: string, format: uuid, description: 'Falta quando foi o próprio Servidor, na renovação automática: só ao importar a Licença ou as taxas' }
         registadoEm: { type: string, format: date-time }
     PaginaAuditoria:
       type: object

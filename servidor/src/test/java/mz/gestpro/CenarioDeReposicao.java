@@ -279,6 +279,8 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
             "INSERT INTO papel_permissao (papel, permissao) VALUES ('OPERADOR', 'rh:payroll:read'), ('LEITURA', 'rh:payroll:read')",
             "DROP TABLE natureza",
             "DROP TABLE renovacao",
+            "ALTER TABLE registo_auditoria DROP CONSTRAINT registo_auditoria_autor_check, ALTER autor SET NOT NULL",
+            "ALTER TABLE pacote_taxas ALTER aplicado_por SET NOT NULL",
             "ALTER TABLE fatura DROP CONSTRAINT contingencia, ADD CONSTRAINT contingencia CHECK (serie IS NOT NULL OR (tipo = 'FATURA' AND recebido_na_emissao = 0"
                 + " AND numero ~ '^[0-9A-Z][0-9A-Z ./-]{0,29}$' AND numero ~ '[0-9]' AND numero !~ '^(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+$'))",
             "DROP TRIGGER mes_aberto ON lancamento",

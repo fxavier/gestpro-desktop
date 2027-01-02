@@ -65,6 +65,18 @@ class MigracoesDasFases3E4Test {
         desfeita(d -> assertThat(d.execute("UPDATE renovacao SET tentada_em = now(), resultado = 'SEM_LIGACAO'")).isEqualTo(1));
     }
 
+    /** Nulo quer dizer o próprio Servidor, na renovação automática. */
+    @Test
+    void soAImportacaoDaLicencaEDasTaxasPodeNaoTerAutor() {
+        var facto = "INSERT INTO registo_auditoria (id, entidade, entidade_id, operacao, registado_em) VALUES (gen_random_uuid(), '%s', '1', '%s', now())";
+        for (var entidade : List.of("licenca_revisao", "pacote_taxas")) {
+            desfeita(d -> assertThat(d.execute(facto.formatted(entidade, "IMPORTAR"))).isEqualTo(1));
+            recusa(facto.formatted(entidade, "ALTERAR"), "registo_auditoria_autor_check");
+        }
+        for (var entidade : List.of("cliente", "periodo_provisorio", "relogio", "renovacao", "importacao")) recusa(facto.formatted(entidade, "IMPORTAR"), "registo_auditoria_autor_check");
+        desfeita(d -> assertThat(d.execute("INSERT INTO pacote_taxas (numero, emitido_em, ficheiro, aplicado_em) VALUES (1, now(), 'a.b.c', now())")).isEqualTo(1));
+    }
+
     @Test
     void umaBaseComSeriesNaoEDeEnsaioEUmaVaziaAindaNaoSeSabe() {
         assertThat(bd.fetchValue("SELECT ensaio FROM natureza")).isEqualTo(false);

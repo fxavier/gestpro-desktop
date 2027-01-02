@@ -135,6 +135,17 @@ it('a auditoria lista com filtros e só se lê', async () => {
   expect(simulador.pedidos.filter((p) => p.metodo !== 'GET' && p.caminho !== '/sessao')).toHaveLength(0);
 });
 
+it('a auditoria diz quando foi o próprio Servidor, na renovação automática', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /auditoria'] = () =>
+    resposta(200, {
+      itens: [{ id: 'a2', entidade: 'licenca_revisao', entidadeId: '3', operacao: 'IMPORTAR', depois: { revisao: 3 }, registadoEm: '2026-03-10T22:30:00.000Z' }],
+      total: 1,
+    });
+  await abrirEm(simulador, 'Auditoria');
+  expect(await screen.findByRole('cell', { name: 'Renovação automática' })).toBeVisible();
+});
+
 it('a auditoria mostra o erro e deixa tentar de novo', async () => {
   const simulador = servidor();
   simulador.rotas['GET /auditoria'] = () => recusa('SEM_PERMISSAO', 403);

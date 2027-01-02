@@ -1,8 +1,10 @@
 # Avisos
 
-Nada disto existe ainda no código: `GET /avisos` está em `api-v1.yaml` com `x-por-construir`. É trabalho da fase 3. Os limites da tabela são recomendação nossa. **[a provar]**: pressuposto que se prova antes de construir por cima.
+Do código só existem os tipos: `GET /avisos` está em `api-v1.yaml` com `x-por-construir`. É trabalho da fase 3. Os limites da tabela são recomendação nossa. **[a provar]**: pressuposto que se prova antes de construir por cima.
 
 Junta num só sítio o que precisa de atenção, com o que fazer.
+
+Os tipos já existem em `mz.gestpro.contratos`; falta quem os implemente e a operação.
 
 ```java
 /** O que um módulo tem a avisar agora. Calcula-se sempre, nunca se grava. */
@@ -13,11 +15,11 @@ public record Aviso(String codigo, Gravidade gravidade, Instant desde, Map<Strin
 
 `GET /avisos`: CONSULTA, com sessão (também a aberta por PIN, porque o que pára a venda aparece ao caixa), `x-transaccao: propria`. Devolve-os por gravidade.
 
-- Cada fonte tem a sua transacção e 2 s. Uma que falhe ou demore dá `AVISO_INDISPONIVEL`, de gravidade AVISO, com o nome dela em `dados.fonte`, e não derruba as outras.
+- Cada fonte tem a sua transacção e 2 s. Uma que falhe ou demore dá `AVISO_INDISPONIVEL`, de gravidade AVISO, com o nome dela em `dados.fonte`, e não derruba as outras. Também só aparece a quem tem `core_tenancy:configurar`.
 - `desde` é nulo quando não se sabe; nunca se inventa.
 - `dados` só leva números, datas e códigos, num só nível, com as chaves da segunda tabela e mais nenhuma. Uma chave nova é compatível; mudar o sentido de uma, ou tirá-la, não é. Nunca nomes, NUIT nem caminhos: isto vai também no diagnóstico.
 - O texto e o «o que fazer» são do cliente, por código. Um código que o cliente não conheça mostra «Há um aviso que esta versão não conhece. Actualize este Posto.»
-- **Quem vê:** os que pedem acção de administração só aparecem a quem tem `core_tenancy:ver`. O que pára a venda aparece a todos: `DISCO_CHEIO` urgente, `RELOGIO_RECUADO`, `SERIES_POR_CONFIRMAR` e `INSTALACAO_EM_LEITURA`, que já hoje é assim. Aos outros diz-se só que chamem o administrador. Filtra o servidor.
+- **Quem vê:** os que pedem acção de administração só aparecem a quem tem `core_tenancy:configurar`, que só o ADMIN tem. `core_tenancy:ver` não serve: é de todos os papéis. O que pára a venda aparece a todos: `DISCO_CHEIO` urgente, `RELOGIO_RECUADO`, `SERIES_POR_CONFIRMAR` e `INSTALACAO_EM_LEITURA`, que já hoje é assim. Aos outros diz-se só que chamem o administrador. Filtra o servidor.
 - O cliente pede ao entrar e de 15 em 15 minutos, e não a cada ecrã.
 
 | Código | Gravidade e quando (a ajustar no piloto) | O que fazer | Fonte |
@@ -29,7 +31,7 @@ public record Aviso(String codigo, Gravidade gravidade, Instant desde, Map<Strin
 | `RELOGIO_RECUADO` | URGENTE | Acertar o relógio do Servidor | licenciamento |
 | `LICENCA_A_ACABAR`, `LICENCA_EM_TOLERANCIA`, `INSTALACAO_EM_LEITURA`, `PERIODO_PROVISORIO` | como hoje em `Avisos.tsx`: 30, 15 e 7 dias | Pedir a renovação | licenciamento |
 | `LIMITE_EXCEDIDO` | FORTE: `excedida`, com o que se passou: utilizadores, Postos ou armazéns | Desactivar o que está a mais ou pedir mais | licenciamento |
-| `RENOVACAO_SEM_CONTACTO` | AVISO: ligada, sem contacto há 14 dias (contados de `contacto_em`; se nunca houve, de quando se ligou ou do primeiro arranque com esta função) e a 30 dias ou menos do fim | Ligar à internet, ou pedir o ficheiro | licenciamento |
+| `RENOVACAO_SEM_CONTACTO` | AVISO: `ligada` e `disponivel`, sem contacto há 14 dias (contados da mais recente de `contacto_em` e `mudada_em`: quem acabou de a ligar não está em falta) e a 30 dias ou menos do fim | Ligar à internet, ou pedir o ficheiro | licenciamento |
 | `TAXAS_ANTIGAS` | AVISO: pacote com mais de 180 dias. Obriga-nos a emitir um pelo menos de seis em seis meses, mesmo sem mudanças; senão o aviso não desaparece | Importar o pacote de taxas | núcleo |
 | `SERIES_POR_CONFIRMAR` | URGENTE | Abrir a decisão das séries | núcleo |
 | `INTEGRIDADE_FALHADA` | URGENTE: a última verificação deu erro | Não apagar nada; enviar o diagnóstico | faturação |
@@ -63,7 +65,7 @@ Um instante é ISO 8601 em UTC; `mes` é `AAAA-MM`; os dias são os de `diasRest
 
 Os avisos que `Avisos.tsx` já calcula passam para aqui **no mesmo commit** em que saem de lá, para nunca aparecerem a dobrar.
 
-**Cada aviso tem um teste que o provoca por código de produção e outro que o faz desaparecer.**
+**Cada aviso tem um teste que o provoca por código de produção e outro que o faz desaparecer.** E há um para quem vê: com todos provocados ao mesmo tempo, e uma fonte a falhar, um OPERADOR entrado por PIN recebe só os que param a venda, e nenhum de administração.
 
 ## Quando o Servidor não responde
 

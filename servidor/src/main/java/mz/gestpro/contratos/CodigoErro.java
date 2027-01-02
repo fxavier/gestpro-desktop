@@ -151,6 +151,7 @@ public enum CodigoErro {
     NATUREZA_DIFERENTE(409, "Esta Instalação e a Licença não condizem: uma serve só para experimentar e a outra para trabalhar a sério. Importe a Licença certa."),
     ACTUALIZACAO_EM_CURSO(503, "O servidor está a ser actualizado. Espere uns minutos e tente outra vez."),
     DEMASIADAS_DESCARGAS(429, "Há outros Postos a descarregar a actualização. Tente daqui a pouco."),
+    LICENCA_EM_FALTA(409, "Importe primeiro a Licença desta Instalação: é ela que diz se a numeração é de ensaio."),
     RENOVACAO_INDISPONIVEL(409, "A renovação pela internet está desligada, ou esta versão não a tem. Importe o ficheiro da Licença."),
     // Fase 4: compras e contas a pagar.
     DOCUMENTO_NOUTRO_ESTADO(409, "O documento já não está no estado que esta operação exige."),
