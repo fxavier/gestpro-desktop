@@ -61,6 +61,31 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 - `Pedido` ganha `aprovacao?: { utilizador: string; pin: string }`, que o Rust passa aos cabeçalhos `X-GestPro-Aprovador` e `X-GestPro-Aprovacao`. Não a guarda nem a regista.
 - A interface não consegue dar cabeçalhos: só estes existem.
 
+## Actualização do Posto (fase 3, por construir)
+
+Nenhum destes comandos existe ainda no Rust, nem os códigos em `contrato.ts`: entram juntos. As regras de versão, a assinatura e os limites estão em `actualizacao-v1.md`, parte 2.
+
+| Comando | Argumentos | Resultado |
+| --- | --- | --- |
+| `ver_actualizacao` | — | `{ versao: string }` com o pacote já descarregado e conferido, ou `null` se não há nada para este Posto |
+| `instalar_actualizacao` | — | nada; a aplicação fecha-se e reabre na versão nova |
+
+- **Sem argumentos**, para a interface nunca escolher de onde vem o pacote, qual é, nem a versão. O Rust pergunta só ao servidor da ligação guardada, com o certificado fixado, e diz-lhe o sistema, a arquitectura, o formato e a versão dele próprio. Não precisa de sessão: serve no ecrã de bloqueio de versão.
+- **Ver já descarrega e confere** **[R]**, para a pessoa só confirmar depois de o pacote estar pronto: é a ordem de `actualizacao-v1.md`. Pode demorar; a interface mostra que está a descarregar e não impede o trabalho. Com `DEMASIADAS_DESCARGAS` o Rust espera o que o servidor disser e repete, dentro dos mesmos 30 minutos.
+- `instalar_actualizacao` só instala o que `ver_actualizacao` conferiu nesta execução. Sem isso é `PACOTE_RECUSADO`.
+- Quem confirma com a pessoa é a interface, com o aviso da palavra-passe de administrador. Nunca a chama com um talão por imprimir nem com uma venda por confirmar.
+- Se a instalação falhar, a promessa falha e a aplicação continua aberta na versão antiga.
+- Em macOS devolve sempre `null`: a actualização é manual.
+
+| Código de falha | Quando |
+| --- | --- |
+| `PACOTE_RECUSADO` | A assinatura, a versão assinada ou o tamanho não batem certo, ou o pacote vinha de outro servidor. Apaga-se |
+| `PACOTE_ANTIGO` | O que o servidor ofereceu é de versão menor ou igual |
+| `SEM_ESPACO` | Não se conseguiu escrever o pacote |
+| `INSTALACAO_RECUSADA` | A pessoa cancelou o pedido de administrador, ou o sistema recusou. Em Ubuntu não se distinguem |
+
+Uma ligação que falhe ou se corte dá os códigos de sempre: `SEM_LIGACAO`, `SERVIDOR_INACESSIVEL`, `CERTIFICADO_INESPERADO`, `RESPOSTA_INVALIDA`.
+
 ## Impressora (fase 2)
 
 O servidor compõe os octetos ESC/POS; o Rust só os entrega. Não conhece talões, vias nem a gaveta.

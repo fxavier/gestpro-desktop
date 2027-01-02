@@ -92,11 +92,11 @@ class PdfDaFaturaTest {
         return documento(f, linhas);
     }
 
-    private static Documento<FaturaRecord> documento(FaturaRecord cabecalho, List<LinhaDeFatura> linhas) {
+    static Documento<FaturaRecord> documento(FaturaRecord cabecalho, List<LinhaDeFatura> linhas) {
         return new Documento<>(cabecalho, Faturas.registos(null, linhas, Map.of()));
     }
 
-    private static FaturaRecord cabecalho() {
+    static FaturaRecord cabecalho() {
         var passos = JsonMapper.shared().readTree(PdfDaFaturaTest.class.getResourceAsStream("/paridade/fatura-4362766.json")).get("passos");
         return fatura(passos.valueStream().filter(p -> !p.has("recusa")).findFirst().orElseThrow()).cabecalho();
     }

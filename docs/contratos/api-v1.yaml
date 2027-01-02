@@ -375,6 +375,46 @@ paths:
       responses:
         '200': { description: Aplicada, content: { application/json: { schema: { $ref: '#/components/schemas/Licenca' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /licenca/renovacao:
+    get:
+      operationId: consultarRenovacao
+      description: Como está a renovação da Licença pela internet. O que se envia, e quando, está em `renovacao-cliente.md`.
+      x-classe: CONSULTA
+      x-por-construir: true
+      responses:
+        '200': { description: Situação, content: { application/json: { schema: { $ref: '#/components/schemas/Renovacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: configurarRenovacao
+      description: Liga ou desliga. Fica na Auditoria. Desligada, nenhum pedido sai.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      x-por-construir: true
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ligada]
+              additionalProperties: false
+              properties: { ligada: { type: boolean } }
+      responses:
+        '200': { description: Gravada, content: { application/json: { schema: { $ref: '#/components/schemas/Renovacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /licenca/renovacao/agora:
+    post:
+      operationId: renovarAgora
+      description: |
+        Pede já ao serviço, e responde quando acabar, com o que aconteceu em `resultado`: não chegar ao serviço é um resultado, não é uma recusa. Se já estiver a decorrer uma tentativa, devolve o resultado dela.
+        RENOVACAO_INDISPONIVEL se estiver desligada, ou se `disponivel` for falso.
+      x-classe: MANUTENCAO
+      x-permissao: core_tenancy:configurar
+      x-transaccao: propria
+      x-por-construir: true
+      responses:
+        '200': { description: Tentou-se, content: { application/json: { schema: { $ref: '#/components/schemas/Renovacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /licenca/periodo-provisorio:
     post:
       operationId: iniciarPeriodoProvisorio
@@ -414,6 +454,7 @@ paths:
       description: |
         CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. Também SEM_PROVA se o destino das cópias já mostrou, desde que há o que decidir, que o registo está atrasado: tirar a pen ou pôr outra não o desfaz. DESTINO_DAS_COPIAS_INDISPONIVEL se ele não responder: repete-se, ou encerra-se.
         ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+        LICENCA_EM_FALTA, só ao encerrar numa base que ainda não tem natureza, sem Licença desta Instalação nem a que veio na cópia: importa-se primeiro. Ainda não se dá: vem com as séries de ensaio (`servidor.md`).
         NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje, que encerrar solta (não há documentos desse tipo e ano com data futura): encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
       x-classe: MANUTENCAO
       x-permissao: core_tenancy:configurar
@@ -1648,6 +1689,19 @@ paths:
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
+  /avisos:
+    get:
+      operationId: listarAvisos
+      description: |
+        O que precisa de atenção agora, primeiro o mais grave. Calcula-se em cada pedido; nunca se grava. Os que pedem acção de administração só vêm a quem tem core_tenancy:configurar; os que param a venda vêm a todos. O servidor filtra.
+        Uma parte que falhe ou demore não derruba as outras: no lugar dela, e também só para esses, vem AVISO_INDISPONIVEL. Os códigos, a quem aparecem e o que cada um traz em `dados` estão em `avisos.md`.
+      x-classe: CONSULTA
+      x-por-pin: true
+      x-transaccao: propria
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Avisos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /auditoria:
     get:
       operationId: listarAuditoria
@@ -1864,6 +1918,46 @@ paths:
       x-permissao: core_tenancy:configurar
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Convite' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /postos/actualizacao:
+    get:
+      operationId: procurarActualizacaoDoPosto
+      description: |
+        Se este Servidor tem para o Posto um pacote mais recente do que a `versao` dele. Sem sessão, porque um Posto antigo demais é bloqueado antes do login. É a ligação nativa que a chama, e não a interface: ver `actualizacao-v1.md`.
+        Os parâmetros são texto livre, e não listas fechadas: um Posto de um sistema que este Servidor não conheça recebe 204, e não um erro. Procuram-se numa lista fixa; nunca entram num caminho.
+      security: []
+      x-sem-posto: true
+      x-classe: CONSULTA
+      x-por-construir: true
+      parameters:
+        - { name: sistema, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'windows ou linux' }
+        - { name: arquitectura, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'x86_64' }
+        - { name: formato, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'nsis ou deb' }
+        - { name: versao, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'A do Posto, x.y.z. Outra forma dá 204' }
+      responses:
+        '200': { description: Há uma mais recente, content: { application/json: { schema: { $ref: '#/components/schemas/ActualizacaoDoPosto' } } } }
+        '204': { description: Não há nada para este Posto }
+        default: { $ref: '#/components/responses/Erro' }
+  /postos/actualizacao/pacote:
+    get:
+      operationId: descarregarActualizacaoDoPosto
+      description: |
+        O pacote que procurarActualizacaoDoPosto indica. NAO_ENCONTRADO se não houver. No máximo dois de cada vez: DEMASIADAS_DESCARGAS, com `Retry-After`. Cada descarga tem 30 minutos: passados eles, o servidor corta-a e liberta o lugar.
+      security: []
+      x-sem-posto: true
+      x-classe: CONSULTA
+      x-transaccao: propria
+      x-por-construir: true
+      parameters:
+        - { name: sistema, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'windows ou linux' }
+        - { name: arquitectura, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'x86_64' }
+        - { name: formato, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'nsis ou deb' }
+      responses:
+        '200': { description: O pacote, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '429':
+          description: Já há dois a descarregar
+          headers: { Retry-After: { schema: { type: integer }, description: Segundos a esperar } }
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Erro' } } }
         default: { $ref: '#/components/responses/Erro' }
   /postos/{id}/activacao:
     parameters: [{ $ref: '#/components/parameters/Id' }]
@@ -2787,6 +2881,8 @@ components:
         - NATUREZA_DIFERENTE
         - ACTUALIZACAO_EM_CURSO
         - DEMASIADAS_DESCARGAS
+        - LICENCA_EM_FALTA
+        - RENOVACAO_INDISPONIVEL
         - DOCUMENTO_NOUTRO_ESTADO
         - CIRCUITO_EM_USO
         - CIRCUITO_ACTIVO_REPETIDO
@@ -2824,6 +2920,31 @@ components:
         servidor: { type: string, enum: [OK] }
         baseDados: { type: string, enum: [OK, INDISPONIVEL] }
         versao: { type: string, description: Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) }
+        ensaio: { type: boolean, description: 'A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava' }
+    Avisos:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Aviso' } }
+    Aviso:
+      type: object
+      required: [codigo, gravidade, dados]
+      properties:
+        codigo: { type: string, description: 'Texto aberto, e não uma lista fechada: um Posto pode ser mais antigo do que o Servidor, e mostra um aviso geral no que não conheça. Pode repetir-se, com outros `dados`' }
+        gravidade: { type: string, enum: [AVISO, FORTE, URGENTE] }
+        desde: { type: string, format: date-time, description: Falta quando não se sabe }
+        dados:
+          description: As chaves são as de `avisos.md`, por código. Só números, datas e códigos; nunca nomes, NUIT nem caminhos.
+          type: object
+          additionalProperties: { type: [string, integer] }
+    ActualizacaoDoPosto:
+      description: O manifesto que o `tauri-plugin-updater` lê, e por isso os nomes em inglês. Não é assinado; é o pacote que o é, com a versão dentro da assinatura.
+      type: object
+      required: [version, url, signature]
+      properties:
+        version: { type: string, pattern: '^[0-9]+\.[0-9]+\.[0-9]+$' }
+        url: { type: string, format: uri, description: 'Absoluto, no mesmo servidor a que se pediu. O Posto recusa outro' }
+        signature: { type: string, description: O conteúdo do `.sig` }
     NomeUtilizador: { type: string, pattern: '^[a-z0-9._-]{3,64}$' }
     PalavraPasse: { type: string, minLength: 10, maxLength: 128 }
     Papeis:
@@ -2901,6 +3022,19 @@ components:
           properties:
             porIniciar: { type: boolean, description: Pode pedir-se com iniciarPeriodoProvisorio. Falso se está a decorrer ou já terminou }
             ate: { type: string, format: date-time, description: 'O fim, já passado se terminou. Por iniciar, o que teria se começasse agora' }
+    Renovacao:
+      type: object
+      required: [ligada, disponivel]
+      properties:
+        ligada: { type: boolean }
+        disponivel: { type: boolean, description: 'Falso num pacote de teste, e numa versão que não traga o endereço do serviço' }
+        tentadaEm: { type: string, format: date-time, description: 'A última tentativa. Falta, com `resultado`, se nunca houve' }
+        resultado:
+          type: string
+          enum: [RENOVADA, NADA_DE_NOVO, SEM_LIGACAO, RECUSADA]
+          description: 'O da última tentativa. NADA_DE_NOVO também é o que se vê se o serviço não conhecer esta Instalação: ele não o diz. RECUSADA: o que veio não passou na verificação, e a Licença que havia ficou como estava'
+        contactoEm: { type: string, format: date-time, description: A última vez que o serviço respondeu }
+        ultimaVersao: { type: string, pattern: '^[0-9]+\.[0-9]+\.[0-9]+$', description: 'A versão mais recente do programa, se o serviço a disse desde o último arranque. É só informação' }
     Dinheiro: { type: string, pattern: '^[0-9]{1,16}\.[0-9]{2}$', description: Resposta. Sempre com 2 casas }
     Preco: { type: string, pattern: '^[0-9]{1,12}(\.[0-9]{1,2})?$', description: Pedido. Até 2 casas }
     Quantidade: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Maior do que zero, até 4 casas. Na resposta, sempre com 4' }
@@ -3827,7 +3961,7 @@ components:
         itens: { type: array, items: { $ref: '#/components/schemas/ContaBancaria' } }
     FactoDeAuditoria:
       type: object
-      required: [id, entidade, entidadeId, operacao, autor, registadoEm]
+      required: [id, entidade, entidadeId, operacao, registadoEm]
       properties:
         id: { type: string, format: uuid }
         entidade: { type: string }
@@ -3835,7 +3969,7 @@ components:
         operacao: { type: string }
         antes: { type: object, additionalProperties: true }
         depois: { type: object, additionalProperties: true }
-        autor: { type: string, format: uuid }
+        autor: { type: string, format: uuid, description: 'Falta quando foi o próprio Servidor, na renovação automática: só ao importar a Licença ou as taxas' }
         registadoEm: { type: string, format: date-time }
     PaginaAuditoria:
       type: object
