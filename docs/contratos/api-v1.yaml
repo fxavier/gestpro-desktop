@@ -1691,7 +1691,6 @@ paths:
       x-classe: CONSULTA
       x-por-pin: true
       x-transaccao: propria
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Avisos' } } } }
         default: { $ref: '#/components/responses/Erro' }

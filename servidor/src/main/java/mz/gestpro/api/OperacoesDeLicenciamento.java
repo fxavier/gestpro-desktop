@@ -13,14 +13,11 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.List;
-import mz.gestpro.contratos.ArmazensActivos;
 import mz.gestpro.contratos.DireitoAosModulos.Situacao;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.UtilizadorAutenticado;
-import mz.gestpro.contratos.UtilizadoresActivos;
-import mz.gestpro.identidade.Postos;
 import mz.gestpro.licenciamento.EstadoDoModulo;
 import mz.gestpro.licenciamento.InformacaoDaLicenca;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Limites;
@@ -58,21 +55,16 @@ class OperacoesDeLicenciamento {
     private final ModulosDaInstalacao modulos;
     private final RelogioDaInstalacao relogio;
     private final IdentidadeDaInstalacao instalacao;
-    private final UtilizadoresActivos utilizadores;
-    private final Postos postos;
-    private final ArmazensActivos armazens;
+    private final LimitesExcedidos limites;
     private final Auditoria auditoria;
 
     OperacoesDeLicenciamento(LicencaDaInstalacao licenca, ModulosDaInstalacao modulos, RelogioDaInstalacao relogio,
-            IdentidadeDaInstalacao instalacao, UtilizadoresActivos utilizadores, Postos postos, ArmazensActivos armazens,
-            Auditoria auditoria) {
+            IdentidadeDaInstalacao instalacao, LimitesExcedidos limites, Auditoria auditoria) {
         this.licenca = licenca;
         this.modulos = modulos;
         this.relogio = relogio;
         this.instalacao = instalacao;
-        this.utilizadores = utilizadores;
-        this.postos = postos;
-        this.armazens = armazens;
+        this.limites = limites;
         this.auditoria = auditoria;
     }
 
@@ -143,13 +135,6 @@ class OperacoesDeLicenciamento {
         if (i.licenca().isEmpty())
             return new Licenca(i.situacao(), i.relogioRecuado(), false, i.motivo().orElse(null), null, null, null, null, dias, null, provisorio);
         var l = i.licenca().get();
-        var excedida = i.situacao() != Situacao.LEITURA
-            && (acima(utilizadores.contar(), l.limites().utilizadores()) || acima(postos.contar(), l.limites().postos())
-                || acima(armazens.contar(), l.limites().armazens()));
-        return new Licenca(i.situacao(), i.relogioRecuado(), excedida, null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites(), provisorio);
-    }
-
-    private static boolean acima(int activos, Integer limite) {
-        return limite != null && activos > limite;
+        return new Licenca(i.situacao(), i.relogioRecuado(), !limites.de(i).isEmpty(), null, l.revisao(), l.cliente(), l.validaAte(), l.toleranciaAte(), dias, l.limites(), provisorio);
     }
 }

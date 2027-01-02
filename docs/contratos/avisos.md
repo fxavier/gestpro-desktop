@@ -1,10 +1,10 @@
 # Avisos
 
-Do código só existem os tipos: `GET /avisos` está em `api-v1.yaml` com `x-por-construir`. É trabalho da fase 3. Os limites da tabela são recomendação nossa. **[a provar]**: pressuposto que se prova antes de construir por cima.
+Está feito `GET /avisos` com as fontes das cópias, do licenciamento, do núcleo e da faturação. Faltam `ACTUALIZACAO_REPOSTA` e a fonte do arranque. `RENOVACAO_SEM_CONTACTO` só aparece quando houver serviço de renovação. A última secção está por fazer. Os limites da tabela são recomendação nossa. **[a provar]**: pressuposto que se prova antes de construir por cima.
 
 Junta num só sítio o que precisa de atenção, com o que fazer.
 
-Os tipos já existem em `mz.gestpro.contratos`; falta quem os implemente e a operação.
+Os tipos estão em `mz.gestpro.contratos`.
 
 ```java
 /** O que um módulo tem a avisar agora. Calcula-se sempre, nunca se grava. */

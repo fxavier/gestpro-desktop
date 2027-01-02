@@ -310,6 +310,10 @@ class Vigia implements SmartLifecycle {
         return ultimaBoa(Tipo.COPIA);
     }
 
+    Optional<CopiaRecord> primeiraCopia() {
+        return bd.selectFrom(COPIA).where(COPIA.TIPO.eq(Tipo.COPIA.name()), COPIA.ERRO.isNull()).orderBy(COPIA.ORDEM).limit(1).fetchOptional();
+    }
+
     Optional<CopiaRecord> ultimaTentativa() {
         return ultima(COPIA.TIPO.eq(Tipo.COPIA.name()));
     }

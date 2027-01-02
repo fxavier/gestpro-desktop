@@ -38,7 +38,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1")
 class OperacoesDeCopias {
-    private static final Duration ATRASADA = Duration.ofHours(24);
+    static final Duration ATRASADA = Duration.ofHours(24);
     private static final String FALTA = "Falta preencher.";
 
     enum Situacao { ACTIVAS, SEM_DESTINO, SEM_CODIGO, SEM_ESCOLHA }
@@ -88,10 +88,12 @@ class OperacoesDeCopias {
         var visto = destino.actual().map(d -> new EstadoDoDestino(d, destino.ver())).orElse(null);
         var situacao = situacao(vigia);
         var ultima = vigia.ultimaCopia();
-        var atrasada = situacao == Situacao.ACTIVAS
-            && ultima.map(u -> Duration.between(u.getIniciadaEm(), clock.instant()).abs().compareTo(ATRASADA) >= 0).orElse(true);
-        return new Estado(situacao, vigia.emCurso(), atrasada, visto, chaves.haDoFornecedor(), escolhida(),
+        return new Estado(situacao, vigia.emCurso(), atrasada(situacao, ultima, clock.instant()), visto, chaves.haDoFornecedor(), escolhida(),
             tentativa(ultima), tentativa(vigia.ultimaTentativa()), tentativa(vigia.ultimoTeste()));
+    }
+
+    static boolean atrasada(Situacao situacao, Optional<CopiaRecord> ultima, Instant agora) {
+        return situacao == Situacao.ACTIVAS && ultima.map(u -> Duration.between(u.getIniciadaEm(), agora).abs().compareTo(ATRASADA) >= 0).orElse(true);
     }
 
     static Situacao situacao(Vigia vigia) {
