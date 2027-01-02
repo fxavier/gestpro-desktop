@@ -12,11 +12,13 @@ import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.DireitoAosModulos;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.TipoDaLicenca;
 import mz.gestpro.contratos.TitularDaInstalacao;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Dados;
 import mz.gestpro.licenciamento.InformacaoDaLicenca.Motivo;
@@ -35,7 +37,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * a forma (regras 1 a 7) ficam em memória, porque dependem apenas dos octetos do ficheiro e da Instalação.
  */
 @Service
-public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalacao {
+public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalacao, TipoDaLicenca {
     static final String FICHEIRO = "licenca/licenca.lic";
     private static final Logger REGISTO = LoggerFactory.getLogger(LicencaDaInstalacao.class);
 
@@ -97,6 +99,13 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
         return Optional.ofNullable(guardada().licenca()).or(() -> provisorio.anterior().map(PeriodoProvisorio.Anterior::licenca)).map(l -> new Titular(l.cliente(), l.nuit()));
     }
 
+    /** Só lê: pergunta-se já com séries trancadas, e registar aqui uma Revisão tomava a tranca da Licença fora da ordem. */
+    @Override
+    public Optional<Tipo> tipo() {
+        return Optional.ofNullable(guardada(l -> maiorRevisao().flatMap(m -> m.recusa(l))).licenca())
+            .or(() -> provisorio.anterior().map(PeriodoProvisorio.Anterior::licenca)).map(Licenca::tipo);
+    }
+
     public InformacaoDaLicenca consultar() {
         var guardada = guardada();
         var agora = relogio.ver(clock.instant());
@@ -130,6 +139,10 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
     }
 
     private Guardada guardada() {
+        return guardada(this::conferir);
+    }
+
+    private Guardada guardada(Function<Licenca, Optional<CodigoErro>> conferir) {
         try {
             while (true) {
                 var conteudo = ficheiros.ler(FICHEIRO);
@@ -137,7 +150,7 @@ public class LicencaDaInstalacao implements DireitoAosModulos, TitularDaInstalac
                 CodigoErro codigo;
                 try {
                     var licenca = verificar(conteudo.get());
-                    var recusa = conferir(licenca);
+                    var recusa = conferir.apply(licenca);
                     if (recusa.isEmpty()) {
                         ultimaRecusa = null;
                         return new Guardada(licenca, null);

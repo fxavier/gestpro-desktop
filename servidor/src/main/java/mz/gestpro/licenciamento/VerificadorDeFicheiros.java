@@ -12,6 +12,7 @@ import mz.gestpro.contratos.EnvelopeAssinado;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.TipoDaLicenca.Tipo;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.JsonNode;
 
@@ -51,7 +52,7 @@ class VerificadorDeFicheiros {
         exigirForma(Set.of("SEMESTRAL", "ANUAL").contains(texto(c, "periodicidade")));
         texto(c, "edicao");
         exigirForma(NUIT.matcher(texto(cliente, "nuit")).matches());
-        var licenca = new Licenca(envelope.jws(), texto(objecto(c, "instalacao"), "id"), uuid(c, "licencaId"), positivo(c.path("revisao")), texto(cliente, "nome"), texto(cliente, "nuit"), modulos(c.path("modulos")),
+        var licenca = new Licenca(envelope.jws(), texto(objecto(c, "instalacao"), "id"), uuid(c, "licencaId"), positivo(c.path("revisao")), Tipo.valueOf(texto(c, "tipo")), texto(cliente, "nome"), texto(cliente, "nuit"), modulos(c.path("modulos")),
             new InformacaoDaLicenca.Limites(limite(limites, "utilizadores"), limite(limites, "postos"), limite(limites, "armazens")),
             instante(c, "emitidaEm"), instante(c, "validaAte"));
         if (desta) exigirEstaInstalacao(c);
