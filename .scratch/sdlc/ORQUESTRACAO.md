@@ -35,6 +35,11 @@ Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cad
 - **C1:** mandada arrancar de 5961dd8.
 - **Regra nova:** nunca `rm -rf` sem ver primeiro o que lá está; pastas temporárias com o prefixo do agente. Dois enganos hoje, sem perda em commits nem worktrees registados.
 
+### Actualização, 2027-01-02, 14:30
+- **F4 pronta:** paridade APPROVED (93e34e4), junção com a pista B APPROVED (62b89b6), c12c4e0 com CI leve, janela (53306112622) e Paridade (53306112629) verdes. Juntei duas frases de contratos e dois comentários de testes: 71229fb. PR #74, rascunho, para `fase-3/integracao`. Matriz 53309822910 a correr; Paridade 53309822921 verde.
+- **Ordem:** Compras primeiro, porque ficou pronta primeiro. Depois a F1 junta Compras, trata das saídas dela que precisam da marca (revisão curta própria), 0.2.0 (coordenador) e matriz.
+- **Por notar ao utilizador:** `JsonEstrito` vale para a API toda.
+
 ## Zonas em série (coordenador)
 | O quê | Ramo | Estado |
 | --- | --- | --- |
