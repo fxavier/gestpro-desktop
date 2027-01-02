@@ -64,3 +64,6 @@ Base: a ponta de `pista/fase4/pedidos` (junta A, B e C). Âmbito: só testes, em
 
 ## Depois
 Percurso de ponta a ponta contra o servidor verdadeiro, requisição → recepção → pagamento, sobre a integração.
+
+## Pastas temporárias (todos, também os revisores)
+Só com um prefixo do próprio agente (o começo do id). Nunca `rm -rf` sem ver primeiro o que lá está: a 2 de Janeiro apagou-se assim a cópia de outro revisor.

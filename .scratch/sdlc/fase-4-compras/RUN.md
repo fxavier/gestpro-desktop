@@ -28,11 +28,12 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 | A. Dívidas e pagamentos | pista/fase4/dividas | a7efec6fed195cc51 | **integrada** (93e3d6b). Volta 2 APPROVED sobre 6cf004f; 4947083 só junta a base, CI leve verde |
 | B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1; testes em a9d142b). APPROVED sobre 70e844a. 580dc61: 13 mutações mortas, CI leve verde |
 | C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | **integrada** (6093def e f6fc6a4). APPROVED sobre 94193aa, fac2561 e 745b970 (`JsonEstrito`), CI leve verde em 745b970 |
-| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | **integrada** (30301cd). APPROVED na volta 2 sobre e56db7d (revisor aa400925eb1a582bc). Acertos pequenos a seguir |
-| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | **integrada** (30301cd). 6095c3b: execução verde 53292763457, com a janela, as correcções e a base. Falta juntar uma linha a 5% sem produto |
-| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 3cf08e5: volta 1 CHANGES NEEDED (revisor a85b12761cd832af7): o teste não exigia o lado do gespro nas diferenças, e três linhas estavam erradas. A corrigir, com procura sistemática e `gerar.sh` no CI. As linhas vão ao coordenador antes de integrar |
+| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | **fechada e integrada** (d35b34c). APPROVED sobre e56db7d e bfda98b (revisor aa400925eb1a582bc). O relógio do Posto só avisa; quem recusa datas é o servidor |
+| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | **fechada e integrada** (d35b34c). bfda98b: 53297835611 verde, com a janela; junta uma linha a 5% sem produto, depois de retirar outra (409,47) |
+| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 7ce7594: CI leve 53298402212 e Paridade 53298402302 verdes (`gerar.sh` já corre no CI). Volta 2 CHANGES NEEDED, só textos e uma guarda; 56 linhas aceites pelo coordenador. A volta 3 é a última: se devolver, decide o coordenador |
+| G. Fecho verdadeiro | pista/fase4/fecho-verdadeiro | a7efec6fed195cc51 | Junta 179348b (pista B da F3). Ficou a `Pessoas` da F3. Substitutos trocados em 592f6e3, CI a correr; falta juntar d35b34c e a revisão curta |
 
-C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b ficou provado em 6095c3b. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
+C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b ficou provado em 6095c3b. Depois, percurso de ponta a ponta. Para fechar, por ordem: paridade aprovada, G sobre d35b34c com revisão curta, CI leve com a janela verde, e dizer o commit ao coordenador. Ele decide a ordem das matrizes; nenhum PR antes disso.
 
 **Saídas de Compras que têm de levar «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» numa base de ensaio** (para a pista da marca; aqui não se fez):
 - exportação integral: os ficheiros `compras-*` e os das contas a pagar e pagamentos;
