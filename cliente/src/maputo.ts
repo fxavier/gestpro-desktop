@@ -33,5 +33,15 @@ export const diaEHora = (instante: string) =>
 /** O instante em que um dia começa em Maputo: uma data sem hora vai sempre igual, e nada do mesmo dia lhe fica antes. */
 export const inicioDoDia = (valor: string) => (valor ? doCampo(`${valor}T00:00`) : '');
 
-/** Um dia do contrato, «AAAA-MM-DD». */
-export const diaCivil = (valor: string) => dia(inicioDoDia(valor));
+/** Um dia do contrato, sem horas: «2027-02-28» é «28/02/2027». */
+export const porExtenso = (data: string) => dia(`${data}T12:00:00Z`);
+
+/** «2027-02» é «fevereiro de 2027». */
+export const mesPorExtenso = (mes: string) =>
+  new Date(`${mes}-01T12:00:00Z`).toLocaleDateString('pt-PT', { timeZone: 'Africa/Maputo', month: 'long', year: 'numeric' });
+
+/** O último dia de um mês: o de «2027-02» é «2027-02-28». */
+export const ultimoDia = (mes: string) => {
+  const [ano = 0, numero = 0] = mes.split('-').map(Number);
+  return new Date(Date.UTC(ano, numero, 0)).toISOString().slice(0, 10);
+};

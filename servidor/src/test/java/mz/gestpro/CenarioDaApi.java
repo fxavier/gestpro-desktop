@@ -167,6 +167,40 @@ public abstract class CenarioDaApi {
         return entrar(nome);
     }
 
+    /** Com a sessão renovada. O servidor aceita um relógio acertado para trás até cinco minutos: é como o mês de hoje pode já estar apurado ou fechado. */
+    protected void irPara(String instante) {
+        relogio.agora = Instant.parse(instante);
+        admin = entrar("admin");
+    }
+
+    protected R doMes(String metodo, String caminho, Object corpo) {
+        return pedir(metodo, "/contabilidade/periodos/" + caminho, admin, corpo);
+    }
+
+    protected JsonNode apurarOMes(String mes) {
+        var r = doMes("POST", mes + "/iva", null);
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        return r.corpo();
+    }
+
+    /** Já apurado. Faz antes a verificação dos documentos, que o fecho exige. */
+    protected JsonNode fecharOMes(String mes) {
+        assertThat(pedir("GET", "/faturas/integridade", admin, null).estado()).isEqualTo(200);
+        var r = doMes("POST", mes + "/fecho", Map.of("id", java.util.UUID.randomUUID()));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201);
+        return r.corpo();
+    }
+
+    protected void reabrirOMes(String mes) {
+        var r = doMes("POST", mes + "/reabertura", Map.of("motivo", "Faltava um papel do mês"));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(200);
+    }
+
+    protected void estornarOMes(String mes) {
+        var r = doMes("POST", mes + "/iva/estorno", Map.of("motivo", "Faltava um papel do mês"));
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(200);
+    }
+
     /** Nove algarismos diferentes em cada chamada, para os testes partilharem a base sem se cruzarem. */
     protected static String unico() {
         return String.valueOf(100_000_000 + SEQUENCIA.incrementAndGet());

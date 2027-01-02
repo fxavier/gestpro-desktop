@@ -1,6 +1,6 @@
 # Contrato entre a interface e a ligação nativa
 
-Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os comandos em `cliente/src/ligacao/tauri.ts`; os dois só mudam na thread principal. A interface recebe uma `LigacaoNativa` e nos testes usa outra, sobre o servidor simulado. O Rust regista sete comandos Tauri com os mesmos campos:
+Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os comandos em `cliente/src/ligacao/tauri.ts`; os dois só mudam na thread principal. A interface recebe uma `LigacaoNativa` e nos testes usa outra, sobre o servidor simulado. O Rust regista oito comandos Tauri com os mesmos campos:
 
 | Comando | Argumentos | Resultado |
 | --- | --- | --- |
@@ -9,6 +9,7 @@ Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os 
 | `guardar_diagnostico` | `{ testemunho: string }` | `Resposta` |
 | `guardar_exportacao` | `{ testemunho: string }` | `Resposta` |
 | `guardar_documentos_do_mes` | `{ testemunho: string, mes: string }` | `Resposta` |
+| `guardar_mapa_do_iva` | `{ testemunho: string, mes: string }` | `Resposta` |
 | `obter_ligacao` | — | `Ligacao` ou `null` |
 | `definir_ligacao` | `{ ligacao: Ligacao }` | nada |
 
@@ -36,7 +37,7 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
 
 ## Guardar os dados
 
-`guardar_exportacao` (`GET /exportacao`, `gestpro-exportacao-<segundos>.zip`) e `guardar_documentos_do_mes` (`GET /faturacao/documentos-do-mes/csv?mes=…`, `gestpro-documentos-<mes>-nao-oficial-<segundos>.csv`) seguem as regras do diagnóstico, com três cuidados, que valem para os três comandos:
+`guardar_exportacao` (`GET /exportacao`, `gestpro-exportacao-<segundos>.zip`), `guardar_documentos_do_mes` (`GET /faturacao/documentos-do-mes/csv?mes=…`, `gestpro-documentos-<mes>-nao-oficial-<segundos>.csv`) e `guardar_mapa_do_iva` (`GET /contabilidade/periodos/<mes>/iva/mapa`, `gestpro-iva-<mes>-<segundos>.csv`) seguem as regras do diagnóstico, com três cuidados, que valem para os quatro comandos:
 
 - **Gravam à medida que recebem**, sem limite de tamanho: em memória só há um bloco. O pedido pode durar 24 horas, e desiste se o servidor ficar 30 s calado.
 - **O ficheiro acaba em `.parte` até estar inteiro.** Uma ligação cortada a meio é `SERVIDOR_INACESSIVEL`, e apaga-se o que se recebeu. Se a aplicação morrer a meio, fica um `.parte`, que não presta.

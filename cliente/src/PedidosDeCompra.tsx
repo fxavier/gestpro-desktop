@@ -13,7 +13,7 @@ import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { opcionais, recusaDoCampo } from './formularios';
 import { taxaNoDia, taxasNoDia } from './iva';
 import { Linhas, opcionalDaLinha, totalEstimado, useLinhas } from './LinhasDeCompra';
-import { dia, diaCivil, diaMais, inicioDoDia } from './maputo';
+import { dia, diaMais, inicioDoDia, porExtenso } from './maputo';
 import { decimalDe, useOperacao } from './operacao';
 import { comFiltros, Paginas } from './Paginas';
 import { Receber, Recepcoes } from './Recepcoes';
@@ -77,7 +77,7 @@ export function PedidosDeCompra() {
                   </th>
                   <td>{dia(p.data)}</td>
                   <td>{p.fornecedorNome}</td>
-                  <td>{diaCivil(p.entregaPrevista)}</td>
+                  <td>{porExtenso(p.entregaPrevista)}</td>
                   <td className="numero">{emDinheiro(p.total)}</td>
                   <td>{ESTADOS_DE_PEDIDO[p.estado]}</td>
                 </tr>
@@ -335,7 +335,7 @@ export function PedidoDeCompra() {
           ['Data', dia(p.data)],
           ['Condições de pagamento', p.condicoesPagamento],
           ['Prazo de entrega', `${p.prazoEntregaDias} dias`],
-          ['Entrega prevista', diaCivil(p.entregaPrevista)],
+          ['Entrega prevista', porExtenso(p.entregaPrevista)],
           ['Endereço de entrega', p.enderecoEntrega],
           ['Observações', p.observacoes],
         ]}

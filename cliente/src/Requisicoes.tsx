@@ -12,7 +12,7 @@ import { ESTADOS_DE_REQUISICAO } from './estadosDeCompra';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { opcionais, recusaDoCampo } from './formularios';
 import { Linhas, opcionalDaLinha, totalEstimado, useLinhas } from './LinhasDeCompra';
-import { dia, diaCivil, diaMais, inicioDoDia } from './maputo';
+import { dia, diaMais, inicioDoDia, porExtenso } from './maputo';
 import { decimalDe, useOperacao } from './operacao';
 import { comFiltros, Paginas } from './Paginas';
 import type { Esquemas } from './servidor';
@@ -239,7 +239,7 @@ export function RequisicaoDeCompra() {
           ['Departamento', r.departamento],
           ['Prioridade', PRIORIDADES[r.prioridade]],
           ['Justificação', r.justificacao],
-          ['Entrega desejada', r.entregaDesejada && diaCivil(r.entregaDesejada)],
+          ['Entrega desejada', r.entregaDesejada && porExtenso(r.entregaDesejada)],
           ['Observações', r.observacoes],
         ]}
       />

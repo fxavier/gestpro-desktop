@@ -12,7 +12,7 @@ import { ESTADOS_DE_COTACAO } from './estadosDeCompra';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { opcionais } from './formularios';
 import { Linhas, nasLinhasDoEcra, opcionalDaLinha, useLinhas } from './LinhasDeCompra';
-import { dia, diaCivil, diaEHora } from './maputo';
+import { dia, diaEHora, porExtenso } from './maputo';
 import { decimalDe, useOperacao } from './operacao';
 import { comFiltros, Paginas } from './Paginas';
 import { SubTitulo } from './Registos';
@@ -81,7 +81,7 @@ function TabelaDeCotacoes({ cotacoes }: { cotacoes: Esquemas['ResumoDaCotacao'][
             </th>
             <td>{dia(c.data)}</td>
             <td>{c.requisicao?.numero}</td>
-            <td>{diaCivil(c.validaAte)}</td>
+            <td>{porExtenso(c.validaAte)}</td>
             <td>
               {c.respostas} de {c.convidados}
             </td>
@@ -147,7 +147,7 @@ function NovaCotacao({ requisicao, fechar }: { requisicao?: Esquemas['Requisicao
         resumo={(pedido) =>
           convidados.length ? (
             <p>
-              Cotação válida até {diaCivil(pedido.validaAte)}, a pedir a: {convidados.map((f) => f.nome).join('; ')}. Depois de
+              Cotação válida até {porExtenso(pedido.validaAte)}, a pedir a: {convidados.map((f) => f.nome).join('; ')}. Depois de
               criada, as linhas não se alteram e não se podem convidar mais fornecedores.
             </p>
           ) : (
@@ -244,7 +244,7 @@ export function CotacaoDeCompra() {
       <Erro erro={erro} />
       {c.vencida && (
         <p className="aviso">
-          A validade passou em {diaCivil(c.validaAte)}: já não se envia, não se responde nem se adjudica. Cancele-a e peça outra.
+          A validade passou em {porExtenso(c.validaAte)}: já não se envia, não se responde nem se adjudica. Cancele-a e peça outra.
         </p>
       )}
       <Dados
@@ -268,7 +268,7 @@ export function CotacaoDeCompra() {
             ),
           ],
           ['Data', dia(c.data)],
-          ['Válida até', diaCivil(c.validaAte)],
+          ['Válida até', porExtenso(c.validaAte)],
           ['Observações', c.observacoes],
         ]}
       />

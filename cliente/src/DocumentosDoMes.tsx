@@ -76,7 +76,8 @@ export function DocumentosDoMes() {
   );
 }
 
-function ParaOContabilista({ mes }: { mes: string }) {
+/** @param fechado o mês já não aceita documentos nem cancelamentos, e o ficheiro não muda */
+export function ParaOContabilista({ mes, fechado = false }: { mes: string; fechado?: boolean }) {
   const { documentosDoMes } = useDescargas();
   const { aDecorrer, erro, executar } = useAccao();
   const [ficheiro, setFicheiro] = useState('');
@@ -88,11 +89,15 @@ function ParaOContabilista({ mes }: { mes: string }) {
         documento. Para somar o mês, multiplique-os pela coluna efeito: é 1, -1 nas notas de crédito e 0 nos documentos
         cancelados.
       </p>
-      <p>
-        O mês ainda pode mudar, e o ficheiro que já entregou deixa então de estar certo: se emitir um documento com data
-        desse mês, se registar uma factura de contingência com data desse mês, ou se cancelar, mesmo noutro mês, uma nota
-        de crédito ou de débito dele, que passa a ter efeito 0.
-      </p>
+      {fechado ? (
+        <p>Enquanto o mês estiver fechado, os documentos dele não mudam, e este ficheiro também não.</p>
+      ) : (
+        <p>
+          O mês ainda pode mudar, e o ficheiro que já entregou deixa então de estar certo: se emitir um documento com data
+          desse mês, se registar uma factura de contingência com data desse mês, ou se cancelar, mesmo noutro mês, uma nota
+          de crédito ou de débito dele, que passa a ter efeito 0.
+        </p>
+      )}
       <Erro erro={erro} />
       {/* Sem `disabled`, que tirava o foco. */}
       <button

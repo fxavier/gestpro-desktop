@@ -128,7 +128,7 @@ export function Integridade() {
 }
 
 /** O diagnóstico está no ecrã «Licença», e só o vê quem configura a Instalação. */
-function useGuardar() {
+export function useGuardar() {
   return useSessao().pode('core_tenancy:configurar')
     ? 'guarde o diagnóstico, no ecrã «Licença»,'
     : 'peça a um administrador que guarde o diagnóstico';

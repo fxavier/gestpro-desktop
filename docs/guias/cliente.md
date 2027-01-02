@@ -395,13 +395,50 @@ No fim, abra cada Posto. Se disser «Versão diferente do servidor», falta actu
 
 ## 19. Fechar o mês
 
-Nesta versão não há um fecho do mês. Pode:
+Depois de um mês acabar, apura-se o IVA das vendas e fecha-se o mês. Faz-se em «IVA e fecho do mês», no menu, a quem entrou com a palavra-passe; com PIN não aparece. Combine primeiro com o seu contabilista: ele **ainda não validou esta forma de fechar**.
 
-1. Abrir «Documentos do mês», escolher o «Mês» e carregar em «Guardar para o contabilista (CSV)». Não é o ficheiro oficial da AT. Este ecrã só aparece a quem pode exportar a facturação e entrou com a palavra-passe; com PIN não aparece.
+O que este fecho **não** é:
 
-   O ficheiro que já entregou **deixa de estar certo** se depois emitir um documento com data desse mês, registar uma factura de contingência com data desse mês, ou cancelar (mesmo noutro mês) uma nota de crédito ou de débito dele. Se isso acontecer, guarde o ficheiro de novo e entregue-o outra vez.
-2. Abrir «Balancete» para ver os saldos.
-3. Continuar a entregar à AT o que entrega hoje, a partir do seu sistema actual.
+- Não é um resultado. Não tem o custo das vendas: os resultados aparecem maiores do que são.
+- Não é o imposto a entregar. Falta o IVA das compras, que o contabilista desconta fora do GestPro.
+- Não entrega nada à AT. Continue a entregar o que entrega hoje, a partir do seu sistema actual.
+
+Quem pode: «Administrador» e «Financeiro» apuram, declaram e fecham; «Gestor» só apura e estorna; só o «Administrador» reabre.
+
+**Apurar e fechar**
+
+1. Registe primeiro as facturas em papel com data desse mês (ponto 14).
+2. Abra «IVA e fecho do mês» e escolha o mês. Se não estiver na lista, por não ter movimentos, indique-o em «Mês» e carregue em «Abrir o mês».
+3. Carregue em «Apurar o IVA». A partir daí já não entram documentos com data desse mês nem dos anteriores. Confira as linhas e o saldo. Se aparecer uma divergência, mostre-a ao contabilista.
+4. «Guardar o mapa do IVA (CSV)»: o apuramento num ficheiro, para o contabilista.
+5. Veja «O que falta para fechar» e resolva cada ponto:
+   - O IVA por apurar: passo 3.
+   - Um mês anterior por fechar: feche primeiro esse.
+   - Facturas e notas por verificar: «Verificar agora». Também se faz sozinho, uma vez por noite, se o Servidor estiver ligado.
+   - Caixas abertos: feche-os (ponto 9).
+   - Numeração por confirmar: um administrador decide em «Numeração».
+   - Facturas ou notas que não batem certo, ou débitos e créditos diferentes: não mexa em nada e ligue-nos (ponto 17).
+
+   Depois, «Ver outra vez o que falta».
+6. Carregue em «Fechar o mês», diga se há facturas em papel por registar, e «Confirmar o fecho». O balancete fica guardado, e não entra mais nada com data desse mês nem dos anteriores.
+
+**Registar a declaração**
+
+Depois de entregar a declaração do IVA à AT, por fora, pode registá-lo: «Registar a declaração», a data e a referência da entrega, e «Confirmar a declaração». Confira antes o saldo que o ecrã mostra. **É definitivo**: depois o apuramento já não se estorna e o mês, fechado, já não se reabre.
+
+**Corrigir**
+
+- Apurado e por fechar: «Estornar o apuramento», escreva o motivo, e «Confirmar o estorno». Só o do último mês apurado. O mês volta a aceitar documentos, e é preciso apurar outra vez.
+- Fechado: um administrador carrega em «Reabrir o mês», escreve o motivo, e «Confirmar a reabertura». Só o último mês fechado. O IVA continua apurado: para emitir ou registar documentos desse mês é preciso também estornar o apuramento.
+- Se outra pessoa mexer no mês enquanto o está a ver, o GestPro avisa. Confira os valores novos antes de confirmar.
+
+**Os documentos do mês, para o contabilista**
+
+No mesmo ecrã, ou em «Documentos do mês» escolhendo o «Mês», carregue em «Guardar para o contabilista (CSV)». Não é o ficheiro oficial da AT. Só aparece a quem pode exportar a facturação e entrou com a palavra-passe.
+
+Enquanto o mês não estiver fechado, o ficheiro que já entregou **deixa de estar certo** se depois emitir um documento com data desse mês, registar uma factura de contingência com data desse mês, ou cancelar (mesmo noutro mês) uma nota de crédito ou de débito dele. Se isso acontecer, guarde o ficheiro de novo e entregue-o outra vez.
+
+Para ver os saldos, abra «Balancete».
 
 ## 20. Levar os seus dados
 
@@ -414,7 +451,6 @@ Já está decidido como vai ser, mas **ainda não está feito**. Não conte com 
 - **Piloto em ensaio:** Licença do tipo `DEMONSTRACAO`, séries começadas por `ENS-` e documentos marcados «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO». Não é a marca «PACOTE DE TESTE, SEM VALOR FISCAL», que já existe e é só dos pacotes de teste.
 - **Passar a produção:** começa-se numa base nova. Produtos, clientes e stock entram por ficheiro CSV. Os documentos de ensaio não passam.
 - **Actualizar os Postos** a partir do Servidor, e voltar atrás sozinho se falhar. No Ubuntu, o próprio programa instala o `.deb`; a pasta sem internet, com `instalar.sh`, fica como recurso.
-- **Fecho do mês:** sem o custo das vendas, com um aviso que fica gravado. Mostra só o IVA das vendas. O contabilista ainda não validou esta forma de fechar.
 - **Pacote de Windows só para actualizar**, mais pequeno (cerca de 3 MB, sem o WebView2).
 - Ficheiro mensal para a AT.
 - Renovar a Licença pela internet.

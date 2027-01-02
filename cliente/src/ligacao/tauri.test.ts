@@ -4,7 +4,7 @@ import { ligacaoTauri } from './tauri';
 
 afterEach(clearMocks);
 
-it('chama os sete comandos da ligação com os argumentos do contrato', async () => {
+it('chama os oito comandos da ligação com os argumentos do contrato', async () => {
   const chamadas: unknown[] = [];
   mockIPC((comando, argumentos) => {
     chamadas.push([comando, argumentos]);
@@ -20,6 +20,7 @@ it('chama os sete comandos da ligação com os argumentos do contrato', async ()
   await ligacaoTauri.guardarDiagnostico('segredo');
   await ligacaoTauri.guardarExportacao('segredo');
   await ligacaoTauri.guardarDocumentosDoMes('2027-01', 'segredo');
+  await ligacaoTauri.guardarMapaDoIva('2027-01', 'segredo');
 
   expect(chamadas).toEqual([
     ['pedir', { pedido }],
@@ -29,6 +30,7 @@ it('chama os sete comandos da ligação com os argumentos do contrato', async ()
     ['guardar_diagnostico', { testemunho: 'segredo' }],
     ['guardar_exportacao', { testemunho: 'segredo' }],
     ['guardar_documentos_do_mes', { testemunho: 'segredo', mes: '2027-01' }],
+    ['guardar_mapa_do_iva', { testemunho: 'segredo', mes: '2027-01' }],
   ]);
 });
 
