@@ -81,7 +81,7 @@ Passos que o teste Java trata à parte (numeração de bcf5cb5). Nos que só dif
 
 ### C aceite pelo coordenador (2027-01-02)
 - C1, C2 e C3 uma de cada vez, cada uma com revisão e CI leve verde; integram-se juntas com uma só matriz, salvo se a C1 ficar pronta muito antes. O executor edita as linhas em série autorizadas, no commit do código. Briefing: `briefing-c.md`. Lança-se do commit que a F1 entregar.
-- Achado ao preparar: `Area.tsx` (Início) já mostra avisos da numeração, das cópias e da integridade, que a C1 traz do servidor e apareciam duas vezes. Pedido ao coordenador.
+- Achado ao preparar: `Area.tsx` (Início) já mostra avisos da numeração, das cópias e da integridade, que a C1 traz do servidor e apareciam duas vezes. Decidido: a C1 mexe no Início; quem tem `configurar` vê os do servidor, e quem não tem continua a ver lá os que hoje vê. Prova-se por papel, e também que o ADMIN os recebe em Leitura, sem Licença e com o relógio recuado.
 
 ### Não perder: fica para a A
 - [ ] Fonte `ARRANQUE` com `ACTUALIZACAO_REPOSTA`, com o teste que a provoca e o que a tira.
