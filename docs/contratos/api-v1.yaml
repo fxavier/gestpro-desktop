@@ -1918,6 +1918,46 @@ paths:
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Convite' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /postos/actualizacao:
+    get:
+      operationId: procurarActualizacaoDoPosto
+      description: |
+        Se este Servidor tem para o Posto um pacote mais recente do que a `versao` dele. Sem sessão, porque um Posto antigo demais é bloqueado antes do login. É a ligação nativa que a chama, e não a interface: ver `actualizacao-v1.md`.
+        Os parâmetros são texto livre, e não listas fechadas: um Posto de um sistema que este Servidor não conheça recebe 204, e não um erro. Procuram-se numa lista fixa; nunca entram num caminho.
+      security: []
+      x-sem-posto: true
+      x-classe: CONSULTA
+      x-por-construir: true
+      parameters:
+        - { name: sistema, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'windows ou linux' }
+        - { name: arquitectura, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'x86_64' }
+        - { name: formato, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'nsis ou deb' }
+        - { name: versao, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'A do Posto, x.y.z. Outra forma dá 204' }
+      responses:
+        '200': { description: Há uma mais recente, content: { application/json: { schema: { $ref: '#/components/schemas/ActualizacaoDoPosto' } } } }
+        '204': { description: Não há nada para este Posto }
+        default: { $ref: '#/components/responses/Erro' }
+  /postos/actualizacao/pacote:
+    get:
+      operationId: descarregarActualizacaoDoPosto
+      description: |
+        O pacote que procurarActualizacaoDoPosto indica. NAO_ENCONTRADO se não houver. No máximo dois de cada vez: DEMASIADAS_DESCARGAS, com `Retry-After`.
+      security: []
+      x-sem-posto: true
+      x-classe: CONSULTA
+      x-transaccao: propria
+      x-por-construir: true
+      parameters:
+        - { name: sistema, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'windows ou linux' }
+        - { name: arquitectura, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'x86_64' }
+        - { name: formato, in: query, required: true, schema: { type: string, maxLength: 50 }, description: 'nsis ou deb' }
+      responses:
+        '200': { description: O pacote, content: { application/octet-stream: { schema: { type: string, format: binary } } } }
+        '429':
+          description: Já há dois a descarregar
+          headers: { Retry-After: { schema: { type: integer }, description: Segundos a esperar } }
+          content: { application/problem+json: { schema: { $ref: '#/components/schemas/Erro' } } }
+        default: { $ref: '#/components/responses/Erro' }
   /postos/{id}/activacao:
     parameters: [{ $ref: '#/components/parameters/Id' }]
     delete:
@@ -2921,6 +2961,14 @@ components:
           description: As chaves são as de `avisos.md`, por código. Só números, datas e códigos; nunca nomes, NUIT nem caminhos.
           type: object
           additionalProperties: { type: [string, integer] }
+    ActualizacaoDoPosto:
+      description: O manifesto que o `tauri-plugin-updater` lê, e por isso os nomes em inglês. Não é assinado; é o pacote que o é, com a versão dentro da assinatura.
+      type: object
+      required: [version, url, signature]
+      properties:
+        version: { type: string, pattern: '^[0-9]+\.[0-9]+\.[0-9]+$' }
+        url: { type: string, format: uri, description: 'Absoluto, no mesmo servidor a que se pediu. O Posto recusa outro' }
+        signature: { type: string, description: O conteúdo do `.sig` }
     NomeUtilizador: { type: string, pattern: '^[a-z0-9._-]{3,64}$' }
     PalavraPasse: { type: string, minLength: 10, maxLength: 128 }
     Papeis:

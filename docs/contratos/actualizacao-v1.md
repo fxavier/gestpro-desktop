@@ -1,6 +1,6 @@
 # Actualização do Servidor e dos Postos, v1
 
-Nada disto existe ainda no código, e as operações da parte 2 ainda não estão em `api-v1.yaml`. Só existem os códigos `ACTUALIZACAO_EM_CURSO` e `DEMASIADAS_DESCARGAS`. **[D]**: decidido pelo dono do produto. **[R]**: recomendação nossa. **[a provar]**: pressuposto que se prova antes de construir por cima.
+Nada disto existe ainda no código. As operações da parte 2 estão em `api-v1.yaml` com `x-por-construir`, e os comandos do Posto em `ligacao-nativa.md`. Do servidor só existem os códigos `ACTUALIZACAO_EM_CURSO` e `DEMASIADAS_DESCARGAS`. **[D]**: decidido pelo dono do produto. **[R]**: recomendação nossa. **[a provar]**: pressuposto que se prova antes de construir por cima.
 
 ## Parte 1: Servidor
 
@@ -133,7 +133,7 @@ Iguais em maior.menor funcionam juntas; uma correcção pode esperar. O Servidor
 
 ### O Posto
 
-Meio: `tauri-plugin-updater` `=2.14.1`, sem funcionalidades por omissão, chamado só do Rust. Comandos novos em `ligacao-nativa.md`: `ver_actualizacao` e `instalar_actualizacao`, sem argumentos.
+Meio: `tauri-plugin-updater` `=2.14.1`, sem funcionalidades por omissão, chamado só do Rust. Comandos novos, sem argumentos: `ver_actualizacao`, que descarrega e confere, e `instalar_actualizacao`. O que devolvem está em `ligacao-nativa.md`.
 
 - `configure_client` com a configuração TLS de `ligacao.rs`; só HTTPS, sem proxy nem redireccionamentos; 5 s para ligar, 30 s sem receber. O plugin não limita a descarga: o nosso código corta nos 400 MB e nos 30 minutos **[R]**.
 - `requireSignedVersion: true` e nunca `allowDowngrades`. O manifesto não é assinado; sem isto, um pacote antigo passava por novo.
@@ -144,11 +144,11 @@ Meio: `tauri-plugin-updater` `=2.14.1`, sem funcionalidades por omissão, chamad
 
 | Código | Quando |
 | --- | --- |
-| `PACOTE_RECUSADO` | assinatura, versão assinada, tamanho ou certificado |
+| `PACOTE_RECUSADO` | assinatura, versão assinada ou tamanho. Um servidor com outro certificado é `CERTIFICADO_INESPERADO`, como sempre |
 | `PACOTE_ANTIGO` | versão menor ou igual |
 | `SEM_ESPACO` | não se conseguiu escrever |
 | `INSTALACAO_RECUSADA` | cancelou-se, ou o sistema recusou. Em Ubuntu não se distinguem |
 
 Depois de um erro a aplicação continua aberta na versão antiga. Se a do Servidor já for incompatível, o ecrã de bloqueio mantém-se e diz como instalar à mão.
 
-**[D]** Há um segundo pacote de Windows, só para actualizar e sem o WebView2: 3,3 MB em vez de 302 MB. É esse que o Servidor serve a um Posto que peça `nsis`. Não serve para a primeira instalação, que continua a ser o pacote inteiro, offline.
+**[D]** Há um segundo pacote de Windows, só para actualizar e sem o WebView2: 3,3 MB em vez de 302 MB. É esse que o Servidor serve a um Posto que peça `nsis`. Não serve para a primeira instalação, que continua a ser o pacote inteiro, offline. Como se faz está em `instalacao.md`.

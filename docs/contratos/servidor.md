@@ -240,7 +240,7 @@ Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
 - **Podem aparecer as três** no mesmo PDF. `Papel.marcar` escreve «PACOTE DE TESTE, SEM VALOR FISCAL» e «2.ª via» na mesma margem: com um documento de ensaio, essas ficam à direita, só na largura que a de ensaio deixa, para nunca se sobreporem.
 - **No talão vai em duas linhas**, «SEM VALOR FISCAL:» e «DOCUMENTO DE ENSAIO»: tem 37 caracteres, e há papel de 32 colunas.
 - Nos documentos decide-se pelo número, para quem os compõe não precisar da base e para um PDF gerado anos depois sair igual. Uma factura em papel não tem PDF nem talão nosso, e o número dela nunca tem a forma `ENS-…`; no CSV leva a marca da base.
-- **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (mapa do IVA, encomendas, balancete) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
+- **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (mapa do IVA, pedidos de compra, balancete) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
 
 **Onde o cliente lê.** `GET /saude` ganha `ensaio`, que já hoje se pede antes da sessão e de tempos a tempos, como a faixa do pacote de teste. É `true` se `natureza` o disser; sem linha em `natureza` e sem séries, conforme o tipo da Licença em vigor; `false` em todos os outros casos. Sem base de dados não vem, e o cliente mantém o que mostrava. Não diz nada do cliente nem da Licença. Um Posto antigo ignora o campo e não mostra a faixa, e por isso esta versão tem de subir a menor (`x.y`), que já o obriga a actualizar-se.
 

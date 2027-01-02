@@ -2248,6 +2248,43 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/postos/actualizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Se este Servidor tem para o Posto um pacote mais recente do que a `versao` dele. Sem sessão, porque um Posto antigo demais é bloqueado antes do login. É a ligação nativa que a chama, e não a interface: ver `actualizacao-v1.md`.
+         *     Os parâmetros são texto livre, e não listas fechadas: um Posto de um sistema que este Servidor não conheça recebe 204, e não um erro. Procuram-se numa lista fixa; nunca entram num caminho.
+         */
+        get: operations["procurarActualizacaoDoPosto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/actualizacao/pacote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O pacote que procurarActualizacaoDoPosto indica. NAO_ENCONTRADO se não houver. No máximo dois de cada vez: DEMASIADAS_DESCARGAS, com `Retry-After`. */
+        get: operations["descarregarActualizacaoDoPosto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/postos/{id}/activacao": {
         parameters: {
             query?: never;
@@ -3227,6 +3264,17 @@ export interface components {
             dados: {
                 [key: string]: string | number;
             };
+        };
+        /** @description O manifesto que o `tauri-plugin-updater` lê, e por isso os nomes em inglês. Não é assinado; é o pacote que o é, com a versão dentro da assinatura. */
+        ActualizacaoDoPosto: {
+            version: string;
+            /**
+             * Format: uri
+             * @description Absoluto, no mesmo servidor a que se pediu. O Posto recusa outro
+             */
+            url: string;
+            /** @description O conteúdo do `.sig` */
+            signature: string;
         };
         NomeUtilizador: string;
         PalavraPasse: string;
@@ -9187,6 +9235,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Convite"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    procurarActualizacaoDoPosto: {
+        parameters: {
+            query: {
+                /** @description windows ou linux */
+                sistema: string;
+                /** @description x86_64 */
+                arquitectura: string;
+                /** @description nsis ou deb */
+                formato: string;
+                /** @description A do Posto, x.y.z. Outra forma dá 204 */
+                versao: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Há uma mais recente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualizacaoDoPosto"];
+                };
+            };
+            /** @description Não há nada para este Posto */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarActualizacaoDoPosto: {
+        parameters: {
+            query: {
+                /** @description windows ou linux */
+                sistema: string;
+                /** @description x86_64 */
+                arquitectura: string;
+                /** @description nsis ou deb */
+                formato: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O pacote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Já há dois a descarregar */
+            429: {
+                headers: {
+                    /** @description Segundos a esperar */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Erro"];
                 };
             };
             default: components["responses"]["Erro"];

@@ -15,6 +15,16 @@ Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a j
 - O servidor escuta em 8443, aberto na firewall para redes privadas e de domínio, não para as públicas.
 - O atalho «Dados de acesso ao servidor GestPro» mostra o endereço, a impressão digital e o código de arranque.
 
+### O segundo pacote do Posto, só para actualizar
+
+Por fazer. **Decidido pelo dono do produto:** além do pacote do Posto que se instala, faz-se outro sem o WebView2, com 3,3 MB em vez de 302 MB (medidos no ensaio do actualizador).
+
+- É o mesmo Posto, da mesma versão e do mesmo build; só muda a configuração do instalador: `webviewInstallMode` `skip` em vez de `offlineInstaller`, num ficheiro de configuração à parte que se junta ao normal.
+- **Não se entrega a ninguém nem aparece na pasta do cliente.** Vai dentro do pacote do Servidor, que o serve aos Postos (`actualizacao-v1.md`, parte 2). Num computador que nunca teve o Posto pode faltar-lhe o WebView2, e a janela não abria.
+- O nome do ficheiro diz que é só de actualização, para não se confundir com o outro.
+- Os dois assinam-se da mesma maneira, e o de actualização leva também a assinatura do actualizador, feita depois.
+- Prova: com um Posto instalado pelo pacote inteiro e a rede cortada, o segundo actualiza-o, a janela abre e a ligação e o segredo do Posto continuam.
+
 ## Ubuntu
 
 O cliente recebe uma pasta por versão do Ubuntu, com o `.deb`, tudo de que ele depende e um `instalar.sh` (`sudo ./instalar.sh`). O apt só vê essa pasta: não usa a rede nem mexe nas fontes do sistema, e pára se tivesse de desinstalar alguma coisa. A pasta tem as versões do dia em que foi feita: num computador com programas mais recentes que não combinem, o `instalar.sh` diz como instalar com internet.
