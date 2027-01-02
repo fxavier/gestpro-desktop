@@ -29,7 +29,8 @@ class ComprasELicencaTest extends CenarioDePedidos {
     @Autowired Requisicoes requisicoes;
     @Autowired Cotacoes cotacoes;
     @Autowired Pedidos pedidos;
-    private Map<String, Object> encomenda;
+    private Map<String, Object> encomenda, recebida;
+    private String conta;
     private int revisao;
 
     @Override
@@ -88,10 +89,17 @@ class ComprasELicencaTest extends CenarioDePedidos {
         var cotacao = enviada(List.of(a));
         encomenda = pedido(List.of(livre("1", "10")));
         encomendado(encomenda);
+        recebida = pedido(List.of(livre("1", "10")));
+        encomendado(recebida);
+        for (var m : List.of("envio", "confirmacao", "transito")) passou(recebida, m, null);
+        conta = criado(doPedido(recebida) + "/recepcoes", Map.of("id", UUID.randomUUID(), "data", INICIO, "linhas", List.of(Map.of("pedidoLinha", 1, "recebida", "1", "aceite", "1", "rejeitada", "0"))))
+            .corpo().get("recepcoes").get(0).get("conta").get("id").asString();
+        aContaDizOPedido();
 
         feito(204, pedir("DELETE", "/modulos/COMPRAS/ligacao", admin, null));
         for (var caminho : List.of("/compras/circuitos", "/compras/aprovadores", "/compras/requisicoes", caminho(requisicao), "/compras/cotacoes", daCotacao(cotacao), "/compras/pedidos", doPedido(encomenda))) assertThat(pedir("GET", caminho, admin, null).codigo()).as(caminho).isEqualTo(MODULO_DESLIGADO);
         assertThat(mudancas(circuito, requisicao, cotacao, a)).containsOnly(MODULO_DESLIGADO);
+        aContaDizOPedido();
         feito(204, pedir("PUT", "/modulos/COMPRAS/ligacao", admin, null));
 
         licenciar(SEM);
@@ -103,10 +111,16 @@ class ComprasELicencaTest extends CenarioDePedidos {
     }
 
     private void soSeLe(Map<String, Object> circuito, Map<String, Object> requisicao, Map<String, Object> cotacao, String fornecedor, CodigoErro recusa) {
+        aContaDizOPedido();
         var antes = retrato();
         for (var caminho : List.of("/compras/circuitos", "/compras/aprovadores", "/compras/requisicoes", caminho(requisicao), "/compras/cotacoes", daCotacao(cotacao), "/compras/pedidos", doPedido(encomenda))) feito(200, pedir("GET", caminho, admin, null));
         assertThat(mudancas(circuito, requisicao, cotacao, fornecedor)).containsOnly(recusa);
         assertThat(retrato()).isEqualTo(antes);
+    }
+
+    /** A conta é do Núcleo: o pedido aparece nela em qualquer estado de Compras. */
+    private void aContaDizOPedido() {
+        assertThat(campos(feito(200, pedir("GET", "/contas-a-pagar/" + conta, admin, null)).corpo().get("pedido"), "id")).containsExactly(id(recebida));
     }
 
     private Stream<CodigoErro> mudancas(Map<String, Object> circuito, Map<String, Object> requisicao, Map<String, Object> cotacao, String fornecedor) {

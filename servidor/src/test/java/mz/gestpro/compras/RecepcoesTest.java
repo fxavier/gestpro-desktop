@@ -267,6 +267,17 @@ class RecepcoesTest extends CenarioDeRecepcoes {
         criado("/contas-a-pagar/" + conta + "/pagamentos", Map.of("id", UUID.randomUUID(), "valor", "11.60", "pagoEm", INICIO, "meio", "TRANSFERENCIA", "contaBancaria", banco));
     }
 
+    @Test
+    void aContaDizDeQuePedidoNasceu() {
+        var p = aCaminho(List.of(livre("2", "10")));
+        var r = com(recepcao(chegou(1, "1")), "armazem", null);
+        var conta = daRecepcao(recebido(p, r), r).get("conta").get("id").asString();
+        var lida = feito(200, pedir("GET", "/contas-a-pagar/" + conta, admin, null)).corpo();
+        assertThat(campos(lida, "recepcao")).containsExactly(id(r));
+        assertThat(lida.get("pedido").propertyNames()).containsExactlyInAnyOrder("id", "numero");
+        assertThat(campos(lida.get("pedido"), "id", "numero")).containsExactly(id(p), lido(p).get("numero").asString());
+    }
+
     /** É o do produto de hoje, e não o do dia do pedido. */
     @Test
     void cadaLinhaDizSeOProdutoControlaStock() {
