@@ -72,3 +72,9 @@ Passos que o teste Java trata à parte (numeração de bcf5cb5). Nos que só dif
 - `GET /contabilidade/periodos/{mes}/iva/mapa`: CSV `gestpro-iva-AAAA-MM.csv`. Falta-lhe a marca; trata dela a F1, depois de a B se integrar.
 - Ecrã do mês (`Periodos.tsx`): apuramento e balancete gravado. Basta a faixa. Não há papel nem impressão própria.
 
+## B integrada e pista seguinte (2027-01-02)
+- B: `fase-3/integracao` em 179348b (PR #73, matriz 53285534836, 13 em 13). Árvore igual a 25bffee, conferida.
+- F1: enviadas ao executor, para depois das correcções da 2.ª volta: merge de 179348b, coluna `marca` no mapa do IVA, tabela do apuramento a 800 px. Segue-se a 3.ª e última revisão, sobre `git diff 46c751d..` sem o que veio da B.
+- Proposta ao coordenador: a seguinte é a C, pela ordem 0 → B → F → C → A → D → E. Entregas: C1 avisos, C2 renovação, C3 diagnóstico com o servidor parado. Nenhuma pede migração. Não se escreve código antes da resposta dele e de o executor da F1 estar só à espera da revisão.
+- C parte do commit entregue da F1, e não de 179348b: as duas mexem em `licenciamento/`, `nucleo/series` e `servidor.md`.
+- Fica para a A: a fonte `ACTUALIZACAO_REPOSTA` (sem a A não há código de produção que a provoque), o comando `gestpro-instalacao diagnostico` e o `%e` em `log_line_prefix`, nos três `gestpro-instalacao`.
