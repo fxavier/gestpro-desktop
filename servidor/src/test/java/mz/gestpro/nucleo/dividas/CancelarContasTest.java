@@ -27,8 +27,9 @@ class CancelarContasTest extends CenarioDeDividas {
         var r = feito(200, cancelar(id, " Factura trocada "));
         assertThat(campos(r, "situacao", "valor", "pago", "emFalta", "numero", "lancamento", "lancadaEm")).containsExactly("CANCELADA", "1160.00", "0.00", "1160.00", conta.texto("numero"), conta.texto("lancamento"), ontem.toString());
         var fim = r.corpo().get("cancelamento");
-        assertThat(fim.propertyNames()).containsExactlyInAnyOrder("motivo", "por", "em");
+        assertThat(fim.propertyNames()).containsExactlyInAnyOrder("motivo", "por", "porNome", "em");
         assertThat(fim.get("motivo").asString()).isEqualTo("Factura trocada");
+        assertThat(fim.get("porNome").asString()).isEqualTo("Ana");
         assertThat(fim.get("em").asString()).isEqualTo("2027-01-15T09:01:00Z");
         assertThat(ler("SELECT nome_utilizador FROM utilizador WHERE id = ?::uuid", fim.get("por").asString())).containsExactly("admin");
         assertThat(lancamento(ler("SELECT lancamento FROM conta_pagar_cancelamento WHERE conta = ?::uuid", id).getFirst())).containsExactly(
@@ -50,7 +51,7 @@ class CancelarContasTest extends CenarioDeDividas {
             lancamentos.exigirPeriodoAberto(INICIO, false);
             return dividas.reconhecer(new ContasAPagar.Divida(ContasAPagar.Origem.RECEBIMENTO_COMPRA, origem, UUID.fromString(fornecedor), INICIO, List.of(new ContasAPagar.PorTaxa(d("0.16"), d("10.00"), d("1.60"))), "Recepção"), UUID.randomUUID());
         });
-        assertThat(consultar(recebida.conta()).texto("recepcao")).isEqualTo(origem.toString());
+        assertThat(campos(consultar(recebida.conta()), "recepcao", "pedido")).as("nenhum pedido tem esta recepção").containsExactly(origem.toString(), null);
         recusa(CONTA_DE_RECEPCAO, () -> cancelar(recebida.conta(), "Engano"));
 
         assertThat(aoMesmoTempo(6, i -> cancelar(id, "Engano " + i)).stream().map(R::codigo).filter(c -> c != null)).hasSize(5).containsOnly(CONTA_A_PAGAR_TERMINADA);

@@ -29,6 +29,8 @@ final class Campos {
     static final String DE_10_A_2000 = CARACTER + "{10,2000}", DE_10_A_2000_INVALIDO = "Use 10 a 2000 caracteres, sem o carácter nulo.";
     static final String ATE_2000 = CARACTER + "{0,2000}", ATE_2000_INVALIDO = "No máximo 2000 caracteres, sem o carácter nulo.";
     static final String QUANTIDADE = "(?=.*[1-9])[0-9]{1,10}(\\.[0-9]{1,4})?", QUANTIDADE_INVALIDA = "Indique uma quantidade maior do que zero, com até 4 casas decimais.";
+    static final String QUANTIDADE_OU_ZERO = "[0-9]{1,10}(\\.[0-9]{1,4})?", QUANTIDADE_OU_ZERO_INVALIDA = "Indique uma quantidade com até 4 casas decimais.";
+    static final String TAXA = "0(\\.[0-9]{1,6})?", TAXA_INVALIDA = "Indique a taxa como fracção, por exemplo 0.16.";
     static final String SEM_LINHAS = "Tem de ter pelo menos uma linha.", LINHAS_A_MAIS = "Tem no máximo 200 linhas.";
     static final int POR_PAGINA = 50;
 

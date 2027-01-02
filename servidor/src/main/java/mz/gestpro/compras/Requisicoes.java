@@ -161,6 +161,11 @@ class Requisicoes {
         return passar(trancarEm(id, EnumSet.of(Estado.RASCUNHO, Estado.EM_APROVACAO, Estado.APROVADA)), Estado.CANCELADA, motivo, "CANCELAR", autor);
     }
 
+    /** Só {@link Pedidos#converter} a chama, na mesma transacção. */
+    void converter(UUID id, UUID autor) {
+        passar(trancarEm(id, Set.of(Estado.APROVADA)), Estado.CONVERTIDA, null, "CONVERTER", autor);
+    }
+
     @Transactional(readOnly = true)
     Requisicao consultar(UUID id) {
         return requisicao(bd.fetchOptional(REQUISICAO_COMPRA, REQUISICAO_COMPRA.ID.eq(id)).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO)));

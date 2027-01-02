@@ -60,6 +60,9 @@ class Cotacoes {
 
     record Resposta(int prazoEntregaDias, String condicoesPagamento, String observacoes, List<Preco> linhas) {}
 
+    /** O que o vencedor propôs. Os preços vêm pela ordem das linhas. */
+    record Proposta(UUID fornecedor, int prazoEntregaDias, String condicoesPagamento, List<Linha> linhas, List<BigDecimal> precos) {}
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Resumo(UUID id, String numero, Instant data, Estado estado, boolean vencida, LocalDate validaAte, Referencia requisicao, int convidados, int respostas) {}
 
@@ -196,6 +199,20 @@ class Cotacoes {
         var r = trancarEm(id, POR_FECHAR);
         r.setMotivoFim(motivo);
         return passar(r, Estado.CANCELADA, "CANCELAR", Map.of("motivo", motivo), autor);
+    }
+
+    /** Tranca a cotação até ao fim da transacção: só dá um pedido. */
+    Proposta adjudicada(UUID id, UUID requisicao) {
+        var r = trancarEm(id, EnumSet.of(Estado.ADJUDICADA));
+        if (r.getRequisicao() != null && !r.getRequisicao().equals(requisicao)) throw new Recusa(CodigoErro.COTACAO_DE_OUTRA_REQUISICAO);
+        if (bd.fetchExists(PEDIDO_COMPRA, PEDIDO_COMPRA.COTACAO.eq(id))) throw new Recusa(CodigoErro.COTACAO_JA_CONVERTIDA);
+        var pedidas = linhas(id);
+        var precos = bd.selectFrom(COTACAO_COMPRA_RESPOSTA).where(COTACAO_COMPRA_RESPOSTA.COTACAO.eq(id)).and(COTACAO_COMPRA_RESPOSTA.FORNECEDOR.eq(r.getVencedor())).orderBy(COTACAO_COMPRA_RESPOSTA.ORDEM)
+            .fetch(COTACAO_COMPRA_RESPOSTA.PRECO_UNITARIO);
+        // Por defesa: adjudicar já o recusa.
+        if (precos.size() != pedidas.size()) throw new Recusa(CodigoErro.COTACAO_INCOMPLETA);
+        var c = convite(id, r.getVencedor());
+        return new Proposta(r.getVencedor(), c.getPrazoEntregaDias(), c.getCondicoesPagamento(), pedidas, precos);
     }
 
     @Transactional(readOnly = true)
