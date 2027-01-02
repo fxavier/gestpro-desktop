@@ -269,16 +269,23 @@ it('com o módulo em Leitura consulta-se, e não se cria nem se responde', async
   expect(await screen.findByRole('button', { name: `Registar a resposta de ${MOCAL.nome}` })).toBeDisabled();
 });
 
-it('uma validade já passada não segue; a de hoje segue', async () => {
-  const u = await abrirArea(servidor(), 'Cotações');
+it('uma validade já passada pelo relógio do Posto segue com um aviso, e a recusa é a do servidor', async () => {
+  const PASSADA = /Pelo relógio deste computador, esta validade já passou/;
+  const s = servidor();
+  s.rotas['POST /compras/cotacoes'] = () => recusa('PEDIDO_INVALIDO', 400);
+  const u = await abrirArea(s, 'Cotações');
   await clicar(u, 'Nova cotação');
-  await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), -1), Descrição: 'Lona', Unidade: 'm2', Quantidade: '1' });
+  const data = screen.getByLabelText('Válida até');
+  expect(data).not.toHaveAccessibleDescription(PASSADA);
+  await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), 0), Descrição: 'Lona', Unidade: 'm2', Quantidade: '1' });
+  expect(data).not.toHaveAccessibleDescription(PASSADA);
+  await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), -1) });
   await clicar(u, 'Rever a cotação');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Válida até: A validade não pode ter já passado.');
-  expect(screen.getByLabelText('Válida até')).toBeInvalid();
-  await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), 0) });
-  await clicar(u, 'Rever a cotação');
-  expect(await screen.findByRole('alertdialog')).toBeVisible();
+  await clicar(u, 'Confirmar e criar');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/compras/cotacoes')).toHaveLength(1);
+  expect(data).toHaveAccessibleDescription(PASSADA);
+  expect(data).toBeValid();
 });
 
 it('um convidado desactivado entretanto fica assinalado junto da pesquisa', async () => {

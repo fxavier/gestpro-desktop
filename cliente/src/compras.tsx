@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { Campo, Dados, Formulario } from './comum';
 import { usePedir } from './contexto';
 import { emCentimos, emDinheiro } from './dinheiro';
@@ -42,12 +42,27 @@ export function obrigatorio(dados: (nome: string) => string, campo: string, mens
   return valor;
 }
 
-/** O dia de hoje em Maputo, «AAAA-MM-DD», pelo relógio do Posto. */
-export const hoje = () => diaMais(new Date().toISOString(), 0);
-
-/** O servidor recusa uma data futura sem dizer o campo. Como ele, conta os dias e não as horas. */
-export function naoFutura(campo: string, instante: string) {
-  if (diaMais(instante, 0) > hoje()) throw recusaDoCampo(campo, 'A data não pode ser futura.');
+/**
+ * Uma data que o servidor recusa se for futura ou, com `validade`, se já tiver passado, e sem dizer o campo. Aqui só se
+ * avisa: o relógio que conta é o dele, e o deste Posto pode estar errado. Contam-se os dias de Maputo, e não as horas.
+ */
+export function CampoDeData({ validade, onChange, ...campo }: Omit<ComponentProps<typeof Campo>, 'aviso'> & { validade?: boolean }) {
+  const [escrita, setEscrita] = useState(campo.defaultValue);
+  const dia = String(campo.value ?? escrita ?? '').slice(0, 10);
+  const hoje = diaMais(new Date().toISOString(), 0);
+  const aviso = validade
+    ? dia && dia < hoje && 'Pelo relógio deste computador, esta validade já passou. Pode enviar, mas o servidor recusa-a se for assim.'
+    : dia > hoje && 'Pelo relógio deste computador, esta data é futura. Pode enviar, mas o servidor recusa-a se for assim.';
+  return (
+    <Campo
+      {...campo}
+      aviso={aviso || undefined}
+      onChange={(e) => {
+        setEscrita(e.target.value);
+        onChange?.(e);
+      }}
+    />
+  );
 }
 
 /** O dinheiro de um pedido ainda por enviar, para o rever. O que não for um valor fica como se escreveu. */

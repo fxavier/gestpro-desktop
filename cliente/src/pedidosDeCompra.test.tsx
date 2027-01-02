@@ -444,8 +444,11 @@ it('a taxa de quem não a escolheu acompanha a data', async () => {
   const s = servidor();
   const u = await novoPedido(s);
   expect(await screen.findByLabelText('Taxa de IVA')).toHaveValue('0.16');
+  // Esta nasce já com as taxas: também acompanha.
+  await clicar(u, 'Juntar linha');
   await preencher(u, { Data: '2022-12-31' });
-  expect(screen.getByLabelText('Taxa de IVA')).toHaveValue('0.17');
+  for (const taxa of screen.getAllByLabelText('Taxa de IVA')) expect(taxa).toHaveValue('0.17');
+  expect(screen.getAllByLabelText('Taxa de IVA')).toHaveLength(2);
 });
 
 it('a estimativa do pedido arredonda a soma, como o servidor, e não cada linha', async () => {
@@ -458,13 +461,22 @@ it('a estimativa do pedido arredonda a soma, como o servidor, e não cada linha'
   expect(await screen.findByRole('alertdialog')).toHaveTextContent('estimativa de 0,01 MT, sem IVA');
 });
 
-it('um pedido com data futura não segue, e a data fica assinalada', async () => {
+const FUTURA = /Pelo relógio deste computador, esta data é futura/;
+
+
+it('um pedido com data futura pelo relógio do Posto segue com um aviso, e a recusa é a do servidor', async () => {
   const s = servidor();
+  s.rotas['POST /compras/pedidos'] = () => recusa('PEDIDO_INVALIDO', 400);
   const u = await novoPedido(s);
+  const data = screen.getByLabelText('Data');
+  expect(data).not.toHaveAccessibleDescription(FUTURA);
   await preencher(u, { Data: amanha() });
   await clicar(u, 'Rever o pedido');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
-  expect(screen.getByLabelText('Data')).toBeInvalid();
+  await clicar(u, 'Confirmar e criar');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/compras/pedidos')).toHaveLength(1);
+  expect(data).toHaveAccessibleDescription(FUTURA);
+  expect(data).toBeValid();
 });
 
 it('o fornecedor desactivado fica assinalado junto dele', async () => {
@@ -525,17 +537,22 @@ it.each(['-,5', '-1', ',5', '1,23456'])('a quantidade «%s» é recusada no camp
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 
-it('uma recepção com data futura não segue, e a data fica assinalada', async () => {
-  const u = await aReceber(servidor({ p: pedido({ estado: 'EM_TRANSITO' }) }));
+it('uma recepção com data futura pelo relógio do Posto segue com um aviso, e a recusa é a do servidor', async () => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  const u = await aReceber(s);
+  const rotulo = 'Data da recepção (hora de Maputo)';
+  const data = screen.getByLabelText(rotulo);
   await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '1' });
-  await preencher(u, { 'Data da recepção (hora de Maputo)': `${amanha()}T08:00` });
-  await clicar(u, 'Rever a recepção');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
-  expect(screen.getByLabelText('Data da recepção (hora de Maputo)')).toBeInvalid();
   // Conta o dia, como no servidor: mais tarde hoje ainda serve.
-  await preencher(u, { 'Data da recepção (hora de Maputo)': `${diaMais(new Date().toISOString(), 0)}T23:59` });
+  await preencher(u, { [rotulo]: `${diaMais(new Date().toISOString(), 0)}T23:59` });
+  expect(data).not.toHaveAccessibleDescription(FUTURA);
+  await preencher(u, { [rotulo]: `${amanha()}T08:00` });
   await clicar(u, 'Rever a recepção');
-  expect(await screen.findByRole('alertdialog')).toBeVisible();
+  await clicar(u, 'Confirmar e receber');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/compras/pedidos/p1/recepcoes')).toHaveLength(1);
+  expect(data).toHaveAccessibleDescription(FUTURA);
+  expect(data).toBeValid();
 });
 
 it('sem armazém nenhum activo, o que controla stock não segue; o resto segue', async () => {

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
-import { Cabecalhos, ComMotivo, Indicadores, naoFutura, obrigatorio, Opcoes, useMudar } from './compras';
+import { Cabecalhos, CampoDeData, ComMotivo, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { CotacoesDaRequisicao } from './Cotacoes';
@@ -95,7 +95,7 @@ export function Requisicoes() {
 function CamposDoCabecalho({ r }: { r?: Requisicao }) {
   return (
     <>
-      <Campo
+      <CampoDeData
         rotulo="Data"
         name="data"
         type="date"
@@ -118,7 +118,6 @@ function lerCabecalho(dados: (nome: string) => string, r?: Requisicao): Esquemas
   // Na mesma data vai o instante que lá estava, e não o princípio do dia.
   const data = r && diaMais(r.data, 0) === escolhido ? r.data : inicioDoDia(escolhido);
   if (!data) throw recusaDoCampo('data', 'Indique a data.');
-  naoFutura('data', data);
   // O servidor recusa-o sem dizer o campo.
   if (r && diaMais(r.data, 0).slice(0, 4) !== escolhido.slice(0, 4)) {
     throw recusaDoCampo('data', 'O ano não pode mudar: o número da requisição é desse ano.');
