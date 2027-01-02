@@ -134,7 +134,7 @@ Para ligar um balcão ao computador: em «Postos», em «Onde funciona cada Term
 Podemos enviar-lhe uma Licença de ensaio (do tipo `DEMONSTRACAO`), para experimentar sem emitir nada verdadeiro:
 
 - Todos os ecrãs mostram a faixa «Base de ensaio. O que aqui se emite não tem valor fiscal.».
-- Os números começam por `ENS-` (por exemplo, `ENS-FAT/2027/000001`), e as facturas, notas e talões dizem «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO».
+- Os números começam por `ENS-` (por exemplo, `ENS-FAT/2027/000001`), e as facturas, notas e talões dizem «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO». Os ficheiros para o contabilista (documentos do mês e mapa do IVA) também o dizem, em cada linha.
 - Não é o mesmo que o pacote de teste, em baixo: aqui o programa é o normal, e é a Licença que é de ensaio.
 
 **Uma base de ensaio não volta a mudar**, nem com outra Licença. Para trabalhar a sério é preciso outra instalação do Servidor, com dados novos, e por isso outra Licença. **Chame o apoio**, e não apague nada sozinho. Produtos, clientes, fornecedores e stock inicial entram por ficheiro, em «Importação». Os documentos de ensaio não passam, e os Postos emparelham-se de novo.

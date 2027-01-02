@@ -33,6 +33,7 @@ import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Pessoas;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.contabilidade.Fechos.LinhaDoBalancete;
 import mz.gestpro.nucleo.contabilidade.Meses.Historia;
 import mz.gestpro.nucleo.contabilidade.Periodos.Estado;
@@ -86,13 +87,15 @@ class OperacoesDePeriodos {
     private final Apuramentos apuramentos;
     private final Fechos fechos;
     private final Pessoas pessoas;
+    private final NaturezaDaBase natureza;
 
-    OperacoesDePeriodos(DSLContext bd, Meses meses, Apuramentos apuramentos, Fechos fechos, Pessoas pessoas) {
+    OperacoesDePeriodos(DSLContext bd, Meses meses, Apuramentos apuramentos, Fechos fechos, Pessoas pessoas, NaturezaDaBase natureza) {
         this.bd = bd;
         this.meses = meses;
         this.apuramentos = apuramentos;
         this.fechos = fechos;
         this.pessoas = pessoas;
+        this.natureza = natureza;
     }
 
     @GetMapping
@@ -140,8 +143,10 @@ class OperacoesDePeriodos {
         var a = meses.ler().apurados().get(m);
         if (a == null) throw new Recusa(CodigoErro.PERIODO_NAO_APURADO);
         var linhas = linhas(List.of(a)).getOrDefault(a.getId(), List.of());
+        // Em todas as linhas, como nos documentos do mês.
+        var marca = natureza.deEnsaio() ? NaturezaDaBase.MARCA : null;
         Descarga.enviar(resposta, "text/csv;charset=UTF-8", "gestpro-iva-" + m + ".csv", saida -> {
-            var csv = new Csv(saida, List.of("mes", "versao", "descricao", "conta", "taxa", "base", "imposto", "divergencia"));
+            var csv = new Csv(saida, List.of("mes", "versao", "descricao", "conta", "taxa", "base", "imposto", "divergencia", "marca"));
             for (var l : linhas) {
                 var descricao = switch (l.getConta().substring(0, 4)) {
                     case "4432" -> "IVA dedutível";
@@ -149,15 +154,15 @@ class OperacoesDePeriodos {
                     case "4434" -> "Regularizações";
                     default -> null;
                 };
-                if (descricao != null) csv.linha(Arrays.asList(m, a.getVersao(), descricao, l.getConta(), l.getTaxa() == null ? null : curta(l.getTaxa()), l.getBase(), l.getImposto(), l.getDivergencia()));
+                if (descricao != null) csv.linha(Arrays.asList(m, a.getVersao(), descricao, l.getConta(), l.getTaxa() == null ? null : curta(l.getTaxa()), l.getBase(), l.getImposto(), l.getDivergencia(), marca));
             }
-            total(csv, m, a, "Total do IVA liquidado nas vendas", a.getLiquidado());
-            total(csv, m, a, "Total do IVA dedutível", a.getDedutivel());
-            total(csv, m, a, "Total das regularizações", a.getRegularizacoes());
-            total(csv, m, a, "Crédito do mês anterior", a.getCreditoAnterior());
-            total(csv, m, a, "Saldo do apuramento: positivo a favor do Estado, negativo a favor da empresa", a.getSaldo());
-            if (a.getSemIvaDasCompras()) total(csv, m, a, "Não entra o IVA das compras: o contabilista desconta-o fora do sistema", null);
-            total(csv, m, a, "Não há custo das vendas: este mapa é do IVA, não é um apuramento de resultado", null);
+            total(csv, m, a, marca, "Total do IVA liquidado nas vendas", a.getLiquidado());
+            total(csv, m, a, marca, "Total do IVA dedutível", a.getDedutivel());
+            total(csv, m, a, marca, "Total das regularizações", a.getRegularizacoes());
+            total(csv, m, a, marca, "Crédito do mês anterior", a.getCreditoAnterior());
+            total(csv, m, a, marca, "Saldo do apuramento: positivo a favor do Estado, negativo a favor da empresa", a.getSaldo());
+            if (a.getSemIvaDasCompras()) total(csv, m, a, marca, "Não entra o IVA das compras: o contabilista desconta-o fora do sistema", null);
+            total(csv, m, a, marca, "Não há custo das vendas: este mapa é do IVA, não é um apuramento de resultado", null);
             csv.acabar();
         });
     }
@@ -177,8 +182,8 @@ class OperacoesDePeriodos {
         return consultar(mes(mes));
     }
 
-    private static void total(Csv csv, YearMonth mes, ApuramentoIvaRecord a, String descricao, BigDecimal valor) throws IOException {
-        csv.linha(Arrays.asList(mes, a.getVersao(), descricao, null, null, null, valor, null));
+    private static void total(Csv csv, YearMonth mes, ApuramentoIvaRecord a, String marca, String descricao, BigDecimal valor) throws IOException {
+        csv.linha(Arrays.asList(mes, a.getVersao(), descricao, null, null, null, valor, null, marca));
     }
 
     private PeriodoComImpedimentos consultar(YearMonth mes) {

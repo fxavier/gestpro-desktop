@@ -284,16 +284,16 @@ class ApurarIvaTest extends CenarioDePeriodos {
         assertThat(r.tipo()).startsWith("text/csv");
         var texto = new String(r.corpo(), StandardCharsets.UTF_8);
         assertThat(texto.lines()).containsExactly(
-            "\uFEFFmes;versao;descricao;conta;taxa;base;imposto;divergencia",
-            "\"2025-12\";1;\"IVA liquidado nas vendas\";\"44331\";0,16;100,00;16,00;",
-            "\"2025-12\";1;\"IVA liquidado nas vendas\";\"44331\";0;750,00;0,00;",
-            "\"2025-12\";1;\"Total do IVA liquidado nas vendas\";;;;16,00;",
-            "\"2025-12\";1;\"Total do IVA dedutível\";;;;0,00;",
-            "\"2025-12\";1;\"Total das regularizações\";;;;0,00;",
-            "\"2025-12\";1;\"Crédito do mês anterior\";;;;0,00;",
-            "\"2025-12\";1;\"Saldo do apuramento: positivo a favor do Estado, negativo a favor da empresa\";;;;16,00;",
-            "\"2025-12\";1;\"Não entra o IVA das compras: o contabilista desconta-o fora do sistema\";;;;;",
-            "\"2025-12\";1;\"Não há custo das vendas: este mapa é do IVA, não é um apuramento de resultado\";;;;;");
+            "\uFEFFmes;versao;descricao;conta;taxa;base;imposto;divergencia;marca",
+            "\"2025-12\";1;\"IVA liquidado nas vendas\";\"44331\";0,16;100,00;16,00;;",
+            "\"2025-12\";1;\"IVA liquidado nas vendas\";\"44331\";0;750,00;0,00;;",
+            "\"2025-12\";1;\"Total do IVA liquidado nas vendas\";;;;16,00;;",
+            "\"2025-12\";1;\"Total do IVA dedutível\";;;;0,00;;",
+            "\"2025-12\";1;\"Total das regularizações\";;;;0,00;;",
+            "\"2025-12\";1;\"Crédito do mês anterior\";;;;0,00;;",
+            "\"2025-12\";1;\"Saldo do apuramento: positivo a favor do Estado, negativo a favor da empresa\";;;;16,00;;",
+            "\"2025-12\";1;\"Não entra o IVA das compras: o contabilista desconta-o fora do sistema\";;;;;;",
+            "\"2025-12\";1;\"Não há custo das vendas: este mapa é do IVA, não é um apuramento de resultado\";;;;;;");
         assertThat(texto).doesNotContain("a pagar");
     }
 

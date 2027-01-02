@@ -230,8 +230,6 @@ Cada tipo diz em `Series.Tipo` o que se lhe aplica. Acrescentar um tipo obriga a
 
 Um documento que saia sem ela não se corrige: o PDF guarda-se para sempre com o seu SHA-256, e o papel já está na mão do cliente. Por isso **quem escreve em `natureza`, o `ENS-` e esta marca entram na mesma versão**, e com uma anterior não se emite nada numa Instalação de um cliente com uma Licença `DEMONSTRACAO`. Na mesma versão vai também a V33, que grava `false` nas bases sem linha em `natureza` que já tenham alguma série ou alguma factura, mesmo que só em papel: a V26 olhou só às séries.
 
-Por fazer: a marca no mapa do IVA.
-
 Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
 
 **Basta a marca da base; o documento não ganha coluna.** `natureza` tem uma só linha, não se muda nem se apaga, e fixa-se na transacção da primeira série: numa base nunca há documentos das duas naturezas. Além disso, cada documento que numeramos já a leva no próprio número, e o número entra no hash. Uma coluna por documento só criava a hipótese de as duas não concordarem. O que tem de ficar gravado com a marca é o **PDF guardado**.
@@ -242,6 +240,7 @@ Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
 | Talão fiscal | Em destaque e centrada, antes de tudo o resto, e repetida no fim, antes do corte **[R]** | tem série, e o número começa por `ENS-` |
 | Resumo de caixa | Como no talão, só no topo **[R]** | `natureza` |
 | CSV dos documentos do mês | Última coluna, `marca`, em todas as linhas **[R]**: ver `exportacao.md` | `natureza` |
+| CSV do mapa do IVA | Última coluna, `marca`, em todas as linhas, também nas dos totais e dos avisos | `natureza` |
 | Exportação integral | Uma linha no `LEIA-ME.txt`; `dados/series-natureza.csv` já vai, e os PDF já levam a marca | `natureza` |
 | Ecrã | Uma faixa fixa em todos os ecrãs, também antes da sessão | `GET /saude`, campo `ensaio` |
 
@@ -249,7 +248,7 @@ Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
 - **Podem aparecer as três** no mesmo PDF. `Papel.marcar` escreve «PACOTE DE TESTE, SEM VALOR FISCAL» e «2.ª via» na mesma margem: com um documento de ensaio, essas ficam à direita, só na largura que a de ensaio deixa, para nunca se sobreporem.
 - **No talão vai em duas linhas**, «SEM VALOR FISCAL:» e «DOCUMENTO DE ENSAIO»: tem 37 caracteres, e há papel de 32 colunas.
 - Nos documentos decide-se pelo número, para quem os compõe não precisar da base e para um PDF gerado anos depois sair igual. **Numa factura sem série nunca se decide pelo número:** é o do papel, e pode começar por `ENS-` (`ENS-123` aceita-se; só se recusa a forma inteira dos nossos). Não tem PDF nem talão nosso; no CSV e onde mais aparecer, vale a marca da base. Uma nota que a refira tem número próprio, e decide-se por esse.
-- **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (mapa do IVA, pedidos de compra, balancete) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
+- **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (pedidos de compra, um balancete em ficheiro) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
 
 **Onde o cliente lê.** `GET /saude` traz `ensaio`, e já se pedia antes da sessão e de tempos a tempos, como a faixa do pacote de teste. É `true` se `natureza` o disser; sem linha em `natureza`, sem séries e sem facturas, conforme as séries abertas do Registo externo que já deram números e, sem elas, o tipo da Licença, pela mesma regra (se o Registo não se conseguir ler, só a Licença); `false` em todos os outros casos. Sem base de dados não vem, e o cliente mantém o que mostrava. Não diz nada do cliente nem da Licença. Um Posto antigo ignora o campo e não mostra a faixa, e por isso esta versão tem de subir a menor (`x.y`), que já o obriga a actualizar-se.
 

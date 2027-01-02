@@ -121,7 +121,7 @@ Fechar devolve **todos** os impedimentos de uma vez (`PERIODO_COM_IMPEDIMENTOS`,
 
 Quem apurou, declarou, fechou e reabriu vem com `por` (o id) e `porNome` (o nome de hoje, de `contratos.Pessoas`).
 
-Em Leitura não se fecha nem se apura, mas consulta-se e exporta-se. O mapa sai do que ficou gravado, nunca de contas refeitas. O GESTOR apura mas não fecha: fecham ADMIN e FINANCEIRO.
+Em Leitura não se fecha nem se apura, mas consulta-se e exporta-se. O mapa sai do que ficou gravado, nunca de contas refeitas. As colunas são `mes`, `versao`, `descricao`, `conta`, `taxa`, `base`, `imposto`, `divergencia` e `marca`: esta leva «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» em todas as linhas de uma base de ensaio, também nas dos totais e dos avisos, e vai vazia nas outras. O GESTOR apura mas não fecha: fecham ADMIN e FINANCEIRO.
 
 **Erros (todos 409):** `PERIODO_FECHADO`, `PERIODO_IVA_APURADO`, `PERIODO_POR_TERMINAR`, `PERIODO_COM_IMPEDIMENTOS`, `PERIODO_JA_FECHADO`, `PERIODO_NAO_FECHADO`, `PERIODO_SEGUINTE_FECHADO`, `PERIODO_JA_APURADO`, `PERIODO_NAO_APURADO` (estornar ou declarar sem apuramento activo, ou declarar outro que não o activo; o gespro diz `TRANSICAO_INVALIDA`), `PERIODO_ANTERIOR_POR_APURAR`, `PERIODO_SEGUINTE_APURADO`, `IVA_JA_DECLARADO`, `NC_PERIODO_IVA_APURADO`, `ND_PERIODO_IVA_APURADO`, `PRORATA_NAO_SUPORTADO`.
 
