@@ -1917,6 +1917,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O que precisa de atenção agora, primeiro o mais grave. Calcula-se em cada pedido; nunca se grava. Os que pedem acção de administração só vêm a quem tem core_tenancy:ver; os que param a venda vêm a todos. O servidor filtra.
+         *     Uma parte que falhe ou demore não derruba as outras: no lugar dela vem AVISO_INDISPONIVEL. Os códigos, a quem aparecem e o que cada um traz em `dados` estão em `avisos.md`.
+         */
+        get: operations["listarAvisos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auditoria": {
         parameters: {
             query?: never;
@@ -3151,6 +3171,24 @@ export interface components {
             versao: string;
             /** @description A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava */
             ensaio?: boolean;
+        };
+        Avisos: {
+            itens: components["schemas"]["Aviso"][];
+        };
+        Aviso: {
+            /** @description Texto aberto, e não uma lista fechada: um Posto pode ser mais antigo do que o Servidor, e mostra um aviso geral no que não conheça. Pode repetir-se, com outros `dados` */
+            codigo: string;
+            /** @enum {string} */
+            gravidade: "AVISO" | "FORTE" | "URGENTE";
+            /**
+             * Format: date-time
+             * @description Falta quando não se sabe
+             */
+            desde?: string;
+            /** @description As chaves são as de `avisos.md`, por código. Só números, datas e códigos; nunca nomes, NUIT nem caminhos. */
+            dados: {
+                [key: string]: string | number;
+            };
         };
         NomeUtilizador: string;
         PalavraPasse: string;
@@ -8588,6 +8626,27 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarAvisos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avisos"];
+                };
             };
             default: components["responses"]["Erro"];
         };

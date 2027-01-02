@@ -1648,6 +1648,19 @@ paths:
       responses:
         '204': { description: Feito }
         default: { $ref: '#/components/responses/Erro' }
+  /avisos:
+    get:
+      operationId: listarAvisos
+      description: |
+        O que precisa de atenção agora, primeiro o mais grave. Calcula-se em cada pedido; nunca se grava. Os que pedem acção de administração só vêm a quem tem core_tenancy:ver; os que param a venda vêm a todos. O servidor filtra.
+        Uma parte que falhe ou demore não derruba as outras: no lugar dela vem AVISO_INDISPONIVEL. Os códigos, a quem aparecem e o que cada um traz em `dados` estão em `avisos.md`.
+      x-classe: CONSULTA
+      x-por-pin: true
+      x-transaccao: propria
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Avisos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
   /auditoria:
     get:
       operationId: listarAuditoria
@@ -2851,6 +2864,22 @@ components:
         baseDados: { type: string, enum: [OK, INDISPONIVEL] }
         versao: { type: string, description: Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) }
         ensaio: { type: boolean, description: 'A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava' }
+    Avisos:
+      type: object
+      required: [itens]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/Aviso' } }
+    Aviso:
+      type: object
+      required: [codigo, gravidade, dados]
+      properties:
+        codigo: { type: string, description: 'Texto aberto, e não uma lista fechada: um Posto pode ser mais antigo do que o Servidor, e mostra um aviso geral no que não conheça. Pode repetir-se, com outros `dados`' }
+        gravidade: { type: string, enum: [AVISO, FORTE, URGENTE] }
+        desde: { type: string, format: date-time, description: Falta quando não se sabe }
+        dados:
+          description: As chaves são as de `avisos.md`, por código. Só números, datas e códigos; nunca nomes, NUIT nem caminhos.
+          type: object
+          additionalProperties: { type: [string, integer] }
     NomeUtilizador: { type: string, pattern: '^[a-z0-9._-]{3,64}$' }
     PalavraPasse: { type: string, minLength: 10, maxLength: 128 }
     Papeis:
