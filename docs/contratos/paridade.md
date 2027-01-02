@@ -104,23 +104,27 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 
 ## Diferenças esperadas do fecho do mês
 
-`paridade/gerar-fecho.sh` corre o gespro sobre dois cenários, `fecho-so-16` e `fecho-com-isenta`, e o `FechoParidadeTest` repete-os pela API. Nas linhas com ‡ o nosso lado tem teste, mas os cenários não confirmam o do gespro: lê-se só no código dele.
+`paridade/gerar-fecho.sh` corre o gespro sobre dois cenários, `fecho-so-16` e `fecho-com-isenta`, e o `FechoParidadeTest` repete-os pela API. Nas linhas com ‡ o nosso lado tem teste, mas os cenários não confirmam o do gespro: lê-se só no código dele. A linha com † não tem teste: diz o que não existe aqui.
 
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
 | Stock movimentado no mês | Impede o fecho: `SISTEMA_INVENTARIO_POR_ESCOLHER` ou `INVENTARIO_NAO_REGULARIZADO` | Não impede |
-| Mês com operações isentas ou a 5% | `PRORATA_NAO_SUPORTADO` | Apura-se. Só se recusa se uma conta 4432x tiver saldo |
+| Mês com operações isentas ou a 5% | `PRORATA_NAO_SUPORTADO` | Apura-se. Só se recusa se uma conta 4432x tiver saldo. Os cenários só têm isentas; as vendas a 5% prova-as `ApurarIvaTest.apuraPorTaxaESaldaAsContasNoUltimoInstanteDoMes` |
 | Conta do IVA com o saldo do lado contrário (devoluções acima das vendas) | Fica por saldar e o crédito perde-se | Salda-se, passa a 4438 e entra no mês seguinte |
 | Divergência nas linhas do apuramento do IVA | Compara o lançado com base × taxa: dá por divergência os cêntimos do arredondamento (0,05 no cenário) | Compara o lançado com o IVA dos documentos, e não com base × taxa; com sinal e só acima de 0,01: no cenário não há nenhuma |
 | Histórico das partidas do apuramento | Nulo | «Apuramento do IVA» |
+| Histórico das partidas dos recebimentos | Nulo | O do lançamento |
+| Documento do lançamento do apuramento ‡ | `PeriodoContabil`, o mês | `ApuramentoIva`, o apuramento. A referência não guarda o tipo, e por isso o cenário não o compara |
 | Saldo na 4432 ou 4433 sem subconta ‡ | Ignora | Salda |
-| Saldo do mês na 443, 4434, 44343, 4435 ou 4438 ‡ | Ignora | Recusa |
+| Saldo do mês na 443, 4434, 44343, 4435 ou 4438 ‡ | Ignora | Não apura, com erro do servidor: nenhuma operação deixa lá saldo, e por isso é um defeito e não uma recusa com código |
 | Mês por acabar | Apura-se e fecha-se | `PERIODO_POR_TERMINAR` |
 | Mês anterior por fechar | Só conta dentro do mesmo ano | Conta também de um ano para o outro |
 | Apurar e estornar fora de ordem ‡ | Aceita | Recusa |
 | Reabrir | Qualquer mês fechado | Só o último |
-| Impedimentos do fecho | Uma lista, sem código | `PERIODO_COM_IMPEDIMENTOS`, com a lista |
+| Impedimentos do fecho | Uma lista de códigos, sem um código geral. Três têm outro nome: `SESSAO_CAIXA_ABERTA`, `IVA_NAO_APURADO`, `PERIODO_ANTERIOR_ABERTO` | `PERIODO_COM_IMPEDIMENTOS`, com a lista: `CAIXA_ABERTO`, `IVA_POR_APURAR`, `MES_ANTERIOR_ABERTO` |
+| Impedimentos do gespro que aqui não se aplicam † | `RASCUNHOS_NO_PERIODO` e `PERIODO_COM_RASCUNHOS`; `DOCUMENTO_SEM_LANCAMENTO`; `VENDAS_POS_POR_INTEGRAR`; `RECONCILIACAO_EM_ANDAMENTO`; `INVENTARIO_REGULARIZACAO_DESACTUALIZADA` | Não existem, porque esses estados também não. Pela mesma ordem: não há lançamentos nem documentos fiscais em rascunho; um documento fiscal, mesmo em papel, grava-se com o lançamento dele e a base obriga a tê-lo; uma venda lança sempre logo; não há reconciliação bancária (volta a ver-se com a Tesouraria); o fecho não tem custo das vendas |
 | Estornar ou declarar fora de estado | `TRANSICAO_INVALIDA` | `IVA_JA_DECLARADO` ou `PERIODO_NAO_APURADO` |
+| Data da entrega da declaração ‡ | Sem limites | Anterior ao fim do mês ou futura, `PEDIDO_INVALIDO` |
 | Exercício e período 13 | Criam-se | Não existem |
 | Lançamentos à mão | Há | Não há |
 | Devolução no POS | Número próprio (NDV), que entra no motivo da nota e nos históricos | Sem número: o motivo é o do pedido |

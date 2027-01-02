@@ -674,7 +674,7 @@ export interface paths {
         put?: never;
         /**
          * @description Salda as contas do IVA das vendas do mês e lança o apuramento no último instante dele. Não há custo das vendas, nem IVA das compras: o valor é o «IVA liquidado nas vendas», nunca «a pagar».
-         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
+         *     Recusas: RELOGIO_RECUADO, PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
          */
         post: operations["apurarIva"];
         delete?: never;
@@ -760,7 +760,7 @@ export interface paths {
         put?: never;
         /**
          * @description O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe, enquanto estiver em vigor. Um `id` de um fecho que se reabriu, ou de outro mês, dá OPERACAO_JA_REGISTADA: fechar outra vez leva outro.
-         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
+         *     Recusas: RELOGIO_RECUADO, PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
          *     Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
          */
         post: operations["fecharPeriodo"];

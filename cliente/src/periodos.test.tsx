@@ -931,6 +931,31 @@ it('se o IVA se apurou outra vez antes de confirmar, mostra os valores novos, e 
   expect(enviados(simulador, '/iva/declaracao').map((c) => (c as Esquemas['NovaDeclaracaoDoIva']).apuramento)).toEqual([APURAMENTO.id, OUTRA_VEZ.id]);
 });
 
+it('o que se declara é o apuramento que a confirmação mostra, mesmo que o ecrã já tenha lido outro por trás', async () => {
+  const { simulador, estado } = servidor(APURADO, DECLARAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => recusa('PERIODO_NAO_APURADO', 409);
+  const utilizador = await abrirMes(simulador);
+  await perguntar(utilizador, 'Registar a declaração');
+  estado.mes = { ...APURADO, apuramento: OUTRA_VEZ, impedimentos: [] };
+  await clicar(utilizador, 'Ver outra vez o que falta');
+  await waitFor(() => expect(regiao('Apuramento do IVA').getAllByText(/1\s?668,80 MT/).length).toBeGreaterThan(0));
+  expect(regiao('Registar a declaração').getByText('Apuramento').nextSibling).toHaveTextContent(/^Versão 1/);
+  await preencher(utilizador, { 'Entregue em': '2027-03-09', Referência: 'M-77/2027' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  await screen.findByRole('alert');
+  expect(enviados(simulador, '/iva/declaracao').map((c) => (c as Esquemas['NovaDeclaracaoDoIva']).apuramento)).toEqual([APURAMENTO.id]);
+});
+
+it('se outro declarou o IVA entretanto, a confirmação do fecho diz que o mês mudou', async () => {
+  const { simulador, estado } = comFecho(APURADO);
+  const utilizador = await abrirMes(simulador);
+  estado.mes = { ...estado.mes, apuramento: DECLARADO };
+  await perguntar(utilizador, 'Fechar o mês');
+  const pergunta = regiao('Fechar o mês');
+  expect(pergunta.getByText(/Este mês mudou desde o que estava a ver/)).toBeVisible();
+  expect(pergunta.getByText('Declaração').nextSibling).toHaveTextContent('Entregue em 09/03/2027, referência M-77/2027');
+});
+
 it('se o apuramento se estornou antes de confirmar, diz-se, e já não há o que declarar', async () => {
   const { simulador, estado } = servidor(APURADO, DECLARAR);
   simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => {
