@@ -4,13 +4,14 @@ import { Campo, Espera } from './comum';
 import { usePedir } from './contexto';
 import { comPesquisa } from './Paginas';
 
-/** Procurar e escolher um cliente ou um produto. Mostra a primeira página; o resto afina-se na pesquisa. */
-export function Escolher<T extends { id: string; nome: string; activo: boolean }>({
+/** Procurar e escolher um registo, pelo nome, ou um documento, pelo número. Mostra a primeira página; o resto afina-se na pesquisa. */
+export function Escolher<T extends { id: string; activo?: boolean } & ({ nome: string } | { numero: string })>({
   rotulo,
   caminho,
   detalhe,
   escolher,
   foco,
+  desactivados,
 }: {
   /** Para se lhe poder levar o foco. */
   foco: string;
@@ -18,6 +19,8 @@ export function Escolher<T extends { id: string; nome: string; activo: boolean }
   caminho: string;
   detalhe: (item: T) => string;
   escolher: (item: T) => void;
+  /** Também se podem escolher os desactivados. */
+  desactivados?: boolean;
 }) {
   const pedir = usePedir();
   const [pesquisa, setPesquisa] = useState('');
@@ -50,15 +53,15 @@ export function Escolher<T extends { id: string; nome: string; activo: boolean }
                 <button
                   type="button"
                   className="secundario"
-                  disabled={!item.activo}
-                  aria-label={`Escolher ${item.nome}`}
+                  disabled={item.activo === false && !desactivados}
+                  aria-label={`Escolher ${nomeDe(item)}`}
                   onClick={() => {
                     setPesquisa('');
                     escolher(item);
                   }}
                 >
-                  {item.nome} — {detalhe(item)}
-                  {!item.activo && ' (desactivado)'}
+                  {nomeDe(item)} — {detalhe(item)}
+                  {item.activo === false && ' (desactivado)'}
                 </button>
               </li>
             ))}
@@ -67,3 +70,5 @@ export function Escolher<T extends { id: string; nome: string; activo: boolean }
     </>
   );
 }
+
+const nomeDe = (item: { nome: string } | { numero: string }) => ('nome' in item ? item.nome : item.numero);

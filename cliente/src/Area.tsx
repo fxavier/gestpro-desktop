@@ -16,18 +16,21 @@ import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
 import { Categorias } from './Categorias';
+import { Circuitos } from './Circuitos';
 import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
 import { Balancete, Lancamento, LancamentosDaConta } from './Contabilidade';
 import { ContaCorrente } from './ContaCorrente';
+import { AntiguidadeDasContas, ContaAPagar, ContasAPagar } from './ContasAPagar';
 import { ContasBancarias } from './ContasBancarias';
 import { Erro, Espera, Titulo } from './comum';
 import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
 import { avisosDasCopias, Copias, useCopias } from './Copias';
 import { DocumentosDoMes } from './DocumentosDoMes';
-import { useModulos, useOferece } from './consultas';
+import { useEmLeitura, useModulos, useOferece } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
+import { CotacaoDeCompra, Cotacoes } from './Cotacoes';
 import { ProvedorDeEmissao } from './emissao';
 import { Empresa } from './Empresa';
 import { Exportacao, OndeExportar, ProvedorDaExportacao, usePodeExportar } from './Exportacao';
@@ -44,10 +47,12 @@ import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
 import { Numeracao, useRegisto } from './Numeracao';
 import { MeuPin } from './Pin';
+import { PedidoDeCompra, PedidosDeCompra } from './PedidosDeCompra';
 import { Pos } from './Pos';
 import { Postos } from './Postos';
 import { Produtos } from './Produtos';
 import { Recuperacao, useCodigo } from './Recuperacao';
+import { RequisicaoDeCompra, Requisicoes } from './Requisicoes';
 import type { Esquemas } from './servidor';
 import { Movimentos, Stock } from './Stock';
 import { Taxas } from './Taxas';
@@ -129,6 +134,16 @@ function criarRouter() {
       rota('/clientes/$id/conta-corrente', ContaCorrente),
       rota('/clientes/$id/historico', Historico),
       rota('/fornecedores', Fornecedores),
+      rota('/contas-a-pagar', ContasAPagar),
+      rota('/contas-a-pagar/antiguidade', AntiguidadeDasContas),
+      rota('/contas-a-pagar/$id', ContaAPagar),
+      rota('/compras/circuitos', Circuitos),
+      rota('/compras/requisicoes', Requisicoes),
+      rota('/compras/requisicoes/$id', RequisicaoDeCompra),
+      rota('/compras/cotacoes', Cotacoes),
+      rota('/compras/cotacoes/$id', CotacaoDeCompra),
+      rota('/compras/pedidos', PedidosDeCompra),
+      rota('/compras/pedidos/$id', PedidoDeCompra),
       rota('/contas-bancarias', ContasBancarias),
       rota('/stock', Stock),
       rota('/movimentos', Movimentos),
@@ -278,15 +293,19 @@ function MenuDeAreas() {
   const inventario = usavel('INVENTARIO');
   const caixa = usavel('CAIXA');
   const pos = usavel('VENDAS_POS');
+  const compras = usavel('COMPRAS');
   const comPos = useOferece('VENDAS_POS');
   // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
   const comStock = useOferece('INVENTARIO');
+  const comprasEmLeitura = useEmLeitura('COMPRAS');
   const areas = [
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
     { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
     { para: '/categorias', nome: 'Categorias', visivel: !soVende && pode('produtos:ver') },
     { para: '/fornecedores', nome: 'Fornecedores', visivel: pode('fornecedores:ver') },
+    // Com ou sem Compras: o que se deve paga-se sempre.
+    { para: '/contas-a-pagar', nome: 'Contas a pagar', visivel: pode('fornecedores:ver') },
     { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
     { para: '/balancete', nome: 'Balancete', visivel: !soVende && pode('financas:relatorios:leitura') },
     { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
@@ -301,6 +320,10 @@ function MenuDeAreas() {
     { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
     { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
     { para: '/contagens', nome: 'Contagens', visivel: inventario && pode('inventario:contagens:ver') },
+    { para: '/compras/requisicoes', nome: 'Requisições de compra', visivel: compras && pode('compras:ver') },
+    { para: '/compras/cotacoes', nome: 'Cotações', visivel: compras && pode('compras:ver') },
+    { para: '/compras/pedidos', nome: 'Pedidos de compra', visivel: compras && pode('compras:ver') },
+    { para: '/compras/circuitos', nome: 'Circuitos de aprovação', visivel: compras && (pode('compras:configurar') || (comprasEmLeitura && pode('compras:ver'))) },
     {
       para: '/importacao',
       nome: 'Importação',
@@ -405,6 +428,11 @@ function PaginaDoModulo() {
       ) : modulo.codigo === 'VENDAS_POS' ? (
         <p>
           Vá para o <Link to="/pos">POS</Link>.
+        </p>
+      ) : modulo.codigo === 'COMPRAS' ? (
+        <p>
+          Veja as <Link to="/compras/requisicoes">Requisições</Link>, as <Link to="/compras/cotacoes">Cotações</Link> e os{' '}
+          <Link to="/compras/pedidos">Pedidos</Link>.
         </p>
       ) : (
         <p>Os ecrãs deste módulo chegam numa fase posterior.</p>
