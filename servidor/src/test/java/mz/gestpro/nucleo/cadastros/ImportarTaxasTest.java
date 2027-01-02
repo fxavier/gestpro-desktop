@@ -34,6 +34,7 @@ import tools.jackson.databind.node.ObjectNode;
 class ImportarTaxasTest extends CenarioDaApi {
     @Autowired EmissorDeTaxas taxas;
     @Autowired DSLContext bd;
+    @Autowired TaxasDeIvaNaBase naBase;
     @MockitoSpyBean Auditoria auditoria;
 
     private R importar(String testemunho, String ficheiro) {
@@ -102,6 +103,17 @@ class ImportarTaxasTest extends CenarioDaApi {
         assertThat(importar(admin, ficheiro).corpo()).isEqualTo(r.corpo());
         assertThat(estado()).isEqualTo(antes);
         assertThat(registos.getAll()).doesNotContain(ficheiro.split("\\.")[1].substring(0, 40));
+    }
+
+    /** Como a renovação automática as há-de importar: sem ninguém a pedir. */
+    @Test
+    void semAutorFicaRegistadaComoDoProprioServidor() {
+        int numero = seguinte();
+        naBase.importar(taxas.pacote(numero, comMudanca()), null);
+        assertThat(bd.fetchValue("SELECT aplicado_por FROM pacote_taxas WHERE numero = " + numero)).isNull();
+        var facto = pedir("GET", "/auditoria?entidade=pacote_taxas&entidadeId=" + numero, admin, null).corpo().get("itens").get(0);
+        assertThat(facto.get("operacao").asString()).isEqualTo("IMPORTAR");
+        assertThat(facto.has("autor")).isFalse();
     }
 
     @Test

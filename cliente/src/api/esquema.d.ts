@@ -302,6 +302,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/licenca/renovacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Como está a renovação da Licença pela internet. O que se envia, e quando, está em `renovacao-cliente.md`. */
+        get: operations["consultarRenovacao"];
+        /** @description Liga ou desliga. Fica na Auditoria. Desligada, nenhum pedido sai. */
+        put: operations["configurarRenovacao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/licenca/renovacao/agora": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Pede já ao serviço, e responde quando acabar, com o que aconteceu em `resultado`: não chegar ao serviço é um resultado, não é uma recusa. Se já estiver a decorrer uma tentativa, devolve o resultado dela.
+         *     RENOVACAO_INDISPONIVEL se estiver desligada, ou se `disponivel` for falso.
+         */
+        post: operations["renovarAgora"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/licenca/periodo-provisorio": {
         parameters: {
             query?: never;
@@ -371,6 +409,7 @@ export interface paths {
         /**
          * @description CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. Também SEM_PROVA se o destino das cópias já mostrou, desde que há o que decidir, que o registo está atrasado: tirar a pen ou pôr outra não o desfaz. DESTINO_DAS_COPIAS_INDISPONIVEL se ele não responder: repete-se, ou encerra-se.
          *     ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
+         *     LICENCA_EM_FALTA, só ao encerrar numa base que ainda não tem natureza, sem Licença desta Instalação nem a que veio na cópia: importa-se primeiro. Ainda não se dá: vem com as séries de ensaio (`servidor.md`).
          *     NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje, que encerrar solta (não há documentos desse tipo e ano com data futura): encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
          */
         post: operations["decidirSeries"];
@@ -1917,6 +1956,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/avisos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description O que precisa de atenção agora, primeiro o mais grave. Calcula-se em cada pedido; nunca se grava. Os que pedem acção de administração só vêm a quem tem core_tenancy:configurar; os que param a venda vêm a todos. O servidor filtra.
+         *     Uma parte que falhe ou demore não derruba as outras: no lugar dela, e também só para esses, vem AVISO_INDISPONIVEL. Os códigos, a quem aparecem e o que cada um traz em `dados` estão em `avisos.md`.
+         */
+        get: operations["listarAvisos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auditoria": {
         parameters: {
             query?: never;
@@ -2184,6 +2243,43 @@ export interface paths {
         put?: never;
         /** @description Vale 10 minutos e uma só vez. Anula o código anterior de quem o pede. */
         post: operations["gerarCodigoDeEmparelhamento"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/actualizacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description Se este Servidor tem para o Posto um pacote mais recente do que a `versao` dele. Sem sessão, porque um Posto antigo demais é bloqueado antes do login. É a ligação nativa que a chama, e não a interface: ver `actualizacao-v1.md`.
+         *     Os parâmetros são texto livre, e não listas fechadas: um Posto de um sistema que este Servidor não conheça recebe 204, e não um erro. Procuram-se numa lista fixa; nunca entram num caminho.
+         */
+        get: operations["procurarActualizacaoDoPosto"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/postos/actualizacao/pacote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description O pacote que procurarActualizacaoDoPosto indica. NAO_ENCONTRADO se não houver. No máximo dois de cada vez: DEMASIADAS_DESCARGAS, com `Retry-After`. Cada descarga tem 30 minutos: passados eles, o servidor corta-a e liberta o lugar. */
+        get: operations["descarregarActualizacaoDoPosto"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3136,7 +3232,7 @@ export interface components {
             impedimentos?: components["schemas"]["Impedimento"][];
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL" | "PERIODO_PROVISORIO_INDISPONIVEL" | "PERIODO_PROVISORIO_JA_USADO" | "EXPORTACAO_EM_CURSO" | "PERIODO_FECHADO" | "PERIODO_IVA_APURADO" | "PERIODO_POR_TERMINAR" | "PERIODO_COM_IMPEDIMENTOS" | "PERIODO_JA_FECHADO" | "PERIODO_NAO_FECHADO" | "PERIODO_SEGUINTE_FECHADO" | "PERIODO_JA_APURADO" | "PERIODO_NAO_APURADO" | "PERIODO_ANTERIOR_POR_APURAR" | "PERIODO_SEGUINTE_APURADO" | "IVA_JA_DECLARADO" | "NC_PERIODO_IVA_APURADO" | "ND_PERIODO_IVA_APURADO" | "PRORATA_NAO_SUPORTADO" | "NATUREZA_DIFERENTE" | "ACTUALIZACAO_EM_CURSO" | "DEMASIADAS_DESCARGAS" | "DOCUMENTO_NOUTRO_ESTADO" | "CIRCUITO_EM_USO" | "CIRCUITO_ACTIVO_REPETIDO" | "APROVADOR_SEM_PERMISSAO" | "APROVACAO_ENCERRADA" | "PEDIDO_EM_APROVACAO" | "FORNECEDOR_INACTIVO" | "COTACAO_SEM_FORNECEDORES" | "FORNECEDOR_NAO_CONVIDADO" | "COTACAO_VENCIDA" | "VENCEDOR_SEM_RESPOSTA" | "COTACAO_DE_OUTRA_REQUISICAO" | "COTACAO_INCOMPLETA" | "COTACAO_JA_CONVERTIDA" | "QUANTIDADE_EXCEDIDA" | "RECEPCAO_ANTERIOR_AO_PEDIDO" | "CONTA_DEBITO_INVALIDA" | "IVA_NAO_BATE" | "DOCUMENTO_DO_FORNECEDOR_REPETIDO" | "CONTA_DE_RECEPCAO" | "CONTA_COM_PAGAMENTOS" | "CONTA_A_PAGAR_TERMINADA";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL" | "PERIODO_PROVISORIO_INDISPONIVEL" | "PERIODO_PROVISORIO_JA_USADO" | "EXPORTACAO_EM_CURSO" | "PERIODO_FECHADO" | "PERIODO_IVA_APURADO" | "PERIODO_POR_TERMINAR" | "PERIODO_COM_IMPEDIMENTOS" | "PERIODO_JA_FECHADO" | "PERIODO_NAO_FECHADO" | "PERIODO_SEGUINTE_FECHADO" | "PERIODO_JA_APURADO" | "PERIODO_NAO_APURADO" | "PERIODO_ANTERIOR_POR_APURAR" | "PERIODO_SEGUINTE_APURADO" | "IVA_JA_DECLARADO" | "NC_PERIODO_IVA_APURADO" | "ND_PERIODO_IVA_APURADO" | "PRORATA_NAO_SUPORTADO" | "NATUREZA_DIFERENTE" | "ACTUALIZACAO_EM_CURSO" | "DEMASIADAS_DESCARGAS" | "LICENCA_EM_FALTA" | "RENOVACAO_INDISPONIVEL" | "DOCUMENTO_NOUTRO_ESTADO" | "CIRCUITO_EM_USO" | "CIRCUITO_ACTIVO_REPETIDO" | "APROVADOR_SEM_PERMISSAO" | "APROVACAO_ENCERRADA" | "PEDIDO_EM_APROVACAO" | "FORNECEDOR_INACTIVO" | "COTACAO_SEM_FORNECEDORES" | "FORNECEDOR_NAO_CONVIDADO" | "COTACAO_VENCIDA" | "VENCEDOR_SEM_RESPOSTA" | "COTACAO_DE_OUTRA_REQUISICAO" | "COTACAO_INCOMPLETA" | "COTACAO_JA_CONVERTIDA" | "QUANTIDADE_EXCEDIDA" | "RECEPCAO_ANTERIOR_AO_PEDIDO" | "CONTA_DEBITO_INVALIDA" | "IVA_NAO_BATE" | "DOCUMENTO_DO_FORNECEDOR_REPETIDO" | "CONTA_DE_RECEPCAO" | "CONTA_COM_PAGAMENTOS" | "CONTA_A_PAGAR_TERMINADA";
         /** @description Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre. */
         AvisoDeCredito: {
             utilizado: components["schemas"]["Dinheiro"];
@@ -3149,6 +3245,37 @@ export interface components {
             baseDados: "OK" | "INDISPONIVEL";
             /** @description Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) */
             versao: string;
+            /** @description A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava */
+            ensaio?: boolean;
+        };
+        Avisos: {
+            itens: components["schemas"]["Aviso"][];
+        };
+        Aviso: {
+            /** @description Texto aberto, e não uma lista fechada: um Posto pode ser mais antigo do que o Servidor, e mostra um aviso geral no que não conheça. Pode repetir-se, com outros `dados` */
+            codigo: string;
+            /** @enum {string} */
+            gravidade: "AVISO" | "FORTE" | "URGENTE";
+            /**
+             * Format: date-time
+             * @description Falta quando não se sabe
+             */
+            desde?: string;
+            /** @description As chaves são as de `avisos.md`, por código. Só números, datas e códigos; nunca nomes, NUIT nem caminhos. */
+            dados: {
+                [key: string]: string | number;
+            };
+        };
+        /** @description O manifesto que o `tauri-plugin-updater` lê, e por isso os nomes em inglês. Não é assinado; é o pacote que o é, com a versão dentro da assinatura. */
+        ActualizacaoDoPosto: {
+            version: string;
+            /**
+             * Format: uri
+             * @description Absoluto, no mesmo servidor a que se pediu. O Posto recusa outro
+             */
+            url: string;
+            /** @description O conteúdo do `.sig` */
+            signature: string;
         };
         NomeUtilizador: string;
         PalavraPasse: string;
@@ -3224,6 +3351,28 @@ export interface components {
                  */
                 ate: string;
             };
+        };
+        Renovacao: {
+            ligada: boolean;
+            /** @description Falso num pacote de teste, e numa versão que não traga o endereço do serviço */
+            disponivel: boolean;
+            /**
+             * Format: date-time
+             * @description A última tentativa. Falta, com `resultado`, se nunca houve
+             */
+            tentadaEm?: string;
+            /**
+             * @description O da última tentativa. NADA_DE_NOVO também é o que se vê se o serviço não conhecer esta Instalação: ele não o diz. RECUSADA: o que veio não passou na verificação, e a Licença que havia ficou como estava
+             * @enum {string}
+             */
+            resultado?: "RENOVADA" | "NADA_DE_NOVO" | "SEM_LIGACAO" | "RECUSADA";
+            /**
+             * Format: date-time
+             * @description A última vez que o serviço respondeu
+             */
+            contactoEm?: string;
+            /** @description A versão mais recente do programa, se o serviço a disse desde o último arranque. É só informação */
+            ultimaVersao?: string;
         };
         /** @description Resposta. Sempre com 2 casas */
         Dinheiro: string;
@@ -4271,8 +4420,11 @@ export interface components {
             depois?: {
                 [key: string]: unknown;
             };
-            /** Format: uuid */
-            autor: string;
+            /**
+             * Format: uuid
+             * @description Falta quando foi o próprio Servidor, na renovação automática: só ao importar a Licença ou as taxas
+             */
+            autor?: string;
             /** Format: date-time */
             registadoEm: string;
         };
@@ -6013,6 +6165,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Licenca"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarRenovacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Situação */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Renovacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    configurarRenovacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    ligada: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description Gravada */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Renovacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    renovarAgora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Tentou-se */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Renovacao"];
                 };
             };
             default: components["responses"]["Erro"];
@@ -8590,6 +8811,27 @@ export interface operations {
             default: components["responses"]["Erro"];
         };
     };
+    listarAvisos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Avisos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
     listarAuditoria: {
         parameters: {
             query?: {
@@ -8997,6 +9239,82 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Convite"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    procurarActualizacaoDoPosto: {
+        parameters: {
+            query: {
+                /** @description windows ou linux */
+                sistema: string;
+                /** @description x86_64 */
+                arquitectura: string;
+                /** @description nsis ou deb */
+                formato: string;
+                /** @description A do Posto, x.y.z. Outra forma dá 204 */
+                versao: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Há uma mais recente */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActualizacaoDoPosto"];
+                };
+            };
+            /** @description Não há nada para este Posto */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    descarregarActualizacaoDoPosto: {
+        parameters: {
+            query: {
+                /** @description windows ou linux */
+                sistema: string;
+                /** @description x86_64 */
+                arquitectura: string;
+                /** @description nsis ou deb */
+                formato: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description O pacote */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description Já há dois a descarregar */
+            429: {
+                headers: {
+                    /** @description Segundos a esperar */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Erro"];
                 };
             };
             default: components["responses"]["Erro"];

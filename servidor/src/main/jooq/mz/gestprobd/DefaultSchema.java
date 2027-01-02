@@ -86,6 +86,7 @@ import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
 import mz.gestprobd.tables.RegistoExterno;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.Renovacao;
 import mz.gestprobd.tables.RequisicaoCompra;
 import mz.gestprobd.tables.RequisicaoCompraLinha;
 import mz.gestprobd.tables.Restauro;
@@ -521,6 +522,11 @@ public class DefaultSchema extends SchemaImpl {
     public final Relogio RELOGIO = Relogio.RELOGIO;
 
     /**
+     * The table <code>renovacao</code>.
+     */
+    public final Renovacao RENOVACAO = Renovacao.RENOVACAO;
+
+    /**
      * The table <code>requisicao_compra</code>.
      */
     public final RequisicaoCompra REQUISICAO_COMPRA = RequisicaoCompra.REQUISICAO_COMPRA;
@@ -712,6 +718,7 @@ public class DefaultSchema extends SchemaImpl {
             RegistoAuditoria.REGISTO_AUDITORIA,
             RegistoExterno.REGISTO_EXTERNO,
             Relogio.RELOGIO,
+            Renovacao.RENOVACAO,
             RequisicaoCompra.REQUISICAO_COMPRA,
             RequisicaoCompraLinha.REQUISICAO_COMPRA_LINHA,
             Restauro.RESTAURO,
