@@ -153,7 +153,7 @@ class ApuramentoDoIvaTest {
 
     /** Ignorá-las escondia dinheiro: a 44343 pede o pro rata, e a 4435 e a 4438 só o apuramento as mexe. */
     @ParameterizedTest
-    @ValueSource(strings = {"44343", "4434", "443", "4435", "4438", "411"})
+    @ValueSource(strings = {"44343", "4434", "443", "4435", "4438", "4421", "411"})
     void recusaOSaldoQueNaoSabeTratar(String conta) {
         for (var lado : List.of(" D ", " C "))
             assertThatThrownBy(() -> apurar("44331 C 100; " + conta + lado + "0.01", "0"))
