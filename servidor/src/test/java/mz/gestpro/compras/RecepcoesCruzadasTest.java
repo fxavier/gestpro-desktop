@@ -2,6 +2,7 @@ package mz.gestpro.compras;
 
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -9,6 +10,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -98,6 +101,39 @@ class RecepcoesCruzadasTest extends CenarioDeRecepcoes {
     private R vender(String quem, String sessao, String um, String outro) {
         return pedir("POST", "/pos/vendas", quem, Map.of("id", UUID.randomUUID(), "sessaoPos", sessao, "linhas", List.of(Map.of("produto", um, "quantidade", "1"), Map.of("produto", outro, "quantidade", "1")),
             "pagamentos", List.of(Map.of("meio", "DINHEIRO", "valor", "232"))));
+    }
+
+    /** Quem espera pelo stock não pode ter a série presa: pararia todas as outras dívidas. */
+    @Test
+    void esperaPeloStockSemPrenderASerie() throws Exception {
+        var produto = criarProduto();
+        var p = aCaminho(List.of(doProduto(produto, "5", "10")));
+        recebido(p, recepcao(chegou(1, "1")));
+        feito(201, enquantoEspera(() -> bd.fetch("SELECT produto FROM saldo_stock WHERE produto = ?::uuid FOR UPDATE", produto), () -> receber(p, recepcao(chegou(1, "1"))),
+            () -> assertThat(bd.fetch("SELECT id FROM serie_documento WHERE tipo = 'CONTA_PAGAR' FOR UPDATE NOWAIT")).as("a série está livre").isNotEmpty()));
+        assertThat(saldo(produto)).isEqualTo("2.0000");
+    }
+
+    /** Sem armazém só se recebe o que não controla stock: a recepção espera por quem está a mudar isso, e já vê a mudança. */
+    @Test
+    void oProdutoPassaAControlarStockAMeio() throws Exception {
+        var ficha = Map.<String, Object>of("sku", "P" + unico(), "nome", "Montagem", "unidadeMedida", "un", "precoVenda", "100", "categoriaIva", "NORMAL", "controlaStock", false);
+        var produto = criado("/produtos", ficha).texto("id");
+        var p = aCaminho(List.of(doProduto(produto, "5", "10")));
+        var cruzada = new CompletableFuture<R>();
+        gravacoes.depoisDeCada(tabela -> {
+            if (!tabela.equals("produto")) return;
+            var r = CompletableFuture.supplyAsync(() -> receber(p, com(recepcao(chegou(1, "1")), "armazem", null)));
+            // Ainda dentro da transacção que muda o produto.
+            await().pollInSameThread().until(() -> r.isDone() || bd.fetchValue("SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))").equals(1L));
+            r.thenAccept(cruzada::complete);
+        });
+        feito(200, pedir("PUT", "/produtos/" + produto, admin, com(ficha, "controlaStock", true)));
+        assertThat(cruzada.get(20, TimeUnit.SECONDS).codigo()).isEqualTo(PEDIDO_INVALIDO);
+        gravacoes.parar();
+        assertThat(lido(p).get("recepcoes")).isEmpty();
+        recebido(p, recepcao(chegou(1, "1")));
+        assertThat(saldo(produto)).isEqualTo("1.0000");
     }
 
     private String sessaoPos(String quem) {
