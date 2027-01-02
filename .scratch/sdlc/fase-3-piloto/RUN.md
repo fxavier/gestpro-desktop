@@ -78,3 +78,12 @@ Passos que o teste Java trata à parte (numeração de bcf5cb5). Nos que só dif
 - Proposta ao coordenador: a seguinte é a C, pela ordem 0 → B → F → C → A → D → E. Entregas: C1 avisos, C2 renovação, C3 diagnóstico com o servidor parado. Nenhuma pede migração. Não se escreve código antes da resposta dele e de o executor da F1 estar só à espera da revisão.
 - C parte do commit entregue da F1, e não de 179348b: as duas mexem em `licenciamento/`, `nucleo/series` e `servidor.md`.
 - Fica para a A: a fonte `ACTUALIZACAO_REPOSTA` (sem a A não há código de produção que a provoque), o comando `gestpro-instalacao diagnostico` e o `%e` em `log_line_prefix`, nos três `gestpro-instalacao`.
+
+### C aceite pelo coordenador (2027-01-02)
+- C1, C2 e C3 uma de cada vez, cada uma com revisão e CI leve verde; integram-se juntas com uma só matriz, salvo se a C1 ficar pronta muito antes. O executor edita as linhas em série autorizadas, no commit do código. Briefing: `briefing-c.md`. Lança-se do commit que a F1 entregar.
+- Achado ao preparar: `Area.tsx` (Início) já mostra avisos da numeração, das cópias e da integridade, que a C1 traz do servidor e apareciam duas vezes. Pedido ao coordenador.
+
+### Não perder: fica para a A
+- [ ] Fonte `ARRANQUE` com `ACTUALIZACAO_REPOSTA`, com o teste que a provoca e o que a tira.
+- [ ] Comando `gestpro-instalacao diagnostico` nos três sistemas, com o conteúdo que a C3 define.
+- [ ] `%e` em `log_line_prefix` nas instalações novas, e a actualização a mudá-lo no `postgresql.conf` das que já existem.
