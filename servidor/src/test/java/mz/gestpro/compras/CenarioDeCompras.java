@@ -9,6 +9,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
+import java.util.function.Supplier;
 import mz.gestpro.CenarioDaApi;
 import mz.gestpro.contratos.CodigoErro;
 import org.jooq.DSLContext;
@@ -158,6 +159,13 @@ abstract class CenarioDeCompras extends CenarioDaApi {
     @Autowired
     void transaccoes(PlatformTransactionManager gestor) {
         transaccao = new TransactionTemplate(gestor);
+    }
+
+    <T> T desfazendo(Supplier<T> que) {
+        return transaccao.execute(t -> {
+            t.setRollbackOnly();
+            return que.get();
+        });
     }
 
     /** Faz {@code primeiro} e só o confirma quando {@code segundo}, noutra ligação, estiver à espera dele ou já tiver acabado sem esperar. */
