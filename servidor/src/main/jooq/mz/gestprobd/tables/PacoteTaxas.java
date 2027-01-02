@@ -74,7 +74,7 @@ public class PacoteTaxas extends TableImpl<PacoteTaxasRecord> {
     /**
      * The column <code>pacote_taxas.aplicado_por</code>.
      */
-    public final TableField<PacoteTaxasRecord, UUID> APLICADO_POR = createField(DSL.name("aplicado_por"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<PacoteTaxasRecord, UUID> APLICADO_POR = createField(DSL.name("aplicado_por"), SQLDataType.UUID, this, "");
 
     /**
      * The column <code>pacote_taxas.aplicado_em</code>.
