@@ -119,7 +119,7 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe que documentos têm uma taxa que a tabela não tem em vigor na data deles, e a base e o IVA de um mês por taxa. Calcula-se sempre, nunca se grava |
 | `Fornecedores`, `ContasAPagar`, `contratos.Pessoas` | O que quem compra precisa de saber de um fornecedor, reconhecer a dívida de uma recepção, e os nomes dos utilizadores. Ver `compras.md` |
 | `PedidosDasRecepcoes` | Compras implementa-a: o Núcleo pergunta-lhe de que pedido veio uma dívida, para a conta a pagar o mostrar |
-| `ImpedimentosDoFecho` | Só a assinatura: ainda ninguém a implementa. Ver `periodos.md` |
+| `HoraDoServidor` | A hora pelo maior entre o relógio e o último instante visto, e se o relógio recuou. Implementa-a o licenciamento |
 
 **Importar taxas fora das horas de venda.** As emissões esperam enquanto a importação conta os documentos afectados, porque a contagem percorre todas as linhas de facturas e notas de débito. Medido com 1,3 milhões de linhas: 0,5 a 0,7 s, e 2,9 s à primeira.
 
@@ -168,7 +168,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 **O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão, o autor, o «não cobrado» e o ponto em que ele deixou a factura; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento. Nem quem apague um documento com o seu lançamento e o dê por perdido, com uma lacuna **e** um restauro decidido pela mesma pessoa no mesmo instante; uma lacuna sem essa decisão, ou por cima de um documento que existe, dá `LACUNA_NAO_BATE`. As séries sem hash, e as lacunas delas, não se verificam.
 
-**Períodos:** o mês de um lançamento está em `lancamento.periodo`. Se ainda os aceita calcula-se, e as regras estão em `periodos.md`. Enquanto não houver operações que apurem e fechem, todos os meses estão abertos.
+**Períodos:** o mês de um lançamento está em `lancamento.periodo`. Se ainda os aceita calcula-se, e as regras estão em `periodos.md`.
 
 ## Facturas de contingência
 

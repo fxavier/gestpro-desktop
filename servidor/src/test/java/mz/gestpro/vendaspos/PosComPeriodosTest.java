@@ -13,7 +13,7 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** O POS lança sempre hoje: 15 de Janeiro. O fecho de um mês insere-se por SQL, porque ainda não há quem o faça. */
+/** O POS lança sempre hoje: 15 de Janeiro. O fecho insere-se por SQL, porque a API não fecha o mês em que se está. */
 @TestPropertySource(properties = "teste.contexto=pos-periodos")
 @DirtiesContext
 class PosComPeriodosTest extends CenarioDoPos {

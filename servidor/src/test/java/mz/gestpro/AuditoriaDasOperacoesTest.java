@@ -84,6 +84,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         terminais();
         documentos();
         compras();
+        periodos();
         series();
 
         var doContrato = OperacaoDoContrato.todas().stream().filter(o -> !o.porConstruir() && Set.of("ESCRITA", "MANUTENCAO", "ENCERRAMENTO").contains(o.classe())).map(OperacaoDoContrato::id).toList();
@@ -288,6 +289,20 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         feito(201, pedir("POST", pedidos[0] + "/recepcoes", admin, Map.of("id", UUID.randomUUID(), "data", relogio.agora, "linhas", List.of(Map.of("pedidoLinha", 1, "recebida", "1", "aceite", "1", "rejeitada", "0")))));
         audita("fecharPedidoDeCompraEmFalta", "pedido_compra", "FECHAR_EM_FALTA", () -> feito(200, pedir("POST", pedidos[0] + "/fecho-em-falta", admin, Map.of("motivo", "Já não há"))));
         audita("cancelarPedidoDeCompra", "pedido_compra", "CANCELAR", () -> feito(200, pedir("POST", pedidos[1] + "/cancelamento", admin, Map.of("motivo", "Engano"))));
+    }
+
+    /** Dezembro não teve movimento: apura-se na mesma, a zero. */
+    private void periodos() {
+        var mes = "/contabilidade/periodos/2026-12";
+        var motivo = Map.of("motivo", "Um engano no apuramento");
+        audita("apurarIva", "apuramento_iva", "APURAR", () -> feito(201, pedir("POST", mes + "/iva", admin, null)));
+        audita("estornarApuramentoDoIva", "apuramento_iva", "ESTORNAR", () -> feito(200, pedir("POST", mes + "/iva/estorno", admin, motivo)));
+        feito(201, pedir("POST", mes + "/iva", admin, null));
+        feito(200, pedir("GET", "/faturas/integridade", admin, null));
+        audita("fecharPeriodo", "fecho_periodo", "FECHAR", () -> feito(201, pedir("POST", mes + "/fecho", admin, Map.of("id", UUID.randomUUID()))));
+        audita("reabrirPeriodo", "fecho_periodo", "REABRIR", () -> feito(200, pedir("POST", mes + "/reabertura", admin, motivo)));
+        var apuramento = feito(200, pedir("GET", mes, admin, null)).corpo().get("apuramento").get("id").asString();
+        audita("declararIva", "apuramento_iva", "DECLARAR", () -> feito(200, pedir("POST", mes + "/iva/declaracao", admin, Map.of("apuramento", apuramento, "entregueEm", "2027-01-10", "referencia", "AT-1"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */

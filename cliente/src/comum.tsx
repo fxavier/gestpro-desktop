@@ -17,6 +17,7 @@ import { Link } from '@tanstack/react-router';
 import { useSessao } from './contexto';
 import { emDinheiro, emQuantidade } from './dinheiro';
 import { estadoDoDocumento } from './estadosDeCompra';
+import { mesPorExtenso } from './maputo';
 import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 /** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
@@ -127,6 +128,9 @@ const ROTULOS: Record<string, string> = {
   minimo: 'De',
   maximo: 'Até',
   aprovadores: 'Aprovadores',
+  mes: 'Mês',
+  entregueEm: 'Entregue em',
+  integridadeAceite: 'Motivo para fechar assim',
 };
 
 /** O nome de cada item das listas do contrato. */
@@ -222,6 +226,13 @@ export function Erro({ erro, semFoco }: { erro: unknown; semFoco?: boolean }) {
         <p>
           <Link to="/facturas/$id" params={{ id: erro.detalhes.fatura }}>
             Ver essa factura
+          </Link>
+        </p>
+      )}
+      {erro instanceof Recusa && erro.codigo === 'PERIODO_ANTERIOR_POR_APURAR' && erro.detalhes.mes && (
+        <p>
+          <Link to="/periodos/$mes" params={{ mes: erro.detalhes.mes }}>
+            Abrir {mesPorExtenso(erro.detalhes.mes)}
           </Link>
         </p>
       )}

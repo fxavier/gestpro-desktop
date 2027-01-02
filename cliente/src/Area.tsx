@@ -46,6 +46,7 @@ import { NotaDeCredito, NotasDeCredito } from './NotasDeCredito';
 import { NotaDeDebito, NotasDeDebito } from './NotasDeDebito';
 import { NovaFactura } from './NovaFactura';
 import { Numeracao, useRegisto } from './Numeracao';
+import { Mes, Periodos } from './Periodos';
 import { MeuPin } from './Pin';
 import { PedidoDeCompra, PedidosDeCompra } from './PedidosDeCompra';
 import { Pos } from './Pos';
@@ -117,6 +118,8 @@ function criarRouter() {
       rota('/balancete', Balancete),
       rota('/balancete/$de/$ate', Balancete),
       rota('/balancete/$de/$ate/$codigo', LancamentosDaConta),
+      rota('/periodos', Periodos),
+      rota('/periodos/$mes', Mes),
       rota('/lancamentos/$id', Lancamento),
       rota('/integridade', Integridade),
       rota('/facturas', Facturas),
@@ -307,6 +310,7 @@ function MenuDeAreas() {
     { para: '/contas-a-pagar', nome: 'Contas a pagar', visivel: pode('fornecedores:ver') },
     { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
     { para: '/balancete', nome: 'Balancete', visivel: !soVende && pode('financas:relatorios:leitura') },
+    { para: '/periodos', nome: 'IVA e fecho do mês', visivel: !soVende && pode('financas:iva:mapas') },
     { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
     { para: '/notas-credito', nome: 'Notas de crédito', visivel: faturacao && pode('faturacao:leitura') },
     { para: '/notas-debito', nome: 'Notas de débito', visivel: faturacao && pode('faturacao:leitura') },

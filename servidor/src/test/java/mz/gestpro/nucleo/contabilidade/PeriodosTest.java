@@ -34,7 +34,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Se um mês aceita um lançamento, e as trancas que o seguram assim. Ainda ninguém apura nem fecha: aqui as linhas inserem-se por SQL, e cada
+ * Se um mês aceita um lançamento, e as trancas que o seguram assim. Aqui as linhas inserem-se por SQL, sem as regras de quem apura e fecha, e cada
  * teste desfaz o que fez. O mês é de 2025, já passado, salvo onde se diz o contrário.
  */
 @TesteDoServidor
@@ -46,6 +46,7 @@ class PeriodosTest {
     @Autowired Lancamentos lancamentos;
     @Autowired LancamentosNaBase naBase;
     @Autowired Periodos periodos;
+    @Autowired Meses meses;
     @Autowired DSLContext bd;
     @Autowired PlatformTransactionManager gestor;
 
@@ -76,6 +77,7 @@ class PeriodosTest {
             assertThat(lancamentos.aceitaLancamento(em(MES), false)).isEqualTo(naoFiscal == null);
             exigir(fiscal, true);
             exigir(naoFiscal, false);
+            assertThat(meses.ler().estado(MES)).as("quem consulta vê o mesmo que quem lança").isEqualTo(periodos.estado(MES));
         });
     }
 
