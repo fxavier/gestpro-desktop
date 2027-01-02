@@ -1,6 +1,6 @@
 #!/bin/bash
 # uso: suite.sh <pasta servidor> [args gradle]; resume o resultado
-. "$(cd "$(dirname "$0")" && pwd)/env.sh"; cd "$1"; shift
+. "$(cd "$(dirname "$0")" && pwd)/env.sh"; cd "$1" || exit 1; shift
 l=$F/.ferramentas/registos/suite-$$.log
 $PESADO ./gradlew test --console=plain "$@" >$l 2>&1; e=$?
 grep -E "FAILED$|BUILD|error:|warning:" $l | head -20
