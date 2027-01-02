@@ -221,7 +221,7 @@ Cada tipo diz em `Series.Tipo` o que se lhe aplica. Acrescentar um tipo obriga a
 
 ### Marca de ensaio
 
-Por fazer. Um documento que saia sem ela não se corrige: o PDF guarda-se para sempre com o seu SHA-256, e o papel já está na mão do cliente. Por isso **quem escreve em `natureza`, o `ENS-` e esta marca entram na mesma versão**, e até lá não se emite nada numa Instalação de um cliente com uma Licença `DEMONSTRACAO`. Na mesma versão vai também a migração que grava `false` nas bases com séries e sem linha em `natureza`.
+Por fazer. Um documento que saia sem ela não se corrige: o PDF guarda-se para sempre com o seu SHA-256, e o papel já está na mão do cliente. Por isso **quem escreve em `natureza`, o `ENS-` e esta marca entram na mesma versão**, e até lá não se emite nada numa Instalação de um cliente com uma Licença `DEMONSTRACAO`. Na mesma versão vai também a migração que grava `false` nas bases sem linha em `natureza` que já tenham alguma série ou alguma factura, mesmo que só em papel: a V26 olhou só às séries.
 
 Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
 
@@ -242,7 +242,7 @@ Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
 - Nos documentos decide-se pelo número, para quem os compõe não precisar da base e para um PDF gerado anos depois sair igual. Uma factura em papel não tem PDF nem talão nosso, e o número dela nunca tem a forma `ENS-…`; no CSV leva a marca da base.
 - **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (mapa do IVA, pedidos de compra, balancete) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
 
-**Onde o cliente lê.** `GET /saude` ganha `ensaio`, que já hoje se pede antes da sessão e de tempos a tempos, como a faixa do pacote de teste. É `true` se `natureza` o disser; sem linha em `natureza` e sem séries, conforme o tipo da Licença em vigor; `false` em todos os outros casos. Sem base de dados não vem, e o cliente mantém o que mostrava. Não diz nada do cliente nem da Licença. Um Posto antigo ignora o campo e não mostra a faixa, e por isso esta versão tem de subir a menor (`x.y`), que já o obriga a actualizar-se.
+**Onde o cliente lê.** `GET /saude` ganha `ensaio`, que já hoje se pede antes da sessão e de tempos a tempos, como a faixa do pacote de teste. É `true` se `natureza` o disser; sem linha em `natureza`, sem séries e sem facturas, conforme o tipo da Licença em vigor; `false` em todos os outros casos. Sem base de dados não vem, e o cliente mantém o que mostrava. Não diz nada do cliente nem da Licença. Um Posto antigo ignora o campo e não mostra a faixa, e por isso esta versão tem de subir a menor (`x.y`), que já o obriga a actualizar-se.
 
 Provas: as três marcas juntas no PDF, legíveis e em todas as folhas; o SHA-256 do ficheiro guardado é o do ficheiro marcado, e é esse que vai na exportação e na cópia; factura, factura-recibo, as duas notas, talão nas três larguras e resumo de caixa; numa base normal nenhum octeto muda (`TaloesDeReferenciaTest` e os PDF de referência ficam como estão); `ensaio` antes e depois da primeira série, com e sem Licença.
 
