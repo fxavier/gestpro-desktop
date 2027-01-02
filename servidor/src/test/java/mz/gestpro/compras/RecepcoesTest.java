@@ -246,6 +246,38 @@ class RecepcoesTest extends CenarioDeRecepcoes {
         assertThat(colunas("SELECT l.periodo FROM lancamento l JOIN conta_pagar c ON c.lancamento = l.id WHERE c.origem_id = ?::uuid", id(r))).containsExactly("2026-12");
     }
 
+    /** Só o envio o recusa: o que já se encomendou recebe-se e paga-se. */
+    @Test
+    void umFornecedorDesactivadoSoNaoRecebePedidosNovos() {
+        var a = pedido(List.of(livre("2", "10")));
+        encomendado(a);
+        var actividade = "/fornecedores/" + a.get("fornecedor") + "/activacao";
+        feito(204, pedir("DELETE", actividade, admin, null));
+        recusa(FORNECEDOR_INACTIVO, () -> passar(a, "envio", null));
+        assertThat(estado(lido(a))).isEqualTo("RASCUNHO");
+        feito(204, pedir("PUT", actividade, admin, null));
+        passou(a, "envio", null);
+        feito(204, pedir("DELETE", actividade, admin, null));
+        recusa(DOCUMENTO_NOUTRO_ESTADO, () -> passar(a, "envio", null));
+        passou(a, "confirmacao", null);
+        passou(a, "transito", null);
+        var r = com(recepcao(chegou(1, "1")), "armazem", null);
+        var conta = daRecepcao(recebido(a, r), r).get("conta").get("id").asString();
+        var banco = criado("/contas-bancarias", Map.of("nome", "Banco " + unico(), "tipo", "BANCO", "conta", "121")).texto("id");
+        criado("/contas-a-pagar/" + conta + "/pagamentos", Map.of("id", UUID.randomUUID(), "valor", "11.60", "pagoEm", INICIO, "meio", "TRANSFERENCIA", "contaBancaria", banco));
+    }
+
+    /** É o do produto de hoje, e não o do dia do pedido. */
+    @Test
+    void cadaLinhaDizSeOProdutoControlaStock() {
+        var ficha = Map.<String, Object>of("sku", "P" + unico(), "nome", "Montagem", "unidadeMedida", "un", "precoVenda", "100", "categoriaIva", "NORMAL", "controlaStock", false);
+        var produto = criado("/produtos", ficha).texto("id");
+        var p = pedido(List.of(doProduto(produto, "1", "10"), livre("1", "10"), doProduto(criarProduto(), "1", "10")));
+        assertThat(lista(encomendado(p), "linhas", "controlaStock")).containsExactly(List.of("false"), List.of("false"), List.of("true"));
+        feito(200, pedir("PUT", "/produtos/" + produto, admin, com(ficha, "controlaStock", true)));
+        assertThat(lista(lido(p), "linhas", "controlaStock")).containsExactly(List.of("true"), List.of("false"), List.of("true"));
+    }
+
     @Test
     void osIndicadoresSeguemOsEstados() {
         var antes = pedir("GET", "/compras/pedidos", admin, null).corpo().get("indicadores");

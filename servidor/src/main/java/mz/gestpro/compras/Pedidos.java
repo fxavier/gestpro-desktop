@@ -82,10 +82,13 @@ class Pedidos {
 
     record Pagina(List<Resumo> itens, int total, Indicadores indicadores) {}
 
-    /** @param recebida só o que se aceitou */
+    /**
+     * @param recebida      só o que se aceitou
+     * @param controlaStock o do produto de hoje; falso sem produto. Serve ao ecrã para pedir o armazém: quem decide é {@link Recepcoes}
+     */
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record LinhaGravada(int ordem, UUID produto, String descricao, String unidadeMedida, String quantidade, String precoUnitario, String desconto, String taxaIva, String total, String observacoes,
-        String recebida, String emFalta) {}
+        String recebida, String emFalta, boolean controlaStock) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record LinhaDaRecepcao(int ordem, int pedidoLinha, String recebida, String aceite, String rejeitada, String motivoRejeicao, String observacoes) {}
@@ -233,6 +236,7 @@ class Pedidos {
     Pedido enviar(UUID id, UUID autor) {
         var circuito = aprovacoes.trancarCircuito(Aprovavel.PEDIDO_COMPRA);
         var r = trancarEm(id, Set.of(Estado.RASCUNHO));
+        exigirActivo(r.getFornecedor());
         aprovacoes.abrir(circuito, id, r.getTotal());
         return passar(r, Estado.ENVIADO, null, "ENVIAR", autor);
     }
@@ -370,13 +374,15 @@ class Pedidos {
     private Pedido pedido(PedidoCompraRecord r) {
         var linhas = linhas(r.getId());
         var aceite = aceite(r.getId(), linhas.size());
+        var fichas = produtos.obter(linhas.stream().map(Linha::produto).filter(Objects::nonNull).collect(Collectors.toSet()));
         return new Pedido(r.getId(), r.getNumero(), r.getData(), r.getFornecedor(), fornecedores.obter(Set.of(r.getFornecedor())).get(r.getFornecedor()).nome(),
             referencia(REQUISICAO_COMPRA, REQUISICAO_COMPRA.ID, REQUISICAO_COMPRA.NUMERO, r.getRequisicao()), referencia(COTACAO_COMPRA, COTACAO_COMPRA.ID, COTACAO_COMPRA.NUMERO, r.getCotacao()),
             r.getSubtotal().toPlainString(), r.getDesconto().toPlainString(), r.getIva().toPlainString(), r.getTotal().toPlainString(), r.getCondicoesPagamento(), r.getPrazoEntregaDias(), r.getEntregaPrevista(),
             r.getEnderecoEntrega(), r.getObservacoes(), Estado.valueOf(r.getEstado()), r.getMotivoFim(), r.getCriadoEm(), IntStream.range(0, linhas.size()).mapToObj(i -> {
                 var l = linhas.get(i);
                 return new LinhaGravada(i + 1, l.produto(), l.descricao(), l.unidadeMedida(), l.quantidade().toPlainString(), l.precoUnitario().toPlainString(), l.desconto().toPlainString(),
-                    l.taxaIva().stripTrailingZeros().toPlainString(), l.total().toPlainString(), l.observacoes(), aceite[i].toPlainString(), l.quantidade().subtract(aceite[i]).toPlainString());
+                    l.taxaIva().stripTrailingZeros().toPlainString(), l.total().toPlainString(), l.observacoes(), aceite[i].toPlainString(), l.quantidade().subtract(aceite[i]).toPlainString(),
+                    l.produto() != null && fichas.get(l.produto()).controlaStock());
             }).toList(), aprovacoes.niveis(Aprovavel.PEDIDO_COMPRA, r.getId(), r.getEstado().equals(Estado.ENVIADO.name())), recepcoes(r.getId()));
     }
 
