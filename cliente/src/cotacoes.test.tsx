@@ -274,7 +274,7 @@ it('uma validade já passada não segue; a de hoje segue', async () => {
   await clicar(u, 'Nova cotação');
   await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), -1), Descrição: 'Lona', Unidade: 'm2', Quantidade: '1' });
   await clicar(u, 'Rever a cotação');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Válida até: A validade não pode ter já passado.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Válida até: Pelo relógio deste computador, a validade já passou.');
   expect(screen.getByLabelText('Válida até')).toBeInvalid();
   await preencher(u, { 'Válida até': diaMais(new Date().toISOString(), 0) });
   await clicar(u, 'Rever a cotação');

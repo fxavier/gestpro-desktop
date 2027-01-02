@@ -1,5 +1,5 @@
 import { screen, waitFor, within } from '@testing-library/react';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { diaMais } from './maputo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, abrirArea, clicar, comSessao, corpos, entrar, escolher, perdida, preencher, procurar } from './testes/apoio';
@@ -306,7 +306,7 @@ it('uma data futura, ou de outro ano numa requisição que já tem número, não
   await clicar(u, 'Alterar');
   await preencher(u, { Data: diaMais(new Date().toISOString(), 1) });
   await clicar(u, 'Gravar alterações');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: Pelo relógio deste computador, esta data é futura.');
   await preencher(u, { Data: '2025-12-31' });
   await clicar(u, 'Gravar alterações');
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Data: O ano não pode mudar: o número da requisição é desse ano.'));
@@ -338,4 +338,20 @@ it('a recusa fica à vista quando o documento passa ao nível seguinte, e a deci
   // O que se escolheu era para o nível anterior.
   expect(screen.getByLabelText('Decisão')).toHaveValue('');
   expect(screen.getByLabelText('Observações da decisão')).toHaveValue('');
+});
+
+it('com o Posto um dia atrasado altera-se uma requisição de hoje, se não se mexer na data', async () => {
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T10:00:00Z') });
+  try {
+    const r = requisicao({ data: '2026-12-10T08:00:00.000Z' });
+    const s = servidor({ r });
+    s.rotas['PUT /compras/requisicoes/{id}'] = () => resposta(200, r);
+    const u = await abrirRequisicao(s);
+    await clicar(u, 'Alterar');
+    await preencher(u, { Departamento: 'Armazém' });
+    await clicar(u, 'Gravar alterações');
+    await waitFor(() => expect(corpos(s, '/compras/requisicoes/r1')).toMatchObject([{ data: '2026-12-10T08:00:00.000Z', departamento: 'Armazém' }]));
+  } finally {
+    vi.useRealTimers();
+  }
 });
