@@ -777,3 +777,18 @@ it('sem permissão de exportar não há documentos do mês', async () => {
   await abrirMes(servidor(FECHADO).simulador);
   expect(screen.queryByRole('button', { name: /Guardar para o contabilista/ })).not.toBeInTheDocument();
 });
+
+it('se a rede cair a meio do fecho, o que se respondeu fica, e repetir leva o mesmo id', async () => {
+  const { simulador, fechar } = comFecho();
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => Promise.reject({ codigo: 'SERVIDOR_INACESSIVEL' });
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => fechar(corpo);
+  await utilizador.click(within(await screen.findByRole('alertdialog', { name: 'Servidor indisponível' })).getByRole('button', { name: 'Tentar novamente' }));
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByText(/^Mês fechado/);
+  const [primeiro, segundo] = corposDoFecho(simulador).map((c) => c.id);
+  expect(segundo).toBe(primeiro);
+});
