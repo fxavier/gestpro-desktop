@@ -511,4 +511,60 @@ export async function percursoDeCompras(prova, { palavraPasse, terminal: codigoD
   );
   assert.equal((await api('GET', `/compras/pedidos/${idDoRecusado}`)).estado, 'RASCUNHO');
   passo('Compras: um pedido a um fornecedor desactivado não se envia, e fica em rascunho');
+
+  // ---------------------------------------------------------------- 9. uma linha por palavras, à taxa reduzida
+
+  // Retira-se antes a primeira linha: a taxa que se escolheu na segunda tem de ir com ela.
+  const livros = { descricao: 'Livro de receitas', unidadeMedida: 'un', quantidade: '3', preco: '129,99' };
+  await fazer(
+    async () => {
+      await abrir('Pedidos de compra');
+      await carregar('Novo pedido');
+      await preencher({ Fornecedor: VENCEDOR.nome });
+      await carregar(`Escolher ${VENCEDOR.nome}`);
+      await preencher({ 'Condições de pagamento': '30 dias', 'Prazo de entrega (dias)': '5', 'Endereço de entrega': 'Av. 24 de Julho, 100' });
+      await preencher({ Descrição: 'Engano', Unidade: 'un', Quantidade: '1', 'Preço unitário, sem IVA (MT)': '1' }, grupo('Linha 1'));
+      await carregar('Juntar linha');
+      const segundaLinha = grupo('Linha 2');
+      await preencher(
+        { Descrição: livros.descricao, Unidade: livros.unidadeMedida, Quantidade: livros.quantidade, 'Preço unitário, sem IVA (MT)': livros.preco },
+        segundaLinha,
+      );
+      await escolher('Taxa de IVA', '5%', segundaLinha);
+      await carregar('Retirar linha 1');
+      await carregar('Rever o pedido');
+      await diz('alertdialog', `${livros.descricao}: IVA a 5%`);
+      await carregar('Confirmar e criar');
+      await elemento('//main//h1[starts-with(normalize-space(),"Pedido de compra ")]');
+      await linha('Linhas', livros.descricao, '5%');
+    },
+    () =>
+      api('POST', '/compras/pedidos', {
+        id: randomUUID(),
+        fornecedor: vencedor,
+        data: new Date(),
+        condicoesPagamento: '30 dias',
+        prazoEntregaDias: 5,
+        entregaPrevista: diaDeMaputo(5),
+        enderecoEntrega: 'Av. 24 de Julho, 100',
+        linhas: [{ descricao: livros.descricao, unidadeMedida: livros.unidadeMedida, quantidade: livros.quantidade, precoUnitario: decimal(livros.preco), taxaIva: '0.05' }],
+      }),
+  );
+  const aCincoPorCento = (await api('GET', `/compras/pedidos?fornecedor=${vencedor}&estado=RASCUNHO`)).itens;
+  assert.equal(aCincoPorCento.length, 1);
+  const reduzido = await api('GET', `/compras/pedidos/${aCincoPorCento[0].id}`);
+  const baseDosLivros = BigInt(livros.quantidade) * centimos(livros.preco);
+  assert.deepEqual(
+    [reduzido.linhas.map((l) => [l.descricao, l.produto, Number(l.taxaIva)]), reduzido.subtotal, reduzido.iva, reduzido.total],
+    [
+      [[livros.descricao, undefined, 0.05]],
+      naApi(baseDosLivros),
+      naApi(arredondar(baseDosLivros * 5n, 100n)),
+      naApi(arredondar(baseDosLivros * 105n, 100n)),
+    ],
+    'A taxa e o total da linha por palavras',
+  );
+  // Um pedido por receber não mexe na contabilidade: os saldos são os que já se conferiram.
+  assert.deepEqual(await contas(), depois);
+  passo(`Compras: uma linha por palavras a 5%, depois de se retirar outra, fica com essa taxa e ${escrito(centimos(reduzido.total))} de total`);
 }
