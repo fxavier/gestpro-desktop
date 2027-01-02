@@ -674,7 +674,7 @@ export interface paths {
         put?: never;
         /**
          * @description Salda as contas do IVA das vendas do mês e lança o apuramento no último instante dele. Não há custo das vendas, nem IVA das compras: o valor é o «IVA liquidado nas vendas», nunca «a pagar».
-         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
+         *     Recusas: RELOGIO_RECUADO, PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
          */
         post: operations["apurarIva"];
         delete?: never;
@@ -718,6 +718,7 @@ export interface paths {
         put?: never;
         /**
          * @description Regista que a declaração foi entregue fora do sistema. É definitivo, e pode fazer-se antes ou depois do fecho. `entregueEm` não é anterior ao fim do mês nem futura: PEDIDO_INVALIDO.
+         *     `apuramento` é o que quem declara viu. Se já não for o activo, porque entretanto se estornou, mesmo que se tenha apurado outra vez, dá PERIODO_NAO_APURADO e nada se grava. Quem declarou é quem tem a sessão: não vai no pedido.
          *     Recusas: PERIODO_NAO_APURADO, IVA_JA_DECLARADO.
          */
         post: operations["declararIva"];
@@ -758,8 +759,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe.
-         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
+         * @description O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe, enquanto estiver em vigor. Um `id` de um fecho que se reabriu, ou de outro mês, dá OPERACAO_JA_REGISTADA: fechar outra vez leva outro.
+         *     Recusas: RELOGIO_RECUADO, PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
          *     Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
          */
         post: operations["fecharPeriodo"];
@@ -4816,7 +4817,7 @@ export interface components {
             taxa?: components["schemas"]["Taxa"];
             base?: components["schemas"]["Saldo"];
             imposto: components["schemas"]["Saldo"];
-            /** @description Entre o imposto lançado e o dos documentos, só acima de 0,01 */
+            /** @description O imposto lançado menos o dos documentos, com sinal, só acima de 0,01. Vem só na linha sem taxa nem base, a do que se lançou sem documento */
             divergencia?: components["schemas"]["Saldo"];
         };
         ApuramentoDoIva: {
@@ -4846,6 +4847,25 @@ export interface components {
             declaracao?: components["schemas"]["DeclaracaoDoIva"];
         };
         DeclaracaoDoIva: {
+            /** Format: date */
+            entregueEm: string;
+            referencia: string;
+            /** Format: uuid */
+            por: string;
+            /** @description O nome de hoje de quem declarou */
+            porNome: string;
+            /**
+             * Format: date-time
+             * @description Quando se registou aqui
+             */
+            em: string;
+        };
+        NovaDeclaracaoDoIva: {
+            /**
+             * Format: uuid
+             * @description O que se viu: tem de ser ainda o activo
+             */
+            apuramento: string;
             /** Format: date */
             entregueEm: string;
             referencia: string;
@@ -6857,7 +6877,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["DeclaracaoDoIva"];
+                "application/json": components["schemas"]["NovaDeclaracaoDoIva"];
             };
         };
         responses: {

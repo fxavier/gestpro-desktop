@@ -13,6 +13,7 @@ import java.util.TreeMap;
 import mz.gestpro.nucleo.Lancamentos.Lado;
 import mz.gestpro.nucleo.contabilidade.ApuramentoDoIva.Movimento;
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import mz.gestpro.nucleo.DocumentosComIva;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -153,7 +154,7 @@ class ApuramentoDoIvaTest {
 
     /** Ignorá-las escondia dinheiro: a 44343 pede o pro rata, e a 4435 e a 4438 só o apuramento as mexe. */
     @ParameterizedTest
-    @ValueSource(strings = {"44343", "4434", "443", "4435", "4438", "411"})
+    @ValueSource(strings = {"44343", "4434", "443", "4435", "4438", "4421", "411"})
     void recusaOSaldoQueNaoSabeTratar(String conta) {
         for (var lado : List.of(" D ", " C "))
             assertThatThrownBy(() -> apurar("44331 C 100; " + conta + lado + "0.01", "0"))
@@ -188,14 +189,16 @@ class ApuramentoDoIvaTest {
                 .allSatisfy(c -> assertThatThrownBy(c).isInstanceOf(IllegalArgumentException.class));
     }
 
-    /** Os do gespro, os da bancada, a tolerância à justa e os meios cêntimos, que arredondam para longe do zero. */
+    /** O que a conta das vendas tem e os documentos não explicam, à justa da tolerância e para os dois lados. */
     @ParameterizedTest
-    @CsvSource({
-        ", 0.16, 160, ", "1000, , 160, ", "1000, 0.160000, 160, ", "1000.0625, 0.160000, 160.00, ", "1000, 0.16, 165.00, 5.00", "1000, 0.16, 155.00, 5.00",
-        "2050.30, 0.1600, 328.00, 0.05", "1100.00, 0.1600, 176.00, ",
-        "1000, 0.16, 160.01, ", "1000, 0.16, 160.02, 0.02", "100.03, 0.16, 15.99, ", "0, 0.16, 5.00, 5.00",
-        "0.50, 0.05, 0.01, 0.02", "-0.50, 0.05, -0.01, 0.02", "-600, 0.16, -96.00, "})
-    void divergencia(BigDecimal base, BigDecimal taxa, BigDecimal imposto, BigDecimal esperada) {
-        assertThat(ApuramentoDoIva.divergencia(base, taxa, imposto)).isEqualTo(esperada);
+    @CsvSource({"C 21.00, 5.00", "C 11.00, -5.00", "C 16.01, ", "C 15.99, ", "C 16.02, 0.02", "C 15.98, -0.02"})
+    void divergencia(String lancado, String esperada) {
+        var linhas = Apuramentos.linhas(apurar("44331 " + lancado, "0").partidas(), List.of(new DocumentosComIva.BasePorTaxa(new BigDecimal("0.16"), new BigDecimal("100.10"), new BigDecimal("16.00"))));
+        assertThat(linhas.get(0).divergencia()).isNull();
+        assertThat(linhas.get(1)).satisfies(l -> {
+            assertThat(l.base()).isNull();
+            assertThat(l.imposto()).isEqualTo(new BigDecimal(lancado.substring(2)).subtract(new BigDecimal("16.00")));
+            assertThat(l.divergencia()).isEqualTo(esperada == null ? null : new BigDecimal(esperada));
+        });
     }
 }

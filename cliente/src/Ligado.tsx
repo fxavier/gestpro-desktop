@@ -139,6 +139,7 @@ export function Ligado({
       diagnostico: () => guardar((t) => nativa.guardarDiagnostico(t)),
       exportacao: () => guardar((t) => nativa.guardarExportacao(t)),
       documentosDoMes: (mes) => guardar((t) => nativa.guardarDocumentosDoMes(mes, t)),
+      mapaDoIva: (mes) => guardar((t) => nativa.guardarMapaDoIva(mes, t)),
     };
   }, [nativa, tratar]);
   const pedir = useCallback(

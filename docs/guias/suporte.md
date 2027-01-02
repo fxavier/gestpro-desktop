@@ -257,6 +257,17 @@ Durante a paragem, o cliente passa facturas em papel. Depois, «Facturas» → �
 2. Servidor primeiro, depois os Postos.
 3. Nunca uma versão antiga. Não há volta atrás automática: se falhar, escalar sem apagar nada.
 
+## Fechar o mês
+
+Passo a passo no guia do cliente, ponto 19. Ecrã «IVA e fecho do mês»: «Apurar o IVA», «Registar a declaração», «Fechar o mês», e para corrigir «Estornar o apuramento» e «Reabrir o mês».
+
+- É só o IVA das vendas, sem custo das vendas nem IVA das compras; o fecho fica gravado com esse aviso. **Validação do contabilista por obter.** O que se entrega à AT continua a sair do sistema actual.
+- Recusado ao fechar: «O que falta para fechar» diz o quê. Caixas abertos e mês anterior por fechar resolve-os o cliente; «Verificar agora» faz a verificação que faltar.
+- Facturas ou notas que não batem certo: diagnóstico e escalar. Só quem pode reabrir (Administrador) fecha mesmo assim, com um motivo que fica gravado; não o sugerir sem ver o diagnóstico.
+- Débitos e créditos diferentes: não devia acontecer. Diagnóstico e escalar.
+- Declaração registada por engano: não se desfaz. Escalar.
+- Relógio atrasado: não se apura nem se fecha até o acertar.
+
 ## O que dizer com honestidade
 
 - Os instaladores não estão assinados; o Windows e o macOS avisam.
@@ -269,7 +280,6 @@ Durante a paragem, o cliente passa facturas em papel. Depois, «Facturas» → �
 Decidido, mas **ainda não feito**:
 
 - Actualização dos Postos pelo próprio programa, com reversão automática. Ubuntu: `.deb`, com a pasta sem internet como recurso.
-- Fecho do mês sem custo das vendas, com aviso gravado, só com o IVA das vendas. **Validação do contabilista por obter.**
 
 Também em falta:
 

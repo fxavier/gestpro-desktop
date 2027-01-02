@@ -62,6 +62,8 @@ export interface LigacaoNativa {
   guardarExportacao(testemunho: string): Promise<Resposta>;
   /** O mesmo com o CSV dos documentos de um mês, AAAA-MM. */
   guardarDocumentosDoMes(mes: string, testemunho: string): Promise<Resposta>;
+  /** O mesmo com o mapa do IVA apurado de um mês, AAAA-MM. */
+  guardarMapaDoIva(mes: string, testemunho: string): Promise<Resposta>;
   obterLigacao(): Promise<Ligacao | null>;
   /** Só guarda depois de falar com o servidor e confirmar o certificado. */
   definirLigacao(ligacao: Ligacao): Promise<void>;

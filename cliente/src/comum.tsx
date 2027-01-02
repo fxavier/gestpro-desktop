@@ -16,6 +16,7 @@ import { flushSync } from 'react-dom';
 import { Link } from '@tanstack/react-router';
 import { useSessao } from './contexto';
 import { emDinheiro, emQuantidade } from './dinheiro';
+import { mesPorExtenso } from './maputo';
 import { mensagemDe, MENSAGENS_ERRO, Recusa, type CodigoErro, type Esquemas } from './servidor';
 
 /** Título de um ecrã: recebe o foco quando o ecrã aparece, para quem usa o teclado ou um leitor de ecrã. */
@@ -91,6 +92,10 @@ const ROTULOS: Record<string, string> = {
   contaCredito: 'Conta a creditar',
   conteudo: 'Ficheiro',
   nomeFicheiro: 'Nome do ficheiro',
+  mes: 'Mês',
+  entregueEm: 'Entregue em',
+  referencia: 'Referência',
+  integridadeAceite: 'Motivo para fechar assim',
 };
 
 /** «linhas[0].quantidade» é «Linha 1, Quantidade». */
@@ -176,6 +181,13 @@ export function Erro({ erro, semFoco }: { erro: unknown; semFoco?: boolean }) {
         <p>
           <Link to="/facturas/$id" params={{ id: erro.detalhes.fatura }}>
             Ver essa factura
+          </Link>
+        </p>
+      )}
+      {erro instanceof Recusa && erro.codigo === 'PERIODO_ANTERIOR_POR_APURAR' && erro.detalhes.mes && (
+        <p>
+          <Link to="/periodos/$mes" params={{ mes: erro.detalhes.mes }}>
+            Abrir {mesPorExtenso(erro.detalhes.mes)}
           </Link>
         </p>
       )}

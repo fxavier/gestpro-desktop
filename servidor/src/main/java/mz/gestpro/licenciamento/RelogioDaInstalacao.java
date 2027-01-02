@@ -12,13 +12,14 @@ import java.time.Instant;
 import java.util.Optional;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.HoraDoServidor;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /** O último instante visto, para detectar um relógio recuado. Só um desbloqueio assinado o faz recuar. */
 @Service
-public class RelogioDaInstalacao {
+public class RelogioDaInstalacao implements HoraDoServidor {
     private static final Duration ATRASO_ACEITE = Duration.ofMinutes(5);
     /**
      * Grava-se no máximo uma vez por minuto, a partir das consultas da licença. O que se perde: até um minuto do
@@ -36,6 +37,13 @@ public class RelogioDaInstalacao {
         this.clock = clock;
     }
 
+    @Override
+    public Instant agora() {
+        var agora = clock.instant();
+        return ultimo().filter(agora::isBefore).orElse(agora);
+    }
+
+    @Override
     public boolean recuado() {
         return ultimo().filter(u -> clock.instant().isBefore(u.minus(ATRASO_ACEITE))).isPresent();
     }

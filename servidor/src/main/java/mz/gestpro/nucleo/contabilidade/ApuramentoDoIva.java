@@ -1,6 +1,5 @@
 package mz.gestpro.nucleo.contabilidade;
 
-import static java.math.RoundingMode.HALF_UP;
 import static java.math.RoundingMode.UNNECESSARY;
 
 import java.math.BigDecimal;
@@ -24,7 +23,6 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
 
     private static final String APURAMENTO = "4435", A_PAGAR = "4437", A_RECUPERAR = "4438";
     private static final String HISTORICO = "Apuramento do IVA";
-    private static final BigDecimal TOLERANCIA = new BigDecimal("0.01");
 
     /** O que o mês lançou numa conta do IVA, fora o próprio apuramento. */
     record Movimento(String conta, BigDecimal debitos, BigDecimal creditos) {
@@ -69,16 +67,6 @@ record ApuramentoDoIva(List<Partida> partidas, BigDecimal liquidado, BigDecimal 
             lancar(partidas, A_PAGAR, saldo.negate());
         }
         return new ApuramentoDoIva(List.copyOf(partidas), liquidado, dedutivel, regularizacoes, credito, saldo);
-    }
-
-    /**
-     * Quanto o imposto lançado se afasta da base vezes a taxa, ou {@code null} se não passar de um cêntimo ou se não houver
-     * base ou taxa. Num mês de devoluções a base e o imposto vêm ambos negativos.
-     */
-    static BigDecimal divergencia(BigDecimal base, BigDecimal taxa, BigDecimal imposto) {
-        if (base == null || taxa == null) return null;
-        var diferenca = base.multiply(taxa).setScale(2, HALF_UP).subtract(imposto).abs();
-        return diferenca.compareTo(TOLERANCIA) > 0 ? diferenca.setScale(2, HALF_UP) : null;
     }
 
     /** Põe a zero as contas do grupo e devolve o saldo devedor que tinham, todas juntas. */
