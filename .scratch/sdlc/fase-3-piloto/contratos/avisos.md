@@ -1,0 +1,51 @@
+# Avisos (rascunho)
+
+Destino: `docs/contratos/avisos.md`. Junta num só sítio o que precisa de atenção, com o que fazer.
+
+```java
+/** O que um módulo tem a avisar agora. Calcula-se sempre, nunca se grava. */
+public interface FonteDeAvisos { List<Aviso> avisos(); }
+public record Aviso(String codigo, Gravidade gravidade, Instant desde, Map<String, Object> dados) { enum Gravidade { AVISO, FORTE, URGENTE } }
+```
+
+`GET /avisos`: CONSULTA, com sessão, `x-transaccao: propria`. Devolve-os por gravidade.
+
+- Cada fonte tem a sua transacção e 2 s. Uma que falhe ou demore dá `AVISO_INDISPONIVEL` com o nome dela e não derruba as outras.
+- `desde` é nulo quando não se sabe; nunca se inventa.
+- `dados` só leva números, datas e códigos. Nunca nomes, NUIT nem caminhos: isto vai também no diagnóstico.
+- O texto e o «o que fazer» são do cliente, por código. Um código que o cliente não conheça mostra «Há um aviso que esta versão não conhece. Actualize este Posto.»
+- **Quem vê:** os que pedem acção de administração só aparecem a quem tem `core_tenancy:ver`. O que pára a venda aparece a todos: `DISCO_CHEIO` urgente, `RELOGIO_RECUADO`, `SERIES_POR_CONFIRMAR` e `INSTALACAO_EM_LEITURA`, que já hoje é assim. Aos outros diz-se só que chamem o administrador. Filtra o servidor.
+- O cliente pede ao entrar e de 15 em 15 minutos, e não a cada ecrã.
+
+| Código | Gravidade e quando (a ajustar no piloto) | O que fazer | Fonte |
+| --- | --- | --- | --- |
+| `COPIA_ATRASADA` | FORTE: `atrasada` de `consultarCopias`, com a mesma função | Ligar o disco das cópias; «Copiar agora» | cópias |
+| `COPIAS_POR_CONFIGURAR` | FORTE: `SEM_DESTINO`, `SEM_CODIGO` ou `SEM_ESCOLHA` | Pedir apoio para indicar o destino | cópias |
+| `RESTAURO_POR_TESTAR` | AVISO: último teste com mais de 14 dias (a Vigia testa de 7 em 7); FORTE: o último falhou | Repetir; se falhar outra vez, trocar o disco | cópias |
+| `DISCO_CHEIO` | AVISO abaixo de 2 GB; URGENTE abaixo de 500 MB. A emissão pára aos 200 MB (`RegistoDeSeries`) | Libertar espaço no disco do Servidor | núcleo |
+| `RELOGIO_RECUADO` | URGENTE | Acertar o relógio do Servidor | licenciamento |
+| `LICENCA_A_ACABAR`, `LICENCA_EM_TOLERANCIA`, `INSTALACAO_EM_LEITURA`, `PERIODO_PROVISORIO` | como hoje em `Avisos.tsx`: 30, 15 e 7 dias | Pedir a renovação | licenciamento |
+| `LIMITE_EXCEDIDO` | FORTE: `excedida`, com o que se passou: utilizadores, Postos ou armazéns | Desactivar o que está a mais ou pedir mais | licenciamento |
+| `RENOVACAO_SEM_CONTACTO` | AVISO: ligada, sem contacto há 14 dias (contados de `contacto_em`; se nunca houve, de quando se ligou ou do primeiro arranque com esta função) e a 30 dias ou menos do fim | Ligar à internet, ou pedir o ficheiro | licenciamento |
+| `TAXAS_ANTIGAS` | AVISO: pacote com mais de 180 dias. Obriga-nos a emitir um pelo menos de seis em seis meses, mesmo sem mudanças; senão o aviso não desaparece | Importar o pacote de taxas | núcleo |
+| `SERIES_POR_CONFIRMAR` | URGENTE | Abrir a decisão das séries | núcleo |
+| `INTEGRIDADE_FALHADA` | URGENTE: a última verificação deu erro | Não apagar nada; enviar o diagnóstico | faturação |
+| `ACTUALIZACAO_REPOSTA` | FORTE durante 7 dias, depois AVISO: marca em `REPOSTA`. Desaparece com uma actualização que chegue a `ACEITE` | Continua a vender; enviar o diagnóstico | arranque |
+| `MES_POR_FECHAR` | AVISO: depois do dia 10, um mês anterior com movimento por fechar. Só para quem pode fechar | Abrir o mês e ver os impedimentos | núcleo |
+
+O plano chamava `SERIE_RECUADA` ao das séries: fica `SERIES_POR_CONFIRMAR`, que já é o código da recusa. Os avisos que `Avisos.tsx` já calcula passam para aqui **no mesmo commit** em que saem de lá, para nunca aparecerem a dobrar.
+
+**Cada aviso tem um teste que o provoca por código de produção e outro que o faz desaparecer.**
+
+## Quando o Servidor não responde
+
+A base que não arranca também não deixa arrancar o servidor, e nenhuma API o pode dizer. Com `SERVIDOR_INACESSIVEL`, a janela mostra passos por ordem: cabo e rede; o computador do Servidor está ligado?; reiniciá-lo uma vez; pedir apoio. Nunca manda apagar nem reinstalar.
+
+No computador do Servidor, `gestpro-instalacao diagnostico` (administrador) faz um zip com o servidor parado:
+
+- estado dos dois serviços, versões do programa e do pacote, `versao.txt`, marca de actualização, espaço livre, tamanho das pastas;
+- os últimos registos do servidor, de um ficheiro **à parte, que o servidor escreve já filtrado** pela regra dos `RegistosRecentes` (hora, nível, classe e mensagem sem argumentos), com tamanho limitado. Liga-se na configuração do logback e não num componente do Spring: o que mais interessa aqui é o que falha antes de haver Spring, como uma migração ou a base. Os registos normais não servem: são texto já composto, com os argumentos dentro, e não se conseguem limpar depois;
+- dos registos do PostgreSQL, **só hora, gravidade e SQLSTATE**, nunca o texto: `DETAIL` pode trazer valores das linhas. Linha que não se reconheça não entra;
+- nunca `servidor.properties`, palavras-passe, chaves, Licença nem nomes de ficheiros de documentos.
+
+`DiagnosticoTest` alarga-se: semeia nome, NUIT e valores únicos e procura-os em todo o zip, também dentro dos registos. Na configuração da base mantém-se `log_error_verbosity = terse` e junta-se `%e` (SQLSTATE) a `log_line_prefix`; quem faz o zip lê só o prefixo de cada linha e a gravidade a seguir, de uma lista fixa. As bases já instaladas têm o seu `postgresql.conf`, que só se escreve ao criá-las: a actualização tem de o mudar. **[a provar]** com uma violação de chave única que traga um nome.

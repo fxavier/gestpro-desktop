@@ -1,0 +1,285 @@
+diff --git a/cliente/src-tauri/src/documentos.rs b/cliente/src-tauri/src/documentos.rs
+index 313cfb7..23e375b 100644
+--- a/cliente/src-tauri/src/documentos.rs
++++ b/cliente/src-tauri/src/documentos.rs
+@@ -75,13 +75,7 @@ pub async fn guardar_documentos_do_mes(
+     testemunho: String,
+     mes: String,
+ ) -> Result<Resposta, Falha> {
+-    // Vai no caminho do pedido e no nome do ficheiro.
+-    let e_um_mes = mes.len() == 7
+-        && mes.bytes().enumerate().all(|(i, b)| match i {
+-            4 => b == b'-',
+-            _ => b.is_ascii_digit(),
+-        });
+-    if !e_um_mes {
++    if !e_um_mes(&mes) {
+         return Err(Falha::PedidoRecusado);
+     }
+     let caminho = format!("/faturacao/documentos-do-mes/csv?mes={mes}");
+@@ -97,6 +91,31 @@ pub async fn guardar_documentos_do_mes(
+     .await
+ }
+ 
++/// O mapa do IVA apurado de um mês, `AAAA-MM`, tal como ficou gravado.
++pub async fn guardar_mapa_do_iva(
++    servidor: &Servidor,
++    pasta: Option<PathBuf>,
++    testemunho: String,
++    mes: String,
++) -> Result<Resposta, Falha> {
++    if !e_um_mes(&mes) {
++        return Err(Falha::PedidoRecusado);
++    }
++    let caminho = format!("/contabilidade/periodos/{mes}/iva/mapa");
++    let nome = format!("iva-{mes}");
++    let csv = ("text/csv", "csv");
++    guardar(servidor, pasta, testemunho, caminho, csv, &nome).await
++}
++
++/// Vai no caminho do pedido e no nome do ficheiro.
++fn e_um_mes(mes: &str) -> bool {
++    mes.len() == 7
++        && mes.bytes().enumerate().all(|(i, b)| match i {
++            4 => b == b'-',
++            _ => b.is_ascii_digit(),
++        })
++}
++
+ /// Grava nas Transferências, onde o utilizador o encontra, à medida que chega. Só tem o nome final depois de inteiro, e
+ /// nunca substitui um que lá esteja.
+ async fn guardar(
+diff --git a/cliente/src-tauri/src/lib.rs b/cliente/src-tauri/src/lib.rs
+index 9668538..0699f20 100644
+--- a/cliente/src-tauri/src/lib.rs
++++ b/cliente/src-tauri/src/lib.rs
+@@ -68,6 +68,17 @@ async fn guardar_documentos_do_mes(
+     documentos::guardar_documentos_do_mes(&servidor, transferencias, testemunho, mes).await
+ }
+ 
++#[tauri::command]
++async fn guardar_mapa_do_iva(
++    app: AppHandle,
++    servidor: State<'_, Servidor>,
++    testemunho: String,
++    mes: String,
++) -> Result<Resposta, Falha> {
++    let transferencias = app.path().download_dir().ok();
++    documentos::guardar_mapa_do_iva(&servidor, transferencias, testemunho, mes).await
++}
++
+ #[tauri::command]
+ fn obter_ligacao(servidor: State<'_, Servidor>) -> Option<Ligacao> {
+     servidor.obter()
+@@ -87,6 +98,7 @@ pub fn executar() -> tauri::Result<()> {
+             guardar_diagnostico,
+             guardar_exportacao,
+             guardar_documentos_do_mes,
++            guardar_mapa_do_iva,
+             obter_ligacao,
+             definir_ligacao,
+             comandos::listar_impressoras,
+diff --git a/cliente/src/Ligado.tsx b/cliente/src/Ligado.tsx
+index 011734d..fe38e3b 100644
+--- a/cliente/src/Ligado.tsx
++++ b/cliente/src/Ligado.tsx
+@@ -138,6 +138,7 @@ export function Ligado({
+       diagnostico: () => guardar((t) => nativa.guardarDiagnostico(t)),
+       exportacao: () => guardar((t) => nativa.guardarExportacao(t)),
+       documentosDoMes: (mes) => guardar((t) => nativa.guardarDocumentosDoMes(mes, t)),
++      mapaDoIva: (mes) => guardar((t) => nativa.guardarMapaDoIva(mes, t)),
+     };
+   }, [nativa, tratar]);
+   const pedir = useCallback(
+diff --git a/cliente/src/Periodos.tsx b/cliente/src/Periodos.tsx
+index 8d52179..ed27420 100644
+--- a/cliente/src/Periodos.tsx
++++ b/cliente/src/Periodos.tsx
+@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
+ import { aviso, BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, mudarEFocar, Titulo } from './comum';
+ import { useIndisponivel, useModulos } from './consultas';
+ import { VerLancamento } from './Contabilidade';
+-import { usePedir, useSessao } from './contexto';
++import { useDescargas, usePedir, useSessao } from './contexto';
+ import { emDinheiro, emPercentagem } from './dinheiro';
+ import { ParaOContabilista } from './DocumentosDoMes';
+ import { recusaDoCampo } from './formularios';
+@@ -118,6 +118,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
+   const pedir = usePedir();
+   const { pode } = useSessao();
+   const consultas = useQueryClient();
++  const { mapaDoIva } = useDescargas();
+   const razao = useIndisponivel('gravar');
+   // Apurar e fechar dependem de que dia é: com o relógio atrasado o servidor recusa.
+   const razaoComRelogio = useIndisponivel('emitir', 'NUCLEO');
+@@ -137,8 +138,9 @@ function DetalheDoMes({ mes }: { mes: string }) {
+     setFeito('');
+     setADecorrer(true);
+     let falha: unknown;
++    let resultado: unknown;
+     try {
+-      await pedido();
++      resultado = await pedido();
+     } catch (recusa) {
+       falha = recusa;
+       // Os que vêm na recusa são os verdadeiros, mesmo que a seguir não se consiga pedir o mês outra vez.
+@@ -157,7 +159,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
+     }
+     mudarEFocar(() => {
+       setActo(undefined);
+-      setFeito(mensagem);
++      setFeito(typeof resultado === 'string' ? `${mensagem} ${resultado}` : mensagem);
+     }, '[data-foco="feito"]');
+   }
+   const accao = (caminho: string, corpo?: unknown) => () => pedir('POST', `/contabilidade/periodos/${mes}${caminho}`, corpo);
+@@ -228,6 +230,11 @@ function DetalheDoMes({ mes }: { mes: string }) {
+               </>
+             )}
+             <div className="accoes">
++              {data.apuramento && (
++                <button type="button" className="secundario" disabled={aDecorrer} onClick={() => void fazer(() => mapaDoIva(mes), 'Ficheiro guardado em')}>
++                  Guardar o mapa do IVA (CSV)
++                </button>
++              )}
+               {data.apuramento && !declaracao && pode('financas:iva:declarar') && (
+                 <BotaoDeGravar razao={razao} disabled={aDecorrer} data-foco="declarar" onClick={() => abrir('declarar')}>
+                   Registar a declaração
+diff --git a/cliente/src/contexto.ts b/cliente/src/contexto.ts
+index 8fbf649..47e4762 100644
+--- a/cliente/src/contexto.ts
++++ b/cliente/src/contexto.ts
+@@ -55,6 +55,7 @@ export interface Descargas {
+   exportacao: () => Promise<string>;
+   /** `mes` é AAAA-MM. */
+   documentosDoMes: (mes: string) => Promise<string>;
++  mapaDoIva: (mes: string) => Promise<string>;
+ }
+ 
+ export const ContextoDescargas = createContext<Descargas | null>(null);
+diff --git a/cliente/src/ligacao/contrato.ts b/cliente/src/ligacao/contrato.ts
+index 7ac540c..c68f927 100644
+--- a/cliente/src/ligacao/contrato.ts
++++ b/cliente/src/ligacao/contrato.ts
+@@ -62,6 +62,8 @@ export interface LigacaoNativa {
+   guardarExportacao(testemunho: string): Promise<Resposta>;
+   /** O mesmo com o CSV dos documentos de um mês, AAAA-MM. */
+   guardarDocumentosDoMes(mes: string, testemunho: string): Promise<Resposta>;
++  /** O mesmo com o mapa do IVA apurado de um mês, AAAA-MM. */
++  guardarMapaDoIva(mes: string, testemunho: string): Promise<Resposta>;
+   obterLigacao(): Promise<Ligacao | null>;
+   /** Só guarda depois de falar com o servidor e confirmar o certificado. */
+   definirLigacao(ligacao: Ligacao): Promise<void>;
+diff --git a/cliente/src/ligacao/tauri.test.ts b/cliente/src/ligacao/tauri.test.ts
+index b4d5aa6..61502b2 100644
+--- a/cliente/src/ligacao/tauri.test.ts
++++ b/cliente/src/ligacao/tauri.test.ts
+@@ -4,7 +4,7 @@ import { ligacaoTauri } from './tauri';
+ 
+ afterEach(clearMocks);
+ 
+-it('chama os sete comandos da ligação com os argumentos do contrato', async () => {
++it('chama os oito comandos da ligação com os argumentos do contrato', async () => {
+   const chamadas: unknown[] = [];
+   mockIPC((comando, argumentos) => {
+     chamadas.push([comando, argumentos]);
+@@ -20,6 +20,7 @@ it('chama os sete comandos da ligação com os argumentos do contrato', async ()
+   await ligacaoTauri.guardarDiagnostico('segredo');
+   await ligacaoTauri.guardarExportacao('segredo');
+   await ligacaoTauri.guardarDocumentosDoMes('2027-01', 'segredo');
++  await ligacaoTauri.guardarMapaDoIva('2027-01', 'segredo');
+ 
+   expect(chamadas).toEqual([
+     ['pedir', { pedido }],
+@@ -29,6 +30,7 @@ it('chama os sete comandos da ligação com os argumentos do contrato', async ()
+     ['guardar_diagnostico', { testemunho: 'segredo' }],
+     ['guardar_exportacao', { testemunho: 'segredo' }],
+     ['guardar_documentos_do_mes', { testemunho: 'segredo', mes: '2027-01' }],
++    ['guardar_mapa_do_iva', { testemunho: 'segredo', mes: '2027-01' }],
+   ]);
+ });
+ 
+diff --git a/cliente/src/ligacao/tauri.ts b/cliente/src/ligacao/tauri.ts
+index ac3cd6a..3248a89 100644
+--- a/cliente/src/ligacao/tauri.ts
++++ b/cliente/src/ligacao/tauri.ts
+@@ -7,6 +7,7 @@ export const ligacaoTauri: LigacaoNativa & ImpressoraNativa = {
+   guardarDiagnostico: (testemunho) => invoke('guardar_diagnostico', { testemunho }),
+   guardarExportacao: (testemunho) => invoke('guardar_exportacao', { testemunho }),
+   guardarDocumentosDoMes: (mes, testemunho) => invoke('guardar_documentos_do_mes', { testemunho, mes }),
++  guardarMapaDoIva: (mes, testemunho) => invoke('guardar_mapa_do_iva', { testemunho, mes }),
+   obterLigacao: () => invoke('obter_ligacao'),
+   definirLigacao: (ligacao) => invoke('definir_ligacao', { ligacao }),
+   listarImpressoras: () => invoke('listar_impressoras'),
+diff --git a/cliente/src/periodos.test.tsx b/cliente/src/periodos.test.tsx
+index 6b64d02..d0fa39d 100644
+--- a/cliente/src/periodos.test.tsx
++++ b/cliente/src/periodos.test.tsx
+@@ -792,3 +792,24 @@ it('se a rede cair a meio do fecho, o que se respondeu fica, e repetir leva o me
+   const [primeiro, segundo] = corposDoFecho(simulador).map((c) => c.id);
+   expect(segundo).toBe(primeiro);
+ });
++
++it('o mapa do IVA guarda-se num ficheiro, também em Leitura, e diz-se onde ficou', async () => {
++  const { simulador } = servidor(APURADO);
++  simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_EM_LEITURA);
++  simulador.rotas['GET /contabilidade/periodos/{mes}/iva/mapa'] = () => Promise.resolve({ estado: 200, corpo: { ficheiro: '/t/iva.csv' } });
++  const utilizador = await abrirMes(simulador);
++  await clicar(utilizador, 'Guardar o mapa do IVA (CSV)');
++  expect(await screen.findByText('Ficheiro guardado em /t/iva.csv')).toHaveFocus();
++});
++
++it('se o apuramento já tiver sido estornado, o mapa diz porque não sai, e sem apuramento não se oferece', async () => {
++  const { simulador, estado } = servidor(APURADO);
++  simulador.rotas['GET /contabilidade/periodos/{mes}/iva/mapa'] = () => {
++    estado.mes = { ...ABERTO, impedimentos: [] };
++    return Promise.resolve(recusa('PERIODO_NAO_APURADO', 409));
++  };
++  const utilizador = await abrirMes(simulador);
++  await clicar(utilizador, 'Guardar o mapa do IVA (CSV)');
++  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_NAO_APURADO);
++  expect(screen.queryByRole('button', { name: 'Guardar o mapa do IVA (CSV)' })).not.toBeInTheDocument();
++});
+diff --git a/cliente/src/testes/simulador.ts b/cliente/src/testes/simulador.ts
+index 7b870b2..20f350a 100644
+--- a/cliente/src/testes/simulador.ts
++++ b/cliente/src/testes/simulador.ts
+@@ -111,6 +111,10 @@ export class Simulador implements LigacaoNativa, ImpressoraNativa {
+     return this.pedir({ metodo: 'GET', caminho: `/faturacao/documentos-do-mes/csv?mes=${mes}`, testemunho });
+   }
+ 
++  async guardarMapaDoIva(mes: string, testemunho: string) {
++    return this.pedir({ metodo: 'GET', caminho: `/contabilidade/periodos/${mes}/iva/mapa`, testemunho });
++  }
++
+   async pedir(pedido: Pedido): Promise<Resposta> {
+     this.pedidos.push(structuredClone(pedido));
+     if (this.falha) throw { codigo: this.falha };
+diff --git a/docs/contratos/ligacao-nativa.md b/docs/contratos/ligacao-nativa.md
+index 234463b..a135272 100644
+--- a/docs/contratos/ligacao-nativa.md
++++ b/docs/contratos/ligacao-nativa.md
+@@ -1,6 +1,6 @@
+ # Contrato entre a interface e a ligação nativa
+ 
+-Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os comandos em `cliente/src/ligacao/tauri.ts`; os dois só mudam na thread principal. A interface recebe uma `LigacaoNativa` e nos testes usa outra, sobre o servidor simulado. O Rust regista sete comandos Tauri com os mesmos campos:
++Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os comandos em `cliente/src/ligacao/tauri.ts`; os dois só mudam na thread principal. A interface recebe uma `LigacaoNativa` e nos testes usa outra, sobre o servidor simulado. O Rust regista oito comandos Tauri com os mesmos campos:
+ 
+ | Comando | Argumentos | Resultado |
+ | --- | --- | --- |
+@@ -9,6 +9,7 @@ Os tipos estão em `cliente/src/ligacao/contrato.ts` e o adaptador que chama os
+ | `guardar_diagnostico` | `{ testemunho: string }` | `Resposta` |
+ | `guardar_exportacao` | `{ testemunho: string }` | `Resposta` |
+ | `guardar_documentos_do_mes` | `{ testemunho: string, mes: string }` | `Resposta` |
++| `guardar_mapa_do_iva` | `{ testemunho: string, mes: string }` | `Resposta` |
+ | `obter_ligacao` | — | `Ligacao` ou `null` |
+ | `definir_ligacao` | `{ ligacao: Ligacao }` | nada |
+ 
+@@ -36,7 +37,7 @@ Uma falha devolve `{ "codigo": CodigoFalhaLigacao }`:
+ 
+ ## Guardar os dados
+ 
+-`guardar_exportacao` (`GET /exportacao`, `gestpro-exportacao-<segundos>.zip`) e `guardar_documentos_do_mes` (`GET /faturacao/documentos-do-mes/csv?mes=…`, `gestpro-documentos-<mes>-nao-oficial-<segundos>.csv`) seguem as regras do diagnóstico, com três cuidados, que valem para os três comandos:
++`guardar_exportacao` (`GET /exportacao`, `gestpro-exportacao-<segundos>.zip`), `guardar_documentos_do_mes` (`GET /faturacao/documentos-do-mes/csv?mes=…`, `gestpro-documentos-<mes>-nao-oficial-<segundos>.csv`) e `guardar_mapa_do_iva` (`GET /contabilidade/periodos/<mes>/iva/mapa`, `gestpro-iva-<mes>-<segundos>.csv`) seguem as regras do diagnóstico, com três cuidados, que valem para os quatro comandos:
+ 
+ - **Gravam à medida que recebem**, sem limite de tamanho: em memória só há um bloco. O pedido pode durar 24 horas, e desiste se o servidor ficar 30 s calado.
+ - **O ficheiro acaba em `.parte` até estar inteiro.** Uma ligação cortada a meio é `SERVIDOR_INACESSIVEL`, e apaga-se o que se recebeu. Se a aplicação morrer a meio, fica um `.parte`, que não presta.

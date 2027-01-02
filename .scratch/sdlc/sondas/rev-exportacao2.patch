@@ -1,0 +1,150 @@
+diff --git a/servidor/build.gradle.kts b/servidor/build.gradle.kts
+index cb3cf95..c67a1ad 100644
+--- a/servidor/build.gradle.kts
++++ b/servidor/build.gradle.kts
+@@ -55,7 +55,7 @@ dependencies {
+ 
+ tasks.withType<JavaCompile> {
+     options.encoding = "UTF-8"
+-    options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-serial", "-Werror", "-parameters"))
++    options.compilerArgs.addAll(listOf("-Xlint:all,-processing,-serial", "-parameters"))
+ }
+ 
+ springBoot { buildInfo { excludes = setOf("time") } }
+diff --git a/servidor/src/test/java/mz/gestpro/arranque/FicheirosNaPastaTest.java b/servidor/src/test/java/mz/gestpro/arranque/FicheirosNaPastaTest.java
+index dd7169a..b5aeef7 100644
+--- a/servidor/src/test/java/mz/gestpro/arranque/FicheirosNaPastaTest.java
++++ b/servidor/src/test/java/mz/gestpro/arranque/FicheirosNaPastaTest.java
+@@ -172,4 +172,30 @@ class FicheirosNaPastaTest {
+         assertThat(raiz.resolve("temporarios")).isEmptyDirectory();
+         assertThat(ficheiros.ler("faturas/um.pdf")).isPresent();
+     }
++
++    @Test
++    void sondaLimpeza() throws IOException {
++        var fora = Files.createDirectory(raiz.resolve("fora"));
++        Files.writeString(fora.resolve("precioso"), "x");
++        Files.createSymbolicLink(raiz.resolve("temporarios"), fora);
++        new Instalacao().ficheiros(new PastaDeDados(raiz));
++        assertThat(fora.resolve("precioso")).exists();
++        try { ficheiros.temporario().close(); System.out.println("SONDA temporario aceita pasta-ligacao"); } catch (IOException | RuntimeException e) { System.out.println("SONDA temporario recusa: " + e); }
++        Files.delete(raiz.resolve("temporarios"));
++        ficheiros.temporario().close();
++        Files.createSymbolicLink(raiz.resolve("temporarios/ligacao"), fora.resolve("precioso"));
++        var sub = Files.createDirectory(raiz.resolve("temporarios/pasta"));
++        Files.writeString(sub.resolve("f"), "x");
++        new Instalacao().ficheiros(new PastaDeDados(raiz));
++        assertThat(fora.resolve("precioso")).exists();
++        assertThat(sub.resolve("f")).exists();
++        try (var um = ficheiros.temporario(); var l = Files.list(raiz.resolve("temporarios"))) {
++            for (var p : l.toList()) System.out.println("SONDA " + p.getFileName() + " " + PosixFilePermissions.toString(Files.getPosixFilePermissions(p)));
++        }
++        Files.delete(raiz.resolve("temporarios/pasta/f")); Files.delete(raiz.resolve("temporarios/pasta"));
++        Files.deleteIfExists(raiz.resolve("temporarios/ligacao")); Files.delete(raiz.resolve("temporarios"));
++        Files.writeString(raiz.resolve("temporarios"), "ficheiro");
++        new Instalacao().ficheiros(new PastaDeDados(raiz));
++        System.out.println("SONDA arranca com temporarios ficheiro");
++    }
+ }
+diff --git a/servidor/src/test/java/mz/gestpro/faturacao/DocumentosDoMesTest.java b/servidor/src/test/java/mz/gestpro/faturacao/DocumentosDoMesTest.java
+index 18c5a9a..a349f1f 100644
+--- a/servidor/src/test/java/mz/gestpro/faturacao/DocumentosDoMesTest.java
++++ b/servidor/src/test/java/mz/gestpro/faturacao/DocumentosDoMesTest.java
+@@ -48,6 +48,19 @@ class DocumentosDoMesTest extends CenarioComDinheiro {
+         creditada(nota(emitida(fatura("dataEmissao", em("2027-01-31T22:00:00Z"), "dataVencimento", em("2027-03-31T22:00:00Z"))).texto("id"), "dataEmissao", em("2027-01-31T22:00:00Z")));
+         assertThat(new String(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2027-02", admin).corpo(), StandardCharsets.UTF_8)).contains(";563,18;-1;não;;");
+         assertThat(new String(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2026-12", admin).corpo(), StandardCharsets.UTF_8)).isEqualTo("\uFEFFdata_emissao;tipo;numero;refere;contingencia;cliente_nome;cliente_nuit;subtotal;iva_total;total;efeito;cancelado;cancelado_em;hash\r\n");
++        for (var qualMes : List.of("2027-01", "2027-02")) {
++            var soma = java.math.BigDecimal.ZERO;
++            for (var d : pedir("GET", "/faturacao/documentos-do-mes?mes=" + qualMes, admin, null).corpo().get("itens"))
++                if (!d.get("cancelado").asBoolean()) soma = d.get("tipo").asString().equals("NOTA_CREDITO") ? soma.subtract(new java.math.BigDecimal(d.get("total").asString())) : soma.add(new java.math.BigDecimal(d.get("total").asString()));
++            var doCsv = java.math.BigDecimal.ZERO; int n = 0, it = -1, ie = -1;
++            for (var l : new String(pedirBytes("/faturacao/documentos-do-mes/csv?mes=" + qualMes, admin).corpo(), StandardCharsets.UTF_8).split("\r\n")) {
++                var c = List.of(l.split(";", -1));
++                if (n++ == 0) { it = c.indexOf("total"); ie = c.indexOf("efeito"); continue; }
++                doCsv = doCsv.add(new java.math.BigDecimal(c.get(it).replace(',', '.')).multiply(new java.math.BigDecimal(c.get(ie))));
++            }
++            System.out.println("SONDA " + qualMes + " api=" + soma + " csv=" + doCsv + " linhas=" + (n - 1));
++            assertThat(doCsv).isEqualByComparingTo(soma);
++        }
+         for (var mau : List.of("?mes=2027-13", "?mes=", "")) assertThat(pedirBytes("/faturacao/documentos-do-mes/csv" + mau, admin).codigo()).as(mau).isEqualTo(PEDIDO_INVALIDO);
+ 
+         for (var mau : List.of("?mes=2027-13", "?mes=2027-1", "?mes=", "", "?mes=2027-01&pagina=-1")) assertThat(pedir("GET", "/faturacao/documentos-do-mes" + mau, admin, null).codigo()).as(mau).isEqualTo(PEDIDO_INVALIDO);
+diff --git a/servidor/src/test/java/mz/gestpro/vendaspos/SondaParadosTest.java b/servidor/src/test/java/mz/gestpro/vendaspos/SondaParadosTest.java
+new file mode 100644
+index 0000000..a1dcf8b
+--- /dev/null
++++ b/servidor/src/test/java/mz/gestpro/vendaspos/SondaParadosTest.java
+@@ -0,0 +1,72 @@
++package mz.gestpro.vendaspos;
++
++import static org.assertj.core.api.Assertions.assertThat;
++
++import java.io.InputStream;
++import java.net.URI;
++import java.net.http.HttpClient;
++import java.net.http.HttpRequest;
++import java.net.http.HttpResponse.BodyHandlers;
++import java.nio.file.Path;
++import java.util.ArrayList;
++import mz.gestpro.PostosDeTeste;
++import mz.gestpro.arranque.ClienteFixado;
++import org.junit.jupiter.api.Test;
++import org.springframework.test.context.TestPropertySource;
++
++@TestPropertySource(properties = "teste.contexto=sonda-parados")
++class SondaParadosTest extends CenarioDaExportacao {
++    static final String CSV = "/faturacao/documentos-do-mes/csv?mes=2027-01";
++    @Override boolean integridadePelaApi() { return false; }
++
++    @Test
++    void parados() throws Exception {
++        var b = balcao();
++        vendida(b, venda(b, comStock("5")));
++        for (int i = 0; i < 3; i++) {
++            leituras.antesDe(sql -> sql.contains("order by \"data_emissao\""), () -> { throw new IllegalStateException("avaria"); });
++            System.out.println("SONDA falha ao compor: " + pedirBytes(CSV, admin).codigo() + " seguinte=" + pedirBytes(CSV, admin).estado() + " temporarios=" + Path.of(dados, "temporarios").toFile().list().length);
++        }
++        var pasta = Path.of(dados, "temporarios");
++        java.nio.file.Files.delete(pasta);
++        java.nio.file.Files.writeString(pasta, "x");
++        System.out.println("SONDA sem pasta: " + pedirBytes(CSV, admin).codigo());
++        java.nio.file.Files.delete(pasta);
++        System.out.println("SONDA reposta: " + pedirBytes(CSV, admin).estado());
++        bd.transaction(c -> {
++            c.dsl().execute("SET LOCAL session_replication_role = replica");
++            c.dsl().execute("INSERT INTO fatura SELECT (jsonb_populate_record(f, jsonb_build_object('id', gen_random_uuid(), 'numero', 'X/' || n, 'sequencia', n + 100000, 'lancamento', gen_random_uuid()))).* FROM fatura f, generate_series(1, 30000) n");
++            c.dsl().execute("INSERT INTO fatura_linha SELECT (jsonb_populate_record(l, jsonb_build_object('fatura', f.id))).* FROM fatura_linha l, fatura f WHERE f.numero LIKE 'X/%'");
++        });
++        var abertos = new ArrayList<InputStream>();
++        var ultimo = "";
++        try (var cliente = ClienteFixado.cliente(dados)) {
++            try {
++                for (int i = 0; i < 15; i++) {
++                    ultimo = entrarComo("LEITURA");
++                    var r = cliente.send(HttpRequest.newBuilder(URI.create("https://localhost:" + porto + "/api/v1" + CSV)).version(HttpClient.Version.HTTP_1_1)
++                        .header("Authorization", "Bearer " + ultimo).header(PostosDeTeste.CABECALHO, PostosDeTeste.da(ultimo, dados)).build(), BodyHandlers.ofInputStream());
++                    assertThat(r.statusCode()).isEqualTo(200);
++                    abertos.add(r.body());
++                }
++                Thread.sleep(2000);
++                System.out.println("SONDA presas=" + valor(int.class, "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND state LIKE 'idle in transaction%'") + " temporarios=" + pasta.toFile().list().length + " mesmo utilizador=" + pedirBytes(CSV, ultimo).codigo());
++                for (int i = 0; i < 6; i++) {
++                    var t = System.nanoTime();
++                    System.out.println("SONDA clientes " + pedir("GET", "/clientes", admin, null).estado() + " ms=" + (System.nanoTime() - t) / 1000000);
++                }
++            } finally {
++                for (var a : abertos) a.close();
++            }
++        }
++        var t = System.nanoTime();
++        int e;
++        while ((e = pedirBytes(CSV, ultimo).estado()) == 409 && System.nanoTime() - t < 90_000_000_000L) Thread.sleep(200);
++        System.out.println("SONDA depois de desistir: " + e + " ao fim de ms=" + (System.nanoTime() - t) / 1000000 + " temporarios=" + pasta.toFile().list().length);
++        bd.transaction(c -> {
++            c.dsl().execute("SET LOCAL session_replication_role = replica");
++            c.dsl().execute("DELETE FROM fatura_linha WHERE fatura IN (SELECT id FROM fatura WHERE numero LIKE 'X/%')");
++            c.dsl().execute("DELETE FROM fatura WHERE numero LIKE 'X/%'");
++        });
++    }
++}
