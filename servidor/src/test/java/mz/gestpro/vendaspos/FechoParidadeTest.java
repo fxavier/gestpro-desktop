@@ -95,9 +95,16 @@ class FechoParidadeTest extends CenarioDoPos {
         "regularizarInventario", Razao.INVENTARIO, "lancarAMao", Razao.LANCAMENTO_A_MAO);
     private static final Map<String, String> IMPEDIMENTOS = Map.of("SESSAO_CAIXA_ABERTA", "CAIXA_ABERTO", "IVA_NAO_APURADO", "IVA_POR_APURAR", "PERIODO_ANTERIOR_ABERTO", "MES_ANTERIOR_ABERTO");
     private static final Set<String> DO_INVENTARIO = Set.of("SISTEMA_INVENTARIO_POR_ESCOLHER", "INVENTARIO_NAO_REGULARIZADO");
-    private static final Set<String> CONHECIDOS = Set.of("nome", "op", "hora", "diferenca", "recusa", "campos", "detalhes", "impedimentos", "venda", "series", "saldos", "caixas", "sessoesPos", "vendas", "documentos",
-        "notasCredito", "notasDebito", "lancamentos", "estadosDosLancamentos", "estornos", "movimentosCaixa", "movimentosStock", "apuramentos", "periodos", "fechos", "reaberturas", "periodosCriados",
-        "regularizacoesInventario", "devolucoes", "configuracao");
+    /** O que se compara em cada passo, ou que só o descreve. */
+    private static final Set<String> COMPARADOS = Set.of("nome", "op", "hora", "diferenca", "recusa", "campos", "impedimentos", "venda", "series", "saldos", "caixas", "sessoesPos", "vendas", "documentos",
+        "notasCredito", "notasDebito", "lancamentos", "estadosDosLancamentos", "estornos", "movimentosCaixa", "movimentosStock", "apuramentos", "periodos", "fechos", "reaberturas");
+    /** O que aqui não existe, e porquê. */
+    private static final Map<String, Razao> SEM_CORRESPONDENCIA = Map.of(
+        "periodosCriados", Razao.EXERCICIO, // os meses não se criam
+        "devolucoes", Razao.DEVOLUCAO_NUM_PASSO, // o pedido de devolução não se guarda: só a nota e o que ela move
+        "configuracao", Razao.INVENTARIO, // o sistema de inventário não se escolhe
+        "detalhes", Razao.INVENTARIO, // os produtos sem custo, de uma regularização que não se faz
+        "regularizacoesInventario", Razao.INVENTARIO);
 
     /** O que um passo deu: o código da recusa ou nulo, e os impedimentos se foi por isso. */
     record Resultado(String recusa, List<String> impedimentos) {}
@@ -114,7 +121,8 @@ class FechoParidadeTest extends CenarioDoPos {
     private final Set<String> vistos = new HashSet<>();
     private final Set<Razao> aceites = new HashSet<>();
     private final Map<String, Integer> series = new TreeMap<>();
-    private final Map<String, String> saldos = new TreeMap<>(), fechados = new TreeMap<>();
+    private final Map<String, String> saldos = new TreeMap<>();
+    private final Set<String> apurados = new HashSet<>(), fechados = new HashSet<>();
     private final List<Acerto> acertos = new ArrayList<>();
     private JsonNode cenario, referencia;
     private Map<String, Proprio> proprios;
@@ -138,7 +146,7 @@ class FechoParidadeTest extends CenarioDoPos {
         assertThat(series).containsEntry("FAT/2026", 8).containsEntry("NC/2026", 5);
         noFim(0, "FECHADO");
         assertThat(aceites).containsExactlyInAnyOrder(Razao.INVENTARIO, Razao.CREDITO_DAS_DEVOLUCOES, Razao.SO_O_ULTIMO, Razao.LANCAMENTO_A_MAO, Razao.DIVERGENCIA, Razao.DEVOLUCAO_NUM_PASSO, Razao.HISTORICO_VAZIO,
-            Razao.DOCUMENTO_DO_RECEBIMENTO, Razao.INTEGRIDADE_POR_VERIFICAR, Razao.CODIGOS);
+            Razao.DOCUMENTO_DO_RECEBIMENTO, Razao.EXERCICIO, Razao.INTEGRIDADE_POR_VERIFICAR, Razao.CODIGOS);
     }
 
     @Test
@@ -169,7 +177,10 @@ class FechoParidadeTest extends CenarioDoPos {
             var gespro = referencia.get("passos").get(i - 1);
             var qual = i + ", " + texto(passo, "nome");
             assertThat(texto(gespro, "nome")).isEqualTo(texto(passo, "nome"));
-            assertThat(CONHECIDOS).as(qual).containsAll(gespro.propertyNames());
+            for (var campo : gespro.propertyNames()) if (!COMPARADOS.contains(campo)) {
+                assertThat(SEM_CORRESPONDENCIA).as(qual).containsKey(campo);
+                aceites.add(SEM_CORRESPONDENCIA.get(campo));
+            }
             irPara(Instant.parse(texto(passo, "hora")));
             var semIgual = SEM_IGUAL.get(texto(passo, "op"));
             if (semIgual != null) {
@@ -318,10 +329,34 @@ class FechoParidadeTest extends CenarioDoPos {
             .as("%s: caixa", qual).isEqualTo(lista(gespro, "movimentosCaixa").stream().map(m -> juntar(texto(m, "caixa"), texto(m, "tipo"), texto(m, "valor"), devolucao ? null : texto(m, "descricao"), texto(m, "autor"), instante(m, "data"))).sorted().toList());
         assertThat(novos("SELECT m.id::text, concat_ws('|', m.tipo, p.sku, trim_scale(m.quantidade), CASE WHEN m.documento_tipo = 'Manual' THEN m.motivo END, u.nome), m.criado_em FROM movimento_stock m JOIN produto p ON p.id = m.produto JOIN utilizador u ON u.id = m.criado_por"))
             .as("%s: stock", qual).isEqualTo(lista(gespro, "movimentosStock").stream().map(m -> juntar(texto(m, "tipo"), texto(m, "produto"), curto(m, "quantidade"), m.get("motivo").isNull() ? null : texto(m, "motivo"), texto(m, "autor"), instante(m, "data"))).sorted().toList());
-        for (var c : lista(gespro, "caixas")) if (c.has("contado") && !c.get("contado").isNull()) {
-            var s = feito(200, pedir("GET", "/caixa/sessoes/" + ids.get(texto(passo, "caixa")), admin, null)).corpo();
-            assertThat(campos(s, "numero", "estado", "contado", "totalEntradas", "diferenca")).as(qual).isEqualTo(campos(c, "numero", "estado", "contado", "totalEntradas", "diferenca"));
+        for (var c : lista(gespro, "caixas")) {
+            var aqui = feito(200, pedir("GET", "/caixa/sessoes/" + ids.get(texto(passo, passo.has("caixa") ? "caixa" : "id")), admin, null)).corpo();
+            // O gespro só diz o que mudou.
+            for (var campo : List.of("numero", "estado", "fundoInicial", "totalEntradas", "totalSaidas", "contado", "diferenca")) if (c.has(campo)) assertThat(campos(aqui, campo)).as("%s: %s do caixa", qual, campo).isEqualTo(nulos(c, campo));
+            if (c.has("abertaEm")) assertThat(texto(aqui, "abertaEm")).as(qual).isEqualTo(instante(c, "abertaEm"));
+            if (c.has("terminal")) assertThat(List.of(texto(aqui, "terminal"), texto(aqui, "responsavel"))).as(qual).containsExactly(ids.get(texto(c, "terminal")), ids.get(texto(c, "responsavel")));
+            assertThat(aqui.has("terminadaEm") ? instante(aqui, "terminadaEm") : null).as(qual).isEqualTo(c.get("fechadaEm").isNull() ? null : instante(c, "fechadaEm"));
         }
+        for (var x : lista(gespro, "sessoesPos")) {
+            var aqui = bd.fetchSingle("SELECT c.numero, u.nome, p.aberta_em, p.fechada_em FROM sessao_pos p JOIN sessao_caixa c ON c.id = p.sessao_caixa JOIN utilizador u ON u.id = p.operador WHERE p.id = ?::uuid", ids.get(texto(x, "sessao")));
+            if (x.has("caixa")) assertThat(juntar(aqui.get(0, String.class), aqui.get(1, String.class), aqui.get(2, Instant.class).toString())).as(qual).isEqualTo(juntar(texto(x, "caixa"), texto(x, "operador"), instante(x, "abertaEm")));
+            assertThat(aqui.get(3, Instant.class)).as(qual).isEqualTo(x.get("fechadaEm").isNull() ? null : Instant.parse(texto(x, "fechadaEm")));
+            assertThat(texto(x, "estado").equals("FECHADA")).as(qual).isEqualTo(aqui.get(3) != null);
+        }
+        assertThat(novos("""
+            SELECT v.id::text, concat_ws('|', v.numero, f.numero, c.numero, u.nome, f.subtotal, f.iva_total, v.total,
+                (SELECT string_agg(concat_ws(' ', p.sku, trim_scale(l.quantidade), fl.preco_unitario, trim_scale(l.desconto_percentagem), trim_scale(fl.taxa_iva), fl.subtotal, fl.iva, fl.total), ';' ORDER BY l.ordem)
+                    FROM venda_linha l JOIN produto p ON p.id = l.produto JOIN fatura_linha fl ON fl.fatura = v.fatura AND fl.ordem = l.ordem WHERE l.venda = v.id),
+                (SELECT string_agg(concat_ws(' ', meio, valor, troco), ';' ORDER BY ordem) FROM venda_pagamento WHERE venda = v.id)), v.vendida_em
+            FROM venda v JOIN fatura f ON f.id = v.fatura JOIN sessao_pos s ON s.id = v.sessao_pos JOIN sessao_caixa c ON c.id = s.sessao_caixa JOIN utilizador u ON u.id = s.operador WHERE v.cliente IS NULL"""))
+            .as("%s: vendas", qual).isEqualTo(lista(gespro, "vendas").stream().map(v -> {
+                // Aqui uma venda não tem estado: se está na base, concluiu-se. E nestes cenários nenhuma traz cliente.
+                assertThat(List.of(texto(v, "estado"), texto(v, "numero"), v.get("cliente").isNull())).containsExactly("CONCLUIDA", texto(gespro, "venda"), true);
+                return juntar(texto(v, "numero"), texto(v, "documento"), texto(v, "caixa"), texto(v, "operador"), texto(v, "subtotal"), texto(v, "ivaTotal"), texto(v, "total"),
+                    v.get("linhas").valueStream().map(l -> String.join(" ", texto(l, "produto"), curto(l, "quantidade"), texto(l, "precoUnitario"), curto(l, "descontoPercentagem"), curto(l, "taxaIva"), texto(l, "subtotal"),
+                        texto(l, "ivaItem"), texto(l, "total"))).collect(Collectors.joining(";")),
+                    v.get("pagamentos").valueStream().map(x -> String.join(" ", texto(x, "tipo"), texto(x, "valor"), x.get("troco").isNull() ? "0.00" : texto(x, "troco"))).collect(Collectors.joining(";")), instante(v, "data"));
+            }).toList());
         if (gespro.has("saldos")) gespro.get("saldos").properties().forEach(s -> saldos.put(s.getKey(), new BigDecimal(s.getValue().asString()).stripTrailingZeros().toPlainString()));
         assertThat(new TreeMap<>(bd.fetch("SELECT p.sku || ' em ' || a.codigo, trim_scale(s.saldo)::text FROM saldo_stock s JOIN produto p ON p.id = s.produto JOIN armazem a ON a.id = s.armazem")
             .intoMap(r -> r.get(0, String.class), r -> r.get(1, String.class)))).as("%s: saldos", qual).isEqualTo(saldos);
@@ -336,10 +371,19 @@ class FechoParidadeTest extends CenarioDoPos {
         } else if (!diverge) for (var a : lista(gespro, "apuramentos")) compararApuramento(qual, passo, a, gespro);
         if (fez && texto(passo, "op").equals("fechar")) compararFecho(qual, passo, gespro);
         for (var r : lista(gespro, "reaberturas")) if (fez) assertThat(campos(periodo(passo).get("reabertura"), "motivo", "porNome", "em")).as(qual).isEqualTo(List.of(texto(r, "motivo"), texto(r, "por"), instante(r, "em")));
-        if (!diverge) lista(gespro, "periodos").forEach(x -> fechados.put(texto(x, "periodo"), texto(x, "estado")));
-        else if (fez && texto(passo, "op").equals("fechar")) fechados.put(texto(passo, "mes"), "FECHADO");
-        var estados = estados();
-        fechados.forEach((mes, estado) -> assertThat("FECHADO".equals(estados.get(mes))).as("%s: %s", qual, mes).isEqualTo(estado.equals("FECHADO")));
+        // Onde aqui dá outra coisa, conta o que se fez aqui.
+        if (!diverge) {
+            lista(gespro, "periodos").forEach(x -> por(fechados, texto(x, "periodo"), texto(x, "estado").equals("FECHADO")));
+            lista(gespro, "apuramentos").forEach(x -> por(apurados, texto(x, "periodo"), !texto(x, "estado").equals("ESTORNADO")));
+        } else if (fez && passo.has("mes")) por(texto(passo, "op").equals("fechar") ? fechados : apurados, texto(passo, "mes"), true);
+        // No gespro o mês e o apuramento têm cada um o seu estado. Aqui é um só.
+        assertThat(estados()).as("%s: estado dos meses", qual).allSatisfy((mes, estado) -> assertThat(estado).as(mes).isEqualTo(fechados.contains(mes) ? "FECHADO" : apurados.contains(mes) ? "IVA_APURADO" : "ABERTO"));
+        assertThat(estados().keySet()).as(qual).containsAll(fechados).containsAll(apurados);
+    }
+
+    private static void por(Set<String> meses, String mes, boolean esta) {
+        if (esta) meses.add(mes);
+        else meses.remove(mes);
     }
 
     private void compararLancamentos(String qual, JsonNode gespro, List<LancamentoDaqui> aqui) {
@@ -362,6 +406,10 @@ class FechoParidadeTest extends CenarioDoPos {
             assertThat(aqui.get(i).partidas().stream().map(x -> x.valores() + (vazios ? "" : " " + x.historico()))).as(qual).containsExactlyInAnyOrderElementsOf(l.get("partidas").valueStream()
                 .map(x -> String.join(" ", texto(x, "conta"), texto(x, "tipo"), texto(x, "valor")) + (vazios ? "" : " " + texto(x, "historico"))).toList());
         }
+        // Aqui um lançamento está estornado se houver outro que o anule.
+        if (gespro.has("estadosDosLancamentos")) gespro.get("estadosDosLancamentos").properties().forEach(e -> assertThat(bd.fetchSingle("""
+            SELECT CASE WHEN EXISTS (SELECT FROM lancamento x WHERE x.documento_tipo = 'Lancamento' AND x.documento_id = l.id) THEN 'ESTORNADO' ELSE 'LANCADO' END
+            FROM lancamento l WHERE concat_ws(' ', l.diario, l.periodo, lpad(l.numero::text, 6, '0')) = ?""", e.getKey()).get(0)).as("%s: estado de %s", qual, e.getKey()).isEqualTo(e.getValue().asString()));
     }
 
     private void compararApuramento(String qual, JsonNode passo, JsonNode gespro, JsonNode tudo) {
@@ -375,6 +423,7 @@ class FechoParidadeTest extends CenarioDoPos {
         assertThat(texto(a, "versao")).as(qual).isEqualTo(texto(gespro, "versao"));
         if (texto(gespro, "estado").equals("DECLARADO")) {
             assertThat(campos(a.get("declaracao"), "entregueEm", "referencia")).as(qual).isEqualTo(List.of(texto(gespro, "declaradoEm").substring(0, 10), texto(gespro, "referencia")));
+            assertThat(bd.fetchSingle("SELECT u.nome FROM apuramento_iva_declaracao d JOIN utilizador u ON u.id = d.por WHERE d.apuramento = ?::uuid", texto(a, "id")).get(0)).as(qual).isEqualTo(texto(gespro, "declaradoPor"));
             return;
         }
         assertThat(campos(a, "liquidado", "dedutivel", "regularizacoes", "creditoAnterior", "saldo", "porNome")).as(qual).isEqualTo(campos(gespro, "liquidado", "dedutivel", "regularizacoes", "creditoAnterior", "saldo", "por"));
@@ -557,6 +606,10 @@ class FechoParidadeTest extends CenarioDoPos {
 
     private static String curto(JsonNode n, String campo) {
         return valor(n, campo).stripTrailingZeros().toPlainString();
+    }
+
+    private static List<String> nulos(JsonNode n, String campo) {
+        return Arrays.asList(n.get(campo).isNull() ? null : texto(n, campo));
     }
 
     private static String dinheiro(BigDecimal valor) {
