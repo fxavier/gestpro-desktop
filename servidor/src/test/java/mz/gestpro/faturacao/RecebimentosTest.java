@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 import mz.gestpro.faturacao.Meios.Escolha;
 import mz.gestpro.faturacao.Vendas.Meio;
 import mz.gestpro.nucleo.ContasBancarias;
@@ -465,5 +466,13 @@ class RecebimentosTest extends CenarioComDinheiro {
         emitida(fatura("cliente", comLimite, "linhas", List.of(linha("quantidade", "1", "precoUnitario", "100"))));
         var conta = pedir("GET", "/clientes/" + comLimite + "/conta-corrente", admin, null).corpo();
         assertThat(campos(conta, "creditoUtilizado", "limiteCredito")).containsExactly("116.00", "100.00");
+    }
+
+    @Test
+    void oMeioVemPeloNome() {
+        var fatura = faturaDe116();
+        var dinheiro = Meio.DINHEIRO.ordinal();
+        assertThat(Stream.of(dinheiro, "" + dinheiro, "", " ").map(m -> receber(fatura, recebimento("1", "meio", m)).codigo())).containsOnly(PEDIDO_INVALIDO);
+        assertThat(emAberto(fatura)).isEqualTo("116.00");
     }
 }

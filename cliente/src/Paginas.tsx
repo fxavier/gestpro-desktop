@@ -20,6 +20,13 @@ export const comPesquisa = (caminho: string, pesquisa: string, pagina = 0) => {
   return consulta.size ? `${base}?${consulta}` : caminho;
 };
 
+/** O caminho de uma lista com os filtros que estão preenchidos. */
+export function comFiltros(base: string, filtros: Record<string, string | undefined>) {
+  const consulta = new URLSearchParams();
+  for (const [nome, valor] of Object.entries(filtros)) if (valor) consulta.set(nome, valor);
+  return consulta.size ? `${base}?${consulta}` : base;
+}
+
 /** Uma lista com páginas e, onde o contrato a tem, pesquisa; `tabela` desenha os itens da página. */
 export function Paginas<T, R extends Pagina<T> = Pagina<T>>({
   caminho,

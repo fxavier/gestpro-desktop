@@ -15,6 +15,7 @@ import { createInterface } from 'node:readline';
 import { setTimeout as esperar } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { constants, inflateSync } from 'node:zlib';
+import { percursoDeCompras } from './compras.mjs';
 import { diaDeLoja } from './loja.mjs';
 
 const raiz = fileURLToPath(new URL('../..', import.meta.url));
@@ -77,10 +78,10 @@ function pedir(metodo, caminho, { testemunho, corpo, segredo = posto, aprovacao 
         resposta.on('data', (parte) => partes.push(parte));
         resposta.on('end', () => {
           const recebido = Buffer.concat(partes);
-          const pdf = resposta.headers['content-type'] === 'application/pdf';
+          const ficheiro = ['application/pdf', 'application/zip'].includes(resposta.headers['content-type']);
           resolver({
             estado: resposta.statusCode,
-            corpo: pdf ? recebido : recebido.length ? JSON.parse(recebido) : null,
+            corpo: ficheiro ? recebido : recebido.length ? JSON.parse(recebido) : null,
           });
         });
       },
@@ -220,9 +221,10 @@ function programaDePdf() {
   return `${bin}:${process.env.PATH}`;
 }
 
-async function preencher(campos) {
+/** Com vários campos do mesmo nome no ecrã, `dentro` diz em que parte dele. */
+async function preencher(campos, dentro = '') {
   for (const [rotulo, valor] of Object.entries(campos)) {
-    const id = await aVista(`//input[@id=//label[normalize-space()="${rotulo}"]/@for]`);
+    const id = await aVista(`${dentro}//input[@id=//label[normalize-space()="${rotulo}"]/@for]`);
     await janela('POST', `/element/${id}/clear`, {});
     await janela('POST', `/element/${id}/value`, { text: valor });
   }
@@ -821,21 +823,24 @@ try {
     }
   }
 
+  const prova = {
+    api: (metodo, caminho, corpo) => aceite(directa, metodo, caminho, corpo),
+    janela,
+    ELEMENTO,
+    ate,
+    elemento,
+    aVista,
+    clicar,
+    preencher,
+    texto,
+    passo,
+    pasta,
+  };
   // Os mesmos ecrãs, mas pela janela e como numa loja.
   if (!soApi) {
     await diaDeLoja(
       {
-        api: (metodo, caminho, corpo) => aceite(directa, metodo, caminho, corpo),
-        janela,
-        ELEMENTO,
-        ate,
-        elemento,
-        aVista,
-        clicar,
-        preencher,
-        texto,
-        passo,
-        pasta,
+        ...prova,
         endereco,
         mudarDeComputador,
         transferencias: () => path.join(doComputador, 'Transferências'),
@@ -853,6 +858,21 @@ try {
       { codigoDeRecuperacao, palavraPasse: PALAVRA_PASSE, cliente, produto },
     );
   }
+  await percursoDeCompras(
+    {
+      ...prova,
+      soApi,
+      recusaDe: async (metodo, caminho, corpo) => (await pedir(metodo, caminho, { testemunho: directa, corpo })).corpo?.codigo,
+      /** Um pedido de outra pessoa neste Posto, que só tem uma sessão: a desta prova recomeça depois. */
+      apiDe: async (nomeUtilizador, ...pedido) => {
+        const { testemunho } = await aceite(null, 'POST', '/sessao', { nomeUtilizador, palavraPasse: PALAVRA_PASSE });
+        const feito = await aceite(testemunho, ...pedido);
+        directa = await sessaoDirecta();
+        return feito;
+      },
+    },
+    { palavraPasse: PALAVRA_PASSE, terminal: soApi ? 'T1' : 'L1' },
+  );
 
   const recusas = {
     alterada: ['ASSINATURA_INVALIDA', 'O ficheiro foi alterado ou não é autêntico.'],
@@ -930,7 +950,7 @@ try {
   if (!soApi) {
     // Sem Licença o menu encolhe mesmo, e é certo: espera-se pelo novo antes de carregar noutra ligação dele.
     await ligacao('Lista de módulos');
-    await verMenu(['Núcleo', ...['Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Recursos Humanos'].map((m) => `${m} (só leitura)`)]);
+    await verMenu(['Núcleo', ...['Faturação', 'Inventário', 'Caixa', 'Vendas e POS', 'Compras', 'Recursos Humanos'].map((m) => `${m} (só leitura)`)]);
   }
   await semLicencaNaJanela();
   await aplicar('revisao-5');

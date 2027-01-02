@@ -13,17 +13,17 @@ import org.jooq.impl.DefaultExecuteListenerProvider;
  * fazem esperar, sem saberem que serviço gravou.
  */
 @TestConfiguration
-class Gravacoes implements ExecuteListener {
+public class Gravacoes implements ExecuteListener {
     private static final Pattern ESCRITA = Pattern.compile("^\\s*(insert into|update|delete from)\\s+(?:\"?public\"?\\.)?\"?(\\w+)", Pattern.CASE_INSENSITIVE);
 
     private volatile Consumer<String> depois = t -> {};
 
     /** Recebe o nome da tabela. Corre no fio do pedido. */
-    void depoisDeCada(Consumer<String> fazer) {
+    public void depoisDeCada(Consumer<String> fazer) {
         depois = fazer;
     }
 
-    void parar() {
+    public void parar() {
         depois = t -> {};
     }
 

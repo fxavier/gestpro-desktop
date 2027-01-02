@@ -2181,7 +2181,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:configurar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Circuito' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2193,7 +2192,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoCircuito' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
@@ -2208,7 +2206,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCircuito' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
@@ -2222,7 +2219,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActivacaoDoCircuito' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
@@ -2235,7 +2231,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:configurar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Aprovador' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2247,7 +2242,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número, do departamento ou do nome de quem pede', schema: { type: string, maxLength: 100 } }
         - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, EM_APROVACAO, APROVADA, REJEITADA, CANCELADA, CONVERTIDA] } }
@@ -2264,7 +2258,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:requisicao:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaRequisicao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2276,7 +2269,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2288,7 +2280,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:editar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaRequisicao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2304,7 +2295,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:submeter
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2318,7 +2308,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:aprovacao:decidir
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDeAprovacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2333,7 +2322,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
@@ -2346,7 +2334,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número', schema: { type: string, maxLength: 100 } }
         - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, ENVIADA, RESPONDIDA, ADJUDICADA, CANCELADA, VENCIDA] } }
@@ -2363,7 +2350,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:cotacao:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaCotacao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
@@ -2375,7 +2361,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2390,7 +2375,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:enviar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2405,7 +2389,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:resposta
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaACotacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
@@ -2421,7 +2404,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:adjudicar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdjudicacaoDaCotacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
@@ -2436,7 +2418,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
@@ -2449,7 +2430,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número ou do nome do fornecedor', schema: { type: string, maxLength: 100 } }
         - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, ENVIADO, CONFIRMADO, EM_TRANSITO, RECEBIDO_PARCIAL, RECEBIDO_TOTAL, FECHADO_EM_FALTA, CANCELADO] } }
@@ -2466,7 +2446,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:pedido:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoPedidoDeCompra' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2483,7 +2462,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:pedido:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConversaoEmPedido' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2497,7 +2475,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2509,7 +2486,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:editar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoPedidoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2521,11 +2497,10 @@ paths:
       description: |
         De RASCUNHO para ENVIADO. Com um circuito activo, fica à espera das aprovações.
         Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
-        Recusa: APROVADOR_SEM_PERMISSAO.
+        Recusas: FORNECEDOR_INACTIVO, APROVADOR_SEM_PERMISSAO.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:enviar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2539,7 +2514,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:aprovacao:decidir
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDeAprovacao' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2555,7 +2529,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:enviar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2569,7 +2542,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:enviar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2586,7 +2558,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:recebimento:registar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaRecepcao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2601,7 +2572,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2616,7 +2586,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2628,7 +2597,6 @@ paths:
         Da que vence primeiro para a que vence depois, 50 por página.
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número, do documento ou do nome do fornecedor', schema: { type: string, maxLength: 100 } }
         - { name: situacao, in: query, schema: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] } }
@@ -2647,7 +2615,6 @@ paths:
         Recusas: CONTA_DEBITO_INVALIDA, IVA_NAO_BATE, TAXA_IVA_SEM_VIGENCIA, VENCIMENTO_ANTERIOR_A_EMISSAO, DOCUMENTO_DO_FORNECEDOR_REPETIDO.
       x-classe: EMISSAO
       x-permissao: compras:conta-pagar:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContaAPagar' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
@@ -2659,7 +2626,6 @@ paths:
         As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443.
       x-classe: CONSULTA
       x-permissao: compras:conta-pagar:criar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContaADebitar' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2670,7 +2636,6 @@ paths:
         Por fornecedor, em dias civis de Maputo depois do vencimento. Só o que está em falta.
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AntiguidadeDoFornecedor' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2680,7 +2645,6 @@ paths:
       operationId: consultarContaAPagar
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2693,7 +2657,6 @@ paths:
         Recusas: CONTA_DE_RECEPCAO, CONTA_COM_PAGAMENTOS, CONTA_A_PAGAR_TERMINADA.
       x-classe: ESCRITA
       x-permissao: compras:conta-pagar:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
@@ -2708,7 +2671,6 @@ paths:
         Recusas: CONTA_A_PAGAR_TERMINADA, PAGAMENTO_EXCEDE_SALDO, PAGAMENTO_ANTERIOR_A_EMISSAO, PERIODO_FECHADO.
       x-classe: EMISSAO
       x-permissao: compras:pagamento:registar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoPagamentoAoFornecedor' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PagamentoAoFornecedorFeito' } } } }
@@ -4821,7 +4783,7 @@ components:
         conta: { $ref: '#/components/schemas/DividaDaRecepcao', description: 'Falta se a recepção não deu dívida' }
     LinhaDoPedidoDeCompra:
       type: object
-      required: [ordem, descricao, unidadeMedida, quantidade, precoUnitario, desconto, taxaIva, total, recebida, emFalta]
+      required: [ordem, descricao, unidadeMedida, quantidade, precoUnitario, desconto, taxaIva, total, recebida, emFalta, controlaStock]
       properties:
         ordem: { type: integer, minimum: 1, description: 'É por ela que se refere a linha' }
         produto: { type: string, format: uuid }
@@ -4835,6 +4797,7 @@ components:
         observacoes: { type: string }
         recebida: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Soma do que se aceitou' }
         emFalta: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Pode ser zero. Até 4 casas; na resposta, sempre com 4' }
+        controlaStock: { type: boolean, description: 'O do produto de hoje; falso sem produto. Com uma destas aceite, a recepção exige armazém' }
     ResumoDoPedidoDeCompra:
       type: object
       required: [id, numero, data, fornecedor, fornecedorNome, estado, total, entregaPrevista]
@@ -4931,7 +4894,7 @@ components:
         situacao: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] }
     PagamentoAoFornecedor:
       type: object
-      required: [id, numero, valor, pagoEm, meio, lancamento, autor]
+      required: [id, numero, valor, pagoEm, meio, lancamento, autor, porNome]
       properties:
         id: { type: string, format: uuid }
         numero: { type: string }
@@ -4944,6 +4907,7 @@ components:
         observacoes: { type: string }
         lancamento: { type: string, format: uuid }
         autor: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem pagou' }
     ContaAPagar:
       type: object
       required: [id, numero, fornecedor, fornecedorNome, fornecedorNuit, descricao, contaDebito, valor, emitidaEm, venceEm, ivaPorTaxa, lancamento, lancadaEm, pago, emFalta, situacao, pagamentos]
@@ -4967,11 +4931,12 @@ components:
         lancamento: { type: string, format: uuid }
         lancadaEm: { type: string, format: date-time, description: 'A data do lançamento: a de hoje, se o mês do documento já não aceitava' }
         recepcao: { type: string, format: uuid, description: 'A recepção de que nasceu' }
+        pedido: { $ref: '#/components/schemas/DocumentoDeCompra', description: 'O pedido dessa recepção' }
         pago: { $ref: '#/components/schemas/Dinheiro' }
         emFalta: { $ref: '#/components/schemas/Dinheiro' }
         situacao: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] }
         pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoAoFornecedor' } }
-        cancelamento: { type: object, required: [motivo, por, em], properties: { motivo: { type: string }, por: { type: string, format: uuid }, em: { type: string, format: date-time } } }
+        cancelamento: { type: object, required: [motivo, por, porNome, em], properties: { motivo: { type: string }, por: { type: string, format: uuid }, porNome: { type: string, description: 'O nome de hoje de quem cancelou' }, em: { type: string, format: date-time } } }
     PaginaContasAPagar:
       type: object
       required: [itens, total, indicadores]

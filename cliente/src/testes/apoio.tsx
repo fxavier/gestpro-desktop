@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { expect } from 'vitest';
 import { Aplicacao } from '../Aplicacao';
@@ -43,3 +43,23 @@ export async function abrirArea(simulador: Simulador, area: string) {
   expect(await screen.findByRole('heading', { level: 1, name: area })).toHaveFocus();
   return utilizador;
 }
+
+export const clicar = async (utilizador: UserEvent, nome: string | RegExp) => utilizador.click(await screen.findByRole('button', { name: nome }));
+
+export const escolher = async (utilizador: UserEvent, rotulo: string, opcao: string) => {
+  const lista = await screen.findByLabelText(rotulo);
+  await utilizador.selectOptions(lista, await within(lista).findByRole('option', { name: opcao }));
+};
+
+/** Pesquisa e escolhe um fornecedor, um produto ou um documento. */
+export const procurar = async (utilizador: UserEvent, rotulo: string, nome: string) => {
+  await preencher(utilizador, { [rotulo]: nome.slice(0, 3) });
+  await clicar(utilizador, `Escolher ${nome}`);
+};
+
+/** Os corpos do que se mandou gravar nesse caminho, por ordem. */
+export const corpos = (simulador: Simulador, caminho: string) =>
+  simulador.pedidos.filter((p) => p.metodo !== 'GET' && p.caminho === caminho).map((p) => p.corpo as Record<string, unknown>);
+
+/** O servidor fez o que se pediu, ou não, e a resposta perdeu-se. */
+export const perdida = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
