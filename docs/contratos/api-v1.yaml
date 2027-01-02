@@ -2472,7 +2472,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:recebimento:registar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaRecepcao' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
@@ -2501,7 +2500,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }

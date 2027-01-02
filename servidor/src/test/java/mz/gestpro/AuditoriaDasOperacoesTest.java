@@ -285,6 +285,8 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         audita("enviarPedidoDeCompra", "pedido_compra", "ENVIAR", () -> feito(200, pedir("POST", pedidos[0] + "/envio", admin, null)));
         audita("confirmarPedidoDeCompra", "pedido_compra", "CONFIRMAR", () -> feito(200, pedir("POST", pedidos[0] + "/confirmacao", admin, null)));
         audita("porPedidoDeCompraEmTransito", "pedido_compra", "POR_EM_TRANSITO", () -> feito(200, pedir("POST", pedidos[0] + "/transito", admin, null)));
+        feito(201, pedir("POST", pedidos[0] + "/recepcoes", admin, Map.of("id", UUID.randomUUID(), "data", relogio.agora, "linhas", List.of(Map.of("pedidoLinha", 1, "recebida", "1", "aceite", "1", "rejeitada", "0")))));
+        audita("fecharPedidoDeCompraEmFalta", "pedido_compra", "FECHAR_EM_FALTA", () -> feito(200, pedir("POST", pedidos[0] + "/fecho-em-falta", admin, Map.of("motivo", "Já não há"))));
         audita("cancelarPedidoDeCompra", "pedido_compra", "CANCELAR", () -> feito(200, pedir("POST", pedidos[1] + "/cancelamento", admin, Map.of("motivo", "Engano"))));
     }
 

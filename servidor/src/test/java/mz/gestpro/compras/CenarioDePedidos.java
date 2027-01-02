@@ -19,12 +19,12 @@ abstract class CenarioDePedidos extends CenarioDeCotacoes {
     private static final Set<String> DE_ACESSO = Set.of("sessao", "posto", "relogio", "registo_acesso", "pin", "falha_entrada");
 
     /** Sem produto, a 16%. */
-    static Map<String, Object> pedida(String quantidade, String preco, Object... mudancas) {
+    static Map<String, Object> livre(String quantidade, String preco, Object... mudancas) {
         return com(Map.of("descricao", "Transporte", "unidadeMedida", "un", "quantidade", quantidade, "precoUnitario", preco, "taxaIva", "0.16"), mudancas);
     }
 
     static Map<String, Object> doProduto(String produto, String quantidade, String preco, Object... mudancas) {
-        var l = pedida(quantidade, preco, mudancas);
+        var l = livre(quantidade, preco, mudancas);
         l.put("produto", produto);
         l.remove("taxaIva");
         return l;

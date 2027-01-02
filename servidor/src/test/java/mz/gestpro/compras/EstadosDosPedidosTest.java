@@ -20,7 +20,7 @@ class EstadosDosPedidosTest extends CenarioDePedidos {
     @Autowired Pedidos pedidos;
 
     private Map<String, Object> novo(String valor) {
-        var p = pedido(List.of(pedida("1", valor, "taxaIva", "0")));
+        var p = pedido(List.of(livre("1", valor, "taxaIva", "0")));
         encomendado(p);
         return p;
     }
@@ -79,7 +79,7 @@ class EstadosDosPedidosTest extends CenarioDePedidos {
         var rui = pessoa("GESTOR");
         criado("/compras/circuitos", circuito(PEDIDO, nivel(1, "0", "1000", "QUALQUER_UM", ana), nivel(2, "116", "1000", "TODOS", rui)));
         // 100,00 + 16%: o que conta para a banda é o total, com IVA.
-        var p = pedido(List.of(pedida("1", "100")));
+        var p = pedido(List.of(livre("1", "100")));
         encomendado(p);
         var e = passou(p, "envio", null);
         assertThat(estado(e)).isEqualTo("ENVIADO");

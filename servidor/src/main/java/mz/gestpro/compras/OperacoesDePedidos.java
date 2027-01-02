@@ -92,10 +92,44 @@ class OperacoesDePedidos {
         }
     }
 
-    private final Pedidos pedidos;
+    record NovaLinhaDeRecepcao(@NotNull(message = FALTA) @Min(value = 1, message = "Tem de ser 1 ou mais.") Integer pedidoLinha,
+        @NotNull(message = FALTA) @Pattern(regexp = QUANTIDADE, message = QUANTIDADE_INVALIDA) String recebida,
+        @NotNull(message = FALTA) @Pattern(regexp = QUANTIDADE_OU_ZERO, message = QUANTIDADE_OU_ZERO_INVALIDA) String aceite,
+        @NotNull(message = FALTA) @Pattern(regexp = QUANTIDADE_OU_ZERO, message = QUANTIDADE_OU_ZERO_INVALIDA) String rejeitada,
+        @Pattern(regexp = DE_1_A_500, message = DE_1_A_500_INVALIDO) String motivoRejeicao, @Pattern(regexp = ATE_2000, message = ATE_2000_INVALIDO) String observacoes) {
 
-    OperacoesDePedidos(Pedidos pedidos) {
+        NovaLinhaDeRecepcao {
+            motivoRejeicao = aparar(motivoRejeicao);
+            observacoes = aparar(observacoes);
+        }
+
+        Recepcoes.Linha lida() {
+            var l = new Recepcoes.Linha(pedidoLinha, Campos.quantidade(recebida), Campos.quantidade(aceite), Campos.quantidade(rejeitada), motivoRejeicao, observacoes);
+            if (l.aceite().add(l.rejeitada()).compareTo(l.recebida()) != 0) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+            return l;
+        }
+    }
+
+    record NovaRecepcao(@NotNull(message = FALTA) UUID id, @NotNull(message = FALTA) Instant data, UUID armazem, @Pattern(regexp = DE_1_A_100, message = DE_1_A_100_INVALIDO) String guia,
+        @Pattern(regexp = ATE_2000, message = ATE_2000_INVALIDO) String observacoes,
+        @NotEmpty(message = SEM_LINHAS) @Size(max = 200, message = LINHAS_A_MAIS) List<@NotNull(message = FALTA) @Valid NovaLinhaDeRecepcao> linhas) {
+
+        NovaRecepcao {
+            guia = aparar(guia);
+            observacoes = aparar(observacoes);
+        }
+
+        Recepcoes.Nova lida() {
+            return new Recepcoes.Nova(id, instante(data), armazem, guia, observacoes, linhas.stream().map(NovaLinhaDeRecepcao::lida).toList());
+        }
+    }
+
+    private final Pedidos pedidos;
+    private final Recepcoes recepcoes;
+
+    OperacoesDePedidos(Pedidos pedidos, Recepcoes recepcoes) {
         this.pedidos = pedidos;
+        this.recepcoes = recepcoes;
     }
 
     @GetMapping
@@ -151,5 +185,18 @@ class OperacoesDePedidos {
     @Operacao(classe = ESCRITA, modulo = COMPRAS, permissao = "compras:pedido:cancelar")
     Pedido cancelarPedidoDeCompra(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody Motivo p) {
         return pedidos.cancelar(id, p.motivo(), autor.id());
+    }
+
+    @PostMapping("/{id}/recepcoes")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = EMISSAO, modulo = COMPRAS, permissao = "compras:recebimento:registar")
+    Pedido receberPedidoDeCompra(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovaRecepcao p) {
+        return recepcoes.receber(id, p.lida(), autor);
+    }
+
+    @PostMapping("/{id}/fecho-em-falta")
+    @Operacao(classe = ESCRITA, modulo = COMPRAS, permissao = "compras:pedido:cancelar")
+    Pedido fecharPedidoDeCompraEmFalta(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody Motivo p) {
+        return pedidos.fecharEmFalta(id, p.motivo(), autor.id());
     }
 }

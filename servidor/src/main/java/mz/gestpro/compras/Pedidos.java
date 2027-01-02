@@ -238,6 +238,11 @@ class Pedidos {
         return passar(trancarEm(id, EnumSet.of(Estado.RASCUNHO, Estado.ENVIADO, Estado.CONFIRMADO)), Estado.CANCELADO, motivo, "CANCELAR", autor);
     }
 
+    /** O que falta já não vem. Não lança nada: cada recepção já deixou a sua dívida. */
+    Pedido fecharEmFalta(UUID id, String motivo, UUID autor) {
+        return passar(trancarEm(id, Set.of(Estado.RECEBIDO_PARCIAL)), Estado.FECHADO_EM_FALTA, motivo, "FECHAR_EM_FALTA", autor);
+    }
+
     @Transactional(readOnly = true)
     Pedido consultar(UUID id) {
         return pedido(bd.fetchOptional(PEDIDO_COMPRA, PEDIDO_COMPRA.ID.eq(id)).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO)));
