@@ -69,6 +69,7 @@ class DecisaoDasSeries {
     private final DSLContext bd;
     private final Clock clock;
     private final RegistoDeSeries registo;
+    private final NaturezaNaBase natureza;
     /** Até o registo ficar gravado, e não só até ao COMMIT: senão, o segundo de dois pedidos ainda o via em falta. */
     private final ReentrantLock vez = new ReentrantLock();
     private final TransactionTemplate leitura;
@@ -76,13 +77,14 @@ class DecisaoDasSeries {
 
     private final Auditoria auditoria;
 
-    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo, Auditoria auditoria, PlatformTransactionManager gestor) {
+    DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo, NaturezaNaBase natureza, Auditoria auditoria, PlatformTransactionManager gestor) {
         this.leitura = new TransactionTemplate(gestor);
         this.leitura.setReadOnly(true);
         this.escrita = new TransactionTemplate(gestor);
         this.bd = bd;
         this.clock = clock;
         this.registo = registo;
+        this.natureza = natureza;
         this.auditoria = auditoria;
     }
 
@@ -169,9 +171,10 @@ class DecisaoDasSeries {
         if (decisao == Decisao.CONTINUAR && !provado) throw new Recusa(CodigoErro.SEM_PROVA);
         if (decisao == Decisao.CONTINUAR && semResposta(visto)) throw new Recusa(CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL);
         registo.exigirEspaco();
+        var ensaio = natureza.aoDecidir(ficheiro, decisao == Decisao.ENCERRAR);
 
         if (ficheiro != null) trazerDoRegisto(ficheiro, base, autor, agora);
-        if (decisao == Decisao.ENCERRAR) encerrar(ficheiro, destino, autor, agora);
+        if (decisao == Decisao.ENCERRAR) encerrar(ensaio, ficheiro, destino, autor, agora);
         if (!provado || semResposta(visto)) {
             registo.novaHistoria(destino);
             repetir.set(true);
@@ -244,7 +247,7 @@ class DecisaoDasSeries {
      * houve um «FAT-2». Abre do último ano conhecido ao seguinte ao de hoje, porque a história que se perdeu podia já lá ter
      * chegado. Os outros anos, se o relógio estava errado, herdam o nome ao nascer ({@code SeriesNaBase.criarSeFaltar}).
      */
-    private void encerrar(Ficheiro ficheiro, Ficheiro destino, UUID autor, Instant agora) {
+    private void encerrar(String ensaio, Ficheiro ficheiro, Ficheiro destino, UUID autor, Instant agora) {
         var hoje = Maputo.dia(agora);
         var conhecidas = registo.base();
         var usados = new TreeSet<>(conhecidas.keySet());
@@ -258,7 +261,7 @@ class DecisaoDasSeries {
         int desde = Math.min(hoje.getYear(), conhecidas.values().stream().mapToInt(SerieDocumentoRecord::getAno).max().orElse(hoje.getYear()));
         encerrarAbertas(DSL.noCondition(), autor, agora);
         for (int ano = desde; ano <= hoje.getYear() + 1; ano++)
-            for (var tipo : Tipo.values()) nova(tipo, tipo.prefixo() + sufixo, ano, minima(conhecidas, tipo, ano, hoje)).store();
+            for (var tipo : Tipo.values()) nova(tipo, ensaio + tipo.prefixo() + sufixo, ano, minima(conhecidas, tipo, ano, hoje)).store();
     }
 
     /**

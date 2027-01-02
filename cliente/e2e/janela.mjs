@@ -31,7 +31,7 @@ const COPIAS = path.join(pasta, 'copias');
 
 const java = process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, 'bin/java') : 'java';
 
-function arrancarServidor() {
+function arrancarServidor(pasta) {
   const processo = spawn(java, [`@${path.join(raiz, 'servidor/build/servidor-de-prova.args')}`, pasta], {
     cwd: path.join(raiz, 'servidor'),
     stdio: ['ignore', 'pipe', 'inherit'],
@@ -125,6 +125,13 @@ const adiantar = (segundos) => writeFileSync(path.join(pasta, 'adianto'), String
 function postoDaJanela() {
   const { identifier } = JSON.parse(readFileSync(path.join(raiz, 'cliente/src-tauri/tauri.conf.json'), 'utf8'));
   return JSON.parse(readFileSync(path.join(doComputador, identifier, 'ligacao.json'), 'utf8')).posto;
+}
+async function parar(processo) {
+  processo.removeAllListeners('exit');
+  if (processo.exitCode !== null) return;
+  const terminou = new Promise((resolver) => processo.once('exit', resolver));
+  processo.kill();
+  await terminou;
 }
 const ficheiro = (nome) => path.join(pasta, `${nome}.lic`);
 
@@ -322,7 +329,52 @@ const verMenu = (esperado) =>
 
 let endereco;
 let impressao;
-const servidor = arrancarServidor();
+
+/** Outra Instalação, com a base dela: a natureza de uma base nunca muda, e a da prova é normal. */
+async function provarEnsaio() {
+  const outra = mkdtempSync(path.join(tmpdir(), 'gestpro-ensaio-'));
+  const servidor = arrancarServidor(outra);
+  try {
+    const { porto, dados } = await servidor.pronto;
+    endereco = `https://127.0.0.1:${porto}`;
+    impressao = readFileSync(path.join(dados, 'impressao-digital.txt'), 'utf8').trim();
+    posto = novoSegredo();
+    const codigoArranque = readFileSync(path.join(dados, 'arranque/codigo-administrador.txt'), 'utf8').trim();
+    await aceite(undefined, 'POST', '/arranque/administrador', { codigoArranque, nomeUtilizador: 'dona.ana', nome: 'Ana', palavraPasse: PALAVRA_PASSE });
+    const ana = await sessaoDirecta();
+    const ensaio = async () => (await pedir('GET', '/saude', { segredo: null })).corpo.ensaio;
+    const aplicar = (nome) => aceite(ana, 'PUT', '/licenca', { ficheiro: readFileSync(path.join(outra, `${nome}.lic`), 'utf8') });
+    assert.equal(await ensaio(), false);
+    await aplicar('demonstracao');
+    assert.equal(await ensaio(), true);
+
+    await aceite(ana, 'PUT', '/empresa', { endereco: 'Av. 24 de Julho, 100', cidade: 'Maputo', provincia: 'Maputo', regimeIva: 'NORMAL' });
+    const cliente = await aceite(ana, 'POST', '/clientes', { nome: 'Mercearia da Prova', tipo: 'JURIDICA', nuit: '400000011', diasPagamento: 30 });
+    const factura = () => {
+      const agora = new Date();
+      const linhas = [{ descricao: 'Cimento 50 kg', quantidade: '1', precoUnitario: '485.50', taxaIva: '0.16' }];
+      return { id: randomUUID(), cliente: cliente.id, dataEmissao: agora, dataVencimento: new Date(agora.getTime() + 30 * DIA * 1000), linhas };
+    };
+    const emitida = await aceite(ana, 'POST', '/faturas', factura());
+    assert.match(emitida.numero, /^ENS-FAT\/\d{4}\/000001$/);
+    const talao = await aceite(ana, 'POST', `/faturas/${emitida.id}/impressoes`, { id: randomUUID(), colunas: 32, paginaDeCodigo: { nome: 'windows-1252', numero: 16 } });
+    assert.equal(Buffer.from(talao.conteudo, 'base64').toString('latin1').split('DOCUMENTO DE ENSAIO').length, 3, 'a marca, no topo e no fim');
+    assert.equal((await pedir('GET', `/faturas/${emitida.id}/pdf`, { testemunho: ana })).estado, 200);
+
+    await aplicar('revisao-5');
+    assert.equal((await pedir('POST', '/faturas', { testemunho: ana, corpo: factura() })).corpo.codigo, 'NATUREZA_DIFERENTE');
+    assert.equal(await ensaio(), true);
+    passo('Com uma Licença de demonstração tudo sai marcado, e a base já não emite com uma de produção');
+  } catch (erro) {
+    console.error(`--- fim dos registos do servidor de ensaio ---\n${servidor.linhas.slice(-40).join('\n')}`);
+    throw erro;
+  } finally {
+    await parar(servidor.processo);
+    rmSync(outra, { recursive: true, force: true });
+  }
+}
+
+const servidor = arrancarServidor(pasta);
 /** O que se mostrou ao criar o primeiro administrador. */
 let codigoDeRecuperacao;
 let falhou = false;
@@ -941,6 +993,7 @@ try {
   }
   // Que se guarda com Argon2id prova-o PrimeiroAdministradorTest, que lê a base.
   passo('Critério 9: ao fim de 10 falhas a conta bloqueia, mesmo com a palavra-passe certa');
+  if (soApi) await provarEnsaio();
 } catch (erro) {
   falhou = true;
   // O que se via: muitas falhas de um clique só assim se percebem.
@@ -952,12 +1005,7 @@ try {
 } finally {
   if (sessao) await fecharJanela().catch(() => undefined);
   driver?.kill();
-  servidor.processo.removeAllListeners('exit');
-  if (servidor.processo.exitCode === null) {
-    const terminou = new Promise((resolver) => servidor.processo.once('exit', resolver));
-    servidor.processo.kill();
-    await terminou;
-  }
+  await parar(servidor.processo);
   rmSync(pasta, { recursive: true, force: true });
 }
 process.exitCode = falhou ? 1 : 0;

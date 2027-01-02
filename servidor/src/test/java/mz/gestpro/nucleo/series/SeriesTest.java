@@ -6,12 +6,14 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Optional;
 import java.util.concurrent.Callable;
 import java.util.concurrent.Executors;
 import java.util.stream.IntStream;
 import mz.gestpro.TesteDoServidor;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.TipoDaLicenca;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Series;
 import org.jooq.DSLContext;
@@ -20,6 +22,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -29,6 +34,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 // Apaga as séries: não partilha a base com quem emite. Cinquenta fios esperam por dez ligações: num disco ocupado passavam os 3 s de sempre.
 @TestPropertySource(properties = {"teste.contexto=series", "spring.datasource.hikari.connection-timeout=30000"})
 class SeriesTest {
+    /** Sem Licença não se abria a primeira série. */
+    @TestConfiguration
+    static class ComLicenca {
+        @Bean
+        @Primary
+        TipoDaLicenca deProducao() {
+            return () -> Optional.of(TipoDaLicenca.Tipo.PRODUCAO);
+        }
+    }
+
     @Autowired Series series;
     @Autowired DSLContext bd;
     @Autowired Clock clock;

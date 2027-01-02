@@ -26,11 +26,13 @@ class SeriesNaBase implements Series {
     private final DSLContext bd;
     private final Clock clock;
     private final RegistoDeSeries registo;
+    private final NaturezaNaBase natureza;
 
-    SeriesNaBase(DSLContext bd, Clock clock, RegistoDeSeries registo) {
+    SeriesNaBase(DSLContext bd, Clock clock, RegistoDeSeries registo, NaturezaNaBase natureza) {
         this.bd = bd;
         this.clock = clock;
         this.registo = registo;
+        this.natureza = natureza;
     }
 
     /** Sem transacção aberta a série soltava-se antes de o documento existir, e abria falhas: por isso é obrigatória. */
@@ -42,6 +44,7 @@ class SeriesNaBase implements Series {
         var nasce = dia.getYear() == anoCorrente || dia.getYear() == anoCorrente + 1 || dia.getYear() == anoCorrente - 1 && tipo.nasceNoAnoAnterior();
         var criada = nasce ? criarSeFaltar(tipo, dia.getYear()) : null;
 
+        if (!nasce) natureza.fixar(); // a que já existe também não numera com a Licença da outra natureza
         var trancada = bd.selectFrom(SERIE_DOCUMENTO)
             .where(SERIE_DOCUMENTO.TIPO.eq(tipo.name()), SERIE_DOCUMENTO.ANO.eq(dia.getYear()), SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).forUpdate().fetchOptional();
         var minhas = registo.antesDeNumerar(criada);
@@ -93,13 +96,15 @@ class SeriesNaBase implements Series {
     private UUID criarSeFaltar(Tipo tipo, int ano) {
         // A do INSERT, mais cedo: quem espera por um ENCERRAR só depois lê o sufixo que ele deixou.
         bd.execute("LOCK TABLE serie_documento IN ROW EXCLUSIVE MODE");
+        // Só depois dela: quem decide as séries também a toma antes de fixar a natureza.
+        var ensaio = natureza.prefixo();
         var abertas = bd.selectFrom(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).orderBy(SERIE_DOCUMENTO.ANO.desc(), SERIE_DOCUMENTO.PREFIXO).fetch();
         var sufixo = abertas.stream().filter(s -> s.getTipo().equals(tipo.name())).findFirst().map(RegistoDeSeries::sufixo)
             .orElseGet(() -> abertas.stream().map(RegistoDeSeries::sufixo).filter(x -> !x.isEmpty()).findFirst().orElse(""));
         var id = UUID.randomUUID();
         return bd.insertInto(SERIE_DOCUMENTO)
             .set(SERIE_DOCUMENTO.ID, id).set(SERIE_DOCUMENTO.TIPO, tipo.name())
-            .set(SERIE_DOCUMENTO.PREFIXO, tipo.prefixo() + sufixo).set(SERIE_DOCUMENTO.ANO, ano)
+            .set(SERIE_DOCUMENTO.PREFIXO, ensaio + tipo.prefixo() + sufixo).set(SERIE_DOCUMENTO.ANO, ano)
             .onConflictDoNothing().execute() == 0 ? null : id;
     }
 }

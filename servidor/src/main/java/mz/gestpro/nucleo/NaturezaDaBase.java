@@ -10,6 +10,12 @@ public interface NaturezaDaBase {
     /** Só para ler: antes de se fixar, a que teria com a Licença de agora. */
     boolean deEnsaio();
 
+    /**
+     * Para quem regista um documento sem passar por {@link Series}, já com a tranca da cadeia dele. Fixa-a, se ainda não estiver, na
+     * transacção de quem chama, e recusa se a Licença for da outra natureza.
+     */
+    void fixar();
+
     /** Só para um número nosso. O de um papel é o que lá está escrito, e pode começar assim numa base normal. */
     static boolean deEnsaio(String numero) {
         return numero.startsWith(PREFIXO);

@@ -57,6 +57,8 @@ public final class ServidorDeProva {
         for (int i = 0; i < conjuntos.size(); i++) escrever(pasta, "revisao-" + (i + 1), emissor.licenca(esta, i + 1, agora, fim, modulos(conjuntos.get(i))));
         escrever(pasta, "revisao-5", emissor.licenca(esta, 5, agora, agora.plus(Duration.ofDays(400)), modulos(conjuntos.get(3))));
 
+        escrever(pasta, "demonstracao", emissor.licenca(esta, 1, agora, fim, c -> c.put("tipo", "DEMONSTRACAO")));
+
         var boa = emissor.licenca(esta, 9, agora, fim, modulos(conjuntos.get(3)));
         var partes = boa.split("\\.");
         escrever(pasta, "alterada", partes[0] + "." + trocar(partes[1], "\"revisao\":9", "\"revisao\":8") + "." + partes[2]);

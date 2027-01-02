@@ -26,6 +26,7 @@ import mz.gestpro.faturacao.Vendas.Meio;
 import mz.gestpro.nucleo.Clientes;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Series;
 import mz.gestpro.nucleo.TaxasDeIva;
 import mz.gestprobd.tables.records.FaturaRecord;
@@ -56,8 +57,9 @@ class Contingencia {
     private final Recebimentos recebimentos;
     private final Lancamentos lancamentos;
     private final Auditoria auditoria;
+    private final NaturezaDaBase natureza;
 
-    Contingencia(DSLContext bd, Clock clock, Documentos documentos, Faturas faturas, Clientes clientes, TaxasDeIva taxas, Meios meios, Recebimentos recebimentos, Lancamentos lancamentos, Auditoria auditoria) {
+    Contingencia(DSLContext bd, Clock clock, Documentos documentos, Faturas faturas, Clientes clientes, TaxasDeIva taxas, Meios meios, Recebimentos recebimentos, Lancamentos lancamentos, Auditoria auditoria, NaturezaDaBase natureza) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
@@ -68,6 +70,7 @@ class Contingencia {
         this.recebimentos = recebimentos;
         this.lancamentos = lancamentos;
         this.auditoria = auditoria;
+        this.natureza = natureza;
     }
 
     /**
@@ -118,6 +121,7 @@ class Contingencia {
     /** Uma cadeia só para estas, por ordem de registo. A tranca faz as vezes da série: o número repetido e o último só se lêem com ela. */
     private Numerado seguinte(String numero) {
         bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended('faturacao:contingencia', 0))");
+        natureza.fixar();
         bd.select(FATURA.ID).from(FATURA).where(FATURA.NUMERO.eq(numero)).fetchOptional(FATURA.ID).ifPresent(f -> {
             throw new Recusa(CodigoErro.PAPEL_JA_REGISTADO, Map.of("fatura", f.toString()));
         });

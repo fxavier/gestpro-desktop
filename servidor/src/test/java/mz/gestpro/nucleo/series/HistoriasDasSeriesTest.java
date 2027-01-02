@@ -1,6 +1,7 @@
 package mz.gestpro.nucleo.series;
 
 import static mz.gestpro.contratos.CodigoErro.DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE;
+import static mz.gestpro.contratos.CodigoErro.LICENCA_EM_FALTA;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
@@ -57,7 +58,14 @@ class HistoriasDasSeriesTest extends CenarioDeReposicao {
                 if (situacao().get("situacao").asString().equals("POR_CONFIRMAR")) {
                     var continua = situacao().get("podeContinuar").asBoolean() && acaso.nextInt(3) > 0;
                     passos.append(continua ? "=continuar" : "=encerrar");
-                    assertThat(decidir(continua ? "CONTINUAR" : "ENCERRAR").estado()).as("%s", passos).isEqualTo(204);
+                    var r = decidir(continua ? "CONTINUAR" : "ENCERRAR");
+                    if (r.codigo() == LICENCA_EM_FALTA) {
+                        // Uma base que nunca numerou, num computador ainda sem Licença: primeiro importa-se.
+                        passos.append("-licença");
+                        acertarRelogio(relogio.agora);
+                        r = decidir("ENCERRAR");
+                    }
+                    assertThat(r.estado()).as("%s", passos).isEqualTo(204);
                 }
             }
             acertarRelogio(agora);
