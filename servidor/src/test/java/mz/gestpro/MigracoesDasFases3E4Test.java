@@ -88,6 +88,26 @@ class MigracoesDasFases3E4Test {
         assertThat(ligar(vazia).fetch("SELECT * FROM natureza").size()).isZero();
     }
 
+    /** Da V26 à V32 abriam-se séries sem linha em natureza; e a V26 não olhou às bases só com papéis. */
+    @ParameterizedTest
+    @CsvSource(nullValues = "nenhuma", value = {"com séries, nenhuma, false", "só com papéis, nenhuma, false", "vazia, nenhuma, nenhuma", "com séries, true, true", "com séries, false, false", "vazia, true, true"})
+    void umaBaseDaV32ComSeriesOuPapeisENormalEAQueJaODiziaNaoMuda(String qual, Boolean havia, Boolean fica) {
+        var antiga = nome + "_v32";
+        BaseDadosTeste.executar("CREATE DATABASE " + antiga);
+        try {
+            migrar(antiga, MigrationVersion.fromVersion("32"));
+            ligar(antiga).transaction(t -> {
+                if (qual.equals("com séries")) serie(t.dsl(), "FATURA", "FAT");
+                if (qual.equals("só com papéis")) papel(t.dsl(), "A/123", 1);
+                if (havia != null) t.dsl().execute("INSERT INTO natureza (ensaio) VALUES (?)", havia);
+            });
+            migrar(antiga, MigrationVersion.LATEST);
+            assertThat(ligar(antiga).fetch("SELECT ensaio FROM natureza").getValues(0, Boolean.class)).isEqualTo(fica == null ? List.of() : List.of(fica));
+        } finally {
+            BaseDadosTeste.executar("DROP DATABASE IF EXISTS " + antiga + " WITH (FORCE)");
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"ENS-FAT/2027/000002", "ENS-FR/2027/000002", "ENS-FAT-7F3K/2027/000002", "FAT/2027/000002", "FR-7F3K/2027/000002"})
     void umPapelNaoTemAFormaDosNossosNemDosDeEnsaio(String numero) {

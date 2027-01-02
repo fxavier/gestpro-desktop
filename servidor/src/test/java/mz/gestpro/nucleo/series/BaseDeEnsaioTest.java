@@ -365,6 +365,31 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
     }
 
+    /** O que se fez antes de haver séries de ensaio é verdadeiro, seja qual for a Licença que se importe depois. */
+    @ParameterizedTest
+    @CsvSource({"23, false", "23, true", "32, false", "32, true"})
+    void umaBaseAntigaEmQueJaSeRegistouAlgumaCoisaENormal(int versao, boolean soPapel) {
+        aceite(soPapel ? registarPapel("A/1") : emitir(fatura()));
+        parar();
+        naBase(b -> {
+            if (versao == 23) voltarAV23(b);
+            else b.transaction(t -> {
+                t.dsl().execute("SET LOCAL session_replication_role = replica"); // só aceita acréscimos
+                t.dsl().execute("DELETE FROM natureza");
+                t.dsl().execute("DELETE FROM flyway_schema_history WHERE version::int > 32");
+            });
+            return null;
+        });
+        arrancar();
+        admin = entrar("admin");
+        assertThat(contar("serie_documento") == 0).isEqualTo(soPapel);
+        assertThat(fixada()).isFalse();
+        importar(ENSAIO);
+        assertThat(ensaioNaSaude()).isFalse();
+        assertThat(emitir(fatura()).codigo()).isEqualTo(NATUREZA_DIFERENTE);
+        assertThat(registarPapel("A/2").codigo()).isEqualTo(NATUREZA_DIFERENTE);
+    }
+
     /** O número já saiu assim: uma Licença trocada não o muda. */
     @ParameterizedTest
     @ValueSource(strings = {"CONTINUAR", "ENCERRAR"})
