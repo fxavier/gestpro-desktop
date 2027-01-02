@@ -26,7 +26,7 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 | Pista | Ramo | Executor | Estado |
 | --- | --- | --- | --- |
 | A. Dívidas e pagamentos | pista/fase4/dividas | a7efec6fed195cc51 | **integrada** (93e3d6b). Volta 2 APPROVED sobre 6cf004f; 4947083 só junta a base, CI leve verde |
-| B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1). APPROVED sobre 70e844a (revisor ae9969e931d16f327). Testes para as 7 mutações que sobreviveram, e para a lista das contas, a fazer: têm de entrar antes da matriz |
+| B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1). APPROVED sobre 70e844a (revisor ae9969e931d16f327). Testes para as mutações que sobreviveram e para a lista das contas: 580dc61, 13 de 13 mortas, CI leve a correr; entram antes da matriz |
 | C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | 94193aa APPROVED. fac2561: quatro testes e decisões do coordenador, CI leve verde em 75a6283. A fazer: números para enumerados recusados em `JsonEstrito` (autorizado). Depois, revisão curta desde 161bbc0 e integrar |
 | E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | 4d3c130, CI leve verde; faltam as mudanças do ponto 8 (circuitos em Leitura, `pedido`, `porNome`, `controlaStock`, falta de `inventario:ver`) e a revisão; nunca correram contra um servidor verdadeiro |
 | F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 60ec42f, CI leve verde: 192 passos. Falta declarar as quatro diferenças decididas e a de FORNECEDOR_INACTIVO, mandar as linhas de `paridade.md` ao coordenador, e a revisão |
@@ -37,6 +37,24 @@ C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E. Depois, percurso d
 - exportação integral: os ficheiros `compras-*` e os das contas a pagar e pagamentos;
 - os comprovativos e resumos de caixa que mostrem um pagamento a fornecedor em numerário.
 Nenhum ecrã de Compras imprime nem gera PDF, e nenhum tem exportação própria. Um pedido impresso para o fornecedor não está no contrato: se vier a existir, entra nesta lista.
+
+## Quando a pista B da F3 entrar: o que se troca
+O mês fechado e o IVA apurado são hoje substitutos. Passam a fazer-se pelas operações de `/contabilidade/periodos` (apurar, declarar, fechar, reabrir), como em `faturacao/CenarioDePeriodos`. Caminhos em `servidor/src/test/java/mz/gestpro/`.
+
+| Teste | Substituto | Troca |
+| --- | --- | --- |
+| `nucleo/dividas/MesFechadoDeTeste` | `Lancamentos` falso com um mês dado por fechado | apaga-se |
+| `nucleo/dividas/DividasComMesFechadoTest` | usa-o em três testes | fecha Dezembro pela API. Em `cancelarUmaContaDeUmMesFechadoEstornaHoje`, o mês de hoje fechado pode não ser alcançável pela API: ver então se a linha sai |
+| `nucleo/dividas/DividasComIvaApuradoTest` | `apurar()` insere em `apuramento_iva` | `POST …/{mes}/iva`; conferir se a API deixa apurar Dezembro com Novembro saltado |
+| `compras/RecepcoesComIvaApuradoTest` | o mesmo SQL | a mesma troca |
+| `compras/RecepcoesEPeriodosTest` | `Lancamentos` em proxy (`MesFechado`) | fecha Dezembro pela API. `esperaPeloMesSemPrenderOStockNemASerie` usa a tranca verdadeira e fica |
+
+A juntar nessa altura, porque só com o código verdadeiro se prova:
+- apurar um mês com compras: o IVA de 44311 entra no apuramento e o saldo bate certo (84221b1 na F3);
+- receber e registar contas enquanto o mês se fecha, nas duas ordens, sem impasse (como `FecharEnquantoSeVendeTest`);
+- o fecho não conta nada de Compras como impedimento (`compras.md` §4, ponto 6).
+
+Ficheiros mexidos dos dois lados, a ver na junção: `AuditoriaDasOperacoesTest`, `compras.md`, `servidor.md`, `paridade.md`, `api-v1.yaml` e o cliente gerado. Não mudam: `PosComPeriodosTest`, `MesFechadoTest`, `PeriodosTest` e `MigracoesDasFases3E4Test`, que são da F3.
 
 ## Decisões
 - MAIORIA: metade arredondada para cima, como no gespro (2 em 4 chega). Decidido pelo utilizador, diz o coordenador.
