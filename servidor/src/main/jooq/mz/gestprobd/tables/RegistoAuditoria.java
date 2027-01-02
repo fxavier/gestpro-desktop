@@ -15,6 +15,7 @@ import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.records.RegistoAuditoriaRecord;
 
+import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
 import org.jooq.Index;
@@ -91,7 +92,7 @@ public class RegistoAuditoria extends TableImpl<RegistoAuditoriaRecord> {
     /**
      * The column <code>registo_auditoria.autor</code>.
      */
-    public final TableField<RegistoAuditoriaRecord, UUID> AUTOR = createField(DSL.name("autor"), SQLDataType.UUID.nullable(false), this, "");
+    public final TableField<RegistoAuditoriaRecord, UUID> AUTOR = createField(DSL.name("autor"), SQLDataType.UUID, this, "");
 
     /**
      * The column <code>registo_auditoria.registado_em</code>.
@@ -140,6 +141,13 @@ public class RegistoAuditoria extends TableImpl<RegistoAuditoriaRecord> {
     @Override
     public UniqueKey<RegistoAuditoriaRecord> getPrimaryKey() {
         return Keys.REGISTO_AUDITORIA_PKEY;
+    }
+
+    @Override
+    public List<Check<RegistoAuditoriaRecord>> getChecks() {
+        return Arrays.asList(
+            Internal.createCheck(this, DSL.name("registo_auditoria_autor_check"), "(((autor IS NOT NULL) OR ((operacao = 'IMPORTAR'::text) AND (entidade = ANY (ARRAY['licenca_revisao'::text, 'pacote_taxas'::text])))))", true)
+        );
     }
 
     @Override

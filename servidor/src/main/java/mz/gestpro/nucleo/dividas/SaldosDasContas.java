@@ -9,9 +9,11 @@ import static mz.gestprobd.Tables.PAGAMENTO_FORNECEDOR;
 import static org.jooq.impl.DSL.coalesce;
 import static org.jooq.impl.DSL.count;
 import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.multiset;
 import static org.jooq.impl.DSL.noCondition;
 import static org.jooq.impl.DSL.not;
 import static org.jooq.impl.DSL.select;
+import static org.jooq.impl.DSL.selectFrom;
 import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
 
@@ -39,7 +41,10 @@ import org.jooq.impl.DSL;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** O que se pagou de cada conta, o que falta e em que pé está. Nada disto se guarda: a lista, o documento e os indicadores lêem-no todos daqui. */
+/**
+ * O que se pagou de cada conta, o que falta e em que pé está. Nada disto se guarda: a lista, o documento e os indicadores lêem-no todos daqui.
+ * O que um pagamento muda lê-se numa só instrução: em duas, um que entrasse no meio aparecia numa e faltava na outra.
+ */
 @Service
 @Transactional(readOnly = true)
 class SaldosDasContas {
@@ -111,12 +116,14 @@ class SaldosDasContas {
 
     /** O documento inteiro. */
     Conta conta(UUID id) {
-        var saldo = saldo(id);
-        var conta = bd.fetchSingle(CONTA_PAGAR, CONTA_PAGAR.ID.eq(id));
-        return new Conta(conta, saldo, bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(conta.getLancamento())).getData(),
-            bd.selectFrom(CONTA_PAGAR_IVA).where(CONTA_PAGAR_IVA.CONTA.eq(id)).orderBy(CONTA_PAGAR_IVA.TAXA.desc()).fetch(),
-            bd.selectFrom(PAGAMENTO_FORNECEDOR).where(PAGAMENTO_FORNECEDOR.CONTA.eq(id)).orderBy(PAGAMENTO_FORNECEDOR.REGISTADO_EM, PAGAMENTO_FORNECEDOR.ID).fetch(),
-            bd.fetchOne(CONTA_PAGAR_CANCELAMENTO, CONTA_PAGAR_CANCELAMENTO.CONTA.eq(id)));
+        var pagamentos = multiset(selectFrom(PAGAMENTO_FORNECEDOR).where(PAGAMENTO_FORNECEDOR.CONTA.eq(CONTA_PAGAR.ID)).orderBy(PAGAMENTO_FORNECEDOR.REGISTADO_EM, PAGAMENTO_FORNECEDOR.ID));
+        var r = bd.select(CONTA_PAGAR, PAGO, EM_FALTA, situacao(hoje()), CONTA_PAGAR_CANCELAMENTO, pagamentos).from(CONTAS).where(CONTA_PAGAR.ID.eq(id))
+            .fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+        var conta = r.value1();
+        var fim = r.value5();
+        // Estes dois nunca mudam.
+        return new Conta(conta, new Saldo(r.value2(), r.value3(), Situacao.valueOf(r.value4())), bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(conta.getLancamento())).getData(),
+            bd.selectFrom(CONTA_PAGAR_IVA).where(CONTA_PAGAR_IVA.CONTA.eq(id)).orderBy(CONTA_PAGAR_IVA.TAXA.desc()).fetch(), r.value6(), fim == null || fim.getConta() == null ? null : fim);
     }
 
     /** Da que vence primeiro para a que vence depois. */
@@ -128,12 +135,12 @@ class SaldosDasContas {
             f.fornecedor() == null ? noCondition() : CONTA_PAGAR.FORNECEDOR.eq(f.fornecedor()),
             f.venceDesde() == null ? noCondition() : CONTA_PAGAR.DATA_VENCIMENTO.ge(inicio(f.venceDesde())),
             f.venceAte() == null ? noCondition() : CONTA_PAGAR.DATA_VENCIMENTO.lt(inicio(f.venceAte().plusDays(1))));
-        var itens = bd.select(CONTA_PAGAR.ID, CONTA_PAGAR.NUMERO, CONTA_PAGAR.FORNECEDOR, CONTA_PAGAR.FORNECEDOR_NOME, CONTA_PAGAR.DESCRICAO, CONTA_PAGAR.DOCUMENTO_NUMERO, CONTA_PAGAR.DATA_EMISSAO, CONTA_PAGAR.DATA_VENCIMENTO,
+        var itens = multiset(select(CONTA_PAGAR.ID, CONTA_PAGAR.NUMERO, CONTA_PAGAR.FORNECEDOR, CONTA_PAGAR.FORNECEDOR_NOME, CONTA_PAGAR.DESCRICAO, CONTA_PAGAR.DOCUMENTO_NUMERO, CONTA_PAGAR.DATA_EMISSAO, CONTA_PAGAR.DATA_VENCIMENTO,
                 CONTA_PAGAR.VALOR, EM_FALTA, situacao)
-            .from(CONTAS).where(filtro).orderBy(CONTA_PAGAR.DATA_VENCIMENTO, CONTA_PAGAR.ID).limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(Records.mapping(Resumo::new));
+            .from(CONTAS).where(filtro).orderBy(CONTA_PAGAR.DATA_VENCIMENTO, CONTA_PAGAR.ID).limit(POR_PAGINA).offset((long) pagina * POR_PAGINA)).convertFrom(r -> r.map(Records.mapping(Resumo::new)));
         // ponytail: soma todas as contas a cada página; se pesar, os indicadores passam a pedir-se à parte
-        return bd.select(count().filterWhere(filtro), count(), coalesce(sum(EM_FALTA).filterWhere(not(CANCELADA)), NADA), count().filterWhere(situacao.eq(Situacao.VENCIDA.name())), count().filterWhere(situacao.eq(Situacao.PAGA.name())))
-            .from(CONTAS).fetchSingle(r -> new Pagina(itens, r.value1(), new Indicadores(r.value2(), r.value3(), r.value4(), r.value5())));
+        return bd.select(count().filterWhere(filtro), count(), coalesce(sum(EM_FALTA).filterWhere(not(CANCELADA)), NADA), count().filterWhere(situacao.eq(Situacao.VENCIDA.name())), count().filterWhere(situacao.eq(Situacao.PAGA.name())), itens)
+            .from(CONTAS).fetchSingle(r -> new Pagina(r.value6(), r.value1(), new Indicadores(r.value2(), r.value3(), r.value4(), r.value5())));
     }
 
     /** Só quem tem alguma coisa a receber, pelo nome que tem agora. */

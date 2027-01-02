@@ -15,6 +15,16 @@ Dois pacotes. O **Servidor** leva Java reduzido, PostgreSQL 18, o serviço e a j
 - O servidor escuta em 8443, aberto na firewall para redes privadas e de domínio, não para as públicas.
 - O atalho «Dados de acesso ao servidor GestPro» mostra o endereço, a impressão digital e o código de arranque.
 
+### O segundo pacote do Posto, só para actualizar
+
+Por fazer. **Decidido pelo dono do produto:** além do pacote do Posto que se instala, faz-se outro sem o WebView2, com 3,3 MB em vez de 302 MB (medidos no ensaio do actualizador).
+
+- É o mesmo Posto, da mesma versão e do mesmo build; só muda a configuração do instalador: `webviewInstallMode` `skip` em vez de `offlineInstaller`, num ficheiro de configuração à parte que se junta ao normal.
+- **Não se entrega a ninguém nem aparece na pasta do cliente.** Vai dentro do pacote do Servidor, que o serve aos Postos (`actualizacao-v1.md`, parte 2). Num computador que nunca teve o Posto pode faltar-lhe o WebView2, e a janela não abria.
+- O nome do ficheiro diz que é só de actualização, para não se confundir com o outro.
+- Os dois assinam-se da mesma maneira, e o de actualização leva também a assinatura do actualizador, feita depois.
+- Prova: com um Posto instalado pelo pacote inteiro e a rede cortada, o segundo actualiza-o, a janela abre e a ligação e o segredo do Posto continuam.
+
 ## Ubuntu
 
 O cliente recebe uma pasta por versão do Ubuntu, com o `.deb`, tudo de que ele depende e um `instalar.sh` (`sudo ./instalar.sh`). O apt só vê essa pasta: não usa a rede nem mexe nas fontes do sistema, e pára se tivesse de desinstalar alguma coisa. A pasta tem as versões do dia em que foi feita: num computador com programas mais recentes que não combinem, o `instalar.sh` diz como instalar com internet.
@@ -146,6 +156,8 @@ Em todas, menos 0, 8 e 9, a base que havia fica como estava. Logo que troca as b
 ## Pacotes de teste
 
 Para experimentar num computador o que os pacotes normais ainda não deixam, porque não aceitam nenhuma Licença. `GESTPRO_CHAVES_PUBLICAS=<ficheiro> instaladores/preparar.sh` faz um pacote que aceita as Licenças assinadas pelas chaves desse ficheiro. Sem a variável, nada muda. O ficheiro é `{"<kid>": "<chave pública em base64>"}`; recusa-se se não for isso, se tiver uma chave privada ou uma de produção. As chaves só entram na cópia do servidor que vai no pacote, nunca na árvore de fontes.
+
+**A Licença das provas.** `instaladores/provar.mjs` assina hoje uma Licença `DEMONSTRACAO`. Com as séries de ensaio, tudo o que ela emite passava a `ENS-`, e deixava de se provar o pacote como um cliente o usa. Com a marca de ensaio (`servidor.md`), passa a `PRODUCAO`, assinada com a mesma chave de prova, e há outra, `DEMONSTRACAO`, só para provar o ensaio, numa base à parte. `carga/carga.mjs` também usa `DEMONSTRACAO` e muda pela mesma razão **[R]**.
 
 **Como se distingue:** faixa amarela sempre à vista na janela, versão com `-teste`, aviso ao arrancar e no diagnóstico, «SEM VALOR FISCAL» em cada PDF e talão de documento fiscal, `PACOTE-DE-TESTE.txt` na pasta do pacote e «TESTE» no nome dos ficheiros que se entregam. O nome do programa, as pastas e o número da versão são os normais, e por isso **ocupa o lugar do GestPro verdadeiro**: não o instale num computador que já o tenha. O Posto é igual nos dois: a faixa vem do servidor a que se liga.
 

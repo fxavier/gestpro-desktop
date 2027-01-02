@@ -25,11 +25,12 @@ import tools.jackson.databind.JsonNode;
 
 @TestPropertySource(properties = "teste.contexto=postos")
 class PostosTest extends CenarioDaApi {
-    private static final Set<String> SEM_POSTO = Set.of("consultarSaude", "consultarArranque", "criarPrimeiroAdministrador", "recuperarAdministrador", "emparelharPosto");
+    private static final Set<String> SEM_POSTO = Set.of("consultarSaude", "consultarArranque", "criarPrimeiroAdministrador", "recuperarAdministrador", "emparelharPosto",
+        "procurarActualizacaoDoPosto", "descarregarActualizacaoDoPosto");
 
     /** Percorre o contrato, e não os endpoints: uma operação nova que escape aqui não passa. */
     @Test
-    void semUmPostoActivoSoPassamAsCincoOperacoesQueODispensam() {
+    void semUmPostoActivoSoPassamAsOperacoesQueODispensam() {
         var desactivado = emparelhar();
         assertThat(pedir("DELETE", "/postos/" + este(desactivado).get("id").asString() + "/activacao", admin, null).estado()).isEqualTo(204);
 
@@ -38,7 +39,7 @@ class PostosTest extends CenarioDaApi {
         for (var o : contrato)
             for (var segredo : new String[] {null, PostosDeTeste.novoSegredo(), desactivado}) {
                 var codigo = pedirDe(segredo, o.metodo(), o.exemplo(), o.publica() ? null : admin, null).codigo();
-                if (o.semPosto()) assertThat(codigo).as(o.id()).isNotEqualTo(POSTO_NAO_EMPARELHADO);
+                if (o.semPosto() && !o.porConstruir()) assertThat(codigo).as(o.id()).isNotEqualTo(POSTO_NAO_EMPARELHADO);
                 else assertThat(codigo).as("%s com %s", o.id(), segredo == null ? "nenhum" : segredo.equals(desactivado) ? "um desactivado" : "um errado").isEqualTo(POSTO_NAO_EMPARELHADO);
             }
     }
