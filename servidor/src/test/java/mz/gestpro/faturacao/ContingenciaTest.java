@@ -126,9 +126,10 @@ class ContingenciaTest extends CenarioComDinheiro {
 
     @Test
     void oNumeroTemDeSerODeUmPapelENuncaONosso() {
-        for (var numero : List.of("", "   ", "SEM NUMERO", "/12", "A;12", "Nº 12", "A\t12", "A\n12", "1234567890123456789012345678901", "FAT/2027/000001", " fat/2027/1 ", "FR/2026/000009", "FAT-7F3K/2027/000001"))
+        for (var numero : List.of("", "   ", "SEM NUMERO", "/12", "A;12", "Nº 12", "A\t12", "A\n12", "1234567890123456789012345678901", "FAT/2027/000001", " fat/2027/1 ", "FR/2026/000009", "FAT-7F3K/2027/000001",
+                "ENS-FAT/2027/000002", "ens-fr/2027/2", "ENS-FAT-7F3K/2027/000001"))
             recusaOCampo("POST", "/faturas/contingencia", papel("numero", numero), "numero");
-        for (var numero : List.of("1", "000123", "FAT 12", "FAT/2027", "NC/2027/000001", "123456789012345678901234567890")) registada(papel("numero", numero));
+        for (var numero : List.of("1", "000123", "ENS-12", "FAT 12", "FAT/2027", "NC/2027/000001", "123456789012345678901234567890")) registada(papel("numero", numero));
     }
 
     @Test

@@ -248,12 +248,13 @@ public class MovimentoStock extends TableImpl<MovimentoStockRecord> {
     @Override
     public List<Check<MovimentoStockRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("movimento_stock_check"), "(((documento_id IS NOT NULL) = (documento_tipo = ANY (ARRAY['Venda'::text, 'DevolucaoVenda'::text, 'AjusteInventario'::text]))))", true),
-            Internal.createCheck(this, DSL.name("movimento_stock_check1"), "(((custo_unitario IS NULL) OR (documento_tipo = 'StockInicial'::text)))", true),
             Internal.createCheck(this, DSL.name("movimento_stock_check2"), "(((tipo !~~ 'TRANSFERENCIA%'::text) OR (documento_tipo = 'Manual'::text)))", true),
+            Internal.createCheck(this, DSL.name("movimento_stock_custo_check"), "(((custo_unitario IS NULL) OR (documento_tipo = ANY (ARRAY['StockInicial'::text, 'RecebimentoCompra'::text]))))", true),
             Internal.createCheck(this, DSL.name("movimento_stock_custo_unitario_check"), "((custo_unitario >= (0)::numeric))", true),
-            Internal.createCheck(this, DSL.name("movimento_stock_documento_tipo_check"), "((documento_tipo = ANY (ARRAY['Venda'::text, 'DevolucaoVenda'::text, 'AjusteInventario'::text, 'StockInicial'::text, 'Perda'::text, 'Manual'::text])))", true),
+            Internal.createCheck(this, DSL.name("movimento_stock_documento_check"), "(((documento_id IS NOT NULL) = (documento_tipo = ANY (ARRAY['Venda'::text, 'DevolucaoVenda'::text, 'AjusteInventario'::text, 'RecebimentoCompra'::text]))))", true),
+            Internal.createCheck(this, DSL.name("movimento_stock_documento_tipo_check"), "((documento_tipo = ANY (ARRAY['Venda'::text, 'DevolucaoVenda'::text, 'AjusteInventario'::text, 'StockInicial'::text, 'Perda'::text, 'Manual'::text, 'RecebimentoCompra'::text])))", true),
             Internal.createCheck(this, DSL.name("movimento_stock_quantidade_check"), "((quantidade > (0)::numeric))", true),
+            Internal.createCheck(this, DSL.name("movimento_stock_recepcao_check"), "(((documento_tipo <> 'RecebimentoCompra'::text) OR ((tipo = 'ENTRADA'::text) AND (custo_unitario IS NOT NULL))))", true),
             Internal.createCheck(this, DSL.name("movimento_stock_tipo_check"), "((tipo = ANY (ARRAY['ENTRADA'::text, 'SAIDA'::text, 'TRANSFERENCIA_ENTRADA'::text, 'TRANSFERENCIA_SAIDA'::text])))", true)
         );
     }

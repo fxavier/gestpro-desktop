@@ -59,7 +59,8 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
     static final String MOSTRADO = "series/mostrado.json";
     private static final long ESPACO_MINIMO = 200L << 20;
     private static final int VERSAO = 1;
-    private static final Pattern CHAVE = Pattern.compile("([A-Z]+)(-[A-Z0-9]{4})?/([0-9]{4})");
+    /** «ENS-» marca uma base de ensaio (docs/contratos/servidor.md); nenhum tipo pode ter esse prefixo. */
+    private static final Pattern CHAVE = Pattern.compile("(?:ENS-)?([A-Z]+)(-[A-Z0-9]{4})?/([0-9]{4})");
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final Logger LOG = LoggerFactory.getLogger(RegistoDeSeries.class);
 

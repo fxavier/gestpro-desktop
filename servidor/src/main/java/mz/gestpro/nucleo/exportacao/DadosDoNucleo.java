@@ -1,18 +1,30 @@
 package mz.gestpro.nucleo.exportacao;
 
+import static mz.gestprobd.Tables.APURAMENTO_IVA;
+import static mz.gestprobd.Tables.APURAMENTO_IVA_DECLARACAO;
+import static mz.gestprobd.Tables.APURAMENTO_IVA_ESTORNO;
+import static mz.gestprobd.Tables.APURAMENTO_IVA_LINHA;
 import static mz.gestprobd.Tables.CATEGORIA_PRODUTO;
 import static mz.gestprobd.Tables.CLIENTE;
 import static mz.gestprobd.Tables.CONTA_BANCARIA;
+import static mz.gestprobd.Tables.CONTA_PAGAR;
+import static mz.gestprobd.Tables.CONTA_PAGAR_CANCELAMENTO;
+import static mz.gestprobd.Tables.CONTA_PAGAR_DOCUMENTO;
+import static mz.gestprobd.Tables.CONTA_PAGAR_IVA;
 import static mz.gestprobd.Tables.CONTA_PGC;
 import static mz.gestprobd.Tables.DIARIO;
 import static mz.gestprobd.Tables.EMPRESA;
+import static mz.gestprobd.Tables.FECHO_PERIODO;
 import static mz.gestprobd.Tables.FORNECEDOR;
 import static mz.gestprobd.Tables.IMPORTACAO;
 import static mz.gestprobd.Tables.LANCAMENTO;
+import static mz.gestprobd.Tables.NATUREZA;
 import static mz.gestprobd.Tables.ORIGEM;
 import static mz.gestprobd.Tables.PACOTE_TAXAS;
+import static mz.gestprobd.Tables.PAGAMENTO_FORNECEDOR;
 import static mz.gestprobd.Tables.PARTIDA;
 import static mz.gestprobd.Tables.PRODUTO;
+import static mz.gestprobd.Tables.REABERTURA_PERIODO;
 import static mz.gestprobd.Tables.REGISTO_AUDITORIA;
 import static mz.gestprobd.Tables.REGISTO_EXTERNO;
 import static mz.gestprobd.Tables.RESTAURO;
@@ -55,7 +67,19 @@ class DadosDoNucleo implements DadosExportaveis {
             new Ficheiro("diarios", DIARIO, "Diários da contabilidade"),
             new Ficheiro("lancamentos", LANCAMENTO, "Lançamentos contabilísticos"),
             new Ficheiro("lancamentos-partidas", PARTIDA, "Débitos e créditos de cada lançamento"),
+            new Ficheiro("iva-apuramentos", APURAMENTO_IVA, "Apuramentos do IVA de cada mês"),
+            new Ficheiro("iva-apuramentos-linhas", APURAMENTO_IVA_LINHA, "Contas e taxas de cada apuramento do IVA"),
+            new Ficheiro("iva-apuramentos-estornos", APURAMENTO_IVA_ESTORNO, "Apuramentos do IVA que se desfizeram, e porquê"),
+            new Ficheiro("iva-declaracoes", APURAMENTO_IVA_DECLARACAO, "Quando se entregou a declaração do IVA de cada mês"),
+            new Ficheiro("periodos-fechos", FECHO_PERIODO, "Meses fechados. O balancete está em JSON"),
+            new Ficheiro("periodos-reaberturas", REABERTURA_PERIODO, "Meses que se voltaram a abrir, e porquê"),
+            new Ficheiro("contas-a-pagar", CONTA_PAGAR, "Dívidas a fornecedores. O que falta pagar é o valor menos os pagamentos, se não foi cancelada"),
+            new Ficheiro("contas-a-pagar-iva", CONTA_PAGAR_IVA, "Base e IVA de cada taxa em cada conta a pagar"),
+            new Ficheiro("contas-a-pagar-cancelamentos", CONTA_PAGAR_CANCELAMENTO, "Contas a pagar canceladas, e porquê"),
+            new Ficheiro("contas-a-pagar-documentos", CONTA_PAGAR_DOCUMENTO, "Facturas de fornecedores registadas depois da dívida"),
+            new Ficheiro("pagamentos-a-fornecedores", PAGAMENTO_FORNECEDOR, "Pagamentos a fornecedores"),
             new Ficheiro("series", SERIE_DOCUMENTO, "Séries de numeração"),
+            new Ficheiro("series-natureza", NATUREZA, "Se as séries são de ensaio, sem valor fiscal").sem(Map.of(NATUREZA.UNICA, "não diz nada")),
             new Ficheiro("series-lacunas", SERIE_LACUNA, "Números que saíram e que um restauro perdeu"),
             new Ficheiro("restauros", RESTAURO, "Vezes em que se repôs uma cópia ou a numeração deixou de bater certo, e o que se decidiu"),
             new Ficheiro("importacoes", IMPORTACAO, "Ficheiros importados"),

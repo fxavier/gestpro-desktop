@@ -40,7 +40,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class Contingencia {
     /** Com espaços e minúsculas à vontade, mas nunca com a forma dos nossos: tomava o lugar a uma factura que ainda não saiu. A base repete-o. */
-    static final String NUMERO = "(?i) *(?!(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+ *$)(?=[^0-9]*[0-9])[0-9A-Z][0-9A-Z ./-]*";
+    static final String NUMERO = "(?i) *(?!(ENS-)?(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+ *$)(?=[^0-9]*[0-9])[0-9A-Z][0-9A-Z ./-]*";
     static final Condition DE_CONTINGENCIA = FATURA.SERIE.isNull();
     /** Por linha: os papéis arredondam-se à mão. */
     private static final BigDecimal TOLERANCIA = new BigDecimal("0.01");

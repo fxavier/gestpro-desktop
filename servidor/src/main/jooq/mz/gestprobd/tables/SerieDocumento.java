@@ -14,9 +14,14 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.ContaPagar.ContaPagarPath;
+import mz.gestprobd.tables.CotacaoCompra.CotacaoCompraPath;
 import mz.gestprobd.tables.Fatura.FaturaPath;
 import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
 import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
+import mz.gestprobd.tables.PagamentoFornecedor.PagamentoFornecedorPath;
+import mz.gestprobd.tables.PedidoCompra.PedidoCompraPath;
+import mz.gestprobd.tables.RequisicaoCompra.RequisicaoCompraPath;
 import mz.gestprobd.tables.SerieLacuna.SerieLacunaPath;
 import mz.gestprobd.tables.records.SerieDocumentoRecord;
 
@@ -199,6 +204,31 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
         return Arrays.asList(Keys.SERIE_DOCUMENTO_PREFIXO_ANO_KEY);
     }
 
+    private transient ContaPagarPath _contaPagar;
+
+    /**
+     * Get the implicit to-many join path to the <code>conta_pagar</code> table
+     */
+    public ContaPagarPath contaPagar() {
+        if (_contaPagar == null)
+            _contaPagar = new ContaPagarPath(this, null, Keys.CONTA_PAGAR__CONTA_PAGAR_SERIE_FKEY.getInverseKey());
+
+        return _contaPagar;
+    }
+
+    private transient CotacaoCompraPath _cotacaoCompra;
+
+    /**
+     * Get the implicit to-many join path to the <code>cotacao_compra</code>
+     * table
+     */
+    public CotacaoCompraPath cotacaoCompra() {
+        if (_cotacaoCompra == null)
+            _cotacaoCompra = new CotacaoCompraPath(this, null, Keys.COTACAO_COMPRA__COTACAO_COMPRA_SERIE_FKEY.getInverseKey());
+
+        return _cotacaoCompra;
+    }
+
     private transient FaturaPath _fatura;
 
     /**
@@ -233,6 +263,45 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
             _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_SERIE_FKEY.getInverseKey());
 
         return _notaDebito;
+    }
+
+    private transient PagamentoFornecedorPath _pagamentoFornecedor;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pagamento_fornecedor</code> table
+     */
+    public PagamentoFornecedorPath pagamentoFornecedor() {
+        if (_pagamentoFornecedor == null)
+            _pagamentoFornecedor = new PagamentoFornecedorPath(this, null, Keys.PAGAMENTO_FORNECEDOR__PAGAMENTO_FORNECEDOR_SERIE_FKEY.getInverseKey());
+
+        return _pagamentoFornecedor;
+    }
+
+    private transient PedidoCompraPath _pedidoCompra;
+
+    /**
+     * Get the implicit to-many join path to the <code>pedido_compra</code>
+     * table
+     */
+    public PedidoCompraPath pedidoCompra() {
+        if (_pedidoCompra == null)
+            _pedidoCompra = new PedidoCompraPath(this, null, Keys.PEDIDO_COMPRA__PEDIDO_COMPRA_SERIE_FKEY.getInverseKey());
+
+        return _pedidoCompra;
+    }
+
+    private transient RequisicaoCompraPath _requisicaoCompra;
+
+    /**
+     * Get the implicit to-many join path to the <code>requisicao_compra</code>
+     * table
+     */
+    public RequisicaoCompraPath requisicaoCompra() {
+        if (_requisicaoCompra == null)
+            _requisicaoCompra = new RequisicaoCompraPath(this, null, Keys.REQUISICAO_COMPRA__REQUISICAO_COMPRA_SERIE_FKEY.getInverseKey());
+
+        return _requisicaoCompra;
     }
 
     private transient SerieLacunaPath _serieLacuna;

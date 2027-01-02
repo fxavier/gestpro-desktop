@@ -4,7 +4,10 @@
 package mz.gestprobd;
 
 
+import mz.gestprobd.tables.CircuitoAprovacao;
+import mz.gestprobd.tables.ContaPagar;
 import mz.gestprobd.tables.ContagemStock;
+import mz.gestprobd.tables.CotacaoCompra;
 import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.Fatura;
 import mz.gestprobd.tables.Impressao;
@@ -14,11 +17,16 @@ import mz.gestprobd.tables.MovimentoStock;
 import mz.gestprobd.tables.NotaCredito;
 import mz.gestprobd.tables.NotaCreditoLiquidacao;
 import mz.gestprobd.tables.NotaDebito;
+import mz.gestprobd.tables.PagamentoFornecedor;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.PedidoCompra;
 import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Recebimento;
+import mz.gestprobd.tables.RecepcaoCompra;
+import mz.gestprobd.tables.RecepcaoCompraLinha;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
+import mz.gestprobd.tables.RequisicaoCompra;
 import mz.gestprobd.tables.SerieDocumento;
 import mz.gestprobd.tables.Sessao;
 import mz.gestprobd.tables.SessaoCaixa;
@@ -42,6 +50,10 @@ public class Indexes {
     // INDEX definitions
     // -------------------------------------------------------------------------
 
+    public static final Index CONTA_PAGAR_FORNECEDOR = Internal.createIndex(DSL.name("conta_pagar_fornecedor"), ContaPagar.CONTA_PAGAR, new OrderField[] { ContaPagar.CONTA_PAGAR.FORNECEDOR }, false);
+    public static final Index CONTA_PAGAR_POR_DOCUMENTO = Internal.createIndex(DSL.name("conta_pagar_por_documento"), ContaPagar.CONTA_PAGAR, new OrderField[] { ContaPagar.CONTA_PAGAR.FORNECEDOR, ContaPagar.CONTA_PAGAR.DOCUMENTO_NUMERO }, false);
+    public static final Index CONTA_PAGAR_VENCIMENTO = Internal.createIndex(DSL.name("conta_pagar_vencimento"), ContaPagar.CONTA_PAGAR, new OrderField[] { ContaPagar.CONTA_PAGAR.DATA_VENCIMENTO, ContaPagar.CONTA_PAGAR.ID }, false);
+    public static final Index COTACAO_COMPRA_REQUISICAO = Internal.createIndex(DSL.name("cotacao_compra_requisicao"), CotacaoCompra.COTACAO_COMPRA, new OrderField[] { CotacaoCompra.COTACAO_COMPRA.REQUISICAO }, false);
     public static final Index FALHA_ENTRADA_ULTIMA_EM = Internal.createIndex(DSL.name("falha_entrada_ultima_em"), FalhaEntrada.FALHA_ENTRADA, new OrderField[] { FalhaEntrada.FALHA_ENTRADA.ULTIMA_EM }, false);
     public static final Index FATURA_CLIENTE = Internal.createIndex(DSL.name("fatura_cliente"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.CLIENTE }, false);
     public static final Index FATURA_CONTINGENCIA = Internal.createIndex(DSL.name("fatura_contingencia"), Fatura.FATURA, new OrderField[] { Fatura.FATURA.SEQUENCIA }, true);
@@ -59,16 +71,24 @@ public class Indexes {
     public static final Index NOTA_CREDITO_LIQUIDACAO_NOTA = Internal.createIndex(DSL.name("nota_credito_liquidacao_nota"), NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO, new OrderField[] { NotaCreditoLiquidacao.NOTA_CREDITO_LIQUIDACAO.NOTA }, false);
     public static final Index NOTA_DEBITO_CLIENTE = Internal.createIndex(DSL.name("nota_debito_cliente"), NotaDebito.NOTA_DEBITO, new OrderField[] { NotaDebito.NOTA_DEBITO.CLIENTE }, false);
     public static final Index NOTA_DEBITO_DATA = Internal.createIndex(DSL.name("nota_debito_data"), NotaDebito.NOTA_DEBITO, new OrderField[] { NotaDebito.NOTA_DEBITO.DATA_EMISSAO.desc(), NotaDebito.NOTA_DEBITO.ID }, false);
+    public static final Index PAGAMENTO_FORNECEDOR_CONTA = Internal.createIndex(DSL.name("pagamento_fornecedor_conta"), PagamentoFornecedor.PAGAMENTO_FORNECEDOR, new OrderField[] { PagamentoFornecedor.PAGAMENTO_FORNECEDOR.CONTA }, false);
     public static final Index PARTIDA_CONTA = Internal.createIndex(DSL.name("partida_conta"), Partida.PARTIDA, new OrderField[] { Partida.PARTIDA.CONTA }, false);
+    public static final Index PEDIDO_COMPRA_DATA = Internal.createIndex(DSL.name("pedido_compra_data"), PedidoCompra.PEDIDO_COMPRA, new OrderField[] { PedidoCompra.PEDIDO_COMPRA.CRIADO_EM.desc(), PedidoCompra.PEDIDO_COMPRA.ID }, false);
+    public static final Index PEDIDO_COMPRA_FORNECEDOR = Internal.createIndex(DSL.name("pedido_compra_fornecedor"), PedidoCompra.PEDIDO_COMPRA, new OrderField[] { PedidoCompra.PEDIDO_COMPRA.FORNECEDOR }, false);
     public static final Index POSTO_SEGREDO_ACTIVO = Internal.createIndex(DSL.name("posto_segredo_activo"), Posto.POSTO, new OrderField[] { Posto.POSTO.SEGREDO_SHA256 }, true);
     public static final Index RECEBIMENTO_FATURA = Internal.createIndex(DSL.name("recebimento_fatura"), Recebimento.RECEBIMENTO, new OrderField[] { Recebimento.RECEBIMENTO.FATURA }, false);
     public static final Index RECEBIMENTO_NOTA_DEBITO = Internal.createIndex(DSL.name("recebimento_nota_debito"), Recebimento.RECEBIMENTO, new OrderField[] { Recebimento.RECEBIMENTO.NOTA_DEBITO }, false);
+    public static final Index RECEPCAO_COMPRA_DATA = Internal.createIndex(DSL.name("recepcao_compra_data"), RecepcaoCompra.RECEPCAO_COMPRA, new OrderField[] { RecepcaoCompra.RECEPCAO_COMPRA.DATA }, false);
+    public static final Index RECEPCAO_COMPRA_LINHA_PEDIDO = Internal.createIndex(DSL.name("recepcao_compra_linha_pedido"), RecepcaoCompraLinha.RECEPCAO_COMPRA_LINHA, new OrderField[] { RecepcaoCompraLinha.RECEPCAO_COMPRA_LINHA.PEDIDO, RecepcaoCompraLinha.RECEPCAO_COMPRA_LINHA.PEDIDO_ORDEM }, false);
+    public static final Index RECEPCAO_COMPRA_PEDIDO = Internal.createIndex(DSL.name("recepcao_compra_pedido"), RecepcaoCompra.RECEPCAO_COMPRA, new OrderField[] { RecepcaoCompra.RECEPCAO_COMPRA.PEDIDO, RecepcaoCompra.RECEPCAO_COMPRA.REGISTADA_EM }, false);
     public static final Index REGISTO_ACESSO_INSTANTE = Internal.createIndex(DSL.name("registo_acesso_instante"), RegistoAcesso.REGISTO_ACESSO, new OrderField[] { RegistoAcesso.REGISTO_ACESSO.INSTANTE }, false);
     public static final Index REGISTO_AUDITORIA_DATA = Internal.createIndex(DSL.name("registo_auditoria_data"), RegistoAuditoria.REGISTO_AUDITORIA, new OrderField[] { RegistoAuditoria.REGISTO_AUDITORIA.REGISTADO_EM.desc(), RegistoAuditoria.REGISTO_AUDITORIA.ID }, false);
     public static final Index REGISTO_AUDITORIA_ENTIDADE = Internal.createIndex(DSL.name("registo_auditoria_entidade"), RegistoAuditoria.REGISTO_AUDITORIA, new OrderField[] { RegistoAuditoria.REGISTO_AUDITORIA.ENTIDADE, RegistoAuditoria.REGISTO_AUDITORIA.ENTIDADE_ID }, false);
+    public static final Index REQUISICAO_COMPRA_DATA = Internal.createIndex(DSL.name("requisicao_compra_data"), RequisicaoCompra.REQUISICAO_COMPRA, new OrderField[] { RequisicaoCompra.REQUISICAO_COMPRA.CRIADA_EM.desc(), RequisicaoCompra.REQUISICAO_COMPRA.ID }, false);
     public static final Index SERIE_ABERTA = Internal.createIndex(DSL.name("serie_aberta"), SerieDocumento.SERIE_DOCUMENTO, new OrderField[] { SerieDocumento.SERIE_DOCUMENTO.TIPO, SerieDocumento.SERIE_DOCUMENTO.ANO }, true);
     public static final Index SESSAO_UTILIZADOR = Internal.createIndex(DSL.name("sessao_utilizador"), Sessao.SESSAO, new OrderField[] { Sessao.SESSAO.UTILIZADOR }, false);
     public static final Index UM_CAIXA_ABERTO = Internal.createIndex(DSL.name("um_caixa_aberto"), SessaoCaixa.SESSAO_CAIXA, new OrderField[] { SessaoCaixa.SESSAO_CAIXA.TERMINAL }, true);
+    public static final Index UM_CIRCUITO_ACTIVO = Internal.createIndex(DSL.name("um_circuito_activo"), CircuitoAprovacao.CIRCUITO_APROVACAO, new OrderField[] { CircuitoAprovacao.CIRCUITO_APROVACAO.TIPO }, true);
     public static final Index UMA_ANULACAO = Internal.createIndex(DSL.name("uma_anulacao"), VendaDevolucao.VENDA_DEVOLUCAO, new OrderField[] { VendaDevolucao.VENDA_DEVOLUCAO.VENDA }, true);
     public static final Index UMA_CONTAGEM_ABERTA = Internal.createIndex(DSL.name("uma_contagem_aberta"), ContagemStock.CONTAGEM_STOCK, new OrderField[] { ContagemStock.CONTAGEM_STOCK.ARMAZEM }, true);
     public static final Index UMA_SESSAO_POS_ABERTA = Internal.createIndex(DSL.name("uma_sessao_pos_aberta"), SessaoPos.SESSAO_POS, new OrderField[] { SessaoPos.SESSAO_POS.SESSAO_CAIXA, SessaoPos.SESSAO_POS.OPERADOR }, true);
