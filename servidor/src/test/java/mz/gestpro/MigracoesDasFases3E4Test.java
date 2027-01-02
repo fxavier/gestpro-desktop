@@ -56,6 +56,16 @@ class MigracoesDasFases3E4Test {
     }
 
     @Test
+    void aRenovacaoNasceLigadaESemTentativas() {
+        assertThat(bd.fetchOne("SELECT ligada, mudada_por, mudada_em IS NOT NULL, tentada_em, resultado, contacto_em FROM renovacao").intoList()).containsExactly(true, null, true, null, null, null);
+        recusa("INSERT INTO renovacao (ligada, mudada_em) VALUES (false, now())", "renovacao_pkey");
+        recusa("INSERT INTO renovacao (unica, ligada, mudada_em) VALUES (false, false, now())", "renovacao_unica_check");
+        recusa("UPDATE renovacao SET tentada_em = now()", "renovacao_check");
+        recusa("UPDATE renovacao SET tentada_em = now(), resultado = 'OUTRO'", "renovacao_resultado_check");
+        desfeita(d -> assertThat(d.execute("UPDATE renovacao SET tentada_em = now(), resultado = 'SEM_LIGACAO'")).isEqualTo(1));
+    }
+
+    @Test
     void umaBaseComSeriesNaoEDeEnsaioEUmaVaziaAindaNaoSeSabe() {
         assertThat(bd.fetchValue("SELECT ensaio FROM natureza")).isEqualTo(false);
         recusa("INSERT INTO natureza (ensaio) VALUES (true)", "natureza_pkey");
