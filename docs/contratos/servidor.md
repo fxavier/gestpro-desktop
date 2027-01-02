@@ -117,7 +117,9 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Maputo` | O dia civil dos documentos |
 | `Talao`, `Formatos` | Compor um papel em ESC/POS para a impressora do Posto, e escrever números e datas como no PDF |
 | `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe que documentos têm uma taxa que a tabela não tem em vigor na data deles, e a base e o IVA de um mês por taxa. Calcula-se sempre, nunca se grava |
-| `ImpedimentosDoFecho`, `Fornecedores`, `ContasAPagar`, `contratos.Pessoas` | Só a assinatura: ainda ninguém as implementa. Ver `periodos.md` e `compras.md` |
+| `Fornecedores`, `ContasAPagar`, `contratos.Pessoas` | O que quem compra precisa de saber de um fornecedor, reconhecer a dívida de uma recepção, e os nomes dos utilizadores. Ver `compras.md` |
+| `PedidosDasRecepcoes` | Compras implementa-a: o Núcleo pergunta-lhe de que pedido veio uma dívida, para a conta a pagar o mostrar |
+| `ImpedimentosDoFecho` | Só a assinatura: ainda ninguém a implementa. Ver `periodos.md` |
 
 **Importar taxas fora das horas de venda.** As emissões esperam enquanto a importação conta os documentos afectados, porque a contagem percorre todas as linhas de facturas e notas de débito. Medido com 1,3 milhões de linhas: 0,5 a 0,7 s, e 2,9 s à primeira.
 

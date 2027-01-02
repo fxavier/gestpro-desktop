@@ -2944,7 +2944,7 @@ export interface paths {
         /**
          * @description De RASCUNHO para ENVIADO. Com um circuito activo, fica à espera das aprovações.
          *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
-         *     Recusa: APROVADOR_SEM_PERMISSAO.
+         *     Recusas: FORNECEDOR_INACTIVO, APROVADOR_SEM_PERMISSAO.
          */
         post: operations["enviarPedidoDeCompra"];
         delete?: never;
@@ -5348,6 +5348,8 @@ export interface components {
             recebida: string;
             /** @description Pode ser zero. Até 4 casas; na resposta, sempre com 4 */
             emFalta: string;
+            /** @description O do produto de hoje; falso sem produto. Com uma destas aceite, a recepção exige armazém */
+            controlaStock: boolean;
         };
         ResumoDoPedidoDeCompra: {
             /** Format: uuid */
@@ -5483,6 +5485,8 @@ export interface components {
             lancamento: string;
             /** Format: uuid */
             autor: string;
+            /** @description O nome de hoje de quem pagou */
+            porNome: string;
         };
         ContaAPagar: {
             /** Format: uuid */
@@ -5520,6 +5524,8 @@ export interface components {
              * @description A recepção de que nasceu
              */
             recepcao?: string;
+            /** @description O pedido dessa recepção */
+            pedido?: components["schemas"]["DocumentoDeCompra"];
             pago: components["schemas"]["Dinheiro"];
             emFalta: components["schemas"]["Dinheiro"];
             /** @enum {string} */
@@ -5529,6 +5535,8 @@ export interface components {
                 motivo: string;
                 /** Format: uuid */
                 por: string;
+                /** @description O nome de hoje de quem cancelou */
+                porNome: string;
                 /** Format: date-time */
                 em: string;
             };

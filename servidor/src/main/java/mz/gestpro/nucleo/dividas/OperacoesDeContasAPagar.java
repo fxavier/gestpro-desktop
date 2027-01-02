@@ -18,12 +18,16 @@ import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
+import mz.gestpro.contratos.Pessoas;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.ContasAPagar.PorTaxa;
+import mz.gestpro.nucleo.PedidosDasRecepcoes;
 import mz.gestpro.nucleo.dividas.MeiosDePagamento.Meio;
 import mz.gestprobd.tables.records.PagamentoFornecedorRecord;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -104,19 +108,19 @@ class OperacoesDeContasAPagar {
     record PagamentoAoFornecedorFeito(PagamentoAoFornecedor pagamento, ContaAPagar conta, byte[] abrirGaveta) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record PagamentoAoFornecedor(UUID id, String numero, String valor, Instant pagoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String referencia, String observacoes, UUID lancamento, UUID autor) {
-        static PagamentoAoFornecedor de(PagamentoFornecedorRecord p) {
-            return new PagamentoAoFornecedor(p.getId(), p.getNumero(), p.getValor().toPlainString(), p.getPagoEm(), p.getMeio(), p.getContaBancaria(), p.getSessaoCaixa(), p.getReferencia(), p.getObservacoes(), p.getLancamento(), p.getAutor());
+    record PagamentoAoFornecedor(UUID id, String numero, String valor, Instant pagoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String referencia, String observacoes, UUID lancamento, UUID autor, String porNome) {
+        static PagamentoAoFornecedor de(PagamentoFornecedorRecord p, Map<UUID, String> nomes) {
+            return new PagamentoAoFornecedor(p.getId(), p.getNumero(), p.getValor().toPlainString(), p.getPagoEm(), p.getMeio(), p.getContaBancaria(), p.getSessaoCaixa(), p.getReferencia(), p.getObservacoes(), p.getLancamento(), p.getAutor(), nomes.get(p.getAutor()));
         }
     }
 
-    record Cancelamento(String motivo, UUID por, Instant em) {}
+    record Cancelamento(String motivo, UUID por, String porNome, Instant em) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record ContaAPagar(UUID id, String numero, UUID fornecedor, String fornecedorNome, String fornecedorNuit, String descricao, String contaDebito, String valor, String base, String iva, Instant emitidaEm, Instant venceEm,
-            String observacoes, DocumentoDoFornecedor documento, String tipoAquisicao, List<IvaPorTaxa> ivaPorTaxa, UUID lancamento, Instant lancadaEm, UUID recepcao, String pago, String emFalta, SaldosDasContas.Situacao situacao,
+            String observacoes, DocumentoDoFornecedor documento, String tipoAquisicao, List<IvaPorTaxa> ivaPorTaxa, UUID lancamento, Instant lancadaEm, UUID recepcao, PedidosDasRecepcoes.Pedido pedido, String pago, String emFalta, SaldosDasContas.Situacao situacao,
             List<PagamentoAoFornecedor> pagamentos, Cancelamento cancelamento) {
-        static ContaAPagar de(SaldosDasContas.Conta tudo) {
+        static ContaAPagar de(SaldosDasContas.Conta tudo, PedidosDasRecepcoes.Pedido pedido, Map<UUID, String> nomes) {
             var c = tudo.conta();
             var s = tudo.saldo();
             var fim = tudo.cancelamento();
@@ -124,8 +128,8 @@ class OperacoesDeContasAPagar {
                 c.getBase() == null ? null : c.getBase().toPlainString(), c.getIva() == null ? null : c.getIva().toPlainString(), c.getDataEmissao(), c.getDataVencimento(), c.getObservacoes(),
                 c.getDocumentoNumero() == null ? null : new DocumentoDoFornecedor(c.getDocumentoNumero(), c.getDocumentoData()), c.getTipoAquisicao(),
                 tudo.iva().stream().map(l -> new IvaPorTaxa(l.getTaxa().stripTrailingZeros().toPlainString(), l.getBase().toPlainString(), l.getIva().toPlainString())).toList(),
-                c.getLancamento(), tudo.lancadaEm(), c.getOrigemId(), s.pago().toPlainString(), s.emFalta().toPlainString(), s.situacao(),
-                tudo.pagamentos().stream().map(PagamentoAoFornecedor::de).toList(), fim == null ? null : new Cancelamento(fim.getMotivo(), fim.getAutor(), fim.getCanceladaEm()));
+                c.getLancamento(), tudo.lancadaEm(), c.getOrigemId(), pedido, s.pago().toPlainString(), s.emFalta().toPlainString(), s.situacao(),
+                tudo.pagamentos().stream().map(p -> PagamentoAoFornecedor.de(p, nomes)).toList(), fim == null ? null : new Cancelamento(fim.getMotivo(), fim.getAutor(), nomes.get(fim.getAutor()), fim.getCanceladaEm()));
         }
     }
 
@@ -150,12 +154,16 @@ class OperacoesDeContasAPagar {
     private final SaldosDasContas saldos;
     private final Pagamentos pagamentos;
     private final MeiosDePagamento meios;
+    private final PedidosDasRecepcoes pedidos;
+    private final Pessoas pessoas;
 
-    OperacoesDeContasAPagar(ContasNaBase contas, SaldosDasContas saldos, Pagamentos pagamentos, MeiosDePagamento meios) {
+    OperacoesDeContasAPagar(ContasNaBase contas, SaldosDasContas saldos, Pagamentos pagamentos, MeiosDePagamento meios, PedidosDasRecepcoes pedidos, Pessoas pessoas) {
         this.contas = contas;
         this.saldos = saldos;
         this.pagamentos = pagamentos;
         this.meios = meios;
+        this.pedidos = pedidos;
+        this.pessoas = pessoas;
     }
 
     private static String aparar(String texto) {
@@ -212,7 +220,11 @@ class OperacoesDeContasAPagar {
     @GetMapping("/{id}")
     @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "fornecedores:ver")
     ContaAPagar consultarContaAPagar(@PathVariable UUID id) {
-        return ContaAPagar.de(saldos.conta(id));
+        var tudo = saldos.conta(id);
+        var quem = tudo.pagamentos().stream().map(PagamentoFornecedorRecord::getAutor).collect(Collectors.toSet());
+        if (tudo.cancelamento() != null) quem.add(tudo.cancelamento().getAutor());
+        // Ao lado da conta, e não na mesma leitura: nem a origem nem quem pagou mudam depois.
+        return ContaAPagar.de(tudo, tudo.conta().getOrigemId() == null ? null : pedidos.daRecepcao(tudo.conta().getOrigemId()), pessoas.nomes(quem));
     }
 
     @PostMapping("/{id}/cancelamento")
@@ -227,6 +239,7 @@ class OperacoesDeContasAPagar {
     @Operacao(classe = EMISSAO, modulo = NUCLEO, permissao = "compras:pagamento:registar")
     PagamentoAoFornecedorFeito pagarContaAPagar(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody NovoPagamentoAoFornecedor p) {
         var feito = pagamentos.pagar(id, p.pedido(), autor);
-        return new PagamentoAoFornecedorFeito(PagamentoAoFornecedor.de(feito), consultarContaAPagar(id), meios.impulso(feito.getSessaoCaixa(), autor.posto()));
+        var conta = consultarContaAPagar(id);
+        return new PagamentoAoFornecedorFeito(conta.pagamentos().stream().filter(x -> x.id().equals(p.id())).findFirst().orElseThrow(), conta, meios.impulso(feito.getSessaoCaixa(), autor.posto()));
     }
 }
