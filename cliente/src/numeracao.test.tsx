@@ -147,7 +147,7 @@ it('com séries da outra natureza no registo, explica e só oferece encerrar', a
   expect(decisoes(simulador)).toEqual([{ decisao: 'ENCERRAR' }]);
 });
 
-const saude = (ensaio: boolean) => () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0', ensaio });
+const saude = (ensaio: boolean) => () => resposta<Esquemas['Saude']>(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0', ensaio });
 
 it('ao encerrar, diz se a base fica de ensaio, mesmo que a Licença se tenha importado agora mesmo', async () => {
   const simulador = servidor();
