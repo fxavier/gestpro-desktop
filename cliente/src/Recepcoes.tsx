@@ -2,7 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { aviso, Campo, Dados } from './comum';
-import { Cabecalhos, naoFutura, useMudar } from './compras';
+import { Cabecalhos, CampoDeData, useMudar } from './compras';
 import { useIndisponivel } from './consultas';
 import { useSessao } from './contexto';
 import { emDinheiro, emQuantidade, quantidadeDigitada } from './dinheiro';
@@ -59,7 +59,6 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
         montar={(dados) => {
           const data = operacao.instante(dados('data'));
           if (!data) throw recusaDoCampo('data', 'Indique a data e a hora.');
-          naoFutura('data', data);
           const linhas = porReceber.flatMap((l, i) => {
             const de = (campo: string) => `linhas[${i}].${campo}`;
             const ler = (campo: string) => {
@@ -109,7 +108,7 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
           feito(`Recepção registada.${conta ? ` Nasceu a conta a pagar ${conta.numero}.` : ''}`);
         }}
       >
-        <Campo
+        <CampoDeData
           rotulo="Data da recepção (hora de Maputo)"
           name="data"
           type="datetime-local"

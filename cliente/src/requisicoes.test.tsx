@@ -300,16 +300,40 @@ it('a estimativa da requisição soma as linhas já arredondadas, como o servido
   expect(await screen.findByRole('alertdialog')).toHaveTextContent('estimativa de 0,02 MT, sem IVA');
 });
 
-it('uma data futura, ou de outro ano numa requisição que já tem número, não segue', async () => {
+const FUTURA = /Pelo relógio deste computador, esta data é futura/;
+
+
+it('uma requisição com data futura pelo relógio do Posto segue com um aviso, e a recusa é a do servidor', async () => {
+  const s = servidor();
+  s.rotas['POST /compras/requisicoes'] = () => recusa('PEDIDO_INVALIDO', 400);
+  const u = await abrirArea(s, 'Requisições de compra');
+  await clicar(u, 'Nova requisição');
+  const data = screen.getByLabelText('Data');
+  expect(data).not.toHaveAccessibleDescription(FUTURA);
+  await preencher(u, {
+    Data: diaMais(new Date().toISOString(), 1),
+    Departamento: 'Obras',
+    Justificação: 'Cimento para a obra',
+    Descrição: 'Lona',
+    Unidade: 'm2',
+    Quantidade: '1',
+    'Preço estimado, sem IVA (MT)': '1',
+  });
+  await clicar(u, 'Rever a requisição');
+  await clicar(u, 'Confirmar e criar');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/compras/requisicoes')).toHaveLength(1);
+  expect(data).toHaveAccessibleDescription(FUTURA);
+  expect(data).toBeValid();
+});
+
+it('uma requisição que já tem número não muda de ano', async () => {
   const s = servidor();
   const u = await abrirRequisicao(s);
   await clicar(u, 'Alterar');
-  await preencher(u, { Data: diaMais(new Date().toISOString(), 1) });
-  await clicar(u, 'Gravar alterações');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data: Pelo relógio deste computador, esta data é futura.');
   await preencher(u, { Data: '2025-12-31' });
   await clicar(u, 'Gravar alterações');
-  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Data: O ano não pode mudar: o número da requisição é desse ano.'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: O ano não pode mudar: o número da requisição é desse ano.');
   expect(screen.getByLabelText('Data')).toBeInvalid();
   expect(corpos(s, '/compras/requisicoes/r1')).toEqual([]);
 });
@@ -340,7 +364,7 @@ it('a recusa fica à vista quando o documento passa ao nível seguinte, e a deci
   expect(screen.getByLabelText('Observações da decisão')).toHaveValue('');
 });
 
-it('com o Posto um dia atrasado altera-se uma requisição de hoje, se não se mexer na data', async () => {
+it('com o Posto um dia atrasado altera-se uma requisição de hoje, com o aviso à vista', async () => {
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-09T10:00:00Z') });
   try {
     const r = requisicao({ data: '2026-12-10T08:00:00.000Z' });
@@ -348,6 +372,7 @@ it('com o Posto um dia atrasado altera-se uma requisição de hoje, se não se m
     s.rotas['PUT /compras/requisicoes/{id}'] = () => resposta(200, r);
     const u = await abrirRequisicao(s);
     await clicar(u, 'Alterar');
+    expect(screen.getByLabelText('Data')).toHaveAccessibleDescription(FUTURA);
     await preencher(u, { Departamento: 'Armazém' });
     await clicar(u, 'Gravar alterações');
     await waitFor(() => expect(corpos(s, '/compras/requisicoes/r1')).toMatchObject([{ data: '2026-12-10T08:00:00.000Z', departamento: 'Armazém' }]));
