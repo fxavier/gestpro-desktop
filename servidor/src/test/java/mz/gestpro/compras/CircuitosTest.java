@@ -189,4 +189,14 @@ class CircuitosTest extends CenarioDeCompras {
             pedir("PUT", caminho, operador, dados(c)), pedir("POST", caminho + "/activacao", operador, Map.of("activo", false))).map(R::codigo)).containsOnly(SEM_PERMISSAO);
         assertThat(daLista(c.get("id")).get("activo").asBoolean()).isTrue();
     }
+
+    /** O número escolhia pela ordem no código: 0 era QUALQUER_UM. */
+    @Test
+    void oQuorumVemPeloNome() {
+        var ana = criarPessoa("GESTOR");
+        var antes = circuitosGravados();
+        assertThat(Stream.of(0, 1, "0", "", " ").map(q -> pedir("POST", "/compras/circuitos", admin, circuito(REQUISICAO, com(nivel(1, "0", "1000", "TODOS", ana), "quorum", q))).codigo()))
+            .containsOnly(PEDIDO_INVALIDO);
+        assertThat(circuitosGravados()).isEqualTo(antes);
+    }
 }
