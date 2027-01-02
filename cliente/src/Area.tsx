@@ -16,6 +16,7 @@ import { ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
 import { Categorias } from './Categorias';
+import { Circuitos } from './Circuitos';
 import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
 import { Balancete, Lancamento, LancamentosDaConta } from './Contabilidade';
@@ -133,6 +134,7 @@ function criarRouter() {
       rota('/contas-a-pagar', ContasAPagar),
       rota('/contas-a-pagar/antiguidade', AntiguidadeDasContas),
       rota('/contas-a-pagar/$id', ContaAPagar),
+      rota('/compras/circuitos', Circuitos),
       rota('/contas-bancarias', ContasBancarias),
       rota('/stock', Stock),
       rota('/movimentos', Movimentos),
@@ -308,6 +310,7 @@ function MenuDeAreas() {
     { para: '/stock', nome: 'Stock', visivel: inventario && pode('inventario:ver') },
     { para: '/movimentos', nome: 'Movimentos de stock', visivel: inventario && pode('inventario:ver') },
     { para: '/contagens', nome: 'Contagens', visivel: inventario && pode('inventario:contagens:ver') },
+    { para: '/compras/circuitos', nome: 'Circuitos de aprovação', visivel: compras && pode('compras:configurar') },
     {
       para: '/importacao',
       nome: 'Importação',
