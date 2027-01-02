@@ -14,13 +14,14 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | 256c451 | PR #65: robustez, recuperação e janela. **Commit-base das fases 3 e 4** | 13 em 13 no próprio commit, 53210418466; auditoria independente aprovada |
 | cb4db7a (`main`) | PR #45, a fase 2, por ordem do utilizador; `main` local actualizada | só difere de 256c451 no `CLAUDE.md` (#46); matriz de `main` verde, 53217704335 |
 | 1de098e (`fase-3/integracao`) | PR #66 a #69: apuramento, guias, paridade do fecho, carga. Só ficheiros novos | CI leve verde em cada pista; matriz completa do PR #70 verde, 13 em 13, 53225272824 |
+| 7b6085f (`fase-3/integracao`) | PR #71: base comum das fases 3 e 4, V24 a V30, e interfaces | 13 em 13 em a916936 (mesma árvore), 53237069076, à 2.ª tentativa por falta de máquina no macOS |
 
 ## Frentes
 | Frente | Agente | Base | Registo |
 | --- | --- | --- | --- |
 | F2 fechar a fase 2 | **fechada e em `main`** (cb4db7a) | c103b99 | fase-2-primeira-versao/RUN.md |
 | F3 piloto | orq-fase3: primeira parte integrada (1de098e). **Pista B (fecho de períodos) lançada**; A, C, D e E esperam pelos contratos do piloto | a916936 | fase-3-piloto/RUN.md |
-| Série comum F3 e F4 (coordenador) | base comum pronta em a916936, PR #71, matriz completa 53237069076: 12 em 13 à 1.ª tentativa, falta «Cliente · macOS Apple Silicon» (cancelado sem máquina, a repetir; vigia `bihy446yc`). `pista/fase3/contratos-piloto` entregue em 536fe43 (V31; CI leve 53242037045 verde), revisão 1 **BLOQUEIA** (filtro dos avisos que não filtra; renovação automática sem autor), devolvido ao executor com a V32: autor nulo = renovação automática; só depois se integra e se libertam A, C, D e E. À espera do utilizador: o texto novo de `tipo` em `licenca-v1.md` (deixa de ser informativo), que também afecta o Licenciador | cb4db7a | esta tabela |
+| Série comum F3 e F4 (coordenador) | base comum **integrada** em 7b6085f (PR #71). `pista/fase3/contratos-piloto` entregue em 536fe43 (V31; CI leve 53242037045 verde), revisão 1 **BLOQUEIA** (filtro dos avisos que não filtra; renovação automática sem autor), devolvido ao executor com a V32: autor nulo = renovação automática; só depois se integra e se libertam A, C, D e E. À espera do utilizador: o texto novo de `tipo` em `licenca-v1.md` (deixa de ser informativo), que também afecta o Licenciador | cb4db7a | esta tabela |
 | F4 Compras | orq-compras: **implementação lançada**, integração em `fase-4/integracao`; só entra em `fase-3/integracao` depois da pista B | a916936 | fase-4-compras/RUN.md |
 | R reconhecimento | **fechada** (b1c514c) | — | reconhecimento/RUN.md |
 
