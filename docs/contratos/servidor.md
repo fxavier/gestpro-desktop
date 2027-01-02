@@ -116,7 +116,8 @@ O que o Núcleo publica está no pacote `mz.gestpro.nucleo`; as implementações
 | `Lancamentos` | Gravar um lançamento equilibrado e conferir os de um tipo de documento |
 | `Maputo` | O dia civil dos documentos |
 | `Talao`, `Formatos` | Compor um papel em ESC/POS para a impressora do Posto, e escrever números e datas como no PDF |
-| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe que documentos têm uma taxa que a tabela não tem em vigor na data deles. Calcula-se sempre, nunca se grava |
+| `DocumentosComIva` | A Faturação implementa-a: o Núcleo pergunta-lhe que documentos têm uma taxa que a tabela não tem em vigor na data deles, e a base e o IVA de um mês por taxa. Calcula-se sempre, nunca se grava |
+| `ImpedimentosDoFecho`, `Fornecedores`, `ContasAPagar`, `contratos.Pessoas` | Só a assinatura: ainda ninguém as implementa. Ver `periodos.md` e `compras.md` |
 
 **Importar taxas fora das horas de venda.** As emissões esperam enquanto a importação conta os documentos afectados, porque a contagem percorre todas as linhas de facturas e notas de débito. Medido com 1,3 milhões de linhas: 0,5 a 0,7 s, e 2,9 s à primeira.
 
@@ -124,14 +125,16 @@ Uma nota de débito cancelada e uma factura já toda creditada continuam na list
 
 O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`; `caixa.Caixas`, e `caixa.AoTerminarCaixa`, que o POS implementa; `faturacao.Vendas`, para o POS, e `faturacao.PagamentosDaVenda`, que o POS implementa para o talão mostrar os meios e o troco. A Faturação vende-se sem o Caixa: mexe no dinheiro por `nucleo.Gaveta`, que o Caixa implementa, e implementa `nucleo.DividaDeClientes`. O armazém de cada Terminal POS é do POS, porque o Caixa não depende do Inventário. O Inventário implementa `contratos.ArmazensActivos`.
 
-**Ordem das trancas em toda a aplicação** (fase 2). Salta-se o que não se usa, nunca se volta atrás:
+**Ordem das trancas em toda a aplicação.** Salta-se o que não se usa, nunca se volta atrás:
 
-1. numa importação, `importacao:` com o tipo de ficheiro; depois `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
-2. a venda, para anular ou devolver; depois o cliente, e `nucleo:taxas`, partilhada por quem emite e tomada antes de ler as taxas. Só a importação de um pacote a toma exclusiva, e não prende mais nenhuma;
+1. numa importação, `importacao:` com o tipo de ficheiro; depois `pg_advisory_xact_lock` pelo `id` do documento que o Posto escolheu (`venda:`, depois `fatura:`, depois `nota:`, depois `recebimento:`; `movimento:` nos movimentos de stock; no Caixa, `caixa:` ao abrir e `movimento-caixa:` numa sangria ou reforço; em Compras e nas contas a pagar, as de `compras.md`). Quem mexe numa nota de crédito tranca primeiro a fatura dela;
+2. a venda, para anular ou devolver; depois o cliente, e `nucleo:taxas`, partilhada por quem emite e tomada antes de ler as taxas. Só a importação de um pacote a toma exclusiva, e não prende mais nenhuma. Quem devolve no POS não lê taxas, mas toma-a na mesma. **Por fim, o mês** em que se vai lançar, com `Lancamentos.exigirPeriodoAberto`: `periodos:passados`, só para um mês que já passou, e `periodo:AAAA-MM`, ambas partilhadas, do mês mais antigo para o mais recente (`periodos.md`). Sem isto `registar` e `estornar` falham;
 3. a sessão POS e só depois a sessão de caixa;
 4. a linha da contagem, se houver uma, depois os produtos (`FOR SHARE`, para nenhum deixar de controlar stock a meio), e por fim os saldos de stock, todos de uma vez, com `ORDER BY` do SQL: `UUID.compareTo` do Java ordena de outra forma, e `ON CONFLICT DO NOTHING` não tranca;
-5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`; uma factura de contingência tranca aqui `faturacao:contingencia` (consultiva), em vez de uma série;
-6. os diários: `VD`, `CX`, `BN`.
+5. as séries: `VENDA`, `NOTA_CREDITO`, `NOTA_DEBITO`, `FATURA` ou `FATURA_RECIBO`; em Compras, uma só das cinco; uma factura de contingência tranca aqui `faturacao:contingencia` (consultiva), em vez de uma série;
+6. os diários: `VD`, `CP`, `CX`, `BN`. `OP` é do apuramento do IVA, e nunca se toma com outro.
+
+Quem apura, estorna, declara, fecha ou reabre um mês toma só as duas do nível 2, exclusivas, e depois `OP`. Como elas se tomam antes do caixa, do stock e das séries, ninguém fica à espera de um fecho com um deles preso.
 
 **Identidade:** papel ADMIN (`Contas.trancar`), conta, `api:limite-de-postos`, código de Emparelhamento, Posto, sessões. Salta-se o que não se usa. `gerarCodigo` tranca a conta do autor antes de apagar o código anterior. As sessões expiradas apagam-se com `SKIP LOCKED`.
 
@@ -143,7 +146,7 @@ O que os módulos vendidos publicam: `inventario.Stock` e `inventario.Armazens`;
 
 A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. O fecho do caixa chama `AoTerminarCaixa` antes de trancar a sua linha, e relê o estado depois. Quem vai tirar dinheiro usa `exigirAbertaComSaldo` desde o início.
 
-**Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, série, diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
+**Ordem das trancas numa emissão:** `pg_advisory_xact_lock` pelo `id` da fatura, as taxas, o mês, a série, o diário. A primeira faz com que dois pedidos iguais ao mesmo tempo dêem uma só fatura: o segundo espera e encontra-a. Todas as verificações se fazem antes de pedir o número. Quem trancar por outra ordem arrisca um impasse entre duas emissões.
 
 **Uma fatura não sofre `UPDATE`**, nem durante a emissão: o id nasce no Posto, o lançamento grava-se antes dela e o PDF tem tabela própria.
 
@@ -161,9 +164,9 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 - `Talao` só deixa passar o que a página de código tem, e nunca um carácter de controlo: um nome não dá ordens à impressora. Todos os comandos ESC/POS se escrevem ali.
 - Os talões de referência estão em `servidor/src/test/resources/taloes`, em octetos e em texto. Para os mudar, `GRAVAR_TALOES=1 ./gradlew test --tests '*TaloesDeReferenciaTest'`, e revê-se a diferença dos `.txt`.
 
-**O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão, o autor, o «não cobrado» e o ponto em que ele deixou a factura; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento. Nem quem apague um documento com o seu lançamento e o dê por perdido, com uma lacuna **e** um restauro decidido pela mesma pessoa no mesmo instante; uma lacuna sem essa decisão, ou por cima de um documento que existe, dá `LACUNA_NAO_BATE`. As séries `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`, e as lacunas delas, não se verificam.
+**O que a verificação de integridade não apanha**, se alguém desligar os triggers: num recebimento, a data, o meio, a conta bancária, a sessão, as observações e o autor; numa anulação, num cancelamento ou numa liquidação, o motivo, a data, o meio, a conta, a sessão, o autor, o «não cobrado» e o ponto em que ele deixou a factura; a compensação de uma nota de crédito apagada quando era a única liquidação dela, porque não tem lançamento: a nota volta a aparecer por liquidar e a dívida da fatura reaparece; no lançamento, tudo menos a ligação ao documento, o número citado no histórico, o total e o equilíbrio; nos PDF, trocar o SHA-256 e o ficheiro ao mesmo tempo. Também não apanha quem refaça tudo de modo coerente, porque nenhum dos hashes tem chave: recalcular os dois hashes de um documento e dos seguintes, apagar o último com o seu lançamento e recuar a série, ou apagar um recebimento, uma anulação ou um cancelamento com o seu lançamento. Nem quem apague um documento com o seu lançamento e o dê por perdido, com uma lacuna **e** um restauro decidido pela mesma pessoa no mesmo instante; uma lacuna sem essa decisão, ou por cima de um documento que existe, dá `LACUNA_NAO_BATE`. As séries sem hash, e as lacunas delas, não se verificam.
 
-**Fica para depois, de propósito:** fecho de períodos e exercícios. Enquanto nada os fechar não há tabela de períodos, porque seria uma coluna de estado lida por uma decisão e sem quem a escreva. O lançamento guarda o mês em `periodo`.
+**Períodos:** o mês de um lançamento está em `lancamento.periodo`. Se ainda os aceita calcula-se, e as regras estão em `periodos.md`. Enquanto não houver operações que apurem e fechem, todos os meses estão abertos.
 
 ## Facturas de contingência
 
@@ -171,7 +174,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 
 - São linhas de `fatura` **sem série**: é isso que as distingue. O `tipo` é `FATURA`, e por isso contam sem mais código na dívida, no crédito utilizado, na conta-corrente, no histórico, nos documentos do mês e nas taxas, e recebem-se e corrigem-se como as outras. Quem ler `fatura.serie` tem de contar com ela vazia, e nunca a juntar a `serie_documento` com um `JOIN` interno.
 - Não gastam números nossos, não passam pela regra das datas crescentes e não entram no Registo externo: registam-se mesmo com as séries por decidir. A operação é `ESCRITA`, e não `EMISSAO`: um relógio recuado não a impede.
-- O número é único entre todas as facturas, em maiúsculas e sem espaços a mais, e nunca tem a forma dos nossos. A base repete a regra (`CHECK contingencia`).
+- O número é único entre todas as facturas, em maiúsculas e sem espaços a mais, e nunca tem a forma dos nossos, nem dos de ensaio (`ENS-FAT/2027/000002`). A base repete a regra (`CHECK contingencia`).
 - Têm a sua cadeia de hashes, com a ordem do registo em `sequencia`. A verificação de integridade percorre-a; uma que falte a meio aparece como `CONTINGENCIA/0/000003`.
 - Vale o total do papel. Até 0,01 de diferença por linha acerta-se no IVA da linha com mais IVA; acima disso, `TOTAL_DIFERENTE_DO_PAPEL`.
 - Não têm PDF nem talão nosso (`FATURA_SEM_PDF`): o documento é o papel, e outro seria um segundo original. As notas de crédito e de débito sobre elas são nossas e têm.
@@ -179,7 +182,7 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 - O pedido pode trazer os recebimentos, com as regras dos outros, e fica tudo ou nada. Com cliente são opcionais e podem ser parciais. O **Consumidor Final** nunca fica a dever: a soma tem de ser o total do papel (`PAGAMENTOS_NAO_BATEM_TOTAL`), e um recebimento de uma factura dele não se anula (`CLIENTE_TECNICO`); o que ele pagou volta por uma nota de crédito. Uma nota de débito já o recusava com o mesmo código.
 - Com recebimentos exige-se também `faturacao:fatura:pagar`, além da permissão de cada meio, e recusa-se com `SEM_PERMISSAO` antes de gravar seja o que for. Sem eles basta a da contingência.
 - O lançamento da factura leva a data do papel; o do recebimento, a de hoje, e o numerário entra na sessão de caixa aberta agora, não na do dia do papel. `recebidoEm` tem por isso de ser de hoje.
-- As trancas dos recebimentos (`recebimento:` e a sessão de caixa) tomam-se antes de gravar a factura, para a ordem ser a de cima, e o dinheiro regista-se antes dos outros meios: `CX` antes de `BN`.
+- As trancas dos recebimentos (`recebimento:` e a sessão de caixa) tomam-se antes de gravar a factura, e antes delas o mês do papel e o de hoje, para a ordem ser a de cima, e o dinheiro regista-se antes dos outros meios: `CX` antes de `BN`.
 - Os recebimentos do mesmo pedido ficam com `registado_em` igual a `emitida_em` da factura. É assim que uma repetição se distingue de um pedido diferente, e dos recebimentos feitos depois.
 
 **O relógio.** A data do papel compara-se com o dia de Maputo do relógio do servidor. Adiantado, deixa passar uma data que ainda não chegou, se quem regista se enganar; adiantado ou não, um papel com a data certa entra com a data certa. Recuado, recusa como futuro um papel de um dia a que ele ainda não chegou: acerta-se o relógio e repete-se.
@@ -193,9 +196,31 @@ A abertura do caixa tranca o Terminal POS e só depois a série `SESSAO_CAIXA`. 
 - Um pacote de taxas que chegue tarde muda a taxa de dias passados. Um papel desses dias, registado depois do pacote, já só aceita a taxa nova: com a antiga dá `TAXA_IVA_SEM_VIGENCIA`; com a nova, as linhas não somam o total do papel e dá `TOTAL_DIFERENTE_DO_PAPEL`. Por agora não há como o registar. Os que já estavam registados ficam como estão e aparecem nos documentos afectados.
 - A tabela de taxas começa em 2023-01-01: um papel anterior a isso não se regista.
 
+## Séries
+
+Cada tipo diz em `Series.Tipo` o que se lhe aplica. Acrescentar um tipo obriga a uma migração que o junte ao CHECK de `serie_documento`, antes de se poder encerrar.
+
+| | Cadeia de hashes | Datas crescentes | Pode nascer no ano anterior |
+| --- | --- | --- | --- |
+| `FATURA`, `FATURA_RECIBO`, `NOTA_CREDITO`, `NOTA_DEBITO` | sim | sim | não |
+| `VENDA`, `SESSAO_CAIXA`, `CONTAGEM_STOCK` | não | sim | não |
+| `REQUISICAO_COMPRA`, `COTACAO_RFQ`, `PEDIDO_COMPRA`, `CONTA_PAGAR`, `PAGAMENTO` | não | não | sim |
+
+- Sem datas crescentes, `ultima_data` guarda a maior das datas, e a data mínima de um `ENCERRAR` não conta: a factura de um fornecedor chega atrasada.
+- Uma série nasce na primeira vez que se numera nesse ano. O ano anterior só para os cinco de Compras.
+
+**Séries de ensaio** (decidido; por fazer, fora o que se diz feito). Uma base de ensaio, com uma Licença `DEMONSTRACAO`, abre **todos** os tipos com `ENS-` antes do prefixo: `ENS-FAT/2027/000001`. A marca é da base e vale também para os tipos que uma versão posterior traga.
+
+- Feito: a tabela `natureza` (V26), que guarda essa marca e só aceita acréscimos; `false` nas bases que já tinham alguma série. O Registo externo lê e grava `ENS-FAT/2027` e `ENS-FAT-7F3K/2027`. Uma factura em papel com um número dessa forma recusa-se, e a verificação de integridade reconhece-o no histórico. `ENS` não pode ser prefixo de nenhum tipo.
+- Por fazer: quem escreve em `natureza` é quem abre a primeira série da base, seja a primeira emissão ou `ENCERRAR`, pelo tipo da Licença em vigor. Uma base que tenha aberto séries entre a V26 e essa versão não tem linha em `natureza`: conta como normal, e é preciso gravá-lo.
+- Por fazer: depois de fixada, emitir ou encerrar com uma Licença da outra natureza recusa-se com `NATUREZA_DIFERENTE`. Consultar, exportar e importar a Licença continuam.
+- Depois de `ENCERRAR`, os quatro caracteres ficam no fim: `ENS-FAT-7F3K/2027`. Herdam-se só eles; `ENS-` vem da base, nunca de outra série.
+- Um programa anterior à V26 não lê um registo com `ENS-`. Não se repõe uma cópia de ensaio com ele.
+- Por confirmar: que o PDF, os talões e o CSV do mês aguentam o número mais comprido.
+
 ## Registo externo de séries
 
-Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda a história a que pertence e, por série (`FAT/2027`), o último número, a data, os dois hashes e se está encerrada. As facturas de contingência não têm série e ficam de fora. Entram **todas** as séries, também `VENDA`, `SESSAO_CAIXA` e `CONTAGEM_STOCK`: o número da venda sai no talão, os outros em papéis da casa, e uma regra sem excepções não deixa esquecer a série seguinte. Estas três não têm hash; só se lhes compara o número.
+Um número que saiu para um cliente nunca volta a ser dado a outro documento, mesmo depois de repor uma cópia. `series/registo.json`, na pasta de dados e fora da base, guarda a história a que pertence e, por série (`FAT/2027`), o último número, a data, os dois hashes e se está encerrada. As facturas de contingência não têm série e ficam de fora. Entram **todas** as séries, também as que não têm hash: o número da venda sai no talão, o de um pedido de compra vai para o fornecedor, e uma regra sem excepções não deixa esquecer a série seguinte. Nas que não têm hash só se compara o número.
 
 **Ordem: COMMIT, registo, resposta.** Antes do COMMIT não pode ser: um COMMIT que falhasse deixava o registo à frente, igual a uma base que recuou. Daqui saem duas garantias: tudo o que chegou a uma resposta está no registo, e numa Instalação sã o registo nunca está à frente da base.
 
@@ -218,12 +243,12 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 
 **Decidir** (`decidirSeries`): `CONTINUAR` traz do registo o que a base perdeu, com os números em `serie_lacuna`; `ENCERRAR` fecha as séries abertas e abre outras com quatro caracteres ao acaso no nome (`FAT-7F3K/2027`), do último ano conhecido (na base ou no registo) ao seguinte ao de hoje, ou a partir do ano de hoje se for menor. A data mínima é o dia da decisão; nos anos anteriores ao de hoje, o último dia que se conhece dessa série; uma série que não deu números não conta para isto. Se se encerrou com o relógio adiantado, as séries novas só aceitavam datas daí a meses: enquanto uma aberta, sem números, tiver a data mínima depois de hoje, `ENCERRAR` aceita-se outra vez, sem nada por decidir. Só conta se encerrar a soltar: **se se emitiu com o relógio adiantado, esse tipo de documento só volta a emitir nesse ano a partir da data do último**, porque uma série não aceita datas anteriores às dos documentos que já há, e encerrar não muda isso. Os outros tipos soltam-se à primeira. `consultarRegistoDeSeries` diz em `soEncerrar` quando é a única decisão que se aceita, e porquê: também neste caso, que não aparece em `situacao`. A lacuna guarda os hashes do último número perdido, porque o documento seguinte se encadeou nele. A verificação de integridade mostra as lacunas em `perdidos`, e não como falhas.
 
-**Nenhum prefixo simples nasce depois de se encerrar.** Uma série nova herda o prefixo da última série aberta do mesmo tipo (a do maior ano), e só leva o simples se não houver nenhuma. Como `ENCERRAR` fecha todas e abre de todos os tipos, qualquer ano que nasça depois leva os quatro caracteres, para sempre. A regra não depende do relógio, que pode estar errado ao decidir, nem de a cópia conhecer o ano em que se emitiu.
+**Nenhum prefixo simples nasce depois de se encerrar.** Uma série nova herda os quatro caracteres da última série aberta do mesmo tipo (a do maior ano); se não houver nenhuma desse tipo, os de qualquer série aberta que os tenha; e só leva o prefixo simples se nenhuma os tiver. Como `ENCERRAR` fecha todas e abre de todos os tipos, qualquer ano que nasça depois leva os quatro caracteres, para sempre. A segunda regra é para os tipos que uma versão posterior traga: quem encerrou com a anterior não os conhecia, e sem ela repetia-se um número. A regra não depende do relógio, que pode estar errado ao decidir, nem de a cópia conhecer o ano em que se emitiu.
 
 **Duas histórias.** `REGISTO_DIVERGENTE`, que só se resolve encerrando, é o mesmo número com outro hash, ou o registo à frente com data anterior à da base (uma base que só recuou não tem documentos mais recentes), ou os dois casos de cima. Limites que ficam:
 
 - Na mesma história, com o registo à frente e datas iguais ou posteriores às da base, a divergência não se vê, e `CONTINUAR` é aceite. Nenhum número se repete a partir daí, mas os que as duas histórias já tinham em comum existem duas vezes em papel.
-- Nas três séries sem hash, números iguais passam por iguais.
+- Nas séries sem hash, números iguais passam por iguais.
 - O registo não é assinado. Quem escreva na pasta de dados pode fazer um que passe por bom, ou pôr lá um a que só falte o último número; e quem recue ao mesmo tempo a base e o registo só é apanhado se o documento seguinte ainda existir (`SERIE_INCOMPLETA`).
 
 `ENCERRAR` nunca é recusado por causa do estado das séries. Se a decisão ficar tomada mas o registo não se gravar, o 503 leva `decidido` nos detalhes; leva também `repetir` se for preciso decidir outra vez, porque nasceu uma história que o ficheiro não tem.
