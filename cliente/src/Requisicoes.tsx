@@ -118,7 +118,8 @@ function lerCabecalho(dados: (nome: string) => string, r?: Requisicao): Esquemas
   // Na mesma data vai o instante que lá estava, e não o princípio do dia.
   const data = r && diaMais(r.data, 0) === escolhido ? r.data : inicioDoDia(escolhido);
   if (!data) throw recusaDoCampo('data', 'Indique a data.');
-  naoFutura('data', data);
+  // A que já lá estava, aceitou-a o servidor: com o relógio do Posto atrasado, não pode impedir o resto.
+  if (data !== r?.data) naoFutura('data', data);
   // O servidor recusa-o sem dizer o campo.
   if (r && diaMais(r.data, 0).slice(0, 4) !== escolhido.slice(0, 4)) {
     throw recusaDoCampo('data', 'O ano não pode mudar: o número da requisição é desse ano.');

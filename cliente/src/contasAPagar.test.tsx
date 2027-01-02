@@ -384,13 +384,13 @@ it('nem a factura nem o pagamento podem ter data futura', async () => {
   await preencherConta(u);
   await preencher(u, { 'Data da factura': amanha });
   await clicar(u, 'Rever a conta');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data da factura: A data não pode ser futura.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data da factura: Pelo relógio deste computador, esta data é futura.');
   expect(screen.getByLabelText('Data da factura')).toBeInvalid();
   await u.click(screen.getByRole('link', { name: 'CP/2026/000001' }));
   await clicar(u, 'Pagar');
   await preencher(u, { 'Data do pagamento (hora de Maputo)': `${amanha}T08:00` });
   await clicar(u, 'Rever o pagamento');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data do pagamento: A data não pode ser futura.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data do pagamento: Pelo relógio deste computador, esta data é futura.');
   expect(screen.getByLabelText('Data do pagamento (hora de Maputo)')).toBeInvalid();
 });
 

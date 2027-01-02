@@ -47,7 +47,7 @@ export const hoje = () => diaMais(new Date().toISOString(), 0);
 
 /** O servidor recusa uma data futura sem dizer o campo. Como ele, conta os dias e não as horas. */
 export function naoFutura(campo: string, instante: string) {
-  if (diaMais(instante, 0) > hoje()) throw recusaDoCampo(campo, 'A data não pode ser futura.');
+  if (diaMais(instante, 0) > hoje()) throw recusaDoCampo(campo, 'Pelo relógio deste computador, esta data é futura.');
 }
 
 /** O dinheiro de um pedido ainda por enviar, para o rever. O que não for um valor fica como se escreveu. */

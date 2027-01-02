@@ -120,7 +120,7 @@ export function CotacoesDaRequisicao({ requisicao }: { requisicao: Esquemas['Req
 function lerValidade(dados: (nome: string) => string) {
   const validaAte = obrigatorio(dados, 'validaAte', 'Indique a data.');
   // O servidor recusa-a sem dizer o campo.
-  if (validaAte < hoje()) throw recusaDoCampo('validaAte', 'A validade não pode ter já passado.');
+  if (validaAte < hoje()) throw recusaDoCampo('validaAte', 'Pelo relógio deste computador, a validade já passou.');
   return validaAte;
 }
 

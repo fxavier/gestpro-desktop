@@ -444,8 +444,11 @@ it('a taxa de quem não a escolheu acompanha a data', async () => {
   const s = servidor();
   const u = await novoPedido(s);
   expect(await screen.findByLabelText('Taxa de IVA')).toHaveValue('0.16');
+  // Esta nasce já com as taxas: também acompanha.
+  await clicar(u, 'Juntar linha');
   await preencher(u, { Data: '2022-12-31' });
-  expect(screen.getByLabelText('Taxa de IVA')).toHaveValue('0.17');
+  for (const taxa of screen.getAllByLabelText('Taxa de IVA')) expect(taxa).toHaveValue('0.17');
+  expect(screen.getAllByLabelText('Taxa de IVA')).toHaveLength(2);
 });
 
 it('a estimativa do pedido arredonda a soma, como o servidor, e não cada linha', async () => {
@@ -463,7 +466,7 @@ it('um pedido com data futura não segue, e a data fica assinalada', async () =>
   const u = await novoPedido(s);
   await preencher(u, { Data: amanha() });
   await clicar(u, 'Rever o pedido');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: Pelo relógio deste computador, esta data é futura.');
   expect(screen.getByLabelText('Data')).toBeInvalid();
 });
 
@@ -530,7 +533,7 @@ it('uma recepção com data futura não segue, e a data fica assinalada', async 
   await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '1' });
   await preencher(u, { 'Data da recepção (hora de Maputo)': `${amanha()}T08:00` });
   await clicar(u, 'Rever a recepção');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: Pelo relógio deste computador, esta data é futura.');
   expect(screen.getByLabelText('Data da recepção (hora de Maputo)')).toBeInvalid();
   // Conta o dia, como no servidor: mais tarde hoje ainda serve.
   await preencher(u, { 'Data da recepção (hora de Maputo)': `${diaMais(new Date().toISOString(), 0)}T23:59` });
