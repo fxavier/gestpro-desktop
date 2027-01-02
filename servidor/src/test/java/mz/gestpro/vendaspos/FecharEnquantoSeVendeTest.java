@@ -41,6 +41,10 @@ class FecharEnquantoSeVendeTest extends CenarioDoPos {
         return periodo(mes + "/iva/estorno", Map.of("motivo", "Faltava um papel do mês"));
     }
 
+    private R declarar(String mes) {
+        return periodo(mes + "/iva/declaracao", Map.of("entregueEm", "2026-04-02", "referencia", "AT-" + mes));
+    }
+
     private R fechar(String mes, UUID id) {
         return periodo(mes + "/fecho", Map.of("id", id));
     }
@@ -213,6 +217,23 @@ class FecharEnquantoSeVendeTest extends CenarioDoPos {
         feito(200, c.primeiro());
         assertThat(feito(201, c.segundo()).corpo().get("versao").asInt()).isEqualTo(3);
         assertThat(valor(String.class, "SELECT sum(CASE lado WHEN 'CREDITO' THEN valor ELSE -valor END)::text FROM partida WHERE conta = '4437'")).as("apurado uma só vez").isEqualTo("16.00");
+    }
+
+    /** O que se entrega às Finanças é o apuramento que lá está: nunca um já estornado. */
+    @Test
+    void umADeclararEOutroAEstornarVaoUmDepoisDoOutro() throws Exception {
+        vendas();
+        feito(201, apurar(JANEIRO));
+        var c = aMeio(() -> estornar(JANEIRO), "apuramento_iva_estorno", () -> declarar(JANEIRO));
+        feito(200, c.primeiro());
+        assertThat(c.segundo().codigo()).isEqualTo(PERIODO_NAO_APURADO);
+        assertThat(c.esperou()).isTrue();
+        feito(201, apurar(JANEIRO));
+        c = aMeio(() -> declarar(JANEIRO), "apuramento_iva_declaracao", () -> estornar(JANEIRO));
+        feito(200, c.primeiro());
+        assertThat(c.segundo().codigo()).isEqualTo(IVA_JA_DECLARADO);
+        assertThat(c.esperou()).isTrue();
+        assertThat(bd.fetch("SELECT FROM apuramento_iva_declaracao JOIN apuramento_iva_estorno USING (apuramento)")).as("declarado e estornado").isEmpty();
     }
 
     /** São meses diferentes: só a tranca dos meses passados os põe em fila. */

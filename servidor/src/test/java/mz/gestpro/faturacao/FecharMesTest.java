@@ -285,6 +285,25 @@ class FecharMesTest extends CenarioDePeriodos {
         fechado(DEZEMBRO);
     }
 
+    /** Mesmo depois de uma boa: o que se sabe agora é que não se conseguiu conferir. */
+    @Test
+    void umaVerificacaoQueNaoChegouAoFimNaoConta() {
+        dezembro();
+        ir("2026-01-02T08:00:00Z");
+        apurado(DEZEMBRO);
+        verificar();
+        assertThat(mes(DEZEMBRO).get("impedimentos")).isEmpty();
+        bd.execute("ALTER TABLE nota_debito_cancelamento RENAME TO fora_do_sitio");
+        try {
+            assertThat(pedir("GET", "/faturas/integridade", admin, null).estado()).isEqualTo(500);
+        } finally {
+            bd.execute("ALTER TABLE fora_do_sitio RENAME TO nota_debito_cancelamento");
+        }
+        assertThat(impedimentos(recusado(PERIODO_COM_IMPEDIMENTOS, () -> fechar(DEZEMBRO)).corpo())).containsExactly("INTEGRIDADE_POR_VERIFICAR");
+        verificar();
+        fechado(DEZEMBRO);
+    }
+
     @Test
     void osModulosDesligadosTambemImpedem() {
         dezembro();
