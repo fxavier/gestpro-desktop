@@ -6,7 +6,7 @@ Marcas: **[D]** decidido pelo dono do produto; **[R]** recomendação nossa, que
 
 ## O que é e o que não é
 
-- É o fecho do IVA e das receitas de um mês, **não um apuramento de resultado**. [D] Não há custo das vendas: o fecho grava `sem_custo_das_vendas`, e o ecrã e o mapa dizem-no por extenso. Se Compras chegar, os meses fechados não se corrigem para trás.
+- É o fecho do IVA e das receitas de um mês, **não um apuramento de resultado**. [D] Não há custo das vendas: o fecho grava `sem_custo_das_vendas`, e o ecrã e o mapa dizem-no por extenso. Compras não o muda: os meses fechados não se corrigem para trás.
 - O IVA apurado é o das vendas. [D] O mapa chama-lhe «IVA liquidado nas vendas», nunca «a pagar», porque falta o das compras, que o contabilista desconta fora do sistema.
 - Não há exercícios nem período 13. Um mês não precisa de ser criado.
 

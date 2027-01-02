@@ -56,7 +56,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Serviços | Precisam de stock para se venderem | `controlaStock` falso: vendem-se sem stock |
 | Código de barras | Pode repetir-se | Único |
 | Movimento manual | Pode dizer que é uma venda | Só `Manual`, `Perda` e `StockInicial` |
-| Custo das vendas | Acerto mensal | Não há: faltam as compras. O fecho grava `sem_custo_das_vendas` |
+| Custo das vendas | Acerto mensal | Não há: o fecho não apura resultado (`periodos.md`). O fecho grava `sem_custo_das_vendas` |
 | Permissões `caixa:configurar` e `pos:configurar` | Não existem | ADMIN e GESTOR |
 | Preço, taxa e desconto no POS | Os que o Posto mandar | Os do produto; sem desconto |
 | Quem anula ou devolve com vários caixas abertos | Sai de um qualquer | Sai do caixa onde tem a sessão POS |

@@ -251,7 +251,7 @@ class ApurarIvaTest extends CenarioDePeriodos {
         recusado(PRORATA_NAO_SUPORTADO, () -> apurar(DEZEMBRO));
     }
 
-    /** Compras ainda não existe: o IVA suportado entra por {@link Lancamentos}, como ela o há-de fazer. */
+    /** O IVA suportado entra por {@link Lancamentos}, como Compras o faz, mas sem passar por ela. */
     @Test
     void oIvaDasComprasNaoImpedeApurarEFicaOndeEstava() {
         ir("2025-12-20T10:00:00Z");

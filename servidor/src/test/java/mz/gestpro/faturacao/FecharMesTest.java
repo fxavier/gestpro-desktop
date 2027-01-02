@@ -340,7 +340,7 @@ class FecharMesTest extends CenarioDePeriodos {
         assertThat(new String(mapa.corpo(), StandardCharsets.UTF_8)).contains("32,00");
     }
 
-    /** Compras ainda não existe: o IVA suportado entra por {@link Lancamentos}, como ela o há-de fazer. */
+    /** O IVA suportado entra por {@link Lancamentos}, como Compras o faz, mas sem passar por ela. */
     @Test
     void umMesComIvaDeComprasFechaEDeixaA44311ComoEstava() {
         dezembro();
