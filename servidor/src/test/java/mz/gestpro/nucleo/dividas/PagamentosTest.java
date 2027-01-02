@@ -178,6 +178,14 @@ class PagamentosTest extends CenarioDeDividas {
         recusa(CONTA_A_PAGAR_TERMINADA, () -> pagar(cancelada, emDinheiro("1", caixa)));
     }
 
+    /** O que conta é o dia de Maputo, e não a hora: pagar de manhã a factura emitida à tarde não é pagar antes. */
+    @Test
+    void noDiaDaEmissaoPagaSeAQualquerHora() {
+        var id = registada(conta()).texto("id"); // às 11 horas de dia 15
+        pago(id, com(porBanco("1", "CHEQUE", banco), "pagoEm", "2027-01-14T22:00:00Z")); // à meia-noite em que o dia 15 começa
+        recusa(PAGAMENTO_ANTERIOR_A_EMISSAO, () -> pagar(id, com(porBanco("1", "CHEQUE", banco), "pagoEm", "2027-01-14T21:59:59.999Z")));
+    }
+
     /** O ano do número é o da data do pagamento, que pode vir depois de outros mais recentes. */
     @Test
     void umPagamentoDoAnoPassadoLevaUmNumeroDesseAno() {
