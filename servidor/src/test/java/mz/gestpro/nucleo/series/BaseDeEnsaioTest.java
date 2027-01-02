@@ -436,6 +436,26 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         assertThat(numero(fatura())).matches(decisao.equals("CONTINUAR") ? "ENS-FAT/2027/000002" : "ENS-FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
     }
 
+    /** Para trabalhar a sério não chega apagar a base: é precisa também uma pasta de dados nova, e com ela outra Licença. */
+    @Test
+    void soOutraInstalacaoPassaDoEnsaioAoTrabalhoASerio() throws Exception {
+        instalar(ENSAIO);
+        numero(fatura());
+        var antiga = instalacao.id();
+        baseVazia();
+        cliente = null;
+        importar(NORMAL);
+        assertThat(instalacao.id()).isEqualTo(antiga);
+        assertThat(ensaioNaSaude()).isTrue();
+        aceite(decidir("ENCERRAR"));
+        assertThat(fixada()).isTrue();
+        assertThat(emitida()).isEqualTo("NATUREZA_DIFERENTE");
+
+        instalar(NORMAL);
+        assertThat(instalacao.id()).as("pede outra Licença").isNotEqualTo(antiga);
+        assertThat(emitida()).isEqualTo("FAT/2027/000001 sem marca");
+    }
+
     /** Sem isto, o papel fixava a base pela Licença, e CONTINUAR trazia-lhe depois séries da outra natureza. */
     @Test
     void umPapelAntesDeDecidirTambemSegueAsSeriesAbertasDoRegisto() {
@@ -453,6 +473,24 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         assertThat(numero(fatura())).isEqualTo("ENS-FAT/2027/000002");
     }
 
+    /** Para quem só lê, um ficheiro que não se consegue ler não é um erro: a faixa fica a da Licença. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void comORegistoIlegivelASaudeRespondePelaLicenca(String daLicenca) {
+        instalar(outra(daLicenca));
+        var vazia = copiar();
+        numero(fatura());
+        repor(vazia);
+        importar(daLicenca);
+        assertThat(ensaioNaSaude()).as("pelo Registo").isNotEqualTo(daLicenca.equals(ENSAIO));
+        disco.leituraFalha = () -> true;
+        var r = pedirDe(null, "GET", "/saude", null, null);
+        assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(200);
+        assertThat(r.corpo().get("ensaio").asBoolean()).isEqualTo(daLicenca.equals(ENSAIO));
+        assertThat(decidir("ENCERRAR").codigo()).as("quem decide não adivinha").isEqualTo(REGISTO_DE_SERIES_INDISPONIVEL);
+        assertThat(fixada()).isNull();
+    }
+
     private static String outra(String tipo) {
         return tipo.equals(NORMAL) ? ENSAIO : NORMAL;
     }
@@ -464,10 +502,15 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
 
     /** Sem o Registo à vista, um papel fixou a base pela Licença; quando o ficheiro volta, tem lá séries da outra natureza, com números. */
     private void comSeriesDaOutraNoRegisto(String daBase) throws Exception {
+        comSeriesDaOutraNoRegisto(daBase, () -> assertThat(numero(fatura())).isEqualTo(fat(outra(daBase)) + "/2027/000001"));
+    }
+
+    private void comSeriesDaOutraNoRegisto(String daBase, Runnable emitir) throws Exception {
         instalar(outra(daBase));
         var vazia = copiar();
-        assertThat(numero(fatura())).isEqualTo(fat(outra(daBase)) + "/2027/000001");
+        emitir.run();
         repor(vazia);
+        admin = entrar("admin");
         importar(daBase);
         var fora = pasta.resolve("registo-fora.json");
         Files.move(ficheiroDoRegisto(), fora);
@@ -519,6 +562,72 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         assertThat(registo().get(fat(outra(daBase)) + "/2027").get("encerrada").asBoolean()).isTrue();
         assertThat(contar("serie_lacuna")).as("o número que já saiu").isEqualTo(1);
         saiCerto(daBase);
+    }
+
+    /** Sai com data de daqui a dois meses, e acerta-se depois o relógio. */
+    private void emitirComORelogioAdiantado() {
+        var hoje = relogio.agora;
+        relogio.agora = hoje.plus(Duration.ofDays(60));
+        admin = entrar("admin");
+        aceite(emitir(com(fatura(), "dataEmissao", relogio.agora, "dataVencimento", relogio.agora.plus(Duration.ofDays(30)))));
+        relogio.agora = hoje;
+    }
+
+    /** As datas de um ensaio não são as desta base: a que nascia ficava dois meses sem emitir, e sem saída. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void asDatasDaOutraNaturezaNaoPrendemAsSeriesQueNascem(String daBase) throws Exception {
+        comSeriesDaOutraNoRegisto(daBase, this::emitirComORelogioAdiantado);
+        aceite(decidir("ENCERRAR"));
+        saiCerto(daBase);
+    }
+
+    /** O mesmo com as que se abriram com o relógio adiantado: encerrar outra vez tem de as soltar. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void asDatasDaOutraNaturezaNaoImpedemDeEncerrarOutraVez(String daBase) throws Exception {
+        comSeriesDaOutraNoRegisto(daBase, this::emitirComORelogioAdiantado);
+        var hoje = relogio.agora;
+        relogio.agora = hoje.plus(Duration.ofDays(70));
+        admin = entrar("admin");
+        aceite(decidir("ENCERRAR"));
+        relogio.agora = hoje;
+        admin = entrar("admin");
+        aceite(pedir("PUT", "/licenca/desbloqueio", admin, Map.of("ficheiro", emissor.desbloqueio(instalacao, hoje))));
+        importar(daBase);
+        assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("RELOGIO_ADIANTADO");
+        aceite(decidir("ENCERRAR"));
+        saiCerto(daBase);
+    }
+
+    /** Uma base normal com documentos, num computador onde se ensaiou. Do que é dela, a data do último continua a valer. */
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void umaBaseComDocumentosVoltaAEmitirNumComputadorQueFoiDeEnsaio(boolean doAnoAnterior) throws Exception {
+        instalar(NORMAL);
+        emitir(2);
+        var copia = copiar();
+        var janela = PostosDeTeste.principal(dados);
+        var conhecido = cliente;
+
+        instalar(ENSAIO);
+        var emitidaEm = relogio.agora;
+        if (doAnoAnterior) {
+            relogio.agora = em("2028-01-20T09:00:00Z");
+            admin = entrar("admin");
+            importar(ENSAIO);
+        }
+        emitirComORelogioAdiantado();
+        reporDe(copia, janela);
+        cliente = conhecido;
+        importar(NORMAL);
+        aceite(decidir("ENCERRAR"));
+        if (doAnoAnterior) { // o último ano que se conhece é o desta base, e não o do ensaio
+            assertThat(emitir(com(fatura(), "dataEmissao", emitidaEm.minus(Duration.ofDays(1)))).codigo()).isEqualTo(CodigoErro.DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+            assertThat(numero(com(fatura(), "dataEmissao", "2027-12-28T09:00:00Z"))).matches("FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
+        }
+        assertThat(emitida()).matches("FAT-[2-9A-HJ-NP-Z]{4}/" + (doAnoAnterior ? 2028 : 2027) + "/000001 sem marca");
+        assertThat(integridade().get("falhas")).isEmpty();
     }
 
     /** A última defesa. Nenhum caminho do programa deixa a base assim, e por isso troca-se a natureza à mão. */

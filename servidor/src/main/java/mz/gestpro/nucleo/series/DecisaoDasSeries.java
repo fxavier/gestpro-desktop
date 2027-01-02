@@ -26,6 +26,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.CopiaDoRegisto;
 import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Series.Tipo;
 import mz.gestpro.nucleo.series.RegistoDeSeries.Destino;
 import mz.gestpro.nucleo.series.RegistoDeSeries.Entrada;
@@ -192,7 +193,7 @@ class DecisaoDasSeries {
      */
     private static boolean presa(Map<String, SerieDocumentoRecord> base, LocalDate hoje) {
         return base.values().stream().anyMatch(s -> !encerrada(s) && ultimo(s) == 0 && depois(s.getUltimaData(), hoje)
-            && !depois(minima(base, Tipo.valueOf(s.getTipo()), s.getAno(), hoje), hoje));
+            && !depois(minima(daNatureza(base, NaturezaDaBase.deEnsaio(s.getPrefixo())), Tipo.valueOf(s.getTipo()), s.getAno(), hoje), hoje));
     }
 
     private static boolean depois(LocalDate data, LocalDate hoje) {
@@ -260,18 +261,24 @@ class DecisaoDasSeries {
         do sufixo = "-" + ACASO.ints(4, 0, ALFABETO.length()).mapToObj(i -> ALFABETO.substring(i, i + 1)).collect(Collectors.joining());
         while (jaUsado(usados, sufixo));
 
-        int desde = Math.min(hoje.getYear(), conhecidas.values().stream().mapToInt(SerieDocumentoRecord::getAno).max().orElse(hoje.getYear()));
+        var daBase = daNatureza(conhecidas, !ensaio.isEmpty());
+        int desde = Math.min(hoje.getYear(), daBase.stream().mapToInt(SerieDocumentoRecord::getAno).max().orElse(hoje.getYear()));
         encerrarAbertas(DSL.noCondition(), autor, agora);
         for (int ano = desde; ano <= hoje.getYear() + 1; ano++)
-            for (var tipo : Tipo.values()) nova(tipo, ensaio + tipo.prefixo() + sufixo, ano, minima(conhecidas, tipo, ano, hoje)).store();
+            for (var tipo : Tipo.values()) nova(tipo, ensaio + tipo.prefixo() + sufixo, ano, minima(daBase, tipo, ano, hoje)).store();
+    }
+
+    /** As da outra natureza vieram do registo, de outra base que houve neste computador: as datas delas não são as desta. */
+    private static List<SerieDocumentoRecord> daNatureza(Map<String, SerieDocumentoRecord> conhecidas, boolean ensaio) {
+        return conhecidas.values().stream().filter(s -> NaturezaDaBase.deEnsaio(s.getPrefixo()) == ensaio).toList();
     }
 
     /**
      * O dia da decisão, para nada nascer antes dos documentos perdidos. Num ano que já passou, isso fechava a série: vale o
      * último dia que se conhece dela. As que não deram números não contam: a data delas era só a de outra decisão.
      */
-    private static LocalDate minima(Map<String, SerieDocumentoRecord> conhecidas, Tipo tipo, int ano, LocalDate hoje) {
-        return conhecidas.values().stream().filter(s -> s.getTipo().equals(tipo.name()) && s.getAno() == ano && ultimo(s) > 0).map(SerieDocumentoRecord::getUltimaData)
+    private static LocalDate minima(List<SerieDocumentoRecord> daBase, Tipo tipo, int ano, LocalDate hoje) {
+        return daBase.stream().filter(s -> s.getTipo().equals(tipo.name()) && s.getAno() == ano && ultimo(s) > 0).map(SerieDocumentoRecord::getUltimaData)
             .reduce(ano < hoje.getYear() ? null : hoje, DecisaoDasSeries::maior);
     }
 

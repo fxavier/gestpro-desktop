@@ -236,6 +236,12 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
     protected void nascer() {
         parar();
         dados = pasta.resolve("instalacao-" + UUID.randomUUID()).toString();
+        baseVazia();
+    }
+
+    /** Uma base do princípio, na mesma pasta de dados. */
+    protected void baseVazia() {
+        parar();
         base = novaBase("");
         arrancar();
         administrador();
