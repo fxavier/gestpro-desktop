@@ -73,14 +73,11 @@ class DecisaoDasSeries {
     private final NaturezaNaBase natureza;
     /** Até o registo ficar gravado, e não só até ao COMMIT: senão, o segundo de dois pedidos ainda o via em falta. */
     private final ReentrantLock vez = new ReentrantLock();
-    private final TransactionTemplate leitura;
     private final TransactionTemplate escrita;
 
     private final Auditoria auditoria;
 
     DecisaoDasSeries(DSLContext bd, Clock clock, RegistoDeSeries registo, NaturezaNaBase natureza, Auditoria auditoria, PlatformTransactionManager gestor) {
-        this.leitura = new TransactionTemplate(gestor);
-        this.leitura.setReadOnly(true);
         this.escrita = new TransactionTemplate(gestor);
         this.bd = bd;
         this.clock = clock;
@@ -92,13 +89,12 @@ class DecisaoDasSeries {
     Estado consultar() {
         registo.iniciar();
         var destino = registo.ouvirODestino();
-        return leitura.execute(t -> consultar(destino));
+        // Se o ficheiro não se conseguir ler, a resposta é a do registo indisponível.
+        return registo.comparar(ficheiro -> consultar(destino, ficheiro), e -> e.situacao() == Situacao.POR_CONFIRMAR);
     }
 
-    private Estado consultar(Destino visto) {
-        // Primeiro o ficheiro e depois a base, como em toda a parte. Se não se conseguir ler, a resposta é a do registo indisponível.
+    private Estado consultar(Destino visto, Ficheiro ficheiro) {
         var destino = visto.ficheiro();
-        var ficheiro = registo.ler();
         var base = registo.base();
         var porDecidir = registo.porDecidir();
         var motivo = registo.motivo(ficheiro, base, destino);
