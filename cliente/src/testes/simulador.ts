@@ -55,10 +55,19 @@ export class Simulador implements LigacaoNativa, ImpressoraNativa {
     'GET /saude': () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0' }),
     'GET /arranque': () => resposta(200, { faltaAdministrador: false }),
     'GET /sessao/operadores': () => resposta(200, { itens: [] }),
+    'GET /avisos': (pedido) => this.avisosDaLicenca(pedido),
     'GET /series/registo': () => resposta(200, { situacao: 'EM_DIA', podeContinuar: false, series: [] }),
     'GET /faturas/integridade/ultima': () => resposta(200, {}),
     'GET /copias': () => resposta(200, { situacao: 'ACTIVAS', emCurso: false, atrasada: false, haChaveDoFornecedor: false }),
   };
+
+  /** Os que o servidor tira da Licença que aqui estiver. Os das outras fontes, di-los o teste. */
+  private async avisosDaLicenca(pedido: Pedido): Promise<Resposta> {
+    const lida = await this.rotas['GET /licenca']?.(pedido, '');
+    if (!lida || lida.estado !== 200) return lida ?? resposta(200, { itens: [] });
+    const quem = (await this.rotas['GET /sessao']?.(pedido, ''))?.corpo as Partial<Esquemas['UtilizadorAutenticado']> | undefined;
+    return resposta(200, { itens: avisosDa(lida.corpo as Esquemas['Licenca'], !!quem?.permissoes?.includes('core_tenancy:configurar')) });
+  }
 
   async listarImpressoras() {
     if (this.falhaNasFilas) throw { codigo: this.falhaNasFilas };
@@ -129,6 +138,23 @@ export class Simulador implements LigacaoNativa, ImpressoraNativa {
 }
 
 type Esquemas = components['schemas'];
+
+function avisosDa(l: Esquemas['Licenca'], configura: boolean) {
+  const itens: Esquemas['Aviso'][] = [];
+  const juntar = (codigo: string, gravidade: Esquemas['Aviso']['gravidade'], dados: Esquemas['Aviso']['dados'] = {}) => itens.push({ codigo, gravidade, dados });
+  const { situacao, motivo, periodoProvisorio: periodo, diasRestantes: dias = 0, validaAte = '' } = l;
+  if (situacao === 'LEITURA') {
+    const doPeriodo = Date.parse(periodo?.ate ?? '') <= Date.now() ? 'PROVISORIO_TERMINADO' : 'PROVISORIO_PARADO';
+    juntar('INSTALACAO_EM_LEITURA', 'URGENTE', { motivo: periodo && !periodo.porIniciar ? doPeriodo : (motivo ?? 'LICENCA_TERMINADA') });
+  }
+  if (l.relogioRecuado) juntar('RELOGIO_RECUADO', 'URGENTE');
+  if (!configura) return itens;
+  if (situacao === 'TOLERANCIA') juntar('LICENCA_EM_TOLERANCIA', 'URGENTE', { dias, validaAte });
+  if (situacao === 'PROVISORIA') juntar('PERIODO_PROVISORIO', 'URGENTE', { dias, ate: periodo?.ate ?? '' });
+  if (situacao === 'VALIDA' && dias <= 30) juntar('LICENCA_A_ACABAR', dias <= 7 ? 'URGENTE' : dias <= 15 ? 'FORTE' : 'AVISO', { dias, validaAte });
+  if (l.excedida) juntar('LIMITE_EXCEDIDO', 'FORTE', { limite: 'UTILIZADORES', tem: 6, permite: 5 });
+  return itens;
+}
 
 export const recusa = (codigo: Esquemas['CodigoErro'], estado = 400, campos?: Record<string, string>) =>
   resposta<Esquemas['Erro']>(estado, { type: 'about:blank', title: codigo, status: estado, codigo, campos });

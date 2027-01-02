@@ -40,13 +40,13 @@ function useUltima(activa: boolean) {
   });
 }
 
-/** O que o Início tem de dizer. Uma verificação que não acabou também não é «tudo certo». */
-export function useAvisoDaIntegridade(activa: boolean) {
+/** O que o Início tem de dizer. Uma verificação que não acabou também não é «tudo certo». `codigo`: o aviso do servidor que diz o mesmo. */
+export function useAvisoDaIntegridade(activa: boolean): { texto: string; codigo?: string } | undefined {
   const ultima = useUltima(activa).data;
   if (!ultima?.feitaEm) return undefined;
-  if (!ultima.resultado) return 'A última verificação das facturas não chegou ao fim.';
-  if (ultima.resultado.falhas.length) return 'Há facturas ou notas que não batem certo.';
-  return atrasada(ultima.feitaEm) ? 'A última verificação das facturas foi há mais de quatro dias.' : undefined;
+  if (!ultima.resultado) return { texto: 'A última verificação das facturas não chegou ao fim.' };
+  if (ultima.resultado.falhas.length) return { texto: 'Há facturas ou notas que não batem certo.', codigo: 'INTEGRIDADE_FALHADA' };
+  return atrasada(ultima.feitaEm) ? { texto: 'A última verificação das facturas foi há mais de quatro dias.' } : undefined;
 }
 
 export function Integridade() {

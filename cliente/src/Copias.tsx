@@ -1,7 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { aviso, Dados, Erro, Espera, Titulo, useAccao } from './comum';
+import { useReleituraPorUso } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { ficaEmDuvida } from './emissao';
 import { diaEHora } from './maputo';
@@ -11,16 +12,10 @@ type Estado = Esquemas['EstadoDasCopias'];
 type Tentativa = Esquemas['TentativaDeCopia'];
 
 const CADA_MS = 5_000;
-/**
- * Um ecrã aberto o dia todo não pode ficar em «tudo bem». Relê-se quando alguém lá mexe, e nunca sozinho: cada pedido
- * conta como uso, e uma sessão abandonada não acabava. O servidor também só vê as cópias a este ritmo.
- */
-const PARADO_MS = 15 * 60_000;
 
 /** @param seguir a partir de quando se quer uma leitura nova; enquanto não chega, ou houver uma cópia em curso, repete-se */
 export function useCopias({ activa = true, seguir }: { activa?: boolean; seguir?: number } = {}) {
   const pedir = usePedir();
-  const cache = useQueryClient();
   const consulta = useQuery({
     queryKey: ['copias'],
     queryFn: () => pedir<Estado>('GET', '/copias'),
@@ -28,17 +23,8 @@ export function useCopias({ activa = true, seguir }: { activa?: boolean; seguir?
     refetchInterval: ({ state }) =>
       seguir !== undefined && (state.data?.emCurso || state.dataUpdatedAt < seguir) ? CADA_MS : false,
   });
-  const { refetch } = consulta;
-  useEffect(() => {
-    if (!activa) return;
-    const mexeu = () => {
-      const lida = cache.getQueryState(['copias']);
-      if (lida && Date.now() - Math.max(lida.dataUpdatedAt, lida.errorUpdatedAt) >= PARADO_MS) void refetch({ cancelRefetch: false });
-    };
-    const usos = ['keydown', 'pointerdown', 'pointermove'];
-    usos.forEach((uso) => window.addEventListener(uso, mexeu, true));
-    return () => usos.forEach((uso) => window.removeEventListener(uso, mexeu, true));
-  }, [activa, cache, refetch]);
+  // O servidor também só vê as cópias a este ritmo.
+  useReleituraPorUso('copias', consulta.refetch, activa);
   return consulta;
 }
 
@@ -70,7 +56,7 @@ export const ERROS_DE_COPIA: Record<Esquemas['ErroDeCopia'], string> = {
 
 const EM_CURSO = 'Uma cópia ou um teste do restauro está em curso.';
 
-const IMPEDIMENTOS: Record<Exclude<Estado['situacao'], 'ACTIVAS'>, { botao: string; aviso: string }> = {
+export const IMPEDIMENTOS: Record<Exclude<Estado['situacao'], 'ACTIVAS'>, { botao: string; aviso: string }> = {
   SEM_DESTINO: {
     botao: MENSAGENS_ERRO.COPIAS_SEM_DESTINO,
     aviso: 'Não se fazem cópias: ainda não há destino. Se o disco do Servidor avariar, perde-se tudo.',

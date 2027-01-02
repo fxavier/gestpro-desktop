@@ -25,7 +25,7 @@ const DE_OUTRO: Esquemas['SessaoDeCaixa'] = {
 };
 
 /** O que o contrato marca com x-por-pin, mais o que é público com o Posto. */
-const PASSA_POR_PIN = /^(GET (\/saude|\/arranque|\/sessao|\/sessao\/operadores|\/modulos|\/licenca|\/terminais-pos|\/caixa\/.*|\/pos\/.*)|POST (\/sessao\/pin|\/caixa\/.*|\/pos\/.*)|DELETE \/sessao)$/;
+const PASSA_POR_PIN = /^(GET (\/saude|\/arranque|\/sessao|\/sessao\/operadores|\/modulos|\/licenca|\/avisos|\/terminais-pos|\/caixa\/.*|\/pos\/.*)|POST (\/sessao\/pin|\/caixa\/.*|\/pos\/.*)|DELETE \/sessao)$/;
 
 function posto(quem = RUI) {
   const simulador = new Simulador();

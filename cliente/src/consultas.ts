@@ -1,4 +1,5 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect } from 'react';
 import { usePedir, useSessao } from './contexto';
 import { useJaPassou } from './tempo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
@@ -16,7 +17,13 @@ export function useLicenca() {
   const semValidade = useJaPassou(data?.validaAte, dataUpdatedAt);
   const semTolerancia = useJaPassou(data?.toleranciaAte, dataUpdatedAt);
   const semPeriodo = useJaPassou(data?.situacao === 'PROVISORIA' ? data.periodoProvisorio?.ate : undefined, dataUpdatedAt);
-  return { ...consulta, data: data && situacaoAgora(data, semValidade, semTolerancia || semPeriodo) };
+  const mudou = semTolerancia ? data?.toleranciaAte : semPeriodo ? data?.periodoProvisorio?.ate : semValidade ? data?.validaAte : undefined;
+  return {
+    ...consulta,
+    data: data && situacaoAgora(data, semValidade, semTolerancia || semPeriodo),
+    /** Desde quando se sabe que é esta a situação. */
+    desde: mudou ? Date.parse(mudou) : dataUpdatedAt,
+  };
 }
 
 function situacaoAgora(
@@ -30,6 +37,35 @@ function situacaoAgora(
     return { ...licenca, situacao: 'TOLERANCIA', diasRestantes: Math.ceil(resta / 86_400_000) };
   }
   return licenca;
+}
+
+/**
+ * O que precisa de atenção, e que o servidor já filtrou para quem pergunta. «static»: nem cada ecrã nem cada venda o volta
+ * a pedir; quem o pede está em Avisos.tsx.
+ */
+export function useAvisos() {
+  const pedir = usePedir();
+  return useQuery({ queryKey: ['avisos'], queryFn: () => pedir<Esquemas['Avisos']>('GET', '/avisos'), staleTime: 'static' });
+}
+
+/**
+ * Um ecrã aberto o dia todo não pode ficar em «tudo bem». Relê-se quando alguém lá mexe, e nunca sozinho: cada pedido
+ * conta como uso, e uma sessão abandonada não acabava.
+ */
+const PARADO_MS = 15 * 60_000;
+
+export function useReleituraPorUso(chave: string, refetch: (opcoes: { cancelRefetch: boolean }) => unknown, activa = true) {
+  const cache = useQueryClient();
+  useEffect(() => {
+    if (!activa) return;
+    const mexeu = () => {
+      const lida = cache.getQueryState([chave]);
+      if (lida && Date.now() - Math.max(lida.dataUpdatedAt, lida.errorUpdatedAt) >= PARADO_MS) void refetch({ cancelRefetch: false });
+    };
+    const usos = ['keydown', 'pointerdown', 'pointermove'];
+    usos.forEach((uso) => window.addEventListener(uso, mexeu, true));
+    return () => usos.forEach((uso) => window.removeEventListener(uso, mexeu, true));
+  }, [activa, cache, chave, refetch]);
 }
 
 /**

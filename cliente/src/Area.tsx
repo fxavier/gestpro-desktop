@@ -12,7 +12,7 @@ import {
 import { useEffect, useState } from 'react';
 import { Armazens } from './Armazens';
 import { Auditoria } from './Auditoria';
-import { ZonaDeAvisos } from './Avisos';
+import { useJaAvisado, ZonaDeAvisos } from './Avisos';
 import { Caixa, SessaoDeCaixa } from './Caixa';
 import { ProvedorDeVenda } from './carrinho';
 import { Categorias } from './Categorias';
@@ -327,8 +327,21 @@ function MenuDeAreas() {
   );
 }
 
+/** O aviso do servidor que já diz o mesmo. Os outros motivos só o Início os diz. */
+const CODIGO_DAS_COPIAS: Record<string, string> = {
+  situacao: 'COPIAS_POR_CONFIGURAR',
+  atrasada: 'COPIA_ATRASADA',
+  falhou: 'COPIA_ATRASADA',
+  teste: 'RESTAURO_POR_TESTAR',
+};
+
 function Inicio() {
   const { pode, porPin } = useSessao();
+  const jaAvisado = useJaAvisado();
+  const configura = pode('core_tenancy:configurar');
+  // Os de administração o servidor só os manda a quem configura: aos outros continua a ser o Início que os diz.
+  const porDizer = (codigo?: string) => !codigo || !jaAvisado(codigo);
+  const avisarQuem = !configura && 'Avise o administrador. ';
   const { duvida, confirmar } = useCodigo();
   const consulta = !porPin && pode('core_tenancy:ver');
   const registo = useRegisto(consulta).data;
@@ -337,7 +350,7 @@ function Inicio() {
   return (
     <>
       <Titulo>Início</Titulo>
-      {!!duvida && !porPin && pode('core_tenancy:configurar') && (
+      {!!duvida && !porPin && configura && (
         <>
           <Erro erro={duvida} semFoco />
           <p>
@@ -348,7 +361,7 @@ function Inicio() {
           </p>
         </>
       )}
-      {registo?.situacao === 'POR_CONFIRMAR' && (
+      {registo?.situacao === 'POR_CONFIRMAR' && !jaAvisado('SERIES_POR_CONFIRMAR') && (
         <p className="aviso urgente">
           A numeração está por confirmar: não se emite nem se numera nada até se decidir.{' '}
           <Link to="/numeracao">Ver a numeração</Link>
@@ -360,14 +373,16 @@ function Inicio() {
           <Link to="/numeracao">Ver a numeração</Link>
         </p>
       )}
-      {copias && avisosDasCopias(copias).some(({ grave }) => grave) && (
+      {copias && avisosDasCopias(copias).some(({ grave, chave }) => grave && porDizer(CODIGO_DAS_COPIAS[chave])) && (
         <p className="aviso urgente">
-          As cópias de segurança precisam de atenção. <Link to="/copias">Ver as cópias de segurança</Link>
+          As cópias de segurança precisam de atenção. {avisarQuem}
+          <Link to="/copias">Ver as cópias de segurança</Link>
         </p>
       )}
-      {integridade && (
+      {integridade && porDizer(integridade.codigo) && (
         <p className="aviso urgente">
-          {integridade} <Link to="/integridade">Ver a integridade das facturas</Link>
+          {integridade.texto} {avisarQuem}
+          <Link to="/integridade">Ver a integridade das facturas</Link>
         </p>
       )}
       <p>Escolha um módulo no menu.</p>
