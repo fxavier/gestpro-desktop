@@ -13,6 +13,7 @@ import mz.gestpro.contratos.FonteDeAvisos;
 import mz.gestpro.copias.OperacoesDeCopias.Situacao;
 import mz.gestprobd.tables.records.CopiaRecord;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Só do que está na base: olhar para o destino pode demorar mais do que um aviso pode esperar. */
 @Component
@@ -34,6 +35,7 @@ class AvisosDasCopias implements FonteDeAvisos {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Aviso> avisos() {
         var avisos = new ArrayList<Aviso>();
         var agora = clock.instant();

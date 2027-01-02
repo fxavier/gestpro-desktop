@@ -21,6 +21,8 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Ficheiros;
@@ -425,6 +427,20 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
         var local = ler();
         if (local == null || porDecidir().isPresent()) return Optional.empty();
         return local.equals(destino) ? Optional.empty() : Optional.of(JSON.writeValueAsBytes(new NoDestino(clock.instant(), local)));
+    }
+
+    /**
+     * Para quem só consulta: sem o monitor, que parava quem emite, e sem ligação à base enquanto lê o disco. Entre as duas
+     * leituras pode ter-se emitido, e o registo parecer de outra história. Só se acredita numa diferença se o ficheiro continuar
+     * igual depois de ler a base: os números dele nunca descem, por isso era o mesmo nesse instante, e para dar outro número
+     * tinha primeiro de mudar. Se mudou, compara-se outra vez.
+     */
+    <T> T comparar(Function<Ficheiro, T> comABase, Predicate<T> diferente) {
+        while (true) {
+            var ficheiro = ler();
+            var visto = transaccao.execute(t -> comABase.apply(ficheiro));
+            if (!diferente.test(visto) || Objects.equals(ficheiro, ler())) return visto;
+        }
     }
 
     /** Nulo se bate certo ou se o registo está só atrasado. */

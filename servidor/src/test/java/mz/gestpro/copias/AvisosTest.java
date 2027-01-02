@@ -299,7 +299,7 @@ class AvisosTest extends CenarioDeCopias {
         // A migração põe a hora da base de dados, que é a verdadeira.
         var criada = naBase(b -> b.fetchSingle("SELECT mudada_em FROM renovacao").get(0, java.time.OffsetDateTime.class)).toInstant();
         var catorze = criada.plus(DIA.multipliedBy(14));
-        ir(catorze.isAfter(INICIO) ? catorze : INICIO.plusSeconds(1));
+        ir(catorze.minusMillis(1));
         importar(DIA.multipliedBy(20));
         assertThat(codigos(admin)).contains("LICENCA_A_ACABAR").doesNotContain("RENOVACAO_SEM_CONTACTO");
 
@@ -307,7 +307,14 @@ class AvisosTest extends CenarioDeCopias {
         haRenovacao = true;
         arrancar();
         admin = entrar("admin");
+        assertThat(codigos(admin)).as("um instante antes dos 14 dias").contains("LICENCA_A_ACABAR").doesNotContain("RENOVACAO_SEM_CONTACTO");
+        ir(catorze);
         assertThat(aviso("RENOVACAO_SEM_CONTACTO")).isEqualTo("AVISO {\"dias\":20}");
+        // Ainda não há operação que a desligue.
+        naBase(b -> b.execute("UPDATE renovacao SET ligada = false"));
+        assertThat(aviso("RENOVACAO_SEM_CONTACTO")).as("desligada").isNull();
+        naBase(b -> b.execute("UPDATE renovacao SET ligada = true"));
+        assertThat(aviso("RENOVACAO_SEM_CONTACTO")).isNotNull();
         importar(DIA.multipliedBy(31));
         assertThat(aviso("RENOVACAO_SEM_CONTACTO")).as("a mais de 30 dias do fim").isNull();
     }

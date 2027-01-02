@@ -9,6 +9,7 @@ import java.time.Instant;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Function;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Ficheiros;
 import mz.gestpro.contratos.IdentidadeDaInstalacao;
@@ -79,8 +80,13 @@ class PeriodoProvisorio {
 
     /** Vazio assim que uma Licença desta Instalação tenha sido aplicada, mesmo que o ficheiro dela se perca ou ela expire. */
     Optional<Anterior> anterior() {
+        return anterior(ficheiros::ler);
+    }
+
+    /** @param disco ver {@link LicencaDaInstalacao#consultarSemPrender} */
+    Optional<Anterior> anterior(Function<String, Optional<byte[]>> disco) {
         if (RevisaoAplicada.maior(bd, instalacao.id()).isPresent()) return Optional.empty();
-        return daCopia().filter(this::conhecida).map(l -> new Anterior(l, bd.select(PERIODO_PROVISORIO.INICIADO_EM).from(PERIODO_PROVISORIO)
+        return daCopia(disco).filter(this::conhecida).map(l -> new Anterior(l, bd.select(PERIODO_PROVISORIO.INICIADO_EM).from(PERIODO_PROVISORIO)
                 .where(PERIODO_PROVISORIO.INSTALACAO_ANTERIOR.eq(l.instalacao()), PERIODO_PROVISORIO.REVISAO.eq(l.revisao()))
                 .fetchOne(PERIODO_PROVISORIO.INICIADO_EM)));
     }
@@ -118,9 +124,9 @@ class PeriodoProvisorio {
             .set(PERIODO_PROVISORIO.INICIADO_POR, autor).execute();
     }
 
-    private Optional<Licenca> daCopia() {
+    private Optional<Licenca> daCopia(Function<String, Optional<byte[]>> disco) {
         try {
-            var conteudo = ficheiros.ler(FICHEIRO);
+            var conteudo = disco.apply(FICHEIRO);
             if (conteudo.isEmpty()) return Optional.empty();
             var lida = ultima;
             if (lida == null || !Arrays.equals(lida.conteudo(), conteudo.get())) ultima = lida = verificar(conteudo.get());

@@ -43,7 +43,7 @@ class Verificacoes implements SmartLifecycle {
     }
 
     /** @param base a que se verificou: repor uma cópia põe outra no lugar dela, e o que se sabia deixa de valer */
-    private record Guardada(long base, Ultima ultima) {}
+    record Guardada(long base, Ultima ultima) {}
 
     private final DSLContext bd;
     private final Clock clock;
@@ -87,7 +87,16 @@ class Verificacoes implements SmartLifecycle {
     }
 
     Ultima ultima() {
-        return Optional.ofNullable(porGravar).or(() -> ficheiros.ler(FICHEIRO).flatMap(Verificacoes::ler)).filter(g -> g.base() == base()).map(Guardada::ultima).orElse(Ultima.NENHUMA);
+        return destaBase(guardada());
+    }
+
+    /** Só lê o disco, e {@link #destaBase} só a base: quem não pode ter uma ligação enquanto ele não responde chama-os à vez. */
+    Optional<Guardada> guardada() {
+        return Optional.ofNullable(porGravar).or(() -> ficheiros.ler(FICHEIRO).flatMap(Verificacoes::ler));
+    }
+
+    Ultima destaBase(Optional<Guardada> guardada) {
+        return guardada.filter(g -> g.base() == base()).map(Guardada::ultima).orElse(Ultima.NENHUMA);
     }
 
     /** Nunca lança: uma excepção parava as verificações seguintes. */

@@ -45,8 +45,11 @@ class AvisosDaLicenca implements FonteDeAvisos {
 
     @Override
     public List<Aviso> avisos() {
+        return licenca.consultarSemPrender(this::avisos);
+    }
+
+    private List<Aviso> avisos(InformacaoDaLicenca l) {
         var avisos = new ArrayList<Aviso>();
-        var l = licenca.consultar();
         switch (l.situacao()) {
             case LEITURA -> avisos.add(emLeitura(l));
             case TOLERANCIA -> avisos.add(daValidade("LICENCA_EM_TOLERANCIA", Gravidade.URGENTE, l.licenca().orElseThrow().validaAte(), l));

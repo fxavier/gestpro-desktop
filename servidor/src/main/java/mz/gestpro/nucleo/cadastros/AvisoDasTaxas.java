@@ -8,6 +8,7 @@ import mz.gestpro.contratos.Aviso;
 import mz.gestpro.contratos.Aviso.Gravidade;
 import mz.gestpro.contratos.FonteDeAvisos;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 @Component
 class AvisoDasTaxas implements FonteDeAvisos {
@@ -27,6 +28,7 @@ class AvisoDasTaxas implements FonteDeAvisos {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Aviso> avisos() {
         var emitidoEm = taxas.consultar().emitidoEm();
         var idade = Duration.between(emitidoEm, clock.instant());

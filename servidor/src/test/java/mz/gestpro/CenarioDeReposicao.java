@@ -68,6 +68,11 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
         public volatile long livre = Long.MAX_VALUE;
         /** Corre antes de cada gravação do registo. */
         public volatile Runnable antes = () -> {};
+        /** Corre depois de cada gravação do registo. */
+        public volatile Runnable depois = () -> {};
+        /** Antes de ler qualquer ficheiro, com o caminho dele; vazio para o espaço livre. */
+        public volatile Consumer<String> aoLer = caminho -> {};
+        public volatile Consumer<String> depoisDeLer = caminho -> {};
     }
 
     @BeforeEach
@@ -155,7 +160,10 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
             @Override
             public Optional<byte[]> ler(String caminho) {
                 if (caminho.equals(REGISTO) && disco.leituraFalha.getAsBoolean()) throw new UncheckedIOException(new IOException("Input/output error"));
-                return f.ler(caminho);
+                disco.aoLer.accept(caminho);
+                var lido = f.ler(caminho);
+                disco.depoisDeLer.accept(caminho);
+                return lido;
             }
 
             @Override
@@ -165,6 +173,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
                     if (disco.falha.getAsBoolean()) throw new UncheckedIOException(new IOException("No space left on device"));
                 }
                 f.gravar(caminho, conteudo);
+                if (caminho.equals(REGISTO)) disco.depois.run();
             }
 
             @Override
@@ -179,6 +188,7 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
 
             @Override
             public long espacoLivre() {
+                disco.aoLer.accept("");
                 return Math.min(disco.livre, f.espacoLivre());
             }
         };

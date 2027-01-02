@@ -10,6 +10,7 @@ import mz.gestpro.nucleo.HoraDoServidor;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.contabilidade.Periodos.Estado;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Um mês tem até ao dia 10 do seguinte para se fechar. */
 @Component
@@ -30,6 +31,7 @@ class AvisoDosMeses implements FonteDeAvisos {
     }
 
     @Override
+    @Transactional(readOnly = true)
     public List<Aviso> avisos() {
         // Assim, um mês que ficou para trás não deixa de se avisar nos primeiros dez dias de cada mês.
         var limite = YearMonth.from(Maputo.dia(hora.agora()).minusDays(PRAZO));

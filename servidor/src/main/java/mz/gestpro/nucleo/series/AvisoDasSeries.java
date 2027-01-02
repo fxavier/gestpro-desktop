@@ -2,11 +2,13 @@ package mz.gestpro.nucleo.series;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import mz.gestpro.contratos.Aviso;
 import mz.gestpro.contratos.Aviso.Gravidade;
 import mz.gestpro.contratos.FonteDeAvisos;
+import mz.gestpro.nucleo.series.RegistoDeSeries.Ficheiro;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * O que {@link DecisaoDasSeries#consultar} diz, sem olhar para o destino das cópias, que pode não responder. Não se perde nada: se o
@@ -15,9 +17,11 @@ import org.springframework.stereotype.Component;
 @Component
 class AvisoDasSeries implements FonteDeAvisos {
     private final RegistoDeSeries registo;
+    private final TransactionTemplate transaccao;
 
-    AvisoDasSeries(RegistoDeSeries registo) {
+    AvisoDasSeries(RegistoDeSeries registo, PlatformTransactionManager gestor) {
         this.registo = registo;
+        this.transaccao = new TransactionTemplate(gestor);
     }
 
     @Override
@@ -27,11 +31,20 @@ class AvisoDasSeries implements FonteDeAvisos {
 
     @Override
     public List<Aviso> avisos() {
-        var porDecidir = registo.porDecidir();
-        if (porDecidir.isPresent()) return List.of(aviso(porDecidir.get().getMotivo(), porDecidir.get().getDetectadoEm()));
-        // Primeiro o ficheiro e depois a base, como em toda a parte.
-        var ficheiro = registo.ler();
-        return Optional.ofNullable(registo.motivo(ficheiro, registo.base())).map(m -> List.of(aviso(m.name(), null))).orElse(List.of());
+        // Este não depende do disco, que pode não responder.
+        var porDecidir = transaccao.execute(t -> porDecidir());
+        return porDecidir.isEmpty() ? registo.comparar(this::avisos, a -> !a.isEmpty()) : porDecidir;
+    }
+
+    /** Outra vez o que está por decidir: pode ter-se detectado entretanto. */
+    private List<Aviso> avisos(Ficheiro ficheiro) {
+        var porDecidir = porDecidir();
+        var motivo = registo.motivo(ficheiro, registo.base());
+        return !porDecidir.isEmpty() || motivo == null ? porDecidir : List.of(aviso(motivo.name(), null));
+    }
+
+    private List<Aviso> porDecidir() {
+        return registo.porDecidir().map(r -> aviso(r.getMotivo(), r.getDetectadoEm())).stream().toList();
     }
 
     /** Pára a venda: é para todos. */
