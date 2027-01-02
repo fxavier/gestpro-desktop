@@ -26,12 +26,13 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 | Pista | Ramo | Executor | Estado |
 | --- | --- | --- | --- |
 | A. Dívidas e pagamentos | pista/fase4/dividas | a7efec6fed195cc51 | **integrada** (93e3d6b). Volta 2 APPROVED sobre 6cf004f; 4947083 só junta a base, CI leve verde |
-| B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1). APPROVED sobre 70e844a (revisor ae9969e931d16f327). Testes para as mutações que sobreviveram e para a lista das contas: 580dc61, 13 de 13 mortas, CI leve a correr; entram antes da matriz |
-| C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | 94193aa APPROVED. fac2561: quatro testes e decisões do coordenador, CI leve verde em 75a6283. A fazer: números para enumerados recusados em `JsonEstrito` (autorizado). Depois, revisão curta desde 161bbc0 e integrar |
-| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | 4d3c130, CI leve verde; faltam as mudanças do ponto 8 (circuitos em Leitura, `pedido`, `porNome`, `controlaStock`, falta de `inventario:ver`) e a revisão; nunca correram contra um servidor verdadeiro |
-| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 60ec42f, CI leve verde: 192 passos. Falta declarar as quatro diferenças decididas e a de FORNECEDOR_INACTIVO, mandar as linhas de `paridade.md` ao coordenador, e a revisão |
+| B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1; testes em a9d142b). APPROVED sobre 70e844a. 580dc61: 13 mutações mortas, CI leve verde |
+| C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | **integrada** (6093def e f6fc6a4). APPROVED sobre 94193aa, fac2561 e 745b970 (`JsonEstrito`), CI leve verde em 745b970 |
+| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | 55cb9a4: volta 1 CHANGES NEEDED (revisor aa400925eb1a582bc), 1 importante e 8 menores, a corrigir |
+| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | a714d07: passa com SO_API=1; primeira execução com a janela 53284718947 a correr. Traz a linha do `ci.yml` |
+| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 58181d7, CI leve verde: 105 passos iguais, 87 com diferença declarada, 0 por decidir. 34 linhas aceites pelo coordenador, com três acertos a fazer; depois, revisão |
 
-C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
+C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b junta B e C sem ter corrido no CI: nada mais entra antes de uma pista que o contenha ficar verde. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
 
 **Saídas de Compras que têm de levar «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» numa base de ensaio** (para a pista da marca; aqui não se fez):
 - exportação integral: os ficheiros `compras-*` e os das contas a pagar e pagamentos;
@@ -48,6 +49,10 @@ O mês fechado e o IVA apurado são hoje substitutos. Passam a fazer-se pelas op
 | `nucleo/dividas/DividasComIvaApuradoTest` | `apurar()` insere em `apuramento_iva` | `POST …/{mes}/iva`; conferir se a API deixa apurar Dezembro com Novembro saltado |
 | `compras/RecepcoesComIvaApuradoTest` | o mesmo SQL | a mesma troca |
 | `compras/RecepcoesEPeriodosTest` | `Lancamentos` em proxy (`MesFechado`) | fecha Dezembro pela API. `esperaPeloMesSemPrenderOStockNemASerie` usa a tranca verdadeira e fica |
+
+Lido em 25bffee (pista B da F3), ensaio de junção com a9d142b: só dois conflitos, `servidor.md` e `AuditoriaDasOperacoesTest`. O que a API verdadeira impõe aos testes:
+- o mês corrente não se fecha nem se apura (`PERIODO_POR_TERMINAR`): o relógio do teste vai para o mês seguinte;
+- Dezembro não se apura com movimentos em Novembro por apurar (`PERIODO_ANTERIOR_POR_APURAR`): em `DividasComIvaApuradoTest`, a conta `antiga` de Novembro impede o salto. O mês saltado prova-se com um Novembro vazio.
 
 A juntar nessa altura, porque só com o código verdadeiro se prova:
 - apurar um mês com compras: o IVA de 44311 entra no apuramento e o saldo bate certo (84221b1 na F3);
