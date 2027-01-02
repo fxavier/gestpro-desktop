@@ -687,7 +687,6 @@ paths:
         Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
       x-classe: ESCRITA
       x-permissao: financas:fechar_periodo
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoFecho' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
@@ -701,7 +700,6 @@ paths:
         Recusas: PERIODO_NAO_FECHADO, PERIODO_SEGUINTE_FECHADO, IVA_JA_DECLARADO.
       x-classe: ESCRITA
       x-permissao: financas:periodo:reabrir
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDoPeriodo' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }

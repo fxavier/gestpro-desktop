@@ -160,6 +160,21 @@ class OperacoesDePeriodos {
         });
     }
 
+    @PostMapping("/{mes}/fecho")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "financas:fechar_periodo")
+    PeriodoComImpedimentos fecharPeriodo(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable String mes, @Valid @RequestBody NovoFecho p) {
+        fechos.fechar(mes(mes), p.id(), p.integridadeAceite() == null ? null : comTexto(p.integridadeAceite()), autor);
+        return consultar(mes(mes));
+    }
+
+    @PostMapping("/{mes}/reabertura")
+    @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "financas:periodo:reabrir")
+    PeriodoComImpedimentos reabrirPeriodo(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable String mes, @Valid @RequestBody PedidoComMotivo p) {
+        fechos.reabrir(mes(mes), comTexto(p.motivo()), autor.id());
+        return consultar(mes(mes));
+    }
+
     private static void total(Csv csv, YearMonth mes, ApuramentoIvaRecord a, String descricao, BigDecimal valor) throws IOException {
         csv.linha(Arrays.asList(mes, a.getVersao(), descricao, null, null, null, valor, null));
     }
