@@ -43,15 +43,27 @@ it('lista os circuitos e avisa de quem já não pode aprovar', async () => {
   expect(linha).toHaveTextContent(/Requisições de compra.*1\. Chefia, de 0,00 a 50\s?000,00 MT.*basta um: Ana, Zeca \(já não pode aprovar\).*Activo/);
 });
 
-it('sem permissão para configurar não há circuitos', async () => {
-  const u = abrir(servidor(['compras:ver', 'clientes:ver']));
+const CONFIGURA = ['clientes:ver', 'compras:configurar', 'compras:ver'];
+const NAO_CONFIGURA = ['clientes:ver', 'compras:criar', 'compras:ver'];
+/** O que o servidor deixa de um módulo em Leitura: só o que termina em consulta. */
+const emLeitura = (permissoes: string[]) => permissoes.filter((p) => !p.startsWith('compras:') || p.endsWith(':ver'));
+
+it.each([
+  ['activo, a quem configura', CONFIGURA, 'ACTIVO', true],
+  ['activo, a quem não configura', NAO_CONFIGURA, 'ACTIVO', false],
+  ['em Leitura, a quem configurava', emLeitura(CONFIGURA), 'LEITURA', false],
+  ['em Leitura, a quem não configurava', emLeitura(NAO_CONFIGURA), 'LEITURA', false],
+] as const)('o menu dos circuitos com o módulo %s', async (_, permissoes, estado, aparece) => {
+  const u = abrir(servidor([...permissoes], estado));
   await entrar(u);
-  await screen.findByRole('link', { name: 'Clientes' });
-  expect(screen.queryByRole('link', { name: 'Circuitos de aprovação' })).not.toBeInTheDocument();
+  // As outras áreas de Compras já lá estão: o que falta não está por carregar.
+  await screen.findByRole('link', { name: 'Requisições de compra' });
+  expect(screen.queryAllByRole('link', { name: 'Circuitos de aprovação' })).toHaveLength(aparece ? 1 : 0);
 });
 
-it('em Leitura, quem vê compras consulta os circuitos, sem nenhum botão para os mudar', async () => {
-  await abrirArea(servidor(['compras:ver'], 'LEITURA'), 'Circuitos de aprovação');
+// A sessão ainda traz a permissão de antes de o módulo passar a Leitura: o menu mostra-se e o ecrã não deixa mudar.
+it('em Leitura, o ecrã dos circuitos não tem nenhum botão para os mudar', async () => {
+  await abrirArea(servidor(CONFIGURA, 'LEITURA'), 'Circuitos de aprovação');
   const linha = (await screen.findByRole('rowheader', { name: CIRCUITO.nome })).closest('tr') as HTMLElement;
   expect(linha).toHaveTextContent(/1\. Chefia, de 0,00 a 50\s?000,00 MT.*Ana/);
   expect(screen.getByText(MENSAGENS_ERRO.MODULO_EM_LEITURA)).toBeVisible();
@@ -59,7 +71,7 @@ it('em Leitura, quem vê compras consulta os circuitos, sem nenhum botão para o
 });
 
 it('em Leitura, se o servidor não deixa ler os circuitos, diz que falta a permissão', async () => {
-  const s = servidor(['compras:ver'], 'LEITURA');
+  const s = servidor(CONFIGURA, 'LEITURA');
   s.rotas['GET /compras/circuitos'] = () => recusa('SEM_PERMISSAO', 403);
   const u = abrir(s);
   await entrar(u);
