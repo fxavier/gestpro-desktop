@@ -63,6 +63,9 @@ class ReconhecerDividasTest extends CenarioDeDividas {
         assertThat(dividas.daOrigem(Origem.RECEBIMENTO_COMPRA, Set.of(d.origemId(), semDivida)))
             .isEqualTo(Map.of(d.origemId(), new Resumo(r.conta(), r.numero(), d("1695.01"), d("1695.01"), ontem.plus(Duration.ofDays(30)))));
         assertThat(dividas.daOrigem(Origem.RECEBIMENTO_COMPRA, Set.of())).isEmpty();
+
+        pago(r.conta(), porBanco("695.02", "TRANSFERENCIA", contaBancaria("BANCO", "121")));
+        assertThat(dividas.daOrigem(Origem.RECEBIMENTO_COMPRA, Set.of(d.origemId())).get(d.origemId()).emFalta()).as("quem recebe vê o que já se pagou").isEqualTo(d("999.99"));
     }
 
     @Test

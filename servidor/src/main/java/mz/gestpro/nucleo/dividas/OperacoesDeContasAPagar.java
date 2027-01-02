@@ -13,6 +13,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
@@ -25,6 +26,7 @@ import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.ContasAPagar.PorTaxa;
 import mz.gestpro.nucleo.dividas.MeiosDePagamento.Meio;
 import mz.gestprobd.tables.records.PagamentoFornecedorRecord;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestAttribute;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,7 +44,7 @@ import org.springframework.web.bind.annotation.RestController;
 class OperacoesDeContasAPagar {
     private static final String FALTA = "É obrigatório.", PRECO = "[0-9]{1,12}(\\.[0-9]{1,2})?", DUAS_CASAS = "Indique um valor com até 2 casas decimais.", POSITIVO = "Tem de ser maior do que zero.";
     /** Como nos cadastros: sem o carácter nulo nem substitutos soltos, que a base não aceita. */
-    private static final String CARACTER = "[^\\x00\\p{Cs}]", DE_1_A_20 = CARACTER + "{1,20}", DE_1_A_100 = CARACTER + "{1,100}", DE_1_A_500 = CARACTER + "{1,500}", ATE_200 = CARACTER + "{0,200}", ATE_2000 = CARACTER + "{0,2000}";
+    private static final String CARACTER = "[^\\x00\\p{Cs}]", DE_1_A_20 = CARACTER + "{1,20}", DE_1_A_100 = CARACTER + "{1,100}", DE_1_A_500 = CARACTER + "{1,500}", ATE_100 = CARACTER + "{0,100}", ATE_200 = CARACTER + "{0,200}", ATE_2000 = CARACTER + "{0,2000}";
     private static final String TAMANHO = "Tem caracteres a mais, ou algum que não se pode guardar.";
 
     /** Os anos de um documento no gespro: de 2000 a 2100. */
@@ -126,6 +129,23 @@ class OperacoesDeContasAPagar {
         }
     }
 
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ResumoDaContaAPagar(UUID id, String numero, UUID fornecedor, String fornecedorNome, String descricao, String documento, Instant emitidaEm, Instant venceEm, String valor, String emFalta, String situacao) {
+        static ResumoDaContaAPagar de(SaldosDasContas.Resumo c) {
+            return new ResumoDaContaAPagar(c.id(), c.numero(), c.fornecedor(), c.fornecedorNome(), c.descricao(), c.documento(), c.emitidaEm(), c.venceEm(), c.valor().toPlainString(), c.emFalta().toPlainString(), c.situacao());
+        }
+    }
+
+    record Indicadores(int total, String emDivida, int vencidas, int liquidadas) {}
+
+    record PaginaContasAPagar(List<ResumoDaContaAPagar> itens, int total, Indicadores indicadores) {}
+
+    record AntiguidadeDoFornecedor(UUID fornecedor, String nome, String corrente, String de1a30, String de31a60, String de61a90, String mais90, String total) {
+        static AntiguidadeDoFornecedor de(SaldosDasContas.Antiguidade a) {
+            return new AntiguidadeDoFornecedor(a.fornecedor(), a.nome(), a.corrente().toPlainString(), a.de1a30().toPlainString(), a.de31a60().toPlainString(), a.de61a90().toPlainString(), a.mais90().toPlainString(), a.total().toPlainString());
+        }
+    }
+
     private final ContasNaBase contas;
     private final SaldosDasContas saldos;
     private final Pagamentos pagamentos;
@@ -150,6 +170,29 @@ class OperacoesDeContasAPagar {
     private static Instant data(Instant data) {
         if (data.isBefore(DESDE) || !data.isBefore(ATE)) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         return data.truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    /** Os anos do contrato têm quatro algarismos; os que o Java aceita a mais não cabem na base. */
+    private static void exigirDia(LocalDate dia) {
+        if (dia != null && (dia.getYear() < 1 || dia.getYear() > 9999)) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+    }
+
+    @GetMapping
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "fornecedores:ver")
+    PaginaContasAPagar listarContasAPagar(@RequestParam(defaultValue = "") String pesquisa, @RequestParam(required = false) SaldosDasContas.Situacao situacao, @RequestParam(required = false) UUID fornecedor,
+            @RequestParam(required = false) @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate venceDesde, @RequestParam(required = false) @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate venceAte, @RequestParam(defaultValue = "0") int pagina) {
+        if (pagina < 0 || pagina > 100_000 || !pesquisa.matches(ATE_100)) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+        exigirDia(venceDesde);
+        exigirDia(venceAte);
+        var p = saldos.listar(new SaldosDasContas.Filtros(aparar(pesquisa), situacao, fornecedor, venceDesde, venceAte), pagina);
+        var i = p.indicadores();
+        return new PaginaContasAPagar(p.itens().stream().map(ResumoDaContaAPagar::de).toList(), p.total(), new Indicadores(i.total(), i.emDivida().toPlainString(), i.vencidas(), i.liquidadas()));
+    }
+
+    @GetMapping("/antiguidade")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "fornecedores:ver")
+    List<AntiguidadeDoFornecedor> consultarAntiguidadeDasContasAPagar() {
+        return saldos.antiguidade().stream().map(AntiguidadeDoFornecedor::de).toList();
     }
 
     @PostMapping

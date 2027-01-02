@@ -2541,7 +2541,6 @@ paths:
         Da que vence primeiro para a que vence depois, 50 por página.
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número, do documento ou do nome do fornecedor', schema: { type: string, maxLength: 100 } }
         - { name: situacao, in: query, schema: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] } }
@@ -2581,7 +2580,6 @@ paths:
         Por fornecedor, em dias civis de Maputo depois do vencimento. Só o que está em falta.
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AntiguidadeDoFornecedor' } } } } }
         default: { $ref: '#/components/responses/Erro' }

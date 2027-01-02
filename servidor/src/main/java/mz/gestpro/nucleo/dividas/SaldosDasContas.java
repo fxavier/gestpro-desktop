@@ -3,10 +3,14 @@ package mz.gestpro.nucleo.dividas;
 import static mz.gestprobd.Tables.CONTA_PAGAR;
 import static mz.gestprobd.Tables.CONTA_PAGAR_CANCELAMENTO;
 import static mz.gestprobd.Tables.CONTA_PAGAR_IVA;
+import static mz.gestprobd.Tables.FORNECEDOR;
 import static mz.gestprobd.Tables.LANCAMENTO;
 import static mz.gestprobd.Tables.PAGAMENTO_FORNECEDOR;
 import static org.jooq.impl.DSL.coalesce;
+import static org.jooq.impl.DSL.count;
 import static org.jooq.impl.DSL.inline;
+import static org.jooq.impl.DSL.noCondition;
+import static org.jooq.impl.DSL.not;
 import static org.jooq.impl.DSL.select;
 import static org.jooq.impl.DSL.sum;
 import static org.jooq.impl.DSL.when;
@@ -14,6 +18,7 @@ import static org.jooq.impl.DSL.when;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
@@ -28,7 +33,9 @@ import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record;
 import org.jooq.Record2;
+import org.jooq.Records;
 import org.jooq.Table;
+import org.jooq.impl.DSL;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 class SaldosDasContas {
     enum Situacao { ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA }
 
+    private static final int POR_PAGINA = 50;
     private static final Field<BigDecimal> NADA = inline(new BigDecimal("0.00"));
 
     private static final Table<Record2<UUID, BigDecimal>> PAGAMENTOS = select(PAGAMENTO_FORNECEDOR.CONTA, sum(PAGAMENTO_FORNECEDOR.VALOR).as("pago"))
@@ -57,6 +65,23 @@ class SaldosDasContas {
     /** @param cancelamento nulo se está de pé */
     record Conta(ContaPagarRecord conta, Saldo saldo, Instant lancadaEm, List<ContaPagarIvaRecord> iva, List<PagamentoFornecedorRecord> pagamentos, ContaPagarCancelamentoRecord cancelamento) {}
 
+    /**
+     * @param documento nulo sem factura do fornecedor
+     */
+    record Resumo(UUID id, String numero, UUID fornecedor, String fornecedorNome, String descricao, String documento, Instant emitidaEm, Instant venceEm, BigDecimal valor, BigDecimal emFalta, String situacao) {}
+
+    /** Dias civis de Maputo, os dois incluídos. Nulo em qualquer campo é sem esse filtro. */
+    record Filtros(String pesquisa, Situacao situacao, UUID fornecedor, LocalDate venceDesde, LocalDate venceAte) {}
+
+    /** @param total de todas as contas, e não só das filtradas, como os outros três */
+    record Indicadores(int total, BigDecimal emDivida, int vencidas, int liquidadas) {}
+
+    /** @param total das que passam os filtros */
+    record Pagina(List<Resumo> itens, int total, Indicadores indicadores) {}
+
+    /** O que falta pagar a um fornecedor, pelos dias civis de Maputo que passaram do vencimento. */
+    record Antiguidade(UUID fornecedor, String nome, BigDecimal corrente, BigDecimal de1a30, BigDecimal de31a60, BigDecimal de61a90, BigDecimal mais90, BigDecimal total) {}
+
     private final DSLContext bd;
     private final Clock clock;
 
@@ -66,7 +91,11 @@ class SaldosDasContas {
     }
 
     private Instant hoje() {
-        return Maputo.dia(clock.instant()).atStartOfDay(Maputo.FUSO).toInstant();
+        return inicio(Maputo.dia(clock.instant()));
+    }
+
+    private static Instant inicio(LocalDate dia) {
+        return dia.atStartOfDay(Maputo.FUSO).toInstant();
     }
 
     private static Field<String> situacao(Instant hoje) {
@@ -88,5 +117,37 @@ class SaldosDasContas {
             bd.selectFrom(CONTA_PAGAR_IVA).where(CONTA_PAGAR_IVA.CONTA.eq(id)).orderBy(CONTA_PAGAR_IVA.TAXA.desc()).fetch(),
             bd.selectFrom(PAGAMENTO_FORNECEDOR).where(PAGAMENTO_FORNECEDOR.CONTA.eq(id)).orderBy(PAGAMENTO_FORNECEDOR.REGISTADO_EM, PAGAMENTO_FORNECEDOR.ID).fetch(),
             bd.fetchOne(CONTA_PAGAR_CANCELAMENTO, CONTA_PAGAR_CANCELAMENTO.CONTA.eq(id)));
+    }
+
+    /** Da que vence primeiro para a que vence depois. */
+    Pagina listar(Filtros f, int pagina) {
+        var situacao = situacao(hoje());
+        var filtro = DSL.and(
+            f.pesquisa() == null ? noCondition() : DSL.or(CONTA_PAGAR.NUMERO.containsIgnoreCase(f.pesquisa()), CONTA_PAGAR.DOCUMENTO_NUMERO.containsIgnoreCase(f.pesquisa()), CONTA_PAGAR.FORNECEDOR_NOME.containsIgnoreCase(f.pesquisa())),
+            f.situacao() == null ? noCondition() : situacao.eq(f.situacao().name()),
+            f.fornecedor() == null ? noCondition() : CONTA_PAGAR.FORNECEDOR.eq(f.fornecedor()),
+            f.venceDesde() == null ? noCondition() : CONTA_PAGAR.DATA_VENCIMENTO.ge(inicio(f.venceDesde())),
+            f.venceAte() == null ? noCondition() : CONTA_PAGAR.DATA_VENCIMENTO.lt(inicio(f.venceAte().plusDays(1))));
+        var itens = bd.select(CONTA_PAGAR.ID, CONTA_PAGAR.NUMERO, CONTA_PAGAR.FORNECEDOR, CONTA_PAGAR.FORNECEDOR_NOME, CONTA_PAGAR.DESCRICAO, CONTA_PAGAR.DOCUMENTO_NUMERO, CONTA_PAGAR.DATA_EMISSAO, CONTA_PAGAR.DATA_VENCIMENTO,
+                CONTA_PAGAR.VALOR, EM_FALTA, situacao)
+            .from(CONTAS).where(filtro).orderBy(CONTA_PAGAR.DATA_VENCIMENTO, CONTA_PAGAR.ID).limit(POR_PAGINA).offset((long) pagina * POR_PAGINA).fetch(Records.mapping(Resumo::new));
+        // ponytail: soma todas as contas a cada página; se pesar, os indicadores passam a pedir-se à parte
+        return bd.select(count().filterWhere(filtro), count(), coalesce(sum(EM_FALTA).filterWhere(not(CANCELADA)), NADA), count().filterWhere(situacao.eq(Situacao.VENCIDA.name())), count().filterWhere(situacao.eq(Situacao.PAGA.name())))
+            .from(CONTAS).fetchSingle(r -> new Pagina(itens, r.value1(), new Indicadores(r.value2(), r.value3(), r.value4(), r.value5())));
+    }
+
+    /** Só quem tem alguma coisa a receber, pelo nome que tem agora. */
+    List<Antiguidade> antiguidade() {
+        var hoje = Maputo.dia(clock.instant());
+        var vence = CONTA_PAGAR.DATA_VENCIMENTO;
+        Instant d0 = inicio(hoje), d30 = inicio(hoje.minusDays(30)), d60 = inicio(hoje.minusDays(60)), d90 = inicio(hoje.minusDays(90));
+        return bd.select(FORNECEDOR.ID, FORNECEDOR.NOME, emFaltaSe(vence.ge(d0)), emFaltaSe(vence.ge(d30).and(vence.lt(d0))), emFaltaSe(vence.ge(d60).and(vence.lt(d30))), emFaltaSe(vence.ge(d90).and(vence.lt(d60))),
+                emFaltaSe(vence.lt(d90)), sum(EM_FALTA))
+            .from(CONTAS).join(FORNECEDOR).on(FORNECEDOR.ID.eq(CONTA_PAGAR.FORNECEDOR)).where(not(CANCELADA)).and(EM_FALTA.gt(NADA))
+            .groupBy(FORNECEDOR.ID).orderBy(FORNECEDOR.NOME, FORNECEDOR.ID).fetch(Records.mapping(Antiguidade::new));
+    }
+
+    private static Field<BigDecimal> emFaltaSe(Condition quando) {
+        return coalesce(sum(EM_FALTA).filterWhere(quando), NADA);
     }
 }
