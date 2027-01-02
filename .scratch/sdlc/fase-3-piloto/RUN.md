@@ -8,10 +8,12 @@ Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do c
 
 | Pista | Estado |
 | --- | --- |
-| 1 Contratos | do coordenador. Base comum a916936 (PR #71, matriz 53237069076). A, C, D e E esperam por `pista/fase3/contratos-piloto` |
-| B Períodos e fecho | a correr: `pista/fase3/periodos`, worktree `fase3-periodos`, base a916936, BD `gestpro_f3_periodos`. B1 servidor (`briefing-b1.md`), depois B2 ecrãs. Integra por PR com a matriz completa verde; juntar antes origin/fase-3/integracao quando o #71 entrar |
-| B1 servidor | entregue em 1f11ab0, CI leve 53244534863; em revisão (1.ª volta) no worktree `fase3-revisao-b1`, BD `gestpro_f3_revisao` |
-| B2 ecrãs | a correr: `pista/fase3/periodos-ecras`, worktree `fase3-periodos-ecras`, base 1f11ab0 (`briefing-b2.md`); junta-se a `pista/fase3/periodos` antes do PR |
+| 1 Contratos | do coordenador. Base comum em `fase-3/integracao` 7b6085f (#71). Contratos do piloto aprovados em d808f96, matriz 53250043415 a correr. Próxima migração livre: V33, pede-se ao coordenador |
+| B1 servidor | `pista/fase3/periodos`, worktree `fase3-periodos`, BD `gestpro_f3_periodos`. 1f11ab0 com CI leve 53244534863 verde; DEVOLVIDA na 1.ª volta (divergência, três mutações, paridade). A corrigir pelo mesmo executor (ab2273ff7592509ed) |
+| B2 ecrãs | `pista/fase3/periodos-ecras`, worktree `fase3-periodos-ecras`, 6a10821; 3c4f5f6 com CI leve 53247420695 verde. Em revisão (1.ª volta) no worktree `fase3-revisao-b1`. Junta-se a `pista/fase3/periodos` antes do PR |
+| B, integração | um só PR para `fase-3/integracao`, com a matriz completa: **pedir vez ao coordenador**, com o commit já revisto |
+| F1 séries e marca de ensaio | a correr: `pista/fase3/ensaio`, worktree `fase3-ensaio`, base d808f96, BD `gestpro_f3_ensaio` (`briefing-f1.md`). Espera a V33 |
+| A, C, D, E | podem preparar-se de d808f96; depois de F1 |
 | 2 Apuramento | integrada: PR #66, 089dcae; 84221b1, CI 53218802329 |
 | 6 Guias | integrada: PR #67, a68007c; 786a751, CI 53219169602 |
 | 3 Paridade do fecho | integrada: PR #68, ab7fe81; bcf5cb5, CI 53219264919 |
@@ -65,3 +67,10 @@ Passos que o teste Java trata à parte (numeração de bcf5cb5). Nos que só dif
 
 ## Acertos pequenos por fazer (não bloqueiam)
 - Apuramento: juntar «4421» a `recusaOSaldoQueNaoSabeTratar` (uma mutação da expressão sobrevive).
+
+## Saídas com valores que a B cria (marca de ensaio)
+- `GET /contabilidade/periodos/{mes}/iva/mapa`: CSV `gestpro-iva-AAAA-MM.csv`. Falta-lhe a marca; trata dela a F1, depois de a B se integrar.
+- Ecrã do mês (`Periodos.tsx`): apuramento e balancete gravado. Basta a faixa. Não há papel nem impressão própria.
+
+## Pendente da B nas zonas em série
+- `mapa-do-iva.patch` (nesta pasta): comando nativo `guardar_mapa_do_iva`, sem o qual o ecrã não descarrega o mapa. Aplica-se sobre 3c4f5f6. O Rust não foi compilado e falta-lhe um teste em `src-tauri/tests/ligacao/main.rs`.
