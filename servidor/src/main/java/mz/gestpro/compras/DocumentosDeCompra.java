@@ -3,6 +3,7 @@ package mz.gestpro.compras;
 import static mz.gestprobd.Tables.CIRCUITO_APROVACAO;
 import static mz.gestprobd.Tables.COTACAO_COMPRA;
 import static mz.gestprobd.Tables.PEDIDO_COMPRA;
+import static mz.gestprobd.Tables.RECEPCAO_COMPRA;
 import static mz.gestprobd.Tables.REQUISICAO_COMPRA;
 
 import java.math.BigDecimal;
@@ -16,6 +17,7 @@ import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UsoDoModulo;
 import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.PedidosDasRecepcoes;
 import mz.gestpro.nucleo.Series;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
@@ -23,7 +25,7 @@ import org.springframework.stereotype.Component;
 
 /** O que requisições, cotações e pedidos têm em comum, e se já há algum. */
 @Component
-class DocumentosDeCompra implements UsoDoModulo {
+class DocumentosDeCompra implements UsoDoModulo, PedidosDasRecepcoes {
     private static final BigDecimal LIMITE = BigDecimal.TEN.pow(13);
 
     record Referencia(UUID id, String numero) {}
@@ -44,6 +46,12 @@ class DocumentosDeCompra implements UsoDoModulo {
     @Override
     public boolean jaUsado() {
         return bd.fetchExists(CIRCUITO_APROVACAO) || bd.fetchExists(REQUISICAO_COMPRA) || bd.fetchExists(COTACAO_COMPRA) || bd.fetchExists(PEDIDO_COMPRA);
+    }
+
+    @Override
+    public Pedido daRecepcao(UUID recepcao) {
+        return bd.select(PEDIDO_COMPRA.ID, PEDIDO_COMPRA.NUMERO).from(RECEPCAO_COMPRA).join(PEDIDO_COMPRA).on(PEDIDO_COMPRA.ID.eq(RECEPCAO_COMPRA.PEDIDO)).where(RECEPCAO_COMPRA.ID.eq(recepcao))
+            .fetchOne(r -> new Pedido(r.value1(), r.value2()));
     }
 
     /** Dois pedidos com o mesmo id: o segundo espera aqui e encontra o que o primeiro gravou. A ordem está em docs/contratos/compras.md. */

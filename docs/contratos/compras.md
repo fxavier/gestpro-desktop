@@ -1,6 +1,6 @@
 # Compras e contas a pagar
 
-Feito: as tabelas (V28 a V30), os tipos de série, as interfaces e os códigos de erro. Por fazer: os módulos. As operações estão em `api-v1.yaml`, com `x-por-construir`. Os corpos, os filtros e os estados que cada uma aceita estão na secção 8.
+Feito no servidor: as tabelas (V28 a V30), os tipos de série, as interfaces, os códigos de erro e todas as operações, que estão em `api-v1.yaml`. Os corpos, os filtros e os estados que cada uma aceita estão na secção 8.
 
 Marcas: **[D]** decidido pelo dono do produto; **[R]** recomendação nossa, que segue assim até alguém dizer o contrário; **[C]** por confirmar pelo contabilista. O que não tem marca é consequência técnica. As diferenças para o gespro que aqui se dizem entram em `paridade.md`, cada uma com o seu teste, quando o código existir.
 
@@ -22,14 +22,13 @@ As assinaturas estão no código, com o que cada uma promete:
 
 | Interface | O que dá | Implementação |
 | --- | --- | --- |
-| `nucleo.ContasAPagar` | reconhecer a dívida de uma recepção: numera, grava e lança D 211, D 44311, C 421 | por fazer, em `nucleo.dividas` |
-| `nucleo.Fornecedores` | o que quem compra precisa de saber de um fornecedor, também dos inactivos | por fazer, no Núcleo |
+| `nucleo.ContasAPagar` | reconhecer a dívida de uma recepção: numera, grava e lança D 211, D 44311, C 421 | feita, em `nucleo.dividas` |
+| `nucleo.Fornecedores` | o que quem compra precisa de saber de um fornecedor, também dos inactivos | feita, no Núcleo |
+| `nucleo.PedidosDasRecepcoes` | de que pedido veio a recepção que deu uma dívida, para a conta o mostrar. Responde também com Compras desligado ou em Leitura | feita, em Compras |
 | `nucleo.TaxasDeIva.vigente` | a taxa de uma categoria num dia, para converter uma linha sem produto | feita |
 | `nucleo.Lancamentos.exigirPeriodoAberto`, `aceitaLancamento` | ver `periodos.md`. Aqui `fiscal` é **sempre falso**: nada lança em 4432x | feita |
 | `inventario.Stock.entrarDaRecepcao` | uma entrada por linha, com custo | feita |
-| `contratos.Pessoas` | nomes, e quem tem uma permissão | por fazer, na Identidade |
-
-Uma interface por fazer não tem nenhum bean: quem a pedir no construtor antes disso não deixa o servidor arrancar.
+| `contratos.Pessoas` | nomes, e quem tem uma permissão | feita, na Identidade |
 
 O armazém é obrigatório se alguma linha aceite controlar stock, e por isso Compras tem de o saber antes: usa `Produtos.trancar` e decide por `controlaStock`. Se vier sem ser preciso, grava-se tal como veio, para o mesmo pedido repetido ser igual ao gravado. Venha ou não a ser preciso, verifica-se sempre com `Armazens.exigirActivo`, **depois** de ver se o pedido é repetido: inexistente dá `NAO_ENCONTRADO`, não um erro da chave estrangeira, e uma repetição não falha por o armazém se ter desactivado entretanto.
 
@@ -107,7 +106,7 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 | `POST …/{id}/cancelamento` `{motivo}` | `compras:cotacao:cancelar` | ESCRITA |
 | `GET /compras/pedidos`, `/{id}` (com recepções e a dívida de cada uma) | `compras:ver` | CONSULTA |
 | `POST /compras/pedidos` | `compras:pedido:criar` | EMISSAO |
-| `POST /compras/pedidos/conversao` `{id, requisicao?, cotacao}` | `compras:pedido:criar` | EMISSAO |
+| `POST /compras/pedidos/conversao` `{id, requisicao, cotacao}` | `compras:pedido:criar` | EMISSAO |
 | `PUT /compras/pedidos/{id}` (só cabeçalho) | `compras:pedido:editar` | ESCRITA |
 | `POST …/{id}/envio`, `/confirmacao`, `/transito` | `compras:pedido:enviar` | ESCRITA |
 | `POST …/{id}/decisao` | `compras:aprovacao:decidir` | ESCRITA |
@@ -119,11 +118,11 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 | `POST /contas-a-pagar/{id}/cancelamento` `{motivo}` | `compras:conta-pagar:cancelar` | ESCRITA |
 | `POST /contas-a-pagar/{id}/pagamentos` | `compras:pagamento:registar`, mais a do meio | EMISSAO |
 
-- A permissão do meio é a que a Faturação já usa: `caixa:operar` em numerário, `financas:banca:escrita` nos outros. O gespro não pede a segunda, mas os três papéis que pagam (ADMIN, GESTOR, FINANCEIRO) já a têm: nenhum perde nada. `Meio` e `Meios` são da Faturação, e o Núcleo não os pode usar: `nucleo.dividas` tem os seus cinco meios, sobre `ContasBancarias` e `ObjectProvider<Gaveta>`; sem Caixa, o numerário dá `SESSAO_CAIXA_FECHADA`.
+- A permissão do meio é a que a Faturação já usa: `caixa:operar` em numerário, `financas:banca:escrita` nos outros. O gespro não pede a segunda, mas os três papéis que pagam (ADMIN, GESTOR, FINANCEIRO) já a têm: nenhum perde nada. `Meio` e `Meios` são da Faturação, e o Núcleo não os pode usar: `nucleo.dividas` tem os seus cinco meios, sobre `ContasBancarias` e `ObjectProvider<Gaveta>`; sem Caixa instalado, ou sem sessão no pedido, o numerário dá `SESSAO_CAIXA_FECHADA`; com o módulo desligado, em Leitura ou indisponível, o código desse estado, como diz `Gaveta`.
 - Quem recebe cria a dívida sem ter permissão de contas a pagar, como no gespro: é consequência da recepção, não uma escolha de quem recebe.
 - Criar e receber devolvem os valores calculados no servidor. O Posto nunca manda subtotais, totais, taxa de uma linha com produto, nem o valor da dívida.
 - O pagamento em numerário traz `abrirGaveta`, com a regra de `Gaveta.impulso`.
-- Levam Auditoria os circuitos, a edição de requisição e de pedido, e todos os cancelamentos e fechos em falta. As decisões, recepções e pagamentos já dizem quem os fez.
+- Levam Auditoria os circuitos, a edição de requisição e de pedido, submeter e converter uma requisição, enviar, responder e adjudicar uma cotação, enviar, confirmar e pôr em trânsito um pedido, e todos os cancelamentos e fechos em falta. As decisões, recepções e pagamentos já dizem quem os fez.
 
 ## 6. Regras que os contratos fixam
 
@@ -134,6 +133,7 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 - **Total do pedido:** arredonda base e IVA juntos, como no gespro. Por isso pode diferir um cêntimo da soma das dívidas (0,5 × 0,07 a 16%: pedido 0,04, dívida 0,05). O que se deve é a soma das dívidas.
 - **Conversão:** linhas, quantidades e preços da cotação vencedora, sem desconto; `COTACAO_INCOMPLETA` se faltar o preço de alguma: recusa-se logo ao adjudicar, e a conversão volta a ver, por defesa. Converte-se sempre uma requisição; a cotação é dela ou não tem requisição, como no gespro. Se for de outra, `COTACAO_DE_OUTRA_REQUISICAO`. Taxa: a do produto no dia; sem produto, a NORMAL; sem nenhuma, `TAXA_IVA_SEM_VIGENCIA`. Uma cotação e uma requisição convertem-se uma só vez.
 - **Aprovação:** ao submeter ou enviar com um circuito activo grava-se a fotografia de **todos** os níveis cuja banda inclui o valor (limites incluídos); nenhum: o mais alto. Nível corrente: o primeiro, por ordem, sem quórum. Só nesse se decide, uma vez cada pessoa. Uma rejeição acaba com o documento. Sem circuito activo, a requisição fica APROVADA e o pedido confirma-se à mão. Cada aprovador verifica-se (activo, com `compras:aprovacao:decidir`) ao gravar o circuito e outra vez ao submeter ou enviar: `APROVADOR_SEM_PERMISSAO`, com `nomes` nos detalhes, separados por `; `. Se deixar de o poder ser depois disso e o quórum ficar impossível, cancela-se o documento, que em EM_APROVACAO e em ENVIADO se pode cancelar.
+- **[D]** **Quórum:** `QUALQUER_UM`, um; `TODOS`, todos; `MAIORIA`, metade arredondada para cima, como no gespro: com quatro aprovadores bastam dois. Verificam-se só os aprovadores dos níveis fotografados. A banda usa a estimativa sem IVA na requisição e o total com IVA no pedido.
 - **Pedido com circuito:** em ENVIADO com aprovações por decidir, `confirmacao` recusa com `PEDIDO_EM_APROVACAO`. O último quórum põe-no CONFIRMADO; a rejeição, CANCELADO, com o motivo.
 - **Conta à mão:** a data do documento guarda-se sempre. O lançamento leva essa data (ou a da emissão, sem documento); se esse mês já não aceitar, leva a do registo, e a resposta di-lo em `lancadaEm`. **[R]** O gespro recusa, e uma factura que chegasse depois do fecho só entrava com data falsa. Com bloco `iva`: uma linha por taxa (`taxa`, `base`, `iva`), sem repetir; a soma de tudo é o valor, e `|IVA − base × taxa| ≤ 1,00` em cada uma, senão `IVA_NAO_BATE`. As taxas têm de estar em vigor no dia do documento. **[R]** o gespro não confere o IVA com a taxa; o metical de folga é para o IVA arredondado linha a linha. Só o IVA à taxa da categoria NORMAL se separa: D conta (valor − esse IVA), D 44311 esse IVA, C 421 total. O das outras taxas vai ao gasto. Sem IVA à taxa NORMAL, ou sem o bloco: D conta total, C 421, com `base` e `iva` vazios na conta (as linhas guardam-se na mesma). Uma factura de 1000 a 16% e 1000 a 5% dá D conta 2050, D 44311 160, C 421 2210, e guarda as duas linhas. O mesmo número de documento do mesmo fornecedor, no mesmo ano, só entra uma vez enquanto a conta não for cancelada: lê-se com o fornecedor trancado.
 - **Cancelar conta:** estorno com a data de hoje, no diário `CP`. Nem de recepção, nem com pagamentos.
@@ -171,6 +171,8 @@ Dos que já havia: `NAO_ENCONTRADO`, `PEDIDO_INVALIDO`, `SEM_PERMISSAO`, `OPERAC
 
 `VALOR_DEMASIADO_GRANDE` (10 000 000 000 000 ou mais): valor estimado da requisição, total de uma resposta, total de um pedido, criado ou convertido.
 
+`CONTA_DEBITO_INVALIDA` é para uma conta que vem no pedido mas não serve; sem conta é `PEDIDO_INVALIDO`.
+
 Motivo em falta, itens repetidos, casas a mais e quantidades que não somam são `PEDIDO_INVALIDO`. `CONTA_PAGAR_PEDIDO_E_DA_RECEPCAO` não existe: o pedido nem entra no corpo.
 
 ## 8. Corpos, filtros e estados
@@ -193,7 +195,7 @@ Noutro estado: `DOCUMENTO_NOUTRO_ESTADO`, com `documento` (`REQUISICAO_COMPRA`, 
 | adjudicar | RESPONDIDA, não vencida, com preço do vencedor em todas as linhas (senão `COTACAO_INCOMPLETA`) | ADJUDICADA |
 | cancelar | RASCUNHO, ENVIADA, RESPONDIDA, mesmo vencida | CANCELADA |
 | Pedido: editar | RASCUNHO | igual |
-| enviar | RASCUNHO | ENVIADO |
+| enviar | RASCUNHO, com o fornecedor activo (senão `FORNECEDOR_INACTIVO`). Depois disso já não se verifica: confirma-se, recebe-se e paga-se na mesma | ENVIADO |
 | decidir | ENVIADO com aprovações por decidir (senão `APROVACAO_ENCERRADA`) | igual, CONFIRMADO ou CANCELADO |
 | confirmar | ENVIADO sem aprovações por decidir (senão `PEDIDO_EM_APROVACAO`) | CONFIRMADO |
 | pôr em trânsito | CONFIRMADO | EM_TRANSITO |
@@ -217,7 +219,7 @@ Situação de uma conta na resposta, por esta ordem: `CANCELADA`, `PAGA` (em fal
 | Cotação: responder | `prazoEntregaDias` 1–365, `condicoesPagamento?` ≤ 200, `observacoes?`, `linhas` ≥ 1: `ordem` sem repetir, `precoUnitario` > 0, `prazoEntregaDias?` 1–365 (o da resposta), `marca?`, `observacoes?`. Substitui a resposta inteira |
 | Cotação: adjudicar | `fornecedor`. O gespro aceita observações e deita-as fora: aqui nem entram |
 | Pedido | `id`, `fornecedor` activo, `data`, `condicoesPagamento` 1–200, `prazoEntregaDias` 1–365, `entregaPrevista` dia, `enderecoEntrega` 1–500, `observacoes?`, `linhas` 1–200: `produto?`, `descricao`, `unidadeMedida`, `quantidade` > 0, `precoUnitario` > 0, `desconto?` ≥ 0 (valor da linha), `taxaIva?` (obrigatória sem produto, recusada com ele), `observacoes?` |
-| Pedido: converter | `id`, `requisicao?` (a da cotação), `cotacao`. Data de hoje; condições e prazo da resposta, ou «30 dias» e 30; entrega prevista hoje mais o prazo; endereço «A definir» |
+| Pedido: converter | `id`, `requisicao` (a da cotação, se ela tiver uma), `cotacao`. Data de hoje; condições e prazo da resposta, ou «30 dias» e 30; entrega prevista hoje mais o prazo; endereço «A definir» |
 | Pedido: editar | `condicoesPagamento`, `prazoEntregaDias` 1–365, `entregaPrevista`, `enderecoEntrega`, `observacoes?` |
 | Decisão (requisição e pedido) | `nivel`, `aprovada`, `observacoes?` (obrigatórias ao rejeitar). Um `nivel` que não seja o corrente: `APROVACAO_ENCERRADA` |
 | Recepção | `id`, `data`, `armazem?`, `guia?` ≤ 100, `observacoes?`, `linhas` 1–200: `pedidoLinha`, `recebida` > 0, `aceite`, `rejeitada`, `motivoRejeicao?`, `observacoes?`. A mesma linha do pedido pode repetir-se. Falta o armazém quando é preciso: `PEDIDO_INVALIDO` |
@@ -241,8 +243,8 @@ Cada `GET …/{id}`, e cada criação ou mudança, devolve o documento inteiro:
 - **circuito:** `id`, `tipo`, `nome`, `activo`, níveis por ordem, com os aprovadores (`id`, `nome`, `podeAprovar`). A lista traz os mesmos campos, sem páginas: são poucos;
 - **requisição:** cabeçalho, linhas, níveis (com `corrente`, aprovadores e decisões), e o pedido em que deu;
 - **cotação:** cabeçalho, linhas, convidados com a resposta, vencedor, `vencida`, o pedido em que deu;
-- **pedido:** cabeçalho, totais, linhas com `recebida` (soma do aceite) e `emFalta`, níveis, recepções (com `comDivergencia`, e a conta: id, número, valor, em falta, vencimento), requisição e cotação;
-- **conta:** cabeçalho, documento, IVA por taxa, `lancadaEm`, origem, `pago`, `emFalta`, `situacao`, pagamentos, cancelamento;
+- **pedido:** cabeçalho, totais, linhas com `recebida` (soma do aceite), `emFalta` e `controlaStock` (o do produto de hoje; falso sem produto), níveis, recepções (com `comDivergencia`, e a conta: id, número, valor, em falta, vencimento), requisição e cotação;
+- **conta:** cabeçalho, documento, IVA por taxa, `lancadaEm`, origem (`recepcao` e `pedido`, com `id` e `numero`), `pago`, `emFalta`, `situacao`, pagamentos e cancelamento, com `porNome` (o nome de hoje, de `contratos.Pessoas`);
 - **pagamento:** o pagamento, a conta como ficou e `abrirGaveta?`.
 
 `GET /compras/aprovadores`: lista de `id` e `nome`, por nome, sem páginas.

@@ -71,6 +71,8 @@ class PagamentosTest extends CenarioDeDividas {
         assertThat(esperado(caixa)).isEqualTo("899.50");
         assertThat(Base64.getDecoder().decode(r.texto("abrirGaveta"))).isEqualTo(Talao.soGaveta());
         assertThat(r.corpo().get("conta")).isEqualTo(consultar(id).corpo());
+        assertThat(r.corpo().get("conta").get("pagamentos")).containsExactly(p);
+        assertThat(p.get("porNome").asString()).isEqualTo("Ana");
         assertThat(campos(consultar(id), "pago", "emFalta", "situacao")).containsExactly("100.50", "399.51", "PARCIALMENTE_PAGA");
 
         for (var meio : List.of("TRANSFERENCIA 121", "CHEQUE 121", "MPESA 122", "EMOLA 122")) {
