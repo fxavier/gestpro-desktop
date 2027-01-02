@@ -14,6 +14,8 @@ export class Recusa extends Error {
     readonly codigo?: CodigoErro,
     readonly campos: Record<string, string> = {},
     readonly detalhes: Record<string, string> = {},
+    /** Só com PERIODO_COM_IMPEDIMENTOS. */
+    readonly impedimentos: Esquemas['Impedimento'][] = [],
   ) {
     super(codigo ?? `HTTP ${estado}`);
   }
@@ -157,8 +159,9 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
     'Não há um Período provisório para iniciar. Só existe num computador novo, depois de repor uma cópia que traga a Licença do anterior ainda dentro da Tolerância.',
   PERIODO_PROVISORIO_JA_USADO: 'O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação.',
   EXPORTACAO_EM_CURSO: 'Já há uma exportação a decorrer, neste ou noutro Posto. Espere que acabe e exporte outra vez.',
-  PERIODO_FECHADO: 'Esse mês já está fechado.',
-  PERIODO_IVA_APURADO: 'O IVA desse mês já está apurado. Para emitir nele, é preciso estornar o apuramento.',
+  PERIODO_FECHADO: 'Esse mês já está fechado. Para lançar, use uma data de um mês aberto.',
+  PERIODO_IVA_APURADO:
+    'O IVA desse mês já está apurado. Use uma data de um mês por apurar. O apuramento só se pode estornar enquanto o mês não for declarado nem fechado.',
   PERIODO_POR_TERMINAR: 'Esse mês ainda não acabou.',
   PERIODO_COM_IMPEDIMENTOS: 'Ainda há o que acabar antes de fechar este mês.',
   PERIODO_JA_FECHADO: 'Este mês já está fechado.',
@@ -172,7 +175,8 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   NC_PERIODO_IVA_APURADO: 'A nota de crédito é de um mês com o IVA apurado ou fechado: não se cancela. Corrija com outro documento.',
   ND_PERIODO_IVA_APURADO: 'A nota de débito é de um mês com o IVA apurado ou fechado: não se cancela. Corrija com outro documento.',
   PRORATA_NAO_SUPORTADO: 'Há IVA dedutível neste mês, e esta versão ainda não o sabe apurar. Contacte o suporte.',
-  NATUREZA_DIFERENTE: 'A Licença é de ensaio e as séries desta base não, ou ao contrário. Importe a Licença certa.',
+  NATUREZA_DIFERENTE:
+    'Esta Instalação e a Licença não condizem: uma serve só para experimentar e a outra para trabalhar a sério. Importe a Licença certa.',
   ACTUALIZACAO_EM_CURSO: 'O servidor está a ser actualizado. Espere uns minutos e tente outra vez. Não o desligue.',
   DEMASIADAS_DESCARGAS: 'Há outros Postos a descarregar a actualização. Tente daqui a pouco.',
   DOCUMENTO_NOUTRO_ESTADO: 'O documento já não está no estado que esta operação exige.',
@@ -182,12 +186,13 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
   APROVACAO_ENCERRADA: 'Este documento já não espera a sua decisão.',
   PEDIDO_EM_APROVACAO: 'O pedido ainda espera aprovação.',
   FORNECEDOR_INACTIVO: 'O fornecedor está desactivado.',
-  COTACAO_SEM_FORNECEDORES: 'Convide pelo menos um fornecedor.',
+  COTACAO_SEM_FORNECEDORES:
+    'Esta cotação não tem fornecedores, e já não se podem juntar. Cancele-a e crie outra com os fornecedores a convidar.',
   FORNECEDOR_NAO_CONVIDADO: 'Este fornecedor não foi convidado para a cotação.',
   COTACAO_VENCIDA: 'A validade da cotação já passou.',
   VENCEDOR_SEM_RESPOSTA: 'Este fornecedor ainda não respondeu.',
   COTACAO_DE_OUTRA_REQUISICAO: 'A cotação pertence a outra requisição.',
-  COTACAO_INCOMPLETA: 'O vencedor não deu preço a todas as linhas.',
+  COTACAO_INCOMPLETA: 'Este fornecedor não deu preço a todas as linhas da cotação.',
   COTACAO_JA_CONVERTIDA: 'Esta cotação já deu um pedido.',
   QUANTIDADE_EXCEDIDA: 'Recebe-se mais do que falta entregar.',
   RECEPCAO_ANTERIOR_AO_PEDIDO: 'A mercadoria não pode ter chegado antes do pedido.',

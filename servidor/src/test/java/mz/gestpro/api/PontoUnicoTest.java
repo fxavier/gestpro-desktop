@@ -191,6 +191,19 @@ class PontoUnicoTest {
     }
 
     @Test
+    void osImpedimentosChegamTodosEComOsSeusDados() {
+        var r = pedir("POST", "/teste/impedimentos", admin, null);
+        assertThat(r.codigo()).isEqualTo(PERIODO_COM_IMPEDIMENTOS);
+        var impedimentos = r.corpo().get("impedimentos");
+        assertThat(impedimentos.size()).isEqualTo(2);
+        assertThat(impedimentos.get(0).toString()).isEqualTo("{\"codigo\":\"IVA_POR_APURAR\",\"dados\":{}}");
+        assertThat(impedimentos.get(1).get("codigo").asString()).isEqualTo("CAIXA_ABERTO");
+        assertThat(impedimentos.get(1).get("dados").get("terminais").get(0).get("nome").asString()).isEqualTo("Balcão");
+        assertThat(r.corpo().has("detalhes")).isFalse();
+        assertThat(pedir("GET", "/nada", admin, null).corpo().has("impedimentos")).as("nas outras recusas nem aparece").isFalse();
+    }
+
+    @Test
     void oQueNaoDeclaraAOperacaoNaoExiste() {
         transaccoes.dentro.set(false);
         assertThat(pedir("GET", "/teste/sem-declaracao", admin, null).codigo()).isEqualTo(NAO_ENCONTRADO);

@@ -23,6 +23,9 @@ info:
     Uma sessão aberta por PIN só passa onde houver `x-por-pin`: EXIGE_PALAVRA_PASSE.
     Com `x-aprovavel`, uma permissão que falte a quem pede pode vir de um supervisor, no mesmo pedido, em `X-GestPro-Aprovador` (id) e `X-GestPro-Aprovacao` (PIN): sem ela, APROVACAO_NECESSARIA.
     Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este traz sempre `falha` nos detalhes, `leitura` ou `gravacao`, porque a saída não é a mesma; com `emitido`, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
+    Tudo o que lança na contabilidade pode dar PERIODO_FECHADO, se o mês da data do documento, ou o de hoje quando o lançamento leva a data de hoje, estiver fechado ou saltado. O que emite, regista ou vende (facturas, notas, contingência, vendas e devoluções) pode dar também PERIODO_IVA_APURADO, se o IVA desse mês já estiver apurado: receber, anular um recebimento e liquidar não o dão. As regras estão em `periodos.md`.
+    DOCUMENTO_NOUTRO_ESTADO diz nos detalhes qual é o documento: `documento` (REQUISICAO_COMPRA, COTACAO_RFQ ou PEDIDO_COMPRA), `numero` e `estado`. Numa conversão pode ser a requisição ou a cotação.
+    Quando um detalhe traz vários nomes, vêm separados por ponto e vírgula e um espaço: `Ana Sitoe; Rui Cossa`.
     `x-por-construir` marca uma operação combinada que o servidor ainda não tem; a marca tira-se com ela.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
@@ -633,7 +636,7 @@ paths:
       operationId: apurarIva
       description: |
         Salda as contas do IVA das vendas do mês e lança o apuramento no último instante dele. Não há custo das vendas, nem IVA das compras: o valor é o «IVA liquidado nas vendas», nunca «a pagar».
-        Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO.
+        Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
       x-classe: ESCRITA
       x-permissao: financas:iva:apurar
       x-por-construir: true
@@ -686,7 +689,8 @@ paths:
       operationId: fecharPeriodo
       description: |
         O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe.
-        Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`.
+        Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
+        Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
       x-classe: ESCRITA
       x-permissao: financas:fechar_periodo
       x-por-construir: true
@@ -699,7 +703,7 @@ paths:
     post:
       operationId: reabrirPeriodo
       description: |
-        Só o último mês fechado. Não desfaz o apuramento: para emitir nesse mês é preciso também estorná-lo.
+        Só o último mês fechado; um mês saltado, sem fecho próprio, dá PERIODO_NAO_FECHADO. Não desfaz o apuramento: para emitir nesse mês é preciso também estorná-lo.
         Recusas: PERIODO_NAO_FECHADO, PERIODO_SEGUINTE_FECHADO, IVA_JA_DECLARADO.
       x-classe: ESCRITA
       x-permissao: financas:periodo:reabrir
@@ -1379,6 +1383,7 @@ paths:
       operationId: cancelarNotaDeCredito
       description: |
         Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA.
+        Recusado com NC_PERIODO_IVA_APURADO se o mês da nota tiver o IVA apurado, ou estiver fechado ou saltado: corrige-se com outro documento.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nc:cancelar
@@ -1455,7 +1460,7 @@ paths:
     post:
       operationId: cancelarNotaDeDebito
       description: |
-        Como a de crédito. Só por receber: NOTA_JA_TERMINADA.
+        Como a de crédito. Só por receber: NOTA_JA_TERMINADA. Pelo mês da nota, recusa-se com ND_PERIODO_IVA_APURADO.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nd:cancelar
@@ -2097,7 +2102,7 @@ paths:
       operationId: criarCircuito
       description: |
         O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
-        Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO (`nomes` nos detalhes).
+        Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO (`nomes` nos detalhes, aqui e onde quer que apareça).
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:configurar
@@ -2168,6 +2173,7 @@ paths:
       operationId: criarRequisicao
       description: |
         O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Recusa: VALOR_DEMASIADO_GRANDE se o valor estimado chegar a 10 000 000 000 000.
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:requisicao:criar
@@ -2191,7 +2197,7 @@ paths:
       operationId: alterarRequisicao
       description: |
         Só o cabeçalho, em RASCUNHO. A `data` fica no mesmo ano: PEDIDO_INVALIDO.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:editar
@@ -2206,7 +2212,7 @@ paths:
       operationId: submeterRequisicao
       description: |
         De RASCUNHO para EM_APROVACAO, ou APROVADA se não houver circuito activo.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
         Recusa: APROVADOR_SEM_PERMISSAO.
       x-modulo: COMPRAS
       x-classe: ESCRITA
@@ -2236,7 +2242,7 @@ paths:
       operationId: cancelarRequisicao
       description: |
         Em RASCUNHO, EM_APROVACAO ou APROVADA.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:requisicao:cancelar
@@ -2249,7 +2255,7 @@ paths:
     get:
       operationId: listarCotacoes
       description: |
-        Da mais recente para a mais antiga, 50 por página. `VENCIDA` calcula-se: por adjudicar, e com a validade passada.
+        Da mais recente para a mais antiga, 50 por página. `VENCIDA` calcula-se: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas.
       x-modulo: COMPRAS
       x-classe: CONSULTA
       x-permissao: compras:ver
@@ -2292,7 +2298,7 @@ paths:
       operationId: enviarCotacao
       description: |
         De RASCUNHO para ENVIADA.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
         Recusas: COTACAO_VENCIDA, COTACAO_SEM_FORNECEDORES.
       x-modulo: COMPRAS
       x-classe: ESCRITA
@@ -2307,8 +2313,8 @@ paths:
       operationId: registarRespostaDaCotacao
       description: |
         Em ENVIADA ou RESPONDIDA. Substitui a resposta inteira do fornecedor.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
-        Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VALOR_DEMASIADO_GRANDE.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:resposta
@@ -2323,8 +2329,8 @@ paths:
       operationId: adjudicarCotacao
       description: |
         Em RESPONDIDA.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
-        Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VENCEDOR_SEM_RESPOSTA.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VENCEDOR_SEM_RESPOSTA, COTACAO_INCOMPLETA se ele não deu preço a todas as linhas.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:adjudicar
@@ -2339,7 +2345,7 @@ paths:
       operationId: cancelarCotacao
       description: |
         Em RASCUNHO, ENVIADA ou RESPONDIDA, mesmo vencida.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:cotacao:cancelar
@@ -2383,9 +2389,10 @@ paths:
       operationId: converterEmPedidoDeCompra
       description: |
         O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
-        A requisição APROVADA e a cotação ADJUDICADA dela dão um só pedido, com a data de hoje e as linhas da cotação.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
-        Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA.
+        A cotação ADJUDICADA, com a requisição APROVADA dela se a tiver, dá um só pedido, com a data de hoje e as linhas da cotação.
+        COTACAO_DE_OUTRA_REQUISICAO se a requisição do pedido não for a da cotação: também se só um dos dois a tiver.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, VALOR_DEMASIADO_GRANDE.
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:pedido:criar
@@ -2411,7 +2418,7 @@ paths:
       operationId: alterarPedidoDeCompra
       description: |
         Só o cabeçalho, em RASCUNHO.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:editar
@@ -2426,7 +2433,7 @@ paths:
       operationId: enviarPedidoDeCompra
       description: |
         De RASCUNHO para ENVIADO. Com um circuito activo, fica à espera das aprovações.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
         Recusa: APROVADOR_SEM_PERMISSAO.
       x-modulo: COMPRAS
       x-classe: ESCRITA
@@ -2456,7 +2463,7 @@ paths:
       operationId: confirmarPedidoDeCompra
       description: |
         De ENVIADO para CONFIRMADO.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
         Recusa: PEDIDO_EM_APROVACAO.
       x-modulo: COMPRAS
       x-classe: ESCRITA
@@ -2471,7 +2478,7 @@ paths:
       operationId: porPedidoDeCompraEmTransito
       description: |
         De CONFIRMADO para EM_TRANSITO.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:enviar
@@ -2487,7 +2494,7 @@ paths:
         O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
         O stock entra, a dívida nasce e o pedido muda de estado, numa só transacção. A dívida é consequência da recepção: quem recebe não precisa de permissão de contas a pagar.
         Em EM_TRANSITO ou RECEBIDO_PARCIAL.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
         Recusas: QUANTIDADE_EXCEDIDA, RECEPCAO_ANTERIOR_AO_PEDIDO, ARMAZEM_INACTIVO, PERIODO_FECHADO.
       x-modulo: COMPRAS
       x-classe: EMISSAO
@@ -2503,7 +2510,7 @@ paths:
       operationId: cancelarPedidoDeCompra
       description: |
         Em RASCUNHO, ENVIADO ou CONFIRMADO. A requisição de que nasceu fica CONVERTIDA.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:cancelar
@@ -2518,7 +2525,7 @@ paths:
       operationId: fecharPedidoDeCompraEmFalta
       description: |
         Em RECEBIDO_PARCIAL: o que falta já não vem.
-        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
       x-modulo: COMPRAS
       x-classe: ESCRITA
       x-permissao: compras:pedido:cancelar
@@ -2557,6 +2564,17 @@ paths:
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContaAPagar' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar/contas-a-debitar:
+    get:
+      operationId: listarContasADebitar
+      description: |
+        As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443.
+      x-classe: CONSULTA
+      x-permissao: compras:conta-pagar:criar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContaADebitar' } } } } }
         default: { $ref: '#/components/responses/Erro' }
   /contas-a-pagar/antiguidade:
     get:
@@ -4186,26 +4204,34 @@ components:
       required: [codigo, dados]
       properties:
         codigo: { type: string, enum: [IVA_POR_APURAR, MES_ANTERIOR_ABERTO, BALANCETE_DESEQUILIBRADO, SERIES_POR_CONFIRMAR, INTEGRIDADE_POR_VERIFICAR, INTEGRIDADE_FALHADA, CAIXA_ABERTO] }
-        dados: { type: object, additionalProperties: true }
+        dados:
+          type: object
+          description: Só as chaves do seu código. Nos outros vem vazio.
+          additionalProperties: false
+          properties:
+            mes: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$', description: 'Em MES_ANTERIOR_ABERTO, sempre: o mais antigo por fechar' }
+            terminais: { type: array, minItems: 1, items: { type: object, required: [id, nome], properties: { id: { type: string, format: uuid }, nome: { type: string } } }, description: 'Em CAIXA_ABERTO, sempre: os Terminais POS com a sessão por fechar, por nome' }
     Periodo:
       type: object
       required: [mes, estado, saltado]
       properties:
         mes: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
-        estado: { type: string, enum: [ABERTO, IVA_APURADO, FECHADO], description: 'Calculado. Um mês anterior a um fechado também está FECHADO' }
-        saltado: { type: boolean, description: 'Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha' }
+        estado: { type: string, enum: [ABERTO, IVA_APURADO, FECHADO], description: 'Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também' }
+        saltado: { type: boolean, description: 'O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha' }
         apuramento: { $ref: '#/components/schemas/ApuramentoDoIva', description: 'O activo' }
         fecho: { $ref: '#/components/schemas/FechoDoPeriodo', description: 'O que está em vigor' }
+        reabertura: { $ref: '#/components/schemas/ReaberturaDoPeriodo', description: 'A última, enquanto o mês não se fechar outra vez' }
     PeriodoComImpedimentos:
       type: object
       required: [mes, estado, saltado, impedimentos]
       properties:
         mes: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
-        estado: { type: string, enum: [ABERTO, IVA_APURADO, FECHADO], description: 'Calculado. Um mês anterior a um fechado também está FECHADO' }
-        saltado: { type: boolean, description: 'Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha' }
+        estado: { type: string, enum: [ABERTO, IVA_APURADO, FECHADO], description: 'Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também' }
+        saltado: { type: boolean, description: 'O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha' }
         apuramento: { $ref: '#/components/schemas/ApuramentoDoIva', description: 'O activo' }
         fecho: { $ref: '#/components/schemas/FechoDoPeriodo', description: 'O que está em vigor' }
-        impedimentos: { type: array, items: { $ref: '#/components/schemas/Impedimento' }, description: 'Para o fechar. Vazio num mês já fechado' }
+        reabertura: { $ref: '#/components/schemas/ReaberturaDoPeriodo', description: 'A última, enquanto o mês não se fechar outra vez' }
+        impedimentos: { type: array, items: { $ref: '#/components/schemas/Impedimento' }, description: 'Para o fechar. Vazio num mês já fechado ou saltado' }
     LinhaDoApuramento:
       type: object
       required: [conta, imposto]
@@ -4217,7 +4243,7 @@ components:
         divergencia: { $ref: '#/components/schemas/Saldo', description: 'Entre o imposto lançado e o dos documentos, só acima de 0,01' }
     ApuramentoDoIva:
       type: object
-      required: [id, versao, liquidado, dedutivel, regularizacoes, creditoAnterior, saldo, semIvaDasCompras, linhas, por, em]
+      required: [id, versao, liquidado, dedutivel, regularizacoes, creditoAnterior, saldo, semIvaDasCompras, linhas, por, porNome, em]
       properties:
         id: { type: string, format: uuid }
         versao: { type: integer }
@@ -4230,6 +4256,7 @@ components:
         lancamento: { type: string, format: uuid, description: 'Falta se não havia nada para saldar' }
         linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDoApuramento' } }
         por: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem apurou' }
         em: { type: string, format: date-time }
         declaracao: { $ref: '#/components/schemas/DeclaracaoDoIva' }
     DeclaracaoDoIva:
@@ -4240,7 +4267,7 @@ components:
         referencia: { type: string, minLength: 1, maxLength: 100 }
     FechoDoPeriodo:
       type: object
-      required: [id, versao, apuramento, balancete, semCustoDasVendas, por, em]
+      required: [id, versao, apuramento, balancete, semCustoDasVendas, por, porNome, em]
       properties:
         id: { type: string, format: uuid }
         versao: { type: integer }
@@ -4249,6 +4276,15 @@ components:
         semCustoDasVendas: { type: boolean, description: 'O fecho é do IVA e das receitas, não um apuramento de resultado' }
         integridadeAceite: { type: string }
         por: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem fechou' }
+        em: { type: string, format: date-time }
+    ReaberturaDoPeriodo:
+      type: object
+      required: [motivo, por, porNome, em]
+      properties:
+        motivo: { type: string }
+        por: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem reabriu' }
         em: { type: string, format: date-time }
     LinhaDoBalanceteGravado:
       type: object
@@ -4263,7 +4299,7 @@ components:
       required: [id]
       properties:
         id: { type: string, format: uuid }
-        integridadeAceite: { type: string, minLength: 10, maxLength: 500, description: 'O motivo de fechar com INTEGRIDADE_FALHADA. Só um administrador' }
+        integridadeAceite: { type: string, minLength: 10, maxLength: 500, description: 'O motivo de fechar com INTEGRIDADE_FALHADA. Exige financas:periodo:reabrir' }
     MotivoDoPeriodo:
       type: object
       required: [motivo]
@@ -4464,14 +4500,14 @@ components:
       properties:
         ordem: { type: integer, minimum: 1, description: 'A da linha da cotação, sem repetir' }
         precoUnitario: { $ref: '#/components/schemas/Preco', description: 'Maior do que zero' }
-        prazoEntregaDias: { type: integer, minimum: 1, description: 'Sem ele, o da resposta' }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365, description: 'Sem ele, o da resposta' }
         marca: { type: string, minLength: 1, maxLength: 100 }
         observacoes: { type: string, minLength: 1, maxLength: 2000 }
     RespostaACotacao:
       type: object
       required: [prazoEntregaDias, linhas]
       properties:
-        prazoEntregaDias: { type: integer, minimum: 1 }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365 }
         condicoesPagamento: { type: string, minLength: 1, maxLength: 200 }
         observacoes: { type: string, minLength: 1, maxLength: 2000 }
         linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDaResposta' }, minItems: 1, maxItems: 200 }
@@ -4488,7 +4524,7 @@ components:
         numero: { type: string }
         data: { type: string, format: date-time }
         estado: { type: string, enum: [RASCUNHO, ENVIADA, RESPONDIDA, ADJUDICADA, CANCELADA] }
-        vencida: { type: boolean }
+        vencida: { type: boolean, description: 'Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca' }
         validaAte: { type: string, format: date }
         requisicao: { $ref: '#/components/schemas/DocumentoDeCompra' }
         convidados: { type: integer }
@@ -4535,8 +4571,9 @@ components:
         requisicao: { $ref: '#/components/schemas/DocumentoDeCompra' }
         validaAte: { type: string, format: date }
         estado: { type: string, enum: [RASCUNHO, ENVIADA, RESPONDIDA, ADJUDICADA, CANCELADA] }
-        vencida: { type: boolean }
+        vencida: { type: boolean, description: 'Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca' }
         vencedor: { type: string, format: uuid }
+        pedido: { $ref: '#/components/schemas/DocumentoDeCompra', description: 'O que ela deu, se já se converteu' }
         observacoes: { type: string }
         motivoFim: { type: string }
         criadaEm: { type: string, format: date-time }
@@ -4566,7 +4603,7 @@ components:
       required: [condicoesPagamento, prazoEntregaDias, entregaPrevista, enderecoEntrega]
       properties:
         condicoesPagamento: { type: string, minLength: 1, maxLength: 200 }
-        prazoEntregaDias: { type: integer, minimum: 1 }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365 }
         entregaPrevista: { type: string, format: date }
         enderecoEntrega: { type: string, minLength: 1, maxLength: 500 }
         observacoes: { type: string, minLength: 1, maxLength: 2000 }
@@ -4578,17 +4615,17 @@ components:
         fornecedor: { type: string, format: uuid }
         data: { type: string, format: date-time }
         condicoesPagamento: { type: string, minLength: 1, maxLength: 200 }
-        prazoEntregaDias: { type: integer, minimum: 1 }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365 }
         entregaPrevista: { type: string, format: date }
         enderecoEntrega: { type: string, minLength: 1, maxLength: 500 }
         observacoes: { type: string, minLength: 1, maxLength: 2000 }
         linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDePedidoDeCompra' }, minItems: 1, maxItems: 200 }
     ConversaoEmPedido:
       type: object
-      required: [id, requisicao, cotacao]
+      required: [id, cotacao]
       properties:
         id: { type: string, format: uuid }
-        requisicao: { type: string, format: uuid }
+        requisicao: { type: string, format: uuid, description: 'A da cotação. Falta se ela não tiver nenhuma' }
         cotacao: { type: string, format: uuid }
     NovaLinhaDeRecepcao:
       type: object
@@ -4708,6 +4745,7 @@ components:
         indicadores: { type: object, description: Sobre todos os documentos e não só os filtrados, required: [total, emAndamento, recebidos, valor], properties: { total: { type: integer }, emAndamento: { type: integer }, recebidos: { type: integer }, valor: { $ref: '#/components/schemas/Dinheiro' } } }
     IvaPorTaxa:
       type: object
+      description: 'No pedido, uma linha com a base e o IVA a zero dá PEDIDO_INVALIDO'
       required: [taxa, base, iva]
       properties:
         taxa: { $ref: '#/components/schemas/Taxa', description: 'Sem repetir' }
@@ -4719,6 +4757,12 @@ components:
       properties:
         numero: { type: string, minLength: 1, maxLength: 100 }
         data: { type: string, format: date-time }
+    ContaADebitar:
+      type: object
+      required: [codigo, nome]
+      properties:
+        codigo: { type: string }
+        nome: { type: string }
     NovaContaAPagar:
       type: object
       required: [id, fornecedor, descricao, valor, contaDebito, emitidaEm, venceEm]
@@ -4727,7 +4771,7 @@ components:
         fornecedor: { type: string, format: uuid }
         descricao: { type: string, minLength: 1, maxLength: 500 }
         valor: { $ref: '#/components/schemas/Preco', description: 'Maior do que zero' }
-        contaDebito: { type: string, minLength: 1, maxLength: 20, description: 'Não serve uma conta 11, 12, 42 ou 443' }
+        contaDebito: { type: string, minLength: 1, maxLength: 20, description: 'Uma das de listarContasADebitar, senão CONTA_DEBITO_INVALIDA' }
         emitidaEm: { type: string, format: date-time }
         venceEm: { type: string, format: date-time }
         observacoes: { type: string, minLength: 1, maxLength: 2000 }

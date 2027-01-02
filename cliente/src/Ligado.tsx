@@ -103,7 +103,7 @@ export function Ligado({
       }
       if (resposta.estado < 300) return resposta.corpo as T;
       const problema = resposta.corpo as Partial<Esquemas['Erro']> | null;
-      const recusa = new Recusa(resposta.estado, problema?.codigo, problema?.campos, problema?.detalhes);
+      const recusa = new Recusa(resposta.estado, problema?.codigo, problema?.campos, problema?.detalhes, problema?.impedimentos);
       // Uma resposta atrasada de uma sessão anterior não termina a actual.
       // O Posto desactivado perde a sessão: volta-se à entrada, que pede o Emparelhamento.
       if ((recusa.codigo === 'SESSAO_INVALIDA' || recusa.codigo === 'POSTO_NAO_EMPARELHADO') && usado && usado === testemunho.current) {

@@ -635,7 +635,7 @@ export interface paths {
         put?: never;
         /**
          * @description Salda as contas do IVA das vendas do mês e lança o apuramento no último instante dele. Não há custo das vendas, nem IVA das compras: o valor é o «IVA liquidado nas vendas», nunca «a pagar».
-         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO.
+         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
          */
         post: operations["apurarIva"];
         delete?: never;
@@ -720,7 +720,8 @@ export interface paths {
         put?: never;
         /**
          * @description O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe.
-         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`.
+         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
+         *     Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
          */
         post: operations["fecharPeriodo"];
         delete?: never;
@@ -741,7 +742,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * @description Só o último mês fechado. Não desfaz o apuramento: para emitir nesse mês é preciso também estorná-lo.
+         * @description Só o último mês fechado; um mês saltado, sem fecho próprio, dá PERIODO_NAO_FECHADO. Não desfaz o apuramento: para emitir nesse mês é preciso também estorná-lo.
          *     Recusas: PERIODO_NAO_FECHADO, PERIODO_SEGUINTE_FECHADO, IVA_JA_DECLARADO.
          */
         post: operations["reabrirPeriodo"];
@@ -1588,7 +1589,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA. */
+        /**
+         * @description Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA.
+         *     Recusado com NC_PERIODO_IVA_APURADO se o mês da nota tiver o IVA apurado, ou estiver fechado ou saltado: corrige-se com outro documento.
+         */
         post: operations["cancelarNotaDeCredito"];
         delete?: never;
         options?: never;
@@ -1688,7 +1692,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Como a de crédito. Só por receber: NOTA_JA_TERMINADA. */
+        /** @description Como a de crédito. Só por receber: NOTA_JA_TERMINADA. Pelo mês da nota, recusa-se com ND_PERIODO_IVA_APURADO. */
         post: operations["cancelarNotaDeDebito"];
         delete?: never;
         options?: never;
@@ -2455,7 +2459,7 @@ export interface paths {
         put?: never;
         /**
          * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
-         *     Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO (`nomes` nos detalhes).
+         *     Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO (`nomes` nos detalhes, aqui e onde quer que apareça).
          */
         post: operations["criarCircuito"];
         delete?: never;
@@ -2532,7 +2536,10 @@ export interface paths {
         /** @description Da mais recente para a mais antiga, 50 por página. */
         get: operations["listarRequisicoes"];
         put?: never;
-        /** @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA. */
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Recusa: VALOR_DEMASIADO_GRANDE se o valor estimado chegar a 10 000 000 000 000.
+         */
         post: operations["criarRequisicao"];
         delete?: never;
         options?: never;
@@ -2552,7 +2559,7 @@ export interface paths {
         get: operations["consultarRequisicao"];
         /**
          * @description Só o cabeçalho, em RASCUNHO. A `data` fica no mesmo ano: PEDIDO_INVALIDO.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         put: operations["alterarRequisicao"];
         post?: never;
@@ -2575,7 +2582,7 @@ export interface paths {
         put?: never;
         /**
          * @description De RASCUNHO para EM_APROVACAO, ou APROVADA se não houver circuito activo.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          *     Recusa: APROVADOR_SEM_PERMISSAO.
          */
         post: operations["submeterRequisicao"];
@@ -2620,7 +2627,7 @@ export interface paths {
         put?: never;
         /**
          * @description Em RASCUNHO, EM_APROVACAO ou APROVADA.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         post: operations["cancelarRequisicao"];
         delete?: never;
@@ -2636,7 +2643,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** @description Da mais recente para a mais antiga, 50 por página. `VENCIDA` calcula-se: por adjudicar, e com a validade passada. */
+        /** @description Da mais recente para a mais antiga, 50 por página. `VENCIDA` calcula-se: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas. */
         get: operations["listarCotacoes"];
         put?: never;
         /**
@@ -2681,7 +2688,7 @@ export interface paths {
         put?: never;
         /**
          * @description De RASCUNHO para ENVIADA.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          *     Recusas: COTACAO_VENCIDA, COTACAO_SEM_FORNECEDORES.
          */
         post: operations["enviarCotacao"];
@@ -2704,8 +2711,8 @@ export interface paths {
         get?: never;
         /**
          * @description Em ENVIADA ou RESPONDIDA. Substitui a resposta inteira do fornecedor.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
-         *     Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VALOR_DEMASIADO_GRANDE.
          */
         put: operations["registarRespostaDaCotacao"];
         post?: never;
@@ -2728,8 +2735,8 @@ export interface paths {
         put?: never;
         /**
          * @description Em RESPONDIDA.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
-         *     Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VENCEDOR_SEM_RESPOSTA.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VENCEDOR_SEM_RESPOSTA, COTACAO_INCOMPLETA se ele não deu preço a todas as linhas.
          */
         post: operations["adjudicarCotacao"];
         delete?: never;
@@ -2751,7 +2758,7 @@ export interface paths {
         put?: never;
         /**
          * @description Em RASCUNHO, ENVIADA ou RESPONDIDA, mesmo vencida.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         post: operations["cancelarCotacao"];
         delete?: never;
@@ -2792,9 +2799,10 @@ export interface paths {
         put?: never;
         /**
          * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
-         *     A requisição APROVADA e a cotação ADJUDICADA dela dão um só pedido, com a data de hoje e as linhas da cotação.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
-         *     Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA.
+         *     A cotação ADJUDICADA, com a requisição APROVADA dela se a tiver, dá um só pedido, com a data de hoje e as linhas da cotação.
+         *     COTACAO_DE_OUTRA_REQUISICAO se a requisição do pedido não for a da cotação: também se só um dos dois a tiver.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, VALOR_DEMASIADO_GRANDE.
          */
         post: operations["converterEmPedidoDeCompra"];
         delete?: never;
@@ -2816,7 +2824,7 @@ export interface paths {
         get: operations["consultarPedidoDeCompra"];
         /**
          * @description Só o cabeçalho, em RASCUNHO.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         put: operations["alterarPedidoDeCompra"];
         post?: never;
@@ -2839,7 +2847,7 @@ export interface paths {
         put?: never;
         /**
          * @description De RASCUNHO para ENVIADO. Com um circuito activo, fica à espera das aprovações.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          *     Recusa: APROVADOR_SEM_PERMISSAO.
          */
         post: operations["enviarPedidoDeCompra"];
@@ -2884,7 +2892,7 @@ export interface paths {
         put?: never;
         /**
          * @description De ENVIADO para CONFIRMADO.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          *     Recusa: PEDIDO_EM_APROVACAO.
          */
         post: operations["confirmarPedidoDeCompra"];
@@ -2907,7 +2915,7 @@ export interface paths {
         put?: never;
         /**
          * @description De CONFIRMADO para EM_TRANSITO.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         post: operations["porPedidoDeCompraEmTransito"];
         delete?: never;
@@ -2931,7 +2939,7 @@ export interface paths {
          * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
          *     O stock entra, a dívida nasce e o pedido muda de estado, numa só transacção. A dívida é consequência da recepção: quem recebe não precisa de permissão de contas a pagar.
          *     Em EM_TRANSITO ou RECEBIDO_PARCIAL.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          *     Recusas: QUANTIDADE_EXCEDIDA, RECEPCAO_ANTERIOR_AO_PEDIDO, ARMAZEM_INACTIVO, PERIODO_FECHADO.
          */
         post: operations["receberPedidoDeCompra"];
@@ -2954,7 +2962,7 @@ export interface paths {
         put?: never;
         /**
          * @description Em RASCUNHO, ENVIADO ou CONFIRMADO. A requisição de que nasceu fica CONVERTIDA.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         post: operations["cancelarPedidoDeCompra"];
         delete?: never;
@@ -2976,7 +2984,7 @@ export interface paths {
         put?: never;
         /**
          * @description Em RECEBIDO_PARCIAL: o que falta já não vem.
-         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `estado` nos detalhes.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          */
         post: operations["fecharPedidoDeCompraEmFalta"];
         delete?: never;
@@ -3001,6 +3009,23 @@ export interface paths {
          *     Recusas: CONTA_DEBITO_INVALIDA, IVA_NAO_BATE, TAXA_IVA_SEM_VIGENCIA, VENCIMENTO_ANTERIOR_A_EMISSAO, DOCUMENTO_DO_FORNECEDOR_REPETIDO.
          */
         post: operations["registarContaAPagar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar/contas-a-debitar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443. */
+        get: operations["listarContasADebitar"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4588,38 +4613,50 @@ export interface components {
         Impedimento: {
             /** @enum {string} */
             codigo: "IVA_POR_APURAR" | "MES_ANTERIOR_ABERTO" | "BALANCETE_DESEQUILIBRADO" | "SERIES_POR_CONFIRMAR" | "INTEGRIDADE_POR_VERIFICAR" | "INTEGRIDADE_FALHADA" | "CAIXA_ABERTO";
+            /** @description Só as chaves do seu código. Nos outros vem vazio. */
             dados: {
-                [key: string]: unknown;
+                /** @description Em MES_ANTERIOR_ABERTO, sempre: o mais antigo por fechar */
+                mes?: string;
+                /** @description Em CAIXA_ABERTO, sempre: os Terminais POS com a sessão por fechar, por nome */
+                terminais?: {
+                    /** Format: uuid */
+                    id: string;
+                    nome: string;
+                }[];
             };
         };
         Periodo: {
             mes: string;
             /**
-             * @description Calculado. Um mês anterior a um fechado também está FECHADO
+             * @description Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também
              * @enum {string}
              */
             estado: "ABERTO" | "IVA_APURADO" | "FECHADO";
-            /** @description Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha */
+            /** @description O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha */
             saltado: boolean;
             /** @description O activo */
             apuramento?: components["schemas"]["ApuramentoDoIva"];
             /** @description O que está em vigor */
             fecho?: components["schemas"]["FechoDoPeriodo"];
+            /** @description A última, enquanto o mês não se fechar outra vez */
+            reabertura?: components["schemas"]["ReaberturaDoPeriodo"];
         };
         PeriodoComImpedimentos: {
             mes: string;
             /**
-             * @description Calculado. Um mês anterior a um fechado também está FECHADO
+             * @description Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também
              * @enum {string}
              */
             estado: "ABERTO" | "IVA_APURADO" | "FECHADO";
-            /** @description Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha */
+            /** @description O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha */
             saltado: boolean;
             /** @description O activo */
             apuramento?: components["schemas"]["ApuramentoDoIva"];
             /** @description O que está em vigor */
             fecho?: components["schemas"]["FechoDoPeriodo"];
-            /** @description Para o fechar. Vazio num mês já fechado */
+            /** @description A última, enquanto o mês não se fechar outra vez */
+            reabertura?: components["schemas"]["ReaberturaDoPeriodo"];
+            /** @description Para o fechar. Vazio num mês já fechado ou saltado */
             impedimentos: components["schemas"]["Impedimento"][];
         };
         LinhaDoApuramento: {
@@ -4650,6 +4687,8 @@ export interface components {
             linhas: components["schemas"]["LinhaDoApuramento"][];
             /** Format: uuid */
             por: string;
+            /** @description O nome de hoje de quem apurou */
+            porNome: string;
             /** Format: date-time */
             em: string;
             declaracao?: components["schemas"]["DeclaracaoDoIva"];
@@ -4671,6 +4710,17 @@ export interface components {
             integridadeAceite?: string;
             /** Format: uuid */
             por: string;
+            /** @description O nome de hoje de quem fechou */
+            porNome: string;
+            /** Format: date-time */
+            em: string;
+        };
+        ReaberturaDoPeriodo: {
+            motivo: string;
+            /** Format: uuid */
+            por: string;
+            /** @description O nome de hoje de quem reabriu */
+            porNome: string;
             /** Format: date-time */
             em: string;
         };
@@ -4684,7 +4734,7 @@ export interface components {
         NovoFecho: {
             /** Format: uuid */
             id: string;
-            /** @description O motivo de fechar com INTEGRIDADE_FALHADA. Só um administrador */
+            /** @description O motivo de fechar com INTEGRIDADE_FALHADA. Exige financas:periodo:reabrir */
             integridadeAceite?: string;
         };
         MotivoDoPeriodo: {
@@ -4939,6 +4989,7 @@ export interface components {
             data: string;
             /** @enum {string} */
             estado: "RASCUNHO" | "ENVIADA" | "RESPONDIDA" | "ADJUDICADA" | "CANCELADA";
+            /** @description Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca */
             vencida: boolean;
             /** Format: date */
             validaAte: string;
@@ -4988,9 +5039,12 @@ export interface components {
             validaAte: string;
             /** @enum {string} */
             estado: "RASCUNHO" | "ENVIADA" | "RESPONDIDA" | "ADJUDICADA" | "CANCELADA";
+            /** @description Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca */
             vencida: boolean;
             /** Format: uuid */
             vencedor?: string;
+            /** @description O que ela deu, se já se converteu */
+            pedido?: components["schemas"]["DocumentoDeCompra"];
             observacoes?: string;
             motivoFim?: string;
             /** Format: date-time */
@@ -5050,8 +5104,11 @@ export interface components {
         ConversaoEmPedido: {
             /** Format: uuid */
             id: string;
-            /** Format: uuid */
-            requisicao: string;
+            /**
+             * Format: uuid
+             * @description A da cotação. Falta se ela não tiver nenhuma
+             */
+            requisicao?: string;
             /** Format: uuid */
             cotacao: string;
         };
@@ -5201,6 +5258,7 @@ export interface components {
                 valor: components["schemas"]["Dinheiro"];
             };
         };
+        /** @description No pedido, uma linha com a base e o IVA a zero dá PEDIDO_INVALIDO */
         IvaPorTaxa: {
             /** @description Sem repetir */
             taxa: components["schemas"]["Taxa"];
@@ -5212,6 +5270,10 @@ export interface components {
             /** Format: date-time */
             data: string;
         };
+        ContaADebitar: {
+            codigo: string;
+            nome: string;
+        };
         NovaContaAPagar: {
             /** Format: uuid */
             id: string;
@@ -5220,7 +5282,7 @@ export interface components {
             descricao: string;
             /** @description Maior do que zero */
             valor: components["schemas"]["Preco"];
-            /** @description Não serve uma conta 11, 12, 42 ou 443 */
+            /** @description Uma das de listarContasADebitar, senão CONTA_DEBITO_INVALIDA */
             contaDebito: string;
             /** Format: date-time */
             emitidaEm: string;
@@ -10210,6 +10272,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContaAPagar"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarContasADebitar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaADebitar"][];
                 };
             };
             default: components["responses"]["Erro"];

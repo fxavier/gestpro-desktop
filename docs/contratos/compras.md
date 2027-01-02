@@ -107,13 +107,14 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 | `POST …/{id}/cancelamento` `{motivo}` | `compras:cotacao:cancelar` | ESCRITA |
 | `GET /compras/pedidos`, `/{id}` (com recepções e a dívida de cada uma) | `compras:ver` | CONSULTA |
 | `POST /compras/pedidos` | `compras:pedido:criar` | EMISSAO |
-| `POST /compras/pedidos/conversao` `{id, requisicao, cotacao}` | `compras:pedido:criar` | EMISSAO |
+| `POST /compras/pedidos/conversao` `{id, requisicao?, cotacao}` | `compras:pedido:criar` | EMISSAO |
 | `PUT /compras/pedidos/{id}` (só cabeçalho) | `compras:pedido:editar` | ESCRITA |
 | `POST …/{id}/envio`, `/confirmacao`, `/transito` | `compras:pedido:enviar` | ESCRITA |
 | `POST …/{id}/decisao` | `compras:aprovacao:decidir` | ESCRITA |
 | `POST …/{id}/cancelamento`, `/fecho-em-falta` `{motivo}` | `compras:pedido:cancelar` | ESCRITA |
 | `POST …/{id}/recepcoes` | `compras:recebimento:registar` | EMISSAO |
 | `GET /contas-a-pagar`, `/{id}`, `/antiguidade` | `fornecedores:ver` | CONSULTA |
+| `GET /contas-a-pagar/contas-a-debitar` (as que servem numa conta à mão) | `compras:conta-pagar:criar` | CONSULTA |
 | `POST /contas-a-pagar` | `compras:conta-pagar:criar` | EMISSAO |
 | `POST /contas-a-pagar/{id}/cancelamento` `{motivo}` | `compras:conta-pagar:cancelar` | ESCRITA |
 | `POST /contas-a-pagar/{id}/pagamentos` | `compras:pagamento:registar`, mais a do meio | EMISSAO |
@@ -128,11 +129,11 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 
 - **Datas:** nenhuma pode ser futura, por dia de Maputo (`PEDIDO_INVALIDO`): requisição, cotação, pedido, recepção, emissão, documento do fornecedor e pagamento. As previsões (validade, entrega, vencimento) podem.
 - **Recepção:** `aceite + rejeitada = recebida`, sem tolerância. Por linha do pedido, `Σ recebida deste pedido de entrada + já aceite ≤ pedida`: o rejeitado não conta para as seguintes. Data não anterior à do pedido.
-- **IVA por taxa:** cada dívida com IVA conhecido grava em `conta_pagar_iva` uma linha por taxa, com base e IVA. Numa recepção a soma das linhas é a base e o IVA da dívida: cada linha arredonda-se em separado, e o cêntimo que sobre fica na de maior base (o da base) e na de maior IVA (o do IVA). Uma linha a zero não se grava; se o acerto deixasse uma linha negativa, passa à seguinte que o suporte. É informação: não muda o lançamento, e permite mais tarde deduzir sem adivinhar.
+- **IVA por taxa:** cada dívida com IVA conhecido grava em `conta_pagar_iva` uma linha por taxa, com base e IVA. Numa recepção a soma das linhas é a base e o IVA da dívida: cada linha arredonda-se em separado, e o cêntimo que sobre fica na de maior base (o da base) e na de maior IVA (o do IVA). Uma linha a zero não se grava (numa conta à mão, com a base e o IVA a zero, é `PEDIDO_INVALIDO`); se o acerto deixasse uma linha negativa, passa à seguinte que o suporte. É informação: não muda o lançamento, e permite mais tarde deduzir sem adivinhar.
 - **Valor da dívida:** telescópico, sobre o pedido inteiro: acumulado depois menos acumulado antes, base e IVA arredondados em separado, meio para cima. Sem dívida, sem número e sem lançamento se der 0,00; o cêntimo que faltar sai na recepção seguinte.
 - **Total do pedido:** arredonda base e IVA juntos, como no gespro. Por isso pode diferir um cêntimo da soma das dívidas (0,5 × 0,07 a 16%: pedido 0,04, dívida 0,05). O que se deve é a soma das dívidas.
-- **Conversão:** linhas, quantidades e preços da cotação vencedora, sem desconto; recusa `COTACAO_INCOMPLETA` se faltar o preço de alguma. Taxa: a do produto no dia; sem produto, a NORMAL; sem nenhuma, `TAXA_IVA_SEM_VIGENCIA`. Uma cotação e uma requisição convertem-se uma só vez.
-- **Aprovação:** ao submeter ou enviar com um circuito activo grava-se a fotografia de **todos** os níveis cuja banda inclui o valor (limites incluídos); nenhum: o mais alto. Nível corrente: o primeiro, por ordem, sem quórum. Só nesse se decide, uma vez cada pessoa. Uma rejeição acaba com o documento. Sem circuito activo, a requisição fica APROVADA e o pedido confirma-se à mão. Cada aprovador verifica-se (activo, com `compras:aprovacao:decidir`) ao gravar o circuito e outra vez ao submeter ou enviar: `APROVADOR_SEM_PERMISSAO`, com os nomes nos detalhes. Se deixar de o poder ser depois disso e o quórum ficar impossível, cancela-se o documento, que em EM_APROVACAO e em ENVIADO se pode cancelar.
+- **Conversão:** linhas, quantidades e preços da cotação vencedora, sem desconto; `COTACAO_INCOMPLETA` se faltar o preço de alguma: recusa-se logo ao adjudicar, e a conversão volta a ver, por defesa. **[R]** A cotação pode não ter requisição; a do pedido tem de ser a da cotação, e se só um dos dois a tiver também é `COTACAO_DE_OUTRA_REQUISICAO`. Taxa: a do produto no dia; sem produto, a NORMAL; sem nenhuma, `TAXA_IVA_SEM_VIGENCIA`. Uma cotação e uma requisição convertem-se uma só vez.
+- **Aprovação:** ao submeter ou enviar com um circuito activo grava-se a fotografia de **todos** os níveis cuja banda inclui o valor (limites incluídos); nenhum: o mais alto. Nível corrente: o primeiro, por ordem, sem quórum. Só nesse se decide, uma vez cada pessoa. Uma rejeição acaba com o documento. Sem circuito activo, a requisição fica APROVADA e o pedido confirma-se à mão. Cada aprovador verifica-se (activo, com `compras:aprovacao:decidir`) ao gravar o circuito e outra vez ao submeter ou enviar: `APROVADOR_SEM_PERMISSAO`, com `nomes` nos detalhes, separados por `; `. Se deixar de o poder ser depois disso e o quórum ficar impossível, cancela-se o documento, que em EM_APROVACAO e em ENVIADO se pode cancelar.
 - **Pedido com circuito:** em ENVIADO com aprovações por decidir, `confirmacao` recusa com `PEDIDO_EM_APROVACAO`. O último quórum põe-no CONFIRMADO; a rejeição, CANCELADO, com o motivo.
 - **Conta à mão:** a data do documento guarda-se sempre. O lançamento leva essa data (ou a da emissão, sem documento); se esse mês já não aceitar, leva a do registo, e a resposta di-lo em `lancadaEm`. **[R]** O gespro recusa, e uma factura que chegasse depois do fecho só entrava com data falsa. Com bloco `iva`: uma linha por taxa (`taxa`, `base`, `iva`), sem repetir; a soma de tudo é o valor, e `|IVA − base × taxa| ≤ 1,00` em cada uma, senão `IVA_NAO_BATE`. As taxas têm de estar em vigor no dia do documento. **[R]** o gespro não confere o IVA com a taxa; o metical de folga é para o IVA arredondado linha a linha. Só o IVA à taxa da categoria NORMAL se separa: D conta (valor − esse IVA), D 44311 esse IVA, C 421 total. O das outras taxas vai ao gasto. Sem IVA à taxa NORMAL, ou sem o bloco: D conta total, C 421, com `base` e `iva` vazios na conta (as linhas guardam-se na mesma). Uma factura de 1000 a 16% e 1000 a 5% dá D conta 2050, D 44311 160, C 421 2210, e guarda as duas linhas. O mesmo número de documento do mesmo fornecedor, no mesmo ano, só entra uma vez enquanto a conta não for cancelada: lê-se com o fornecedor trancado.
 - **Cancelar conta:** estorno com a data de hoje, no diário `CP`. Nem de recepção, nem com pagamentos.
@@ -152,12 +153,12 @@ Dos que já havia: `NAO_ENCONTRADO`, `PEDIDO_INVALIDO`, `SEM_PERMISSAO`, `OPERAC
 | `APROVACAO_ENCERRADA` | 409 | Este documento já não espera a sua decisão. | `APROVACAO_ENCERRADA`, `NAO_ENCONTRADO` |
 | `PEDIDO_EM_APROVACAO` | 409 | O pedido ainda espera aprovação. | — |
 | `FORNECEDOR_INACTIVO` | 409 | O fornecedor está desactivado. | — |
-| `COTACAO_SEM_FORNECEDORES` | 409 | Convide pelo menos um fornecedor. | igual |
+| `COTACAO_SEM_FORNECEDORES` | 409 | Esta cotação não tem fornecedores, e já não se podem juntar. Cancele-a e crie outra com os fornecedores a convidar. | igual |
 | `FORNECEDOR_NAO_CONVIDADO` | 422 | Este fornecedor não foi convidado para a cotação. | igual |
 | `COTACAO_VENCIDA` | 409 | A validade da cotação já passou. | — |
 | `VENCEDOR_SEM_RESPOSTA` | 409 | Este fornecedor ainda não respondeu. | igual |
 | `COTACAO_DE_OUTRA_REQUISICAO` | 409 | A cotação pertence a outra requisição. | igual |
-| `COTACAO_INCOMPLETA` | 409 | O vencedor não deu preço a todas as linhas. | — |
+| `COTACAO_INCOMPLETA` | 409 | Este fornecedor não deu preço a todas as linhas da cotação. | — |
 | `COTACAO_JA_CONVERTIDA` | 409 | Esta cotação já deu um pedido. | — |
 | `QUANTIDADE_EXCEDIDA` | 409 | Recebe-se mais do que falta entregar. | igual |
 | `RECEPCAO_ANTERIOR_AO_PEDIDO` | 422 | A mercadoria não pode ter chegado antes do pedido. | — |
@@ -168,6 +169,8 @@ Dos que já havia: `NAO_ENCONTRADO`, `PEDIDO_INVALIDO`, `SEM_PERMISSAO`, `OPERAC
 | `CONTA_COM_PAGAMENTOS` | 409 | A conta já tem pagamentos. | igual |
 | `CONTA_A_PAGAR_TERMINADA` | 409 | Esta conta já foi paga ou cancelada. | `ESTADO_INVALIDO` |
 
+`VALOR_DEMASIADO_GRANDE` (10 000 000 000 000 ou mais): valor estimado da requisição, total de uma resposta, total de um pedido, criado ou convertido.
+
 Motivo em falta, itens repetidos, casas a mais e quantidades que não somam são `PEDIDO_INVALIDO`. `CONTA_PAGAR_PEDIDO_E_DA_RECEPCAO` não existe: o pedido nem entra no corpo.
 
 ## 8. Corpos, filtros e estados
@@ -176,7 +179,7 @@ Dinheiro e quantidades em texto (`"1234.50"`), como no resto da API: 2 casas no 
 
 ### Estados aceites
 
-Noutro estado: `DOCUMENTO_NOUTRO_ESTADO`, com `estado` nos detalhes. «Não vencida» verifica-se depois do estado, e vencida dá `COTACAO_VENCIDA`. Repetir uma mudança já feita também o dá: o Posto relê o documento.
+Noutro estado: `DOCUMENTO_NOUTRO_ESTADO`, com `documento` (`REQUISICAO_COMPRA`, `COTACAO_RFQ` ou `PEDIDO_COMPRA`), `numero` e `estado` nos detalhes: numa conversão pode ser qualquer dos dois. «Não vencida» verifica-se depois do estado, e vencida dá `COTACAO_VENCIDA`. Repetir uma mudança já feita também o dá: o Posto relê o documento.
 
 | Operação | De | Para |
 | --- | --- | --- |
@@ -184,10 +187,10 @@ Noutro estado: `DOCUMENTO_NOUTRO_ESTADO`, com `estado` nos detalhes. «Não venc
 | submeter | RASCUNHO | EM_APROVACAO, ou APROVADA sem circuito activo |
 | decidir | EM_APROVACAO (senão `APROVACAO_ENCERRADA`) | igual, APROVADA ou REJEITADA |
 | cancelar | RASCUNHO, EM_APROVACAO, APROVADA | CANCELADA |
-| converter | APROVADA, com cotação ADJUDICADA | CONVERTIDA |
+| converter | APROVADA, com a cotação ADJUDICADA dela. Uma cotação sem requisição converte-se sozinha | CONVERTIDA |
 | Cotação: enviar | RASCUNHO, com convidados (senão `COTACAO_SEM_FORNECEDORES`), não vencida | ENVIADA |
 | responder | ENVIADA, RESPONDIDA, não vencida | RESPONDIDA |
-| adjudicar | RESPONDIDA, não vencida | ADJUDICADA |
+| adjudicar | RESPONDIDA, não vencida, com preço do vencedor em todas as linhas (senão `COTACAO_INCOMPLETA`) | ADJUDICADA |
 | cancelar | RASCUNHO, ENVIADA, RESPONDIDA, mesmo vencida | CANCELADA |
 | Pedido: editar | RASCUNHO | igual |
 | enviar | RASCUNHO | ENVIADO |
@@ -211,20 +214,20 @@ Situação de uma conta na resposta, por esta ordem: `CANCELADA`, `PAGA` (em fal
 | Requisição | `id`, `data`, `departamento` 1–100, `prioridade?` (MEDIA), `justificacao` 10–2000, `entregaDesejada?` dia, `observacoes?` ≤ 2000, `linhas` 1–200: `produto?`, `descricao` 1–500, `unidadeMedida` 1–30, `quantidade` > 0, `precoEstimado` ≥ 0, `observacoes?` |
 | Requisição: editar | o cabeçalho, sem `id` nem linhas; `data` no mesmo ano |
 | Cotação | `id`, `requisicao?` (em qualquer estado, como no gespro, que não o verifica; por isso não se tranca. A inexistente dá `NAO_ENCONTRADO`, e a conversão é que a exige APROVADA), `validaAte` dia ≥ hoje, `observacoes?`, `fornecedores` (pode vir vazia; sem repetir; activos), `linhas` 1–200: `produto?`, `descricao`, `unidadeMedida`, `quantidade`, `especificacoes?`. Não há como convidar depois |
-| Cotação: responder | `prazoEntregaDias` ≥ 1, `condicoesPagamento?` ≤ 200, `observacoes?`, `linhas` ≥ 1: `ordem` sem repetir, `precoUnitario` > 0, `prazoEntregaDias?` (o da resposta), `marca?`, `observacoes?`. Substitui a resposta inteira |
+| Cotação: responder | `prazoEntregaDias` 1–365, `condicoesPagamento?` ≤ 200, `observacoes?`, `linhas` ≥ 1: `ordem` sem repetir, `precoUnitario` > 0, `prazoEntregaDias?` 1–365 (o da resposta), `marca?`, `observacoes?`. Substitui a resposta inteira |
 | Cotação: adjudicar | `fornecedor`. O gespro aceita observações e deita-as fora: aqui nem entram |
-| Pedido | `id`, `fornecedor` activo, `data`, `condicoesPagamento` 1–200, `prazoEntregaDias` ≥ 1, `entregaPrevista` dia, `enderecoEntrega` 1–500, `observacoes?`, `linhas` 1–200: `produto?`, `descricao`, `unidadeMedida`, `quantidade` > 0, `precoUnitario` > 0, `desconto?` ≥ 0 (valor da linha), `taxaIva?` (obrigatória sem produto, recusada com ele), `observacoes?` |
-| Pedido: converter | `id`, `requisicao`, `cotacao`. Data de hoje; condições e prazo da resposta, ou «30 dias» e 30; entrega prevista hoje mais o prazo; endereço «A definir» |
-| Pedido: editar | `condicoesPagamento`, `prazoEntregaDias`, `entregaPrevista`, `enderecoEntrega`, `observacoes?` |
+| Pedido | `id`, `fornecedor` activo, `data`, `condicoesPagamento` 1–200, `prazoEntregaDias` 1–365, `entregaPrevista` dia, `enderecoEntrega` 1–500, `observacoes?`, `linhas` 1–200: `produto?`, `descricao`, `unidadeMedida`, `quantidade` > 0, `precoUnitario` > 0, `desconto?` ≥ 0 (valor da linha), `taxaIva?` (obrigatória sem produto, recusada com ele), `observacoes?` |
+| Pedido: converter | `id`, `requisicao?` (a da cotação), `cotacao`. Data de hoje; condições e prazo da resposta, ou «30 dias» e 30; entrega prevista hoje mais o prazo; endereço «A definir» |
+| Pedido: editar | `condicoesPagamento`, `prazoEntregaDias` 1–365, `entregaPrevista`, `enderecoEntrega`, `observacoes?` |
 | Decisão (requisição e pedido) | `nivel`, `aprovada`, `observacoes?` (obrigatórias ao rejeitar). Um `nivel` que não seja o corrente: `APROVACAO_ENCERRADA` |
 | Recepção | `id`, `data`, `armazem?`, `guia?` ≤ 100, `observacoes?`, `linhas` 1–200: `pedidoLinha`, `recebida` > 0, `aceite`, `rejeitada`, `motivoRejeicao?`, `observacoes?`. A mesma linha do pedido pode repetir-se. Falta o armazém quando é preciso: `PEDIDO_INVALIDO` |
-| Conta à mão | `id`, `fornecedor` (pode estar inactivo), `descricao` 1–500, `valor` > 0, `contaDebito`, `emitidaEm`, `venceEm`, `observacoes?`, `documento?`: `numero` 1–100, `data`; `iva?`: `tipoAquisicao`, `linhas` ≥ 1: `taxa` sem repetir, `base`, `iva`. `iva` exige `documento` |
+| Conta à mão | `id`, `fornecedor` (pode estar inactivo), `descricao` 1–500, `valor` > 0, `contaDebito`, `emitidaEm`, `venceEm`, `observacoes?`, `documento?`: `numero` 1–100, `data`; `iva?`: `tipoAquisicao`, `linhas` ≥ 1: `taxa` sem repetir, `base`, `iva`, não ambos a zero. `iva` exige `documento` |
 | Pagamento | `id`, `valor` > 0, `pagoEm`, `meio` (`DINHEIRO`, `TRANSFERENCIA`, `CHEQUE`, `MPESA`, `EMOLA`), `contaBancaria?`, `sessaoCaixa?`, `referencia?` ≤ 200, `observacoes?` |
 | Cancelar, fechar em falta | `motivo` 1–500 |
 
 ### Filtros e respostas
 
-Além de `pesquisa` e `pagina`: requisições `estado`, `prioridade`; cotações `estado` (com `VENCIDA`, calculada), `requisicao`; pedidos `estado`, `fornecedor`; contas `situacao`, `fornecedor`, `venceDesde`, `venceAte`. Da mais recente para a mais antiga; as contas, da que vence primeiro para a que vence depois. 
+Além de `pesquisa` e `pagina`: requisições `estado`, `prioridade`; cotações `estado` (com `VENCIDA`, calculada: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas), `requisicao`; pedidos `estado`, `fornecedor`; contas `situacao`, `fornecedor`, `venceDesde`, `venceAte`. Da mais recente para a mais antiga; as contas, da que vence primeiro para a que vence depois. 
 Cada página traz `indicadores`, sobre todos os documentos e não só os filtrados, como no gespro:
 
 | Lista | `indicadores` |
@@ -237,12 +240,14 @@ Cada página traz `indicadores`, sobre todos os documentos e não só os filtrad
 Cada `GET …/{id}`, e cada criação ou mudança, devolve o documento inteiro:
 - **circuito:** `id`, `tipo`, `nome`, `activo`, níveis por ordem, com os aprovadores (`id`, `nome`, `podeAprovar`). A lista traz os mesmos campos, sem páginas: são poucos;
 - **requisição:** cabeçalho, linhas, níveis (com `corrente`, aprovadores e decisões), e o pedido em que deu;
-- **cotação:** cabeçalho, linhas, convidados com a resposta, vencedor, `vencida`;
+- **cotação:** cabeçalho, linhas, convidados com a resposta, vencedor, `vencida`, o pedido em que deu;
 - **pedido:** cabeçalho, totais, linhas com `recebida` (soma do aceite) e `emFalta`, níveis, recepções (com `comDivergencia`, e a conta: id, número, valor, em falta, vencimento), requisição e cotação;
 - **conta:** cabeçalho, documento, IVA por taxa, `lancadaEm`, origem, `pago`, `emFalta`, `situacao`, pagamentos, cancelamento;
 - **pagamento:** o pagamento, a conta como ficou e `abrirGaveta?`.
 
 `GET /compras/aprovadores`: lista de `id` e `nome`, por nome, sem páginas.
+
+`GET /contas-a-pagar/contas-a-debitar`: lista de `codigo` e `nome`, por código, sem páginas.
 
 `GET /contas-a-pagar/antiguidade`: por fornecedor, `corrente`, `de1a30`, `de31a60`, `de61a90`, `mais90` e `total`, em dias civis de Maputo depois do vencimento. Só contas em falta.
 
@@ -274,6 +279,6 @@ Nenhuma destas foi ainda confirmada: todas são **[R]**. A 10 e a 13 são de con
 | 11 | Uma cotação sem requisição converte-se as vezes que se quiser no gespro | Uma cotação, um pedido (`UNIQUE`) | Fácil: tirar a restrição |
 | 12 | Quem ficou por decidir num nível já aprovado ainda decide no gespro, e pode duplicar o nível seguinte ou rejeitar | Só o nível corrente decide | Fácil |
 | 13 | IVA a 5% numa conta à mão | Não mexer no pacote de taxas. Só se separa o IVA à taxa da categoria NORMAL, e fica em 44311; o das outras vai ao gasto. Guardam-se a base e o IVA de cada taxa | Uma conta paga não se cancela e um mês fechado não se corrige; mas `conta_pagar_iva` diz quanto faltou deduzir, e regulariza-se num mês aberto |
-| 14 | Contas a debitar numa conta à mão: no gespro qualquer uma, até 421 ou 111 | Recusar 11, 12, 42 e 443 | Fácil |
+| 14 | Contas a debitar numa conta à mão: no gespro qualquer uma, até 421 ou 111 | Recusar 11, 12, 42 e 443. O ecrã escolhe de `GET /contas-a-pagar/contas-a-debitar`, que já as tira | Fácil |
 | 15 | As séries de Compras podem nascer no ano anterior | Sim | Os números emitidos ficam |
 | 16 | Conferir o IVA de uma conta à mão com a taxa, e a que folga | 1,00 MT para cada lado, em cada taxa. Limite: numa factura muito pequena a folga não distingue 5% de 16% (base 9,00: 0,45 contra 1,44). O tratamento das linhas a 5% é o da 13, **[C]** | Fácil |

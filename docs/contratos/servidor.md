@@ -204,10 +204,10 @@ Cada tipo diz em `Series.Tipo` o que se lhe aplica. Acrescentar um tipo obriga a
 | --- | --- | --- | --- |
 | `FATURA`, `FATURA_RECIBO`, `NOTA_CREDITO`, `NOTA_DEBITO` | sim | sim | não |
 | `VENDA`, `SESSAO_CAIXA`, `CONTAGEM_STOCK` | não | sim | não |
-| `REQUISICAO_COMPRA`, `COTACAO_RFQ`, `PEDIDO_COMPRA`, `CONTA_PAGAR`, `PAGAMENTO` | não | não | sim |
+| `REQUISICAO_COMPRA`, `COTACAO_RFQ`, `PEDIDO_COMPRA`, `CONTA_PAGAR`, `PAGAMENTO` | não | não | sim **[R]** |
 
 - Sem datas crescentes, `ultima_data` guarda a maior das datas, e a data mínima de um `ENCERRAR` não conta: a factura de um fornecedor chega atrasada.
-- Uma série nasce na primeira vez que se numera nesse ano. O ano anterior só para os cinco de Compras.
+- Uma série nasce na primeira vez que se numera nesse ano. O ano anterior só para os cinco de Compras. **[R]** É recomendação nossa, ainda por confirmar (`compras.md`, 10, n.º 15).
 
 **Séries de ensaio** (decidido; por fazer, fora o que se diz feito). Uma base de ensaio, com uma Licença `DEMONSTRACAO`, abre **todos** os tipos com `ENS-` antes do prefixo: `ENS-FAT/2027/000001`. A marca é da base e vale também para os tipos que uma versão posterior traga.
 

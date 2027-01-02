@@ -17,7 +17,7 @@ Marcas: **[D]** decidido pelo dono do produto; **[R]** recomendação nossa, que
 - Todas só aceitam acréscimos (trigger `so_acrescimos`, como `lancamento`).
 - **O estado calcula-se, não se grava.** `FECHADO`: há um fecho sem reabertura, desse mês **ou de um mês posterior**, senão um recebimento antigo mudava o saldo acumulado que já ficou gravado. `IVA_APURADO`: há um apuramento sem estorno. Senão, `ABERTO`. `DECLARADO` é um apuramento activo com declaração.
 - Um trigger em `lancamento` (`mes_aberto`) recusa um mês fechado. É a última barreira, não a regra: sem a tranca, dois pedidos cruzados passavam por ele. Só olha para os fechos: num mês apurado ou saltado deixa passar, porque o próprio apuramento e o estorno dele têm de entrar.
-- **Meses saltados.** Um mês sem apuramento próprio, anterior ao último apurado, vale como `FECHADO` para quem lança, e não se apura nem se fecha para trás. Sem isto, um papel de Fevereiro registado depois de apurar Março levava a gastar duas vezes o crédito de Janeiro. Estornar o último apuramento volta a abri-lo.
+- **Meses saltados.** Um mês sem apuramento próprio, anterior ao último apurado, vale como `FECHADO` para quem lança, e não se apura nem se fecha para trás. A API também o dá com `estado` `FECHADO`, e com `saltado` verdadeiro para o ecrã dizer porquê. Apurá-lo dá `PERIODO_SEGUINTE_APURADO`, fechá-lo `PERIODO_JA_FECHADO`, e reabri-lo `PERIODO_NAO_FECHADO`. Sem isto, um papel de Fevereiro registado depois de apurar Março levava a gastar duas vezes o crédito de Janeiro. Estornar o último apuramento volta a abri-lo.
 - `fecho_periodo.apuramento` existe para o mapa de um mês reaberto e fechado outra vez dizer sobre que apuramento assentou.
 
 ## Trancas
@@ -89,16 +89,17 @@ Quem devolve no POS toma `nucleo:taxas` em `prepararCredito`, antes do caixa, pa
 
 Fechar devolve **todos** os impedimentos de uma vez (`PERIODO_COM_IMPEDIMENTOS`, 409, com a lista); `PERIODO_POR_TERMINAR` e `PERIODO_JA_FECHADO` vêm antes.
 
-| Impedimento | Quem o diz |
-| --- | --- |
-| `IVA_POR_APURAR` | núcleo |
-| `MES_ANTERIOR_ABERTO`: um mês anterior com movimento por fechar, também de outro ano. O primeiro com movimento não exige nada | núcleo |
-| `BALANCETE_DESEQUILIBRADO` | núcleo |
-| `SERIES_POR_CONFIRMAR` | núcleo |
-| `INTEGRIDADE_POR_VERIFICAR`: não há verificação feita depois do fim do mês, nesta base (depois de uma reposição, a de antes não conta). O ecrã oferece fazê-la | faturação |
-| `INTEGRIDADE_FALHADA`: essa verificação deu erro. **[R]** Um administrador pode fechar mesmo assim, com motivo, que fica em `integridade_aceite` e na Auditoria; senão uma falha sem reparação impedia fechar para sempre | faturação |
-| `CAIXA_ABERTO`, com os terminais | caixa: sessões abertas nesse mês ou antes dele |
+| Impedimento | Quem o diz | `dados` |
+| --- | --- | --- |
+| `IVA_POR_APURAR` | núcleo | — |
+| `MES_ANTERIOR_ABERTO`: um mês anterior com movimento por fechar, também de outro ano. O primeiro com movimento não exige nada | núcleo | `mes` (`AAAA-MM`): o mais antigo por fechar |
+| `BALANCETE_DESEQUILIBRADO` | núcleo | — |
+| `SERIES_POR_CONFIRMAR` | núcleo | — |
+| `INTEGRIDADE_POR_VERIFICAR`: não há verificação feita depois do fim do mês, nesta base (depois de uma reposição, a de antes não conta). O ecrã oferece fazê-la | faturação | — |
+| `INTEGRIDADE_FALHADA`: essa verificação deu erro. **[R]** Quem tem `financas:periodo:reabrir` (hoje, só o ADMIN) pode fechar mesmo assim, com motivo, que fica em `integridade_aceite` e na Auditoria; senão uma falha sem reparação impedia fechar para sempre. A permissão exige-se sempre que o pedido traga `integridadeAceite`: `SEM_PERMISSAO` | faturação | — |
+| `CAIXA_ABERTO` | caixa: sessões abertas nesse mês ou antes dele | `terminais`: lista de `id` e `nome`, por nome |
 
+- As chaves de `dados` são só estas; sem nenhuma, vai vazio. Cada um é um `contratos.Impedimento`, e todos saem por `new Recusa(impedimentos)`, no campo `impedimentos` do erro.
 - O Núcleo define `ImpedimentosDoFecho`; Faturação e Caixa implementam-na, e ninguém o fez ainda. Conta também com o módulo desligado ou em Leitura. Compras não tem nenhum.
 - O balancete grava-se em `jsonb` na mesma transacção, com a auditoria: contas com débitos e créditos do mês e saldo acumulado, valores em texto com 2 casas.
 - **O fecho é repetível:** o Posto escolhe o `id`; o mesmo `id` devolve o que existe.
@@ -109,13 +110,15 @@ Fechar devolve **todos** os impedimentos de uma vez (`PERIODO_COM_IMPEDIMENTOS`,
 
 | Operação | Permissão | Classe |
 | --- | --- | --- |
-| `GET /` ; `GET /{mes}`, com estado, apuramento e impedimentos | `financas:iva:mapas` | CONSULTA |
+| `GET /` ; `GET /{mes}`, com estado, apuramento, fecho, última reabertura e impedimentos | `financas:iva:mapas` | CONSULTA |
 | `POST /{mes}/iva` | `financas:iva:apurar` | ESCRITA |
 | `POST /{mes}/iva/estorno` | `financas:iva:apurar` | ESCRITA |
 | `POST /{mes}/iva/declaracao` | `financas:iva:declarar` | ESCRITA |
 | `POST /{mes}/fecho` | `financas:fechar_periodo` | ESCRITA |
 | `POST /{mes}/reabertura` | `financas:periodo:reabrir` | ESCRITA |
 | `GET /{mes}/iva/mapa` (CSV) | `financas:iva:mapas` | CONSULTA |
+
+Quem apurou, fechou e reabriu vem com `por` (o id) e `porNome` (o nome de hoje, de `contratos.Pessoas`).
 
 Em Leitura não se fecha nem se apura, mas consulta-se e exporta-se. O mapa sai do que ficou gravado, nunca de contas refeitas. O GESTOR apura mas não fecha: fecham ADMIN e FINANCEIRO.
 
