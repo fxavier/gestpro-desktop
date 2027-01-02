@@ -3,16 +3,21 @@ package mz.gestpro.compras;
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import tools.jackson.databind.JsonNode;
 
 /** Quem aprova o quê: configurar um circuito não mexe em nenhum documento. */
 class CircuitosTest extends CenarioDeCompras {
+    @Autowired Circuitos circuitos;
+
     private JsonNode daLista(Object id) {
         return feito(200, pedir("GET", "/compras/circuitos", admin, null)).corpo().valueStream().filter(c -> c.get("id").asString().equals(id)).findFirst().orElse(null);
     }
@@ -89,6 +94,22 @@ class CircuitosTest extends CenarioDeCompras {
         var pares = List.of(parado, outro);
         var r = aoMesmoTempo(2, i -> pedir("POST", "/compras/circuitos/" + pares.get(i).get("id") + "/activacao", admin, Map.of("activo", true)));
         assertThat(r).extracting(R::codigo).containsExactlyInAnyOrder(null, CIRCUITO_ACTIVO_REPETIDO);
+    }
+
+    /** O segundo repõe os níveis que lá estavam. Sem esperar pelo primeiro, não via nada para mudar, e dizia que sim. */
+    @Test
+    void aSegundaMudancaDosNiveisEsperaPelaPrimeira() throws Exception {
+        var ana = criarPessoa("GESTOR");
+        var autor = UUID.fromString(ana.id());
+        var c = circuito(REQUISICAO, nivel(1, "0", "1000", "TODOS", ana));
+        criado("/compras/circuitos", c);
+        var primeiros = new Circuitos.Dados((String) c.get("nome"), true, List.of(new Circuitos.Nivel(2, "Nível 2", new BigDecimal("0.00"), new BigDecimal("1000.00"), Quorum.TODOS, Set.of(autor))));
+
+        var r = feito(200, aMeioDe(() -> circuitos.alterar(UUID.fromString(id(c)), primeiros, autor), () -> pedir("PUT", "/compras/circuitos/" + id(c), admin, dados(c)))).corpo();
+
+        assertThat(r.get("niveis").valueStream().map(n -> n.get("nivel").asInt())).containsExactly(1);
+        assertThat(daLista(id(c))).isEqualTo(r);
+        assertThat(auditoria(id(c))).containsExactlyInAnyOrder("CRIAR", "ALTERAR", "ALTERAR");
     }
 
     @Test

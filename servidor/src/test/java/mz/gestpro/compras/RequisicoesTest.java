@@ -4,6 +4,7 @@ import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,45 @@ class RequisicoesTest extends CenarioDeCompras {
         assertThat(r.has("pedido") || r.has("motivoFim")).isFalse();
         assertThat(r).isEqualTo(ler(pedido));
         assertThat(criado("/compras/requisicoes", requisicao()).corpo().get("prioridade").asString()).isEqualTo("MEDIA");
+    }
+
+    /** 0,5 × 0,01 dá 0,005, meio cêntimo certo: cada linha arredonda para cima, e só depois se somam. */
+    @Test
+    void meioCentimoArredondaParaCimaEmCadaLinha() {
+        var meia = linha("quantidade", "0.5", "precoEstimado", "0.01");
+        var r = criado("/compras/requisicoes", requisicao("linhas", List.of(meia, meia, meia))).corpo();
+        assertThat(r.get("linhas").valueStream().map(l -> l.get("subtotal").asString())).containsExactly("0.01", "0.01", "0.01");
+        assertThat(r.get("total").asString()).isEqualTo("0.03");
+    }
+
+    /** O Posto pode mandar mais casas do que a base guarda. */
+    @Test
+    void repetirComNanossegundosNaDataDevolveAMesma() {
+        var pedido = requisicao("data", "2027-01-15T09:00:00.123456789Z");
+        var primeira = criado("/compras/requisicoes", pedido).corpo();
+        assertThat(primeira.get("data").asString()).isEqualTo("2027-01-15T09:00:00.123Z");
+        assertThat(criado("/compras/requisicoes", pedido).corpo()).isEqualTo(primeira);
+    }
+
+    @Test
+    void oAnoDaRequisicaoEODeMaputo() {
+        var pedido = requisicao();
+        criado("/compras/requisicoes", pedido);
+        var r = feito(200, pedir("PUT", caminho(pedido), admin, cabecalho(pedido, "data", "2026-12-31T22:00:00Z"))).corpo();
+        assertThat(r.get("data").asString()).as("já é 2027 em Maputo").isEqualTo("2026-12-31T22:00:00Z");
+        assertThat(r).isEqualTo(ler(pedido));
+    }
+
+    @Test
+    void cadaPaginaTemCinquenta() {
+        var sector = "Sector " + unico();
+        var criadas = new ArrayList<String>();
+        for (int i = 0; i < 51; i++) criadas.addFirst(criado("/compras/requisicoes", requisicao("departamento", sector)).texto("id"));
+        var primeira = lista("?pesquisa=" + url(sector) + "&pagina=0");
+        var segunda = lista("?pesquisa=" + url(sector) + "&pagina=1");
+        assertThat(ids(primeira)).isEqualTo(criadas.subList(0, 50));
+        assertThat(ids(segunda)).containsExactly(criadas.getLast());
+        assertThat(List.of(primeira.get("total").asInt(), segunda.get("total").asInt())).containsOnly(51);
     }
 
     @Test
