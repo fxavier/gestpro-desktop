@@ -262,6 +262,16 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         audita("alterarRequisicao", "requisicao_compra", "ALTERAR", () -> feito(200, pedir("PUT", "/compras/requisicoes/" + requisicao, admin, com(cabecalho, "departamento", "Armazém"))));
         audita("submeterRequisicao", "requisicao_compra", "SUBMETER", () -> feito(200, pedir("POST", "/compras/requisicoes/" + requisicao + "/submissao", admin, null)));
         audita("cancelarRequisicao", "requisicao_compra", "CANCELAR", () -> feito(200, pedir("POST", "/compras/requisicoes/" + requisicao + "/cancelamento", admin, Map.of("motivo", "Já há papel"))));
+
+        var fornecedor = feito(201, pedir("POST", "/fornecedores", admin, Map.of("codigo", "F" + unico(), "nome", "Papelaria", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30))).texto("id");
+        var cotacoes = new String[2];
+        for (int i = 0; i < 2; i++) cotacoes[i] = "/compras/cotacoes/" + feito(201, pedir("POST", "/compras/cotacoes", admin, Map.of("id", UUID.randomUUID(), "validaAte", "2100-01-01", "fornecedores", List.of(fornecedor),
+            "linhas", List.of(Map.of("descricao", "Papel", "unidadeMedida", "resma", "quantidade", "1"))))).texto("id");
+        audita("enviarCotacao", "cotacao_compra", "ENVIAR", () -> feito(200, pedir("POST", cotacoes[0] + "/envio", admin, null)));
+        audita("registarRespostaDaCotacao", "cotacao_compra", "RESPONDER", () -> feito(200, pedir("PUT", cotacoes[0] + "/respostas/" + fornecedor, admin,
+            Map.of("prazoEntregaDias", 7, "linhas", List.of(Map.of("ordem", 1, "precoUnitario", "1"))))));
+        audita("adjudicarCotacao", "cotacao_compra", "ADJUDICAR", () -> feito(200, pedir("POST", cotacoes[0] + "/adjudicacao", admin, Map.of("fornecedor", fornecedor))));
+        audita("cancelarCotacao", "cotacao_compra", "CANCELAR", () -> feito(200, pedir("POST", cotacoes[1] + "/cancelamento", admin, Map.of("motivo", "Engano"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */

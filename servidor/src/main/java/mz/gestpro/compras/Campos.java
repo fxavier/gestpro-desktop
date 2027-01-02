@@ -21,7 +21,10 @@ final class Campos {
     static final String DE_1_A_100 = CARACTER + "{1,100}", DE_1_A_100_INVALIDO = "Use 1 a 100 caracteres, sem o carácter nulo.";
     static final String PRECO = "[0-9]{1,12}(\\.[0-9]{1,2})?", PRECO_INVALIDO = "Indique um valor com até 2 casas decimais.";
 
+    static final String PRECO_POSITIVO = "(?=.*[1-9])" + PRECO, PRECO_POSITIVO_INVALIDO = "Indique um preço maior do que zero, com até 2 casas decimais.";
+    static final String PRAZO_INVALIDO = "Tem de ser de 1 a 365 dias.";
     static final String DE_1_A_30 = CARACTER + "{1,30}", DE_1_A_30_INVALIDO = "Use 1 a 30 caracteres, sem o carácter nulo.";
+    static final String DE_1_A_200 = CARACTER + "{1,200}", DE_1_A_200_INVALIDO = "Use 1 a 200 caracteres, sem o carácter nulo.";
     static final String DE_1_A_500 = CARACTER + "{1,500}", DE_1_A_500_INVALIDO = "Use 1 a 500 caracteres, sem o carácter nulo.";
     static final String DE_10_A_2000 = CARACTER + "{10,2000}", DE_10_A_2000_INVALIDO = "Use 10 a 2000 caracteres, sem o carácter nulo.";
     static final String ATE_2000 = CARACTER + "{0,2000}", ATE_2000_INVALIDO = "No máximo 2000 caracteres, sem o carácter nulo.";
