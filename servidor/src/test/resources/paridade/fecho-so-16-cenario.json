@@ -1,0 +1,1078 @@
+{
+ "inicio": "2026-01-05T07:00:00Z",
+ "empresa": {
+  "nome": "Construções Índico, Lda",
+  "nuit": "400123456",
+  "endereco": "Av. 24 de Julho, 100",
+  "cidade": "Maputo",
+  "provincia": "Maputo",
+  "telefone": "840000000",
+  "email": "geral@indico.example",
+  "regimeIva": "NORMAL"
+ },
+ "utilizadores": [
+  "Operador",
+  "Contabilista"
+ ],
+ "terminais": {
+  "T1": {
+   "nome": "Balcão 1"
+  }
+ },
+ "categorias": {
+  "Geral": null
+ },
+ "armazens": {
+  "L1": {
+   "nome": "Loja"
+  }
+ },
+ "produtos": {
+  "P1": {
+   "nome": "Cimento 50 kg",
+   "categoria": "Geral",
+   "precoVenda": "100.00",
+   "taxaIva": "0.16"
+  },
+  "P2": {
+   "nome": "Parafuso",
+   "categoria": "Geral",
+   "precoVenda": "0.03",
+   "taxaIva": "0.16"
+  },
+  "P3": {
+   "nome": "Livro escolar",
+   "categoria": "Geral",
+   "precoVenda": "250.00",
+   "taxaIva": "0"
+  }
+ },
+ "clientes": {
+  "K": {
+   "nome": "José & Filhos",
+   "tipo": "JURIDICA",
+   "nuit": "400000011",
+   "email": "k@cliente.example",
+   "telefone": "840000001",
+   "diasPagamento": 30
+  }
+ },
+ "passos": [
+  {
+   "nome": "stock de P1",
+   "op": "entrada",
+   "hora": "2026-01-05T07:05:00.000Z",
+   "produto": "P1",
+   "armazem": "L1",
+   "quantidade": 10,
+   "motivo": "Stock inicial"
+  },
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-01-05T07:10:00.000Z",
+   "id": "CX1",
+   "terminal": "T1",
+   "fundo": 500
+  },
+  {
+   "nome": "abrir a sessão POS",
+   "op": "abrirPos",
+   "hora": "2026-01-05T07:15:00.000Z",
+   "id": "POS1",
+   "caixa": "CX1"
+  },
+  {
+   "nome": "fatura",
+   "op": "fatura",
+   "hora": "2026-01-05T07:20:00.000Z",
+   "id": "F1",
+   "cliente": "K",
+   "data": "2026-01-05T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 20
+    }
+   ]
+  },
+  {
+   "nome": "fatura com IVA perdido no arredondamento das linhas",
+   "op": "fatura",
+   "hora": "2026-01-05T07:25:00.000Z",
+   "id": "F2",
+   "cliente": "K",
+   "data": "2026-01-05T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    },
+    {
+     "produto": "P2",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "venda POS",
+   "op": "vender",
+   "hora": "2026-01-05T07:30:00.000Z",
+   "id": "V1",
+   "pos": "POS1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 3
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 348
+    }
+   ]
+  },
+  {
+   "nome": "nota de crédito",
+   "op": "notaCredito",
+   "hora": "2026-01-12T07:05:00.000Z",
+   "id": "NC1",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-01-12T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 2
+    }
+   ]
+  },
+  {
+   "nome": "nota de débito",
+   "op": "notaDebito",
+   "hora": "2026-01-12T07:10:00.000Z",
+   "id": "ND1",
+   "cliente": "K",
+   "fatura": "F1",
+   "motivo": "Acerto de preço",
+   "data": "2026-01-12T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1,
+     "preco": 50
+    }
+   ]
+  },
+  {
+   "nome": "pedir e aprovar a devolução",
+   "op": "pedirDevolucao",
+   "hora": "2026-01-12T07:15:00.000Z",
+   "id": "D1",
+   "venda": "V1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "diferenca": "aqui a devolução é um só pedido: este passo não existe"
+  },
+  {
+   "nome": "devolução com reembolso",
+   "op": "processarDevolucao",
+   "hora": "2026-01-12T07:20:00.000Z",
+   "devolucao": "D1",
+   "caixa": "CX1",
+   "armazem": "L1",
+   "diferenca": "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais"
+  },
+  {
+   "nome": "fechar com o caixa aberto, sem IVA e sem sistema de inventário",
+   "op": "fechar",
+   "hora": "2026-02-02T07:05:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "fechar o caixa",
+   "op": "fecharCaixa",
+   "hora": "2026-02-02T07:10:00.000Z",
+   "caixa": "CX1",
+   "contado": 732
+  },
+  {
+   "nome": "escolher o inventário periódico",
+   "op": "definirInventario",
+   "hora": "2026-02-02T07:15:00.000Z",
+   "sistema": "PERIODICO",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "fechar sem IVA e com o inventário por regularizar",
+   "op": "fechar",
+   "hora": "2026-02-02T07:20:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "regularizar o inventário sem dizer o custo",
+   "op": "regularizarInventario",
+   "hora": "2026-02-02T07:25:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "regularizar o inventário de Janeiro",
+   "op": "regularizarInventario",
+   "hora": "2026-02-02T07:30:00.000Z",
+   "custos": {
+    "P1": "0"
+   },
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "fechar sem apurar o IVA",
+   "op": "fechar",
+   "hora": "2026-02-02T07:35:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "apurar o IVA",
+   "op": "apurar",
+   "hora": "2026-02-02T07:40:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
+  },
+  {
+   "nome": "segundo apuramento",
+   "op": "apurar",
+   "hora": "2026-02-02T07:45:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "abrir o caixa de Fevereiro",
+   "op": "abrirCaixa",
+   "hora": "2026-02-02T07:50:00.000Z",
+   "id": "CX2",
+   "terminal": "T1",
+   "fundo": 500
+  },
+  {
+   "nome": "fatura com o IVA apurado",
+   "op": "fatura",
+   "hora": "2026-02-02T07:55:00.000Z",
+   "cliente": "K",
+   "data": "2026-01-31T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "fatura isenta com o IVA apurado",
+   "op": "fatura",
+   "hora": "2026-02-02T08:00:00.000Z",
+   "cliente": "K",
+   "data": "2026-01-31T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P3",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "nota de crédito com o IVA apurado",
+   "op": "notaCredito",
+   "hora": "2026-02-02T08:05:00.000Z",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-01-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "nota de débito com o IVA apurado",
+   "op": "notaDebito",
+   "hora": "2026-02-02T08:10:00.000Z",
+   "cliente": "K",
+   "fatura": "F1",
+   "motivo": "Acerto de preço",
+   "data": "2026-01-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "cancelar uma nota de crédito com o IVA apurado",
+   "op": "cancelarNotaCredito",
+   "hora": "2026-02-02T08:15:00.000Z",
+   "nota": "NC1",
+   "motivo": "Emitida por engano"
+  },
+  {
+   "nome": "cancelar uma nota de débito com o IVA apurado",
+   "op": "cancelarNotaDebito",
+   "hora": "2026-02-02T08:20:00.000Z",
+   "nota": "ND1",
+   "motivo": "Emitida por engano"
+  },
+  {
+   "nome": "receber com o IVA apurado: passa, não toca no IVA",
+   "op": "receber",
+   "hora": "2026-02-02T08:25:00.000Z",
+   "fatura": "F1",
+   "valor": 100,
+   "data": "2026-01-31T05:00:00.000Z",
+   "diferenca": "mudam o documento do lançamento e do caixa (aqui é o recebimento) e os históricos das partidas (no gespro vazios); número e valores são iguais"
+  },
+  {
+   "nome": "estornar o apuramento com motivo curto",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T08:30:00.000Z",
+   "motivo": "Engano",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "estornar o apuramento",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T08:35:00.000Z",
+   "motivo": "Faltava uma fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
+  },
+  {
+   "nome": "estornar outra vez",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T08:40:00.000Z",
+   "motivo": "Faltava uma fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fechar com o apuramento estornado",
+   "op": "fechar",
+   "hora": "2026-02-02T08:45:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "a fatura que faltava",
+   "op": "fatura",
+   "hora": "2026-02-02T08:50:00.000Z",
+   "id": "F3",
+   "cliente": "K",
+   "data": "2026-01-31T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "voltar a apurar",
+   "op": "apurar",
+   "hora": "2026-02-02T08:55:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
+  },
+  {
+   "nome": "fechar Janeiro",
+   "op": "fechar",
+   "hora": "2026-02-02T09:00:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fechar outra vez",
+   "op": "fechar",
+   "hora": "2026-02-02T09:05:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fatura no mês fechado",
+   "op": "fatura",
+   "hora": "2026-02-02T09:10:00.000Z",
+   "cliente": "K",
+   "data": "2026-01-31T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "nota de crédito no mês fechado",
+   "op": "notaCredito",
+   "hora": "2026-02-02T09:15:00.000Z",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-01-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "nota de débito no mês fechado",
+   "op": "notaDebito",
+   "hora": "2026-02-02T09:20:00.000Z",
+   "cliente": "K",
+   "fatura": "F1",
+   "motivo": "Acerto de preço",
+   "data": "2026-01-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "receber no mês fechado",
+   "op": "receber",
+   "hora": "2026-02-02T09:25:00.000Z",
+   "fatura": "F1",
+   "valor": 100,
+   "data": "2026-01-31T05:00:00.000Z"
+  },
+  {
+   "nome": "cancelar uma nota de crédito do mês fechado",
+   "op": "cancelarNotaCredito",
+   "hora": "2026-02-02T09:30:00.000Z",
+   "nota": "NC1",
+   "motivo": "Emitida por engano"
+  },
+  {
+   "nome": "apurar o mês fechado",
+   "op": "apurar",
+   "hora": "2026-02-02T09:35:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "estornar o apuramento do mês fechado",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T09:40:00.000Z",
+   "motivo": "Faltava uma fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "reabrir com motivo curto",
+   "op": "reabrir",
+   "hora": "2026-02-02T09:45:00.000Z",
+   "motivo": "Engano",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "reabrir Janeiro",
+   "op": "reabrir",
+   "hora": "2026-02-02T09:50:00.000Z",
+   "motivo": "Apareceu outra fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "reabrir um mês aberto",
+   "op": "reabrir",
+   "hora": "2026-02-02T09:55:00.000Z",
+   "motivo": "Apareceu outra fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "reabrir não desfaz o apuramento",
+   "op": "fatura",
+   "hora": "2026-02-02T10:00:00.000Z",
+   "cliente": "K",
+   "data": "2026-01-31T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "estornar o segundo apuramento",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T10:05:00.000Z",
+   "motivo": "Apareceu outra fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
+  },
+  {
+   "nome": "fatura no mês reaberto",
+   "op": "fatura",
+   "hora": "2026-02-02T10:10:00.000Z",
+   "id": "F4",
+   "cliente": "K",
+   "data": "2026-01-31T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ]
+  },
+  {
+   "nome": "terceiro apuramento",
+   "op": "apurar",
+   "hora": "2026-02-02T10:15:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista",
+   "diferenca": "mudam os históricos das partidas (no gespro vazios); número e valores são iguais"
+  },
+  {
+   "nome": "fechar Janeiro de novo",
+   "op": "fechar",
+   "hora": "2026-02-02T10:20:00.000Z",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "declarar o IVA",
+   "op": "declarar",
+   "hora": "2026-02-02T10:25:00.000Z",
+   "data": "2026-02-02T00:00:00.000Z",
+   "referencia": "AT-2026-01",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "declarar outra vez",
+   "op": "declarar",
+   "hora": "2026-02-02T10:30:00.000Z",
+   "data": "2026-02-02T00:00:00.000Z",
+   "referencia": "AT-2026-01",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "estornar um apuramento declarado",
+   "op": "estornarApuramento",
+   "hora": "2026-02-02T10:35:00.000Z",
+   "motivo": "Apareceu outra fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "reabrir com o IVA declarado",
+   "op": "reabrir",
+   "hora": "2026-02-02T10:40:00.000Z",
+   "motivo": "Apareceu outra fatura de Janeiro",
+   "mes": "2026-01",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "abrir a sessão POS de Fevereiro",
+   "op": "abrirPos",
+   "hora": "2026-02-10T07:05:00.000Z",
+   "id": "POS2",
+   "caixa": "CX2"
+  },
+  {
+   "nome": "nota de crédito de uma fatura de Janeiro",
+   "op": "notaCredito",
+   "hora": "2026-02-10T07:10:00.000Z",
+   "id": "NC2",
+   "fatura": "F1",
+   "motivo": "Artigo com defeito",
+   "data": "2026-02-10T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 5
+    }
+   ]
+  },
+  {
+   "nome": "pedir e aprovar a devolução de uma venda de Janeiro",
+   "op": "pedirDevolucao",
+   "hora": "2026-02-10T07:15:00.000Z",
+   "id": "D2",
+   "venda": "V1",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "diferenca": "aqui a devolução é um só pedido: este passo não existe"
+  },
+  {
+   "nome": "devolução de uma venda de Janeiro",
+   "op": "processarDevolucao",
+   "hora": "2026-02-10T07:20:00.000Z",
+   "devolucao": "D2",
+   "caixa": "CX2",
+   "armazem": "L1",
+   "diferenca": "mudam os históricos e a descrição da devolução do dinheiro, o documento do caixa e do stock e o motivo do movimento de stock (no gespro vazio); com o motivo desta nota no pedido, número, valores e hash são iguais"
+  },
+  {
+   "nome": "fechar o caixa de Fevereiro",
+   "op": "fecharCaixa",
+   "hora": "2026-02-10T07:25:00.000Z",
+   "caixa": "CX2",
+   "contado": 484
+  },
+  {
+   "nome": "fatura de Março",
+   "op": "fatura",
+   "hora": "2026-03-10T07:05:00.000Z",
+   "id": "F5",
+   "cliente": "K",
+   "data": "2026-03-10T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 10
+    }
+   ]
+  },
+  {
+   "nome": "caixa do último dia de Março",
+   "op": "abrirCaixa",
+   "hora": "2026-03-31T21:49:00.000Z",
+   "id": "CX3",
+   "terminal": "T1",
+   "fundo": 100
+  },
+  {
+   "nome": "sessão POS do último dia de Março",
+   "op": "abrirPos",
+   "hora": "2026-03-31T21:54:00.000Z",
+   "id": "POS3",
+   "caixa": "CX3"
+  },
+  {
+   "nome": "23:59 em Maputo ainda é Março",
+   "op": "vender",
+   "hora": "2026-03-31T21:59:00.000Z",
+   "id": "V2",
+   "pos": "POS3",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 116
+    }
+   ]
+  },
+  {
+   "nome": "00:05 em Maputo já é Abril",
+   "op": "vender",
+   "hora": "2026-03-31T22:05:00.000Z",
+   "id": "V3",
+   "pos": "POS3",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 1
+    }
+   ],
+   "recebido": [
+    {
+     "tipo": "DINHEIRO",
+     "valor": 116
+    }
+   ]
+  },
+  {
+   "nome": "fechar o caixa já em Abril",
+   "op": "fecharCaixa",
+   "hora": "2026-03-31T22:10:00.000Z",
+   "caixa": "CX3",
+   "contado": 332
+  },
+  {
+   "nome": "regularizar o inventário de Fevereiro",
+   "op": "regularizarInventario",
+   "hora": "2026-04-03T07:05:00.000Z",
+   "custos": {
+    "P1": "0"
+   },
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "regularizar o inventário de Março",
+   "op": "regularizarInventario",
+   "hora": "2026-04-03T07:10:00.000Z",
+   "custos": {
+    "P1": "0"
+   },
+   "mes": "2026-03",
+   "utilizador": "Contabilista",
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "apurar um mês só de devoluções",
+   "op": "apurar",
+   "hora": "2026-04-03T07:15:00.000Z",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
+  },
+  {
+   "nome": "apurar Março: o crédito das devoluções não entra",
+   "op": "apurar",
+   "hora": "2026-04-03T07:20:00.000Z",
+   "mes": "2026-03",
+   "utilizador": "Contabilista",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
+  },
+  {
+   "nome": "fechar Março com Fevereiro por fechar",
+   "op": "fechar",
+   "hora": "2026-04-03T07:25:00.000Z",
+   "mes": "2026-03",
+   "utilizador": "Contabilista"
+  },
+  {
+   "nome": "fechar Fevereiro",
+   "op": "fechar",
+   "hora": "2026-04-03T07:30:00.000Z",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
+  },
+  {
+   "nome": "fechar Março",
+   "op": "fechar",
+   "hora": "2026-04-03T07:35:00.000Z",
+   "mes": "2026-03",
+   "utilizador": "Contabilista",
+   "diferenca": "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
+  },
+  {
+   "nome": "reabrir Fevereiro com Março fechado",
+   "op": "reabrir",
+   "hora": "2026-04-03T07:40:00.000Z",
+   "motivo": "Rever as devoluções",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "aqui só se reabre o último mês fechado"
+  },
+  {
+   "nome": "fechar Fevereiro de novo",
+   "op": "fechar",
+   "hora": "2026-04-03T07:45:00.000Z",
+   "mes": "2026-02",
+   "utilizador": "Contabilista",
+   "diferenca": "aqui só se reabre o último mês fechado"
+  },
+  {
+   "nome": "regularização de IVA a favor da empresa",
+   "op": "lancarAMao",
+   "hora": "2026-04-20T07:05:00.000Z",
+   "diario": "OP",
+   "data": "2026-04-20T05:00:00.000Z",
+   "historico": "Regularização de IVA a favor da empresa",
+   "partidas": [
+    {
+     "conta": "44341",
+     "tipo": "DEBITO",
+     "valor": 300
+    },
+    {
+     "conta": "411",
+     "tipo": "CREDITO",
+     "valor": 300
+    }
+   ],
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "regularizar o inventário: Abril fica a recuperar",
+   "op": "regularizarInventario",
+   "hora": "2026-05-04T07:05:00.000Z",
+   "mes": "2026-04",
+   "utilizador": "Contabilista",
+   "custos": {
+    "P1": "0"
+   },
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "apurar: Abril fica a recuperar",
+   "op": "apurar",
+   "hora": "2026-05-04T07:10:00.000Z",
+   "mes": "2026-04",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fechar: Abril fica a recuperar",
+   "op": "fechar",
+   "hora": "2026-05-04T07:15:00.000Z",
+   "mes": "2026-04",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fatura de Maio",
+   "op": "fatura",
+   "hora": "2026-05-20T07:05:00.000Z",
+   "id": "F6",
+   "cliente": "K",
+   "data": "2026-05-20T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 10
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: em Maio entra o crédito de Abril e ainda sobra",
+   "op": "regularizarInventario",
+   "hora": "2026-06-04T07:05:00.000Z",
+   "mes": "2026-05",
+   "utilizador": "Contabilista",
+   "custos": {
+    "P1": "0"
+   },
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "apurar: em Maio entra o crédito de Abril e ainda sobra",
+   "op": "apurar",
+   "hora": "2026-06-04T07:10:00.000Z",
+   "mes": "2026-05",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fechar: em Maio entra o crédito de Abril e ainda sobra",
+   "op": "fechar",
+   "hora": "2026-06-04T07:15:00.000Z",
+   "mes": "2026-05",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "regularizar o inventário: Junho sem movimento, com crédito",
+   "op": "regularizarInventario",
+   "hora": "2026-07-03T07:05:00.000Z",
+   "mes": "2026-06",
+   "utilizador": "Contabilista",
+   "custos": {
+    "P1": "0"
+   },
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "apurar: Junho sem movimento, com crédito",
+   "op": "apurar",
+   "hora": "2026-07-03T07:10:00.000Z",
+   "mes": "2026-06",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fechar: Junho sem movimento, com crédito",
+   "op": "fechar",
+   "hora": "2026-07-03T07:15:00.000Z",
+   "mes": "2026-06",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fatura de Julho",
+   "op": "fatura",
+   "hora": "2026-07-20T07:05:00.000Z",
+   "id": "F7",
+   "cliente": "K",
+   "data": "2026-07-20T05:00:00.000Z",
+   "vencimento": "2027-12-31T05:00:00.000Z",
+   "linhas": [
+    {
+     "produto": "P1",
+     "quantidade": 10
+    }
+   ]
+  },
+  {
+   "nome": "regularizar o inventário: em Julho o crédito acaba e há imposto a pagar",
+   "op": "regularizarInventario",
+   "hora": "2026-08-04T07:05:00.000Z",
+   "mes": "2026-07",
+   "utilizador": "Contabilista",
+   "custos": {
+    "P1": "0"
+   },
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "apurar: em Julho o crédito acaba e há imposto a pagar",
+   "op": "apurar",
+   "hora": "2026-08-04T07:10:00.000Z",
+   "mes": "2026-07",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fechar: em Julho o crédito acaba e há imposto a pagar",
+   "op": "fechar",
+   "hora": "2026-08-04T07:15:00.000Z",
+   "mes": "2026-07",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "regularizar o inventário: Agosto sem movimento nem crédito",
+   "op": "regularizarInventario",
+   "hora": "2026-09-03T07:05:00.000Z",
+   "mes": "2026-08",
+   "utilizador": "Contabilista",
+   "custos": {
+    "P1": "0"
+   },
+   "diferenca": "o stock não impede o fecho: não há custo das vendas"
+  },
+  {
+   "nome": "apurar: Agosto sem movimento nem crédito",
+   "op": "apurar",
+   "hora": "2026-09-03T07:10:00.000Z",
+   "mes": "2026-08",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  },
+  {
+   "nome": "fechar: Agosto sem movimento nem crédito",
+   "op": "fechar",
+   "hora": "2026-09-03T07:15:00.000Z",
+   "mes": "2026-08",
+   "utilizador": "Contabilista",
+   "diferenca": "o crédito nasce de um lançamento à mão, que aqui não existe"
+  }
+ ],
+ "balancetes": [
+  [
+   "2026-01-01",
+   "2026-01-31"
+  ],
+  [
+   "2026-02-01",
+   "2026-02-28",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
+  ],
+  [
+   "2026-03-01",
+   "2026-03-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito"
+  ],
+  [
+   "2026-04-01",
+   "2026-04-30",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
+  ],
+  [
+   "2026-05-01",
+   "2026-05-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
+  ],
+  [
+   "2026-06-01",
+   "2026-06-30",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
+  ],
+  [
+   "2026-07-01",
+   "2026-07-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
+  ],
+  [
+   "2026-08-01",
+   "2026-08-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
+  ],
+  [
+   "2026-01-01",
+   "2026-12-31",
+   "no gespro o IVA de um mês só de devoluções perde-se; aqui entra como crédito; o crédito nasce de um lançamento à mão, que aqui não existe"
+  ]
+ ],
+ "diferencaNoFim": "só nos balancetes que o dizem"
+}
