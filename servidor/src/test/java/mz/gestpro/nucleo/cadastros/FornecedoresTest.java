@@ -2,15 +2,22 @@ package mz.gestpro.nucleo.cadastros;
 
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
 import mz.gestpro.CenarioDaApi;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Fornecedores;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 
 class FornecedoresTest extends CenarioDaApi {
+    @Autowired Fornecedores fornecedores;
+
     static Map<String, Object> fornecedor() {
         return Map.of("codigo", "F" + unico(), "nome", "Moageira do Sul", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30);
     }
@@ -51,6 +58,19 @@ class FornecedoresTest extends CenarioDaApi {
             assertThat(pedir(activo ? "PUT" : "DELETE", caminho + "/activacao", admin, null).estado()).isEqualTo(204);
             assertThat(pedir("GET", caminho, admin, null).corpo().get("activo").asBoolean()).isEqualTo(activo);
         }
+    }
+
+    /** Receber e pagar a um inactivo é permitido: quem compra é que decide o que lhe recusa. */
+    @Test
+    void quemCompraSabeDeVariosDeUmaVezTambemDosInactivos() {
+        var dados = List.of(fornecedor(), com(fornecedor(), "diasPagamento", 0));
+        var ids = dados.stream().map(d -> UUID.fromString(criar(d).texto("id"))).toList();
+        assertThat(pedir("DELETE", "/fornecedores/" + ids.get(1) + "/activacao", admin, null).estado()).isEqualTo(204);
+        assertThat(fornecedores.obter(Set.copyOf(ids))).isEqualTo(Map.of(
+            ids.get(0), new Fornecedores.Fornecedor(ids.get(0), (String) dados.get(0).get("codigo"), "Moageira do Sul", (String) dados.get(0).get("nuit"), 30, true),
+            ids.get(1), new Fornecedores.Fornecedor(ids.get(1), (String) dados.get(1).get("codigo"), "Moageira do Sul", (String) dados.get(1).get("nuit"), 0, false)));
+        assertThat(fornecedores.obter(Set.of())).isEmpty();
+        assertThatThrownBy(() -> fornecedores.obter(Set.of(ids.get(0), UUID.randomUUID()))).isInstanceOfSatisfying(Recusa.class, r -> assertThat(r.codigo()).isEqualTo(NAO_ENCONTRADO));
     }
 
     @Test

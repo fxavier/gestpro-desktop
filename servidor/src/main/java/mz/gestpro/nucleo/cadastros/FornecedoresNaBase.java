@@ -5,9 +5,12 @@ import static mz.gestprobd.Tables.FORNECEDOR;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Clock;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
+import mz.gestpro.nucleo.Fornecedores;
 import mz.gestprobd.tables.records.FornecedorRecord;
 import org.jooq.DSLContext;
 import org.jooq.impl.DSL;
@@ -16,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @Transactional
-class FornecedoresNaBase {
+class FornecedoresNaBase implements Fornecedores {
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Fornecedor(UUID id, String codigo, boolean activo, String nome, String tipo, String nuit, String email, String telefone,
         String endereco, String cidade, int diasPagamento) {}
@@ -35,6 +38,15 @@ class FornecedoresNaBase {
 
     Fornecedor consultar(UUID id) {
         return bd.selectFrom(FORNECEDOR).where(FORNECEDOR.ID.eq(id)).fetchOptional(FornecedoresNaBase::fornecedor).orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Fornecedores.Fornecedor> obter(Set<UUID> ids) {
+        var encontrados = bd.selectFrom(FORNECEDOR).where(FORNECEDOR.ID.in(ids))
+            .fetchMap(FORNECEDOR.ID, f -> new Fornecedores.Fornecedor(f.getId(), f.getCodigo(), f.getNome(), f.getNuit(), f.getDiasPagamento(), f.getActivo()));
+        if (encontrados.size() != ids.size()) throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        return encontrados;
     }
 
     Fornecedor criar(OperacoesDeFornecedores.DadosDoFornecedor d, UUID autor) {
