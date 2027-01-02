@@ -25,11 +25,11 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 
 | Pista | Ramo | Executor | Estado |
 | --- | --- | --- | --- |
-| A. Dívidas e pagamentos | pista/fase4/dividas | a7efec6fed195cc51 | 6cf004f, CI leve verde; revisor aceca083fee6f2a96: volta 1 CHANGES NEEDED, volta 2 a correr |
-| B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | 70e844a, CI leve verde; **por rever** |
-| C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | 94193aa APPROVED (revisor a0e300dc3ada90ac0); quatro testes em falta a fazer |
-| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | ab4ce11, CI leve verde; **por rever**; nunca correram contra um servidor verdadeiro |
-| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 700b299: 192 passos; **por rever**; quatro diferenças por decidir, pedidas ao coordenador |
+| A. Dívidas e pagamentos | pista/fase4/dividas | a7efec6fed195cc51 | **integrada** (93e3d6b). Volta 2 APPROVED sobre 6cf004f; 4947083 só junta a base, CI leve verde |
+| B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1). APPROVED sobre 70e844a (revisor ae9969e931d16f327). Testes para as 7 mutações que sobreviveram, e para a lista das contas, a fazer: têm de entrar antes da matriz |
+| C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | 94193aa APPROVED. fac2561: quatro testes e decisões do coordenador, CI leve verde em 75a6283. A fazer: números para enumerados recusados em `JsonEstrito` (autorizado). Depois, revisão curta desde 161bbc0 e integrar |
+| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | 4d3c130, CI leve verde; faltam as mudanças do ponto 8 (circuitos em Leitura, `pedido`, `porNome`, `controlaStock`, falta de `inventario:ver`) e a revisão; nunca correram contra um servidor verdadeiro |
+| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 60ec42f, CI leve verde: 192 passos. Falta declarar as quatro diferenças decididas e a de FORNECEDOR_INACTIVO, mandar as linhas de `paridade.md` ao coordenador, e a revisão |
 
 C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
 
@@ -39,6 +39,7 @@ C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E. Depois, percurso d
 Nenhum ecrã de Compras imprime nem gera PDF, e nenhum tem exportação própria. Um pedido impresso para o fornecedor não está no contrato: se vier a existir, entra nesta lista.
 
 ## Decisões
+- MAIORIA: metade arredondada para cima, como no gespro (2 em 4 chega). Decidido pelo utilizador, diz o coordenador.
 - 1 a 9 da secção 7: aceites pelo utilizador. A 9 falta confirmar com o contabilista.
 - 10 a 16 (`contratos/compras.md`, secção 9): seguem por recomendação nossa, sem resposta do utilizador. 9, 10 e 13 por confirmar pelo contabilista.
 - Nenhum tipo de documento da fase 2 repete número por nascer com prefixo simples; a correcção de `criarSeFaltar` entra com o primeiro tipo novo, de qualquer fase (`contratos/compras.md`, secção 3, com o teste).
