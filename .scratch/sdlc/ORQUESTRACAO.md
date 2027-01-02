@@ -13,7 +13,7 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | 0a05f08 | PR #61: exportação integral e CI leve | 13 em 13 em 65e8447 (mesma árvore), 53167946826 |
 | 256c451 | PR #65: robustez, recuperação e janela. **Commit-base das fases 3 e 4** | 13 em 13 no próprio commit, 53210418466; auditoria independente aprovada |
 | cb4db7a (`main`) | PR #45, a fase 2, por ordem do utilizador; `main` local actualizada | só difere de 256c451 no `CLAUDE.md` (#46); matriz de `main` verde, 53217704335 |
-| 1de098e (`fase-3/integracao`) | PR #66 a #69: apuramento, guias, paridade do fecho, carga. Só ficheiros novos | CI leve verde em cada pista; matriz completa do PR #70 em 53225272824, **por acabar** |
+| 1de098e (`fase-3/integracao`) | PR #66 a #69: apuramento, guias, paridade do fecho, carga. Só ficheiros novos | CI leve verde em cada pista; matriz completa do PR #70 verde, 13 em 13, 53225272824 |
 
 ## Frentes
 | Frente | Agente | Base | Registo |
