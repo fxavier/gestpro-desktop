@@ -70,6 +70,16 @@ class RecepcoesTest extends CenarioDeRecepcoes {
         assertThat(conta(daRecepcao(lido(p), terceira))).containsExactly("1087.46", "1000.00", "2027-02-14T09:00:00Z");
     }
 
+    /** O gespro dá o pedido por recebido com 0,0001 por entregar. */
+    @Test
+    void enquantoFaltarUmDecimoDeMilesimoOPedidoNaoEstaRecebido() {
+        var p = aCaminho(List.of(doProduto(criarProduto(), "10", "100")));
+        var quase = recebido(p, recepcao(chegou(1, "9.9999")));
+        assertThat(estado(quase)).isEqualTo("RECEBIDO_PARCIAL");
+        assertThat(lista(quase, "linhas", "recebida", "emFalta")).containsExactly(List.of("9.9999", "0.0001"));
+        assertThat(estado(recebido(p, recepcao(chegou(1, "0.0001"))))).isEqualTo("RECEBIDO_TOTAL");
+    }
+
     @Test
     void repetirAMesmaRecepcaoEntraUmaVez() throws Exception {
         var produto = criarProduto();
@@ -265,6 +275,33 @@ class RecepcoesTest extends CenarioDeRecepcoes {
         var conta = daRecepcao(recebido(a, r), r).get("conta").get("id").asString();
         var banco = criado("/contas-bancarias", Map.of("nome", "Banco " + unico(), "tipo", "BANCO", "conta", "121")).texto("id");
         criado("/contas-a-pagar/" + conta + "/pagamentos", Map.of("id", UUID.randomUUID(), "valor", "11.60", "pagoEm", INICIO, "meio", "TRANSFERENCIA", "contaBancaria", banco));
+    }
+
+    /** Na linha, na resposta, na decisão e no pagamento. O prazo de cada linha da resposta é opcional. */
+    @Test
+    void asObservacoesVaoAteDoisMilCaracteres() {
+        var texto = "x".repeat(2000);
+        var fornecedor = criarFornecedor();
+        var c = enviada(List.of(fornecedor));
+        var convidado = feito(200, responder(c, fornecedor, com(resposta(preco(1, "5", "observacoes", texto)), "observacoes", texto))).corpo().get("convidados").get(0);
+        assertThat(campos(convidado, "observacoes")).containsExactly(texto);
+        assertThat(campos(convidado.get("linhas").get(0), "observacoes")).containsExactly(texto);
+
+        var ana = pessoa("GESTOR");
+        criado("/compras/circuitos", circuito(PEDIDO, nivel(1, "0", "1000", "TODOS", ana)));
+        var p = pedido(List.of(livre("1", "10", "observacoes", texto)));
+        assertThat(campos(encomendado(p).get("linhas").get(0), "observacoes")).containsExactly(texto);
+        passou(p, "envio", null);
+        var decidido = feito(200, pedir("POST", doPedido(p) + "/decisao", ana.sessao(), Map.of("nivel", 1, "aprovada", true, "observacoes", texto))).corpo();
+        assertThat(campos(decidido.get("niveis").get(0).get("decisoes").get(0), "observacoes")).containsExactly(texto);
+        passou(p, "transito", null);
+        var r = com(recepcao(com(chegou(1, "1"), "observacoes", texto)), "armazem", null);
+        var recepcao = daRecepcao(recebido(p, r), r);
+        assertThat(campos(recepcao.get("linhas").get(0), "observacoes")).containsExactly(texto);
+        var banco = criado("/contas-bancarias", Map.of("nome", "Banco " + unico(), "tipo", "BANCO", "conta", "121")).texto("id");
+        var pagamento = criado("/contas-a-pagar/" + recepcao.get("conta").get("id").asString() + "/pagamentos",
+            Map.of("id", UUID.randomUUID(), "valor", "1", "pagoEm", INICIO, "meio", "TRANSFERENCIA", "contaBancaria", banco, "observacoes", texto)).corpo().get("pagamento");
+        assertThat(campos(pagamento, "observacoes")).containsExactly(texto);
     }
 
     @Test

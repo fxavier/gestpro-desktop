@@ -101,6 +101,12 @@ class ContasAMaoTest extends CenarioDeDividas {
     }
 
     @Test
+    void oDocumentoTrazNumeroEData() {
+        recusaOCampo("POST", "/contas-a-pagar", conta("documento", Map.of("numero", "FT " + unico())), "documento.data");
+        recusaOCampo("POST", "/contas-a-pagar", conta("documento", Map.of("data", INICIO)), "documento.numero");
+    }
+
+    @Test
     void asDatasSaoDeMaputoENenhumaEFutura() {
         recusa(PEDIDO_INVALIDO, () -> registar(conta("emitidaEm", AMANHA)));
         recusa(PEDIDO_INVALIDO, () -> registar(conta("documento", Map.of("numero", "FT 9", "data", AMANHA))));

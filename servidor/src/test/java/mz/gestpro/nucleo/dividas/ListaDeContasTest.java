@@ -152,4 +152,12 @@ class ListaDeContasTest extends CenarioDeDividas {
         assertThat(todos.valueStream().map(f -> d(f.get("total").asString())).reduce(BigDecimal.ZERO, BigDecimal::add)).as("o mesmo que os indicadores dizem")
             .isEqualByComparingTo(listar("").corpo().get("indicadores").get("emDivida").asString());
     }
+
+    /** São 11:00 de dia 15 em Maputo. O gespro conta blocos de 24 horas, e esta ainda lá era corrente. */
+    @Test
+    void noDiaSeguinteAoVencimentoJaContaUmDiaMesmoSemPassarem24Horas() {
+        queVence("2027-01-14T11:00:00Z", "valor", "7"); // há 22 horas
+        var a = antiguidade();
+        assertThat(List.of("corrente", "de1a30", "total").stream().map(k -> a.get(k).asString())).containsExactly("0.00", "7.00", "7.00");
+    }
 }

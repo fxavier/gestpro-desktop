@@ -216,7 +216,7 @@ manual("base e IVA que não somam o total, com tipo", "NADA", **{**FACTURA, "iva
 manual("mercadoria com documento: IVA dedutível de inventários", "C3", fornecedor="F1", descricao="Cimento comprado ao balcão", conta="211", valor=580, base=500, taxa=0.16, iva=80, tipoAquisicao="INVENTARIOS", documento="FT 2026/12", dataDocumento="2026-05-11T00:00:00.000Z",
        esperado={"contasPagar": [{"numero": "CP/2026/000012", "tipoAquisicao": "INVENTARIOS"}], "lancamentos": [{"partidas": [D("211", "500.00"), D("44321", "80.00"), C("421", "580.00")]}]})
 manual("documento isento: uma partida a zero", "C4", descricao="Transporte de pessoal", conta="63223", valor=200, base=200, taxa=0, iva=0, tipoAquisicao="OUTROS_BENS_SERVICOS", documento="FT 2026/13", dataDocumento="2026-05-11T00:00:00.000Z",
-       diferenca="aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+       diferenca="aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa",
        esperado={"contasPagar": [{"numero": "CP/2026/000013", "valorIva": "0.00"}], "lancamentos": [{"partidas": [D("63223", "200.00"), D("44323", "0.00"), C("421", "200.00")]}]})
 manual("conta que vence a 31 de Maio", "C5", descricao="Renda do estaleiro", conta="63232", valor=400, vencimento="2026-05-31T00:00:00.000Z",
        esperado={"contasPagar": [{"numero": "CP/2026/000014", "dataVencimento": "2026-05-31T00:00:00.000Z"}], "lancamentos": [{"partidas": [D("63232", "400.00"), C("421", "400.00")]}]})
@@ -331,6 +331,10 @@ pedir("preço com três casas", "P15", linha("A", 3, 33.335), diferenca="aqui re
 pedir("pedido a um fornecedor que não existe: o número perde-se", "NADA", linha("A", 1, 100), fornecedor="F9", diferenca="aqui a numeração não tem falhas", esperado=recusa("ERRO_INTERNO"), rasto={"series": {"PC/2026": 17}})
 em("2026-07-02T08:00:00")
 receber("dois armazéns na mesma recepção", "P11", rec("A", 1), rec("A", 1, armazem="L2"), diferenca="aqui há um só armazém por recepção", esperado=DOIS)
+# Em 2027, onde a série recomeça: é o mesmo número nos dois. O motivo junta-se às observações que já havia.
+em("2027-01-04T08:00:00")
+pedir("pedido com observações", "P16", linha("A", 1, 100), observacoes="Entregar de manhã", esperado=totais("100.00", "0.00", "16.00", "116.00", numero="PC/2027/000001", observacoes="Entregar de manhã"))
+c("cancelar o pedido junta o motivo às observações", "cancelarPedido", pedido="P16", motivo="Obra suspensa", diferenca=MOTIVO, esperado={"pedidos": [{"estado": "CANCELADO", "observacoes": "Entregar de manhã\nCancelado: Obra suspensa"}]})
 
 # ── O fim, à mão ─────────────────────────────────────────────────────────────
 # Maio. 211: 1549,99 + 98,99 + 12,71 + 40,00 + 500,00 = 2201,69. 44311: 232,00 + 15,84 + 2,03 + 6,40 = 256,27. 44323: 160,00 + 32,00 a débito.
@@ -340,12 +344,14 @@ MAIO = {"111": ["0.00", "300.00"], "121": ["0.00", "163.93"], "122": ["0.00", "2
         "44323": ["192.00", "160.00"], "63221": ["1200.00", "1000.00"], "63223": ["500.00", "0.00"], "63232": ["400.00", "0.00"]}
 JUNHO = {"121": ["0.00", "150.00"], "421": ["382.00", "0.00"], "44323": ["0.00", "32.00"], "63221": ["0.00", "200.00"]}
 ATE_JUNHO = {**MAIO, "121": ["0.00", "313.93"], "421": ["2205.93", "4829.96"], "44323": ["192.00", "192.00"], "63221": ["1200.00", "1200.00"]}
-cenario["balancetes"] = [["2026-05-01", "2026-05-31"], ["2026-06-01", "2026-06-30"], ["2026-01-01", "2026-06-30"]]
+# Julho, só no gespro: a conta que não soma, 1160,00 ao gasto, e a recepção em dois armazéns, 20,00 + 3,20.
+JULHO = {"211": ["20.00", "0.00"], "421": ["0.00", "1183.20"], "44311": ["3.20", "0.00"], "63221": ["1160.00", "0.00"]}
+cenario["balancetes"] = [["2026-05-01", "2026-05-31"], ["2026-06-01", "2026-06-30"], ["2026-01-01", "2026-06-30"], ["2026-07-01", "2026-07-31"]]
 # A em L1: 10 + 3 + 1,25 + 2 + 4 + 1 = 21,25; em L2: 1; B: 3.
 cenario["esperadoFim"] = {
     "saldos": {"A em L1": "21.25", "A em L2": "1.00", "B em L1": "3.00"},
-    "series": {"CP/2026": 18, "PAG/2026": 5, "PC/2026": 17, "REQ/2026": 15, "RFQ/2026": 8, "CXS/2026": 2},
-    "contas": [MAIO, JUNHO, ATE_JUNHO],
+    "series": {"CP/2026": 18, "PAG/2026": 5, "PC/2026": 17, "PC/2027": 2, "REQ/2026": 15, "RFQ/2026": 8, "CXS/2026": 2},
+    "contas": [MAIO, JUNHO, ATE_JUNHO, JULHO],
 }
 cenario["diferencasFim"] = [
     {"onde": ["series", "PC/2026"], "gespro": 17, "aqui": 12, "razao": "aqui recusam-se os cinco últimos pedidos, e uma recusa não gasta número"},

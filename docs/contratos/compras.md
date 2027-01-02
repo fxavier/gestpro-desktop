@@ -137,7 +137,7 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 - **[D]** **Quórum:** `QUALQUER_UM`, um; `TODOS`, todos; `MAIORIA`, metade arredondada para cima, como no gespro: com quatro aprovadores bastam dois.
 - **[R]** Verificam-se só os aprovadores dos níveis fotografados. A banda usa a estimativa sem IVA na requisição e o total com IVA no pedido.
 - **Pedido com circuito:** em ENVIADO com aprovações por decidir, `confirmacao` recusa com `PEDIDO_EM_APROVACAO`. O último quórum põe-no CONFIRMADO; a rejeição, CANCELADO, com o motivo.
-- **Conta à mão:** a data do documento guarda-se sempre. O lançamento leva essa data (ou a da emissão, sem documento); se esse mês já não aceitar, leva a do registo, e a resposta di-lo em `lancadaEm`. **[R]** O gespro recusa, e uma factura que chegasse depois do fecho só entrava com data falsa. Com bloco `iva`: uma linha por taxa (`taxa`, `base`, `iva`), sem repetir; a soma de tudo é o valor, e `|IVA − base × taxa| ≤ 1,00` em cada uma, senão `IVA_NAO_BATE`. As taxas têm de estar em vigor no dia do documento. **[R]** o gespro não confere o IVA com a taxa; o metical de folga é para o IVA arredondado linha a linha. Só o IVA à taxa da categoria NORMAL se separa: D conta (valor − esse IVA), D 44311 esse IVA, C 421 total. O das outras taxas vai ao gasto. Sem IVA à taxa NORMAL, ou sem o bloco: D conta total, C 421, com `base` e `iva` vazios na conta (as linhas guardam-se na mesma). Uma factura de 1000 a 16% e 1000 a 5% dá D conta 2050, D 44311 160, C 421 2210, e guarda as duas linhas. O mesmo número de documento do mesmo fornecedor, no mesmo ano, só entra uma vez enquanto a conta não for cancelada: lê-se com o fornecedor trancado.
+- **Conta à mão:** a data do documento guarda-se sempre. O lançamento leva essa data (ou a da emissão, sem documento); se esse mês já não aceitar, leva a do registo, e a resposta di-lo em `lancadaEm`. **[R][C]** O gespro recusa, e uma factura que chegasse depois do fecho só entrava com data falsa. Com bloco `iva`: uma linha por taxa (`taxa`, `base`, `iva`), sem repetir; a soma de tudo é o valor, e `|IVA − base × taxa| ≤ 1,00` em cada uma, senão `IVA_NAO_BATE`. As taxas têm de estar em vigor no dia do documento. **[R]** o gespro não confere o IVA com a taxa; o metical de folga é para o IVA arredondado linha a linha. **[R][C]** Só o IVA à taxa da categoria NORMAL se separa: D conta (valor − esse IVA), D 44311 esse IVA, C 421 total. O das outras taxas vai ao gasto. Sem IVA à taxa NORMAL, ou sem o bloco: D conta total, C 421, com `base` e `iva` vazios na conta (as linhas guardam-se na mesma). Uma factura de 1000 a 16% e 1000 a 5% dá D conta 2050, D 44311 160, C 421 2210, e guarda as duas linhas. O mesmo número de documento do mesmo fornecedor, no mesmo ano, só entra uma vez enquanto a conta não for cancelada: lê-se com o fornecedor trancado.
 - **Cancelar conta:** estorno com a data de hoje, no diário `CP`. Nem de recepção, nem com pagamentos.
 - **Pagar:** D 421, C conta do meio; origem `PAGAMENTO`, documento `PagamentoFornecedor`. Não mais do que falta, sem tolerância. Data não anterior à emissão.
 - **Vencimento:** data + dias de pagamento do fornecedor. Vencida é estar em falta com o dia de Maputo do vencimento já passado, mesmo paga em parte.
@@ -169,7 +169,7 @@ Dos que já havia: `NAO_ENCONTRADO`, `PEDIDO_INVALIDO`, `SEM_PERMISSAO`, `OPERAC
 | `DOCUMENTO_DO_FORNECEDOR_REPETIDO` | 409 | Esta factura do fornecedor já foi registada. | — |
 | `CONTA_DE_RECEPCAO` | 409 | Esta dívida nasceu de uma recepção e não se cancela. | `CONTA_PAGAR_DE_RECEPCAO` |
 | `CONTA_COM_PAGAMENTOS` | 409 | A conta já tem pagamentos. | igual |
-| `CONTA_A_PAGAR_TERMINADA` | 409 | Esta conta já foi paga ou cancelada. | `ESTADO_INVALIDO` |
+| `CONTA_A_PAGAR_TERMINADA` | 409 | Esta conta já foi paga ou cancelada. | `ESTADO_INVALIDO`, `TRANSICAO_INVALIDA` |
 
 `VALOR_DEMASIADO_GRANDE` (10 000 000 000 000 ou mais): valor estimado da requisição, total de uma resposta, total de um pedido, criado ou convertido.
 
@@ -232,7 +232,7 @@ Situação de uma conta na resposta, por esta ordem: `CANCELADA`, `PAGA` (em fal
 ### Filtros e respostas
 
 Além de `pesquisa` e `pagina`: requisições `estado`, `prioridade`; cotações `estado` (com `VENCIDA`, calculada: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas), `requisicao`; pedidos `estado`, `fornecedor`; contas `situacao`, `fornecedor`, `venceDesde`, `venceAte`. Da mais recente para a mais antiga; as contas, da que vence primeiro para a que vence depois. 
-Cada página traz `indicadores`, sobre todos os documentos e não só os filtrados, como no gespro:
+Cada página traz `indicadores`, sobre todos os documentos e não só os filtrados, como no gespro; nas cotações, ao contrário do gespro, as vencidas não contam como abertas nem como respondidas:
 
 | Lista | `indicadores` |
 | --- | --- |

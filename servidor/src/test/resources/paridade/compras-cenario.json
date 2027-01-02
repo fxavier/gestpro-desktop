@@ -2504,7 +2504,7 @@
    "tipoAquisicao": "OUTROS_BENS_SERVICOS",
    "documento": "FT 2026/13",
    "dataDocumento": "2026-05-11T00:00:00.000Z",
-   "diferenca": "aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+   "diferenca": "aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa",
    "esperado": {
     "contasPagar": [
      {
@@ -4054,6 +4054,54 @@
      }
     ]
    }
+  },
+  {
+   "nome": "pedido com observações",
+   "op": "criarPedido",
+   "hora": "2027-01-04T08:00:00.000Z",
+   "id": "P16",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoUnitario": 100,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "observacoes": "Entregar de manhã",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "100.00",
+      "desconto": "0.00",
+      "iva": "16.00",
+      "total": "116.00",
+      "numero": "PC/2027/000001",
+      "observacoes": "Entregar de manhã"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar o pedido junta o motivo às observações",
+   "op": "cancelarPedido",
+   "hora": "2027-01-04T08:05:00.000Z",
+   "pedido": "P16",
+   "motivo": "Obra suspensa",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
+   "esperado": {
+    "pedidos": [
+     {
+      "estado": "CANCELADO",
+      "observacoes": "Entregar de manhã\nCancelado: Obra suspensa"
+     }
+    ]
+   }
   }
  ],
  "balancetes": [
@@ -4068,6 +4116,10 @@
   [
    "2026-01-01",
    "2026-06-30"
+  ],
+  [
+   "2026-07-01",
+   "2026-07-31"
   ]
  ],
  "esperadoFim": {
@@ -4080,6 +4132,7 @@
    "CP/2026": 18,
    "PAG/2026": 5,
    "PC/2026": 17,
+   "PC/2027": 2,
    "REQ/2026": 15,
    "RFQ/2026": 8,
    "CXS/2026": 2
@@ -4192,6 +4245,24 @@
     ],
     "63232": [
      "400.00",
+     "0.00"
+    ]
+   },
+   {
+    "211": [
+     "20.00",
+     "0.00"
+    ],
+    "421": [
+     "0.00",
+     "1183.20"
+    ],
+    "44311": [
+     "3.20",
+     "0.00"
+    ],
+    "63221": [
+     "1160.00",
      "0.00"
     ]
    }

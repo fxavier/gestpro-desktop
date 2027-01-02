@@ -3389,7 +3389,7 @@
    "nome": "documento isento: uma partida a zero",
    "op": "criarContaPagar",
    "hora": "2026-05-11T09:00:00.000Z",
-   "diferenca": "aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+   "diferenca": "aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa",
    "series": {
     "CP/2026": 14
    },
@@ -6040,6 +6040,61 @@
      "data": "2026-07-02T08:00:00.000Z"
     }
    ]
+  },
+  {
+   "nome": "pedido com observações",
+   "op": "criarPedido",
+   "hora": "2027-01-04T08:00:00.000Z",
+   "series": {
+    "PC/2027": 2
+   },
+   "pedidos": [
+    {
+     "numero": "PC/2027/000001",
+     "estado": "RASCUNHO",
+     "data": "2027-01-04T08:00:00.000Z",
+     "fornecedor": "F1",
+     "requisicao": null,
+     "cotacao": null,
+     "subtotal": "100.00",
+     "desconto": "0.00",
+     "iva": "16.00",
+     "total": "116.00",
+     "condicoesPagamento": "30 dias",
+     "prazoEntregaDias": 10,
+     "entregaPrevista": "2027-01-14T08:00:00.000Z",
+     "entregaReal": null,
+     "enderecoEntrega": "Estaleiro da Matola",
+     "observacoes": "Entregar de manhã",
+     "motivoFecho": null,
+     "linhas": [
+      {
+       "produto": "A",
+       "descricao": "Cimento 50 kg",
+       "quantidade": "1.0000",
+       "recebida": "0.0000",
+       "precoUnitario": "100.00",
+       "desconto": "0.00",
+       "taxaIva": "0.160000",
+       "subtotal": "116.00"
+      }
+     ],
+     "aprovacoes": []
+    }
+   ]
+  },
+  {
+   "nome": "cancelar o pedido junta o motivo às observações",
+   "op": "cancelarPedido",
+   "hora": "2027-01-04T08:05:00.000Z",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
+   "pedidos": [
+    {
+     "numero": "PC/2027/000001",
+     "estado": "CANCELADO",
+     "observacoes": "Entregar de manhã\nCancelado: Obra suspensa"
+    }
+   ]
   }
  ],
  "fim": {
@@ -6051,7 +6106,7 @@
    "PAG/2026": 5,
    "PAG/2027": 1,
    "PC/2026": 17,
-   "PC/2027": 1,
+   "PC/2027": 2,
    "REQ/2026": 15,
    "REQ/2027": 1,
    "RFQ/2026": 8,
@@ -6351,6 +6406,94 @@
       "nome": "Rendas e alugueres",
       "saldoAnterior": "0.00",
       "debitos": "400.00",
+      "creditos": "0.00",
+      "saldoAtual": "400.00"
+     }
+    ]
+   },
+   {
+    "dataInicio": "2026-07-01",
+    "dataFim": "2026-07-31",
+    "totalDebitos": "1183.20",
+    "totalCreditos": "1183.20",
+    "contas": [
+     {
+      "codigo": "111",
+      "nome": "Caixa",
+      "saldoAnterior": "-300.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-300.00"
+     },
+     {
+      "codigo": "121",
+      "nome": "Depósitos à ordem",
+      "saldoAnterior": "-313.93",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-313.93"
+     },
+     {
+      "codigo": "122",
+      "nome": "Depósitos com pré-aviso",
+      "saldoAnterior": "-200.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "-200.00"
+     },
+     {
+      "codigo": "211",
+      "nome": "Mercadorias",
+      "saldoAnterior": "2201.69",
+      "debitos": "20.00",
+      "creditos": "0.00",
+      "saldoAtual": "2221.69"
+     },
+     {
+      "codigo": "421",
+      "nome": "Fornecedores c/c",
+      "saldoAnterior": "2624.03",
+      "debitos": "0.00",
+      "creditos": "1183.20",
+      "saldoAtual": "3807.23"
+     },
+     {
+      "codigo": "44311",
+      "nome": "Inventários",
+      "saldoAnterior": "256.27",
+      "debitos": "3.20",
+      "creditos": "0.00",
+      "saldoAtual": "259.47"
+     },
+     {
+      "codigo": "44321",
+      "nome": "Inventários",
+      "saldoAnterior": "80.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "80.00"
+     },
+     {
+      "codigo": "63221",
+      "nome": "Manutenção e reparação",
+      "saldoAnterior": "0.00",
+      "debitos": "1160.00",
+      "creditos": "0.00",
+      "saldoAtual": "1160.00"
+     },
+     {
+      "codigo": "63223",
+      "nome": "Transportes de pessoal",
+      "saldoAnterior": "500.00",
+      "debitos": "0.00",
+      "creditos": "0.00",
+      "saldoAtual": "500.00"
+     },
+     {
+      "codigo": "63232",
+      "nome": "Rendas e alugueres",
+      "saldoAnterior": "400.00",
+      "debitos": "0.00",
       "creditos": "0.00",
       "saldoAtual": "400.00"
      }
