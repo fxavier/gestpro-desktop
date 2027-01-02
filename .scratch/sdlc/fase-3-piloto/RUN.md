@@ -6,14 +6,16 @@ Decisões 4.1 a 4.4: aceites pelo utilizador (`../ORQUESTRACAO.md`). O contabili
 
 Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do coordenador). Cada pista entra por PR, uma de cada vez, com o CI leve verde; a matriz que o PR de uma pista lança cancela-se ao juntar. PR em rascunho para `main` só com as quatro lá e depois da matriz de main (53217704335).
 
-| Pista | Último commit | Agente | Estado |
-| --- | --- | --- | --- |
-| 1 Contratos | `contratos/` em planos | coordenador | em 2.ª revisão dele; A, B e C não se lançam ainda |
-| 2 Apuramento | 84221b1 (4431x passa sem se saldar) | ac977408383c5044a | aprovado (a208f54438a57e262); CI 53218802329 |
-| 3 Paridade do fecho | bcf5cb5 (só notas mudaram) | a0e57ebed8decc933 | aprovada (a61a48c8b1bf99d0f); CI 53219264919 |
-| 4 Ensaio do actualizador | c8e5489 | ab19a44b411ce1870 | fechado; nunca se integra. O segundo pacote de Windows só para actualizar foi aceite: pista D |
-| 5 Carga | sobre e2a4004 | a32dc16ad9f599f32 | acerto do LEIA-ME e corrida curta na base nova, a correr |
-| 6 Guias | 786a751 | a7c4117f0376edfc0 | aprovados, com os dois acertos pedidos por a6424ce2cd02f4b32 conferidos pelo orquestrador; CI 53219169602 |
+| Pista | Estado |
+| --- | --- |
+| 1 Contratos | do coordenador; em 2.ª revisão; A, B e C não se lançam ainda |
+| 2 Apuramento | integrada: PR #66, 089dcae; 84221b1, CI 53218802329 |
+| 6 Guias | integrada: PR #67, a68007c; 786a751, CI 53219169602 |
+| 3 Paridade do fecho | integrada: PR #68, ab7fe81; bcf5cb5, CI 53219264919 |
+| 5 Carga | integrada: PR #69, 1de098e; 5e89d06, CI 53219862995 |
+| 4 Ensaio do actualizador | fechado; nunca se integra. Segundo pacote de Windows aceite: pista D |
+
+`fase-3/integracao` = 1de098e, só com ficheiros novos sobre cb4db7a. As matrizes que os PR das pistas lançaram foram canceladas ao juntar. A matriz completa corre no PR em rascunho para `main`.
 
 Pedidos para as zonas em série, quando a fase 2 fechar:
 - `docs/contratos/paridade.md`: sai a linha do período fechado; muda a do custo das vendas; entram as tabelas do fecho (abaixo). Com isso, o passo que `FaturaParidadeTest` salta passa a correr e `SemFechoDePeriodosTest` sai, no commit que cria os períodos.
