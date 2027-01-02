@@ -2,8 +2,9 @@ package mz.gestpro.nucleo.series;
 
 import static mz.gestprobd.Tables.NATUREZA;
 
-import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.TipoDaLicenca;
@@ -29,7 +30,7 @@ class NaturezaNaBase implements NaturezaDaBase {
 
     @Override
     public boolean deEnsaio() {
-        return fixada().or(this::daLicenca).orElse(false);
+        return fixada().or(this::doRegisto).or(this::daLicenca).orElse(false);
     }
 
     @Override
@@ -43,14 +44,23 @@ class NaturezaNaBase implements NaturezaDaBase {
     /** O que vem antes do prefixo do tipo, numa série que abre agora. */
     @Transactional(propagation = Propagation.MANDATORY)
     String prefixo() {
-        var ensaio = fixada().orElseGet(() -> gravar(dasAbertas(registo.ler()).or(this::daLicenca).orElseThrow(() -> new Recusa(CodigoErro.LICENCA_EM_FALTA))));
+        var ensaio = fixada().orElseGet(() -> gravar(dasQueDeramNumeros(registo.ler()).or(this::daLicenca).orElseThrow(() -> new Recusa(CodigoErro.LICENCA_EM_FALTA))));
         exigirALicencaDela(ensaio);
         return ensaio ? PREFIXO : "";
     }
 
     /**
-     * Ao decidir as séries. As abertas do Registo mandam, seja qual for a Licença: já saíram números assim. {@code CONTINUAR} não abre
-     * nenhuma, e por isso só fixa o que já se sabe e nunca recusa.
+     * Se o Registo tem alguma série aberta, mesmo sem números, da natureza contrária à que a base tem ou vai ter: {@code CONTINUAR}
+     * trazia-a, e a base ficava com as duas.
+     */
+    boolean contraria(Ficheiro ficheiro) {
+        var abertas = naturezas(ficheiro, 0);
+        return abertas.size() > 1 || !abertas.isEmpty() && fixada().or(() -> dasQueDeramNumeros(ficheiro)).or(this::daLicenca).filter(n -> !abertas.contains(n)).isPresent();
+    }
+
+    /**
+     * Ao decidir as séries. Mandam as abertas do Registo que já deram números, seja qual for a Licença: já saíram assim. Sem se saber
+     * de que natureza é, só se aceita {@code CONTINUAR} se não trouxer nenhuma aberta.
      */
     @Transactional(propagation = Propagation.MANDATORY)
     String aoDecidir(Ficheiro ficheiro, boolean encerrar) {
@@ -59,15 +69,31 @@ class NaturezaNaBase implements NaturezaDaBase {
             if (encerrar) exigirALicencaDela(antes.get());
             return antes.get() ? PREFIXO : "";
         }
-        var nova = dasAbertas(ficheiro).or(this::daLicenca);
-        if (nova.isEmpty() && encerrar) throw new Recusa(CodigoErro.LICENCA_EM_FALTA);
+        var nova = dasQueDeramNumeros(ficheiro).or(this::daLicenca);
+        if (nova.isEmpty() && (encerrar || !naturezas(ficheiro, 0).isEmpty())) throw new Recusa(CodigoErro.LICENCA_EM_FALTA);
         return nova.map(this::gravar).orElse(false) ? PREFIXO : "";
     }
 
-    private static Optional<Boolean> dasAbertas(Ficheiro ficheiro) {
-        if (ficheiro == null) return Optional.empty();
-        var abertas = ficheiro.series().entrySet().stream().filter(s -> !s.getValue().encerrada()).map(Map.Entry::getKey).toList();
-        return abertas.isEmpty() ? Optional.empty() : Optional.of(abertas.stream().allMatch(NaturezaDaBase::deEnsaio));
+    /** Vazio também se as houver das duas naturezas: nesse caso não provam nada. */
+    private static Optional<Boolean> dasQueDeramNumeros(Ficheiro ficheiro) {
+        var n = naturezas(ficheiro, 1);
+        return n.size() == 1 ? Optional.of(n.iterator().next()) : Optional.empty();
+    }
+
+    /** As das séries abertas que já chegaram a este número. */
+    private static Set<Boolean> naturezas(Ficheiro ficheiro, int desde) {
+        if (ficheiro == null) return Set.of();
+        return ficheiro.series().entrySet().stream().filter(s -> !s.getValue().encerrada() && s.getValue().ultimo() >= desde).map(s -> NaturezaDaBase.deEnsaio(s.getKey()))
+            .collect(Collectors.toSet());
+    }
+
+    /** Para quem só lê: se o ficheiro não se conseguir ler, fica a da Licença. */
+    private Optional<Boolean> doRegisto() {
+        try {
+            return dasQueDeramNumeros(registo.ler());
+        } catch (Recusa e) {
+            return Optional.empty();
+        }
     }
 
     /** Se outra transacção a estiver a fixar, espera por ela e fica a valer o que ela deixou. */

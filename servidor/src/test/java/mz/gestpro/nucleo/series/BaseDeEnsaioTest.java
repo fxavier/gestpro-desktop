@@ -7,6 +7,8 @@ import static mz.gestpro.contratos.CodigoErro.SERIES_POR_CONFIRMAR;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -18,8 +20,11 @@ import java.util.function.Supplier;
 import mz.gestpro.CenarioDeReposicao;
 import mz.gestpro.PostosDeTeste;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Series;
 import mz.gestpro.nucleo.Series.Tipo;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.text.PDFTextStripper;
 import org.jooq.ExecuteContext;
 import org.jooq.ExecuteListener;
 import org.jooq.impl.DefaultExecuteListenerProvider;
@@ -30,6 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 /** Quando é que uma base fica de ensaio, e que depois nunca muda (docs/contratos/servidor.md, «Séries de ensaio»). */
 class BaseDeEnsaioTest extends CenarioDeReposicao {
@@ -421,6 +428,7 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         repor(vazia);
         assertThat(fixada()).isNull();
         importar(NORMAL);
+        assertThat(ensaioNaSaude()).as("já se sabe o que vai ser").isTrue();
         aceite(decidir(decisao));
         assertThat(fixada()).isTrue();
         assertThat(emitir(fatura()).codigo()).isEqualTo(NATUREZA_DIFERENTE);
@@ -445,31 +453,175 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         assertThat(numero(fatura())).isEqualTo("ENS-FAT/2027/000002");
     }
 
-    /** Um computador que foi de ensaio guarda-as no Registo, já encerradas. */
+    private static String outra(String tipo) {
+        return tipo.equals(NORMAL) ? ENSAIO : NORMAL;
+    }
+
+    /** O princípio do prefixo de uma factura numa base deste tipo. */
+    private static String fat(String tipo) {
+        return tipo.equals(ENSAIO) ? "ENS-FAT" : "FAT";
+    }
+
+    /** Sem o Registo à vista, um papel fixou a base pela Licença; quando o ficheiro volta, tem lá séries da outra natureza, com números. */
+    private void comSeriesDaOutraNoRegisto(String daBase) throws Exception {
+        instalar(outra(daBase));
+        var vazia = copiar();
+        assertThat(numero(fatura())).isEqualTo(fat(outra(daBase)) + "/2027/000001");
+        repor(vazia);
+        importar(daBase);
+        var fora = pasta.resolve("registo-fora.json");
+        Files.move(ficheiroDoRegisto(), fora);
+        aceite(registarPapel("A/1"));
+        assertThat(fixada()).isEqualTo(daBase.equals(ENSAIO));
+        Files.move(fora, ficheiroDoRegisto(), StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    /** O que saiu: o número e se o PDF tem a marca; ou o código da recusa. */
+    private String emitida() throws Exception {
+        var r = emitir(fatura());
+        if (r.estado() != 201) return String.valueOf(r.codigo());
+        try (var d = Loader.loadPDF(pedirBytes("/faturas/" + r.texto("id") + "/pdf", admin).corpo())) {
+            return r.texto("numero") + (new PDFTextStripper().getText(d).contains(NaturezaDaBase.MARCA) ? " com marca" : " sem marca");
+        }
+    }
+
+    /** A seguir a encerrar: outra série, da natureza da base, e o PDF a condizer. */
+    private void saiCerto(String daBase) throws Exception {
+        assertThat(emitida()).matches(fat(daBase) + "-[2-9A-HJ-NP-Z]{4}/2027/000001 " + (daBase.equals(ENSAIO) ? "com" : "sem") + " marca");
+        var abertas = naBase(b -> b.fetch("SELECT prefixo FROM serie_documento WHERE encerrada_em IS NULL").getValues(0, String.class));
+        assertThat(abertas).isNotEmpty().allMatch(p -> p.startsWith("ENS-") == daBase.equals(ENSAIO));
+    }
+
+    private void soSePodeEncerrar() {
+        assertThat(situacao().get("podeContinuar").asBoolean()).isFalse();
+        assertThat(situacao().path("soEncerrar").asString("")).isEqualTo("OUTRA_NATUREZA");
+        var series = contar("serie_documento");
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(NATUREZA_DIFERENTE);
+        assertThat(contar("serie_documento")).isEqualTo(series);
+        assertThat(situacao().get("situacao").asString()).isEqualTo("POR_CONFIRMAR");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void umaSerieDaOutraNaturezaNuncaDaNumero(String daBase) throws Exception {
+        comSeriesDaOutraNoRegisto(daBase);
+        decidir("CONTINUAR"); // recusado ou não, o que se segue tem de valer
+        assertThat(emitida()).isIn("NATUREZA_DIFERENTE", "SERIES_POR_CONFIRMAR");
+        assertThat(contar("fatura")).as("só o papel").isEqualTo(1);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void comSeriesDaOutraNaturezaNoRegistoSoSeEncerra(String daBase) throws Exception {
+        comSeriesDaOutraNoRegisto(daBase);
+        soSePodeEncerrar();
+        aceite(decidir("ENCERRAR"));
+        assertThat(registo().get(fat(outra(daBase)) + "/2027").get("encerrada").asBoolean()).isTrue();
+        assertThat(contar("serie_lacuna")).as("o número que já saiu").isEqualTo(1);
+        saiCerto(daBase);
+    }
+
+    /** A última defesa. Nenhum caminho do programa deixa a base assim, e por isso troca-se a natureza à mão. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void umaSerieQueNaoCondizComABaseNaoNumeraMesmoComTudoEmDia(String daBase) throws Exception {
+        instalar(outra(daBase));
+        numero(fatura());
+        naBase(b -> {
+            b.transaction(t -> {
+                t.dsl().execute("SET LOCAL session_replication_role = replica"); // só aceita acréscimos
+                t.dsl().execute("UPDATE natureza SET ensaio = NOT ensaio");
+            });
+            return null;
+        });
+        importar(daBase);
+        assertThat(situacao().get("situacao").asString()).isEqualTo("EM_DIA");
+        assertThat(emitida()).isEqualTo("NATUREZA_DIFERENTE");
+        assertThat(contar("fatura")).isEqualTo(1);
+    }
+
+    /** Encerrar abre séries de todos os tipos: uma base que nunca emitiu ficava da natureza delas para sempre. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void asAbertasDoRegistoQueNuncaDeramNumerosNaoContam(String daLicenca) throws Exception {
+        instalar(outra(daLicenca));
+        var vazia = copiar();
+        repor(vazia);
+        aceite(decidir("ENCERRAR"));
+        assertThat(registo().properties()).isNotEmpty().allMatch(s -> s.getValue().get("ultimo").asInt() == 0 && !s.getValue().get("encerrada").asBoolean());
+        repor(vazia);
+        importar(daLicenca);
+        assertThat(ensaioNaSaude()).isEqualTo(daLicenca.equals(ENSAIO));
+        soSePodeEncerrar();
+        assertThat(fixada()).isNull();
+        aceite(decidir("ENCERRAR"));
+        assertThat(fixada()).isEqualTo(daLicenca.equals(ENSAIO));
+        saiCerto(daLicenca);
+    }
+
+    /** Trazê-las sem se saber de que natureza é a base deixava-a presa, se a Licença que viesse depois fosse da outra. */
     @Test
-    void asSeriesDeEnsaioEncerradasDoRegistoNaoContam() {
+    void continuarComAbertasSemNumerosESemLicencaPedeAPrimeiro() throws Exception {
+        instalar(ENSAIO);
+        var vazia = copiar();
+        repor(vazia);
+        aceite(decidir("ENCERRAR"));
+        repor(vazia);
+        Files.delete(Path.of(dados, "licenca", "licenca.lic"));
+        assertThat(decidir("CONTINUAR").codigo()).isEqualTo(LICENCA_EM_FALTA);
+        assertThat(contar("serie_documento")).isZero();
+        importar(ENSAIO);
+        aceite(decidir("CONTINUAR"));
+        saiCerto(ENSAIO);
+    }
+
+    /** Nenhum caminho do programa grava um Registo assim; compõe-se à mão, como quem junta dois ficheiros. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void comAbertasDasDuasNaturezasComNumerosDecideALicencaESoAoEncerrar(String daLicenca) throws Exception {
+        instalar(NORMAL);
+        var vazia = copiar();
+        numero(fatura());
+        var tudo = (ObjectNode) JsonMapper.shared().readTree(Files.readAllBytes(ficheiroDoRegisto()));
+        var series = (ObjectNode) tudo.get("series");
+        series.set("ENS-FAT/2027", series.get("FAT/2027").deepCopy());
+        Files.write(ficheiroDoRegisto(), JsonMapper.shared().writeValueAsBytes(tudo));
+        repor(vazia);
+        importar(daLicenca);
+        assertThat(ensaioNaSaude()).isEqualTo(daLicenca.equals(ENSAIO));
+        soSePodeEncerrar();
+        aceite(decidir("ENCERRAR"));
+        assertThat(fixada()).isEqualTo(daLicenca.equals(ENSAIO));
+        saiCerto(daLicenca);
+    }
+
+    /** Um computador que já foi da outra natureza guarda-as no Registo, já encerradas. */
+    @ParameterizedTest
+    @ValueSource(strings = {NORMAL, ENSAIO})
+    void asSeriesEncerradasDoRegistoNaoContam(String aberta) throws Exception {
+        instalar(aberta);
         var vazia = copiar();
         emitir(1);
-        var normal = copiar();
+        var comSeries = copiar();
         var janela = PostosDeTeste.principal(dados);
         var conhecido = cliente;
 
-        instalar(ENSAIO);
-        assertThat(numero(fatura())).isEqualTo("ENS-FAT/2027/000001");
-        reporDe(normal, janela);
+        instalar(outra(aberta));
+        assertThat(numero(fatura())).isEqualTo(fat(outra(aberta)) + "/2027/000001");
+        reporDe(comSeries, janela);
         cliente = conhecido;
         assertThat(emitir(fatura()).codigo()).isIn(SERIES_POR_CONFIRMAR, NATUREZA_DIFERENTE);
-        importar(NORMAL);
+        importar(aberta);
         aceite(decidir("ENCERRAR"));
-        assertThat(registo().get("ENS-FAT/2027").get("encerrada").asBoolean()).isTrue();
-        assertThat(registo().properties()).anyMatch(s -> s.getKey().matches("FAT-[2-9A-HJ-NP-Z]{4}/2027") && !s.getValue().get("encerrada").asBoolean());
+        saiCerto(aberta); // as que nunca deram números também não contavam
+        assertThat(registo().get(fat(outra(aberta)) + "/2027").get("encerrada").asBoolean()).isTrue();
 
         reporDe(vazia, janela);
         assertThat(fixada()).isNull();
-        importar(ENSAIO);
+        importar(outra(aberta));
         aceite(decidir("ENCERRAR"));
-        assertThat(fixada()).as("mandam as normais, que estão abertas").isFalse();
-        importar(NORMAL);
-        assertThat(numero(fatura())).matches("FAT-[2-9A-HJ-NP-Z]{4}/2027/000001");
+        assertThat(fixada()).as("mandam as que estão abertas").isEqualTo(aberta.equals(ENSAIO));
+        importar(aberta);
+        saiCerto(aberta);
     }
 }

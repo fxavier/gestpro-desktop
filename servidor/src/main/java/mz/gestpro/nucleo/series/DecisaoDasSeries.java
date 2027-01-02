@@ -58,7 +58,7 @@ class DecisaoDasSeries {
     enum Situacao { EM_DIA, ATRASADO, POR_CONFIRMAR }
 
     /** Porque é que só se aceita ENCERRAR. Só para o ecrã: quem decide é {@code decidir}. */
-    enum SoEncerrar { RELOGIO_ADIANTADO, DESMENTIDO, DESTINO_SEM_RESPOSTA, SEM_PROVA }
+    enum SoEncerrar { RELOGIO_ADIANTADO, DESMENTIDO, OUTRA_NATUREZA, DESTINO_SEM_RESPOSTA, SEM_PROVA }
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Linha(String serie, boolean encerrada, Integer base, Integer registo, Integer destino) {}
@@ -120,7 +120,8 @@ class DecisaoDasSeries {
             return new Estado(atrasado ? Situacao.ATRASADO : Situacao.EM_DIA, null, null, null, false,
                 presa(base, Maputo.dia(clock.instant())) ? SoEncerrar.RELOGIO_ADIANTADO : null, ilegivel, linhas);
         }
-        var soEncerrar = desmentido(porDecidir) ? SoEncerrar.DESMENTIDO : !prova(motivo) ? SoEncerrar.SEM_PROVA : semResposta(visto) ? SoEncerrar.DESTINO_SEM_RESPOSTA : null;
+        var soEncerrar = desmentido(porDecidir) ? SoEncerrar.DESMENTIDO : !prova(motivo) ? SoEncerrar.SEM_PROVA
+            : natureza.contraria(ficheiro) ? SoEncerrar.OUTRA_NATUREZA : semResposta(visto) ? SoEncerrar.DESTINO_SEM_RESPOSTA : null;
         return new Estado(Situacao.POR_CONFIRMAR, porDecidir.map(r -> Motivo.valueOf(r.getMotivo())).orElse(motivo), porDecidir.map(RestauroRecord::getDetectadoEm).orElse(null),
             porDecidir.map(RestauroRecord::getCopiaDe).orElse(null), soEncerrar == null, soEncerrar, ilegivel, linhas);
     }
@@ -169,6 +170,7 @@ class DecisaoDasSeries {
         }
         var provado = prova(motivo) && !desmentido(porDecidir);
         if (decisao == Decisao.CONTINUAR && !provado) throw new Recusa(CodigoErro.SEM_PROVA);
+        if (decisao == Decisao.CONTINUAR && natureza.contraria(ficheiro)) throw new Recusa(CodigoErro.NATUREZA_DIFERENTE);
         if (decisao == Decisao.CONTINUAR && semResposta(visto)) throw new Recusa(CodigoErro.DESTINO_DAS_COPIAS_INDISPONIVEL);
         registo.exigirEspaco();
         var ensaio = natureza.aoDecidir(ficheiro, decisao == Decisao.ENCERRAR);

@@ -7,11 +7,11 @@ package mz.gestpro.nucleo;
 public interface NaturezaDaBase {
     String MARCA = "SEM VALOR FISCAL: DOCUMENTO DE ENSAIO", PREFIXO = "ENS-";
 
-    /** Só para ler: antes de se fixar, a que teria com a Licença de agora. */
+    /** Só para ler: antes de se fixar, a que teria com o Registo externo e a Licença de agora. */
     boolean deEnsaio();
 
     /**
-     * Para quem regista um documento sem passar por {@link Series}, já com a tranca da cadeia dele. Fixa-a, se ainda não estiver, na
+     * Para quem regista um documento sem passar por {@link Series}, já com a tranca da cadeia dele. Toma a tabela das séries e fixa-a, se ainda não estiver, na
      * transacção de quem chama, e recusa se a Licença for da outra natureza.
      */
     void fixar();

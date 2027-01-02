@@ -14,6 +14,7 @@ import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Series;
 import org.jooq.DSLContext;
 import org.jooq.Records;
@@ -44,13 +45,15 @@ class SeriesNaBase implements Series {
         var nasce = dia.getYear() == anoCorrente || dia.getYear() == anoCorrente + 1 || dia.getYear() == anoCorrente - 1 && tipo.nasceNoAnoAnterior();
         // A do INSERT, mais cedo: quem espera por um ENCERRAR só depois lê o sufixo que ele deixou. E antes de fixar a natureza, como quem decide as séries.
         bd.execute("LOCK TABLE serie_documento IN ROW EXCLUSIVE MODE");
-        var criada = nasce ? criarSeFaltar(tipo, dia.getYear()) : null;
+        var ensaio = natureza.prefixo(); // a que já existe também não numera com a Licença da outra natureza
+        var criada = nasce ? criarSeFaltar(tipo, dia.getYear(), ensaio) : null;
 
-        if (!nasce) natureza.fixar(); // a que já existe também não numera com a Licença da outra natureza
         var trancada = bd.selectFrom(SERIE_DOCUMENTO)
             .where(SERIE_DOCUMENTO.TIPO.eq(tipo.name()), SERIE_DOCUMENTO.ANO.eq(dia.getYear()), SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).forUpdate().fetchOptional();
         var minhas = registo.antesDeNumerar(criada);
         var serie = trancada.orElseThrow(() -> new Recusa(CodigoErro.SERIE_NAO_ENCONTRADA));
+        // Venha de onde vier: o documento saía sem a marca de ensaio, ou com uma que não devia ter.
+        if (NaturezaDaBase.deEnsaio(serie.getPrefixo()) == ensaio.isEmpty()) throw new Recusa(CodigoErro.NATUREZA_DIFERENTE);
         var recua = serie.getUltimaData() != null && dia.isBefore(serie.getUltimaData());
         if (recua && tipo.datasCrescentes()) throw new Recusa(CodigoErro.DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
 
@@ -95,8 +98,7 @@ class SeriesNaBase implements Series {
      * o de outra qualquer: depois de se encerrarem séries, o prefixo simples não volta em ano nenhum, por mais errado que estivesse o
      * relógio ao decidir, nem com um tipo que o programa que as encerrou não conhecia.
      */
-    private UUID criarSeFaltar(Tipo tipo, int ano) {
-        var ensaio = natureza.prefixo();
+    private UUID criarSeFaltar(Tipo tipo, int ano, String ensaio) {
         var abertas = bd.selectFrom(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).orderBy(SERIE_DOCUMENTO.ANO.desc(), SERIE_DOCUMENTO.PREFIXO).fetch();
         var sufixo = abertas.stream().filter(s -> s.getTipo().equals(tipo.name())).findFirst().map(RegistoDeSeries::sufixo)
             .orElseGet(() -> abertas.stream().map(RegistoDeSeries::sufixo).filter(x -> !x.isEmpty()).findFirst().orElse(""));
