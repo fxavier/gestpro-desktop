@@ -1,0 +1,145 @@
+package mz.gestpro.nucleo.dividas;
+
+import static mz.gestpro.contratos.Modulo.NUCLEO;
+import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
+import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Operacao;
+import mz.gestpro.contratos.Recusa;
+import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.ContasAPagar.PorTaxa;
+import mz.gestprobd.tables.records.PagamentoFornecedorRecord;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestAttribute;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/** O que se deve aos fornecedores. É do Núcleo: funciona sem o módulo Compras, e também com ele em Leitura. */
+@RestController
+@RequestMapping("/api/v1/contas-a-pagar")
+class OperacoesDeContasAPagar {
+    private static final String FALTA = "É obrigatório.", PRECO = "[0-9]{1,12}(\\.[0-9]{1,2})?", DUAS_CASAS = "Indique um valor com até 2 casas decimais.", POSITIVO = "Tem de ser maior do que zero.";
+    /** Como nos cadastros: sem o carácter nulo nem substitutos soltos, que a base não aceita. */
+    private static final String CARACTER = "[^\\x00\\p{Cs}]", DE_1_A_20 = CARACTER + "{1,20}", DE_1_A_100 = CARACTER + "{1,100}", DE_1_A_500 = CARACTER + "{1,500}", ATE_2000 = CARACTER + "{0,2000}";
+    private static final String TAMANHO = "Tem caracteres a mais, ou algum que não se pode guardar.";
+
+    /** Os anos de um documento no gespro: de 2000 a 2100. */
+    private static final Instant DESDE = Instant.parse("2000-01-01T00:00:00Z"), ATE = Instant.parse("2101-01-01T00:00:00Z");
+
+    record DocumentoDoFornecedor(@NotNull(message = FALTA) @Pattern(regexp = DE_1_A_100, message = TAMANHO) String numero, @NotNull(message = FALTA) Instant data) {
+        DocumentoDoFornecedor {
+            numero = aparar(numero);
+        }
+    }
+
+    record IvaPorTaxa(@NotNull(message = FALTA) @Pattern(regexp = "0(\\.[0-9]{1,6})?", message = "Indique a taxa como fracção, por exemplo 0.16.") String taxa,
+        @NotNull(message = FALTA) @Pattern(regexp = PRECO, message = DUAS_CASAS) String base, @NotNull(message = FALTA) @Pattern(regexp = PRECO, message = DUAS_CASAS) String iva) {}
+
+    record IvaDaFactura(@NotNull(message = FALTA) @Pattern(regexp = "INVENTARIOS|ATIVOS|OUTROS_BENS_SERVICOS", message = "Escolha INVENTARIOS, ATIVOS ou OUTROS_BENS_SERVICOS.") String tipoAquisicao,
+        @NotEmpty(message = FALTA) List<@NotNull(message = FALTA) @Valid IvaPorTaxa> linhas) {}
+
+    record NovaContaAPagar(@NotNull(message = FALTA) UUID id, @NotNull(message = FALTA) UUID fornecedor, @NotNull(message = FALTA) @Pattern(regexp = DE_1_A_500, message = TAMANHO) String descricao,
+            @NotNull(message = FALTA) @Pattern(regexp = PRECO, message = DUAS_CASAS) @DecimalMin(value = "0", inclusive = false, message = POSITIVO) String valor,
+            @NotNull(message = FALTA) @Pattern(regexp = DE_1_A_20, message = TAMANHO) String contaDebito, @NotNull(message = FALTA) Instant emitidaEm, @NotNull(message = FALTA) Instant venceEm,
+            @Pattern(regexp = ATE_2000, message = TAMANHO) String observacoes, @Valid DocumentoDoFornecedor documento, @Valid IvaDaFactura iva) {
+        NovaContaAPagar {
+            descricao = aparar(descricao);
+            contaDebito = aparar(contaDebito);
+            observacoes = aparar(observacoes);
+        }
+
+        ContasNaBase.NovaConta pedido() {
+            if (iva != null && documento == null) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+            return new ContasNaBase.NovaConta(id, fornecedor, descricao, dinheiro(valor), contaDebito, data(emitidaEm), data(venceEm), observacoes,
+                documento == null ? null : documento.numero().toUpperCase(Locale.ROOT), documento == null ? null : data(documento.data()), iva == null ? null : iva.tipoAquisicao(),
+                iva == null ? List.of() : iva.linhas().stream().map(l -> new PorTaxa(new BigDecimal(l.taxa()).setScale(6), dinheiro(l.base()), dinheiro(l.iva()))).sorted(Comparator.comparing(PorTaxa::taxa)).toList());
+        }
+    }
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record PagamentoAoFornecedor(UUID id, String numero, String valor, Instant pagoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String referencia, String observacoes, UUID lancamento, UUID autor) {
+        static PagamentoAoFornecedor de(PagamentoFornecedorRecord p) {
+            return new PagamentoAoFornecedor(p.getId(), p.getNumero(), p.getValor().toPlainString(), p.getPagoEm(), p.getMeio(), p.getContaBancaria(), p.getSessaoCaixa(), p.getReferencia(), p.getObservacoes(), p.getLancamento(), p.getAutor());
+        }
+    }
+
+    record Cancelamento(String motivo, UUID por, Instant em) {}
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record ContaAPagar(UUID id, String numero, UUID fornecedor, String fornecedorNome, String fornecedorNuit, String descricao, String contaDebito, String valor, String base, String iva, Instant emitidaEm, Instant venceEm,
+            String observacoes, DocumentoDoFornecedor documento, String tipoAquisicao, List<IvaPorTaxa> ivaPorTaxa, UUID lancamento, Instant lancadaEm, UUID recepcao, String pago, String emFalta, SaldosDasContas.Situacao situacao,
+            List<PagamentoAoFornecedor> pagamentos, Cancelamento cancelamento) {
+        static ContaAPagar de(SaldosDasContas.Conta tudo) {
+            var c = tudo.conta();
+            var s = tudo.saldo();
+            var fim = tudo.cancelamento();
+            return new ContaAPagar(c.getId(), c.getNumero(), c.getFornecedor(), c.getFornecedorNome(), c.getFornecedorNuit(), c.getDescricao(), c.getContaDebito(), c.getValor().toPlainString(),
+                c.getBase() == null ? null : c.getBase().toPlainString(), c.getIva() == null ? null : c.getIva().toPlainString(), c.getDataEmissao(), c.getDataVencimento(), c.getObservacoes(),
+                c.getDocumentoNumero() == null ? null : new DocumentoDoFornecedor(c.getDocumentoNumero(), c.getDocumentoData()), c.getTipoAquisicao(),
+                tudo.iva().stream().map(l -> new IvaPorTaxa(l.getTaxa().stripTrailingZeros().toPlainString(), l.getBase().toPlainString(), l.getIva().toPlainString())).toList(),
+                c.getLancamento(), tudo.lancadaEm(), c.getOrigemId(), s.pago().toPlainString(), s.emFalta().toPlainString(), s.situacao(),
+                tudo.pagamentos().stream().map(PagamentoAoFornecedor::de).toList(), fim == null ? null : new Cancelamento(fim.getMotivo(), fim.getAutor(), fim.getCanceladaEm()));
+        }
+    }
+
+    private final ContasNaBase contas;
+    private final SaldosDasContas saldos;
+
+    OperacoesDeContasAPagar(ContasNaBase contas, SaldosDasContas saldos) {
+        this.contas = contas;
+        this.saldos = saldos;
+    }
+
+    private static String aparar(String texto) {
+        return texto == null || texto.isBlank() ? null : texto.strip();
+    }
+
+    private static BigDecimal dinheiro(String valor) {
+        return new BigDecimal(valor).setScale(2);
+    }
+
+    /** Ao milissegundo, como a base guarda. */
+    private static Instant data(Instant data) {
+        if (data.isBefore(DESDE) || !data.isBefore(ATE)) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
+        return data.truncatedTo(ChronoUnit.MILLIS);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = EMISSAO, modulo = NUCLEO, permissao = "compras:conta-pagar:criar")
+    ContaAPagar registarContaAPagar(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody NovaContaAPagar p) {
+        contas.registar(p.pedido(), autor.id());
+        return consultarContaAPagar(p.id());
+    }
+
+    @GetMapping("/contas-a-debitar")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "compras:conta-pagar:criar")
+    List<ContasNaBase.ContaADebitar> listarContasADebitar() {
+        return contas.contasADebitar();
+    }
+
+    @GetMapping("/{id}")
+    @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "fornecedores:ver")
+    ContaAPagar consultarContaAPagar(@PathVariable UUID id) {
+        return ContaAPagar.de(saldos.conta(id));
+    }
+}

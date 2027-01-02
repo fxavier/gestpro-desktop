@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -32,6 +33,36 @@ abstract class CenarioDeDividas extends CenarioDaApi {
     String criarFornecedor(int diasPagamento) {
         return feito(201, pedir("POST", "/fornecedores", admin,
             Map.of("codigo", "F" + unico(), "nome", "Moageira " + unico(), "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", diasPagamento))).texto("id");
+    }
+
+    /** 300,00 sem IVA nem documento, emitida hoje e a vencer daqui a 30 dias. */
+    Map<String, Object> conta(Object... mudancas) {
+        return com(Map.of("id", UUID.randomUUID(), "fornecedor", fornecedor, "descricao", "Táxi", "valor", "300", "contaDebito", "63223", "emitidaEm", relogio.agora, "venceEm", relogio.agora.plusSeconds(30 * 86_400)), mudancas);
+    }
+
+    /** Uma factura do fornecedor, com o IVA de cada taxa em «taxa base iva», e o valor certo. */
+    Map<String, Object> factura(String numero, List<String> linhas, Object... mudancas) {
+        var partes = linhas.stream().map(l -> l.split(" ")).toList();
+        var valor = partes.stream().map(p -> d(p[1]).add(d(p[2]))).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return com(conta("descricao", "Manutenção da grua", "contaDebito", "63221", "valor", valor.toPlainString(), "documento", Map.of("numero", numero, "data", relogio.agora),
+            "iva", Map.of("tipoAquisicao", "OUTROS_BENS_SERVICOS", "linhas", partes.stream().map(p -> Map.of("taxa", p[0], "base", p[1], "iva", p[2])).toList())), mudancas);
+    }
+
+    R registar(Map<String, Object> conta) {
+        return pedir("POST", "/contas-a-pagar", admin, conta);
+    }
+
+    R registada(Map<String, Object> conta) {
+        return feito(201, registar(conta));
+    }
+
+    R consultar(Object conta) {
+        return feito(200, pedir("GET", "/contas-a-pagar/" + conta, admin, null));
+    }
+
+    /** Os campos pedidos, por esta ordem; nulo o que falta. */
+    static List<String> campos(R r, String... campos) {
+        return Arrays.stream(campos).map(r::texto).toList();
     }
 
     static R feito(int estado, R r) {

@@ -2560,7 +2560,6 @@ paths:
         Recusas: CONTA_DEBITO_INVALIDA, IVA_NAO_BATE, TAXA_IVA_SEM_VIGENCIA, VENCIMENTO_ANTERIOR_A_EMISSAO, DOCUMENTO_DO_FORNECEDOR_REPETIDO.
       x-classe: EMISSAO
       x-permissao: compras:conta-pagar:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContaAPagar' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
@@ -2572,7 +2571,6 @@ paths:
         As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443.
       x-classe: CONSULTA
       x-permissao: compras:conta-pagar:criar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContaADebitar' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2593,7 +2591,6 @@ paths:
       operationId: consultarContaAPagar
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
         default: { $ref: '#/components/responses/Erro' }
