@@ -14,6 +14,7 @@ Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do c
 | B, integração | um só PR para `fase-3/integracao`, com a matriz completa, reservada para a B: **pedir vez ao coordenador**, com o commit aprovado e CI leve verde nele |
 | F1 séries e marca de ensaio | `pista/fase3/ensaio`, worktree `fase3-ensaio`, BD `gestpro_f3_ensaio`: 990ce89 = abf4525 (CI leve 53259567673) + d43f640. Falta a V33 (autorizada; só no mesmo PR), rever, e a marca no mapa do IVA depois de a B entrar |
 | A, C, D, E | libertadas, pela ordem do plano e quando houver lugar |
+| Decisões do coordenador | B: `declararIva` leva o `id` do apuramento, senão `PERIODO_NAO_APURADO`; guias no mesmo ramo. F1: natureza no nível 5, com dois testes obrigatórios (venda no POS contra factura-recibo, papel contra venda); se falharem, fixa-se antes de qualquer série; textos dos contratos autorizados. F1 só se integra depois da B e com a marca no mapa do IVA. O coordenador sobe a versão para 0.2.0 depois da revisão da F1 |
 | 2 Apuramento | integrada: PR #66, 089dcae; 84221b1, CI 53218802329 |
 | 6 Guias | integrada: PR #67, a68007c; 786a751, CI 53219169602 |
 | 3 Paridade do fecho | integrada: PR #68, ab7fe81; bcf5cb5, CI 53219264919 |
