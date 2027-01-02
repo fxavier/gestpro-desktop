@@ -125,7 +125,7 @@ CREATE TABLE pedido_compra (
     numero              text           NOT NULL UNIQUE, -- PC/2027/000001
     data                timestamptz(3) NOT NULL,
     fornecedor          uuid           NOT NULL REFERENCES fornecedor,
-    -- Só a conversão os põe; a cotação pode não ter requisição. Cada requisição e cada cotação dão um só pedido, mesmo que ele se cancele.
+    -- Só a conversão os põe, sempre aos dois. Cada requisição e cada cotação dão um só pedido, mesmo que ele se cancele.
     requisicao          uuid           UNIQUE REFERENCES requisicao_compra,
     cotacao             uuid           UNIQUE REFERENCES cotacao_compra,
     subtotal            numeric(18,2)  NOT NULL,
@@ -143,7 +143,7 @@ CREATE TABLE pedido_compra (
     criado_por          uuid           NOT NULL,
     criado_em           timestamptz    NOT NULL,
     UNIQUE (serie, sequencia),
-    CHECK (requisicao IS NULL OR cotacao IS NOT NULL),
+    CHECK ((requisicao IS NULL) = (cotacao IS NULL)),
     CHECK ((estado IN ('FECHADO_EM_FALTA', 'CANCELADO')) = (motivo_fim IS NOT NULL))
 );
 CREATE INDEX pedido_compra_data ON pedido_compra (criado_em DESC, id);

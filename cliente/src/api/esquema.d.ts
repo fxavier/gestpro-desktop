@@ -2799,8 +2799,8 @@ export interface paths {
         put?: never;
         /**
          * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
-         *     A cotação ADJUDICADA, com a requisição APROVADA dela se a tiver, dá um só pedido, com a data de hoje e as linhas da cotação.
-         *     COTACAO_DE_OUTRA_REQUISICAO se a requisição do pedido não for a da cotação: também se só um dos dois a tiver.
+         *     Uma requisição APROVADA e uma cotação ADJUDICADA, dela ou sem requisição, dão um só pedido, com a data de hoje e as linhas da cotação.
+         *     COTACAO_DE_OUTRA_REQUISICAO só se a cotação tiver requisição e não for esta.
          *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
          *     Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, VALOR_DEMASIADO_GRANDE.
          */
@@ -5104,11 +5104,8 @@ export interface components {
         ConversaoEmPedido: {
             /** Format: uuid */
             id: string;
-            /**
-             * Format: uuid
-             * @description A da cotação. Falta se ela não tiver nenhuma
-             */
-            requisicao?: string;
+            /** Format: uuid */
+            requisicao: string;
             /** Format: uuid */
             cotacao: string;
         };

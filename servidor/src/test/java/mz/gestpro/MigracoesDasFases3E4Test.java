@@ -195,15 +195,19 @@ class MigracoesDasFases3E4Test {
     }
 
     @Test
-    void umaCotacaoSemRequisicaoTambemDaUmPedidoESoUm() {
+    void aMesmaCotacaoNaoDaDoisPedidosNemComRequisicoesDiferentes() {
         desfeita(d -> {
             var cotacao = UUID.randomUUID();
             d.execute("INSERT INTO cotacao_compra (id, serie, sequencia, numero, data, valida_ate, estado, criada_por, criada_em) VALUES (?, ?, 1, 'RFQ/2027/000001', now(), now(), 'RASCUNHO', ?, now())",
                 cotacao, serie(d, "COTACAO_RFQ", "RFQ"), NINGUEM);
+            var requisicoes = serie(d, "REQUISICAO_COMPRA", "REQ");
             var serie = serie(d, "PEDIDO_COMPRA", "PC");
-            d.execute("UPDATE pedido_compra SET cotacao = ? WHERE id = ?", cotacao, encomendar(d, serie, 1));
+            var um = encomendar(d, serie, 1);
             var outro = encomendar(d, serie, 2);
-            recusa(d, () -> d.execute("UPDATE pedido_compra SET cotacao = ? WHERE id = ?", cotacao, outro), "pedido_compra_cotacao_key");
+            recusa(d, () -> d.execute("UPDATE pedido_compra SET cotacao = ? WHERE id = ?", cotacao, um), "pedido_compra_check");
+            d.execute("UPDATE pedido_compra SET cotacao = ?, requisicao = ? WHERE id = ?", cotacao, requisitar(d, requisicoes, 1), um);
+            var segunda = requisitar(d, requisicoes, 2);
+            recusa(d, () -> d.execute("UPDATE pedido_compra SET cotacao = ?, requisicao = ? WHERE id = ?", cotacao, segunda, outro), "pedido_compra_cotacao_key");
         });
     }
 
@@ -316,6 +320,13 @@ class MigracoesDasFases3E4Test {
     }
 
     /** Dez unidades a 1,00, sem IVA. */
+    private static UUID requisitar(DSLContext d, UUID serie, int numero) {
+        var id = UUID.randomUUID();
+        d.execute("INSERT INTO requisicao_compra (id, serie, sequencia, numero, data, solicitante, solicitante_nome, departamento, prioridade, justificacao, total, estado, criada_em)"
+            + " VALUES (?, ?, ?, 'REQ/2027/' || ?, now(), ?, 'x', 'x', 'MEDIA', 'para a prova', 10, 'APROVADA', now())", id, serie, numero, numero, NINGUEM);
+        return id;
+    }
+
     private static UUID encomendar(DSLContext d, UUID serie, int numero) {
         var id = UUID.randomUUID();
         d.execute("INSERT INTO pedido_compra (id, serie, sequencia, numero, data, fornecedor, subtotal, desconto, iva, total, condicoes_pagamento, prazo_entrega_dias, entrega_prevista, endereco_entrega, estado, criado_por, criado_em)"
