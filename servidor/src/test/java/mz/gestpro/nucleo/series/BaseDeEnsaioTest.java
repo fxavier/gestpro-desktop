@@ -246,29 +246,50 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
     @CsvSource({"2027, true", "2027, false", "2026, true", "2026, false"})
     void emitirEEncerrarAoMesmoTempoNumaBasePorFixar(int ano, boolean aEmissaoPrimeiro) throws Exception {
         instalar(ENSAIO);
-        var vazia = copiar();
-        repor(vazia);
+        repor(copiar());
         admin = entrar("admin");
+        Supplier<R> emissao = () -> emitir(com(fatura(), "dataEmissao", ano + "-01-15T08:00:00Z", "dataVencimento", "2027-02-09T08:00:00Z"));
+        var emitida = cruzarComEncerrar(emissao, aEmissaoPrimeiro);
+        if (ano == 2026) assertThat(emitida.codigo()).isIn(SERIES_POR_CONFIRMAR, CodigoErro.SERIE_NAO_ENCONTRADA);
+        else if (aEmissaoPrimeiro) assertThat(emitida.codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        else aceite(emitida);
+        assertThat(contar("natureza")).isEqualTo(1);
+        assertThat(fixada()).isTrue();
+    }
+
+    /** O papel não numera, mas gravá-lo também precisa da tabela das séries, por causa da chave estrangeira. */
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void umPapelEEncerrarAoMesmoTempoNumaBasePorFixar(boolean oPapelPrimeiro) throws Exception {
+        instalar(ENSAIO);
+        var banco = pedir("POST", "/contas-bancarias", admin, Map.of("nome", "Banco", "tipo", "BANCO", "conta", "121")).texto("id");
+        repor(copiar());
+        admin = entrar("admin");
+        var papel = com(papel("A/1"), "recebimentos",
+            List.of(Map.of("id", UUID.randomUUID(), "valor", "50", "meio", "TRANSFERENCIA", "contaBancaria", banco, "recebidoEm", relogio.agora)));
+        aceite(cruzarComEncerrar(() -> pedir("POST", "/faturas/contingencia", admin, papel), oPapelPrimeiro));
+        assertThat(contar("recebimento")).isEqualTo(1);
+        assertThat(contar("natureza")).isEqualTo(1);
+        assertThat(fixada()).isTrue();
+    }
+
+    /** Pára o primeiro logo depois de fixar a natureza, até o outro estar à espera de uma tranca. Encerrar tem de se aceitar; devolve a outra resposta. */
+    private R cruzarComEncerrar(Supplier<R> pedido, boolean oPedidoPrimeiro) throws Exception {
         var fixou = new CountDownLatch(1);
         var continuar = new CountDownLatch(1);
         aoFixar = () -> {
             fixou.countDown();
             esperar(continuar);
         };
-        Supplier<R> emissao = () -> emitir(com(fatura(), "dataEmissao", ano + "-01-15T08:00:00Z", "dataVencimento", "2027-02-09T08:00:00Z"));
         Supplier<R> decisao = () -> decidir("ENCERRAR");
-        var primeira = CompletableFuture.supplyAsync(aEmissaoPrimeiro ? emissao : decisao);
+        var primeiro = CompletableFuture.supplyAsync(oPedidoPrimeiro ? pedido : decisao);
         esperar(fixou);
-        var segunda = CompletableFuture.supplyAsync(aEmissaoPrimeiro ? decisao : emissao);
+        var segundo = CompletableFuture.supplyAsync(oPedidoPrimeiro ? decisao : pedido);
         ateAlguemEsperar();
         continuar.countDown();
-        var emitida = (aEmissaoPrimeiro ? primeira : segunda).get(20, TimeUnit.SECONDS);
-        aceite((aEmissaoPrimeiro ? segunda : primeira).get(20, TimeUnit.SECONDS));
-        if (ano == 2026) assertThat(emitida.codigo()).isIn(SERIES_POR_CONFIRMAR, CodigoErro.SERIE_NAO_ENCONTRADA);
-        else if (aEmissaoPrimeiro) assertThat(emitida.codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
-        else aceite(emitida);
-        assertThat(contar("natureza")).isEqualTo(1);
-        assertThat(fixada()).isTrue();
+        var r = (oPedidoPrimeiro ? primeiro : segundo).get(20, TimeUnit.SECONDS);
+        aceite((oPedidoPrimeiro ? segundo : primeiro).get(20, TimeUnit.SECONDS));
+        return r;
     }
 
     /** Corre uma só vez, no fio de quem fixou a natureza e com a transacção dele aberta. */

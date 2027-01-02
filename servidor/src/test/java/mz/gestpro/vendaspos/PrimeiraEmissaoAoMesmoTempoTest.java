@@ -30,7 +30,7 @@ class PrimeiraEmissaoAoMesmoTempoTest extends CenarioDoPos {
         assertThat(bd.fetch("SELECT numero FROM fatura ORDER BY numero").getValues(0, String.class)).containsExactly("FAT/2027/000001", "FAT/2027/000002");
     }
 
-    /** O papel não toma a tranca da tabela das séries. Os recebimentos dele vão aos mesmos diários da venda. */
+    /** O papel fixa a natureza sem numerar nenhuma série. Os recebimentos dele vão aos mesmos diários da venda. */
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void aVendaEUmPapelComRecebimentos(boolean aVendaPrimeiro) throws Exception {

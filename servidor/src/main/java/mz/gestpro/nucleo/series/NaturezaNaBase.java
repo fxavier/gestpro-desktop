@@ -35,6 +35,8 @@ class NaturezaNaBase implements NaturezaDaBase {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void fixar() {
+        // A do INSERT do documento, que confere a chave estrangeira da série mesmo que ela seja nula: depois da natureza, dava um impasse com quem decide as séries.
+        bd.execute("LOCK TABLE serie_documento IN ROW SHARE MODE");
         prefixo();
     }
 
