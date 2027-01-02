@@ -139,6 +139,17 @@ class CotacoesTest extends CenarioDeCotacoes {
             .map(R::codigo)).containsOnly(NAO_ENCONTRADO);
     }
 
+    /** 0,5 × 0,01 dá 0,005, meio cêntimo certo: cada linha arredonda para cima, e só depois se somam. */
+    @Test
+    void meioCentimoArredondaParaCimaEmCadaLinha() {
+        var a = criarFornecedor();
+        var meia = pedida("quantidade", "0.5");
+        var c = enviada(List.of(a), "linhas", List.of(meia, meia, meia));
+        var r = convidado(mudada(c, responder(c, a, resposta(preco(1, "0.01"), preco(2, "0.01"), preco(3, "0.01")))), a);
+        assertThat(r.get("linhas").valueStream().map(l -> l.get("subtotal").asString())).containsExactly("0.01", "0.01", "0.01");
+        assertThat(r.get("total").asString()).isEqualTo("0.03");
+    }
+
     @Test
     void umaRespostaRecusadaNaoEstragaAAnterior() {
         var a = criarFornecedor();

@@ -10,9 +10,11 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.dividas.MeiosDePagamento.Meio;
+import org.jooq.ExecuteListener;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -20,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** A ordem das trancas (docs/contratos/servidor.md), e o que se lê enquanto outro escreve. Cada teste prende uma coisa e vê o que o pedido, parado nela, já tomou. */
 class DividasETrancasTest extends CenarioDeDividas {
     @Autowired Pagamentos pagamentos;
+    @Autowired SaldosDasContas saldos;
     @Autowired TransactionTemplate transaccao;
 
     /** Corre o pedido com isto preso, e confere o resto enquanto ele espera. */
@@ -91,5 +94,29 @@ class DividasETrancasTest extends CenarioDeDividas {
         assertThat(d(r.texto("pago"))).as("%s", r.corpo()).isEqualByComparingTo(soma);
         assertThat(d(r.texto("pago")).add(d(r.texto("emFalta")))).isEqualTo(d(r.texto("valor")));
         assertThat(consultar(id).texto("pago")).isEqualTo("1.00");
+    }
+
+    /**
+     * O mesmo na lista: os itens, o total e os indicadores são do mesmo instante.
+     * Aqui nenhuma tranca pára a leitura a meio, porque tudo se lê das mesmas tabelas: o pagamento entra logo a seguir à primeira instrução.
+     */
+    @Test
+    void aListaNuncaSeContradizComUmPagamentoAMeio() {
+        var id = registada(conta()).texto("id");
+        var pagamento = porBanco("300", "CHEQUE", contaBancaria("BANCO", "121"));
+        var porEntrar = new AtomicBoolean(true);
+        var aMeio = new SaldosDasContas(bd.configuration().deriveAppending(ExecuteListener.onExecuteEnd(x -> {
+            if (porEntrar.getAndSet(false)) pago(id, pagamento);
+        })).dsl(), relogio);
+        var pagas = new SaldosDasContas.Filtros(null, SaldosDasContas.Situacao.PAGA, UUID.fromString(fornecedor), null, null);
+        var antes = saldos.listar(pagas, 0).indicadores();
+
+        for (var lida : List.of(aMeio.listar(pagas, 0), saldos.listar(pagas, 0))) {
+            int quantas = lida.itens().size();
+            assertThat(lida.total()).as("%s", lida).isEqualTo(quantas);
+            assertThat(lida.indicadores().liquidadas() - antes.liquidadas()).as("%s", lida).isEqualTo(quantas);
+            assertThat(antes.emDivida().subtract(lida.indicadores().emDivida())).as("%s", lida).isEqualByComparingTo(d("300").multiply(BigDecimal.valueOf(quantas)));
+        }
+        assertThat(saldos.listar(pagas, 0).itens()).as("o pagamento entrou mesmo").hasSize(1);
     }
 }
