@@ -3,13 +3,16 @@ package mz.gestpro.identidade;
 import java.util.Map;
 import mz.gestpro.contratos.Auditoria;
 import static mz.gestprobd.Tables.PAPEL;
+import static mz.gestprobd.Tables.PAPEL_PERMISSAO;
 import static mz.gestprobd.Tables.UTILIZADOR;
 import static mz.gestprobd.Tables.UTILIZADOR_PAPEL;
+import static org.jooq.impl.DSL.selectOne;
 
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Pessoas;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadoresActivos;
 import mz.gestpro.identidade.RegistoAcesso.Accao;
@@ -24,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Service
 @Transactional
-public class Utilizadores implements UtilizadoresActivos {
+public class Utilizadores implements UtilizadoresActivos, Pessoas {
     private final DSLContext bd;
     private final Contas contas;
     private final Sessoes sessoes;
@@ -49,6 +52,19 @@ public class Utilizadores implements UtilizadoresActivos {
     @Override
     public int contar() {
         return bd.fetchCount(UTILIZADOR, UTILIZADOR.ACTIVO.isTrue());
+    }
+
+    @Override
+    public Map<UUID, String> nomes(Set<UUID> ids) {
+        return bd.select(UTILIZADOR.ID, UTILIZADOR.NOME).from(UTILIZADOR).where(UTILIZADOR.ID.in(ids)).fetchMap(UTILIZADOR.ID, UTILIZADOR.NOME);
+    }
+
+    @Override
+    public List<Pessoa> activasCom(String permissao) {
+        var comEla = selectOne().from(UTILIZADOR_PAPEL).join(PAPEL_PERMISSAO).on(PAPEL_PERMISSAO.PAPEL.eq(UTILIZADOR_PAPEL.PAPEL))
+            .where(UTILIZADOR_PAPEL.UTILIZADOR.eq(UTILIZADOR.ID), PAPEL_PERMISSAO.PERMISSAO.eq(permissao));
+        return bd.select(UTILIZADOR.ID, UTILIZADOR.NOME).from(UTILIZADOR).where(UTILIZADOR.ACTIVO.isTrue()).andExists(comEla).orderBy(UTILIZADOR.NOME, UTILIZADOR.ID)
+            .fetch(u -> new Pessoa(u.value1(), u.value2()));
     }
 
     public List<Utilizador> listar() {

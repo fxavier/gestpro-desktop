@@ -111,6 +111,10 @@ export class Simulador implements LigacaoNativa, ImpressoraNativa {
     return this.pedir({ metodo: 'GET', caminho: `/faturacao/documentos-do-mes/csv?mes=${mes}`, testemunho });
   }
 
+  async guardarMapaDoIva(mes: string, testemunho: string) {
+    return this.pedir({ metodo: 'GET', caminho: `/contabilidade/periodos/${mes}/iva/mapa`, testemunho });
+  }
+
   async pedir(pedido: Pedido): Promise<Resposta> {
     this.pedidos.push(structuredClone(pedido));
     if (this.falha) throw { codigo: this.falha };

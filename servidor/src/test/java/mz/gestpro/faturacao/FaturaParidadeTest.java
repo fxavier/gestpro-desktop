@@ -30,8 +30,8 @@ class FaturaParidadeTest extends CenarioDaApi {
         "ano sem série", "PEDIDO_INVALIDO"); // é uma data futura
     /** O mesmo, nas notas de débito. */
     private static final Map<String, String> CODIGOS_DAS_NOTAS = Map.of("sem conta", "CONTA_CREDITO_INVALIDA", "conta da classe errada", "CONTA_CREDITO_INVALIDA");
-    /** Diferença esperada: não há fecho de períodos. Não se emite, porque aqui era aceite. */
-    private static final List<String> SALTADOS = List.of("período fechado");
+    /** Fica para o fim. No gespro o cenário fecha Abril à mão, na base; aqui fecha-se pela API, e o apuramento de Março mudava os balancetes que se comparam antes. */
+    private static final String FECHADO = "período fechado";
     /** O que a referência traz. Um campo novo tem de ser comparado, ou explicado em paridade.md. */
     private static final List<String> CAMPOS = List.of("nome", "recusa", "campos", "numero", "fatura", "natureza", "motivo", "dataEmissao", "status", "nuitEmitente", "nuitCliente", "subtotal", "ivaTotal", "total", "linhas",
         "serializacao", "hash", "lancamento", "documento", "diario", "periodo", "data", "origem", "tipo", "historico", "valorTotal", "partidas");
@@ -67,7 +67,7 @@ class FaturaParidadeTest extends CenarioDaApi {
             var nome = texto(esperado, "nome");
             assertThat(CAMPOS).as(nome).containsAll(esperado.propertyNames());
             if (esperado.has("lancamento")) assertThat(CAMPOS).as(nome).containsAll(esperado.get("lancamento").propertyNames());
-            if (SALTADOS.contains(nome)) continue;
+            if (nome.equals(FECHADO)) continue;
             // Diferença esperada: o gespro emite com data futura. Aqui espera-se pelo dia.
             var data = Instant.parse(texto(pedidos.get(nome), "dataEmissao"));
             if (esperado.has("numero") && data.isAfter(relogio.agora)) {
@@ -95,6 +95,13 @@ class FaturaParidadeTest extends CenarioDaApi {
         var integridade = pedir("GET", "/faturas/integridade", admin, null).corpo();
         assertThat(integridade.get("verificadas").asInt()).isEqualTo(20);
         assertThat(integridade.get("falhas")).isEmpty();
+
+        for (var mes : List.of("2026-03", "2026-04")) {
+            assertThat(pedir("POST", "/contabilidade/periodos/" + mes + "/iva", admin, null).estado()).as(mes).isEqualTo(201);
+            assertThat(pedir("POST", "/contabilidade/periodos/" + mes + "/fecho", admin, Map.of("id", UUID.randomUUID())).estado()).as(mes).isEqualTo(201);
+        }
+        var recusa = referencia.get("passos").valueStream().filter(p -> texto(p, "nome").equals(FECHADO)).findFirst().orElseThrow();
+        assertThat(pedir("POST", "/faturas", admin, pedido(pedidos.get(FECHADO), clientes, produtos)).codigo()).hasToString(texto(recusa, "recusa"));
     }
 
     /** O hash de uma nota de débito leva, no fim, o número da fatura (ou vazio) e o motivo. */

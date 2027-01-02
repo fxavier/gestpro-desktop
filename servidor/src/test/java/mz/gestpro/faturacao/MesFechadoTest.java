@@ -18,8 +18,8 @@ import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
 
 /**
- * Cada operação da Faturação que lança pergunta pelo seu mês antes de prender o caixa e as séries. Ainda não há quem apure nem feche: aqui as
- * linhas inserem-se por SQL. Hoje é 15 de Junho, e o mês que já passou é Maio.
+ * Cada operação da Faturação que lança pergunta pelo seu mês antes de prender o caixa e as séries. Aqui os fechos
+ * inserem-se por SQL, também para meses que a API não deixa fechar. Hoje é 15 de Junho, e o mês que já passou é Maio.
  */
 @TestPropertySource(properties = {"teste.contexto=mes-fechado", "teste.inicio=2026-06-15T08:00:00Z"})
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_EACH_TEST_METHOD)

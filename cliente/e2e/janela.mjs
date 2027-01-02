@@ -642,6 +642,23 @@ try {
     assert.deepEqual((await aceite(directa, 'GET', '/faturas/integridade')).falhas, []);
     passo('Factura de contingência com numerário, repetida sem duplicar, nos documentos do mês');
 
+    // O mês passado, sem movimento: apura-se a zero e fecha-se sem mexer no relógio. No fim fica aberto, como estava.
+    const mesPassado = new Date(Date.parse(`${hoje.slice(0, 7)}-01`) - DIA * 1000).toISOString().slice(0, 7);
+    const doPeriodo = `/contabilidade/periodos/${mesPassado}`;
+    const porFechar = await aceite(directa, 'GET', doPeriodo);
+    assert.deepEqual([porFechar.estado, porFechar.impedimentos.map((i) => i.codigo)], ['ABERTO', ['IVA_POR_APURAR']]);
+    const recusado = await pedir('POST', `${doPeriodo}/fecho`, { testemunho: directa, corpo: { id: randomUUID() } });
+    assert.deepEqual([recusado.corpo.codigo, recusado.corpo.impedimentos], ['PERIODO_COM_IMPEDIMENTOS', porFechar.impedimentos]);
+    assert.equal((await aceite(directa, 'POST', `${doPeriodo}/iva`)).saldo, '0.00');
+    const fechoDoMes = { id: randomUUID() };
+    const mesFechado = await aceite(directa, 'POST', `${doPeriodo}/fecho`, fechoDoMes);
+    assert.deepEqual([mesFechado.estado, mesFechado.fecho.id], ['FECHADO', fechoDoMes.id]);
+    assert.deepEqual(await aceite(directa, 'POST', `${doPeriodo}/fecho`, fechoDoMes), mesFechado, 'Repetir o pedido deu outro fecho');
+    assert.equal((await aceite(directa, 'POST', `${doPeriodo}/reabertura`, { motivo: 'Fim da prova do fecho' })).estado, 'IVA_APURADO');
+    assert.equal(await codigoDe('POST', `${doPeriodo}/fecho`, fechoDoMes), 'OPERACAO_JA_REGISTADA', 'Com o id já gasto não fecha');
+    assert.equal((await aceite(directa, 'POST', `${doPeriodo}/iva/estorno`, { motivo: 'Fim da prova do fecho' })).estado, 'ABERTO');
+    passo('Apurar, fechar sem duplicar, reabrir e estornar o mês passado');
+
     const porLiquidar = await aceite(directa, 'POST', '/notas-credito', {
       id: randomUUID(),
       fatura: segunda.id,

@@ -56,6 +56,21 @@ class RestauroDasSeriesTest extends CenarioDeReposicao {
             assertThatThrownBy(() -> naBase(b -> b.execute(sql))).as(sql).isInstanceOf(RuntimeException.class);
     }
 
+    @Test
+    void comAsSeriesPorDecidirNaoSeFechaUmMes() throws Exception {
+        emitir(1);
+        var copia = copiar();
+        emitir(1);
+        repor(copia);
+        assertThat(impedimentosDeDezembro()).contains("SERIES_POR_CONFIRMAR");
+        assertThat(decidir("CONTINUAR").estado()).isEqualTo(204);
+        assertThat(impedimentosDeDezembro()).containsExactly("IVA_POR_APURAR", "INTEGRIDADE_POR_VERIFICAR");
+    }
+
+    private List<String> impedimentosDeDezembro() {
+        return pedir("GET", "/contabilidade/periodos/2026-12", admin, null).corpo().get("impedimentos").valueStream().map(i -> i.get("codigo").asString()).toList();
+    }
+
     /** O mesmo sem a ferramenta: a base recuou e ninguém o disse. */
     @Test
     void umaReposicaoFeitaAMaoTambemSeDescobre() {
