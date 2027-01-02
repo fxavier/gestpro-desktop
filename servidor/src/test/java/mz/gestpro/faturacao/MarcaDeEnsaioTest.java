@@ -3,8 +3,10 @@ package mz.gestpro.faturacao;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
+import java.security.MessageDigest;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.nucleo.Talao;
@@ -13,6 +15,8 @@ import mz.gestprobd.tables.records.FaturaRecord;
 import mz.gestprobd.tables.records.NotaCreditoRecord;
 import mz.gestprobd.tables.records.NotaDebitoRecord;
 import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.cos.COSName;
+import org.apache.pdfbox.cos.COSStream;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.jupiter.api.Test;
@@ -84,6 +88,40 @@ class MarcaDeEnsaioTest {
             assertThat(folhas(pdf).getFirst()).noneMatch(l -> l.texto.contains("ENSAIO"));
             assertThat(TalaoLido.de(TalaoFiscal.compor(d, false, false, false, List.of(), impressora(42)), "windows-1252").corrido()).doesNotContain("ENSAIO");
         }
+    }
+
+    /**
+     * O que o programa de antes da marca escrevia, em d808f96, para estes documentos. Calculou-se correndo este método nesse commit: se um
+     * dia o PDF mudar de propósito, ou o PDFBox, substitui-se depois de o comparar com o anterior.
+     */
+    @Test
+    void umDocumentoNormalSaiComoAntesDeHaverEstaMarca() throws Exception {
+        var visto = new ArrayList<String>();
+        for (var d : documentos("", Collections.nCopies(60, LINHA))) {
+            var pdf = PdfDaFatura.gerar(d);
+            visto.add(d.tipo() + " " + resumo(pdf) + " " + resumo(Papel.marcar(pdf, OUTRAS)));
+        }
+        assertThat(visto).containsExactly(
+            "FATURA 11:d85432fb62d1fb7bcc475500ed098d0a8660fe7ac0185599b808484d42505dbd 19:5988eb44241c7eab5aa682c21780fd9cd1d1451977b12cbbd133ccdb76fc6aa2",
+            "FATURA_RECIBO 11:076a49b892d18fb486e4403ab482dddbcaf1091091f28a14210f81dbb73973a8 19:487759024fd93ebd72b27827b6be003bd36d69efb78039aab47ee789f352d560",
+            "NOTA_CREDITO 11:261f21fa9077dfdec9421e296d338e375032bc4e20dbde30ef586204e4ee8c89 19:f8908e31ea187ec03adbe953daf15e5dfd984835e96e01ad17252f985e835280",
+            "NOTA_DEBITO 11:3b7321ca3ff16c7ace2af5991f135347d63dfc11c28a400dd62a585ece1b6364 19:d422aac0bf3734f5d01585a1dcbbcecc3bd2bb9aaedf8c8a9426b0890d1c90c3");
+    }
+
+    /** De tudo o que o ficheiro tem, já descomprimido: a compressão muda com o sistema. Fica de fora o índice, que leva o identificador ao acaso. */
+    private static String resumo(byte[] pdf) throws Exception {
+        var sha = MessageDigest.getInstance("SHA-256");
+        int partes = 0;
+        try (var d = Loader.loadPDF(pdf)) {
+            for (var chave : d.getDocument().getXrefTable().keySet().stream().sorted().toList())
+                if (d.getDocument().getObjectFromPool(chave).getObject() instanceof COSStream s && !COSName.XREF.equals(s.getCOSName(COSName.TYPE))) {
+                    try (var octetos = s.createInputStream()) {
+                        sha.update(octetos.readAllBytes());
+                    }
+                    partes++;
+                }
+        }
+        return partes + ":" + HexFormat.of().formatHex(sha.digest());
     }
 
     private static String centrado(String texto, int colunas) {
