@@ -132,6 +132,34 @@ it('com o disco das cópias sem responder, manda ligá-lo antes de encerrar', as
   expect(await screen.findByRole('button', { name: CONTINUAR })).toBeVisible();
 });
 
+const DA_OUTRA: Registo = { ...POR_CONFIRMAR, podeContinuar: false, soEncerrar: 'OUTRA_NATUREZA' };
+
+it('com séries da outra natureza no registo, explica e só oferece encerrar', async () => {
+  const simulador = servidor(DA_OUTRA);
+  const utilizador = await abrirEcra(simulador);
+  expect(await screen.findByText(/^Não se pode continuar/)).toHaveTextContent(/séries abertas que não condizem com esta base de dados.*Encerre as séries/);
+  expect(screen.getByText(/^Quando se detectou, a base de dados tinha voltado atrás/)).toBeVisible();
+  expect(screen.queryByText(/Licença certa|não prova os últimos números/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
+  aoDecidir(simulador, () => resposta(200, EM_DIA));
+  await decidir(utilizador, ENCERRAR);
+  expect(await screen.findByText('Decisão registada.')).toBeVisible();
+  expect(decisoes(simulador)).toEqual([{ decisao: 'ENCERRAR' }]);
+});
+
+it('NATUREZA_DIFERENTE ao continuar não manda importar outra Licença; ao encerrar, manda', async () => {
+  const simulador = servidor();
+  simulador.rotas['POST /series/decisao'] = recusar('NATUREZA_DIFERENTE', 409);
+  const utilizador = await abrirEcra(simulador);
+  await decidir(utilizador, ENCERRAR);
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.NATUREZA_DIFERENTE);
+  aoDecidir(simulador, () => resposta(200, DA_OUTRA));
+  await decidir(utilizador);
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(/^Nada se decidiu.*Só se pode encerrar/));
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/Licença/);
+  expect(screen.queryByRole('button', { name: CONTINUAR })).not.toBeInTheDocument();
+});
+
 const RELOGIO: Registo = { ...EM_DIA, soEncerrar: 'RELOGIO_ADIANTADO' };
 
 it('encerrado com o relógio adiantado: explica e deixa encerrar outra vez', async () => {
@@ -151,7 +179,7 @@ it('o Início avisa das séries presas ao relógio adiantado', async () => {
   expect(await screen.findByText(/Há séries que só aceitam datas futuras/)).toBeVisible();
 });
 
-it.each(['DESMENTIDO', 'DESTINO_SEM_RESPOSTA', 'SEM_PROVA'] as const)('o Início não culpa o relógio quando a razão é outra (%s)', async (soEncerrar) => {
+it.each(['DESMENTIDO', 'OUTRA_NATUREZA', 'DESTINO_SEM_RESPOSTA', 'SEM_PROVA'] as const)('o Início não culpa o relógio quando a razão é outra (%s)', async (soEncerrar) => {
   await entrar(abrir(servidor({ ...POR_CONFIRMAR, podeContinuar: false, soEncerrar })));
   expect(await screen.findByText(/A numeração está por confirmar/)).toBeVisible();
   expect(screen.queryByText(/Há séries que só aceitam datas futuras/)).not.toBeInTheDocument();

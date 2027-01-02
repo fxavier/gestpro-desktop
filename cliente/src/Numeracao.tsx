@@ -54,9 +54,13 @@ const SO_ENCERRAR =
 const SEM_RESPOSTA =
   'Por agora não se pode continuar: o disco das cópias não responde, e é preciso ver primeiro o que lá está. Ligue-o ao computador do Servidor e volte a verificar. Só se já não o tiver é que resta encerrar.';
 
+const OUTRA_NATUREZA =
+  'Não se pode continuar: o Registo externo tem séries abertas que não condizem com esta base de dados. Umas são de ensaio, sem valor fiscal, e as outras são para trabalhar a sério, e não se podem juntar. Encerre as séries: as que vieram do registo ficam fechadas, e as novas ficam certas para esta base.';
+
 /** Porque é que «Continuar» não aparece, e o que tentar antes de encerrar. */
 function porqueNaoContinua({ motivo, soEncerrar }: Registo) {
   if (soEncerrar === 'DESMENTIDO') return SO_ENCERRAR;
+  if (soEncerrar === 'OUTRA_NATUREZA') return OUTRA_NATUREZA;
   if (soEncerrar === 'DESTINO_SEM_RESPOSTA') return SEM_RESPOSTA;
   return motivo === 'REGISTO_EM_FALTA' ? SEM_PROVA_EM_FALTA : SEM_PROVA;
 }
@@ -78,7 +82,11 @@ const DECISOES: Record<Decisao, { nome: string; efeito: string }> = {
 };
 
 /** O que dizer de uma decisão que não respondeu com sucesso. */
-function explicar(falha: unknown) {
+function explicar(falha: unknown, decisao: Decisao) {
+  // A mensagem do código manda importar outra Licença, que aqui não resolve nada.
+  if (falha instanceof Recusa && falha.codigo === 'NATUREZA_DIFERENTE' && decisao === 'CONTINUAR') {
+    return aviso('Nada se decidiu: o Registo externo tem séries abertas que não condizem com esta base de dados. Só se pode encerrar.');
+  }
   if (falha instanceof Recusa && falha.codigo === 'NAO_ENCONTRADO') {
     return aviso('Já não há nada por decidir: veja a situação actual.');
   }
@@ -118,7 +126,7 @@ export function Numeracao() {
       await pedir('POST', '/series/decisao', { decisao } satisfies Esquemas['DecisaoDasSeries']);
       setFeito(true);
     } catch (falha) {
-      setErro(explicar(falha));
+      setErro(explicar(falha, decisao));
     }
     // Sempre: só se volta a decidir depois de ver como ficou.
     await refetch();
@@ -191,7 +199,7 @@ export function Numeracao() {
               </p>
               {/* Uma cópia à frente do registo não é outra história: o texto do disco diz melhor o que se passou. */}
               {data.motivo && !(data.soEncerrar === 'DESMENTIDO' && data.motivo === 'REGISTO_DIVERGENTE') && (
-                <p>{PORQUE[data.motivo][data.podeContinuar || data.soEncerrar === 'DESTINO_SEM_RESPOSTA' ? 1 : 0]}</p>
+                <p>{PORQUE[data.motivo][data.podeContinuar || data.soEncerrar === 'DESTINO_SEM_RESPOSTA' || data.soEncerrar === 'OUTRA_NATUREZA' ? 1 : 0]}</p>
               )}
               {data.soEncerrar === 'DESMENTIDO' && <p>{DESMENTIDO}</p>}
               {data.detectadoEm && <p>Detectado em {diaEHora(data.detectadoEm)}.</p>}
