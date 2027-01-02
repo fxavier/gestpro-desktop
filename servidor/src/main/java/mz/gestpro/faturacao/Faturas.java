@@ -17,6 +17,7 @@ import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UsoDoModulo;
 import mz.gestpro.nucleo.Clientes;
+import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.Lado;
 import mz.gestpro.nucleo.Lancamentos.Lancamento;
 import mz.gestpro.nucleo.Lancamentos.Partida;
@@ -46,8 +47,10 @@ class Faturas implements UsoDoModulo {
     private final Clientes clientes;
     private final Produtos produtos;
     private final TaxasDeIva taxas;
+    private final Lancamentos lancamentos;
 
-    Faturas(DSLContext bd, Documentos documentos, Clientes clientes, Produtos produtos, TaxasDeIva taxas) {
+    Faturas(DSLContext bd, Documentos documentos, Clientes clientes, Produtos produtos, TaxasDeIva taxas, Lancamentos lancamentos) {
+        this.lancamentos = lancamentos;
         this.bd = bd;
         this.documentos = documentos;
         this.clientes = clientes;
@@ -81,6 +84,7 @@ class Faturas implements UsoDoModulo {
 
         var cliente = clientes.paraCredito(pedido.cliente());
         taxas.exigirVigentes(LinhaDeFatura.taxas(pedido.linhas()), pedido.dataEmissao());
+        lancamentos.exigirPeriodoAberto(pedido.dataEmissao(), true);
         return documentos.emitir(Series.Tipo.FATURA, nova(id, pedido), registos(id, pedido.linhas()), pedido.dataEmissao(), cliente, autor, Faturas::lancamento);
     }
 

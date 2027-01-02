@@ -17,9 +17,12 @@ import mz.gestprobd.tables.Armazem.ArmazemPath;
 import mz.gestprobd.tables.CategoriaProduto.CategoriaProdutoPath;
 import mz.gestprobd.tables.ContagemStock.ContagemStockPath;
 import mz.gestprobd.tables.ContagemStockItem.ContagemStockItemPath;
+import mz.gestprobd.tables.CotacaoCompraLinha.CotacaoCompraLinhaPath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
 import mz.gestprobd.tables.MovimentoStock.MovimentoStockPath;
 import mz.gestprobd.tables.NotaCreditoLinha.NotaCreditoLinhaPath;
+import mz.gestprobd.tables.PedidoCompraLinha.PedidoCompraLinhaPath;
+import mz.gestprobd.tables.RequisicaoCompraLinha.RequisicaoCompraLinhaPath;
 import mz.gestprobd.tables.SaldoStock.SaldoStockPath;
 import mz.gestprobd.tables.VendaLinha.VendaLinhaPath;
 import mz.gestprobd.tables.records.ProdutoRecord;
@@ -237,6 +240,19 @@ public class Produto extends TableImpl<ProdutoRecord> {
         return _contagemStockItem;
     }
 
+    private transient CotacaoCompraLinhaPath _cotacaoCompraLinha;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>cotacao_compra_linha</code> table
+     */
+    public CotacaoCompraLinhaPath cotacaoCompraLinha() {
+        if (_cotacaoCompraLinha == null)
+            _cotacaoCompraLinha = new CotacaoCompraLinhaPath(this, null, Keys.COTACAO_COMPRA_LINHA__COTACAO_COMPRA_LINHA_PRODUTO_FKEY.getInverseKey());
+
+        return _cotacaoCompraLinha;
+    }
+
     private transient FaturaLinhaPath _faturaLinha;
 
     /**
@@ -273,6 +289,32 @@ public class Produto extends TableImpl<ProdutoRecord> {
             _notaCreditoLinha = new NotaCreditoLinhaPath(this, null, Keys.NOTA_CREDITO_LINHA__NOTA_CREDITO_LINHA_PRODUTO_FKEY.getInverseKey());
 
         return _notaCreditoLinha;
+    }
+
+    private transient PedidoCompraLinhaPath _pedidoCompraLinha;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pedido_compra_linha</code> table
+     */
+    public PedidoCompraLinhaPath pedidoCompraLinha() {
+        if (_pedidoCompraLinha == null)
+            _pedidoCompraLinha = new PedidoCompraLinhaPath(this, null, Keys.PEDIDO_COMPRA_LINHA__PEDIDO_COMPRA_LINHA_PRODUTO_FKEY.getInverseKey());
+
+        return _pedidoCompraLinha;
+    }
+
+    private transient RequisicaoCompraLinhaPath _requisicaoCompraLinha;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>requisicao_compra_linha</code> table
+     */
+    public RequisicaoCompraLinhaPath requisicaoCompraLinha() {
+        if (_requisicaoCompraLinha == null)
+            _requisicaoCompraLinha = new RequisicaoCompraLinhaPath(this, null, Keys.REQUISICAO_COMPRA_LINHA__REQUISICAO_COMPRA_LINHA_PRODUTO_FKEY.getInverseKey());
+
+        return _requisicaoCompraLinha;
     }
 
     private transient SaldoStockPath _saldoStock;

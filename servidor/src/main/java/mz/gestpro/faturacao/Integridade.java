@@ -41,7 +41,7 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class Integridade {
     static final int LOTE = 500, MAXIMO = 1000;
-    private static final Pattern NUMERO = Pattern.compile("[A-Z]+(-[A-Z0-9]{4})?/[0-9]{4}/[0-9]{6,}");
+    private static final Pattern NUMERO = Pattern.compile("(ENS-)?[A-Z]+(-[A-Z0-9]{4})?/[0-9]{4}/[0-9]{6,}");
     private static final String ANTES_DO_NUMERO = "\\b([Ff]atura|factura|crédito|débito) ";
 
     enum Motivo { HASH_NAO_BATE, NUMERO_EM_FALTA, NUMERO_ACIMA_DO_ULTIMO, TOTAIS_NAO_BATEM, LANCAMENTO_NAO_BATE, FATURA_EM_FALTA, LACUNA_NAO_BATE }

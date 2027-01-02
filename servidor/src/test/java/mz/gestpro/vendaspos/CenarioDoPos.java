@@ -281,7 +281,7 @@ abstract class CenarioDoPos extends CenarioDaApi {
         return false;
     }
 
-    private static void esperar(CountDownLatch sinal) {
+    static void esperar(CountDownLatch sinal) {
         try {
             assertThat(sinal.await(20, TimeUnit.SECONDS)).isTrue();
         } catch (InterruptedException e) {

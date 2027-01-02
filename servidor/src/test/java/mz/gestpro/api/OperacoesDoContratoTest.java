@@ -101,7 +101,7 @@ class OperacoesDoContratoTest {
         assertThat(obtidas).doesNotContainKeys(doContrato(true).keySet().toArray(String[]::new));
     }
 
-    /** {@code x-por-construir} diz que pista ainda a vai fazer. No fim da fase 2 não pode restar nenhuma. */
+    /** {@code x-por-construir} diz que ainda está por fazer. No fim da fase que a faz não pode restar nenhuma dela. */
     @SuppressWarnings("unchecked")
     private static Map<String, Declarada> doContrato(boolean porConstruir) throws Exception {
         Map<String, Object> yaml = new Yaml().load(Files.readString(Path.of("../docs/contratos/api-v1.yaml")));

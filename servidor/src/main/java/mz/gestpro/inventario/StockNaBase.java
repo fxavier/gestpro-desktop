@@ -42,7 +42,7 @@ class StockNaBase implements Stock {
     }
 
     /** Os {@code documento_tipo} da base. À mão só se escolhem {@code Manual}, {@code Perda} e {@code StockInicial}. */
-    enum Razao { Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual }
+    enum Razao { Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual, RecebimentoCompra }
 
     /** Com escalas fixas, dois movimentos iguais são {@code equals}: é assim que se reconhece um pedido repetido. */
     record Movimento(Tipo tipo, UUID produto, UUID armazem, BigDecimal quantidade, Razao razao, String motivo, BigDecimal custoUnitario) {
@@ -110,6 +110,17 @@ class StockNaBase implements Stock {
                 throw new IllegalArgumentException("A reposição passa do que a venda baixou");
             mover(documento, venda, new Movimento(Tipo.ENTRADA, l.produto(), armazemDaVenda(venda), l.quantidade(), Razao.DevolucaoVenda, motivo), autor);
         }
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void entrarDaRecepcao(UUID recepcao, UUID armazem, List<Recebida> linhas, UUID autor) {
+        armazens.exigirActivo(armazem);
+        var comStock = trancarComStock(linhas.stream().map(Recebida::produto).collect(Collectors.toSet()));
+        trancarSaldos(Set.of(armazem), comStock);
+        for (var l : linhas)
+            if (comStock.contains(l.produto()))
+                mover(recepcao, recepcao, new Movimento(Tipo.ENTRADA, l.produto(), armazem, l.quantidade(), Razao.RecebimentoCompra, null, l.custoUnitario()), autor);
     }
 
     @Override

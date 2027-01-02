@@ -22,6 +22,9 @@ class PapeisEPermissoesParidadeTest {
     private static final Map<String, Set<String>> A_MAIS = Map.of(
         "ADMIN", NOVAS, "GESTOR", NOVAS, "OPERADOR", Set.of("produtos:criar", "produtos:editar"), "FINANCEIRO", Set.of(CONTINGENCIA));
 
+    private static final String FOLHAS = "rh:payroll:read";
+    private static final Map<String, Set<String>> A_MENOS = Map.of("OPERADOR", Set.of(FOLHAS), "LEITURA", Set.of(FOLHAS));
+
     @Autowired DSLContext bd;
 
     @Test
@@ -40,6 +43,10 @@ class PapeisEPermissoesParidadeTest {
         A_MAIS.forEach((papel, permissoes) -> {
             assertThat(esperado.get(papel)).as("já não é diferença").doesNotContainAnyElementsOf(permissoes);
             esperado.merge(papel, permissoes, (a, b) -> Stream.concat(a.stream(), b.stream()).collect(toSet()));
+        });
+        A_MENOS.forEach((papel, permissoes) -> {
+            assertThat(esperado.get(papel)).as("já não é diferença").containsAll(permissoes);
+            esperado.computeIfPresent(papel, (p, todas) -> todas.stream().filter(x -> !permissoes.contains(x)).collect(toSet()));
         });
         var obtido = bd.selectFrom(PAPEL_PERMISSAO).fetchGroups(PAPEL_PERMISSAO.PAPEL, PAPEL_PERMISSAO.PERMISSAO)
             .entrySet().stream().collect(toMap(java.util.Map.Entry::getKey, e -> new HashSet<>(e.getValue())));

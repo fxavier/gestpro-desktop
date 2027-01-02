@@ -40,6 +40,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
+| `OPERADOR` e `LEITURA` não consultam folhas salariais nem recibos | Ambos com `rh:payroll:read` | Sem ela: os salários de todos só os vêem `ADMIN`, `GESTOR` e `FINANCEIRO` |
 | `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |
 | Fechar ou cancelar o caixa de outra pessoa | Ninguém pode | Quem tiver `caixa:fechar_de_outro` (ADMIN e GESTOR), ou com a aprovação por PIN de quem a tem; senão `APROVACAO_NECESSARIA`. A Auditoria guarda quem fechou e quem aprovou |
 | Vender no caixa de outra pessoa | `SESSAO_CAIXA_DE_OUTRO_UTILIZADOR` | O caixa é do terminal: cada operador vende nele com a sua sessão POS |

@@ -7,18 +7,36 @@ package mz.gestprobd;
 import java.util.Arrays;
 import java.util.List;
 
+import mz.gestprobd.tables.AprovacaoAprovador;
+import mz.gestprobd.tables.AprovacaoDecisao;
+import mz.gestprobd.tables.AprovacaoNivel;
+import mz.gestprobd.tables.ApuramentoIva;
+import mz.gestprobd.tables.ApuramentoIvaDeclaracao;
+import mz.gestprobd.tables.ApuramentoIvaEstorno;
+import mz.gestprobd.tables.ApuramentoIvaLinha;
 import mz.gestprobd.tables.Armazem;
 import mz.gestprobd.tables.CategoriaProduto;
 import mz.gestprobd.tables.ChaveDasCopias;
+import mz.gestprobd.tables.CircuitoAprovacao;
+import mz.gestprobd.tables.CircuitoAprovador;
+import mz.gestprobd.tables.CircuitoNivel;
 import mz.gestprobd.tables.Cliente;
 import mz.gestprobd.tables.CodigoEmparelhamento;
 import mz.gestprobd.tables.CodigoRecuperacao;
 import mz.gestprobd.tables.ContaBancaria;
+import mz.gestprobd.tables.ContaPagar;
+import mz.gestprobd.tables.ContaPagarCancelamento;
+import mz.gestprobd.tables.ContaPagarDocumento;
+import mz.gestprobd.tables.ContaPagarIva;
 import mz.gestprobd.tables.ContaPgc;
 import mz.gestprobd.tables.ContagemStock;
 import mz.gestprobd.tables.ContagemStockItem;
 import mz.gestprobd.tables.Copia;
 import mz.gestprobd.tables.CopiaConfig;
+import mz.gestprobd.tables.CotacaoCompra;
+import mz.gestprobd.tables.CotacaoCompraFornecedor;
+import mz.gestprobd.tables.CotacaoCompraLinha;
+import mz.gestprobd.tables.CotacaoCompraResposta;
 import mz.gestprobd.tables.DesbloqueioAplicado;
 import mz.gestprobd.tables.Diario;
 import mz.gestprobd.tables.Empresa;
@@ -26,6 +44,7 @@ import mz.gestprobd.tables.FalhaEntrada;
 import mz.gestprobd.tables.Fatura;
 import mz.gestprobd.tables.FaturaLinha;
 import mz.gestprobd.tables.FaturaPdf;
+import mz.gestprobd.tables.FechoPeriodo;
 import mz.gestprobd.tables.Fornecedor;
 import mz.gestprobd.tables.Importacao;
 import mz.gestprobd.tables.Impressao;
@@ -35,6 +54,7 @@ import mz.gestprobd.tables.LicencaRevisao;
 import mz.gestprobd.tables.ModuloDesligado;
 import mz.gestprobd.tables.MovimentoCaixa;
 import mz.gestprobd.tables.MovimentoStock;
+import mz.gestprobd.tables.Natureza;
 import mz.gestprobd.tables.NotaCredito;
 import mz.gestprobd.tables.NotaCreditoCancelamento;
 import mz.gestprobd.tables.NotaCreditoLinha;
@@ -46,20 +66,28 @@ import mz.gestprobd.tables.NotaDebitoLinha;
 import mz.gestprobd.tables.NotaDebitoPdf;
 import mz.gestprobd.tables.Origem;
 import mz.gestprobd.tables.PacoteTaxas;
+import mz.gestprobd.tables.PagamentoFornecedor;
 import mz.gestprobd.tables.Papel;
 import mz.gestprobd.tables.PapelPermissao;
 import mz.gestprobd.tables.Partida;
+import mz.gestprobd.tables.PedidoCompra;
+import mz.gestprobd.tables.PedidoCompraLinha;
 import mz.gestprobd.tables.PeriodoProvisorio;
 import mz.gestprobd.tables.Permissao;
 import mz.gestprobd.tables.Pin;
 import mz.gestprobd.tables.Posto;
 import mz.gestprobd.tables.Produto;
+import mz.gestprobd.tables.ReaberturaPeriodo;
 import mz.gestprobd.tables.Recebimento;
 import mz.gestprobd.tables.RecebimentoAnulacao;
+import mz.gestprobd.tables.RecepcaoCompra;
+import mz.gestprobd.tables.RecepcaoCompraLinha;
 import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
 import mz.gestprobd.tables.RegistoExterno;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.RequisicaoCompra;
+import mz.gestprobd.tables.RequisicaoCompraLinha;
 import mz.gestprobd.tables.Restauro;
 import mz.gestprobd.tables.SaldoStock;
 import mz.gestprobd.tables.SerieDocumento;
@@ -98,6 +126,41 @@ public class DefaultSchema extends SchemaImpl {
     public static final DefaultSchema DEFAULT_SCHEMA = new DefaultSchema();
 
     /**
+     * The table <code>aprovacao_aprovador</code>.
+     */
+    public final AprovacaoAprovador APROVACAO_APROVADOR = AprovacaoAprovador.APROVACAO_APROVADOR;
+
+    /**
+     * The table <code>aprovacao_decisao</code>.
+     */
+    public final AprovacaoDecisao APROVACAO_DECISAO = AprovacaoDecisao.APROVACAO_DECISAO;
+
+    /**
+     * The table <code>aprovacao_nivel</code>.
+     */
+    public final AprovacaoNivel APROVACAO_NIVEL = AprovacaoNivel.APROVACAO_NIVEL;
+
+    /**
+     * The table <code>apuramento_iva</code>.
+     */
+    public final ApuramentoIva APURAMENTO_IVA = ApuramentoIva.APURAMENTO_IVA;
+
+    /**
+     * The table <code>apuramento_iva_declaracao</code>.
+     */
+    public final ApuramentoIvaDeclaracao APURAMENTO_IVA_DECLARACAO = ApuramentoIvaDeclaracao.APURAMENTO_IVA_DECLARACAO;
+
+    /**
+     * The table <code>apuramento_iva_estorno</code>.
+     */
+    public final ApuramentoIvaEstorno APURAMENTO_IVA_ESTORNO = ApuramentoIvaEstorno.APURAMENTO_IVA_ESTORNO;
+
+    /**
+     * The table <code>apuramento_iva_linha</code>.
+     */
+    public final ApuramentoIvaLinha APURAMENTO_IVA_LINHA = ApuramentoIvaLinha.APURAMENTO_IVA_LINHA;
+
+    /**
      * The table <code>armazem</code>.
      */
     public final Armazem ARMAZEM = Armazem.ARMAZEM;
@@ -111,6 +174,21 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>chave_das_copias</code>.
      */
     public final ChaveDasCopias CHAVE_DAS_COPIAS = ChaveDasCopias.CHAVE_DAS_COPIAS;
+
+    /**
+     * The table <code>circuito_aprovacao</code>.
+     */
+    public final CircuitoAprovacao CIRCUITO_APROVACAO = CircuitoAprovacao.CIRCUITO_APROVACAO;
+
+    /**
+     * The table <code>circuito_aprovador</code>.
+     */
+    public final CircuitoAprovador CIRCUITO_APROVADOR = CircuitoAprovador.CIRCUITO_APROVADOR;
+
+    /**
+     * The table <code>circuito_nivel</code>.
+     */
+    public final CircuitoNivel CIRCUITO_NIVEL = CircuitoNivel.CIRCUITO_NIVEL;
 
     /**
      * The table <code>cliente</code>.
@@ -131,6 +209,26 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>conta_bancaria</code>.
      */
     public final ContaBancaria CONTA_BANCARIA = ContaBancaria.CONTA_BANCARIA;
+
+    /**
+     * The table <code>conta_pagar</code>.
+     */
+    public final ContaPagar CONTA_PAGAR = ContaPagar.CONTA_PAGAR;
+
+    /**
+     * The table <code>conta_pagar_cancelamento</code>.
+     */
+    public final ContaPagarCancelamento CONTA_PAGAR_CANCELAMENTO = ContaPagarCancelamento.CONTA_PAGAR_CANCELAMENTO;
+
+    /**
+     * The table <code>conta_pagar_documento</code>.
+     */
+    public final ContaPagarDocumento CONTA_PAGAR_DOCUMENTO = ContaPagarDocumento.CONTA_PAGAR_DOCUMENTO;
+
+    /**
+     * The table <code>conta_pagar_iva</code>.
+     */
+    public final ContaPagarIva CONTA_PAGAR_IVA = ContaPagarIva.CONTA_PAGAR_IVA;
 
     /**
      * The table <code>conta_pgc</code>.
@@ -156,6 +254,26 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>copia_config</code>.
      */
     public final CopiaConfig COPIA_CONFIG = CopiaConfig.COPIA_CONFIG;
+
+    /**
+     * The table <code>cotacao_compra</code>.
+     */
+    public final CotacaoCompra COTACAO_COMPRA = CotacaoCompra.COTACAO_COMPRA;
+
+    /**
+     * The table <code>cotacao_compra_fornecedor</code>.
+     */
+    public final CotacaoCompraFornecedor COTACAO_COMPRA_FORNECEDOR = CotacaoCompraFornecedor.COTACAO_COMPRA_FORNECEDOR;
+
+    /**
+     * The table <code>cotacao_compra_linha</code>.
+     */
+    public final CotacaoCompraLinha COTACAO_COMPRA_LINHA = CotacaoCompraLinha.COTACAO_COMPRA_LINHA;
+
+    /**
+     * The table <code>cotacao_compra_resposta</code>.
+     */
+    public final CotacaoCompraResposta COTACAO_COMPRA_RESPOSTA = CotacaoCompraResposta.COTACAO_COMPRA_RESPOSTA;
 
     /**
      * The table <code>desbloqueio_aplicado</code>.
@@ -191,6 +309,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>fatura_pdf</code>.
      */
     public final FaturaPdf FATURA_PDF = FaturaPdf.FATURA_PDF;
+
+    /**
+     * The table <code>fecho_periodo</code>.
+     */
+    public final FechoPeriodo FECHO_PERIODO = FechoPeriodo.FECHO_PERIODO;
 
     /**
      * The table <code>fornecedor</code>.
@@ -236,6 +359,11 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>movimento_stock</code>.
      */
     public final MovimentoStock MOVIMENTO_STOCK = MovimentoStock.MOVIMENTO_STOCK;
+
+    /**
+     * The table <code>natureza</code>.
+     */
+    public final Natureza NATUREZA = Natureza.NATUREZA;
 
     /**
      * The table <code>nota_credito</code>.
@@ -293,6 +421,11 @@ public class DefaultSchema extends SchemaImpl {
     public final PacoteTaxas PACOTE_TAXAS = PacoteTaxas.PACOTE_TAXAS;
 
     /**
+     * The table <code>pagamento_fornecedor</code>.
+     */
+    public final PagamentoFornecedor PAGAMENTO_FORNECEDOR = PagamentoFornecedor.PAGAMENTO_FORNECEDOR;
+
+    /**
      * The table <code>papel</code>.
      */
     public final Papel PAPEL = Papel.PAPEL;
@@ -306,6 +439,16 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>partida</code>.
      */
     public final Partida PARTIDA = Partida.PARTIDA;
+
+    /**
+     * The table <code>pedido_compra</code>.
+     */
+    public final PedidoCompra PEDIDO_COMPRA = PedidoCompra.PEDIDO_COMPRA;
+
+    /**
+     * The table <code>pedido_compra_linha</code>.
+     */
+    public final PedidoCompraLinha PEDIDO_COMPRA_LINHA = PedidoCompraLinha.PEDIDO_COMPRA_LINHA;
 
     /**
      * The table <code>periodo_provisorio</code>.
@@ -333,6 +476,11 @@ public class DefaultSchema extends SchemaImpl {
     public final Produto PRODUTO = Produto.PRODUTO;
 
     /**
+     * The table <code>reabertura_periodo</code>.
+     */
+    public final ReaberturaPeriodo REABERTURA_PERIODO = ReaberturaPeriodo.REABERTURA_PERIODO;
+
+    /**
      * The table <code>recebimento</code>.
      */
     public final Recebimento RECEBIMENTO = Recebimento.RECEBIMENTO;
@@ -341,6 +489,16 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>recebimento_anulacao</code>.
      */
     public final RecebimentoAnulacao RECEBIMENTO_ANULACAO = RecebimentoAnulacao.RECEBIMENTO_ANULACAO;
+
+    /**
+     * The table <code>recepcao_compra</code>.
+     */
+    public final RecepcaoCompra RECEPCAO_COMPRA = RecepcaoCompra.RECEPCAO_COMPRA;
+
+    /**
+     * The table <code>recepcao_compra_linha</code>.
+     */
+    public final RecepcaoCompraLinha RECEPCAO_COMPRA_LINHA = RecepcaoCompraLinha.RECEPCAO_COMPRA_LINHA;
 
     /**
      * The table <code>registo_acesso</code>.
@@ -361,6 +519,16 @@ public class DefaultSchema extends SchemaImpl {
      * The table <code>relogio</code>.
      */
     public final Relogio RELOGIO = Relogio.RELOGIO;
+
+    /**
+     * The table <code>requisicao_compra</code>.
+     */
+    public final RequisicaoCompra REQUISICAO_COMPRA = RequisicaoCompra.REQUISICAO_COMPRA;
+
+    /**
+     * The table <code>requisicao_compra_linha</code>.
+     */
+    public final RequisicaoCompraLinha REQUISICAO_COMPRA_LINHA = RequisicaoCompraLinha.REQUISICAO_COMPRA_LINHA;
 
     /**
      * The table <code>restauro</code>.
@@ -465,18 +633,36 @@ public class DefaultSchema extends SchemaImpl {
     @Override
     public final List<Table<?>> getTables() {
         return Arrays.asList(
+            AprovacaoAprovador.APROVACAO_APROVADOR,
+            AprovacaoDecisao.APROVACAO_DECISAO,
+            AprovacaoNivel.APROVACAO_NIVEL,
+            ApuramentoIva.APURAMENTO_IVA,
+            ApuramentoIvaDeclaracao.APURAMENTO_IVA_DECLARACAO,
+            ApuramentoIvaEstorno.APURAMENTO_IVA_ESTORNO,
+            ApuramentoIvaLinha.APURAMENTO_IVA_LINHA,
             Armazem.ARMAZEM,
             CategoriaProduto.CATEGORIA_PRODUTO,
             ChaveDasCopias.CHAVE_DAS_COPIAS,
+            CircuitoAprovacao.CIRCUITO_APROVACAO,
+            CircuitoAprovador.CIRCUITO_APROVADOR,
+            CircuitoNivel.CIRCUITO_NIVEL,
             Cliente.CLIENTE,
             CodigoEmparelhamento.CODIGO_EMPARELHAMENTO,
             CodigoRecuperacao.CODIGO_RECUPERACAO,
             ContaBancaria.CONTA_BANCARIA,
+            ContaPagar.CONTA_PAGAR,
+            ContaPagarCancelamento.CONTA_PAGAR_CANCELAMENTO,
+            ContaPagarDocumento.CONTA_PAGAR_DOCUMENTO,
+            ContaPagarIva.CONTA_PAGAR_IVA,
             ContaPgc.CONTA_PGC,
             ContagemStock.CONTAGEM_STOCK,
             ContagemStockItem.CONTAGEM_STOCK_ITEM,
             Copia.COPIA,
             CopiaConfig.COPIA_CONFIG,
+            CotacaoCompra.COTACAO_COMPRA,
+            CotacaoCompraFornecedor.COTACAO_COMPRA_FORNECEDOR,
+            CotacaoCompraLinha.COTACAO_COMPRA_LINHA,
+            CotacaoCompraResposta.COTACAO_COMPRA_RESPOSTA,
             DesbloqueioAplicado.DESBLOQUEIO_APLICADO,
             Diario.DIARIO,
             Empresa.EMPRESA,
@@ -484,6 +670,7 @@ public class DefaultSchema extends SchemaImpl {
             Fatura.FATURA,
             FaturaLinha.FATURA_LINHA,
             FaturaPdf.FATURA_PDF,
+            FechoPeriodo.FECHO_PERIODO,
             Fornecedor.FORNECEDOR,
             Importacao.IMPORTACAO,
             Impressao.IMPRESSAO,
@@ -493,6 +680,7 @@ public class DefaultSchema extends SchemaImpl {
             ModuloDesligado.MODULO_DESLIGADO,
             MovimentoCaixa.MOVIMENTO_CAIXA,
             MovimentoStock.MOVIMENTO_STOCK,
+            Natureza.NATUREZA,
             NotaCredito.NOTA_CREDITO,
             NotaCreditoCancelamento.NOTA_CREDITO_CANCELAMENTO,
             NotaCreditoLinha.NOTA_CREDITO_LINHA,
@@ -504,20 +692,28 @@ public class DefaultSchema extends SchemaImpl {
             NotaDebitoPdf.NOTA_DEBITO_PDF,
             Origem.ORIGEM,
             PacoteTaxas.PACOTE_TAXAS,
+            PagamentoFornecedor.PAGAMENTO_FORNECEDOR,
             Papel.PAPEL,
             PapelPermissao.PAPEL_PERMISSAO,
             Partida.PARTIDA,
+            PedidoCompra.PEDIDO_COMPRA,
+            PedidoCompraLinha.PEDIDO_COMPRA_LINHA,
             PeriodoProvisorio.PERIODO_PROVISORIO,
             Permissao.PERMISSAO,
             Pin.PIN,
             Posto.POSTO,
             Produto.PRODUTO,
+            ReaberturaPeriodo.REABERTURA_PERIODO,
             Recebimento.RECEBIMENTO,
             RecebimentoAnulacao.RECEBIMENTO_ANULACAO,
+            RecepcaoCompra.RECEPCAO_COMPRA,
+            RecepcaoCompraLinha.RECEPCAO_COMPRA_LINHA,
             RegistoAcesso.REGISTO_ACESSO,
             RegistoAuditoria.REGISTO_AUDITORIA,
             RegistoExterno.REGISTO_EXTERNO,
             Relogio.RELOGIO,
+            RequisicaoCompra.REQUISICAO_COMPRA,
+            RequisicaoCompraLinha.REQUISICAO_COMPRA_LINHA,
             Restauro.RESTAURO,
             SaldoStock.SALDO_STOCK,
             SerieDocumento.SERIE_DOCUMENTO,

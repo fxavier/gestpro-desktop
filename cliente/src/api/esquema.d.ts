@@ -586,6 +586,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/contabilidade/periodos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os meses com movimento ou com apuramento, do mais recente para o mais antigo. Um mês não precisa de ser criado. */
+        get: operations["listarPeriodos"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        /** @description Traz também o que falta para o fechar. Um mês sem movimento existe na mesma, ABERTO. */
+        get: operations["consultarPeriodo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}/iva": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Salda as contas do IVA das vendas do mês e lança o apuramento no último instante dele. Não há custo das vendas, nem IVA das compras: o valor é o «IVA liquidado nas vendas», nunca «a pagar».
+         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
+         */
+        post: operations["apurarIva"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}/iva/estorno": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Só o do último mês apurado, por declarar e por fechar.
+         *     Recusas: PERIODO_NAO_APURADO, PERIODO_FECHADO, PERIODO_SEGUINTE_APURADO, IVA_JA_DECLARADO.
+         */
+        post: operations["estornarApuramentoDoIva"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}/iva/declaracao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Regista que a declaração foi entregue fora do sistema. É definitivo, e pode fazer-se antes ou depois do fecho. `entregueEm` não é anterior ao fim do mês nem futura: PEDIDO_INVALIDO.
+         *     Recusas: PERIODO_NAO_APURADO, IVA_JA_DECLARADO.
+         */
+        post: operations["declararIva"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}/iva/mapa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        /** @description O do apuramento activo, tal como ficou gravado. PERIODO_NAO_APURADO se não houver. */
+        get: operations["exportarMapaDoIva"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}/fecho": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe.
+         *     Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
+         *     Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
+         */
+        post: operations["fecharPeriodo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contabilidade/periodos/{mes}/reabertura": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Só o último mês fechado; um mês saltado, sem fecho próprio, dá PERIODO_NAO_FECHADO. Não desfaz o apuramento: para emitir nesse mês é preciso também estorná-lo.
+         *     Recusas: PERIODO_NAO_FECHADO, PERIODO_SEGUINTE_FECHADO, IVA_JA_DECLARADO.
+         */
+        post: operations["reabrirPeriodo"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/faturas": {
         parameters: {
             query?: never;
@@ -1423,7 +1589,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA. */
+        /**
+         * @description Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA.
+         *     Recusado com NC_PERIODO_IVA_APURADO se o mês da nota tiver o IVA apurado, ou estiver fechado ou saltado: corrige-se com outro documento.
+         */
         post: operations["cancelarNotaDeCredito"];
         delete?: never;
         options?: never;
@@ -1523,7 +1692,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Como a de crédito. Só por receber: NOTA_JA_TERMINADA. */
+        /** @description Como a de crédito. Só por receber: NOTA_JA_TERMINADA. Pelo mês da nota, recusa-se com ND_PERIODO_IVA_APURADO. */
         post: operations["cancelarNotaDeDebito"];
         delete?: never;
         options?: never;
@@ -2279,6 +2448,670 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/compras/circuitos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listarCircuitos"];
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO (`nomes` nos detalhes, aqui e onde quer que apareça).
+         */
+        post: operations["criarCircuito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/circuitos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Substitui todos os níveis e não mexe no que já corre. O `tipo` não muda.
+         *     Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO.
+         */
+        put: operations["alterarCircuito"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/circuitos/{id}/activacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Recusas: CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO. */
+        post: operations["activarCircuito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/aprovadores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Os utilizadores activos que podem aprovar compras, por nome. */
+        get: operations["listarAprovadores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/requisicoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Da mais recente para a mais antiga, 50 por página. */
+        get: operations["listarRequisicoes"];
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Recusa: VALOR_DEMASIADO_GRANDE se o valor estimado chegar a 10 000 000 000 000.
+         */
+        post: operations["criarRequisicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/requisicoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarRequisicao"];
+        /**
+         * @description Só o cabeçalho, em RASCUNHO. A `data` fica no mesmo ano: PEDIDO_INVALIDO.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        put: operations["alterarRequisicao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/requisicoes/{id}/submissao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description De RASCUNHO para EM_APROVACAO, ou APROVADA se não houver circuito activo.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusa: APROVADOR_SEM_PERMISSAO.
+         */
+        post: operations["submeterRequisicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/requisicoes/{id}/decisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Só o nível corrente decide, uma vez cada pessoa. Uma rejeição acaba com o documento.
+         *     Recusa: APROVACAO_ENCERRADA.
+         */
+        post: operations["decidirRequisicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/requisicoes/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Em RASCUNHO, EM_APROVACAO ou APROVADA.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        post: operations["cancelarRequisicao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/cotacoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Da mais recente para a mais antiga, 50 por página. `VENCIDA` calcula-se: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas. */
+        get: operations["listarCotacoes"];
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Recusa: FORNECEDOR_INACTIVO. Depois de criada não há como convidar mais ninguém.
+         */
+        post: operations["criarCotacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/cotacoes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarCotacao"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/cotacoes/{id}/envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description De RASCUNHO para ENVIADA.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_VENCIDA, COTACAO_SEM_FORNECEDORES.
+         */
+        post: operations["enviarCotacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/cotacoes/{id}/respostas/{fornecedor}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                fornecedor: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * @description Em ENVIADA ou RESPONDIDA. Substitui a resposta inteira do fornecedor.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VALOR_DEMASIADO_GRANDE.
+         */
+        put: operations["registarRespostaDaCotacao"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/cotacoes/{id}/adjudicacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Em RESPONDIDA.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VENCEDOR_SEM_RESPOSTA, COTACAO_INCOMPLETA se ele não deu preço a todas as linhas.
+         */
+        post: operations["adjudicarCotacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/cotacoes/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Em RASCUNHO, ENVIADA ou RESPONDIDA, mesmo vencida.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        post: operations["cancelarCotacao"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Do mais recente para o mais antigo, 50 por página. */
+        get: operations["listarPedidosDeCompra"];
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Recusas: FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, DESCONTO_EXCEDE_A_LINHA, VALOR_DEMASIADO_GRANDE.
+         */
+        post: operations["criarPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/conversao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Uma requisição APROVADA e uma cotação ADJUDICADA, dela ou sem requisição, dão um só pedido, com a data de hoje e as linhas da cotação.
+         *     COTACAO_DE_OUTRA_REQUISICAO só se a cotação tiver requisição e não for esta.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, VALOR_DEMASIADO_GRANDE.
+         */
+        post: operations["converterEmPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        /** @description Com as recepções e a dívida de cada uma. */
+        get: operations["consultarPedidoDeCompra"];
+        /**
+         * @description Só o cabeçalho, em RASCUNHO.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        put: operations["alterarPedidoDeCompra"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/envio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description De RASCUNHO para ENVIADO. Com um circuito activo, fica à espera das aprovações.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusa: APROVADOR_SEM_PERMISSAO.
+         */
+        post: operations["enviarPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/decisao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description O último quórum põe-no CONFIRMADO; uma rejeição, CANCELADO.
+         *     Recusa: APROVACAO_ENCERRADA.
+         */
+        post: operations["decidirPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/confirmacao": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description De ENVIADO para CONFIRMADO.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusa: PEDIDO_EM_APROVACAO.
+         */
+        post: operations["confirmarPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/transito": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description De CONFIRMADO para EM_TRANSITO.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        post: operations["porPedidoDeCompraEmTransito"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/recepcoes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     O stock entra, a dívida nasce e o pedido muda de estado, numa só transacção. A dívida é consequência da recepção: quem recebe não precisa de permissão de contas a pagar.
+         *     Em EM_TRANSITO ou RECEBIDO_PARCIAL.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         *     Recusas: QUANTIDADE_EXCEDIDA, RECEPCAO_ANTERIOR_AO_PEDIDO, ARMAZEM_INACTIVO, PERIODO_FECHADO.
+         */
+        post: operations["receberPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Em RASCUNHO, ENVIADO ou CONFIRMADO. A requisição de que nasceu fica CONVERTIDA.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        post: operations["cancelarPedidoDeCompra"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/compras/pedidos/{id}/fecho-em-falta": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Em RECEBIDO_PARCIAL: o que falta já não vem.
+         *     Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+         */
+        post: operations["fecharPedidoDeCompraEmFalta"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Da que vence primeiro para a que vence depois, 50 por página. */
+        get: operations["listarContasAPagar"];
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     Regista à mão uma dívida que não nasceu de uma recepção. Se o mês do documento já não aceitar lançamentos, lança com a data de hoje: `lancadaEm` di-lo.
+         *     Recusas: CONTA_DEBITO_INVALIDA, IVA_NAO_BATE, TAXA_IVA_SEM_VIGENCIA, VENCIMENTO_ANTERIOR_A_EMISSAO, DOCUMENTO_DO_FORNECEDOR_REPETIDO.
+         */
+        post: operations["registarContaAPagar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar/contas-a-debitar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443. */
+        get: operations["listarContasADebitar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar/antiguidade": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Por fornecedor, em dias civis de Maputo depois do vencimento. Só o que está em falta. */
+        get: operations["consultarAntiguidadeDasContasAPagar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get: operations["consultarContaAPagar"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar/{id}/cancelamento": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description Estorna com a data de hoje.
+         *     Recusas: CONTA_DE_RECEPCAO, CONTA_COM_PAGAMENTOS, CONTA_A_PAGAR_TERMINADA.
+         */
+        post: operations["cancelarContaAPagar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/contas-a-pagar/{id}/pagamentos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * @description O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+         *     O dinheiro exige também caixa:operar e uma sessão de caixa aberta deste Posto; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, SALDO_DE_CAIXA_INSUFICIENTE, CONTA_BANCARIA_INVALIDA.
+         *     Recusas: CONTA_A_PAGAR_TERMINADA, PAGAMENTO_EXCEDE_SALDO, PAGAMENTO_ANTERIOR_A_EMISSAO, PERIODO_FECHADO.
+         */
+        post: operations["pagarContaAPagar"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2299,9 +3132,11 @@ export interface components {
             detalhes?: {
                 [key: string]: string;
             };
+            /** @description Só com PERIODO_COM_IMPEDIMENTOS. Todos de uma vez */
+            impedimentos?: components["schemas"]["Impedimento"][];
         };
         /** @enum {string} */
-        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL" | "PERIODO_PROVISORIO_INDISPONIVEL" | "PERIODO_PROVISORIO_JA_USADO" | "EXPORTACAO_EM_CURSO";
+        CodigoErro: "PEDIDO_INVALIDO" | "NAO_ENCONTRADO" | "ERRO_INTERNO" | "BASE_DADOS_INDISPONIVEL" | "SESSAO_INVALIDA" | "CREDENCIAIS_INVALIDAS" | "CONTA_BLOQUEADA" | "CODIGO_ARRANQUE_INVALIDO" | "ARRANQUE_JA_FEITO" | "CODIGO_RECUPERACAO_INVALIDO" | "SEM_PERMISSAO" | "NOME_UTILIZADOR_EM_USO" | "ULTIMO_ADMINISTRADOR" | "LIMITE_DE_UTILIZADORES" | "INSTALACAO_EM_LEITURA" | "RELOGIO_RECUADO" | "MODULO_DESLIGADO" | "MODULO_INDISPONIVEL" | "MODULO_EM_LEITURA" | "MODULO_COM_DEPENDENTES" | "MODULO_SEM_DIREITO" | "MODULO_DEPENDENCIA_INACTIVA" | "NUCLEO_NAO_SE_DESLIGA" | "LICENCA_ILEGIVEL" | "CHAVE_DESCONHECIDA" | "ASSINATURA_INVALIDA" | "VERSAO_NAO_SUPORTADA" | "SEM_VALIDADE" | "OUTRA_INSTALACAO" | "REVISAO_INFERIOR" | "REVISAO_EM_CONFLITO" | "DESBLOQUEIO_JA_USADO" | "EMPRESA_POR_PREENCHER" | "NUIT_EM_USO" | "SKU_EM_USO" | "CLIENTE_NAO_ATIVO" | "TAXA_IVA_SEM_VIGENCIA" | "MOTIVO_ISENCAO_EM_FALTA" | "DESCONTO_EXCEDE_A_LINHA" | "VENCIMENTO_ANTERIOR_A_EMISSAO" | "SERIE_NAO_ENCONTRADA" | "DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE" | "PDF_POR_GERAR" | "VALOR_DEMASIADO_GRANDE" | "FATURA_JA_EMITIDA" | "PDF_ALTERADO" | "FATURA_ALTERADA" | "SERIE_INCOMPLETA" | "CATEGORIA_EM_USO" | "CODIGO_BARRAS_EM_USO" | "CONTA_VENDAS_INVALIDA" | "ARMAZEM_EM_USO" | "ARMAZEM_INACTIVO" | "LIMITE_DE_ARMAZENS" | "PRODUTO_SEM_STOCK" | "STOCK_INSUFICIENTE" | "STOCK_INICIAL_REPETIDO" | "MOVIMENTO_JA_REGISTADO" | "CONTAGEM_EM_ABERTO" | "CONTAGEM_NAO_ABERTA" | "CONTAGEM_POR_RECONCILIAR" | "ITEM_POR_CONTAR" | "ITENS_PENDENTES" | "DISCREPANCIA_SEM_APROVACAO" | "TERMINAL_EM_USO" | "TERMINAL_INACTIVO" | "TERMINAL_COM_CAIXA_ABERTO" | "SESSAO_CAIXA_FECHADA" | "SESSAO_CAIXA_DE_OUTRO" | "CAIXA_COM_MOVIMENTOS" | "SALDO_DE_CAIXA_INSUFICIENTE" | "OPERACAO_JA_REGISTADA" | "PAGAMENTO_EXCEDE_SALDO" | "PAGAMENTO_ANTERIOR_A_EMISSAO" | "MEIO_PAGAMENTO_SEM_PERMISSAO" | "CONTA_BANCARIA_INVALIDA" | "RECEBIMENTO_JA_ANULADO" | "RECEBIMENTO_JA_DEVOLVIDO" | "NC_EXCEDE_FATURA" | "NOTA_ANTERIOR_A_FATURA" | "DEVOLUCAO_SEM_MEIO" | "NOTA_JA_TERMINADA" | "CONTA_CREDITO_INVALIDA" | "FATURA_DE_OUTRO_CLIENTE" | "CLIENTE_COM_DIVIDA" | "CLIENTE_TECNICO" | "FORNECEDOR_EM_USO" | "CONTA_BANCARIA_EM_USO" | "IMPORTACAO_REPETIDA" | "FICHEIRO_ILEGIVEL" | "TERMINAL_SEM_CAIXA" | "TERMINAL_SEM_ARMAZEM" | "SESSAO_POS_FECHADA" | "SESSAO_POS_DE_OUTRO" | "PAGAMENTOS_NAO_BATEM_TOTAL" | "CLIENTE_OBRIGATORIO" | "PRODUTO_INACTIVO" | "VENDA_JA_ANULADA" | "VENDA_COM_NOTA_CREDITO" | "POSTO_NAO_EMPARELHADO" | "CODIGO_EMPARELHAMENTO_INVALIDO" | "LIMITE_DE_POSTOS" | "POSTO_EM_USO" | "NOME_DE_POSTO_EM_USO" | "TERMINAL_DE_OUTRO_POSTO" | "EXIGE_PALAVRA_PASSE" | "PIN_ERRADO" | "PIN_BLOQUEADO" | "PIN_FRACO" | "APROVACAO_NECESSARIA" | "PRODUTO_COM_STOCK" | "TAXAS_ILEGIVEIS" | "PACOTE_ANTERIOR" | "PACOTE_EM_CONFLITO" | "TAXAS_INCOMPLETAS" | "SERIES_POR_CONFIRMAR" | "REGISTO_DE_SERIES_INDISPONIVEL" | "SEM_PROVA" | "PAPEL_JA_REGISTADO" | "TOTAL_DIFERENTE_DO_PAPEL" | "FATURA_SEM_PDF" | "COPIAS_SEM_DESTINO" | "COPIAS_SEM_CODIGO" | "COPIAS_SEM_ESCOLHA" | "COPIA_EM_CURSO" | "DESTINO_DAS_COPIAS_INDISPONIVEL" | "PERIODO_PROVISORIO_INDISPONIVEL" | "PERIODO_PROVISORIO_JA_USADO" | "EXPORTACAO_EM_CURSO" | "PERIODO_FECHADO" | "PERIODO_IVA_APURADO" | "PERIODO_POR_TERMINAR" | "PERIODO_COM_IMPEDIMENTOS" | "PERIODO_JA_FECHADO" | "PERIODO_NAO_FECHADO" | "PERIODO_SEGUINTE_FECHADO" | "PERIODO_JA_APURADO" | "PERIODO_NAO_APURADO" | "PERIODO_ANTERIOR_POR_APURAR" | "PERIODO_SEGUINTE_APURADO" | "IVA_JA_DECLARADO" | "NC_PERIODO_IVA_APURADO" | "ND_PERIODO_IVA_APURADO" | "PRORATA_NAO_SUPORTADO" | "NATUREZA_DIFERENTE" | "ACTUALIZACAO_EM_CURSO" | "DEMASIADAS_DESCARGAS" | "DOCUMENTO_NOUTRO_ESTADO" | "CIRCUITO_EM_USO" | "CIRCUITO_ACTIVO_REPETIDO" | "APROVADOR_SEM_PERMISSAO" | "APROVACAO_ENCERRADA" | "PEDIDO_EM_APROVACAO" | "FORNECEDOR_INACTIVO" | "COTACAO_SEM_FORNECEDORES" | "FORNECEDOR_NAO_CONVIDADO" | "COTACAO_VENCIDA" | "VENCEDOR_SEM_RESPOSTA" | "COTACAO_DE_OUTRA_REQUISICAO" | "COTACAO_INCOMPLETA" | "COTACAO_JA_CONVERTIDA" | "QUANTIDADE_EXCEDIDA" | "RECEPCAO_ANTERIOR_AO_PEDIDO" | "CONTA_DEBITO_INVALIDA" | "IVA_NAO_BATE" | "DOCUMENTO_DO_FORNECEDOR_REPETIDO" | "CONTA_DE_RECEPCAO" | "CONTA_COM_PAGAMENTOS" | "CONTA_A_PAGAR_TERMINADA";
         /** @description Só na resposta à emissão, quando o crédito utilizado pelo cliente ficou acima do limite dele. Não impede nada. Ao repetir o pedido pode faltar, e nas consultas falta sempre. */
         AvisoDeCredito: {
             utilizado: components["schemas"]["Dinheiro"];
@@ -2889,7 +3724,7 @@ export interface components {
             tipo: "ENTRADA" | "SAIDA" | "TRANSFERENCIA_ENTRADA" | "TRANSFERENCIA_SAIDA";
             quantidade: components["schemas"]["Quantidade"];
             /** @enum {string} */
-            documentoTipo: "Venda" | "DevolucaoVenda" | "AjusteInventario" | "StockInicial" | "Perda" | "Manual";
+            documentoTipo: "Venda" | "DevolucaoVenda" | "AjusteInventario" | "StockInicial" | "Perda" | "Manual" | "RecebimentoCompra";
             /** Format: uuid */
             documento?: string;
             motivo?: string;
@@ -3773,6 +4608,829 @@ export interface components {
             itens: components["schemas"]["Impressao"][];
             /** @description De todas as páginas */
             total: number;
+        };
+        /** @description O que falta acabar antes de fechar um mês */
+        Impedimento: {
+            /** @enum {string} */
+            codigo: "IVA_POR_APURAR" | "MES_ANTERIOR_ABERTO" | "BALANCETE_DESEQUILIBRADO" | "SERIES_POR_CONFIRMAR" | "INTEGRIDADE_POR_VERIFICAR" | "INTEGRIDADE_FALHADA" | "CAIXA_ABERTO";
+            /** @description Só as chaves do seu código. Nos outros vem vazio. */
+            dados: {
+                /** @description Em MES_ANTERIOR_ABERTO, sempre: o mais antigo por fechar */
+                mes?: string;
+                /** @description Em CAIXA_ABERTO, sempre: os Terminais POS com a sessão por fechar, por nome */
+                terminais?: {
+                    /** Format: uuid */
+                    id: string;
+                    nome: string;
+                }[];
+            };
+        };
+        Periodo: {
+            mes: string;
+            /**
+             * @description Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também
+             * @enum {string}
+             */
+            estado: "ABERTO" | "IVA_APURADO" | "FECHADO";
+            /** @description O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha */
+            saltado: boolean;
+            /** @description O activo */
+            apuramento?: components["schemas"]["ApuramentoDoIva"];
+            /** @description O que está em vigor */
+            fecho?: components["schemas"]["FechoDoPeriodo"];
+            /** @description A última, enquanto o mês não se fechar outra vez */
+            reabertura?: components["schemas"]["ReaberturaDoPeriodo"];
+        };
+        PeriodoComImpedimentos: {
+            mes: string;
+            /**
+             * @description Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também
+             * @enum {string}
+             */
+            estado: "ABERTO" | "IVA_APURADO" | "FECHADO";
+            /** @description O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha */
+            saltado: boolean;
+            /** @description O activo */
+            apuramento?: components["schemas"]["ApuramentoDoIva"];
+            /** @description O que está em vigor */
+            fecho?: components["schemas"]["FechoDoPeriodo"];
+            /** @description A última, enquanto o mês não se fechar outra vez */
+            reabertura?: components["schemas"]["ReaberturaDoPeriodo"];
+            /** @description Para o fechar. Vazio num mês já fechado ou saltado */
+            impedimentos: components["schemas"]["Impedimento"][];
+        };
+        LinhaDoApuramento: {
+            conta: string;
+            taxa?: components["schemas"]["Taxa"];
+            base?: components["schemas"]["Saldo"];
+            imposto: components["schemas"]["Saldo"];
+            /** @description Entre o imposto lançado e o dos documentos, só acima de 0,01 */
+            divergencia?: components["schemas"]["Saldo"];
+        };
+        ApuramentoDoIva: {
+            /** Format: uuid */
+            id: string;
+            versao: number;
+            liquidado: components["schemas"]["Saldo"];
+            dedutivel: components["schemas"]["Saldo"];
+            regularizacoes: components["schemas"]["Saldo"];
+            creditoAnterior: components["schemas"]["Dinheiro"];
+            /** @description Positivo: a favor do Estado */
+            saldo: components["schemas"]["Saldo"];
+            /** @description O IVA das compras não entrou: desconta-se fora do sistema */
+            semIvaDasCompras: boolean;
+            /**
+             * Format: uuid
+             * @description Falta se não havia nada para saldar
+             */
+            lancamento?: string;
+            linhas: components["schemas"]["LinhaDoApuramento"][];
+            /** Format: uuid */
+            por: string;
+            /** @description O nome de hoje de quem apurou */
+            porNome: string;
+            /** Format: date-time */
+            em: string;
+            declaracao?: components["schemas"]["DeclaracaoDoIva"];
+        };
+        DeclaracaoDoIva: {
+            /** Format: date */
+            entregueEm: string;
+            referencia: string;
+        };
+        FechoDoPeriodo: {
+            /** Format: uuid */
+            id: string;
+            versao: number;
+            /** Format: uuid */
+            apuramento: string;
+            balancete: components["schemas"]["LinhaDoBalanceteGravado"][];
+            /** @description O fecho é do IVA e das receitas, não um apuramento de resultado */
+            semCustoDasVendas: boolean;
+            integridadeAceite?: string;
+            /** Format: uuid */
+            por: string;
+            /** @description O nome de hoje de quem fechou */
+            porNome: string;
+            /** Format: date-time */
+            em: string;
+        };
+        ReaberturaDoPeriodo: {
+            motivo: string;
+            /** Format: uuid */
+            por: string;
+            /** @description O nome de hoje de quem reabriu */
+            porNome: string;
+            /** Format: date-time */
+            em: string;
+        };
+        LinhaDoBalanceteGravado: {
+            conta: string;
+            debitos: components["schemas"]["Dinheiro"];
+            creditos: components["schemas"]["Dinheiro"];
+            /** @description Acumulado, segundo a natureza da conta */
+            saldo: components["schemas"]["Saldo"];
+        };
+        NovoFecho: {
+            /** Format: uuid */
+            id: string;
+            /** @description O motivo de fechar com INTEGRIDADE_FALHADA. Exige financas:periodo:reabrir */
+            integridadeAceite?: string;
+        };
+        MotivoDoPeriodo: {
+            motivo: string;
+        };
+        MotivoDeCompra: {
+            motivo: string;
+        };
+        Aprovador: {
+            /** Format: uuid */
+            id: string;
+            nome: string;
+        };
+        NivelDoCircuito: {
+            /** @description Sem repetir */
+            nivel: number;
+            nome: string;
+            /** @description Incluído */
+            minimo: components["schemas"]["Preco"];
+            /** @description Incluído. Maior do que o mínimo */
+            maximo: components["schemas"]["Preco"];
+            /** @enum {string} */
+            quorum: "QUALQUER_UM" | "TODOS" | "MAIORIA";
+            aprovadores: string[];
+        };
+        DadosDoCircuito: {
+            nome: string;
+            activo: boolean;
+            niveis: components["schemas"]["NivelDoCircuito"][];
+        };
+        NovoCircuito: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "REQUISICAO_COMPRA" | "PEDIDO_COMPRA";
+            nome: string;
+            activo: boolean;
+            niveis: components["schemas"]["NivelDoCircuito"][];
+        };
+        ActivacaoDoCircuito: {
+            activo: boolean;
+        };
+        Circuito: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            tipo: "REQUISICAO_COMPRA" | "PEDIDO_COMPRA";
+            nome: string;
+            activo: boolean;
+            niveis: components["schemas"]["NivelComAprovadores"][];
+        };
+        NivelComAprovadores: {
+            nivel: number;
+            nome: string;
+            minimo: components["schemas"]["Dinheiro"];
+            maximo: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            quorum: "QUALQUER_UM" | "TODOS" | "MAIORIA";
+            aprovadores: {
+                /** Format: uuid */
+                id: string;
+                nome: string;
+                podeAprovar: boolean;
+            }[];
+        };
+        /** @description Fotografia do circuito no momento de submeter ou enviar */
+        NivelDeAprovacao: {
+            nivel: number;
+            nome: string;
+            /** @enum {string} */
+            quorum: "QUALQUER_UM" | "TODOS" | "MAIORIA";
+            /** @description O único que decide agora */
+            corrente: boolean;
+            aprovadores: components["schemas"]["Aprovador"][];
+            decisoes: {
+                /** Format: uuid */
+                por: string;
+                aprovada: boolean;
+                observacoes?: string;
+                /** Format: date-time */
+                em: string;
+            }[];
+        };
+        DecisaoDeAprovacao: {
+            /** @description O corrente. Outro dá APROVACAO_ENCERRADA */
+            nivel: number;
+            aprovada: boolean;
+            /** @description Obrigatórias ao rejeitar */
+            observacoes?: string;
+        };
+        /** @description Referência a outro documento */
+        DocumentoDeCompra: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+        };
+        DadosDaRequisicao: {
+            /** Format: date-time */
+            data: string;
+            departamento: string;
+            /**
+             * @default MEDIA
+             * @enum {string}
+             */
+            prioridade: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+            justificacao: string;
+            /** Format: date */
+            entregaDesejada?: string;
+            observacoes?: string;
+        };
+        NovaLinhaDeRequisicao: {
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            unidadeMedida: string;
+            quantidade: components["schemas"]["Quantidade"];
+            precoEstimado: components["schemas"]["Preco"];
+            observacoes?: string;
+        };
+        NovaRequisicao: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            data: string;
+            departamento: string;
+            /**
+             * @default MEDIA
+             * @enum {string}
+             */
+            prioridade: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+            justificacao: string;
+            /** Format: date */
+            entregaDesejada?: string;
+            observacoes?: string;
+            linhas: components["schemas"]["NovaLinhaDeRequisicao"][];
+        };
+        LinhaDeRequisicao: {
+            /** @description É por ela que se refere a linha */
+            ordem: number;
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            unidadeMedida: string;
+            quantidade: components["schemas"]["Quantidade"];
+            precoEstimado: components["schemas"]["Dinheiro"];
+            subtotal: components["schemas"]["Dinheiro"];
+            observacoes?: string;
+        };
+        ResumoDaRequisicao: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            solicitante: string;
+            departamento: string;
+            /** @enum {string} */
+            prioridade: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+            /** @enum {string} */
+            estado: "RASCUNHO" | "EM_APROVACAO" | "APROVADA" | "REJEITADA" | "CANCELADA" | "CONVERTIDA";
+            /** @description Estimativa, sem IVA */
+            total: components["schemas"]["Dinheiro"];
+        };
+        Requisicao: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            /** Format: uuid */
+            solicitante: string;
+            solicitanteNome: string;
+            departamento: string;
+            /** @enum {string} */
+            prioridade: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+            justificacao: string;
+            /** Format: date */
+            entregaDesejada?: string;
+            observacoes?: string;
+            /** @description Estimativa, sem IVA */
+            total: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            estado: "RASCUNHO" | "EM_APROVACAO" | "APROVADA" | "REJEITADA" | "CANCELADA" | "CONVERTIDA";
+            /** @description Da rejeição ou do cancelamento */
+            motivoFim?: string;
+            /** Format: date-time */
+            criadaEm: string;
+            linhas: components["schemas"]["LinhaDeRequisicao"][];
+            niveis: components["schemas"]["NivelDeAprovacao"][];
+            /** @description O pedido em que deu */
+            pedido?: components["schemas"]["DocumentoDeCompra"];
+        };
+        PaginaRequisicoes: {
+            itens: components["schemas"]["ResumoDaRequisicao"][];
+            /** @description Das que passam os filtros, em todas as páginas */
+            total: number;
+            /** @description Sobre todos os documentos e não só os filtrados */
+            indicadores: {
+                total: number;
+                pendentes: number;
+                aprovadas: number;
+                valor: components["schemas"]["Dinheiro"];
+            };
+        };
+        NovaLinhaDeCotacao: {
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            unidadeMedida: string;
+            quantidade: components["schemas"]["Quantidade"];
+            especificacoes?: string;
+        };
+        NovaCotacao: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requisicao?: string;
+            /**
+             * Format: date
+             * @description De hoje em diante
+             */
+            validaAte: string;
+            observacoes?: string;
+            fornecedores: string[];
+            linhas: components["schemas"]["NovaLinhaDeCotacao"][];
+        };
+        NovaLinhaDaResposta: {
+            /** @description A da linha da cotação, sem repetir */
+            ordem: number;
+            /** @description Maior do que zero */
+            precoUnitario: components["schemas"]["Preco"];
+            /** @description Sem ele, o da resposta */
+            prazoEntregaDias?: number;
+            marca?: string;
+            observacoes?: string;
+        };
+        RespostaACotacao: {
+            prazoEntregaDias: number;
+            condicoesPagamento?: string;
+            observacoes?: string;
+            linhas: components["schemas"]["NovaLinhaDaResposta"][];
+        };
+        AdjudicacaoDaCotacao: {
+            /** Format: uuid */
+            fornecedor: string;
+        };
+        ResumoDaCotacao: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            /** @enum {string} */
+            estado: "RASCUNHO" | "ENVIADA" | "RESPONDIDA" | "ADJUDICADA" | "CANCELADA";
+            /** @description Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca */
+            vencida: boolean;
+            /** Format: date */
+            validaAte: string;
+            requisicao?: components["schemas"]["DocumentoDeCompra"];
+            convidados: number;
+            respostas: number;
+        };
+        LinhaDaCotacao: {
+            /** @description É por ela que se refere a linha */
+            ordem: number;
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            unidadeMedida: string;
+            quantidade: components["schemas"]["Quantidade"];
+            especificacoes?: string;
+        };
+        LinhaDaResposta: {
+            ordem: number;
+            precoUnitario: components["schemas"]["Dinheiro"];
+            subtotal: components["schemas"]["Dinheiro"];
+            prazoEntregaDias: number;
+            marca?: string;
+            observacoes?: string;
+        };
+        ConvidadoDaCotacao: {
+            /** Format: uuid */
+            fornecedor: string;
+            nome: string;
+            /** Format: date-time */
+            respondidaEm?: string;
+            total?: components["schemas"]["Dinheiro"];
+            prazoEntregaDias?: number;
+            condicoesPagamento?: string;
+            observacoes?: string;
+            /** @description Vazia enquanto não responder */
+            linhas: components["schemas"]["LinhaDaResposta"][];
+        };
+        Cotacao: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            requisicao?: components["schemas"]["DocumentoDeCompra"];
+            /** Format: date */
+            validaAte: string;
+            /** @enum {string} */
+            estado: "RASCUNHO" | "ENVIADA" | "RESPONDIDA" | "ADJUDICADA" | "CANCELADA";
+            /** @description Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca */
+            vencida: boolean;
+            /** Format: uuid */
+            vencedor?: string;
+            /** @description O que ela deu, se já se converteu */
+            pedido?: components["schemas"]["DocumentoDeCompra"];
+            observacoes?: string;
+            motivoFim?: string;
+            /** Format: date-time */
+            criadaEm: string;
+            linhas: components["schemas"]["LinhaDaCotacao"][];
+            convidados: components["schemas"]["ConvidadoDaCotacao"][];
+        };
+        PaginaCotacoes: {
+            itens: components["schemas"]["ResumoDaCotacao"][];
+            /** @description Das que passam os filtros, em todas as páginas */
+            total: number;
+            /** @description Sobre todos os documentos e não só os filtrados */
+            indicadores: {
+                total: number;
+                emAberto: number;
+                comResposta: number;
+                adjudicadas: number;
+            };
+        };
+        NovaLinhaDePedidoDeCompra: {
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            unidadeMedida: string;
+            quantidade: components["schemas"]["Quantidade"];
+            /** @description Maior do que zero */
+            precoUnitario: components["schemas"]["Preco"];
+            /** @description Valor da linha inteira */
+            desconto?: components["schemas"]["Preco"];
+            /** @description Obrigatória sem produto, e recusada com ele */
+            taxaIva?: components["schemas"]["Taxa"];
+            observacoes?: string;
+        };
+        DadosDoPedidoDeCompra: {
+            condicoesPagamento: string;
+            prazoEntregaDias: number;
+            /** Format: date */
+            entregaPrevista: string;
+            enderecoEntrega: string;
+            observacoes?: string;
+        };
+        NovoPedidoDeCompra: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fornecedor: string;
+            /** Format: date-time */
+            data: string;
+            condicoesPagamento: string;
+            prazoEntregaDias: number;
+            /** Format: date */
+            entregaPrevista: string;
+            enderecoEntrega: string;
+            observacoes?: string;
+            linhas: components["schemas"]["NovaLinhaDePedidoDeCompra"][];
+        };
+        ConversaoEmPedido: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            requisicao: string;
+            /** Format: uuid */
+            cotacao: string;
+        };
+        NovaLinhaDeRecepcao: {
+            /** @description A ordem da linha do pedido. Pode repetir-se */
+            pedidoLinha: number;
+            recebida: components["schemas"]["Quantidade"];
+            /** @description Pode ser zero. Até 4 casas; na resposta, sempre com 4 */
+            aceite: string;
+            /** @description Aceite mais rejeitada é o que se recebeu, sem tolerância */
+            rejeitada: string;
+            motivoRejeicao?: string;
+            observacoes?: string;
+        };
+        NovaRecepcao: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description A da mercadoria
+             */
+            data: string;
+            /**
+             * Format: uuid
+             * @description Obrigatório se algum produto aceite controlar stock: PEDIDO_INVALIDO
+             */
+            armazem?: string;
+            guia?: string;
+            observacoes?: string;
+            linhas: components["schemas"]["NovaLinhaDeRecepcao"][];
+        };
+        LinhaDaRecepcao: {
+            /** @description É por ela que se refere a linha */
+            ordem: number;
+            pedidoLinha: number;
+            recebida: components["schemas"]["Quantidade"];
+            /** @description Pode ser zero. Até 4 casas; na resposta, sempre com 4 */
+            aceite: string;
+            /** @description Pode ser zero. Até 4 casas; na resposta, sempre com 4 */
+            rejeitada: string;
+            motivoRejeicao?: string;
+            observacoes?: string;
+        };
+        DividaDaRecepcao: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            valor: components["schemas"]["Dinheiro"];
+            emFalta: components["schemas"]["Dinheiro"];
+            /** Format: date-time */
+            venceEm: string;
+        };
+        RecepcaoDeCompra: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            data: string;
+            /** Format: uuid */
+            armazem?: string;
+            guia?: string;
+            observacoes?: string;
+            /** Format: uuid */
+            responsavel: string;
+            responsavelNome: string;
+            /** Format: date-time */
+            registadaEm: string;
+            /** @description Rejeitou-se alguma coisa */
+            comDivergencia: boolean;
+            linhas: components["schemas"]["LinhaDaRecepcao"][];
+            /** @description Falta se a recepção não deu dívida */
+            conta?: components["schemas"]["DividaDaRecepcao"];
+        };
+        LinhaDoPedidoDeCompra: {
+            /** @description É por ela que se refere a linha */
+            ordem: number;
+            /** Format: uuid */
+            produto?: string;
+            descricao: string;
+            unidadeMedida: string;
+            quantidade: components["schemas"]["Quantidade"];
+            precoUnitario: components["schemas"]["Dinheiro"];
+            desconto: components["schemas"]["Dinheiro"];
+            taxaIva: components["schemas"]["Taxa"];
+            /** @description Com IVA */
+            total: components["schemas"]["Dinheiro"];
+            observacoes?: string;
+            /** @description Soma do que se aceitou */
+            recebida: string;
+            /** @description Pode ser zero. Até 4 casas; na resposta, sempre com 4 */
+            emFalta: string;
+        };
+        ResumoDoPedidoDeCompra: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            /** Format: uuid */
+            fornecedor: string;
+            fornecedorNome: string;
+            /** @enum {string} */
+            estado: "RASCUNHO" | "ENVIADO" | "CONFIRMADO" | "EM_TRANSITO" | "RECEBIDO_PARCIAL" | "RECEBIDO_TOTAL" | "FECHADO_EM_FALTA" | "CANCELADO";
+            total: components["schemas"]["Dinheiro"];
+            /** Format: date */
+            entregaPrevista: string;
+        };
+        PedidoDeCompra: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: date-time */
+            data: string;
+            /** Format: uuid */
+            fornecedor: string;
+            fornecedorNome: string;
+            requisicao?: components["schemas"]["DocumentoDeCompra"];
+            cotacao?: components["schemas"]["DocumentoDeCompra"];
+            subtotal: components["schemas"]["Dinheiro"];
+            desconto: components["schemas"]["Dinheiro"];
+            iva: components["schemas"]["Dinheiro"];
+            /** @description Arredondado de uma vez: pode diferir um cêntimo da soma das partes */
+            total: components["schemas"]["Dinheiro"];
+            condicoesPagamento: string;
+            prazoEntregaDias: number;
+            /** Format: date */
+            entregaPrevista: string;
+            enderecoEntrega: string;
+            observacoes?: string;
+            /** @enum {string} */
+            estado: "RASCUNHO" | "ENVIADO" | "CONFIRMADO" | "EM_TRANSITO" | "RECEBIDO_PARCIAL" | "RECEBIDO_TOTAL" | "FECHADO_EM_FALTA" | "CANCELADO";
+            motivoFim?: string;
+            /** Format: date-time */
+            criadoEm: string;
+            linhas: components["schemas"]["LinhaDoPedidoDeCompra"][];
+            niveis: components["schemas"]["NivelDeAprovacao"][];
+            recepcoes: components["schemas"]["RecepcaoDeCompra"][];
+        };
+        PaginaPedidosDeCompra: {
+            itens: components["schemas"]["ResumoDoPedidoDeCompra"][];
+            /** @description Das que passam os filtros, em todas as páginas */
+            total: number;
+            /** @description Sobre todos os documentos e não só os filtrados */
+            indicadores: {
+                total: number;
+                emAndamento: number;
+                recebidos: number;
+                valor: components["schemas"]["Dinheiro"];
+            };
+        };
+        /** @description No pedido, uma linha com a base e o IVA a zero dá PEDIDO_INVALIDO */
+        IvaPorTaxa: {
+            /** @description Sem repetir */
+            taxa: components["schemas"]["Taxa"];
+            base: components["schemas"]["Preco"];
+            iva: components["schemas"]["Preco"];
+        };
+        DocumentoDoFornecedor: {
+            numero: string;
+            /** Format: date-time */
+            data: string;
+        };
+        ContaADebitar: {
+            codigo: string;
+            nome: string;
+        };
+        NovaContaAPagar: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            fornecedor: string;
+            descricao: string;
+            /** @description Maior do que zero */
+            valor: components["schemas"]["Preco"];
+            /** @description Uma das de listarContasADebitar, senão CONTA_DEBITO_INVALIDA */
+            contaDebito: string;
+            /** Format: date-time */
+            emitidaEm: string;
+            /** Format: date-time */
+            venceEm: string;
+            observacoes?: string;
+            documento?: components["schemas"]["DocumentoDoFornecedor"];
+            /** @description Exige o documento. Só o IVA à taxa da categoria NORMAL se separa; o das outras vai ao gasto */
+            iva?: {
+                /** @enum {string} */
+                tipoAquisicao: "INVENTARIOS" | "ATIVOS" | "OUTROS_BENS_SERVICOS";
+                linhas: components["schemas"]["IvaPorTaxa"][];
+            };
+        };
+        ResumoDaContaAPagar: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fornecedor: string;
+            fornecedorNome: string;
+            descricao: string;
+            documento?: string;
+            /** Format: date-time */
+            emitidaEm: string;
+            /** Format: date-time */
+            venceEm: string;
+            valor: components["schemas"]["Dinheiro"];
+            emFalta: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            situacao: "ABERTA" | "PARCIALMENTE_PAGA" | "VENCIDA" | "PAGA" | "CANCELADA";
+        };
+        PagamentoAoFornecedor: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            valor: components["schemas"]["Dinheiro"];
+            /** Format: date-time */
+            pagoEm: string;
+            /** @enum {string} */
+            meio: "DINHEIRO" | "TRANSFERENCIA" | "CHEQUE" | "MPESA" | "EMOLA";
+            /** Format: uuid */
+            contaBancaria?: string;
+            /** Format: uuid */
+            sessaoCaixa?: string;
+            referencia?: string;
+            observacoes?: string;
+            /** Format: uuid */
+            lancamento: string;
+            /** Format: uuid */
+            autor: string;
+        };
+        ContaAPagar: {
+            /** Format: uuid */
+            id: string;
+            numero: string;
+            /** Format: uuid */
+            fornecedor: string;
+            fornecedorNome: string;
+            fornecedorNuit: components["schemas"]["Nuit"];
+            descricao: string;
+            contaDebito: string;
+            valor: components["schemas"]["Dinheiro"];
+            /** @description Só se algum IVA se separou */
+            base?: components["schemas"]["Dinheiro"];
+            /** @description O que se separou, em 44311 */
+            iva?: components["schemas"]["Dinheiro"];
+            /** Format: date-time */
+            emitidaEm: string;
+            /** Format: date-time */
+            venceEm: string;
+            observacoes?: string;
+            documento?: components["schemas"]["DocumentoDoFornecedor"];
+            /** @enum {string} */
+            tipoAquisicao?: "INVENTARIOS" | "ATIVOS" | "OUTROS_BENS_SERVICOS";
+            ivaPorTaxa: components["schemas"]["IvaPorTaxa"][];
+            /** Format: uuid */
+            lancamento: string;
+            /**
+             * Format: date-time
+             * @description A data do lançamento: a de hoje, se o mês do documento já não aceitava
+             */
+            lancadaEm: string;
+            /**
+             * Format: uuid
+             * @description A recepção de que nasceu
+             */
+            recepcao?: string;
+            pago: components["schemas"]["Dinheiro"];
+            emFalta: components["schemas"]["Dinheiro"];
+            /** @enum {string} */
+            situacao: "ABERTA" | "PARCIALMENTE_PAGA" | "VENCIDA" | "PAGA" | "CANCELADA";
+            pagamentos: components["schemas"]["PagamentoAoFornecedor"][];
+            cancelamento?: {
+                motivo: string;
+                /** Format: uuid */
+                por: string;
+                /** Format: date-time */
+                em: string;
+            };
+        };
+        PaginaContasAPagar: {
+            itens: components["schemas"]["ResumoDaContaAPagar"][];
+            /** @description Das que passam os filtros, em todas as páginas */
+            total: number;
+            /** @description Sobre todos os documentos e não só os filtrados */
+            indicadores: {
+                total: number;
+                emDivida: components["schemas"]["Dinheiro"];
+                vencidas: number;
+                liquidadas: number;
+            };
+        };
+        AntiguidadeDoFornecedor: {
+            /** Format: uuid */
+            fornecedor: string;
+            nome: string;
+            corrente: components["schemas"]["Dinheiro"];
+            de1a30: components["schemas"]["Dinheiro"];
+            de31a60: components["schemas"]["Dinheiro"];
+            de61a90: components["schemas"]["Dinheiro"];
+            mais90: components["schemas"]["Dinheiro"];
+            total: components["schemas"]["Dinheiro"];
+        };
+        NovoPagamentoAoFornecedor: {
+            /** Format: uuid */
+            id: string;
+            /** @description Maior do que zero */
+            valor: components["schemas"]["Preco"];
+            /** Format: date-time */
+            pagoEm: string;
+            /** @enum {string} */
+            meio: "DINHEIRO" | "TRANSFERENCIA" | "CHEQUE" | "MPESA" | "EMOLA";
+            /**
+             * Format: uuid
+             * @description Obrigatória fora do numerário
+             */
+            contaBancaria?: string;
+            /**
+             * Format: uuid
+             * @description Obrigatória em numerário
+             */
+            sessaoCaixa?: string;
+            referencia?: string;
+            observacoes?: string;
+        };
+        PagamentoAoFornecedorFeito: {
+            pagamento: components["schemas"]["PagamentoAoFornecedor"];
+            conta: components["schemas"]["ContaAPagar"];
+            /** @description Só em numerário: envia-se à impressora, que abre a gaveta */
+            abrirGaveta?: components["schemas"]["ConteudoEscPos"];
         };
     };
     responses: {
@@ -4868,6 +6526,204 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Lancamento"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarPeriodos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Periodo"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarPeriodo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodoComImpedimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    apurarIva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApuramentoDoIva"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    estornarApuramentoDoIva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDoPeriodo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodoComImpedimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    declararIva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclaracaoDoIva"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodoComImpedimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    exportarMapaDoIva: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    fecharPeriodo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoFecho"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodoComImpedimentos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    reabrirPeriodo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                mes: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDoPeriodo"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodoComImpedimentos"];
                 };
             };
             default: components["responses"]["Erro"];
@@ -7575,6 +9431,963 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Octetos"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarCircuitos: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circuito"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoCircuito"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circuito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoCircuito"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circuito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    activarCircuito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ActivacaoDoCircuito"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Circuito"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarAprovadores: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Aprovador"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarRequisicoes: {
+        parameters: {
+            query?: {
+                /** @description Parte do número, do departamento ou do nome de quem pede */
+                pesquisa?: string;
+                estado?: "RASCUNHO" | "EM_APROVACAO" | "APROVADA" | "REJEITADA" | "CANCELADA" | "CONVERTIDA";
+                prioridade?: "BAIXA" | "MEDIA" | "ALTA" | "URGENTE";
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaRequisicoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarRequisicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisicao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarRequisicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisicao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarRequisicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDaRequisicao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisicao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    submeterRequisicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisicao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    decidirRequisicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisaoDeAprovacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisicao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarRequisicao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Requisicao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarCotacoes: {
+        parameters: {
+            query?: {
+                /** @description Parte do número */
+                pesquisa?: string;
+                estado?: "RASCUNHO" | "ENVIADA" | "RESPONDIDA" | "ADJUDICADA" | "CANCELADA" | "VENCIDA";
+                requisicao?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaCotacoes"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarCotacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaCotacao"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarCotacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    enviarCotacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarRespostaDaCotacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+                fornecedor: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RespostaACotacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    adjudicarCotacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdjudicacaoDaCotacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarCotacao: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Cotacao"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarPedidosDeCompra: {
+        parameters: {
+            query?: {
+                /** @description Parte do número ou do nome do fornecedor */
+                pesquisa?: string;
+                estado?: "RASCUNHO" | "ENVIADO" | "CONFIRMADO" | "EM_TRANSITO" | "RECEBIDO_PARCIAL" | "RECEBIDO_TOTAL" | "FECHADO_EM_FALTA" | "CANCELADO";
+                fornecedor?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaPedidosDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    criarPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoPedidoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    converterEmPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversaoEmPedido"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    alterarPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DadosDoPedidoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    enviarPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    decidirPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecisaoDeAprovacao"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    confirmarPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    porPedidoDeCompraEmTransito: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    receberPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaRecepcao"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarPedidoDeCompra: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    fecharPedidoDeCompraEmFalta: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PedidoDeCompra"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarContasAPagar: {
+        parameters: {
+            query?: {
+                /** @description Parte do número, do documento ou do nome do fornecedor */
+                pesquisa?: string;
+                situacao?: "ABERTA" | "PARCIALMENTE_PAGA" | "VENCIDA" | "PAGA" | "CANCELADA";
+                fornecedor?: string;
+                venceDesde?: string;
+                venceAte?: string;
+                pagina?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginaContasAPagar"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    registarContaAPagar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovaContaAPagar"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaAPagar"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    listarContasADebitar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaADebitar"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarAntiguidadeDasContasAPagar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AntiguidadeDoFornecedor"][];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    consultarContaAPagar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaAPagar"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    cancelarContaAPagar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MotivoDeCompra"];
+            };
+        };
+        responses: {
+            /** @description Resultado */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContaAPagar"];
+                };
+            };
+            default: components["responses"]["Erro"];
+        };
+    };
+    pagarContaAPagar: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NovoPagamentoAoFornecedor"];
+            };
+        };
+        responses: {
+            /** @description Criado */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PagamentoAoFornecedorFeito"];
                 };
             };
             default: components["responses"]["Erro"];

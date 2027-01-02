@@ -10,8 +10,10 @@ import java.util.List;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.ApuramentoIvaLinha.ApuramentoIvaLinhaPath;
 import mz.gestprobd.tables.CategoriaProduto.CategoriaProdutoPath;
 import mz.gestprobd.tables.ContaBancaria.ContaBancariaPath;
+import mz.gestprobd.tables.ContaPagar.ContaPagarPath;
 import mz.gestprobd.tables.FaturaLinha.FaturaLinhaPath;
 import mz.gestprobd.tables.NotaCreditoLinha.NotaCreditoLinhaPath;
 import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
@@ -193,6 +195,19 @@ public class ContaPgc extends TableImpl<ContaPgcRecord> {
         return _contaPgc;
     }
 
+    private transient ApuramentoIvaLinhaPath _apuramentoIvaLinha;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>apuramento_iva_linha</code> table
+     */
+    public ApuramentoIvaLinhaPath apuramentoIvaLinha() {
+        if (_apuramentoIvaLinha == null)
+            _apuramentoIvaLinha = new ApuramentoIvaLinhaPath(this, null, Keys.APURAMENTO_IVA_LINHA__APURAMENTO_IVA_LINHA_CONTA_FKEY.getInverseKey());
+
+        return _apuramentoIvaLinha;
+    }
+
     private transient CategoriaProdutoPath _categoriaProduto;
 
     /**
@@ -217,6 +232,18 @@ public class ContaPgc extends TableImpl<ContaPgcRecord> {
             _contaBancaria = new ContaBancariaPath(this, null, Keys.CONTA_BANCARIA__CONTA_BANCARIA_CONTA_FKEY.getInverseKey());
 
         return _contaBancaria;
+    }
+
+    private transient ContaPagarPath _contaPagar;
+
+    /**
+     * Get the implicit to-many join path to the <code>conta_pagar</code> table
+     */
+    public ContaPagarPath contaPagar() {
+        if (_contaPagar == null)
+            _contaPagar = new ContaPagarPath(this, null, Keys.CONTA_PAGAR__CONTA_PAGAR_CONTA_DEBITO_FKEY.getInverseKey());
+
+        return _contaPagar;
     }
 
     private transient FaturaLinhaPath _faturaLinha;

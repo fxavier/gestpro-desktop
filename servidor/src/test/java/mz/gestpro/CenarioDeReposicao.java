@@ -259,6 +259,35 @@ public abstract class CenarioDeReposicao extends CenarioDaApi {
         }
     }
 
+    /**
+     * Desfaz o que veio depois da V23, para um arranque o voltar a aplicar sobre uma base como a que um programa de antes deixou.
+     * Uma migração nova acrescenta aqui o seu contrário.
+     */
+    protected static void voltarAV23(DSLContext b) {
+        b.transaction(t -> {
+            t.dsl().execute("SET LOCAL session_replication_role = replica"); // a base não deixa apagar séries
+            t.dsl().execute("DELETE FROM serie_documento WHERE tipo IN ('REQUISICAO_COMPRA', 'COTACAO_RFQ', 'PEDIDO_COMPRA', 'CONTA_PAGAR', 'PAGAMENTO')");
+        });
+        for (var sql : List.of("DROP TABLE recepcao_compra_linha, recepcao_compra, aprovacao_decisao, aprovacao_aprovador, aprovacao_nivel, pedido_compra_linha, pedido_compra, cotacao_compra_resposta,"
+                + " cotacao_compra_fornecedor, cotacao_compra_linha, cotacao_compra, requisicao_compra_linha, requisicao_compra, circuito_aprovador, circuito_nivel, circuito_aprovacao CASCADE",
+            "DROP TABLE pagamento_fornecedor, conta_pagar_documento, conta_pagar_cancelamento, conta_pagar_iva, conta_pagar",
+            "DROP FUNCTION exigir_recepcao_dentro_do_pedido, exigir_divida_em_aberto",
+            "ALTER TABLE movimento_stock DROP CONSTRAINT movimento_stock_recepcao_check, DROP CONSTRAINT movimento_stock_custo_check, DROP CONSTRAINT movimento_stock_documento_check,"
+                + " DROP CONSTRAINT movimento_stock_documento_tipo_check, ADD CONSTRAINT movimento_stock_documento_tipo_check CHECK (documento_tipo IN ('Venda', 'DevolucaoVenda', 'AjusteInventario', 'StockInicial', 'Perda', 'Manual')),"
+                + " ADD CONSTRAINT movimento_stock_check CHECK ((documento_id IS NOT NULL) = (documento_tipo IN ('Venda', 'DevolucaoVenda', 'AjusteInventario'))),"
+                + " ADD CONSTRAINT movimento_stock_check1 CHECK (custo_unitario IS NULL OR documento_tipo = 'StockInicial')",
+            "INSERT INTO papel_permissao (papel, permissao) VALUES ('OPERADOR', 'rh:payroll:read'), ('LEITURA', 'rh:payroll:read')",
+            "DROP TABLE natureza",
+            "ALTER TABLE fatura DROP CONSTRAINT contingencia, ADD CONSTRAINT contingencia CHECK (serie IS NOT NULL OR (tipo = 'FATURA' AND recebido_na_emissao = 0"
+                + " AND numero ~ '^[0-9A-Z][0-9A-Z ./-]{0,29}$' AND numero ~ '[0-9]' AND numero !~ '^(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+$'))",
+            "DROP TRIGGER mes_aberto ON lancamento",
+            "DROP FUNCTION recusar_mes_fechado",
+            "DROP TABLE reabertura_periodo, fecho_periodo, apuramento_iva_declaracao, apuramento_iva_estorno, apuramento_iva_linha, apuramento_iva",
+            "ALTER TABLE serie_documento DROP CONSTRAINT serie_documento_tipo_check, ADD CONSTRAINT serie_documento_tipo_check"
+                + " CHECK (tipo IN ('FATURA', 'FATURA_RECIBO', 'NOTA_CREDITO', 'NOTA_DEBITO', 'VENDA', 'SESSAO_CAIXA', 'CONTAGEM_STOCK'))",
+            "DELETE FROM flyway_schema_history WHERE version::int > 23")) b.execute(sql);
+    }
+
     protected int contar(String tabela) {
         return naBase(b -> b.fetchCount(DSL.table(tabela)));
     }

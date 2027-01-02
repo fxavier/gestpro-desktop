@@ -15,7 +15,7 @@ info:
     | EMISSAO | recusada | recusada |
 
     A verificação segue sempre a ordem: sessão, estado do módulo, permissão, transacção.
-    `x-modulo` diz de que módulo é a operação; sem ele, é do Núcleo. O servidor tem estas operações e mais nenhuma.
+    `x-modulo` diz de que módulo é a operação; sem ele, é do Núcleo. O servidor tem estas operações e mais nenhuma, salvo as de `x-por-construir`.
     Dinheiro, quantidades e taxas viajam em texto, com ponto decimal: um `number` de JavaScript perde cêntimos. Um número JSON num campo de texto é PEDIDO_INVALIDO, e um texto num campo numérico também, e um campo que não esteja aqui.
     Um e-mail precisa de domínio com ponto. Um NUIT com os nove algarismos iguais é recusado.
     Os instantes têm no máximo milissegundos.
@@ -23,6 +23,10 @@ info:
     Uma sessão aberta por PIN só passa onde houver `x-por-pin`: EXIGE_PALAVRA_PASSE.
     Com `x-aprovavel`, uma permissão que falte a quem pede pode vir de um supervisor, no mesmo pedido, em `X-GestPro-Aprovador` (id) e `X-GestPro-Aprovacao` (PIN): sem ela, APROVACAO_NECESSARIA.
     Tudo o que numera pode dar SERIES_POR_CONFIRMAR (decide-se com decidirSeries) e REGISTO_DE_SERIES_INDISPONIVEL. Este traz sempre `falha` nos detalhes, `leitura` ou `gravacao`, porque a saída não é a mesma; com `emitido`, diz que o documento ficou gravado mas ainda não pode sair: repetir o mesmo pedido devolve-o quando o servidor puder gravar o registo. Também o dá descarregar o PDF de um documento nesse estado.
+    Tudo o que lança na contabilidade pode dar PERIODO_FECHADO, se o mês da data do documento, ou o de hoje quando o lançamento leva a data de hoje, estiver fechado ou saltado. O que emite, regista ou vende (facturas, notas, contingência, vendas e devoluções) pode dar também PERIODO_IVA_APURADO, se o IVA desse mês já estiver apurado: receber, anular um recebimento e liquidar não o dão. As regras estão em `periodos.md`.
+    DOCUMENTO_NOUTRO_ESTADO diz nos detalhes qual é o documento: `documento` (REQUISICAO_COMPRA, COTACAO_RFQ ou PEDIDO_COMPRA), `numero` e `estado`. Numa conversão pode ser a requisição ou a cotação.
+    Quando um detalhe traz vários nomes, vêm separados por ponto e vírgula e um espaço: `Ana Sitoe; Rui Cossa`.
+    `x-por-construir` marca uma operação combinada que o servidor ainda não tem; a marca tira-se com ela.
     `x-transaccao: propria` e as regras de gestão de utilizadores estão em `servidor.md`.
 servers:
   - url: /api/v1
@@ -602,6 +606,111 @@ paths:
       x-permissao: financas:ver
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Lancamento' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos:
+    get:
+      operationId: listarPeriodos
+      description: |
+        Os meses com movimento ou com apuramento, do mais recente para o mais antigo. Um mês não precisa de ser criado.
+      x-classe: CONSULTA
+      x-permissao: financas:iva:mapas
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Periodo' } } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    get:
+      operationId: consultarPeriodo
+      description: |
+        Traz também o que falta para o fechar. Um mês sem movimento existe na mesma, ABERTO.
+      x-classe: CONSULTA
+      x-permissao: financas:iva:mapas
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}/iva:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    post:
+      operationId: apurarIva
+      description: |
+        Salda as contas do IVA das vendas do mês e lança o apuramento no último instante dele. Não há custo das vendas, nem IVA das compras: o valor é o «IVA liquidado nas vendas», nunca «a pagar».
+        Recusas: PERIODO_POR_TERMINAR, PERIODO_FECHADO, PERIODO_JA_APURADO, PERIODO_SEGUINTE_APURADO, PERIODO_ANTERIOR_POR_APURAR (`mes` nos detalhes), PRORATA_NAO_SUPORTADO. Um mês saltado dá PERIODO_SEGUINTE_APURADO.
+      x-classe: ESCRITA
+      x-permissao: financas:iva:apurar
+      x-por-construir: true
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ApuramentoDoIva' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}/iva/estorno:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    post:
+      operationId: estornarApuramentoDoIva
+      description: |
+        Só o do último mês apurado, por declarar e por fechar.
+        Recusas: PERIODO_NAO_APURADO, PERIODO_FECHADO, PERIODO_SEGUINTE_APURADO, IVA_JA_DECLARADO.
+      x-classe: ESCRITA
+      x-permissao: financas:iva:apurar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDoPeriodo' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}/iva/declaracao:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    post:
+      operationId: declararIva
+      description: |
+        Regista que a declaração foi entregue fora do sistema. É definitivo, e pode fazer-se antes ou depois do fecho. `entregueEm` não é anterior ao fim do mês nem futura: PEDIDO_INVALIDO.
+        Recusas: PERIODO_NAO_APURADO, IVA_JA_DECLARADO.
+      x-classe: ESCRITA
+      x-permissao: financas:iva:declarar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DeclaracaoDoIva' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}/iva/mapa:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    get:
+      operationId: exportarMapaDoIva
+      description: |
+        O do apuramento activo, tal como ficou gravado. PERIODO_NAO_APURADO se não houver.
+      x-classe: CONSULTA
+      x-permissao: financas:iva:mapas
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { text/csv: { schema: { type: string, format: binary } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}/fecho:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    post:
+      operationId: fecharPeriodo
+      description: |
+        O `id` é escolhido pelo Posto: repetir o pedido devolve o fecho que já existe.
+        Recusas: PERIODO_POR_TERMINAR, PERIODO_JA_FECHADO, e PERIODO_COM_IMPEDIMENTOS, que traz todos em `impedimentos`. Um mês saltado dá PERIODO_JA_FECHADO.
+        Com `integridadeAceite`, quem pede precisa também de financas:periodo:reabrir, mesmo que não fosse preciso aceitar nada: SEM_PERMISSAO.
+      x-classe: ESCRITA
+      x-permissao: financas:fechar_periodo
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoFecho' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contabilidade/periodos/{mes}/reabertura:
+    parameters: [{ name: mes, in: path, required: true, schema: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' } }]
+    post:
+      operationId: reabrirPeriodo
+      description: |
+        Só o último mês fechado; um mês saltado, sem fecho próprio, dá PERIODO_NAO_FECHADO. Não desfaz o apuramento: para emitir nesse mês é preciso também estorná-lo.
+        Recusas: PERIODO_NAO_FECHADO, PERIODO_SEGUINTE_FECHADO, IVA_JA_DECLARADO.
+      x-classe: ESCRITA
+      x-permissao: financas:periodo:reabrir
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDoPeriodo' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PeriodoComImpedimentos' } } } }
         default: { $ref: '#/components/responses/Erro' }
   /faturas:
     get:
@@ -1274,6 +1383,7 @@ paths:
       operationId: cancelarNotaDeCredito
       description: |
         Lançamento contrário com a data de hoje. Só por liquidar: NOTA_JA_TERMINADA.
+        Recusado com NC_PERIODO_IVA_APURADO se o mês da nota tiver o IVA apurado, ou estiver fechado ou saltado: corrige-se com outro documento.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nc:cancelar
@@ -1350,7 +1460,7 @@ paths:
     post:
       operationId: cancelarNotaDeDebito
       description: |
-        Como a de crédito. Só por receber: NOTA_JA_TERMINADA.
+        Como a de crédito. Só por receber: NOTA_JA_TERMINADA. Pelo mês da nota, recusa-se com ND_PERIODO_IVA_APURADO.
       x-modulo: FATURACAO
       x-classe: ESCRITA
       x-permissao: faturacao:nd:cancelar
@@ -1978,6 +2088,544 @@ paths:
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Octetos' } } } }
         default: { $ref: '#/components/responses/Erro' }
+  /compras/circuitos:
+    get:
+      operationId: listarCircuitos
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:configurar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Circuito' } } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarCircuito
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO (`nomes` nos detalhes, aqui e onde quer que apareça).
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:configurar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoCircuito' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/circuitos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    put:
+      operationId: alterarCircuito
+      description: |
+        Substitui todos os níveis e não mexe no que já corre. O `tipo` não muda.
+        Recusas: CIRCUITO_EM_USO, CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:configurar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoCircuito' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/circuitos/{id}/activacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: activarCircuito
+      description: |
+        Recusas: CIRCUITO_ACTIVO_REPETIDO, APROVADOR_SEM_PERMISSAO.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:configurar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ActivacaoDoCircuito' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Circuito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/aprovadores:
+    get:
+      operationId: listarAprovadores
+      description: |
+        Os utilizadores activos que podem aprovar compras, por nome.
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:configurar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/Aprovador' } } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/requisicoes:
+    get:
+      operationId: listarRequisicoes
+      description: |
+        Da mais recente para a mais antiga, 50 por página.
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:ver
+      x-por-construir: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do número, do departamento ou do nome de quem pede', schema: { type: string, maxLength: 100 } }
+        - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, EM_APROVACAO, APROVADA, REJEITADA, CANCELADA, CONVERTIDA] } }
+        - { name: prioridade, in: query, schema: { type: string, enum: [BAIXA, MEDIA, ALTA, URGENTE] } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaRequisicoes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarRequisicao
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Recusa: VALOR_DEMASIADO_GRANDE se o valor estimado chegar a 10 000 000 000 000.
+      x-modulo: COMPRAS
+      x-classe: EMISSAO
+      x-permissao: compras:requisicao:criar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaRequisicao' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/requisicoes/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarRequisicao
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:ver
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: alterarRequisicao
+      description: |
+        Só o cabeçalho, em RASCUNHO. A `data` fica no mesmo ano: PEDIDO_INVALIDO.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:requisicao:editar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDaRequisicao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/requisicoes/{id}/submissao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: submeterRequisicao
+      description: |
+        De RASCUNHO para EM_APROVACAO, ou APROVADA se não houver circuito activo.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusa: APROVADOR_SEM_PERMISSAO.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:requisicao:submeter
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/requisicoes/{id}/decisao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: decidirRequisicao
+      description: |
+        Só o nível corrente decide, uma vez cada pessoa. Uma rejeição acaba com o documento.
+        Recusa: APROVACAO_ENCERRADA.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:aprovacao:decidir
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDeAprovacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/requisicoes/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarRequisicao
+      description: |
+        Em RASCUNHO, EM_APROVACAO ou APROVADA.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:requisicao:cancelar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Requisicao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/cotacoes:
+    get:
+      operationId: listarCotacoes
+      description: |
+        Da mais recente para a mais antiga, 50 por página. `VENCIDA` calcula-se: RASCUNHO, ENVIADA ou RESPONDIDA com a validade passada. Filtrar por um desses três traz também as vencidas.
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:ver
+      x-por-construir: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do número', schema: { type: string, maxLength: 100 } }
+        - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, ENVIADA, RESPONDIDA, ADJUDICADA, CANCELADA, VENCIDA] } }
+        - { name: requisicao, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaCotacoes' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarCotacao
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Recusa: FORNECEDOR_INACTIVO. Depois de criada não há como convidar mais ninguém.
+      x-modulo: COMPRAS
+      x-classe: EMISSAO
+      x-permissao: compras:cotacao:criar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaCotacao' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/cotacoes/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarCotacao
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:ver
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/cotacoes/{id}/envio:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: enviarCotacao
+      description: |
+        De RASCUNHO para ENVIADA.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_VENCIDA, COTACAO_SEM_FORNECEDORES.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:cotacao:enviar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/cotacoes/{id}/respostas/{fornecedor}:
+    parameters: [{ $ref: '#/components/parameters/Id' }, { name: fornecedor, in: path, required: true, schema: { type: string, format: uuid } }]
+    put:
+      operationId: registarRespostaDaCotacao
+      description: |
+        Em ENVIADA ou RESPONDIDA. Substitui a resposta inteira do fornecedor.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VALOR_DEMASIADO_GRANDE.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:cotacao:resposta
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/RespostaACotacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/cotacoes/{id}/adjudicacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: adjudicarCotacao
+      description: |
+        Em RESPONDIDA.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_VENCIDA, FORNECEDOR_NAO_CONVIDADO, VENCEDOR_SEM_RESPOSTA, COTACAO_INCOMPLETA se ele não deu preço a todas as linhas.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:cotacao:adjudicar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AdjudicacaoDaCotacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/cotacoes/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarCotacao
+      description: |
+        Em RASCUNHO, ENVIADA ou RESPONDIDA, mesmo vencida.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:cotacao:cancelar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/Cotacao' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos:
+    get:
+      operationId: listarPedidosDeCompra
+      description: |
+        Do mais recente para o mais antigo, 50 por página.
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:ver
+      x-por-construir: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do número ou do nome do fornecedor', schema: { type: string, maxLength: 100 } }
+        - { name: estado, in: query, schema: { type: string, enum: [RASCUNHO, ENVIADO, CONFIRMADO, EM_TRANSITO, RECEBIDO_PARCIAL, RECEBIDO_TOTAL, FECHADO_EM_FALTA, CANCELADO] } }
+        - { name: fornecedor, in: query, schema: { type: string, format: uuid } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaPedidosDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: criarPedidoDeCompra
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Recusas: FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, DESCONTO_EXCEDE_A_LINHA, VALOR_DEMASIADO_GRANDE.
+      x-modulo: COMPRAS
+      x-classe: EMISSAO
+      x-permissao: compras:pedido:criar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoPedidoDeCompra' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/conversao:
+    post:
+      operationId: converterEmPedidoDeCompra
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Uma requisição APROVADA e uma cotação ADJUDICADA, dela ou sem requisição, dão um só pedido, com a data de hoje e as linhas da cotação.
+        COTACAO_DE_OUTRA_REQUISICAO só se a cotação tiver requisição e não for esta.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: COTACAO_DE_OUTRA_REQUISICAO, COTACAO_INCOMPLETA, COTACAO_JA_CONVERTIDA, FORNECEDOR_INACTIVO, TAXA_IVA_SEM_VIGENCIA, VALOR_DEMASIADO_GRANDE.
+      x-modulo: COMPRAS
+      x-classe: EMISSAO
+      x-permissao: compras:pedido:criar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConversaoEmPedido' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarPedidoDeCompra
+      description: |
+        Com as recepções e a dívida de cada uma.
+      x-modulo: COMPRAS
+      x-classe: CONSULTA
+      x-permissao: compras:ver
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    put:
+      operationId: alterarPedidoDeCompra
+      description: |
+        Só o cabeçalho, em RASCUNHO.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:pedido:editar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DadosDoPedidoDeCompra' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/envio:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: enviarPedidoDeCompra
+      description: |
+        De RASCUNHO para ENVIADO. Com um circuito activo, fica à espera das aprovações.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusa: APROVADOR_SEM_PERMISSAO.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:pedido:enviar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/decisao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: decidirPedidoDeCompra
+      description: |
+        O último quórum põe-no CONFIRMADO; uma rejeição, CANCELADO.
+        Recusa: APROVACAO_ENCERRADA.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:aprovacao:decidir
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/DecisaoDeAprovacao' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/confirmacao:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: confirmarPedidoDeCompra
+      description: |
+        De ENVIADO para CONFIRMADO.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusa: PEDIDO_EM_APROVACAO.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:pedido:enviar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/transito:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: porPedidoDeCompraEmTransito
+      description: |
+        De CONFIRMADO para EM_TRANSITO.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:pedido:enviar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/recepcoes:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: receberPedidoDeCompra
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        O stock entra, a dívida nasce e o pedido muda de estado, numa só transacção. A dívida é consequência da recepção: quem recebe não precisa de permissão de contas a pagar.
+        Em EM_TRANSITO ou RECEBIDO_PARCIAL.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+        Recusas: QUANTIDADE_EXCEDIDA, RECEPCAO_ANTERIOR_AO_PEDIDO, ARMAZEM_INACTIVO, PERIODO_FECHADO.
+      x-modulo: COMPRAS
+      x-classe: EMISSAO
+      x-permissao: compras:recebimento:registar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaRecepcao' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarPedidoDeCompra
+      description: |
+        Em RASCUNHO, ENVIADO ou CONFIRMADO. A requisição de que nasceu fica CONVERTIDA.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:pedido:cancelar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /compras/pedidos/{id}/fecho-em-falta:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: fecharPedidoDeCompraEmFalta
+      description: |
+        Em RECEBIDO_PARCIAL: o que falta já não vem.
+        Noutro estado: DOCUMENTO_NOUTRO_ESTADO, com `documento`, `numero` e `estado` nos detalhes.
+      x-modulo: COMPRAS
+      x-classe: ESCRITA
+      x-permissao: compras:pedido:cancelar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar:
+    get:
+      operationId: listarContasAPagar
+      description: |
+        Da que vence primeiro para a que vence depois, 50 por página.
+      x-classe: CONSULTA
+      x-permissao: fornecedores:ver
+      x-por-construir: true
+      parameters:
+        - { name: pesquisa, in: query, description: 'Parte do número, do documento ou do nome do fornecedor', schema: { type: string, maxLength: 100 } }
+        - { name: situacao, in: query, schema: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] } }
+        - { name: fornecedor, in: query, schema: { type: string, format: uuid } }
+        - { name: venceDesde, in: query, schema: { type: string, format: date } }
+        - { name: venceAte, in: query, schema: { type: string, format: date } }
+        - { name: pagina, in: query, schema: { type: integer, minimum: 0, maximum: 100000, default: 0 } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/PaginaContasAPagar' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+    post:
+      operationId: registarContaAPagar
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        Regista à mão uma dívida que não nasceu de uma recepção. Se o mês do documento já não aceitar lançamentos, lança com a data de hoje: `lancadaEm` di-lo.
+        Recusas: CONTA_DEBITO_INVALIDA, IVA_NAO_BATE, TAXA_IVA_SEM_VIGENCIA, VENCIMENTO_ANTERIOR_A_EMISSAO, DOCUMENTO_DO_FORNECEDOR_REPETIDO.
+      x-classe: EMISSAO
+      x-permissao: compras:conta-pagar:criar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContaAPagar' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar/contas-a-debitar:
+    get:
+      operationId: listarContasADebitar
+      description: |
+        As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443.
+      x-classe: CONSULTA
+      x-permissao: compras:conta-pagar:criar
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContaADebitar' } } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar/antiguidade:
+    get:
+      operationId: consultarAntiguidadeDasContasAPagar
+      description: |
+        Por fornecedor, em dias civis de Maputo depois do vencimento. Só o que está em falta.
+      x-classe: CONSULTA
+      x-permissao: fornecedores:ver
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AntiguidadeDoFornecedor' } } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar/{id}:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    get:
+      operationId: consultarContaAPagar
+      x-classe: CONSULTA
+      x-permissao: fornecedores:ver
+      x-por-construir: true
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar/{id}/cancelamento:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: cancelarContaAPagar
+      description: |
+        Estorna com a data de hoje.
+        Recusas: CONTA_DE_RECEPCAO, CONTA_COM_PAGAMENTOS, CONTA_A_PAGAR_TERMINADA.
+      x-classe: ESCRITA
+      x-permissao: compras:conta-pagar:cancelar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
+      responses:
+        '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
+        default: { $ref: '#/components/responses/Erro' }
+  /contas-a-pagar/{id}/pagamentos:
+    parameters: [{ $ref: '#/components/parameters/Id' }]
+    post:
+      operationId: pagarContaAPagar
+      description: |
+        O `id` é escolhido pelo Posto. Repetir o mesmo pedido devolve o que já existe; com outros dados, OPERACAO_JA_REGISTADA.
+        O dinheiro exige também caixa:operar e uma sessão de caixa aberta deste Posto; os outros meios, financas:banca:escrita e uma conta bancária: MEIO_PAGAMENTO_SEM_PERMISSAO, SESSAO_CAIXA_FECHADA, TERMINAL_DE_OUTRO_POSTO, SALDO_DE_CAIXA_INSUFICIENTE, CONTA_BANCARIA_INVALIDA.
+        Recusas: CONTA_A_PAGAR_TERMINADA, PAGAMENTO_EXCEDE_SALDO, PAGAMENTO_ANTERIOR_A_EMISSAO, PERIODO_FECHADO.
+      x-classe: EMISSAO
+      x-permissao: compras:pagamento:registar
+      x-por-construir: true
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoPagamentoAoFornecedor' } } } }
+      responses:
+        '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PagamentoAoFornecedorFeito' } } } }
+        default: { $ref: '#/components/responses/Erro' }
 components:
   securitySchemes:
     sessao: { type: http, scheme: bearer }
@@ -2014,6 +2662,7 @@ components:
           description: O que ajuda a resolver, nas operações que o dizem. Os nomes estão na descrição de cada uma.
           type: object
           additionalProperties: { type: string }
+        impedimentos: { type: array, items: { $ref: '#/components/schemas/Impedimento' }, description: 'Só com PERIODO_COM_IMPEDIMENTOS. Todos de uma vez' }
     CodigoErro:
       type: string
       enum:
@@ -2146,6 +2795,46 @@ components:
         - PERIODO_PROVISORIO_INDISPONIVEL
         - PERIODO_PROVISORIO_JA_USADO
         - EXPORTACAO_EM_CURSO
+        - PERIODO_FECHADO
+        - PERIODO_IVA_APURADO
+        - PERIODO_POR_TERMINAR
+        - PERIODO_COM_IMPEDIMENTOS
+        - PERIODO_JA_FECHADO
+        - PERIODO_NAO_FECHADO
+        - PERIODO_SEGUINTE_FECHADO
+        - PERIODO_JA_APURADO
+        - PERIODO_NAO_APURADO
+        - PERIODO_ANTERIOR_POR_APURAR
+        - PERIODO_SEGUINTE_APURADO
+        - IVA_JA_DECLARADO
+        - NC_PERIODO_IVA_APURADO
+        - ND_PERIODO_IVA_APURADO
+        - PRORATA_NAO_SUPORTADO
+        - NATUREZA_DIFERENTE
+        - ACTUALIZACAO_EM_CURSO
+        - DEMASIADAS_DESCARGAS
+        - DOCUMENTO_NOUTRO_ESTADO
+        - CIRCUITO_EM_USO
+        - CIRCUITO_ACTIVO_REPETIDO
+        - APROVADOR_SEM_PERMISSAO
+        - APROVACAO_ENCERRADA
+        - PEDIDO_EM_APROVACAO
+        - FORNECEDOR_INACTIVO
+        - COTACAO_SEM_FORNECEDORES
+        - FORNECEDOR_NAO_CONVIDADO
+        - COTACAO_VENCIDA
+        - VENCEDOR_SEM_RESPOSTA
+        - COTACAO_DE_OUTRA_REQUISICAO
+        - COTACAO_INCOMPLETA
+        - COTACAO_JA_CONVERTIDA
+        - QUANTIDADE_EXCEDIDA
+        - RECEPCAO_ANTERIOR_AO_PEDIDO
+        - CONTA_DEBITO_INVALIDA
+        - IVA_NAO_BATE
+        - DOCUMENTO_DO_FORNECEDOR_REPETIDO
+        - CONTA_DE_RECEPCAO
+        - CONTA_COM_PAGAMENTOS
+        - CONTA_A_PAGAR_TERMINADA
     AvisoDeCredito:
       type: object
       description: |
@@ -2687,7 +3376,7 @@ components:
         armazem: { type: string, format: uuid }
         tipo: { type: string, enum: [ENTRADA, SAIDA, TRANSFERENCIA_ENTRADA, TRANSFERENCIA_SAIDA] }
         quantidade: { $ref: '#/components/schemas/Quantidade' }
-        documentoTipo: { type: string, enum: [Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual] }
+        documentoTipo: { type: string, enum: [Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual, RecebimentoCompra] }
         documento: { type: string, format: uuid }
         motivo: { type: string }
         criadoPor: { type: string, format: uuid }
@@ -3509,3 +4198,678 @@ components:
       properties:
         itens: { type: array, items: { $ref: '#/components/schemas/Impressao' } }
         total: { type: integer, description: De todas as páginas }
+    Impedimento:
+      type: object
+      description: 'O que falta acabar antes de fechar um mês'
+      required: [codigo, dados]
+      properties:
+        codigo: { type: string, enum: [IVA_POR_APURAR, MES_ANTERIOR_ABERTO, BALANCETE_DESEQUILIBRADO, SERIES_POR_CONFIRMAR, INTEGRIDADE_POR_VERIFICAR, INTEGRIDADE_FALHADA, CAIXA_ABERTO] }
+        dados:
+          type: object
+          description: Só as chaves do seu código. Nos outros vem vazio.
+          additionalProperties: false
+          properties:
+            mes: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$', description: 'Em MES_ANTERIOR_ABERTO, sempre: o mais antigo por fechar' }
+            terminais: { type: array, minItems: 1, items: { type: object, required: [id, nome], properties: { id: { type: string, format: uuid }, nome: { type: string } } }, description: 'Em CAIXA_ABERTO, sempre: os Terminais POS com a sessão por fechar, por nome' }
+    Periodo:
+      type: object
+      required: [mes, estado, saltado]
+      properties:
+        mes: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        estado: { type: string, enum: [ABERTO, IVA_APURADO, FECHADO], description: 'Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também' }
+        saltado: { type: boolean, description: 'O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha' }
+        apuramento: { $ref: '#/components/schemas/ApuramentoDoIva', description: 'O activo' }
+        fecho: { $ref: '#/components/schemas/FechoDoPeriodo', description: 'O que está em vigor' }
+        reabertura: { $ref: '#/components/schemas/ReaberturaDoPeriodo', description: 'A última, enquanto o mês não se fechar outra vez' }
+    PeriodoComImpedimentos:
+      type: object
+      required: [mes, estado, saltado, impedimentos]
+      properties:
+        mes: { type: string, pattern: '^20[0-9]{2}-(0[1-9]|1[0-2])$' }
+        estado: { type: string, enum: [ABERTO, IVA_APURADO, FECHADO], description: 'Calculado. Um mês anterior a um fechado também está FECHADO, e um saltado também' }
+        saltado: { type: boolean, description: 'O estado é FECHADO, mas não houve fecho. Sem apuramento próprio e anterior ao último apurado: já não aceita lançamentos, não se apura nem se fecha' }
+        apuramento: { $ref: '#/components/schemas/ApuramentoDoIva', description: 'O activo' }
+        fecho: { $ref: '#/components/schemas/FechoDoPeriodo', description: 'O que está em vigor' }
+        reabertura: { $ref: '#/components/schemas/ReaberturaDoPeriodo', description: 'A última, enquanto o mês não se fechar outra vez' }
+        impedimentos: { type: array, items: { $ref: '#/components/schemas/Impedimento' }, description: 'Para o fechar. Vazio num mês já fechado ou saltado' }
+    LinhaDoApuramento:
+      type: object
+      required: [conta, imposto]
+      properties:
+        conta: { type: string }
+        taxa: { $ref: '#/components/schemas/Taxa' }
+        base: { $ref: '#/components/schemas/Saldo' }
+        imposto: { $ref: '#/components/schemas/Saldo' }
+        divergencia: { $ref: '#/components/schemas/Saldo', description: 'Entre o imposto lançado e o dos documentos, só acima de 0,01' }
+    ApuramentoDoIva:
+      type: object
+      required: [id, versao, liquidado, dedutivel, regularizacoes, creditoAnterior, saldo, semIvaDasCompras, linhas, por, porNome, em]
+      properties:
+        id: { type: string, format: uuid }
+        versao: { type: integer }
+        liquidado: { $ref: '#/components/schemas/Saldo' }
+        dedutivel: { $ref: '#/components/schemas/Saldo' }
+        regularizacoes: { $ref: '#/components/schemas/Saldo' }
+        creditoAnterior: { $ref: '#/components/schemas/Dinheiro' }
+        saldo: { $ref: '#/components/schemas/Saldo', description: 'Positivo: a favor do Estado' }
+        semIvaDasCompras: { type: boolean, description: 'O IVA das compras não entrou: desconta-se fora do sistema' }
+        lancamento: { type: string, format: uuid, description: 'Falta se não havia nada para saldar' }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDoApuramento' } }
+        por: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem apurou' }
+        em: { type: string, format: date-time }
+        declaracao: { $ref: '#/components/schemas/DeclaracaoDoIva' }
+    DeclaracaoDoIva:
+      type: object
+      required: [entregueEm, referencia]
+      properties:
+        entregueEm: { type: string, format: date }
+        referencia: { type: string, minLength: 1, maxLength: 100 }
+    FechoDoPeriodo:
+      type: object
+      required: [id, versao, apuramento, balancete, semCustoDasVendas, por, porNome, em]
+      properties:
+        id: { type: string, format: uuid }
+        versao: { type: integer }
+        apuramento: { type: string, format: uuid }
+        balancete: { type: array, items: { $ref: '#/components/schemas/LinhaDoBalanceteGravado' } }
+        semCustoDasVendas: { type: boolean, description: 'O fecho é do IVA e das receitas, não um apuramento de resultado' }
+        integridadeAceite: { type: string }
+        por: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem fechou' }
+        em: { type: string, format: date-time }
+    ReaberturaDoPeriodo:
+      type: object
+      required: [motivo, por, porNome, em]
+      properties:
+        motivo: { type: string }
+        por: { type: string, format: uuid }
+        porNome: { type: string, description: 'O nome de hoje de quem reabriu' }
+        em: { type: string, format: date-time }
+    LinhaDoBalanceteGravado:
+      type: object
+      required: [conta, debitos, creditos, saldo]
+      properties:
+        conta: { type: string }
+        debitos: { $ref: '#/components/schemas/Dinheiro' }
+        creditos: { $ref: '#/components/schemas/Dinheiro' }
+        saldo: { $ref: '#/components/schemas/Saldo', description: 'Acumulado, segundo a natureza da conta' }
+    NovoFecho:
+      type: object
+      required: [id]
+      properties:
+        id: { type: string, format: uuid }
+        integridadeAceite: { type: string, minLength: 10, maxLength: 500, description: 'O motivo de fechar com INTEGRIDADE_FALHADA. Exige financas:periodo:reabrir' }
+    MotivoDoPeriodo:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, minLength: 10, maxLength: 500 }
+    MotivoDeCompra:
+      type: object
+      required: [motivo]
+      properties:
+        motivo: { type: string, minLength: 1, maxLength: 500 }
+    Aprovador:
+      type: object
+      required: [id, nome]
+      properties:
+        id: { type: string, format: uuid }
+        nome: { type: string }
+    NivelDoCircuito:
+      type: object
+      required: [nivel, nome, minimo, maximo, quorum, aprovadores]
+      properties:
+        nivel: { type: integer, minimum: 1, description: 'Sem repetir' }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        minimo: { $ref: '#/components/schemas/Preco', description: 'Incluído' }
+        maximo: { $ref: '#/components/schemas/Preco', description: 'Incluído. Maior do que o mínimo' }
+        quorum: { type: string, enum: [QUALQUER_UM, TODOS, MAIORIA] }
+        aprovadores: { type: array, items: { type: string, format: uuid }, minItems: 1, uniqueItems: true }
+    DadosDoCircuito:
+      type: object
+      required: [nome, activo, niveis]
+      properties:
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        activo: { type: boolean }
+        niveis: { type: array, items: { $ref: '#/components/schemas/NivelDoCircuito' }, minItems: 1 }
+    NovoCircuito:
+      type: object
+      required: [id, tipo, nome, activo, niveis]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [REQUISICAO_COMPRA, PEDIDO_COMPRA] }
+        nome: { type: string, minLength: 1, maxLength: 100 }
+        activo: { type: boolean }
+        niveis: { type: array, items: { $ref: '#/components/schemas/NivelDoCircuito' }, minItems: 1 }
+    ActivacaoDoCircuito:
+      type: object
+      required: [activo]
+      properties:
+        activo: { type: boolean }
+    Circuito:
+      type: object
+      required: [id, tipo, nome, activo, niveis]
+      properties:
+        id: { type: string, format: uuid }
+        tipo: { type: string, enum: [REQUISICAO_COMPRA, PEDIDO_COMPRA] }
+        nome: { type: string }
+        activo: { type: boolean }
+        niveis: { type: array, items: { $ref: '#/components/schemas/NivelComAprovadores' } }
+    NivelComAprovadores:
+      type: object
+      required: [nivel, nome, minimo, maximo, quorum, aprovadores]
+      properties:
+        nivel: { type: integer }
+        nome: { type: string }
+        minimo: { $ref: '#/components/schemas/Dinheiro' }
+        maximo: { $ref: '#/components/schemas/Dinheiro' }
+        quorum: { type: string, enum: [QUALQUER_UM, TODOS, MAIORIA] }
+        aprovadores: { type: array, items: { type: object, required: [id, nome, podeAprovar], properties: { id: { type: string, format: uuid }, nome: { type: string }, podeAprovar: { type: boolean } } } }
+    NivelDeAprovacao:
+      type: object
+      description: 'Fotografia do circuito no momento de submeter ou enviar'
+      required: [nivel, nome, quorum, corrente, aprovadores, decisoes]
+      properties:
+        nivel: { type: integer }
+        nome: { type: string }
+        quorum: { type: string, enum: [QUALQUER_UM, TODOS, MAIORIA] }
+        corrente: { type: boolean, description: 'O único que decide agora' }
+        aprovadores: { type: array, items: { $ref: '#/components/schemas/Aprovador' } }
+        decisoes: { type: array, items: { type: object, required: [por, aprovada, em], properties: { por: { type: string, format: uuid }, aprovada: { type: boolean }, observacoes: { type: string }, em: { type: string, format: date-time } } } }
+    DecisaoDeAprovacao:
+      type: object
+      required: [nivel, aprovada]
+      properties:
+        nivel: { type: integer, minimum: 1, description: 'O corrente. Outro dá APROVACAO_ENCERRADA' }
+        aprovada: { type: boolean }
+        observacoes: { type: string, minLength: 1, maxLength: 2000, description: 'Obrigatórias ao rejeitar' }
+    DocumentoDeCompra:
+      type: object
+      description: 'Referência a outro documento'
+      required: [id, numero]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+    DadosDaRequisicao:
+      type: object
+      required: [data, departamento, justificacao]
+      properties:
+        data: { type: string, format: date-time }
+        departamento: { type: string, minLength: 1, maxLength: 100 }
+        prioridade: { type: string, enum: [BAIXA, MEDIA, ALTA, URGENTE], default: MEDIA }
+        justificacao: { type: string, minLength: 10, maxLength: 2000 }
+        entregaDesejada: { type: string, format: date }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    NovaLinhaDeRequisicao:
+      type: object
+      required: [descricao, unidadeMedida, quantidade, precoEstimado]
+      properties:
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 30 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoEstimado: { $ref: '#/components/schemas/Preco' }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    NovaRequisicao:
+      type: object
+      required: [id, data, departamento, justificacao, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        data: { type: string, format: date-time }
+        departamento: { type: string, minLength: 1, maxLength: 100 }
+        prioridade: { type: string, enum: [BAIXA, MEDIA, ALTA, URGENTE], default: MEDIA }
+        justificacao: { type: string, minLength: 10, maxLength: 2000 }
+        entregaDesejada: { type: string, format: date }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+        linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDeRequisicao' }, minItems: 1, maxItems: 200 }
+    LinhaDeRequisicao:
+      type: object
+      required: [ordem, descricao, unidadeMedida, quantidade, precoEstimado, subtotal]
+      properties:
+        ordem: { type: integer, minimum: 1, description: 'É por ela que se refere a linha' }
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 30 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoEstimado: { $ref: '#/components/schemas/Dinheiro' }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        observacoes: { type: string }
+    ResumoDaRequisicao:
+      type: object
+      required: [id, numero, data, solicitante, departamento, prioridade, estado, total]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        solicitante: { type: string }
+        departamento: { type: string }
+        prioridade: { type: string, enum: [BAIXA, MEDIA, ALTA, URGENTE] }
+        estado: { type: string, enum: [RASCUNHO, EM_APROVACAO, APROVADA, REJEITADA, CANCELADA, CONVERTIDA] }
+        total: { $ref: '#/components/schemas/Dinheiro', description: 'Estimativa, sem IVA' }
+    Requisicao:
+      type: object
+      required: [id, numero, data, solicitante, solicitanteNome, departamento, prioridade, justificacao, total, estado, criadaEm, linhas, niveis]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        solicitante: { type: string, format: uuid }
+        solicitanteNome: { type: string }
+        departamento: { type: string }
+        prioridade: { type: string, enum: [BAIXA, MEDIA, ALTA, URGENTE] }
+        justificacao: { type: string }
+        entregaDesejada: { type: string, format: date }
+        observacoes: { type: string }
+        total: { $ref: '#/components/schemas/Dinheiro', description: 'Estimativa, sem IVA' }
+        estado: { type: string, enum: [RASCUNHO, EM_APROVACAO, APROVADA, REJEITADA, CANCELADA, CONVERTIDA] }
+        motivoFim: { type: string, description: 'Da rejeição ou do cancelamento' }
+        criadaEm: { type: string, format: date-time }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDeRequisicao' } }
+        niveis: { type: array, items: { $ref: '#/components/schemas/NivelDeAprovacao' } }
+        pedido: { $ref: '#/components/schemas/DocumentoDeCompra', description: 'O pedido em que deu' }
+    PaginaRequisicoes:
+      type: object
+      required: [itens, total, indicadores]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDaRequisicao' } }
+        total: { type: integer, description: 'Das que passam os filtros, em todas as páginas' }
+        indicadores: { type: object, description: Sobre todos os documentos e não só os filtrados, required: [total, pendentes, aprovadas, valor], properties: { total: { type: integer }, pendentes: { type: integer }, aprovadas: { type: integer }, valor: { $ref: '#/components/schemas/Dinheiro' } } }
+    NovaLinhaDeCotacao:
+      type: object
+      required: [descricao, unidadeMedida, quantidade]
+      properties:
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 30 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        especificacoes: { type: string, minLength: 1, maxLength: 2000 }
+    NovaCotacao:
+      type: object
+      required: [id, validaAte, fornecedores, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        requisicao: { type: string, format: uuid }
+        validaAte: { type: string, format: date, description: 'De hoje em diante' }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+        fornecedores: { type: array, items: { type: string, format: uuid }, uniqueItems: true }
+        linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDeCotacao' }, minItems: 1, maxItems: 200 }
+    NovaLinhaDaResposta:
+      type: object
+      required: [ordem, precoUnitario]
+      properties:
+        ordem: { type: integer, minimum: 1, description: 'A da linha da cotação, sem repetir' }
+        precoUnitario: { $ref: '#/components/schemas/Preco', description: 'Maior do que zero' }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365, description: 'Sem ele, o da resposta' }
+        marca: { type: string, minLength: 1, maxLength: 100 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    RespostaACotacao:
+      type: object
+      required: [prazoEntregaDias, linhas]
+      properties:
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365 }
+        condicoesPagamento: { type: string, minLength: 1, maxLength: 200 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+        linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDaResposta' }, minItems: 1, maxItems: 200 }
+    AdjudicacaoDaCotacao:
+      type: object
+      required: [fornecedor]
+      properties:
+        fornecedor: { type: string, format: uuid }
+    ResumoDaCotacao:
+      type: object
+      required: [id, numero, data, estado, vencida, validaAte, convidados, respostas]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        estado: { type: string, enum: [RASCUNHO, ENVIADA, RESPONDIDA, ADJUDICADA, CANCELADA] }
+        vencida: { type: boolean, description: 'Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca' }
+        validaAte: { type: string, format: date }
+        requisicao: { $ref: '#/components/schemas/DocumentoDeCompra' }
+        convidados: { type: integer }
+        respostas: { type: integer }
+    LinhaDaCotacao:
+      type: object
+      required: [ordem, descricao, unidadeMedida, quantidade]
+      properties:
+        ordem: { type: integer, minimum: 1, description: 'É por ela que se refere a linha' }
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 30 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        especificacoes: { type: string }
+    LinhaDaResposta:
+      type: object
+      required: [ordem, precoUnitario, subtotal, prazoEntregaDias]
+      properties:
+        ordem: { type: integer }
+        precoUnitario: { $ref: '#/components/schemas/Dinheiro' }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        prazoEntregaDias: { type: integer }
+        marca: { type: string }
+        observacoes: { type: string }
+    ConvidadoDaCotacao:
+      type: object
+      required: [fornecedor, nome, linhas]
+      properties:
+        fornecedor: { type: string, format: uuid }
+        nome: { type: string }
+        respondidaEm: { type: string, format: date-time }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        prazoEntregaDias: { type: integer }
+        condicoesPagamento: { type: string }
+        observacoes: { type: string }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDaResposta' }, description: 'Vazia enquanto não responder' }
+    Cotacao:
+      type: object
+      required: [id, numero, data, validaAte, estado, vencida, criadaEm, linhas, convidados]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        requisicao: { $ref: '#/components/schemas/DocumentoDeCompra' }
+        validaAte: { type: string, format: date }
+        estado: { type: string, enum: [RASCUNHO, ENVIADA, RESPONDIDA, ADJUDICADA, CANCELADA] }
+        vencida: { type: boolean, description: 'Calculado. RASCUNHO, ENVIADA ou RESPONDIDA, com o dia de `validaAte` já passado em Maputo. ADJUDICADA e CANCELADA nunca' }
+        vencedor: { type: string, format: uuid }
+        pedido: { $ref: '#/components/schemas/DocumentoDeCompra', description: 'O que ela deu, se já se converteu' }
+        observacoes: { type: string }
+        motivoFim: { type: string }
+        criadaEm: { type: string, format: date-time }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDaCotacao' } }
+        convidados: { type: array, items: { $ref: '#/components/schemas/ConvidadoDaCotacao' } }
+    PaginaCotacoes:
+      type: object
+      required: [itens, total, indicadores]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDaCotacao' } }
+        total: { type: integer, description: 'Das que passam os filtros, em todas as páginas' }
+        indicadores: { type: object, description: Sobre todos os documentos e não só os filtrados, required: [total, emAberto, comResposta, adjudicadas], properties: { total: { type: integer }, emAberto: { type: integer }, comResposta: { type: integer }, adjudicadas: { type: integer } } }
+    NovaLinhaDePedidoDeCompra:
+      type: object
+      required: [descricao, unidadeMedida, quantidade, precoUnitario]
+      properties:
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 30 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoUnitario: { $ref: '#/components/schemas/Preco', description: 'Maior do que zero' }
+        desconto: { $ref: '#/components/schemas/Preco', description: 'Valor da linha inteira' }
+        taxaIva: { $ref: '#/components/schemas/Taxa', description: 'Obrigatória sem produto, e recusada com ele' }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    DadosDoPedidoDeCompra:
+      type: object
+      required: [condicoesPagamento, prazoEntregaDias, entregaPrevista, enderecoEntrega]
+      properties:
+        condicoesPagamento: { type: string, minLength: 1, maxLength: 200 }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365 }
+        entregaPrevista: { type: string, format: date }
+        enderecoEntrega: { type: string, minLength: 1, maxLength: 500 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    NovoPedidoDeCompra:
+      type: object
+      required: [id, fornecedor, data, condicoesPagamento, prazoEntregaDias, entregaPrevista, enderecoEntrega, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        fornecedor: { type: string, format: uuid }
+        data: { type: string, format: date-time }
+        condicoesPagamento: { type: string, minLength: 1, maxLength: 200 }
+        prazoEntregaDias: { type: integer, minimum: 1, maximum: 365 }
+        entregaPrevista: { type: string, format: date }
+        enderecoEntrega: { type: string, minLength: 1, maxLength: 500 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+        linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDePedidoDeCompra' }, minItems: 1, maxItems: 200 }
+    ConversaoEmPedido:
+      type: object
+      required: [id, requisicao, cotacao]
+      properties:
+        id: { type: string, format: uuid }
+        requisicao: { type: string, format: uuid }
+        cotacao: { type: string, format: uuid }
+    NovaLinhaDeRecepcao:
+      type: object
+      required: [pedidoLinha, recebida, aceite, rejeitada]
+      properties:
+        pedidoLinha: { type: integer, minimum: 1, description: 'A ordem da linha do pedido. Pode repetir-se' }
+        recebida: { $ref: '#/components/schemas/Quantidade' }
+        aceite: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Pode ser zero. Até 4 casas; na resposta, sempre com 4' }
+        rejeitada: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Aceite mais rejeitada é o que se recebeu, sem tolerância' }
+        motivoRejeicao: { type: string, minLength: 1, maxLength: 500 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    NovaRecepcao:
+      type: object
+      required: [id, data, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        data: { type: string, format: date-time, description: 'A da mercadoria' }
+        armazem: { type: string, format: uuid, description: 'Obrigatório se algum produto aceite controlar stock: PEDIDO_INVALIDO' }
+        guia: { type: string, minLength: 1, maxLength: 100 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+        linhas: { type: array, items: { $ref: '#/components/schemas/NovaLinhaDeRecepcao' }, minItems: 1, maxItems: 200 }
+    LinhaDaRecepcao:
+      type: object
+      required: [ordem, pedidoLinha, recebida, aceite, rejeitada]
+      properties:
+        ordem: { type: integer, minimum: 1, description: 'É por ela que se refere a linha' }
+        pedidoLinha: { type: integer }
+        recebida: { $ref: '#/components/schemas/Quantidade' }
+        aceite: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Pode ser zero. Até 4 casas; na resposta, sempre com 4' }
+        rejeitada: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Pode ser zero. Até 4 casas; na resposta, sempre com 4' }
+        motivoRejeicao: { type: string }
+        observacoes: { type: string }
+    DividaDaRecepcao:
+      type: object
+      required: [id, numero, valor, emFalta, venceEm]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        emFalta: { $ref: '#/components/schemas/Dinheiro' }
+        venceEm: { type: string, format: date-time }
+    RecepcaoDeCompra:
+      type: object
+      required: [id, data, responsavel, responsavelNome, registadaEm, comDivergencia, linhas]
+      properties:
+        id: { type: string, format: uuid }
+        data: { type: string, format: date-time }
+        armazem: { type: string, format: uuid }
+        guia: { type: string }
+        observacoes: { type: string }
+        responsavel: { type: string, format: uuid }
+        responsavelNome: { type: string }
+        registadaEm: { type: string, format: date-time }
+        comDivergencia: { type: boolean, description: 'Rejeitou-se alguma coisa' }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDaRecepcao' } }
+        conta: { $ref: '#/components/schemas/DividaDaRecepcao', description: 'Falta se a recepção não deu dívida' }
+    LinhaDoPedidoDeCompra:
+      type: object
+      required: [ordem, descricao, unidadeMedida, quantidade, precoUnitario, desconto, taxaIva, total, recebida, emFalta]
+      properties:
+        ordem: { type: integer, minimum: 1, description: 'É por ela que se refere a linha' }
+        produto: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        unidadeMedida: { type: string, minLength: 1, maxLength: 30 }
+        quantidade: { $ref: '#/components/schemas/Quantidade' }
+        precoUnitario: { $ref: '#/components/schemas/Dinheiro' }
+        desconto: { $ref: '#/components/schemas/Dinheiro' }
+        taxaIva: { $ref: '#/components/schemas/Taxa' }
+        total: { $ref: '#/components/schemas/Dinheiro', description: 'Com IVA' }
+        observacoes: { type: string }
+        recebida: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Soma do que se aceitou' }
+        emFalta: { type: string, pattern: '^[0-9]{1,10}(\.[0-9]{1,4})?$', description: 'Pode ser zero. Até 4 casas; na resposta, sempre com 4' }
+    ResumoDoPedidoDeCompra:
+      type: object
+      required: [id, numero, data, fornecedor, fornecedorNome, estado, total, entregaPrevista]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        fornecedor: { type: string, format: uuid }
+        fornecedorNome: { type: string }
+        estado: { type: string, enum: [RASCUNHO, ENVIADO, CONFIRMADO, EM_TRANSITO, RECEBIDO_PARCIAL, RECEBIDO_TOTAL, FECHADO_EM_FALTA, CANCELADO] }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+        entregaPrevista: { type: string, format: date }
+    PedidoDeCompra:
+      type: object
+      required: [id, numero, data, fornecedor, fornecedorNome, subtotal, desconto, iva, total, condicoesPagamento, prazoEntregaDias, entregaPrevista, enderecoEntrega, estado, criadoEm, linhas, niveis, recepcoes]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        data: { type: string, format: date-time }
+        fornecedor: { type: string, format: uuid }
+        fornecedorNome: { type: string }
+        requisicao: { $ref: '#/components/schemas/DocumentoDeCompra' }
+        cotacao: { $ref: '#/components/schemas/DocumentoDeCompra' }
+        subtotal: { $ref: '#/components/schemas/Dinheiro' }
+        desconto: { $ref: '#/components/schemas/Dinheiro' }
+        iva: { $ref: '#/components/schemas/Dinheiro' }
+        total: { $ref: '#/components/schemas/Dinheiro', description: 'Arredondado de uma vez: pode diferir um cêntimo da soma das partes' }
+        condicoesPagamento: { type: string }
+        prazoEntregaDias: { type: integer }
+        entregaPrevista: { type: string, format: date }
+        enderecoEntrega: { type: string }
+        observacoes: { type: string }
+        estado: { type: string, enum: [RASCUNHO, ENVIADO, CONFIRMADO, EM_TRANSITO, RECEBIDO_PARCIAL, RECEBIDO_TOTAL, FECHADO_EM_FALTA, CANCELADO] }
+        motivoFim: { type: string }
+        criadoEm: { type: string, format: date-time }
+        linhas: { type: array, items: { $ref: '#/components/schemas/LinhaDoPedidoDeCompra' } }
+        niveis: { type: array, items: { $ref: '#/components/schemas/NivelDeAprovacao' } }
+        recepcoes: { type: array, items: { $ref: '#/components/schemas/RecepcaoDeCompra' } }
+    PaginaPedidosDeCompra:
+      type: object
+      required: [itens, total, indicadores]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDoPedidoDeCompra' } }
+        total: { type: integer, description: 'Das que passam os filtros, em todas as páginas' }
+        indicadores: { type: object, description: Sobre todos os documentos e não só os filtrados, required: [total, emAndamento, recebidos, valor], properties: { total: { type: integer }, emAndamento: { type: integer }, recebidos: { type: integer }, valor: { $ref: '#/components/schemas/Dinheiro' } } }
+    IvaPorTaxa:
+      type: object
+      description: 'No pedido, uma linha com a base e o IVA a zero dá PEDIDO_INVALIDO'
+      required: [taxa, base, iva]
+      properties:
+        taxa: { $ref: '#/components/schemas/Taxa', description: 'Sem repetir' }
+        base: { $ref: '#/components/schemas/Preco' }
+        iva: { $ref: '#/components/schemas/Preco' }
+    DocumentoDoFornecedor:
+      type: object
+      required: [numero, data]
+      properties:
+        numero: { type: string, minLength: 1, maxLength: 100 }
+        data: { type: string, format: date-time }
+    ContaADebitar:
+      type: object
+      required: [codigo, nome]
+      properties:
+        codigo: { type: string }
+        nome: { type: string }
+    NovaContaAPagar:
+      type: object
+      required: [id, fornecedor, descricao, valor, contaDebito, emitidaEm, venceEm]
+      properties:
+        id: { type: string, format: uuid }
+        fornecedor: { type: string, format: uuid }
+        descricao: { type: string, minLength: 1, maxLength: 500 }
+        valor: { $ref: '#/components/schemas/Preco', description: 'Maior do que zero' }
+        contaDebito: { type: string, minLength: 1, maxLength: 20, description: 'Uma das de listarContasADebitar, senão CONTA_DEBITO_INVALIDA' }
+        emitidaEm: { type: string, format: date-time }
+        venceEm: { type: string, format: date-time }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+        documento: { $ref: '#/components/schemas/DocumentoDoFornecedor' }
+        iva: { type: object, description: Exige o documento. Só o IVA à taxa da categoria NORMAL se separa; o das outras vai ao gasto, required: [tipoAquisicao, linhas], properties: { tipoAquisicao: { type: string, enum: [INVENTARIOS, ATIVOS, OUTROS_BENS_SERVICOS] }, linhas: { type: array, items: { $ref: '#/components/schemas/IvaPorTaxa' }, minItems: 1 } } }
+    ResumoDaContaAPagar:
+      type: object
+      required: [id, numero, fornecedor, fornecedorNome, descricao, emitidaEm, venceEm, valor, emFalta, situacao]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fornecedor: { type: string, format: uuid }
+        fornecedorNome: { type: string }
+        descricao: { type: string }
+        documento: { type: string }
+        emitidaEm: { type: string, format: date-time }
+        venceEm: { type: string, format: date-time }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        emFalta: { $ref: '#/components/schemas/Dinheiro' }
+        situacao: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] }
+    PagamentoAoFornecedor:
+      type: object
+      required: [id, numero, valor, pagoEm, meio, lancamento, autor]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        pagoEm: { type: string, format: date-time }
+        meio: { type: string, enum: [DINHEIRO, TRANSFERENCIA, CHEQUE, MPESA, EMOLA] }
+        contaBancaria: { type: string, format: uuid }
+        sessaoCaixa: { type: string, format: uuid }
+        referencia: { type: string }
+        observacoes: { type: string }
+        lancamento: { type: string, format: uuid }
+        autor: { type: string, format: uuid }
+    ContaAPagar:
+      type: object
+      required: [id, numero, fornecedor, fornecedorNome, fornecedorNuit, descricao, contaDebito, valor, emitidaEm, venceEm, ivaPorTaxa, lancamento, lancadaEm, pago, emFalta, situacao, pagamentos]
+      properties:
+        id: { type: string, format: uuid }
+        numero: { type: string }
+        fornecedor: { type: string, format: uuid }
+        fornecedorNome: { type: string }
+        fornecedorNuit: { $ref: '#/components/schemas/Nuit' }
+        descricao: { type: string }
+        contaDebito: { type: string }
+        valor: { $ref: '#/components/schemas/Dinheiro' }
+        base: { $ref: '#/components/schemas/Dinheiro', description: 'Só se algum IVA se separou' }
+        iva: { $ref: '#/components/schemas/Dinheiro', description: 'O que se separou, em 44311' }
+        emitidaEm: { type: string, format: date-time }
+        venceEm: { type: string, format: date-time }
+        observacoes: { type: string }
+        documento: { $ref: '#/components/schemas/DocumentoDoFornecedor' }
+        tipoAquisicao: { type: string, enum: [INVENTARIOS, ATIVOS, OUTROS_BENS_SERVICOS] }
+        ivaPorTaxa: { type: array, items: { $ref: '#/components/schemas/IvaPorTaxa' } }
+        lancamento: { type: string, format: uuid }
+        lancadaEm: { type: string, format: date-time, description: 'A data do lançamento: a de hoje, se o mês do documento já não aceitava' }
+        recepcao: { type: string, format: uuid, description: 'A recepção de que nasceu' }
+        pago: { $ref: '#/components/schemas/Dinheiro' }
+        emFalta: { $ref: '#/components/schemas/Dinheiro' }
+        situacao: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] }
+        pagamentos: { type: array, items: { $ref: '#/components/schemas/PagamentoAoFornecedor' } }
+        cancelamento: { type: object, required: [motivo, por, em], properties: { motivo: { type: string }, por: { type: string, format: uuid }, em: { type: string, format: date-time } } }
+    PaginaContasAPagar:
+      type: object
+      required: [itens, total, indicadores]
+      properties:
+        itens: { type: array, items: { $ref: '#/components/schemas/ResumoDaContaAPagar' } }
+        total: { type: integer, description: 'Das que passam os filtros, em todas as páginas' }
+        indicadores: { type: object, description: Sobre todos os documentos e não só os filtrados, required: [total, emDivida, vencidas, liquidadas], properties: { total: { type: integer }, emDivida: { $ref: '#/components/schemas/Dinheiro' }, vencidas: { type: integer }, liquidadas: { type: integer } } }
+    AntiguidadeDoFornecedor:
+      type: object
+      required: [fornecedor, nome, corrente, de1a30, de31a60, de61a90, mais90, total]
+      properties:
+        fornecedor: { type: string, format: uuid }
+        nome: { type: string }
+        corrente: { $ref: '#/components/schemas/Dinheiro' }
+        de1a30: { $ref: '#/components/schemas/Dinheiro' }
+        de31a60: { $ref: '#/components/schemas/Dinheiro' }
+        de61a90: { $ref: '#/components/schemas/Dinheiro' }
+        mais90: { $ref: '#/components/schemas/Dinheiro' }
+        total: { $ref: '#/components/schemas/Dinheiro' }
+    NovoPagamentoAoFornecedor:
+      type: object
+      required: [id, valor, pagoEm, meio]
+      properties:
+        id: { type: string, format: uuid }
+        valor: { $ref: '#/components/schemas/Preco', description: 'Maior do que zero' }
+        pagoEm: { type: string, format: date-time }
+        meio: { type: string, enum: [DINHEIRO, TRANSFERENCIA, CHEQUE, MPESA, EMOLA] }
+        contaBancaria: { type: string, format: uuid, description: 'Obrigatória fora do numerário' }
+        sessaoCaixa: { type: string, format: uuid, description: 'Obrigatória em numerário' }
+        referencia: { type: string, minLength: 1, maxLength: 200 }
+        observacoes: { type: string, minLength: 1, maxLength: 2000 }
+    PagamentoAoFornecedorFeito:
+      type: object
+      required: [pagamento, conta]
+      properties:
+        pagamento: { $ref: '#/components/schemas/PagamentoAoFornecedor' }
+        conta: { $ref: '#/components/schemas/ContaAPagar' }
+        abrirGaveta: { $ref: '#/components/schemas/ConteudoEscPos', description: 'Só em numerário: envia-se à impressora, que abre a gaveta' }

@@ -4,9 +4,11 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import java.sql.SQLException;
 import java.sql.SQLNonTransientConnectionException;
 import java.sql.SQLTransientConnectionException;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Impedimento;
 import mz.gestpro.contratos.Recusa;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,11 +29,11 @@ class Erros {
     private static final Logger REGISTO = LoggerFactory.getLogger(Erros.class);
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Erro(String type, String title, int status, CodigoErro codigo, Map<String, String> campos, Map<String, String> detalhes) {}
+    record Erro(String type, String title, int status, CodigoErro codigo, Map<String, String> campos, Map<String, String> detalhes, List<Impedimento> impedimentos) {}
 
     @ExceptionHandler
     ResponseEntity<Erro> recusa(Recusa e) {
-        return responder(e.codigo(), null, e.detalhes().isEmpty() ? null : e.detalhes());
+        return responder(e.codigo(), null, e.detalhes().isEmpty() ? null : e.detalhes(), e.impedimentos().isEmpty() ? null : e.impedimentos());
     }
 
     @ExceptionHandler
@@ -58,12 +60,12 @@ class Erros {
     }
 
     private static ResponseEntity<Erro> responder(CodigoErro codigo, Map<String, String> campos) {
-        return responder(codigo, campos, null);
+        return responder(codigo, campos, null, null);
     }
 
-    private static ResponseEntity<Erro> responder(CodigoErro codigo, Map<String, String> campos, Map<String, String> detalhes) {
+    private static ResponseEntity<Erro> responder(CodigoErro codigo, Map<String, String> campos, Map<String, String> detalhes, List<Impedimento> impedimentos) {
         return ResponseEntity.status(codigo.estadoHttp()).contentType(MediaType.APPLICATION_PROBLEM_JSON)
-            .body(new Erro("about:blank", codigo.mensagem(), codigo.estadoHttp(), codigo, campos, detalhes));
+            .body(new Erro("about:blank", codigo.mensagem(), codigo.estadoHttp(), codigo, campos, detalhes, impedimentos));
     }
 
     /** Classe 08: ligação. 57P: o PostgreSQL está a parar ou a arrancar. */

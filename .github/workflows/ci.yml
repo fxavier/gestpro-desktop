@@ -22,7 +22,7 @@ jobs:
   servidor:
     name: Servidor · ${{ matrix.alvo }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: ${{ matrix.alvo == 'macOS Intel' && 90 || 75 }}
     strategy:
       fail-fast: false
       matrix: &alvos
@@ -92,6 +92,8 @@ jobs:
           pnpm build
           pnpm gerar-api
           git diff --exit-code -- src/api
+      - name: Ferramenta de carga
+        run: node --test carga/*.test.mjs
       - name: Ligação nativa
         working-directory: cliente/src-tauri
         run: |
@@ -150,7 +152,7 @@ jobs:
     name: Instalador · Windows
     if: ${{ !startsWith(github.ref, 'refs/heads/pista/') }}
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       PG_DIR: ${{ github.workspace }}/.pg
     steps:

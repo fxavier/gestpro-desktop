@@ -10,6 +10,18 @@ public interface Lancamentos {
     String ESTORNO = "Lancamento";
 
     /**
+     * Prende o mês de {@code data} até ao fim da transacção e recusa com {@code PERIODO_FECHADO} ou {@code PERIODO_IVA_APURADO} se ele já
+     * não aceitar lançamentos. Chama-se cedo, depois de {@code nucleo:taxas} e antes do caixa, do stock e das séries (docs/contratos/servidor.md),
+     * e sem isto {@link #registar} e {@link #estornar} falham. Quem usa duas datas toma primeiro o mês mais antigo.
+     *
+     * @param fiscal facturas, notas, vendas e o cancelamento delas, mesmo a 0%, e tudo o que mexa em 4432x, 4433x ou 4434x
+     */
+    void exigirPeriodoAberto(Instant data, boolean fiscal);
+
+    /** O mesmo, mas responde em vez de recusar: para quem tem outra data que possa usar. */
+    boolean aceitaLancamento(Instant data, boolean fiscal);
+
+    /**
      * Grava um lançamento automático na transacção de quem chama e devolve o seu id. Tranca o diário para numerar:
      * chama-se depois de {@link Series#numerar}, nunca antes. Partidas desequilibradas ou contas que não aceitam
      * lançamentos são defeitos de quem chama e dão {@link IllegalArgumentException}, que desfaz tudo.

@@ -17,6 +17,8 @@ import mz.gestpro.nucleo.Series;
 import org.jooq.DSLContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.IllegalTransactionStateException;
@@ -70,6 +72,31 @@ class SeriesTest {
         assertThat(numerar(Instant.parse((ano + 1) + "-01-02T10:00:00Z"))).isEqualTo("VND/" + (ano + 1) + "/000001");
         for (var outro : new int[] {ano - 1, ano + 2})
             assertThatThrownBy(() -> numerar(Instant.parse(outro + "-06-15T10:00:00Z"))).isInstanceOf(Recusa.class).hasMessage("SERIE_NAO_ENCONTRADA");
+    }
+
+    /** A factura de um fornecedor chega com a data dela. A última guardada é a maior: a base não a deixa recuar. */
+    @ParameterizedTest
+    @EnumSource(names = {"REQUISICAO_COMPRA", "COTACAO_RFQ", "PEDIDO_COMPRA", "CONTA_PAGAR", "PAGAMENTO"})
+    void osDeComprasAceitamUmaDataAnteriorAUltimaENascemNoAnoAnterior(Series.Tipo tipo) {
+        numerar(tipo, em("06-16"));
+        assertThat(numerar(tipo, em("06-10"))).isEqualTo(tipo.prefixo() + "/" + ano + "/000002");
+        assertThat(bd.fetchValue("SELECT ultima_data::text FROM serie_documento WHERE tipo = '" + tipo + "'")).isEqualTo(ano + "-06-16");
+        assertThat(registo.ler().series().get(tipo.prefixo() + "/" + ano).ultimo()).as("sem hash, e mesmo assim válido no registo").isEqualTo(2);
+
+        assertThat(numerar(tipo, Instant.parse((ano - 1) + "-12-20T10:00:00Z"))).isEqualTo(tipo.prefixo() + "/" + (ano - 1) + "/000001");
+        for (var outro : new int[] {ano - 2, ano + 2})
+            assertThatThrownBy(() -> numerar(tipo, Instant.parse(outro + "-06-15T10:00:00Z"))).hasMessage("SERIE_NAO_ENCONTRADA");
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"FATURA", "FATURA_RECIBO", "NOTA_CREDITO", "NOTA_DEBITO", "VENDA", "SESSAO_CAIXA", "CONTAGEM_STOCK"})
+    void osOutrosNaoRecuamNemNascemNoAnoAnterior(Series.Tipo tipo) {
+        new TransactionTemplate(gestor).executeWithoutResult(t -> {
+            var n = series.numerar(tipo, em("06-16"));
+            if (tipo.comCadeia()) series.selar(n.serie(), "0".repeat(64), "1".repeat(64));
+        });
+        assertThatThrownBy(() -> numerar(tipo, em("06-15"))).hasMessage("DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE");
+        assertThatThrownBy(() -> numerar(tipo, Instant.parse((ano - 1) + "-12-20T10:00:00Z"))).hasMessage("SERIE_NAO_ENCONTRADA");
     }
 
     @Test
@@ -149,6 +176,10 @@ class SeriesTest {
 
     /** Vendas, que não têm cadeia: uma fatura numerada sem documento nem hash deixava de valer como prova no registo. */
     private String numerar(Instant data) {
-        return new TransactionTemplate(gestor).execute(t -> series.numerar(Series.Tipo.VENDA, data).texto());
+        return numerar(Series.Tipo.VENDA, data);
+    }
+
+    private String numerar(Series.Tipo tipo, Instant data) {
+        return new TransactionTemplate(gestor).execute(t -> series.numerar(tipo, data).texto());
     }
 }

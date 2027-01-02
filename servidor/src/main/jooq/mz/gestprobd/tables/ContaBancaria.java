@@ -14,6 +14,7 @@ import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
 import mz.gestprobd.tables.ContaPgc.ContaPgcPath;
 import mz.gestprobd.tables.NotaCreditoLiquidacao.NotaCreditoLiquidacaoPath;
+import mz.gestprobd.tables.PagamentoFornecedor.PagamentoFornecedorPath;
 import mz.gestprobd.tables.Recebimento.RecebimentoPath;
 import mz.gestprobd.tables.records.ContaBancariaRecord;
 
@@ -198,6 +199,19 @@ public class ContaBancaria extends TableImpl<ContaBancariaRecord> {
             _notaCreditoLiquidacao = new NotaCreditoLiquidacaoPath(this, null, Keys.NOTA_CREDITO_LIQUIDACAO__NOTA_CREDITO_LIQUIDACAO_CONTA_BANCARIA_FKEY.getInverseKey());
 
         return _notaCreditoLiquidacao;
+    }
+
+    private transient PagamentoFornecedorPath _pagamentoFornecedor;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pagamento_fornecedor</code> table
+     */
+    public PagamentoFornecedorPath pagamentoFornecedor() {
+        if (_pagamentoFornecedor == null)
+            _pagamentoFornecedor = new PagamentoFornecedorPath(this, null, Keys.PAGAMENTO_FORNECEDOR__PAGAMENTO_FORNECEDOR_CONTA_BANCARIA_FKEY.getInverseKey());
+
+        return _pagamentoFornecedor;
     }
 
     private transient RecebimentoPath _recebimento;
