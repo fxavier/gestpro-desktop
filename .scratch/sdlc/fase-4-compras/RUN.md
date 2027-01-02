@@ -30,10 +30,10 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 | C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | **integrada** (6093def e f6fc6a4). APPROVED sobre 94193aa, fac2561 e 745b970 (`JsonEstrito`), CI leve verde em 745b970 |
 | E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | **fechada e integrada** (d35b34c). APPROVED sobre e56db7d e bfda98b (revisor aa400925eb1a582bc). O relógio do Posto só avisa; quem recusa datas é o servidor |
 | J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | **fechada e integrada** (d35b34c). bfda98b: 53297835611 verde, com a janela; junta uma linha a 5% sem produto, depois de retirar outra (409,47) |
-| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 7ce7594: CI leve 53298402212 e Paridade 53298402302 verdes (`gerar.sh` já corre no CI). Volta 2 CHANGES NEEDED, só textos e uma guarda; 56 linhas aceites pelo coordenador. A volta 3 é a última: se devolver, decide o coordenador |
-| G. Fecho verdadeiro | pista/fase4/fecho-verdadeiro | a7efec6fed195cc51 | Junta 179348b (pista B da F3). Ficou a `Pessoas` da F3. Substitutos trocados em 592f6e3, CI a correr; falta juntar d35b34c e a revisão curta |
+| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | **fechada e integrada** (c12c4e0). APPROVED na volta 3 sobre 93e34e4 (revisor a85b12761cd832af7). CI 53303548844 e Paridade 53303548976 verdes em 19eeb8f. 58 linhas: 29 corridas, 29 com a marca «lido, não corrido» |
+| G. Fecho verdadeiro | pista/fase4/fecho-verdadeiro | a7efec6fed195cc51 | **fechada e integrada** (c12c4e0). APPROVED sobre 62b89b6 (revisor a944c08a219088896). CI 53302016562 verde. Nenhum substituto em Compras nem nas dívidas; o mês de hoje fechado prova-se recuando o relógio 3 minutos |
 
-C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b ficou provado em 6095c3b. Depois, percurso de ponta a ponta. Para fechar, por ordem: paridade aprovada, G sobre d35b34c com revisão curta, CI leve com a janela verde, e dizer o commit ao coordenador. Ele decide a ordem das matrizes; nenhum PR antes disso.
+C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b ficou provado em 6095c3b. Depois, percurso de ponta a ponta. **Combinação final: c12c4e0**, `fase-4/integracao`, com 179348b dentro. CI leve 53306112622 verde (servidor, cliente e janela) e Paridade 53306112629 verde. Falta: o coordenador decidir a ordem das matrizes (nenhum PR antes), a matriz completa, e as respostas do contabilista a 9, 10, 13 e 16. Textos para a zona em série: `paridade.md:59` e `periodos.md:9` ainda falam de Compras como futura.
 
 **Saídas de Compras que têm de levar «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» numa base de ensaio** (para a pista da marca; aqui não se fez):
 - exportação integral: os ficheiros `compras-*` e os das contas a pagar e pagamentos;
@@ -54,7 +54,7 @@ Execuções 53284718947 (a714d07) e 53292763457 (6095c3b, com as correcções do
 Conta à parte: 2959,61 + 459,73 = 3419,34 = 1703,50 pago + 1715,84 por pagar.
 
 ## Quando a pista B da F3 entrar: o que se troca
-O mês fechado e o IVA apurado são hoje substitutos. Passam a fazer-se pelas operações de `/contabilidade/periodos` (apurar, declarar, fechar, reabrir), como em `faturacao/CenarioDePeriodos`. Caminhos em `servidor/src/test/java/mz/gestpro/`.
+Feito em 592f6e3. O mês fechado e o IVA apurado eram substitutos. Passaram a fazer-se pelas operações de `/contabilidade/periodos` (apurar, declarar, fechar, reabrir), como em `faturacao/CenarioDePeriodos`. Caminhos em `servidor/src/test/java/mz/gestpro/`.
 
 | Teste | Substituto | Troca |
 | --- | --- | --- |
