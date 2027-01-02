@@ -2504,7 +2504,7 @@
    "tipoAquisicao": "OUTROS_BENS_SERVICOS",
    "documento": "FT 2026/13",
    "dataDocumento": "2026-05-11T00:00:00.000Z",
-   "diferenca": "aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+   "diferenca": "aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa",
    "esperado": {
     "contasPagar": [
      {

@@ -3389,7 +3389,7 @@
    "nome": "documento isento: uma partida a zero",
    "op": "criarContaPagar",
    "hora": "2026-05-11T09:00:00.000Z",
-   "diferenca": "aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+   "diferenca": "aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa",
    "series": {
     "CP/2026": 14
    },

@@ -216,7 +216,7 @@ manual("base e IVA que não somam o total, com tipo", "NADA", **{**FACTURA, "iva
 manual("mercadoria com documento: IVA dedutível de inventários", "C3", fornecedor="F1", descricao="Cimento comprado ao balcão", conta="211", valor=580, base=500, taxa=0.16, iva=80, tipoAquisicao="INVENTARIOS", documento="FT 2026/12", dataDocumento="2026-05-11T00:00:00.000Z",
        esperado={"contasPagar": [{"numero": "CP/2026/000012", "tipoAquisicao": "INVENTARIOS"}], "lancamentos": [{"partidas": [D("211", "500.00"), D("44321", "80.00"), C("421", "580.00")]}]})
 manual("documento isento: uma partida a zero", "C4", descricao="Transporte de pessoal", conta="63223", valor=200, base=200, taxa=0, iva=0, tipoAquisicao="OUTROS_BENS_SERVICOS", documento="FT 2026/13", dataDocumento="2026-05-11T00:00:00.000Z",
-       diferenca="aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+       diferenca="aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa",
        esperado={"contasPagar": [{"numero": "CP/2026/000013", "valorIva": "0.00"}], "lancamentos": [{"partidas": [D("63223", "200.00"), D("44323", "0.00"), C("421", "200.00")]}]})
 manual("conta que vence a 31 de Maio", "C5", descricao="Renda do estaleiro", conta="63232", valor=400, vencimento="2026-05-31T00:00:00.000Z",
        esperado={"contasPagar": [{"numero": "CP/2026/000014", "dataVencimento": "2026-05-31T00:00:00.000Z"}], "lancamentos": [{"partidas": [D("63232", "400.00"), C("421", "400.00")]}]})
