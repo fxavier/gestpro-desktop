@@ -212,11 +212,40 @@ Cada tipo diz em `Series.Tipo` o que se lhe aplica. Acrescentar um tipo obriga a
 **Séries de ensaio** (decidido; por fazer, fora o que se diz feito). Uma base de ensaio, com uma Licença `DEMONSTRACAO`, abre **todos** os tipos com `ENS-` antes do prefixo: `ENS-FAT/2027/000001`. A marca é da base e vale também para os tipos que uma versão posterior traga.
 
 - Feito: a tabela `natureza` (V26), que guarda essa marca e só aceita acréscimos; `false` nas bases que já tinham alguma série. O Registo externo lê e grava `ENS-FAT/2027` e `ENS-FAT-7F3K/2027`. Uma factura em papel com um número dessa forma recusa-se, e a verificação de integridade reconhece-o no histórico. `ENS` não pode ser prefixo de nenhum tipo.
-- Por fazer: quem escreve em `natureza` é quem abre a primeira série da base, seja a primeira emissão ou `ENCERRAR`, pelo tipo da Licença em vigor. Uma base que tenha aberto séries entre a V26 e essa versão não tem linha em `natureza`: conta como normal, e é preciso gravá-lo.
+- Por fazer: quem escreve em `natureza` é quem abre a primeira série da base, seja a primeira emissão ou `ENCERRAR`, pelo tipo da Licença (`contratos.TipoDaLicenca`): a desta Instalação, mesmo expirada; sem ela, a que veio na cópia reposta, mesmo que o Período provisório não tenha começado. Uma base que tenha aberto séries entre a V26 e essa versão não tem linha em `natureza`: conta como normal, e é preciso gravá-lo.
 - Por fazer: depois de fixada, emitir ou encerrar com uma Licença da outra natureza recusa-se com `NATUREZA_DIFERENTE`. Consultar, exportar e importar a Licença continuam.
+- Por fazer: `ENCERRAR` sem nenhuma das duas Licenças, numa base sem linha em `natureza`, recusa-se com `LICENCA_EM_FALTA`: abria séries sem se saber de que natureza. Importa-se a Licença primeiro, o que nunca depende das séries. Se o Registo externo tiver séries **abertas** que essa base já não tem, vale a natureza delas, pelo `ENS-` do nome, e não a da Licença, tanto ao encerrar como em `CONTINUAR`, que as traz para a base: já saíram números assim. As encerradas não contam: um computador que foi de ensaio guarda-as no Registo, e uma base normal ficava de ensaio para sempre. Sem nenhuma aberta, decide a Licença. **Não prende nenhuma reposição com documentos**: uma base com séries ou facturas tem sempre linha, posta pela primeira série ou pela migração que corre ao repor, e com linha não se pergunta à Licença. Só apanha uma base que nunca numerou nem registou nada. Provas: repor uma base normal com séries num computador novo, sem Licença nenhuma, e encerrar; o mesmo numa de antes da V26; uma base vazia, recusada antes da Licença e aceite depois; e uma base vazia com um Registo que tem séries `ENS-` encerradas e normais abertas, que fica normal. `RegistoDeSeries` não pode pedir `TipoDaLicenca`: `PeriodoProvisorio` já depende dele, e fazia um ciclo.
 - Depois de `ENCERRAR`, os quatro caracteres ficam no fim: `ENS-FAT-7F3K/2027`. Herdam-se só eles; `ENS-` vem da base, nunca de outra série.
 - Um programa anterior à V26 não lê um registo com `ENS-`. Não se repõe uma cópia de ensaio com ele.
-- Por confirmar: que o PDF, os talões e o CSV do mês aguentam o número mais comprido.
+- Por fazer: registar uma factura em papel (contingência) numa base que ainda não abriu nenhuma série também fixa a natureza, pela mesma regra, e com a Licença da outra recusa-se também com `NATUREZA_DIFERENTE`. Hoje esse caminho não passa por `Series.numerar`.
+- O número mais comprido cabe: `ENS-FAT-7F3K/2027/000001`, e mesmo com os dez algarismos a que `proximo_numero` pode chegar, sai inteiro e numa só linha no PDF e nos talões de 32, 42 e 48 colunas, também quando uma nota o refere (`NumeroMaisCompridoTest`). No CSV não há limite.
+
+### Marca de ensaio
+
+Por fazer. Um documento que saia sem ela não se corrige: o PDF guarda-se para sempre com o seu SHA-256, e o papel já está na mão do cliente. Por isso **quem escreve em `natureza`, o `ENS-` e esta marca entram na mesma versão**, e até lá não se emite nada numa Instalação de um cliente com uma Licença `DEMONSTRACAO`. Na mesma versão vai também a migração que grava `false` nas bases sem linha em `natureza` que já tenham alguma série ou alguma factura, mesmo que só em papel: a V26 olhou só às séries.
+
+Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
+
+**Basta a marca da base; o documento não ganha coluna.** `natureza` tem uma só linha, não se muda nem se apaga, e fixa-se na transacção da primeira série: numa base nunca há documentos das duas naturezas. Além disso, cada documento que numeramos já a leva no próprio número, e o número entra no hash. Uma coluna por documento só criava a hipótese de as duas não concordarem. O que tem de ficar gravado com a marca é o **PDF guardado**.
+
+| Onde | Como | Decide-se por |
+| --- | --- | --- |
+| PDF de factura e de notas, com série | Desenhada ao gerar, e por isso **dentro do ficheiro guardado**: em todas as folhas, na margem de cima, à esquerda, e no título do ficheiro | tem série, e o número começa por `ENS-` |
+| Talão fiscal | Em destaque e centrada, antes de tudo o resto, e repetida no fim, antes do corte **[R]** | tem série, e o número começa por `ENS-` |
+| Resumo de caixa | Como no talão, só no topo **[R]** | `natureza` |
+| CSV dos documentos do mês | Última coluna, `marca`, em todas as linhas **[R]**: ver `exportacao.md` | `natureza` |
+| Exportação integral | Uma linha no `LEIA-ME.txt`; `dados/series-natureza.csv` já vai, e os PDF já levam a marca | `natureza` |
+| Ecrã | Uma faixa fixa em todos os ecrãs, também antes da sessão | `GET /saude`, campo `ensaio` |
+
+- **Não é como a marca do pacote de teste.** Essa põe-se só na cópia que se entrega, e o ficheiro guardado fica limpo. A de ensaio, se fosse assim, faltava na exportação e nas cópias de segurança, que levam o ficheiro guardado.
+- **Podem aparecer as três** no mesmo PDF. `Papel.marcar` escreve «PACOTE DE TESTE, SEM VALOR FISCAL» e «2.ª via» na mesma margem: com um documento de ensaio, essas ficam à direita, só na largura que a de ensaio deixa, para nunca se sobreporem.
+- **No talão vai em duas linhas**, «SEM VALOR FISCAL:» e «DOCUMENTO DE ENSAIO»: tem 37 caracteres, e há papel de 32 colunas.
+- Nos documentos decide-se pelo número, para quem os compõe não precisar da base e para um PDF gerado anos depois sair igual. **Numa factura sem série nunca se decide pelo número:** é o do papel, e pode começar por `ENS-` (`ENS-123` aceita-se; só se recusa a forma inteira dos nossos). Não tem PDF nem talão nosso; no CSV e onde mais aparecer, vale a marca da base. Uma nota que a refira tem número próprio, e decide-se por esse.
+- **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (mapa do IVA, pedidos de compra, balancete) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
+
+**Onde o cliente lê.** `GET /saude` ganha `ensaio`, que já hoje se pede antes da sessão e de tempos a tempos, como a faixa do pacote de teste. É `true` se `natureza` o disser; sem linha em `natureza`, sem séries e sem facturas, conforme o tipo da Licença, pela mesma regra; `false` em todos os outros casos. Sem base de dados não vem, e o cliente mantém o que mostrava. Não diz nada do cliente nem da Licença. Um Posto antigo ignora o campo e não mostra a faixa, e por isso esta versão tem de subir a menor (`x.y`), que já o obriga a actualizar-se.
+
+Provas: as três marcas juntas no PDF, legíveis e em todas as folhas; o SHA-256 do ficheiro guardado é o do ficheiro marcado, e é esse que vai na exportação e na cópia; factura, factura-recibo, as duas notas, talão nas três larguras e resumo de caixa; numa base normal nenhum octeto muda (`TaloesDeReferenciaTest` e os PDF de referência ficam como estão); `ensaio` antes e depois da primeira série, com e sem Licença.
 
 ## Registo externo de séries
 
@@ -251,13 +280,13 @@ Um número que saiu para um cliente nunca volta a ser dado a outro documento, me
 - Nas séries sem hash, números iguais passam por iguais.
 - O registo não é assinado. Quem escreva na pasta de dados pode fazer um que passe por bom, ou pôr lá um a que só falte o último número; e quem recue ao mesmo tempo a base e o registo só é apanhado se o documento seguinte ainda existir (`SERIE_INCOMPLETA`).
 
-`ENCERRAR` nunca é recusado por causa do estado das séries. Se a decisão ficar tomada mas o registo não se gravar, o 503 leva `decidido` nos detalhes; leva também `repetir` se for preciso decidir outra vez, porque nasceu uma história que o ficheiro não tem.
+`ENCERRAR` nunca é recusado por causa do estado das séries. Com as séries de ensaio, pode sê-lo por falta de Licença numa base que ainda não tem natureza, ou por uma Licença da outra. Se a decisão ficar tomada mas o registo não se gravar, o 503 leva `decidido` nos detalhes; leva também `repetir` se for preciso decidir outra vez, porque nasceu uma história que o ficheiro não tem.
 
 **A ferramenta de restauro** nunca toca em `series/registo.json`. Depois de repor e migrar a base, e antes de arrancar o servidor, chama `nucleo.Reposicoes.registar`, que não precisa do Spring. Limite conhecido: quem repuser uma imagem do disco inteiro, base e registo ao mesmo tempo, só é detectado se o destino das cópias tiver um registo mais recente; nem quem reponha à mão, num computador novo já arrancado, uma cópia de antes da V17: sem história na base nem ficheiro, passa por uma primeira execução. Outro: depois de `ENCERRAR`, a base passa a valer no registo, e o PDF de um documento que tinha ficado retido sai, mesmo que outra história já tenha dado esse número.
 
 ## Auditoria
 
-`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries, taxas e cópias de segurança (a escolha, cada pedido de cópia e cada experiência do Código de recuperação), as anulações e cancelamentos, e cada exportação integral. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. A excepção é registar uma factura de contingência (`REGISTAR_CONTINGENCIA`): quem a regista não é quem a passou. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
+`contratos.Auditoria` regista, na transacção da mudança, o que se altera em cadastros, utilizadores, empresa, contas bancárias, terminais, Postos, armazéns, contagens, licença, módulos, séries, taxas e cópias de segurança (a escolha, cada pedido de cópia e cada experiência do Código de recuperação), as anulações e cancelamentos, e cada exportação integral. Os documentos fiscais e os movimentos não se repetem lá: já dizem quem os fez. A excepção é registar uma factura de contingência (`REGISTAR_CONTINGENCIA`): quem a regista não é quem a passou. Entradas, palavras-passe, PIN e códigos ficam no trilho de acessos, da Identidade. Nunca leva palavras-passe, PIN nem códigos. O autor só é nulo quando o próprio Servidor importa a Licença ou as taxas na renovação automática (`renovacao-cliente.md`), e a base recusa-o no resto. `AuditoriaDasOperacoesTest` falha com uma operação ESCRITA, MANUTENCAO ou ENCERRAMENTO nova até se provar o rasto dela ou a justificar como excepção.
 
 ## Histórico do cliente
 

@@ -61,7 +61,7 @@ class DadosDoNucleo implements DadosExportaveis {
             new Ficheiro("produtos", PRODUTO, "Produtos"),
             new Ficheiro("produtos-categorias", CATEGORIA_PRODUTO, "Categorias de produtos"),
             new Ficheiro("taxas-de-iva", TAXA_IVA, "Taxas de IVA e as datas em que vigoram"),
-            new Ficheiro("taxas-pacotes", PACOTE_TAXAS, "Pacotes de taxas instalados").sem(Map.of(PACOTE_TAXAS.FICHEIRO, "é o ficheiro que nós assinámos. As taxas de IVA que trouxe estão em taxas-de-iva")),
+            new Ficheiro("taxas-pacotes", PACOTE_TAXAS, "Pacotes de taxas instalados. Sem aplicado_por, foi a renovação automática").sem(Map.of(PACOTE_TAXAS.FICHEIRO, "é o ficheiro que nós assinámos. As taxas de IVA que trouxe estão em taxas-de-iva")),
             new Ficheiro("contas-bancarias", CONTA_BANCARIA, "Contas bancárias e carteiras móveis"),
             new Ficheiro("plano-de-contas", CONTA_PGC, "Plano de contas"),
             new Ficheiro("diarios", DIARIO, "Diários da contabilidade"),
@@ -83,7 +83,7 @@ class DadosDoNucleo implements DadosExportaveis {
             new Ficheiro("series-lacunas", SERIE_LACUNA, "Números que saíram e que um restauro perdeu"),
             new Ficheiro("restauros", RESTAURO, "Vezes em que se repôs uma cópia ou a numeração deixou de bater certo, e o que se decidiu"),
             new Ficheiro("importacoes", IMPORTACAO, "Ficheiros importados"),
-            new Ficheiro("auditoria", REGISTO_AUDITORIA, "Quem mudou o quê. As colunas antes e depois estão em JSON"));
+            new Ficheiro("auditoria", REGISTO_AUDITORIA, "Quem mudou o quê. As colunas antes e depois estão em JSON. Sem autor, foi a renovação automática"));
     }
 
     @Override

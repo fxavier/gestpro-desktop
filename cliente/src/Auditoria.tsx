@@ -57,7 +57,7 @@ export function Auditoria() {
                   <td>{f.entidade}</td>
                   <td>{f.entidadeId}</td>
                   <td>{f.operacao}</td>
-                  <td>{autor(f.autor)}</td>
+                  <td>{f.autor ? autor(f.autor) : 'Renovação automática'}</td>
                   <td>
                     <details>
                       <summary>Antes e depois</summary>
