@@ -42,6 +42,8 @@ class SeriesNaBase implements Series {
         var dia = Maputo.dia(data);
         var anoCorrente = Maputo.dia(clock.instant()).getYear();
         var nasce = dia.getYear() == anoCorrente || dia.getYear() == anoCorrente + 1 || dia.getYear() == anoCorrente - 1 && tipo.nasceNoAnoAnterior();
+        // A do INSERT, mais cedo: quem espera por um ENCERRAR só depois lê o sufixo que ele deixou. E antes de fixar a natureza, como quem decide as séries.
+        bd.execute("LOCK TABLE serie_documento IN ROW EXCLUSIVE MODE");
         var criada = nasce ? criarSeFaltar(tipo, dia.getYear()) : null;
 
         if (!nasce) natureza.fixar(); // a que já existe também não numera com a Licença da outra natureza
@@ -94,9 +96,6 @@ class SeriesNaBase implements Series {
      * relógio ao decidir, nem com um tipo que o programa que as encerrou não conhecia.
      */
     private UUID criarSeFaltar(Tipo tipo, int ano) {
-        // A do INSERT, mais cedo: quem espera por um ENCERRAR só depois lê o sufixo que ele deixou.
-        bd.execute("LOCK TABLE serie_documento IN ROW EXCLUSIVE MODE");
-        // Só depois dela: quem decide as séries também a toma antes de fixar a natureza.
         var ensaio = natureza.prefixo();
         var abertas = bd.selectFrom(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).orderBy(SERIE_DOCUMENTO.ANO.desc(), SERIE_DOCUMENTO.PREFIXO).fetch();
         var sufixo = abertas.stream().filter(s -> s.getTipo().equals(tipo.name())).findFirst().map(RegistoDeSeries::sufixo)

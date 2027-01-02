@@ -14,14 +14,20 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 import mz.gestpro.CenarioDeReposicao;
 import mz.gestpro.PostosDeTeste;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.nucleo.Series;
 import mz.gestpro.nucleo.Series.Tipo;
+import org.jooq.ExecuteContext;
+import org.jooq.ExecuteListener;
+import org.jooq.impl.DefaultExecuteListenerProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -87,7 +93,7 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
         assertThat(r.estado()).as("%s", r.corpo()).isBetween(200, 299);
     }
 
-    private <T> T numTransaccao(java.util.function.Supplier<T> fazer) {
+    private <T> T numTransaccao(Supplier<T> fazer) {
         return new TransactionTemplate(peca(PlatformTransactionManager.class)).execute(t -> fazer.get());
     }
 
@@ -207,8 +213,8 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
 
     /** O pior caso, sem depender da sorte: a primeira ainda vai buscar outra série depois de a segunda já estar à espera dela. */
     @ParameterizedTest
-    @ValueSource(booleans = {true, false})
-    void aSegundaEsperaPelaPrimeiraEUmaDelasAFixa(boolean aPrimeiraAcaba) throws Exception {
+    @CsvSource({"true, CONTAGEM_STOCK", "false, CONTAGEM_STOCK", "true, SESSAO_CAIXA", "false, SESSAO_CAIXA"}) // a segunda série da primeira, ou outra
+    void aSegundaEsperaPelaPrimeiraEUmaDelasAFixa(boolean aPrimeiraAcaba, Tipo daSegunda) throws Exception {
         instalar(ENSAIO);
         var series = peca(Series.class);
         var numerou = new CountDownLatch(1);
@@ -221,14 +227,64 @@ class BaseDeEnsaioTest extends CenarioDeReposicao {
             return series.numerar(Tipo.SESSAO_CAIXA, relogio.agora).texto();
         }));
         esperar(numerou);
-        var segunda = CompletableFuture.supplyAsync(() -> numTransaccao(() -> series.numerar(Tipo.CONTAGEM_STOCK, relogio.agora).texto()));
+        var segunda = CompletableFuture.supplyAsync(() -> numTransaccao(() -> series.numerar(daSegunda, relogio.agora).texto()));
+        ateAlguemEsperar();
+        continuar.countDown();
+        assertThat(primeira.get(20, TimeUnit.SECONDS)).isEqualTo("ENS-CXS/2027/000001");
+        assertThat(segunda.get(20, TimeUnit.SECONDS)).isEqualTo("ENS-" + daSegunda.prefixo() + "/2027/00000" + (aPrimeiraAcaba && daSegunda == Tipo.SESSAO_CAIXA ? 2 : 1));
+        assertThat(contar("natureza")).isEqualTo(1);
+    }
+
+    private void ateAlguemEsperar() {
         var prazo = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (naBase(b -> b.fetchSingle("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'").get(0, int.class)) == 0)
             assertThat(System.nanoTime()).as("a segunda espera").isLessThan(prazo);
+    }
+
+    /** Quem decide as séries toma a tabela e depois a natureza. Quem emite tem de ir pela mesma ordem, também num ano em que já não nascem séries. */
+    @ParameterizedTest
+    @CsvSource({"2027, true", "2027, false", "2026, true", "2026, false"})
+    void emitirEEncerrarAoMesmoTempoNumaBasePorFixar(int ano, boolean aEmissaoPrimeiro) throws Exception {
+        instalar(ENSAIO);
+        var vazia = copiar();
+        repor(vazia);
+        admin = entrar("admin");
+        var fixou = new CountDownLatch(1);
+        var continuar = new CountDownLatch(1);
+        aoFixar = () -> {
+            fixou.countDown();
+            esperar(continuar);
+        };
+        Supplier<R> emissao = () -> emitir(com(fatura(), "dataEmissao", ano + "-01-15T08:00:00Z", "dataVencimento", "2027-02-09T08:00:00Z"));
+        Supplier<R> decisao = () -> decidir("ENCERRAR");
+        var primeira = CompletableFuture.supplyAsync(aEmissaoPrimeiro ? emissao : decisao);
+        esperar(fixou);
+        var segunda = CompletableFuture.supplyAsync(aEmissaoPrimeiro ? decisao : emissao);
+        ateAlguemEsperar();
         continuar.countDown();
-        assertThat(primeira.get(20, TimeUnit.SECONDS)).isEqualTo("ENS-CXS/2027/000001");
-        assertThat(segunda.get(20, TimeUnit.SECONDS)).isEqualTo("ENS-CTG/2027/000001");
+        var emitida = (aEmissaoPrimeiro ? primeira : segunda).get(20, TimeUnit.SECONDS);
+        aceite((aEmissaoPrimeiro ? segunda : primeira).get(20, TimeUnit.SECONDS));
+        if (ano == 2026) assertThat(emitida.codigo()).isIn(SERIES_POR_CONFIRMAR, CodigoErro.SERIE_NAO_ENCONTRADA);
+        else if (aEmissaoPrimeiro) assertThat(emitida.codigo()).isEqualTo(SERIES_POR_CONFIRMAR);
+        else aceite(emitida);
         assertThat(contar("natureza")).isEqualTo(1);
+        assertThat(fixada()).isTrue();
+    }
+
+    /** Corre uma só vez, no fio de quem fixou a natureza e com a transacção dele aberta. */
+    private volatile Runnable aoFixar;
+
+    @Override
+    protected void pecas(GenericApplicationContext servidor) {
+        servidor.registerBean("escutaDaNatureza", DefaultExecuteListenerProvider.class, () -> new DefaultExecuteListenerProvider(new ExecuteListener() {
+            @Override
+            public void executeEnd(ExecuteContext c) {
+                var fazer = aoFixar;
+                if (fazer == null || c.sql() == null || !c.sql().startsWith("insert into \"natureza\"")) return;
+                aoFixar = null;
+                fazer.run();
+            }
+        }));
     }
 
     private static void esperar(CountDownLatch sinal) {
