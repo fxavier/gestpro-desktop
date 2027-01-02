@@ -129,6 +129,18 @@ Para ligar um balcão ao computador: em «Postos», em «Onde funciona cada Term
 3. Em «Importar», escolha o ficheiro em «Importar Licença (ficheiro .lic)».
 4. Aparece «Licença aplicada.».
 
+### Ensaiar antes de trabalhar a sério
+
+Podemos enviar-lhe uma Licença de ensaio (do tipo `DEMONSTRACAO`), para experimentar sem emitir nada verdadeiro:
+
+- Todos os ecrãs mostram a faixa «Base de ensaio. O que aqui se emite não tem valor fiscal.».
+- Os números começam por `ENS-` (por exemplo, `ENS-FAT/2027/000001`), e as facturas, notas e talões dizem «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO».
+- Não é o mesmo que o pacote de teste, em baixo: aqui o programa é o normal, e é a Licença que é de ensaio.
+
+**Uma base de ensaio não volta a mudar**, nem com outra Licença. Para trabalhar a sério é preciso outra instalação do Servidor, com dados novos, e por isso outra Licença. **Chame o apoio**, e não apague nada sozinho. Produtos, clientes, fornecedores e stock inicial entram por ficheiro, em «Importação». Os documentos de ensaio não passam, e os Postos emparelham-se de novo.
+
+### Pacote de teste
+
 Um pacote de teste mostra uma faixa amarela («Pacote de teste. O que aqui se emite não tem valor fiscal.») e marca os documentos fiscais com «PACOTE DE TESTE, SEM VALOR FISCAL». Um pacote de teste e um pacote normal **não partilham dados**: um não arranca com a base criada pelo outro, nem repõe as cópias dele.
 
 ### Avisos e tolerância
@@ -411,8 +423,6 @@ Um administrador, com palavra-passe, pode abrir «Exportar os dados» e carregar
 
 Já está decidido como vai ser, mas **ainda não está feito**. Não conte com isto:
 
-- **Piloto em ensaio:** Licença do tipo `DEMONSTRACAO`, séries começadas por `ENS-` e documentos marcados «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO». Não é a marca «PACOTE DE TESTE, SEM VALOR FISCAL», que já existe e é só dos pacotes de teste.
-- **Passar a produção:** começa-se numa base nova. Produtos, clientes e stock entram por ficheiro CSV. Os documentos de ensaio não passam.
 - **Actualizar os Postos** a partir do Servidor, e voltar atrás sozinho se falhar. No Ubuntu, o próprio programa instala o `.deb`; a pasta sem internet, com `instalar.sh`, fica como recurso.
 - **Fecho do mês:** sem o custo das vendas, com um aviso que fica gravado. Mostra só o IVA das vendas. O contabilista ainda não validou esta forma de fechar.
 - **Pacote de Windows só para actualizar**, mais pequeno (cerca de 3 MB, sem o WebView2).

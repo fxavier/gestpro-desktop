@@ -80,11 +80,11 @@ O ficheiro guardado volta a ser verificado (regras 1 a 9) no arranque e sempre q
 
 ## Tipo da licença
 
-Uma base fica de ensaio, ou normal, com a primeira série que abre ou a primeira factura em papel que regista, pelo `tipo` da licença. **Não volta a mudar.** As regras completas estão em [`servidor.md`](servidor.md), «Séries de ensaio» e «Marca de ensaio».
+Uma base fica de ensaio, ou normal, com a primeira série que abre ou a primeira factura em papel que regista, pelo `tipo` da licença; mais do que ele mandam as séries abertas do Registo externo que já deram números. **Não volta a mudar.** As regras completas estão em [`servidor.md`](servidor.md), «Séries de ensaio» e «Marca de ensaio».
 
 - Com `DEMONSTRACAO`, todos os números que o servidor dá começam por `ENS-` e os documentos dizem «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO».
 - Depois disso, uma licença do outro tipo importa-se na mesma, e pode consultar-se e exportar-se. Emitir, registar facturas em papel e encerrar séries recusa-se com `NATUREZA_DIFERENTE`.
-- Para passar do ensaio ao trabalho a sério é preciso uma base nova. O Licenciador avisa antes de emitir, para a mesma Instalação, uma Revisão de tipo diferente da anterior.
+- Para passar do ensaio ao trabalho a sério é preciso outra Instalação, com base e pasta de dados novas, e por isso outra licença. Uma base nova na mesma pasta volta a ficar de ensaio pelo Registo externo, se o ensaio tiver lá séries abertas que já deram números. O Licenciador avisa antes de emitir, para a mesma Instalação, uma Revisão de tipo diferente da anterior.
 
 O ficheiro, a verificação ao importar e os vectores não mudam com isto.
 

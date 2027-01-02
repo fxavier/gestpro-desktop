@@ -91,6 +91,8 @@ Na primeira ligação, o ecrã fala nos ficheiros `impressao-digital.txt` e `arr
 | «O ficheiro não foi emitido para este produto, ou o GestPro está desactualizado.» (CHAVE_DESCONHECIDA) | Confirmar que é o ficheiro certo e o pacote certo (teste ou normal). Escalar. |
 | Assinatura inválida, outra instalação, revisão inferior (ASSINATURA_INVALIDA, OUTRA_INSTALACAO, REVISAO_INFERIOR) | Pedir o ficheiro certo: pedido novo com «Copiar». Não editar o ficheiro. |
 | «O relógio do servidor está atrasado …» (RELOGIO_RECUADO) | Ver abaixo. |
+| «Esta Instalação e a Licença não condizem …» (NATUREZA_DIFERENTE) | A base é de ensaio e a Licença não, ou ao contrário. Importar a Licença do tipo certo; se o cliente quer passar do ensaio ao trabalho a sério, ver «Ensaio». |
+| «Importe primeiro a Licença desta Instalação …» (LICENCA_EM_FALTA) | Importar a Licença antes de decidir a numeração. |
 
 **Relógio atrasado**
 
@@ -99,6 +101,12 @@ Na primeira ligação, o ecrã fala nos ficheiros `impressao-digital.txt` e `arr
 3. Se já está certo, o «último instante visto» está errado (o relógio esteve adiantado). Peça à equipa um ficheiro `.desbloqueio`.
 4. O administrador importa-o em «Licença»: «Importar desbloqueio do relógio (ficheiro .desbloqueio)».
 5. Depois, confirme se há aviso de séries que só aceitam datas futuras. Se houver, escalar.
+
+**Ensaio**
+
+Com uma Licença `DEMONSTRACAO`, a base fica de ensaio logo no primeiro documento: números com `ENS-`, «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» nos documentos e a faixa «Base de ensaio» em todos os ecrãs. **Não volta a mudar**, nem com outra Licença. Não é a marca «PACOTE DE TESTE, SEM VALOR FISCAL», que é dos pacotes de teste.
+
+Passar a trabalhar a sério é com a equipa técnica: outra Instalação, com base e pasta de dados novas, e outra Licença, pedida por ela. Uma base nova na mesma pasta volta a ficar de ensaio, e uma cópia do ensaio traz a marca. Não peça ao cliente que apague nada: o passo a passo está em `instalacao.md`, «Do ensaio ao trabalho a sério». Produtos, clientes, fornecedores e stock inicial entram por ficheiro; os documentos não passam.
 
 ### Emissão, documentos e numeração
 
@@ -235,7 +243,7 @@ Depois:
 Ecrã «Numeração» (administrador). «Voltar a verificar» primeiro. Compare «Último número na base» com «Último número no registo».
 
 - **«Continuar»**: as séries seguem a partir do último número provado. Os números perdidos ficam marcados; **os documentos não voltam**. Só quando o registo prova o último número.
-- **«Encerrar as séries e abrir outras»**: séries novas, com 4 caracteres ao acaso (por exemplo, `FAT-7F3K`). Definitivo. É a escolha quando o registo não prova o último número.
+- **«Encerrar as séries e abrir outras»**: séries novas, com 4 caracteres ao acaso (por exemplo, `FAT-7F3K`). Definitivo. É a escolha quando o registo não prova o último número, ou quando tem séries de ensaio e a base é a sério (ou ao contrário). Se a confirmação disser que a base fica de ensaio e o cliente quer trabalhar a sério, **não confirmar** e escalar.
 
 **Em caso de dúvida, não carregue. Escale.** Avise o cliente de que, até decidir, nada se emite: usar facturas em papel.
 
@@ -260,7 +268,6 @@ Durante a paragem, o cliente passa facturas em papel. Depois, «Facturas» → �
 
 Decidido, mas **ainda não feito**:
 
-- Piloto com Licença `DEMONSTRACAO`, séries `ENS-`, marca «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» e base nova para produção (produtos, clientes e stock por CSV). A marca que existe hoje, «PACOTE DE TESTE, SEM VALOR FISCAL», é outra: é dos pacotes de teste, que não partilham dados com os normais.
 - Actualização dos Postos pelo próprio programa, com reversão automática. Ubuntu: `.deb`, com a pasta sem internet como recurso.
 - Fecho do mês sem custo das vendas, com aviso gravado, só com o IVA das vendas. **Validação do contabilista por obter.**
 

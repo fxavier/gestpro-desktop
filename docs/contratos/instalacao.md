@@ -153,6 +153,15 @@ Em todas, menos 0, 8 e 9, a base que havia fica como estava. Logo que troca as b
 
 **A saber:** em Windows, o Servidor e o Posto partilham o identificador da janela. Remover o Posto numa máquina que também tem o Servidor, escolhendo apagar os dados da aplicação, obriga a voltar a ligar a janela do Servidor.
 
+## Do ensaio ao trabalho a sério
+
+Com uma Licença `DEMONSTRACAO`, a base fica de ensaio para sempre (`servidor.md`, «Séries de ensaio»). Para trabalhar a sério é preciso outra Instalação, com base e pasta de dados novas, e uma Licença `PRODUCAO` pedida por ela:
+
+- **Noutro computador:** instala-se o Servidor de raiz. Não se repõe lá nenhuma cópia do ensaio, que traz a marca.
+- **No mesmo:** exporta-se o que se quiser guardar, remove-se o GestPro e apagam-se os dados do servidor **e** os da base (as pastas estão nas tabelas de cima); depois instala-se outra vez. Apagar só a base não chega: o Registo externo, na pasta de dados do servidor, volta a pô-la de ensaio. É uma excepção à regra de nunca apagar `series/`, e só se faz se nada do que está no computador for a sério.
+
+Os Postos emparelham-se de novo e as cópias precisam de um destino novo. Produtos, clientes, fornecedores e stock inicial entram por ficheiro; os documentos de ensaio não passam.
+
 ## Pacotes de teste
 
 Para experimentar num computador o que os pacotes normais ainda não deixam, porque não aceitam nenhuma Licença. `GESTPRO_CHAVES_PUBLICAS=<ficheiro> instaladores/preparar.sh` faz um pacote que aceita as Licenças assinadas pelas chaves desse ficheiro. Sem a variável, nada muda. O ficheiro é `{"<kid>": "<chave pública em base64>"}`; recusa-se se não for isso, se tiver uma chave privada ou uma de produção. As chaves só entram na cópia do servidor que vai no pacote, nunca na árvore de fontes.
