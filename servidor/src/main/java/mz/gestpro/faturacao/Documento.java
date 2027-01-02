@@ -9,6 +9,7 @@ import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import mz.gestpro.nucleo.Formatos;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Series;
 import org.jooq.TableRecord;
 
@@ -55,6 +56,11 @@ record Documento<R extends TableRecord<?>>(R cabecalho, List<? extends TableReco
             case NOTA_DEBITO -> "Nota de débito";
             default -> "Factura";
         };
+    }
+
+    /** Uma factura em papel não tem série, e o número dela não diz nada. */
+    boolean deEnsaio() {
+        return uuid("serie") != null && NaturezaDaBase.deEnsaio(texto("numero"));
     }
 
     /** Pela ordem em que as taxas aparecem nas linhas. */

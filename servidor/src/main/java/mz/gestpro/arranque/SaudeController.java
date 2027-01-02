@@ -1,11 +1,13 @@
 package mz.gestpro.arranque;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.Operacao;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Pacote;
-import org.jooq.DSLContext;
 import org.jooq.exception.DataAccessException;
 import org.springframework.boot.info.BuildProperties;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -14,13 +16,15 @@ import org.springframework.web.bind.annotation.RestController;
 class SaudeController {
     enum Situacao { OK, INDISPONIVEL }
 
-    record Saude(Situacao servidor, Situacao baseDados, String versao) {}
+    /** @param ensaio nulo sem base de dados: a janela mantém o que mostrava */
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    record Saude(Situacao servidor, Situacao baseDados, String versao, Boolean ensaio) {}
 
-    private final DSLContext bd;
+    private final NaturezaDaBase natureza;
     private final String versao;
 
-    SaudeController(DSLContext bd, BuildProperties build, Pacote pacote) {
-        this.bd = bd;
+    SaudeController(NaturezaDaBase natureza, BuildProperties build, Pacote pacote) {
+        this.natureza = natureza;
         this.versao = versao(build, pacote);
     }
 
@@ -32,16 +36,10 @@ class SaudeController {
     @GetMapping("/api/v1/saude")
     @Operacao(classe = Operacao.Classe.CONSULTA, modulo = Modulo.NUCLEO, publica = true, semPosto = true, transaccaoPropria = true)
     ResponseEntity<Saude> saude() {
-        var baseDados = baseDados();
-        return ResponseEntity.status(baseDados == Situacao.OK ? 200 : 503).body(new Saude(Situacao.OK, baseDados, versao));
-    }
-
-    private Situacao baseDados() {
         try {
-            bd.selectOne().fetch();
-            return Situacao.OK;
+            return ResponseEntity.ok(new Saude(Situacao.OK, Situacao.OK, versao, natureza.deEnsaio()));
         } catch (DataAccessException | org.springframework.dao.DataAccessException e) {
-            return Situacao.INDISPONIVEL;
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new Saude(Situacao.OK, Situacao.INDISPONIVEL, versao, null));
         }
     }
 }

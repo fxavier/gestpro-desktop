@@ -38,15 +38,18 @@ import java.util.Map;
 import mz.gestpro.contratos.DadosExportaveis;
 import mz.gestpro.contratos.TitularDaInstalacao;
 import mz.gestpro.contratos.TitularDaInstalacao.Titular;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import org.jooq.Table;
 import org.springframework.stereotype.Component;
 
 @Component
 class DadosDoNucleo implements DadosExportaveis {
     private final TitularDaInstalacao titular;
+    private final NaturezaDaBase natureza;
 
-    DadosDoNucleo(TitularDaInstalacao titular) {
+    DadosDoNucleo(TitularDaInstalacao titular, NaturezaDaBase natureza) {
         this.titular = titular;
+        this.natureza = natureza;
     }
 
     @Override
@@ -79,7 +82,7 @@ class DadosDoNucleo implements DadosExportaveis {
             new Ficheiro("contas-a-pagar-documentos", CONTA_PAGAR_DOCUMENTO, "Facturas de fornecedores registadas depois da dívida"),
             new Ficheiro("pagamentos-a-fornecedores", PAGAMENTO_FORNECEDOR, "Pagamentos a fornecedores"),
             new Ficheiro("series", SERIE_DOCUMENTO, "Séries de numeração"),
-            new Ficheiro("series-natureza", NATUREZA, "Se as séries são de ensaio, sem valor fiscal").sem(Map.of(NATUREZA.UNICA, "não diz nada")),
+            new Ficheiro("series-natureza", NATUREZA, natureza.deEnsaio() ? NaturezaDaBase.MARCA + ". Nada do que aqui está serve de documento fiscal" : "Se as séries são de ensaio, sem valor fiscal").sem(Map.of(NATUREZA.UNICA, "não diz nada")),
             new Ficheiro("series-lacunas", SERIE_LACUNA, "Números que saíram e que um restauro perdeu"),
             new Ficheiro("restauros", RESTAURO, "Vezes em que se repôs uma cópia ou a numeração deixou de bater certo, e o que se decidiu"),
             new Ficheiro("importacoes", IMPORTACAO, "Ficheiros importados"),

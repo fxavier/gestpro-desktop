@@ -38,6 +38,7 @@ import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
 import mz.gestpro.nucleo.Maputo;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import org.jooq.DSLContext;
 import org.jooq.Field;
 import org.jooq.Record2;
@@ -75,13 +76,15 @@ class DocumentosDoMes {
     private final Documentos documentos;
     private final TransactionTemplate fotografia;
     private final Ficheiros ficheiros;
+    private final NaturezaDaBase natureza;
     /** Cada um ocupa o disco com um ficheiro até o acabar de receber. */
     private final Set<UUID> aReceber = ConcurrentHashMap.newKeySet();
 
-    DocumentosDoMes(DSLContext bd, Documentos documentos, Ficheiros ficheiros, PlatformTransactionManager gestor) {
+    DocumentosDoMes(DSLContext bd, Documentos documentos, Ficheiros ficheiros, NaturezaDaBase natureza, PlatformTransactionManager gestor) {
         this.bd = bd;
         this.documentos = documentos;
         this.ficheiros = ficheiros;
+        this.natureza = natureza;
         this.fotografia = new TransactionTemplate(gestor);
         this.fotografia.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
         this.fotografia.setReadOnly(true);
@@ -132,7 +135,9 @@ class DocumentosDoMes {
             colunas.add("base_" + percentagem);
             colunas.add("iva_" + percentagem);
         }
-        colunas.addAll(List.of("subtotal", "iva_total", "total", "efeito", "cancelado", "cancelado_em", "hash"));
+        colunas.addAll(List.of("subtotal", "iva_total", "total", "efeito", "cancelado", "cancelado_em", "hash", "marca"));
+        // Em todas as linhas, para quem filtre ou junte meses não a perder. Num papel, o número não a diz.
+        var marca = natureza.deEnsaio() ? NaturezaDaBase.MARCA : null;
         var csv = new Csv(saida, colunas);
         try (var pedidos = ordenados(tudo).fetchSize(LOTE).fetchLazy()) {
             while (pedidos.hasNext())
@@ -144,7 +149,7 @@ class DocumentosDoMes {
                         linha.add(new BigDecimal(b.base()));
                         linha.add(new BigDecimal(b.iva()));
                     }
-                    linha.addAll(Arrays.asList(new BigDecimal(d.subtotal()), new BigDecimal(d.ivaTotal()), new BigDecimal(d.total()), efeito(d), d.cancelado(), dia(d.canceladoEm()), d.hash()));
+                    linha.addAll(Arrays.asList(new BigDecimal(d.subtotal()), new BigDecimal(d.ivaTotal()), new BigDecimal(d.total()), efeito(d), d.cancelado(), dia(d.canceladoEm()), d.hash(), marca));
                     csv.linha(linha);
                 }
         }

@@ -20,6 +20,7 @@ import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Talao;
 import mz.gestprobd.tables.records.MovimentoCaixaRecord;
 import org.springframework.http.HttpStatus;
@@ -74,9 +75,11 @@ class OperacoesDeCaixa {
     record Movimento(UUID id, String tipo, String valor, String descricao, String documentoTipo, UUID documento, UUID criadoPor, Instant criadoEm) {}
 
     private final SessoesDeCaixa sessoes;
+    private final NaturezaDaBase natureza;
 
-    OperacoesDeCaixa(SessoesDeCaixa sessoes) {
+    OperacoesDeCaixa(SessoesDeCaixa sessoes, NaturezaDaBase natureza) {
         this.sessoes = sessoes;
+        this.natureza = natureza;
     }
 
     @GetMapping
@@ -136,7 +139,7 @@ class OperacoesDeCaixa {
     @PostMapping("/{id}/resumo")
     @Operacao(classe = CONSULTA, modulo = CAIXA, permissao = "caixa:leitura", porPin = true)
     Talao.Octetos imprimirResumoDeCaixa(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @RequestBody Talao.Impressora impressora) {
-        return new Talao.Octetos(ResumoDeCaixa.compor(sessoes.resumir(id), autor.nome(), impressora));
+        return new Talao.Octetos(ResumoDeCaixa.compor(sessoes.resumir(id), natureza.deEnsaio(), autor.nome(), impressora));
     }
 
     private static int valida(int pagina) {

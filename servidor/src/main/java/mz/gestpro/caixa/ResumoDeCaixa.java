@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 import mz.gestpro.caixa.SessoesDeCaixa.Estado;
 import mz.gestpro.nucleo.Formatos;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Talao;
 import mz.gestprobd.tables.records.MovimentoCaixaRecord;
 import mz.gestprobd.tables.records.TerminalPosRecord;
@@ -33,11 +34,12 @@ final class ResumoDeCaixa {
 
     private ResumoDeCaixa() {}
 
-    static byte[] compor(Dados d, String impressoPor, Talao.Impressora impressora) {
+    static byte[] compor(Dados d, boolean deEnsaio, String impressoPor, Talao.Impressora impressora) {
         var t = new Talao(impressora);
         var s = d.sessao().dados();
         var fechada = s.getEstado().equals(Estado.FECHADA.name());
 
+        if (deEnsaio) NaturezaDaBase.marcar(t);
         t.destacado(() -> t.centrado("Resumo de caixa"));
         t.separador();
         t.texto("Sessão " + s.getNumero());

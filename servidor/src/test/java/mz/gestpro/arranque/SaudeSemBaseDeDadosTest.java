@@ -74,6 +74,9 @@ class SaudeSemBaseDeDadosTest {
         var resposta = ClienteFixado.pedir(dados, porto, "/api/v1/saude");
         assertThat(resposta.statusCode()).isEqualTo(estado);
         assertThat(resposta.body()).contains("\"servidor\":\"OK\"", "\"baseDados\":\"" + baseDados + "\"");
+        // Sem base não se sabe, e a janela mantém o que mostrava. Sem Licença nem séries não é de ensaio.
+        if (estado == 200) assertThat(resposta.body()).contains("\"ensaio\":false");
+        else assertThat(resposta.body()).doesNotContain("ensaio");
     }
 
     static final class Retransmissor {

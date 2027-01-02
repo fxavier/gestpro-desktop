@@ -40,14 +40,14 @@ class DocumentosDoMesTest extends CenarioComDinheiro {
         assertThat(csv.tipo()).startsWith("text/csv");
         var linhas = new String(csv.corpo(), StandardCharsets.UTF_8).split("\r\n");
         assertThat(linhas).hasSize(4);
-        assertThat(linhas[0]).isEqualTo("\uFEFFdata_emissao;tipo;numero;refere;contingencia;cliente_nome;cliente_nuit;base_16;iva_16;base_0;iva_0;subtotal;iva_total;total;efeito;cancelado;cancelado_em;hash");
+        assertThat(linhas[0]).isEqualTo("\uFEFFdata_emissao;tipo;numero;refere;contingencia;cliente_nome;cliente_nuit;base_16;iva_16;base_0;iva_0;subtotal;iva_total;total;efeito;cancelado;cancelado_em;hash;marca");
         assertThat(linhas[1]).startsWith("2027-01-01;\"FATURA\";\"" + fatura.texto("numero") + "\";;não;\"Mercearia Central\";")
-            .endsWith(";4855,00;776,80;750,00;0,00;5605,00;776,80;6381,80;1;não;;\"" + fatura.texto("hash") + "\"");
+            .endsWith(";4855,00;776,80;750,00;0,00;5605,00;776,80;6381,80;1;não;;\"" + fatura.texto("hash") + "\";"); // a marca vai vazia numa base normal
         assertThat(linhas).anySatisfy(l -> assertThat(l).contains("\"" + credito.texto("numero") + "\";\"" + fatura.texto("numero") + "\";não;").contains(";485,50;77,68;0,00;0,00;485,50;77,68;563,18;0;sim;2027-01-15;"));
         assertThat(linhas).anySatisfy(l -> assertThat(l).contains("\"" + debito.texto("numero") + "\"").contains(";116,00;1;não;;"));
         creditada(nota(emitida(fatura("dataEmissao", em("2027-01-31T22:00:00Z"), "dataVencimento", em("2027-03-31T22:00:00Z"))).texto("id"), "dataEmissao", em("2027-01-31T22:00:00Z")));
         assertThat(new String(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2027-02", admin).corpo(), StandardCharsets.UTF_8)).contains(";563,18;-1;não;;");
-        assertThat(new String(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2026-12", admin).corpo(), StandardCharsets.UTF_8)).isEqualTo("\uFEFFdata_emissao;tipo;numero;refere;contingencia;cliente_nome;cliente_nuit;subtotal;iva_total;total;efeito;cancelado;cancelado_em;hash\r\n");
+        assertThat(new String(pedirBytes("/faturacao/documentos-do-mes/csv?mes=2026-12", admin).corpo(), StandardCharsets.UTF_8)).isEqualTo("\uFEFFdata_emissao;tipo;numero;refere;contingencia;cliente_nome;cliente_nuit;subtotal;iva_total;total;efeito;cancelado;cancelado_em;hash;marca\r\n");
         for (var mau : List.of("?mes=2027-13", "?mes=", "")) assertThat(pedirBytes("/faturacao/documentos-do-mes/csv" + mau, admin).codigo()).as(mau).isEqualTo(PEDIDO_INVALIDO);
 
         for (var mau : List.of("?mes=2027-13", "?mes=2027-1", "?mes=", "", "?mes=2027-01&pagina=-1")) assertThat(pedir("GET", "/faturacao/documentos-do-mes" + mau, admin, null).codigo()).as(mau).isEqualTo(PEDIDO_INVALIDO);

@@ -7,6 +7,7 @@ import java.util.List;
 import mz.gestpro.faturacao.PagamentosDaVenda.Pago;
 import mz.gestpro.faturacao.Vendas.Meio;
 import mz.gestpro.nucleo.Formatos;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import mz.gestpro.nucleo.Talao;
 
 /**
@@ -22,6 +23,7 @@ final class TalaoFiscal {
         var t = new Talao(impressora);
         var fatura = d.especie() == Especie.FATURA;
 
+        if (d.deEnsaio()) NaturezaDaBase.marcar(t);
         if (deTeste) t.destacado(() -> t.centrado(DE_TESTE));
         if (segundaVia) t.destacado(() -> t.centrado(SEGUNDA_VIA));
         t.destacado(() -> t.centrado(d.texto("emitente_nome")));
@@ -72,6 +74,7 @@ final class TalaoFiscal {
         t.texto(d.texto("hash"));
         t.espaco();
         d.mencoes().forEach(t::texto);
+        if (d.deEnsaio()) NaturezaDaBase.marcar(t);
         return t.terminar(abrirGaveta);
     }
 

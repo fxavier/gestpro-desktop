@@ -8,6 +8,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import mz.gestpro.nucleo.NaturezaDaBase;
 import org.apache.fontbox.ttf.TTFParser;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.RandomAccessReadBuffer;
@@ -23,6 +24,9 @@ import org.apache.pdfbox.pdmodel.font.PDType0Font;
 final class Papel implements AutoCloseable {
     static final float MARGEM = 40, LARGURA = PDRectangle.A4.getWidth() - 2 * MARGEM, TOPO = PDRectangle.A4.getHeight() - MARGEM, FUNDO = 60;
     static final Color TINTA = new Color(0x111827), SUAVE = new Color(0x6B7280), LINHA = new Color(0xE5E7EB), CABECALHO = new Color(0xF3F4F6), MARCA = new Color(0x1E3A8A);
+    /** O fim do título de um ficheiro já marcado: é por aqui que {@link #marcar} sabe que a margem tem metade ocupada. */
+    static final String DE_ENSAIO = " (" + NaturezaDaBase.MARCA + ")";
+    private static final float CORPO_DE_ENSAIO = 11;
     private static final int INTERROGACAO = '?';
     private static final float AUSENTE = -1;
 
@@ -52,10 +56,11 @@ final class Papel implements AutoCloseable {
     static byte[] marcar(byte[] pdf, String marca) throws IOException {
         try (var original = Loader.loadPDF(pdf); var papel = new Papel(original)) {
             var info = original.getDocumentInformation();
+            float usada = info.getTitle().endsWith(DE_ENSAIO) ? papel.medir(NaturezaDaBase.MARCA, CORPO_DE_ENSAIO) + 12 : 0;
             info.setTitle(info.getTitle() + " (" + marca + ")");
             for (var pagina : original.getPages()) {
                 papel.folha = new PDPageContentStream(original, pagina, AppendMode.APPEND, true, true);
-                papel.texto(marca, MARGEM, TOPO + 22, LARGURA, 14, TINTA, true);
+                papel.texto(marca, MARGEM + usada, TOPO + 22, LARGURA - usada, 14, TINTA, true);
                 papel.folha.close();
             }
             return papel.gravar();
@@ -142,14 +147,15 @@ final class Papel implements AutoCloseable {
         return linhas;
     }
 
-    /** Fecha, põe o rodapé e o número em cada folha, e devolve o ficheiro. */
-    byte[] terminar(String rodape) throws IOException {
+    /** Fecha, põe o rodapé, o número e a marca de ensaio em cada folha, e devolve o ficheiro. */
+    byte[] terminar(String rodape, boolean deEnsaio) throws IOException {
         folha.close();
         int total = documento.getNumberOfPages();
         for (int i = 0; i < total; i++) {
             folha = new PDPageContentStream(documento, documento.getPage(i), AppendMode.APPEND, true, true);
             rectangulo(MARGEM, FUNDO - 12, LARGURA, 0.5f, LINHA, true);
             paragrafo(rodape, MARGEM, FUNDO - 16, LARGURA - 40, 7, SUAVE);
+            if (deEnsaio) texto(NaturezaDaBase.MARCA, MARGEM, TOPO + 22, LARGURA, CORPO_DE_ENSAIO, TINTA, false);
             texto((i + 1) + "/" + total, MARGEM + LARGURA - 40, FUNDO - 16, 40, 7, SUAVE, true);
             folha.close();
         }

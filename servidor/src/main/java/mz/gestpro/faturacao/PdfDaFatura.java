@@ -46,7 +46,7 @@ final class PdfDaFatura {
 
     private byte[] desenhar() throws IOException {
         var info = papel.documento.getDocumentInformation();
-        info.setTitle(documento.designacao() + " " + documento.texto("numero"));
+        info.setTitle(documento.designacao() + " " + documento.texto("numero") + (documento.deEnsaio() ? Papel.DE_ENSAIO : ""));
         info.setAuthor(documento.texto("emitente_nome"));
         info.setCreator("GestPro");
         info.setProducer("GestPro");
@@ -69,7 +69,7 @@ final class PdfDaFatura {
         }
         rotulo("Hash de integridade");
         texto(documento.texto("hash"), SUAVE);
-        return papel.terminar(String.join("  ·  ", documento.mencoes()));
+        return papel.terminar(String.join("  ·  ", documento.mencoes()), documento.deEnsaio());
     }
 
     private void cabecalho() throws IOException {
