@@ -95,6 +95,7 @@ const ROTULOS: Record<string, string> = {
   mes: 'Mês',
   entregueEm: 'Entregue em',
   referencia: 'Referência',
+  integridadeAceite: 'Motivo para fechar assim',
 };
 
 /** «linhas[0].quantidade» é «Linha 1, Quantidade». */

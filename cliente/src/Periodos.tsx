@@ -1,14 +1,16 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useId, useState, type ReactNode } from 'react';
-import { BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, mudarEFocar, Titulo } from './comum';
-import { useIndisponivel } from './consultas';
+import { useEffect, useId, useState, type ReactNode } from 'react';
+import { aviso, BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, mudarEFocar, Titulo } from './comum';
+import { useIndisponivel, useModulos } from './consultas';
 import { VerLancamento } from './Contabilidade';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem } from './dinheiro';
+import { ParaOContabilista } from './DocumentosDoMes';
 import { recusaDoCampo } from './formularios';
 import { Impedimentos } from './Impedimentos';
 import { diaEHora, mesPorExtenso, paraCampo, porExtenso, ultimoDia } from './maputo';
+import { useOperacao } from './operacao';
 import { SubTitulo } from './Registos';
 import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 
@@ -106,6 +108,8 @@ export function Mes() {
   return <DetalheDoMes key={mes} mes={mes} />;
 }
 
+const FECHADO = 'Mês fechado. O balancete ficou guardado.';
+
 /** Estas deixam o formulário aberto: corrige-se ou repete-se. As outras falam do estado do mês, e ele muda com elas. */
 const ficaNoFormulario = (falha: unknown) =>
   !(falha instanceof Recusa) || falha.codigo === 'PEDIDO_INVALIDO' || falha.estado >= 500;
@@ -121,7 +125,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
     queryKey: ['periodos', mes],
     queryFn: () => pedir<Detalhe>('GET', `/contabilidade/periodos/${mes}`),
   });
-  const [acto, setActo] = useState<'estornar' | 'declarar'>();
+  const [acto, setActo] = useState<'estornar' | 'declarar' | 'fechar' | 'reabrir'>();
   const [aDecorrer, setADecorrer] = useState(false);
   const [aVerificar, setAVerificar] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
@@ -137,6 +141,11 @@ function DetalheDoMes({ mes }: { mes: string }) {
       await pedido();
     } catch (recusa) {
       falha = recusa;
+      // Os que vêm na recusa são os verdadeiros, mesmo que a seguir não se consiga pedir o mês outra vez.
+      if (recusa instanceof Recusa && recusa.impedimentos.length) {
+        const { impedimentos } = recusa;
+        consultas.setQueryData<Detalhe>(['periodos', mes], (antes) => antes && { ...antes, impedimentos });
+      }
     }
     await consultas.invalidateQueries();
     setADecorrer(false);
@@ -165,7 +174,21 @@ function DetalheDoMes({ mes }: { mes: string }) {
     setAVerificar(false);
   }
 
+  const fecho = useOperacao(`fecho ${mes}`);
+  const ficouFechado = fecho.emDuvida && data?.fecho?.id === fecho.id();
+  useEffect(() => {
+    // A resposta perdeu-se, mas o fecho é o nosso. Com o mesmo id, o fecho depois de uma reabertura não fazia nada.
+    if (!ficouFechado) return;
+    fecho.recomecar();
+    setActo(undefined);
+    setFeito(FECHADO);
+  });
+
   const porAcabar = mes >= mesDeHoje();
+  const faturacao = useModulos().data?.find((m) => m.codigo === 'FATURACAO')?.estado;
+  const comFaturacao = faturacao === 'ACTIVO' || faturacao === 'LEITURA';
+  // Uma verificação em falha é a única coisa que se pode aceitar, e só por quem também pode reabrir.
+  const falta = data?.impedimentos.some((i) => i.codigo !== 'INTEGRIDADE_FALHADA' || !pode('financas:periodo:reabrir'));
   const declaracao = data?.apuramento?.declaracao;
   const nome = mesPorExtenso(mes);
   return (
@@ -297,10 +320,174 @@ function DetalheDoMes({ mes }: { mes: string }) {
                 </button>
               </section>
             )}
+            <div className="accoes">
+              {data.estado !== 'FECHADO' && pode('financas:fechar_periodo') && (
+                <BotaoDeGravar
+                  razao={razaoComRelogio ?? (falta ? 'Ainda não se pode fechar. Veja em «O que falta para fechar».' : undefined)}
+                  disabled={aDecorrer}
+                  data-foco="fechar"
+                  onClick={() => abrir('fechar')}
+                >
+                  Fechar o mês
+                </BotaoDeGravar>
+              )}
+              {data.fecho && pode('financas:periodo:reabrir') && (
+                <BotaoDeGravar
+                  className="secundario"
+                  razao={razao ?? (declaracao && MENSAGENS_ERRO.IVA_JA_DECLARADO)}
+                  disabled={aDecorrer}
+                  data-foco="reabrir"
+                  onClick={() => abrir('reabrir')}
+                >
+                  Reabrir o mês
+                </BotaoDeGravar>
+              )}
+            </div>
+            {acto === 'fechar' && data.estado !== 'FECHADO' && (
+              <Fechar
+                nome={nome}
+                declarado={!!declaracao}
+                falhada={data.impedimentos.some((i) => i.codigo === 'INTEGRIDADE_FALHADA')}
+                comContingencia={comFaturacao && pode('faturacao:contingencia:registar')}
+                emDuvida={fecho.emDuvida}
+                razao={razaoComRelogio}
+                voltar={() => fechar('fechar')}
+                enviar={(integridadeAceite) =>
+                  fazer(
+                    async () => {
+                      const corpo: Esquemas['NovoFecho'] = { id: fecho.id(), ...(integridadeAceite !== undefined && { integridadeAceite }) };
+                      const depois = await fecho.fazer(() => pedir<Detalhe>('POST', `/contabilidade/periodos/${mes}/fecho`, corpo));
+                      // O servidor devolve o fecho com este id, mesmo que já o tenham desfeito.
+                      if (depois.estado !== 'FECHADO') {
+                        throw aviso('O seu pedido tinha fechado este mês, mas depois alguém o reabriu. Veja porquê antes de o fechar outra vez.');
+                      }
+                    },
+                    FECHADO,
+                    true,
+                  )
+                }
+              />
+            )}
+            {acto === 'reabrir' && data.fecho && !declaracao && (
+              <section aria-label="Reabrir o mês">
+                <SubTitulo focar>Reabrir {nome}?</SubTitulo>
+                <p>
+                  Volta a aceitar recebimentos com data deste mês, e o balancete guardado deixa de valer. O IVA continua
+                  apurado: para emitir ou registar documentos com data deste mês é preciso também estornar o apuramento. Só
+                  se reabre o último mês fechado.
+                </p>
+                <ComMotivo
+                  botao="Confirmar a reabertura"
+                  razao={razao}
+                  voltar={() => fechar('reabrir')}
+                  enviar={(motivo) => fazer(accao('/reabertura', { motivo }), 'Mês reaberto. O IVA continua apurado.', true)}
+                />
+              </section>
+            )}
           </Seccao>
+          {comFaturacao && pode('faturacao:exportar') && (
+            <Seccao titulo="Documentos do mês">
+              <ParaOContabilista mes={mes} />
+            </Seccao>
+          )}
         </>
       )}
     </>
+  );
+}
+
+function Fechar(props: {
+  nome: string;
+  declarado: boolean;
+  falhada: boolean;
+  comContingencia: boolean;
+  emDuvida: boolean;
+  razao?: string;
+  voltar: () => void;
+  /** @param integridadeAceite o motivo de fechar com a verificação em falha, só se alguém o aceitou */
+  enviar: (integridadeAceite?: string) => Promise<void>;
+}) {
+  const [papeis, setPapeis] = useState<boolean>();
+  const [semEles, setSemEles] = useState(false);
+  const [aceite, setAceite] = useState(false);
+  const porResponder =
+    papeis === undefined
+      ? 'Responda primeiro se há facturas em papel por registar.'
+      : papeis && !semEles
+        ? 'Há facturas em papel por registar.'
+        : props.falhada && !aceite
+          ? 'Falta aceitar os documentos que não batem certo.'
+          : undefined;
+  return (
+    <section aria-label="Fechar o mês">
+      <SubTitulo focar>Fechar {props.nome}?</SubTitulo>
+      <p>
+        Depois de fechado, não entra nenhum lançamento com data deste mês nem dos anteriores, e o balancete fica guardado.{' '}
+        {props.declarado
+          ? 'O IVA deste mês já está declarado: depois de fechado, o mês já não se reabre.'
+          : 'Só um administrador o reabre, com um motivo, e só enquanto o IVA não for declarado.'}
+      </p>
+      <div className="aviso">
+        <p>É o fecho do IVA e das receitas, não um resultado:</p>
+        <ul>
+          <li>Não tem o custo das vendas: os resultados aparecem maiores do que são.</li>
+          <li>Falta o IVA das compras, que o contabilista desconta fora do GestPro.</li>
+        </ul>
+      </div>
+      <Formulario
+        botao="Confirmar o fecho"
+        indisponivel={props.razao ?? porResponder}
+        desistir={{ botao: 'Voltar', aoDesistir: props.voltar }}
+        enviar={(dados) => props.enviar(props.falhada && aceite ? dados('integridadeAceite').trim() : undefined)}
+      >
+        <fieldset>
+          <legend>Há facturas em papel, com data deste mês, por registar?</legend>
+          {[false, true].map((ha) => (
+            <label key={String(ha)} className="opcao">
+              <input type="radio" name="papeisPorRegistar" checked={papeis === ha} onChange={() => setPapeis(ha)} />
+              {ha ? 'Sim' : 'Não'}
+            </label>
+          ))}
+        </fieldset>
+        {papeis && (
+          <>
+            <p className="aviso">
+              {props.declarado ? (
+                'O IVA já está declarado, e por isso já não se podem registar com data deste mês. Fale com o contabilista.'
+              ) : (
+                <>
+                  Depois de fechar já não entram. Volte atrás, estorne o apuramento, registe-as e apure outra vez.{' '}
+                  {props.comContingencia && <Link to="/facturas/contingencia">Registar factura de contingência</Link>}
+                </>
+              )}
+            </p>
+            <label className="opcao">
+              <input type="checkbox" checked={semEles} onChange={(e) => setSemEles(e.target.checked)} />
+              Fechar sem elas: o contabilista já sabe
+            </label>
+          </>
+        )}
+        {props.falhada && (
+          <>
+            <label className="opcao">
+              <input type="checkbox" checked={aceite} onChange={(e) => setAceite(e.target.checked)} />
+              Aceito fechar com documentos que não batem certo
+            </label>
+            {aceite && (
+              <Campo
+                rotulo="Motivo para fechar assim"
+                name="integridadeAceite"
+                maxLength={500}
+                ajuda="Pelo menos 10 caracteres. Fica no fecho e na auditoria."
+              />
+            )}
+          </>
+        )}
+        {props.emDuvida && (
+          <p className="aviso urgente">Não se sabe se o mês ficou fechado. Repetir não o fecha duas vezes.</p>
+        )}
+      </Formulario>
+    </section>
   );
 }
 

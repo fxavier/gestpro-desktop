@@ -76,7 +76,7 @@ export function DocumentosDoMes() {
   );
 }
 
-function ParaOContabilista({ mes }: { mes: string }) {
+export function ParaOContabilista({ mes }: { mes: string }) {
   const { documentosDoMes } = useDescargas();
   const { aDecorrer, erro, executar } = useAccao();
   const [ficheiro, setFicheiro] = useState('');

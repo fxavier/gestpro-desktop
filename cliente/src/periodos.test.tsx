@@ -507,3 +507,273 @@ it('sem nada em falta di-lo, e num mês fechado não se fala disso', async () =>
   await clicar(utilizador, 'Ver outra vez o que falta');
   await waitFor(() => expect(screen.queryByRole('region', { name: FALTA })).not.toBeInTheDocument());
 });
+
+const FECHAR = [...VER, 'financas:fechar_periodo'];
+const REABRIR = [...VER, 'financas:periodo:reabrir'];
+const PAPEIS = 'Há facturas em papel, com data deste mês, por registar?';
+const responder = async (u: UserEvent, resposta: 'Sim' | 'Não') =>
+  u.click(within(screen.getByRole('group', { name: PAPEIS })).getByRole('radio', { name: resposta }));
+const corposDoFecho = (s: Simulador) => enviados(s, '/fecho') as Esquemas['NovoFecho'][];
+
+/** Fecha como o servidor verdadeiro: o mesmo `id` devolve o que há. */
+function comFecho(mes: Partial<Detalhe> = APURADO, permissoes = FECHAR) {
+  const { simulador, estado } = servidor(mes, permissoes);
+  const usados = new Set<string>();
+  const fechar = (corpo: unknown) => {
+    const { id, integridadeAceite } = corpo as Esquemas['NovoFecho'];
+    if (!usados.has(id)) estado.mes = { ...FECHADO, apuramento: estado.mes.apuramento, fecho: { ...FECHO, id, integridadeAceite }, impedimentos: [] };
+    usados.add(id);
+    return resposta<Detalhe>(201, estado.mes);
+  };
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => fechar(corpo);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/reabertura'] = () => {
+    estado.mes = { ...APURADO, impedimentos: [], reabertura: { ...QUEM, em: '2027-03-10T07:00:00Z', motivo: 'Faltava um recebimento' } };
+    return resposta(200, estado.mes);
+  };
+  return { simulador, estado, fechar };
+}
+
+it('antes de fechar lê-se o que o fecho não tem, e responde-se pelas facturas em papel', async () => {
+  const { simulador } = comFecho();
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  expect(screen.getByRole('heading', { name: 'Fechar fevereiro de 2027?' })).toHaveFocus();
+  const pergunta = regiao('Fechar o mês');
+  expect(pergunta.getByText(/não entra nenhum lançamento com data deste mês nem dos anteriores/)).toBeVisible();
+  expect(pergunta.getByText(/Não tem o custo das vendas/)).toBeVisible();
+  expect(pergunta.getByText(/Falta o IVA das compras/)).toBeVisible();
+  const confirmar = pergunta.getByRole('button', { name: 'Confirmar o fecho' });
+  expect(confirmar).toBeDisabled();
+  expect(confirmar).toHaveAccessibleDescription(/Responda primeiro/);
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  expect(await screen.findByText('Mês fechado. O balancete ficou guardado.')).toHaveFocus();
+  expect(corposDoFecho(simulador)).toEqual([{ id: expect.stringMatching(/^[0-9a-f-]{36}$/) }]);
+  expect(screen.getByRole('table', { name: 'Balancete guardado' })).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Fechar o mês' })).not.toBeInTheDocument();
+});
+
+it('com papéis por registar diz como se registam, e só fecha sem eles quem o disser', async () => {
+  const { simulador } = comFecho(APURADO, [...FECHAR, 'faturacao:contingencia:registar']);
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Sim');
+  const pergunta = regiao('Fechar o mês');
+  expect(pergunta.getByText(/estorne o apuramento, registe-as e apure outra vez/)).toBeVisible();
+  expect(pergunta.getByRole('link', { name: 'Registar factura de contingência' })).toBeVisible();
+  expect(pergunta.getByRole('button', { name: 'Confirmar o fecho' })).toBeDisabled();
+  await utilizador.click(pergunta.getByRole('checkbox', { name: /Fechar sem elas/ }));
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByText(/^Mês fechado/);
+});
+
+it('com o IVA já declarado, os papéis já não entram e o fecho não se desfaz: diz as duas coisas', async () => {
+  const utilizador = await abrirMes(comFecho({ ...APURADO, apuramento: DECLARADO }).simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  const pergunta = regiao('Fechar o mês');
+  expect(pergunta.getByText(/já está declarado.*já não se reabre/)).toBeVisible();
+  await responder(utilizador, 'Sim');
+  expect(pergunta.getByText(/já não se podem registar com data deste mês. Fale com o contabilista/)).toBeVisible();
+  expect(pergunta.queryByRole('link')).not.toBeInTheDocument();
+});
+
+it('com alguma coisa em falta não se fecha, e diz-se onde ver o quê', async () => {
+  await abrirMes(comFecho({ impedimentos: [T('IVA_POR_APURAR')] }).simulador);
+  const botao = screen.getByRole('button', { name: 'Fechar o mês' });
+  expect(botao).toBeDisabled();
+  expect(botao).toHaveAccessibleDescription(/Veja em «O que falta para fechar»/);
+});
+
+it('os impedimentos que vêm na recusa aparecem um a um, mesmo que já não se consiga pedir o mês', async () => {
+  const { simulador } = comFecho();
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => {
+    simulador.rotas['GET /contabilidade/periodos/{mes}'] = () => recusa('ERRO_INTERNO', 500);
+    return resposta<Esquemas['Erro']>(409, {
+      type: 'about:blank', title: '', status: 409, codigo: 'PERIODO_COM_IMPEDIMENTOS',
+      impedimentos: [T('MES_ANTERIOR_ABERTO', { mes: '2027-01' }), T('CAIXA_ABERTO', { terminais: TERMINAIS })],
+    });
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  expect(await screen.findByText(MENSAGENS_ERRO.PERIODO_COM_IMPEDIMENTOS)).toBeVisible();
+  const itens = regiao(FALTA).getAllByRole('listitem');
+  expect(itens).toHaveLength(2);
+  expect(itens[0]).toHaveTextContent(/janeiro de 2027 está por fechar/);
+  expect(itens[1]).toHaveTextContent(/Balcão, Esplanada/);
+  expect(screen.queryByRole('region', { name: 'Fechar o mês' })).not.toBeInTheDocument();
+});
+
+it('se a resposta do fecho se perder, repetir leva o mesmo id, mesmo saindo do ecrã', async () => {
+  const { simulador, fechar } = comFecho();
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  expect(await screen.findByText(/Não se sabe se o mês ficou fechado. Repetir não o fecha duas vezes/)).toBeVisible();
+  await clicar(utilizador, 'Confirmar o fecho');
+  await waitFor(() => expect(corposDoFecho(simulador)).toHaveLength(2));
+
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => fechar(corpo);
+  await utilizador.click(screen.getByRole('link', { name: 'Ver todos os meses' }));
+  await utilizador.click(await screen.findByRole('link', { name: TITULO }));
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByText(/^Mês fechado/);
+  const ids = corposDoFecho(simulador).map((c) => c.id);
+  expect(ids).toHaveLength(3);
+  expect(new Set(ids).size).toBe(1);
+});
+
+it('um fecho que afinal ficou feito, e depois se reabriu, não gasta o id no fecho seguinte', async () => {
+  const { simulador, fechar } = comFecho(APURADO, [...FECHAR, ...REABRIR]);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => {
+    fechar(corpo);
+    simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = (pedido) => fechar(pedido.corpo);
+    return Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByRole('table', { name: 'Balancete guardado' });
+  await clicar(utilizador, 'Reabrir o mês');
+  await preencher(utilizador, { Motivo: 'Faltava um recebimento' });
+  await clicar(utilizador, 'Confirmar a reabertura');
+  await screen.findByText(/^Mês reaberto/);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  expect(await screen.findByText(/^Mês fechado/)).toBeVisible();
+  const [primeiro, segundo] = corposDoFecho(simulador).map((c) => c.id);
+  expect(segundo).not.toBe(primeiro);
+});
+
+it('se outro reabriu o mês entretanto, a repetição não passa por fecho, e a tentativa seguinte leva outro id', async () => {
+  const { simulador, fechar } = comFecho();
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => {
+    fechar(corpo);
+    simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = (pedido) => fechar(pedido.corpo);
+    // Fechou, e noutro Posto reabriram-no antes de este voltar a ver o mês.
+    void simulador.rotas['POST /contabilidade/periodos/{mes}/reabertura']?.({ metodo: 'POST', caminho: '' }, MES);
+    return Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByText(/Não se sabe se o mês ficou fechado/);
+  await clicar(utilizador, 'Confirmar o fecho');
+  expect(await screen.findByText(/o seu pedido tinha fechado este mês, mas depois alguém o reabriu/i)).toBeVisible();
+  expect(screen.queryByText(/^Mês fechado/)).not.toBeInTheDocument();
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByText(/^Mês fechado/);
+  const ids = corposDoFecho(simulador).map((c) => c.id);
+  expect(ids[1]).toBe(ids[0]);
+  expect(ids[2]).not.toBe(ids[0]);
+});
+
+it('com a verificação em falha, quem pode reabrir fecha com motivo, e só se o aceitar', async () => {
+  const { simulador } = comFecho({ ...APURADO, impedimentos: [T('INTEGRIDADE_FALHADA')] }, [...FECHAR, ...REABRIR]);
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  const confirmar = screen.getByRole('button', { name: 'Confirmar o fecho' });
+  expect(confirmar).toBeDisabled();
+  expect(screen.queryByLabelText('Motivo para fechar assim')).not.toBeInTheDocument();
+  await utilizador.click(screen.getByRole('checkbox', { name: /Aceito fechar com documentos que não batem certo/ }));
+  await preencher(utilizador, { 'Motivo para fechar assim': ' Visto com o suporte em 9 de Março ' });
+  await utilizador.click(confirmar);
+  await screen.findByText(/^Mês fechado/);
+  expect(corposDoFecho(simulador)).toEqual([{ id: expect.any(String), integridadeAceite: 'Visto com o suporte em 9 de Março' }]);
+  expect(screen.getByText(/Fechou-se com documentos que não batiam certo. Motivo: Visto com o suporte/)).toBeVisible();
+});
+
+it('com a verificação em falha, quem só fecha não a pode aceitar', async () => {
+  await abrirMes(comFecho({ ...APURADO, impedimentos: [T('INTEGRIDADE_FALHADA')] }).simulador);
+  expect(screen.getByRole('button', { name: 'Fechar o mês' })).toBeDisabled();
+  expect(regiao(FALTA).getByRole('listitem')).toHaveTextContent(/só fecha o mês quem também o pode reabrir/);
+});
+
+it('aceitar a verificação não deixa passar o resto que falte', async () => {
+  const impedimentos = [T('SERIES_POR_CONFIRMAR'), T('INTEGRIDADE_FALHADA')];
+  await abrirMes(comFecho({ ...APURADO, impedimentos }, [...FECHAR, ...REABRIR]).simulador);
+  expect(screen.getByRole('button', { name: 'Fechar o mês' })).toBeDisabled();
+});
+
+it('reabrir pede motivo, diz que o IVA continua apurado, e mostra quem reabriu', async () => {
+  const { simulador } = comFecho(FECHADO, REABRIR);
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Reabrir o mês');
+  expect(screen.getByRole('heading', { name: 'Reabrir fevereiro de 2027?' })).toHaveFocus();
+  expect(screen.getByText(/O IVA continua apurado.*é preciso também estornar o apuramento/)).toBeVisible();
+  await preencher(utilizador, { Motivo: 'Faltava um recebimento' });
+  await clicar(utilizador, 'Confirmar a reabertura');
+  expect(await screen.findByText('Mês reaberto. O IVA continua apurado.')).toHaveFocus();
+  expect(enviados(simulador, '/reabertura')).toEqual([{ motivo: 'Faltava um recebimento' }]);
+  expect(screen.getByText('Última reabertura').nextSibling).toHaveTextContent(/por Ana Admin/);
+});
+
+it('com um mês mais recente fechado, reabrir é recusado e diz qual reabrir primeiro', async () => {
+  const { simulador } = comFecho(FECHADO, REABRIR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/reabertura'] = () => recusa('PERIODO_SEGUINTE_FECHADO', 409);
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Reabrir o mês');
+  await preencher(utilizador, { Motivo: 'Faltava um recebimento' });
+  await clicar(utilizador, 'Confirmar a reabertura');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_SEGUINTE_FECHADO);
+});
+
+it('um mês declarado não se reabre, e diz-se porquê; um fechado por arrasto nem o oferece', async () => {
+  const { simulador, estado } = comFecho({ ...FECHADO, apuramento: DECLARADO }, REABRIR);
+  const utilizador = await abrirMes(simulador);
+  expect(screen.getByRole('button', { name: 'Reabrir o mês' })).toHaveAccessibleDescription(MENSAGENS_ERRO.IVA_JA_DECLARADO);
+  estado.mes = { ...FECHADO, fecho: undefined, impedimentos: [] };
+  await utilizador.click(screen.getByRole('link', { name: 'Ver todos os meses' }));
+  await utilizador.click(await screen.findByRole('link', { name: TITULO }));
+  await screen.findByText(/com o fecho de um mês mais recente/);
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Reabrir o mês' })).not.toBeInTheDocument());
+});
+
+it.each([
+  ['só consulta', VER, APURADO, []],
+  ['só consulta', VER, FECHADO, []],
+  ['financas:fechar_periodo', FECHAR, APURADO, ['Fechar o mês']],
+  ['financas:fechar_periodo', FECHAR, FECHADO, []],
+  ['financas:periodo:reabrir', REABRIR, APURADO, []],
+  ['financas:periodo:reabrir', REABRIR, FECHADO, ['Reabrir o mês']],
+  ['financas:iva:apurar, o do GESTOR', APURAR, APURADO, []],
+] as const)('no fecho, com %s só se vê o que se pode fazer (%#)', async (_, permissoes, mes, esperado) => {
+  await abrirMes(servidor(mes, [...permissoes]).simulador);
+  expect(['Fechar o mês', 'Reabrir o mês'].filter((nome) => screen.queryByRole('button', { name: nome }))).toEqual(esperado);
+});
+
+it.each([
+  ['fechar', APURADO, 'Fechar o mês'],
+  ['reabrir', FECHADO, 'Reabrir o mês'],
+] as const)('em Leitura não se pode %s, e diz-se porquê', async (_, mes, nome) => {
+  const { simulador } = servidor(mes, [...FECHAR, ...REABRIR]);
+  simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_EM_LEITURA);
+  await abrirMes(simulador);
+  const botao = screen.getByRole('button', { name: nome });
+  await waitFor(() => expect(botao).toHaveAccessibleDescription(MENSAGENS_ERRO.INSTALACAO_EM_LEITURA));
+  expect(botao).toBeDisabled();
+});
+
+it('os documentos do mês guardam-se daqui, com o aviso de que não é o ficheiro oficial', async () => {
+  const { simulador } = servidor(FECHADO, [...VER, 'faturacao:exportar']);
+  simulador.rotas['GET /faturacao/documentos-do-mes/csv'] = () => Promise.resolve({ estado: 200, corpo: { ficheiro: '/t/docs.csv' } });
+  const utilizador = await abrirMes(simulador);
+  expect(screen.getByText(/Não é\s+o ficheiro oficial da AT/)).toBeVisible();
+  await clicar(utilizador, 'Guardar para o contabilista (CSV)');
+  expect(await screen.findByText('Ficheiro guardado em /t/docs.csv')).toBeVisible();
+  expect(simulador.pedidos.at(-1)?.caminho).toBe(`/faturacao/documentos-do-mes/csv?mes=${MES}`);
+});
+
+it('sem permissão de exportar não há documentos do mês', async () => {
+  await abrirMes(servidor(FECHADO).simulador);
+  expect(screen.queryByRole('button', { name: /Guardar para o contabilista/ })).not.toBeInTheDocument();
+});
