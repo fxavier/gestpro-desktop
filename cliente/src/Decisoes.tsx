@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { Campo, Escolha, Formulario } from './comum';
 import { Cabecalhos, obrigatorio, QUORUNS } from './compras';
 import { useIndisponivel, useOferece } from './consultas';
@@ -14,7 +14,7 @@ const porDecidir = (n: Nivel) => n.aprovadores.filter((a) => !n.decisoes.some((d
 function quemFalta(n: Nivel) {
   const nomes = porDecidir(n).map((a) => a.nome).join(', ');
   if (n.quorum === 'QUALQUER_UM') return `Falta decidir um destes: ${nomes}`;
-  return n.quorum === 'TODOS' ? `Falta decidir: ${nomes}` : `Falta a maioria. Ainda não decidiram: ${nomes}`;
+  return n.quorum === 'TODOS' ? `Falta decidir: ${nomes}` : `Tem de aprovar pelo menos metade. Ainda não decidiram: ${nomes}`;
 }
 
 /** A aprovação de uma requisição ou de um pedido: quem já decidiu, quem falta e, se for a vez de quem vê, a decisão. */
@@ -65,7 +65,7 @@ export function Aprovacao({
         </table>
       </div>
       {aDecidir !== undefined && (
-        <section key={aDecidir} aria-label="A sua decisão">
+        <section aria-label="A sua decisão">
           <h3>A sua decisão</h3>
           <Formulario
             botao="Registar decisão"
@@ -77,12 +77,15 @@ export function Aprovacao({
               setADecidir(undefined);
             }}
           >
-            <Escolha rotulo="Decisão" name="aprovada" defaultValue="">
-              <option value="">Escolha…</option>
-              <option value="sim">Aprovar</option>
-              <option value="nao">Rejeitar</option>
-            </Escolha>
-            <Campo rotulo="Observações da decisão" name="observacoes" maxLength={2000} ajuda="Obrigatórias para rejeitar. Uma rejeição acaba com o documento." />
+            {/* A chave esvazia os campos ao mudar de nível; fica fora dela o formulário, com a recusa por ler. */}
+            <Fragment key={aDecidir}>
+              <Escolha rotulo="Decisão" name="aprovada" defaultValue="">
+                <option value="">Escolha…</option>
+                <option value="sim">Aprovar</option>
+                <option value="nao">Rejeitar</option>
+              </Escolha>
+              <Campo rotulo="Observações da decisão" name="observacoes" maxLength={2000} ajuda="Obrigatórias para rejeitar. Uma rejeição acaba com o documento." />
+            </Fragment>
           </Formulario>
         </section>
       )}

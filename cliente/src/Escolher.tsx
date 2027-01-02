@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { Campo, Espera } from './comum';
+import { useContext, useId, useState, type ReactNode } from 'react';
+import { Campo, ContextoCampos, Espera, mudarEFocar } from './comum';
 import { usePedir } from './contexto';
 import { comPesquisa } from './Paginas';
 
@@ -11,10 +11,13 @@ export function Escolher<T extends { id: string; activo?: boolean } & ({ nome: s
   detalhe,
   escolher,
   foco,
+  campo = '',
   desactivados,
 }: {
   /** Para se lhe poder levar o foco. */
   foco: string;
+  /** O campo do contrato que aqui se preenche: a recusa dele aparece na pesquisa. */
+  campo?: string;
   rotulo: string;
   caminho: string;
   detalhe: (item: T) => string;
@@ -23,6 +26,7 @@ export function Escolher<T extends { id: string; activo?: boolean } & ({ nome: s
   desactivados?: boolean;
 }) {
   const pedir = usePedir();
+  const erro = useContext(ContextoCampos)[campo];
   const [pesquisa, setPesquisa] = useState('');
   const { data, error, refetch } = useQuery({
     queryKey: [caminho, pesquisa, 0],
@@ -33,6 +37,7 @@ export function Escolher<T extends { id: string; activo?: boolean } & ({ nome: s
     <>
       <Campo
         rotulo={rotulo}
+        erro={erro}
         data-foco={foco}
         type="search"
         maxLength={100}
@@ -67,6 +72,49 @@ export function Escolher<T extends { id: string; activo?: boolean } & ({ nome: s
             ))}
           </ul>
         ))}
+    </>
+  );
+}
+
+/** O que já se escolheu. A recusa do campo fica ligada ao botão que o muda, e mudar leva o foco à pesquisa que reaparece. */
+export function Escolhido({
+  campo,
+  foco,
+  botao,
+  focar,
+  mudar,
+  children,
+}: {
+  campo: string;
+  /** O `foco` do Escolher que aparece a seguir. */
+  foco: string;
+  botao: string;
+  /** Leva o foco ao botão quando aparece. */
+  focar?: boolean;
+  mudar: () => void;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const erro = useContext(ContextoCampos)[campo];
+  return (
+    <>
+      <p>
+        {children}{' '}
+        <button
+          type="button"
+          className="secundario"
+          autoFocus={focar}
+          aria-describedby={erro && id}
+          onClick={() => mudarEFocar(mudar, `[data-foco="${foco}"]`)}
+        >
+          {botao}
+        </button>
+      </p>
+      {erro && (
+        <small id={id} className="erro-campo">
+          {erro}
+        </small>
+      )}
     </>
   );
 }

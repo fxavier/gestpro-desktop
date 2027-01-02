@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { diaMais } from './maputo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, abrirArea, clicar, comSessao, corpos, entrar, escolher, perdida, preencher, procurar } from './testes/apoio';
 import { comPermissoes, LICENCA_EM_LEITURA, MOCAL, TAXAS } from './testes/dados';
@@ -359,4 +360,71 @@ it('com Compras em Leitura paga-se na mesma; com a Instalação em Leitura só s
   await u.click(await screen.findByRole('link', { name: 'CP/2026/000001' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Pagar' })).toBeDisabled());
   expect(screen.getByText(MENSAGENS_ERRO.INSTALACAO_EM_LEITURA)).toBeVisible();
+});
+
+it('retirar uma linha do IVA não muda a taxa que se escolheu na seguinte', async () => {
+  const s = servidor();
+  const u = await abrirArea(s, 'Contas a pagar');
+  await preencherConta(u);
+  await u.click(screen.getByLabelText('Separar o IVA da factura'));
+  await clicar(u, 'Juntar taxa');
+  const dois = within(screen.getByRole('group', { name: 'IVA, linha 2' }));
+  await u.selectOptions(dois.getByLabelText('Taxa'), '5%');
+  await u.type(dois.getByLabelText('Base (MT)'), '1000');
+  await clicar(u, 'Retirar a linha 1 do IVA');
+  await clicar(u, 'Rever a conta');
+  await clicar(u, 'Confirmar e registar');
+  await waitFor(() => expect(corpos(s, '/contas-a-pagar')[0]).toMatchObject({ iva: { linhas: [{ taxa: '0.05', base: '1000' }] } }));
+});
+
+it('nem a factura nem o pagamento podem ter data futura', async () => {
+  const s = servidor();
+  const amanha = diaMais(new Date().toISOString(), 1);
+  const u = await abrirArea(s, 'Contas a pagar');
+  await preencherConta(u);
+  await preencher(u, { 'Data da factura': amanha });
+  await clicar(u, 'Rever a conta');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data da factura: A data não pode ser futura.');
+  expect(screen.getByLabelText('Data da factura')).toBeInvalid();
+  await u.click(screen.getByRole('link', { name: 'CP/2026/000001' }));
+  await clicar(u, 'Pagar');
+  await preencher(u, { 'Data do pagamento (hora de Maputo)': `${amanha}T08:00` });
+  await clicar(u, 'Rever o pagamento');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data do pagamento: A data não pode ser futura.');
+  expect(screen.getByLabelText('Data do pagamento (hora de Maputo)')).toBeInvalid();
+});
+
+it('o mês que conta é o da factura, e não o da emissão da conta', async () => {
+  const c = conta({ documento: { numero: 'FT 77', data: '2026-11-19T22:00:00.000Z' } });
+  await abrirConta(servidor({ c }));
+  expect(screen.getByText(/o mês do documento já não aceitava lançamentos/)).toBeVisible();
+});
+
+it('recusado o pagamento porque outro Posto pagou primeiro, mostra a conta como ficou', async () => {
+  const s = servidor();
+  const u = await abrirConta(s);
+  await clicar(u, 'Pagar');
+  await screen.findByRole('option', { name: 'Balcão' });
+  s.rotas['POST /contas-a-pagar/{id}/pagamentos'] = () => {
+    s.rotas['GET /contas-a-pagar/{id}'] = () => resposta(200, conta({ pago: '2210.00', emFalta: '0.00', situacao: 'PAGA', pagamentos: [PAGAMENTO] }));
+    return recusa('PAGAMENTO_EXCEDE_SALDO', 409);
+  };
+  await clicar(u, 'Rever o pagamento');
+  await clicar(u, 'Confirmar e pagar');
+  expect(await screen.findByText('Paga')).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PAGAMENTO_EXCEDE_SALDO);
+});
+
+it('recusado o cancelamento porque outro Posto pagou primeiro, mostra a conta como ficou', async () => {
+  const s = servidor();
+  const u = await abrirConta(s);
+  await clicar(u, 'Cancelar conta');
+  await preencher(u, { 'Motivo do cancelamento': 'Factura errada' });
+  s.rotas['POST /contas-a-pagar/{id}/cancelamento'] = () => {
+    s.rotas['GET /contas-a-pagar/{id}'] = () => resposta(200, conta({ pago: '1000.00', emFalta: '1210.00', situacao: 'PARCIALMENTE_PAGA', pagamentos: [PAGAMENTO] }));
+    return recusa('CONTA_COM_PAGAMENTOS', 409);
+  };
+  await clicar(u, 'Confirmar cancelamento');
+  expect(await screen.findByText('Paga em parte')).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.CONTA_COM_PAGAMENTOS);
 });

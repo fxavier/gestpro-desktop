@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { expect, it } from 'vitest';
+import { diaMais } from './maputo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrir, abrirArea, clicar, comSessao, corpos, entrar, escolher, perdida, preencher, procurar } from './testes/apoio';
 import { CIMENTO, comPermissoes, NIVEIS } from './testes/dados';
-import { modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { ADMIN, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const TUDO = [
   'compras:ver',
@@ -251,4 +252,90 @@ it('sem o módulo não há áreas de Compras', async () => {
   await entrar(u);
   await screen.findByRole('link', { name: 'Clientes' });
   expect(screen.queryByRole('link', { name: /Requisições|Cotações|Pedidos de compra|Circuitos/ })).not.toBeInTheDocument();
+});
+
+it('tirar o produto deixa o que se corrigiu à mão, e o foco acompanha', async () => {
+  const u = await abrirArea(servidor(), 'Requisições de compra');
+  await clicar(u, 'Nova requisição');
+  await procurar(u, 'Pesquisar produto', CIMENTO.nome);
+  expect(screen.getByLabelText('Descrição')).toHaveFocus();
+  await preencher(u, { Descrição: 'Cimento branco', Unidade: 'kg' });
+  await clicar(u, 'Tirar o produto');
+  expect(screen.getByLabelText('Pesquisar produto')).toHaveFocus();
+  expect(screen.getByLabelText('Descrição')).toHaveValue('Cimento branco');
+  expect(screen.getByLabelText('Unidade')).toHaveValue('kg');
+  // Escolher outra vez volta a pôr os do produto.
+  await procurar(u, 'Pesquisar produto', CIMENTO.nome);
+  expect(screen.getByLabelText('Descrição')).toHaveValue(CIMENTO.nome);
+  expect(screen.getByLabelText('Unidade')).toHaveValue('saco');
+});
+
+it('a recusa do produto de uma linha fica junto dele', async () => {
+  const s = servidor();
+  s.rotas['POST /compras/requisicoes'] = () => recusa('PEDIDO_INVALIDO', 400, { 'linhas[0].produto': 'O produto não existe.' });
+  const u = await abrirArea(s, 'Requisições de compra');
+  await clicar(u, 'Nova requisição');
+  await procurar(u, 'Pesquisar produto', CIMENTO.nome);
+  await preencher(u, { Departamento: 'Obras', Justificação: 'Cimento para a obra', Quantidade: '1', 'Preço estimado, sem IVA (MT)': '1' });
+  await clicar(u, 'Rever a requisição');
+  await clicar(u, 'Confirmar e criar');
+  await screen.findByRole('alert');
+  await clicar(u, 'Voltar');
+  expect(screen.getByRole('button', { name: 'Tirar o produto' })).toHaveAccessibleDescription('O produto não existe.');
+  await clicar(u, 'Tirar o produto');
+  expect(screen.getByLabelText('Pesquisar produto')).toHaveAccessibleDescription('O produto não existe.');
+});
+
+it('a estimativa da requisição soma as linhas já arredondadas, como o servidor', async () => {
+  const u = await abrirArea(servidor(), 'Requisições de compra');
+  await clicar(u, 'Nova requisição');
+  await preencher(u, { Departamento: 'Obras', Justificação: 'Fio para a obra' });
+  await clicar(u, 'Juntar linha');
+  for (const grupo of screen.getAllByRole('group', { name: /^Linha/ })) {
+    for (const [rotulo, valor] of Object.entries({ Descrição: 'Fio', Unidade: 'm', Quantidade: '0,5', 'Preço estimado, sem IVA (MT)': '0,01' })) {
+      await u.type(within(grupo).getByLabelText(rotulo), valor);
+    }
+  }
+  await clicar(u, 'Rever a requisição');
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('estimativa de 0,02 MT, sem IVA');
+});
+
+it('uma data futura, ou de outro ano numa requisição que já tem número, não segue', async () => {
+  const s = servidor();
+  const u = await abrirRequisicao(s);
+  await clicar(u, 'Alterar');
+  await preencher(u, { Data: diaMais(new Date().toISOString(), 1) });
+  await clicar(u, 'Gravar alterações');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
+  await preencher(u, { Data: '2025-12-31' });
+  await clicar(u, 'Gravar alterações');
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Data: O ano não pode mudar: o número da requisição é desse ano.'));
+  expect(screen.getByLabelText('Data')).toBeInvalid();
+  expect(corpos(s, '/compras/requisicoes/r1')).toEqual([]);
+});
+
+it('a maioria diz-se como se conta: pelo menos metade', async () => {
+  await abrirRequisicao(servidor({ r: requisicao({ estado: 'EM_APROVACAO', niveis: NIVEIS.map((n) => ({ ...n, quorum: 'MAIORIA' as const })) }) }));
+  const niveis = screen.getByRole('table', { name: 'Níveis de aprovação' });
+  expect(niveis).toHaveTextContent(/Pelo menos metade: Ana, Rui, Zeca/);
+  expect(niveis).toHaveTextContent(/Tem de aprovar pelo menos metade\. Ainda não decidiram: Ana, Zeca/);
+  expect(niveis).not.toHaveTextContent(/maioria/i);
+});
+
+it('a recusa fica à vista quando o documento passa ao nível seguinte, e a decisão recomeça em branco', async () => {
+  const s = servidor({ r: requisicao({ estado: 'EM_APROVACAO', niveis: NIVEIS }) });
+  const terceiro = { nivel: 3, nome: 'Administração', quorum: 'QUALQUER_UM' as const, corrente: true, aprovadores: [{ id: ADMIN.id, nome: 'Ana' }], decisoes: [] };
+  s.rotas['POST /compras/requisicoes/{id}/decisao'] = () => {
+    passaA(s, requisicao({ estado: 'EM_APROVACAO', niveis: [...NIVEIS.map((n) => ({ ...n, corrente: false })), terceiro] }));
+    return recusa('APROVACAO_ENCERRADA', 409);
+  };
+  const u = await abrirRequisicao(s);
+  await escolher(u, 'Decisão', 'Aprovar');
+  await preencher(u, { 'Observações da decisão': 'De acordo' });
+  await clicar(u, 'Registar decisão');
+  await screen.findByText('Falta decidir um destes: Ana');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.APROVACAO_ENCERRADA);
+  // O que se escolheu era para o nível anterior.
+  expect(screen.getByLabelText('Decisão')).toHaveValue('');
+  expect(screen.getByLabelText('Observações da decisão')).toHaveValue('');
 });

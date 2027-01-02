@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Escolha, Espera } from './comum';
 import { usePedir, useSessao } from './contexto';
-import { Escolher } from './Escolher';
+import { emPercentagem } from './dinheiro';
+import { Escolher, Escolhido } from './Escolher';
 import type { Esquemas } from './servidor';
 
 export function useArmazens() {
@@ -84,11 +86,14 @@ export function EscolhaDeProduto({
 /** Um fornecedor para um formulário ou um filtro. Sem permissão para os consultar, diz porque não se escolhe. */
 export function EscolhaDeFornecedor({
   rotulo = 'Fornecedor',
+  campo = 'fornecedor',
   fornecedor,
   escolher,
   desactivados,
 }: {
   rotulo?: string;
+  /** O nome dele no contrato. */
+  campo?: string;
   fornecedor?: Esquemas['Fornecedor'];
   escolher: (fornecedor?: Esquemas['Fornecedor']) => void;
   desactivados?: boolean;
@@ -96,20 +101,36 @@ export function EscolhaDeFornecedor({
   const { pode } = useSessao();
   if (!pode('fornecedores:ver')) return <p className="aviso">Não tem permissão para consultar fornecedores.</p>;
   return fornecedor ? (
-    <p>
-      Fornecedor: {fornecedor.nome}{' '}
-      <button type="button" className="secundario" autoFocus onClick={() => escolher(undefined)}>
-        Mudar de fornecedor
-      </button>
-    </p>
+    <Escolhido campo={campo} foco={rotulo} botao="Mudar de fornecedor" focar mudar={() => escolher(undefined)}>
+      Fornecedor: {fornecedor.nome}
+    </Escolhido>
   ) : (
     <Escolher<Esquemas['Fornecedor']>
       rotulo={rotulo}
       foco={rotulo}
+      campo={campo}
       caminho="/fornecedores"
       detalhe={(f) => `NUIT ${f.nuit}`}
       escolher={escolher}
       desactivados={desactivados}
     />
+  );
+}
+
+/**
+ * A taxa de uma linha: a normal do dia, até se escolher outra. Guarda-se a escolhida, e não só no controlo: assim não
+ * se perde quando as taxas chegam, a data muda ou se retira uma linha anterior.
+ */
+export function EscolhaDaTaxa({ rotulo, name, taxas, normal = '' }: { rotulo: string; name: string; taxas: string[]; normal?: string }) {
+  const [escolhida, setEscolhida] = useState('');
+  const taxa = escolhida || normal;
+  return (
+    <Escolha rotulo={rotulo} name={name} value={taxa} onChange={(e) => setEscolhida(e.target.value)}>
+      {[...new Set([...taxas, taxa])].map((t) => (
+        <option key={t} value={t}>
+          {t ? emPercentagem(t) : 'Sem taxa em vigor'}
+        </option>
+      ))}
+    </Escolha>
   );
 }

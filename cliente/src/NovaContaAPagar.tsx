@@ -2,11 +2,10 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Campo, Escolha, Espera } from './comum';
-import { escrito, obrigatorio, useMudar } from './compras';
+import { escrito, naoFutura, obrigatorio, useMudar } from './compras';
 import { useIndisponivel, useTaxas } from './consultas';
 import { usePedir } from './contexto';
-import { emPercentagem } from './dinheiro';
-import { EscolhaDeFornecedor } from './Escolhas';
+import { EscolhaDaTaxa, EscolhaDeFornecedor } from './Escolhas';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { opcionais, recusaDoCampo } from './formularios';
 import { taxaNoDia, taxasNoDia } from './iva';
@@ -68,6 +67,7 @@ export function NovaContaAPagar({ fechar }: { fechar: () => void }) {
           const contaDebito = obrigatorio(dados, 'contaDebito', 'Escolha a conta a debitar.');
           const emitidaEm = inicioDoDia(dados('emitidaEm'));
           if (!emitidaEm) throw recusaDoCampo('emitidaEm', 'Indique a data.');
+          naoFutura('emitidaEm', emitidaEm);
           const venceEm = inicioDoDia(dados('venceEm'));
           if (!venceEm) throw recusaDoCampo('venceEm', 'Indique a data.');
           const numero = dados('documento.numero').trim();
@@ -177,19 +177,11 @@ export function NovaContaAPagar({ fechar }: { fechar: () => void }) {
 }
 
 function LinhaDeIva({ numero, taxas, normal, retirar }: { numero: number; taxas: string[]; normal: string; retirar?: () => void }) {
-  const [escolhida, setTaxa] = useState('');
-  const taxa = escolhida || normal;
   const nome = (campo: string) => `iva.linhas[${numero - 1}].${campo}`;
   return (
     <fieldset>
       <legend>IVA, linha {numero}</legend>
-      <Escolha rotulo="Taxa" name={nome('taxa')} value={taxa} onChange={(e) => setTaxa(e.target.value)}>
-        {[...new Set([...taxas, taxa])].map((t) => (
-          <option key={t} value={t}>
-            {t ? emPercentagem(t) : 'Sem taxa em vigor'}
-          </option>
-        ))}
-      </Escolha>
+      <EscolhaDaTaxa rotulo="Taxa" name={nome('taxa')} taxas={taxas} normal={normal} />
       <Campo rotulo="Base (MT)" name={nome('base')} inputMode="decimal" />
       <Campo rotulo="IVA (MT)" name={nome('iva')} inputMode="decimal" />
       {retirar && (

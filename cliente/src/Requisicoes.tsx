@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
-import { Cabecalhos, ComMotivo, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
+import { Cabecalhos, ComMotivo, Indicadores, naoFutura, obrigatorio, Opcoes, useMudar } from './compras';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { CotacoesDaRequisicao } from './Cotacoes';
@@ -118,6 +118,11 @@ function lerCabecalho(dados: (nome: string) => string, r?: Requisicao): Esquemas
   // Na mesma data vai o instante que lá estava, e não o princípio do dia.
   const data = r && diaMais(r.data, 0) === escolhido ? r.data : inicioDoDia(escolhido);
   if (!data) throw recusaDoCampo('data', 'Indique a data.');
+  naoFutura('data', data);
+  // O servidor recusa-o sem dizer o campo.
+  if (r && diaMais(r.data, 0).slice(0, 4) !== escolhido.slice(0, 4)) {
+    throw recusaDoCampo('data', 'O ano não pode mudar: o número da requisição é desse ano.');
+  }
   return {
     data,
     departamento: obrigatorio(dados, 'departamento', 'Indique o departamento.'),
@@ -155,7 +160,7 @@ function NovaRequisicao({ fechar }: { fechar: () => void }) {
           }),
         })}
         resumo={(pedido) => {
-          const total = totalEstimado(pedido.linhas.map((l) => ({ ...l, precoUnitario: l.precoEstimado })));
+          const total = totalEstimado(pedido.linhas.map((l) => ({ ...l, precoUnitario: l.precoEstimado })), 'por linha');
           return (
             <p>
               Requisição de {pedido.departamento}, com {pedido.linhas.length} {pedido.linhas.length === 1 ? 'linha' : 'linhas'}

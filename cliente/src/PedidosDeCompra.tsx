@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { aviso, BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
-import { Cabecalhos, ComMotivo, diasDe, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
+import { Cabecalhos, ComMotivo, diasDe, Indicadores, naoFutura, obrigatorio, Opcoes, useMudar } from './compras';
 import { useIndisponivel, useOferece, useTaxas } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { Aprovacao } from './Decisoes';
 import { emDinheiro, emPercentagem, emQuantidade } from './dinheiro';
-import { EscolhaDeFornecedor } from './Escolhas';
+import { EscolhaDaTaxa, EscolhaDeFornecedor } from './Escolhas';
 import { ESTADOS_DE_PEDIDO } from './estadosDeCompra';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
 import { opcionais, recusaDoCampo } from './formularios';
@@ -153,6 +153,7 @@ function NovoPedido({ fechar }: { fechar: () => void }) {
           if (!fornecedor) throw recusaDoCampo('fornecedor', 'Escolha um fornecedor.');
           const quando = inicioDoDia(dados('data'));
           if (!quando) throw recusaDoCampo('data', 'Indique a data.');
+          naoFutura('data', quando);
           return {
             id: operacao.id(),
             fornecedor: fornecedor.id,
@@ -173,13 +174,22 @@ function NovoPedido({ fechar }: { fechar: () => void }) {
           };
         }}
         resumo={(pedido) => {
-          const total = totalEstimado(pedido.linhas.map((l) => ({ ...l, taxaIva: '0' })));
+          const total = totalEstimado(pedido.linhas, 'a soma');
           return (
-            <p>
-              Pedido a {fornecedor?.nome}, com {pedido.linhas.length} {pedido.linhas.length === 1 ? 'linha' : 'linhas'}
-              {total && ` e uma estimativa de ${total}, sem IVA`}. Fica em rascunho até o enviar. Depois de criado, só as condições
-              de entrega e de pagamento se alteram; as linhas não.
-            </p>
+            <>
+              <p>
+                Pedido a {fornecedor?.nome}, com {pedido.linhas.length} {pedido.linhas.length === 1 ? 'linha' : 'linhas'}
+                {total && ` e uma estimativa de ${total}, sem IVA`}. Fica em rascunho até o enviar. Depois de criado, só as condições
+                de entrega e de pagamento se alteram; as linhas não.
+              </p>
+              <ul>
+                {pedido.linhas.map((l, i) => (
+                  <li key={i}>
+                    {l.descricao}: {l.taxaIva ? `IVA a ${emPercentagem(l.taxaIva)}` : 'IVA à taxa do produto'}
+                  </li>
+                ))}
+              </ul>
+            </>
           );
         }}
         enviar={async (pedido) => {
@@ -199,14 +209,7 @@ function NovoPedido({ fechar }: { fechar: () => void }) {
               {comProduto ? (
                 <p>A taxa de IVA é a do produto.</p>
               ) : (
-                // A chave repõe a taxa normal quando as taxas chegam, ou mudam com a data.
-                <Escolha key={`${nome('')} ${normal}`} rotulo="Taxa de IVA" name={nome('taxaIva')} defaultValue={normal}>
-                  {taxasNoDia(tabela, data).map((t) => (
-                    <option key={t} value={t}>
-                      {emPercentagem(t)}
-                    </option>
-                  ))}
-                </Escolha>
+                <EscolhaDaTaxa rotulo="Taxa de IVA" name={nome('taxaIva')} taxas={taxasNoDia(tabela, data)} normal={normal} />
               )}
               <Campo rotulo="Observações da linha" name={nome('observacoes')} maxLength={2000} />
             </>

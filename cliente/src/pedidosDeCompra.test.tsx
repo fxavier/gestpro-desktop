@@ -1,10 +1,11 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import type { UserEvent } from '@testing-library/user-event';
 import { expect, it } from 'vitest';
+import { diaMais } from './maputo';
 import { MENSAGENS_ERRO, type Esquemas } from './servidor';
 import { abrirArea, clicar, comSessao, corpos, escolher, perdida, preencher, procurar } from './testes/apoio';
 import { CIMENTO, comPermissoes, MOCAL, NIVEIS, TAXAS } from './testes/dados';
-import { modulos, recusa, resposta, Simulador } from './testes/simulador';
+import { LICENCA_VALIDA, modulos, recusa, resposta, Simulador } from './testes/simulador';
 
 const TUDO = [
   'compras:ver',
@@ -412,4 +413,231 @@ it('uma cotação que já deu um pedido não se converte outra vez', async () =>
   await abrirAdjudicada(servidor(), { ...COTACAO, pedido: { id: 'p1', numero: 'PC/2026/000001' } });
   expect(screen.getByRole('link', { name: 'PC/2026/000001' })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Converter em pedido' })).not.toBeInTheDocument();
+});
+
+const amanha = () => diaMais(new Date().toISOString(), 1);
+
+/** Um pedido novo com o cabeçalho feito e a primeira linha por palavras. */
+async function novoPedido(s: Simulador) {
+  const u = await abrirArea(s, 'Pedidos de compra');
+  await clicar(u, 'Novo pedido');
+  await procurar(u, 'Fornecedor', MOCAL.nome);
+  await preencher(u, { 'Condições de pagamento': '30 dias', 'Prazo de entrega (dias)': '7', 'Endereço de entrega': 'x', Descrição: 'Lona', Unidade: 'm2', Quantidade: '1', 'Preço unitário, sem IVA (MT)': '100' });
+  return u;
+}
+
+it('retirar uma linha não muda a taxa que se escolheu na seguinte, e a revisão mostra-a', async () => {
+  const s = servidor();
+  const u = await novoPedido(s);
+  await clicar(u, 'Juntar linha');
+  const dois = within(screen.getByRole('group', { name: 'Linha 2' }));
+  await escrever(u, dois, { Descrição: 'Livro', Unidade: 'un', Quantidade: '1', 'Preço unitário, sem IVA (MT)': '100' });
+  await u.selectOptions(dois.getByLabelText('Taxa de IVA'), '5%');
+  await clicar(u, 'Retirar linha 1');
+  await clicar(u, 'Rever o pedido');
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('Livro: IVA a 5%');
+  await clicar(u, 'Confirmar e criar');
+  await waitFor(() => expect(corpos(s, '/compras/pedidos')[0]).toMatchObject({ linhas: [{ descricao: 'Livro', taxaIva: '0.05' }] }));
+});
+
+it('a taxa de quem não a escolheu acompanha a data', async () => {
+  const s = servidor();
+  const u = await novoPedido(s);
+  expect(await screen.findByLabelText('Taxa de IVA')).toHaveValue('0.16');
+  await preencher(u, { Data: '2022-12-31' });
+  expect(screen.getByLabelText('Taxa de IVA')).toHaveValue('0.17');
+});
+
+it('a estimativa do pedido arredonda a soma, como o servidor, e não cada linha', async () => {
+  const s = servidor();
+  const u = await novoPedido(s);
+  await preencher(u, { Quantidade: '0,5', 'Preço unitário, sem IVA (MT)': '0,01' });
+  await clicar(u, 'Juntar linha');
+  await escrever(u, within(screen.getByRole('group', { name: 'Linha 2' })), { Descrição: 'Fio', Unidade: 'm', Quantidade: '0,5', 'Preço unitário, sem IVA (MT)': '0,01' });
+  await clicar(u, 'Rever o pedido');
+  expect(await screen.findByRole('alertdialog')).toHaveTextContent('estimativa de 0,01 MT, sem IVA');
+});
+
+it('um pedido com data futura não segue, e a data fica assinalada', async () => {
+  const s = servidor();
+  const u = await novoPedido(s);
+  await preencher(u, { Data: amanha() });
+  await clicar(u, 'Rever o pedido');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
+  expect(screen.getByLabelText('Data')).toBeInvalid();
+});
+
+it('o fornecedor desactivado fica assinalado junto dele', async () => {
+  const s = servidor();
+  s.rotas['POST /compras/pedidos'] = () => recusa('FORNECEDOR_INACTIVO', 409);
+  const u = await novoPedido(s);
+  await clicar(u, 'Rever o pedido');
+  await clicar(u, 'Confirmar e criar');
+  await screen.findByRole('alert');
+  await clicar(u, 'Voltar');
+  const mudar = screen.getByRole('button', { name: 'Mudar de fornecedor' });
+  expect(mudar).toHaveAccessibleDescription(MENSAGENS_ERRO.FORNECEDOR_INACTIVO);
+  await u.click(mudar);
+  expect(screen.getByLabelText('Fornecedor')).toHaveFocus();
+});
+
+it('sem fornecedor escolhido, é a pesquisa dele que fica assinalada', async () => {
+  const u = await abrirArea(servidor(), 'Pedidos de compra');
+  await clicar(u, 'Novo pedido');
+  await clicar(u, 'Rever o pedido');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Fornecedor: Escolha um fornecedor.');
+  expect(screen.getByLabelText('Fornecedor')).toHaveAccessibleDescription('Escolha um fornecedor.');
+});
+
+async function aReceber(s: Simulador, recusada = recusa('PEDIDO_INVALIDO', 400)) {
+  s.rotas['POST /compras/pedidos/{id}/recepcoes'] = () => recusada;
+  const u = await abrirPedido(s);
+  await clicar(u, 'Receber mercadoria');
+  return u;
+}
+
+it.each([
+  ['a zero', { Recebida: '0', Aceite: '0' }],
+  ['meio apagada', { Recebida: '', Aceite: '' }],
+])('depois de «chegou tudo», uma linha %s conta como não recebida', async (_, valores) => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  const u = await aReceber(s);
+  await clicar(u, 'Chegou tudo o que falta');
+  await screen.findByRole('option', { name: 'Sede' });
+  for (const [rotulo, valor] of Object.entries(valores)) {
+    const campo = linhaDe('2. Lona').getByLabelText(rotulo);
+    await u.clear(campo);
+    if (valor) await u.type(campo, valor);
+  }
+  await clicar(u, 'Rever a recepção');
+  expect(await screen.findByRole('alertdialog')).not.toHaveTextContent('Lona');
+  await clicar(u, 'Confirmar e receber');
+  await waitFor(() => expect(corpos(s, '/compras/pedidos/p1/recepcoes')[0]?.linhas).toMatchObject([{ pedidoLinha: 1 }]));
+});
+
+it.each(['-,5', '-1', ',5', '1,23456'])('a quantidade «%s» é recusada no campo, e o ecrã fica', async (valor) => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  const u = await aReceber(s);
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: valor });
+  await clicar(u, 'Rever a recepção');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Linha 2, Aceite: Uma quantidade como 2,5, até 4 casas decimais.');
+  expect(linhaDe('2. Lona').getByLabelText('Aceite')).toBeInvalid();
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+});
+
+it('uma recepção com data futura não segue, e a data fica assinalada', async () => {
+  const u = await aReceber(servidor({ p: pedido({ estado: 'EM_TRANSITO' }) }));
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '1' });
+  await preencher(u, { 'Data da recepção (hora de Maputo)': `${amanha()}T08:00` });
+  await clicar(u, 'Rever a recepção');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Data: A data não pode ser futura.');
+  expect(screen.getByLabelText('Data da recepção (hora de Maputo)')).toBeInvalid();
+  // Conta o dia, como no servidor: mais tarde hoje ainda serve.
+  await preencher(u, { 'Data da recepção (hora de Maputo)': `${diaMais(new Date().toISOString(), 0)}T23:59` });
+  await clicar(u, 'Rever a recepção');
+  expect(await screen.findByRole('alertdialog')).toBeVisible();
+});
+
+it('sem armazém nenhum activo, o que controla stock não segue; o resto segue', async () => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  s.rotas['GET /armazens'] = () => resposta(200, { itens: [] });
+  const u = await aReceber(s);
+  await escrever(u, linhaDe(`1. ${CIMENTO.nome}`), { Recebida: '1', Aceite: '1' });
+  await clicar(u, 'Rever a recepção');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Armazém: Escolha o armazém onde entra.');
+  expect(screen.getByLabelText('Armazém')).toBeInvalid();
+  await escrever(u, linhaDe(`1. ${CIMENTO.nome}`), { Aceite: '0', Rejeitada: '1' });
+  await clicar(u, 'Rever a recepção');
+  expect(await screen.findByRole('alertdialog')).toBeVisible();
+});
+
+it('recebido a mais, assinala a linha, com o que outro Posto entretanto deixou em falta', async () => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  const u = await aReceber(s);
+  s.rotas['POST /compras/pedidos/{id}/recepcoes'] = () => {
+    passaA(s, pedido({ estado: 'RECEBIDO_PARCIAL', linhas: pedido().linhas.map((l) => (l.ordem === 2 ? { ...l, recebida: '1.5000', emFalta: '1.0000' } : l)) }));
+    return recusa('QUANTIDADE_EXCEDIDA', 409);
+  };
+  // O que passa é o recebido: o rejeitado também conta.
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '2', Aceite: '1', Rejeitada: '1' });
+  await clicar(u, 'Rever a recepção');
+  await clicar(u, 'Confirmar e receber');
+  await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Linha 2, Recebida: Passa do que falta: 1.'));
+  expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.QUANTIDADE_EXCEDIDA);
+  expect(linhaDe('2. Lona').getByLabelText('Recebida')).toBeInvalid();
+  expect(linhaDe(`1. ${CIMENTO.nome}`).getByLabelText('Recebida')).toBeValid();
+});
+
+it('a recusa de uma linha da recepção volta à linha onde se escreveu', async () => {
+  const u = await aReceber(servidor({ p: pedido({ estado: 'EM_TRANSITO' }) }), recusa('PEDIDO_INVALIDO', 400, { 'linhas[0].motivoRejeicao': 'Indique o motivo.' }));
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '0', Rejeitada: '1' });
+  await clicar(u, 'Rever a recepção');
+  await clicar(u, 'Confirmar e receber');
+  expect(await screen.findByRole('alert')).toHaveTextContent('Linha 2, Motivo da rejeição: Indique o motivo.');
+  expect(linhaDe('2. Lona').getByLabelText('Motivo da rejeição')).toBeInvalid();
+});
+
+it('uma recepção anterior ao pedido fica assinalada na data', async () => {
+  const u = await aReceber(servidor({ p: pedido({ estado: 'EM_TRANSITO' }) }), recusa('RECEPCAO_ANTERIOR_AO_PEDIDO', 409));
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '1' });
+  await clicar(u, 'Rever a recepção');
+  await clicar(u, 'Confirmar e receber');
+  await screen.findByRole('alert');
+  expect(screen.getByLabelText('Data da recepção (hora de Maputo)')).toHaveAccessibleDescription(new RegExp(MENSAGENS_ERRO.RECEPCAO_ANTERIOR_AO_PEDIDO));
+});
+
+it('com o relógio do servidor recuado não se abre uma recepção', async () => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  s.rotas['GET /licenca'] = () => resposta(200, { ...LICENCA_VALIDA, relogioRecuado: true });
+  await abrirPedido(s);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Receber mercadoria' })).toBeDisabled());
+  expect(screen.getByRole('button', { name: 'Receber mercadoria' })).toHaveAccessibleDescription(MENSAGENS_ERRO.RELOGIO_RECUADO);
+});
+
+it('se o relógio recuar com a recepção aberta, já não se pode confirmar', async () => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }) });
+  const u = await aReceber(s);
+  s.rotas['POST /compras/pedidos/{id}/recepcoes'] = () => {
+    s.rotas['GET /licenca'] = () => resposta(200, { ...LICENCA_VALIDA, relogioRecuado: true });
+    return recusa('RELOGIO_RECUADO', 409);
+  };
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '1' });
+  await clicar(u, 'Rever a recepção');
+  await clicar(u, 'Confirmar e receber');
+  const formulario = within(screen.getByRole('region', { name: 'Receber mercadoria' }));
+  await waitFor(() => expect(formulario.getByRole('button', { name: 'Rever a recepção' })).toBeDisabled());
+  expect(screen.queryByRole('button', { name: 'Confirmar e receber' })).not.toBeInTheDocument();
+});
+
+it('recusado porque outro Posto mudou o pedido, mostra-o como ficou', async () => {
+  const s = servidor();
+  s.rotas['POST /compras/pedidos/{id}/envio'] = () => {
+    passaA(s, pedido({ estado: 'CANCELADO', motivoFim: 'Desistência' }));
+    return recusa('DOCUMENTO_NOUTRO_ESTADO', 409);
+  };
+  const u = await abrirPedido(s);
+  await clicar(u, 'Enviar');
+  expect(await screen.findByText('Cancelado')).toBeVisible();
+  expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.DOCUMENTO_NOUTRO_ESTADO);
+  expect(screen.queryByRole('button', { name: 'Enviar' })).not.toBeInTheDocument();
+});
+
+it('a falta da requisição fica assinalada na pesquisa dela, e mudá-la devolve-lhe o foco', async () => {
+  const s = servidor();
+  s.rotas['GET /compras/requisicoes'] = () =>
+    resposta(200, {
+      itens: [{ id: 'r2', numero: 'REQ/2026/000002', data: '2026-12-09T22:00:00.000Z', solicitante: 'Ana', departamento: 'Obras', prioridade: 'ALTA', estado: 'APROVADA', total: '1.00' }],
+      total: 1,
+      indicadores: { total: 1, pendentes: 0, aprovadas: 1, valor: '1.00' },
+    });
+  s.rotas['POST /compras/pedidos/conversao'] = () => recusa('PEDIDO_INVALIDO', 400, { requisicao: 'Esta não serve.' });
+  const u = await abrirAdjudicada(s, { ...COTACAO, requisicao: undefined });
+  await clicar(u, 'Converter em pedido');
+  await screen.findByRole('alert');
+  expect(screen.getByLabelText('Pesquisar requisição aprovada')).toHaveAccessibleDescription('Escolha a requisição aprovada.');
+  await procurar(u, 'Pesquisar requisição aprovada', 'REQ/2026/000002');
+  await clicar(u, 'Converter em pedido');
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Mudar de requisição' })).toHaveAccessibleDescription('Esta não serve.'));
+  await clicar(u, 'Mudar de requisição');
+  expect(screen.getByLabelText('Pesquisar requisição aprovada')).toHaveFocus();
 });

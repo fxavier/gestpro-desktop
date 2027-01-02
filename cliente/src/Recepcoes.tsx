@@ -1,7 +1,8 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { aviso, Campo, Dados } from './comum';
-import { Cabecalhos, useMudar } from './compras';
+import { Cabecalhos, naoFutura, useMudar } from './compras';
 import { useIndisponivel } from './consultas';
 import { useSessao } from './contexto';
 import { emDinheiro, emQuantidade, quantidadeDigitada } from './dinheiro';
@@ -11,7 +12,7 @@ import { opcionais, recusaDoCampo } from './formularios';
 import { nasLinhasDoEcra, opcionalDaLinha } from './LinhasDeCompra';
 import { dia, diaEHora, paraCampo } from './maputo';
 import { decimalDe, useOperacao } from './operacao';
-import type { Esquemas } from './servidor';
+import { Recusa, type Esquemas } from './servidor';
 
 type Pedido = Esquemas['PedidoDeCompra'];
 
@@ -19,6 +20,8 @@ type Pedido = Esquemas['PedidoDeCompra'];
 export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: () => void; feito: (mensagem: string) => void }) {
   const caminho = `/compras/pedidos/${p.id}/recepcoes`;
   const mudar = useMudar('pedido-de-compra');
+  const consultas = useQueryClient();
+  const { pode } = useSessao();
   const operacao = useOperacao(caminho);
   const razao = useIndisponivel('emitir', 'COMPRAS');
   const [aoAbrir] = useState(() => paraCampo(operacao.guardado || new Date().toISOString()));
@@ -28,6 +31,18 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
   // O aceite de cada linha, só para saber se é preciso armazém: o que segue lê-se do formulário.
   const [aceites, setAceites] = useState<Record<number, string>>({});
   const pedeArmazem = porReceber.some((l) => l.controlaStock && /[1-9]/.test(aceites[l.ordem] ?? ''));
+  /** O servidor não diz a linha em que se recebeu a mais. Procura-se no pedido já relido: outro Posto pode ter recebido primeiro. */
+  const comALinha = (erro: unknown, recepcao: Esquemas['NovaRecepcao']) => {
+    if (!(erro instanceof Recusa) || erro.codigo !== 'QUANTIDADE_EXCEDIDA') return erro;
+    const actual = consultas.getQueryData<Pedido>(['pedido-de-compra', p.id]) ?? p;
+    const campos = recepcao.linhas.flatMap((l) => {
+      const emFalta = actual.linhas.find((linha) => linha.ordem === l.pedidoLinha)?.emFalta ?? '0';
+      if ((quantidadeDigitada(l.recebida) ?? 0n) <= (quantidadeDigitada(emFalta) ?? 0n)) return [];
+      const i = porReceber.findIndex((linha) => linha.ordem === l.pedidoLinha);
+      return [[`linhas[${i}].recebida`, `Passa do que falta: ${emQuantidade(emFalta)}.`]];
+    });
+    return new Recusa(erro.estado, erro.codigo, Object.fromEntries(campos), erro.detalhes);
+  };
   const nomeDa = (ordem: number) => p.linhas.find((l) => l.ordem === ordem)?.descricao;
   return (
     <section aria-label="Receber mercadoria">
@@ -44,20 +59,30 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
         montar={(dados) => {
           const data = operacao.instante(dados('data'));
           if (!data) throw recusaDoCampo('data', 'Indique a data e a hora.');
+          naoFutura('data', data);
           const linhas = porReceber.flatMap((l, i) => {
             const de = (campo: string) => `linhas[${i}].${campo}`;
-            const [recebida, aceite, rejeitada] = [decimalDe(dados, de('recebida')), decimalDe(dados, de('aceite')), decimalDe(dados, de('rejeitada'))];
-            if (!recebida && !aceite && !rejeitada) return [];
-            if (!recebida) throw recusaDoCampo(de('recebida'), 'Indique o que chegou.');
-            const linha = { pedidoLinha: l.ordem, recebida, aceite: aceite || '0', rejeitada: rejeitada || '0' };
-            const [r, a, j] = [linha.recebida, linha.aceite, linha.rejeitada].map(quantidadeDigitada);
+            const ler = (campo: string) => {
+              const texto = decimalDe(dados, de(campo)) || '0';
+              const quantidade = quantidadeDigitada(texto);
+              if (quantidade === undefined) throw recusaDoCampo(de(campo), 'Uma quantidade como 2,5, até 4 casas decimais.');
+              return { texto, quantidade };
+            };
+            const [recebida, aceite, rejeitada] = [ler('recebida'), ler('aceite'), ler('rejeitada')];
+            // Em branco ou a zero, não chegou.
+            if (!recebida.quantidade && !aceite.quantidade && !rejeitada.quantidade) return [];
+            if (!recebida.quantidade) throw recusaDoCampo(de('recebida'), 'Indique o que chegou.');
             // O servidor recusa-o sem dizer a linha.
-            if (r !== undefined && a !== undefined && j !== undefined && a + j !== r) {
+            if (aceite.quantidade + rejeitada.quantidade !== recebida.quantidade) {
               throw recusaDoCampo(de('recebida'), 'O aceite mais o rejeitado tem de dar o recebido.');
             }
+            const linha = { pedidoLinha: l.ordem, recebida: recebida.texto, aceite: aceite.texto, rejeitada: rejeitada.texto };
             return { ...linha, ...opcionalDaLinha(dados, de, 'motivoRejeicao'), ...opcionalDaLinha(dados, de, 'observacoes') };
           });
           if (!linhas.length) throw aviso('Indique o que chegou em pelo menos uma linha.');
+          // O servidor recusa-o sem dizer o campo. Quem não pode ver armazéns não o tem para preencher: fica a recusa dele.
+          const entraEmStock = linhas.some((l) => /[1-9]/.test(l.aceite) && porReceber.some((p) => p.ordem === l.pedidoLinha && p.controlaStock));
+          if (entraEmStock && pode('inventario:ver') && !dados('armazem')) throw recusaDoCampo('armazem', 'Escolha o armazém onde entra.');
           return { id: operacao.id(), data, ...opcionais(dados, 'armazem', 'guia', 'observacoes'), linhas };
         }}
         resumo={(recepcao) => (
@@ -75,7 +100,11 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
         )}
         enviar={async (recepcao) => {
           const posicoes = recepcao.linhas.map((l) => porReceber.findIndex((linha) => linha.ordem === l.pedidoLinha));
-          const depois = await operacao.fazer(() => nasLinhasDoEcra(posicoes, () => mudar<Pedido>('POST', caminho, recepcao)));
+          const depois = await operacao
+            .fazer(() => nasLinhasDoEcra(posicoes, () => mudar<Pedido>('POST', caminho, recepcao)))
+            .catch((erro: unknown) => {
+              throw comALinha(erro, recepcao);
+            });
           const conta = depois.recepcoes.find((r) => r.id === recepcao.id)?.conta;
           feito(`Recepção registada.${conta ? ` Nasceu a conta a pagar ${conta.numero}.` : ''}`);
         }}

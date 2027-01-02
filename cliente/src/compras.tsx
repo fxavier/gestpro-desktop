@@ -5,13 +5,15 @@ import { usePedir } from './contexto';
 import { emCentimos, emDinheiro } from './dinheiro';
 import { recusaDoCampo } from './formularios';
 import type { Metodo } from './ligacao/contrato';
+import { diaMais } from './maputo';
 import type { Esquemas } from './servidor';
 
 /** O que os ecrãs de Compras e das contas a pagar têm em comum. */
 
 export const QUORUNS: Record<Esquemas['NivelDeAprovacao']['quorum'], string> = {
   QUALQUER_UM: 'Basta um',
-  MAIORIA: 'A maioria',
+  // Metade, arredondada para cima: de dois basta um.
+  MAIORIA: 'Pelo menos metade',
   TODOS: 'Todos',
 };
 
@@ -38,6 +40,14 @@ export function obrigatorio(dados: (nome: string) => string, campo: string, mens
   const valor = dados(campo).trim();
   if (!valor) throw recusaDoCampo(campo, mensagem);
   return valor;
+}
+
+/** O dia de hoje em Maputo, «AAAA-MM-DD», pelo relógio do Posto. */
+export const hoje = () => diaMais(new Date().toISOString(), 0);
+
+/** O servidor recusa uma data futura sem dizer o campo. Como ele, conta os dias e não as horas. */
+export function naoFutura(campo: string, instante: string) {
+  if (diaMais(instante, 0) > hoje()) throw recusaDoCampo(campo, 'A data não pode ser futura.');
 }
 
 /** O dinheiro de um pedido ainda por enviar, para o rever. O que não for um valor fica como se escreveu. */

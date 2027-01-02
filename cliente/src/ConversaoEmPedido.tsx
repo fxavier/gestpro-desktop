@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Formulario } from './comum';
 import { useMudar } from './compras';
 import { useIndisponivel } from './consultas';
-import { Escolher } from './Escolher';
+import { Escolher, Escolhido } from './Escolher';
 import { recusaDoCampo } from './formularios';
 import { dia } from './maputo';
 import { JaRegistada, useOperacao } from './operacao';
@@ -34,19 +34,17 @@ export function ConversaoEmPedido({ cotacao: c }: { cotacao: Esquemas['Cotacao']
           await navegar({ to: '/compras/pedidos/$id', params: { id: p.id } });
         }}
       >
-        {requisicao ? (
-          <p>
-            Requisição: {requisicao.numero}{' '}
-            {!c.requisicao && (
-              <button type="button" className="secundario" autoFocus onClick={() => setEscolhida(undefined)}>
-                Mudar de requisição
-              </button>
-            )}
-          </p>
+        {c.requisicao ? (
+          <p>Requisição: {c.requisicao.numero}</p>
+        ) : escolhida ? (
+          <Escolhido campo="requisicao" foco="requisicao" botao="Mudar de requisição" focar mudar={() => setEscolhida(undefined)}>
+            Requisição: {escolhida.numero}
+          </Escolhido>
         ) : (
           <Escolher<Esquemas['ResumoDaRequisicao']>
             rotulo="Pesquisar requisição aprovada"
             foco="requisicao"
+            campo="requisicao"
             caminho="/compras/requisicoes?estado=APROVADA"
             detalhe={(r) => `${r.departamento}, ${dia(r.data)}`}
             escolher={setEscolhida}
