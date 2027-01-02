@@ -17,6 +17,8 @@ Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do c
 
 `fase-3/integracao` = 1de098e, só com ficheiros novos sobre cb4db7a. As matrizes que os PR das pistas lançaram foram canceladas ao juntar. A matriz completa corre no PR em rascunho para `main`.
 
+PR #70 em rascunho para `main`; matriz completa 53225272824 lançada às 00:50 UTC de 2 de Janeiro, por confirmar: `../ci.sh 53225272824`. A de main (53217704335) ficou verde.
+
 Pedidos para as zonas em série, quando a fase 2 fechar:
 - `docs/contratos/paridade.md`: sai a linha do período fechado; muda a do custo das vendas; entram as tabelas do fecho (abaixo). Com isso, o passo que `FaturaParidadeTest` salta passa a correr e `SemFechoDePeriodosTest` sai, no commit que cria os períodos.
 - `paridade/gerar-fecho.sh` fica à parte de `gerar.sh`; ligá-lo ao CI.
