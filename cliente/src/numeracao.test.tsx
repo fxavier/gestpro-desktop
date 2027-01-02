@@ -147,6 +147,31 @@ it('com séries da outra natureza no registo, explica e só oferece encerrar', a
   expect(decisoes(simulador)).toEqual([{ decisao: 'ENCERRAR' }]);
 });
 
+const saude = (ensaio: boolean) => () => resposta(200, { servidor: 'OK', baseDados: 'OK', versao: '0.1.0', ensaio });
+
+it('ao encerrar, diz se a base fica de ensaio, mesmo que a Licença se tenha importado agora mesmo', async () => {
+  const simulador = servidor();
+  simulador.rotas['GET /saude'] = saude(false);
+  const utilizador = await abrirEcra(simulador);
+  await utilizador.click(await screen.findByRole('button', { name: ENCERRAR }));
+  expect(await screen.findByRole('alertdialog')).not.toHaveTextContent('ensaio');
+  simulador.rotas['GET /saude'] = saude(true);
+  await utilizador.click(screen.getByRole('button', { name: ENCERRAR }));
+  await waitFor(() => expect(screen.getByRole('alertdialog')).toHaveTextContent(/fica de ensaio para sempre.*não tem valor fiscal.*Isto não se desfaz/));
+  expect(decisoes(simulador)).toEqual([]);
+});
+
+it('se não conseguir saber se a base fica de ensaio, não pede a confirmação', async () => {
+  const simulador = servidor();
+  const utilizador = await abrirEcra(simulador);
+  const encerrar = await screen.findByRole('button', { name: ENCERRAR });
+  simulador.rotas['GET /saude'] = recusar('ERRO_INTERNO', 500);
+  await utilizador.click(encerrar);
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  expect(decisoes(simulador)).toEqual([]);
+});
+
 it('NATUREZA_DIFERENTE ao continuar não manda importar outra Licença; ao encerrar, manda', async () => {
   const simulador = servidor();
   simulador.rotas['POST /series/decisao'] = recusar('NATUREZA_DIFERENTE', 409);

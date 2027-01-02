@@ -114,6 +114,7 @@ export function Numeracao() {
   const [aConfirmar, setAConfirmar] = useState<Decisao>();
   const [aDecidir, setADecidir] = useState(false);
   const [aVer, setAVer] = useState(false);
+  const [deEnsaio, setDeEnsaio] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [feito, setFeito] = useState(false);
 
@@ -141,9 +142,20 @@ export function Numeracao() {
     setFeito(false);
     setAVer(true);
     const { data: agora, isError: falhou } = await refetch();
+    let falhaDaSaude: unknown = null;
+    if (decisao === 'ENCERRAR') {
+      // Lida agora: a da faixa pode ser de antes de se importar a Licença.
+      try {
+        setDeEnsaio((await pedir<Esquemas['Saude']>('GET', '/saude')).ensaio === true);
+      } catch (falha) {
+        falhaDaSaude = falha;
+      }
+    }
     setAVer(false);
     if (falhou || !agora) return;
-    if (!haQueDecidir(agora)) {
+    if (falhaDaSaude) {
+      setErro(falhaDaSaude);
+    } else if (!haQueDecidir(agora)) {
       setErro(aviso('A situação mudou: já não há nada por decidir. Não se decidiu nada.'));
     } else if (decisao === 'CONTINUAR' && !agora.podeContinuar) {
       setErro(aviso('A situação mudou: já não se pode continuar. Não se decidiu nada.'));
@@ -270,6 +282,12 @@ export function Numeracao() {
                     voltar={() => mudarEFocar(() => setAConfirmar(undefined), `button[name="${aConfirmar}"]`)}
                   >
                     {aConfirmar === 'ENCERRAR' && data.podeContinuar && <p>Atenção: já se pode continuar sem encerrar.</p>}
+                    {aConfirmar === 'ENCERRAR' && deEnsaio && (
+                      <p className="aviso urgente">
+                        Esta base de dados fica de ensaio para sempre: o que aqui se emite não tem valor fiscal. Para
+                        trabalhar a sério é preciso outra Instalação, com outra Licença.
+                      </p>
+                    )}
                     <p>Isto não se desfaz.</p>
                   </Confirmar>
                 )}
