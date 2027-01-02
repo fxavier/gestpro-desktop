@@ -2,7 +2,9 @@
 
 Lê primeiro `../comum.md` (com as correcções abaixo) e, no teu worktree, `CLAUDE.md`, `GLOSSARY.md` e, em `docs/contratos/`: `avisos.md`, `renovacao-cliente.md`, `servidor.md` e as operações em `api-v1.yaml`. Os contratos mandam.
 
-- Worktree, ramo, base e base de dados: dizem-se no lançamento. A base é o commit entregue da F1, nunca 179348b.
+- Worktree: `/Users/xavier/dev/code/workspace/2026/gestpro-desktop/.claude/worktrees/fase3-operacao`. Ramo: `pista/fase3/operacao`. Base: `5961dd8`, o commit entregue da F1, ainda em revisão: se ela mudar, junta-se a mudança.
+- Base de dados: `source ../env.sh` e `export GESTPRO_BD_URL=jdbc:postgresql://127.0.0.1:54318/gestpro_f3_operacao`.
+- Nunca `rm -rf` com um caminho feito de variável sem ver primeiro o que lá está. Temporários só no scratchpad.
 - Testes do servidor: `../suite.sh <worktree>/servidor --tests '…'`, em lotes curtos, um de cada vez. Confirma que a pasta existe. A suite completa só no CI leve. Cliente por `../pesado.sh`.
 - Uma entrega de cada vez. Cada uma acaba com CI leve verde e a sua revisão, antes de começar a seguinte.
 - Não lances subagentes. Não uses as skills agentic-sdlc, agentic-engineering nem superpowers:*. Push só para o teu ramo, sem força, sem PR.

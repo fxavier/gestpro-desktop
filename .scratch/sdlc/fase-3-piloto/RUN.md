@@ -87,3 +87,11 @@ Passos que o teste Java trata à parte (numeração de bcf5cb5). Nos que só dif
 - [ ] Fonte `ARRANQUE` com `ACTUALIZACAO_REPOSTA`, com o teste que a provoca e o que a tira.
 - [ ] Comando `gestpro-instalacao diagnostico` nos três sistemas, com o conteúdo que a C3 define.
 - [ ] `%e` em `log_line_prefix` nas instalações novas, e a actualização a mudá-lo no `postgresql.conf` das que já existem.
+
+## F1 entregue, 3.ª e última revisão; C1 lançada (2027-01-02)
+- F1: 5961dd8, CI leve 53298733731 verde nesse commit. Merge da B em 648da16 sem mudanças próprias (`--remerge-diff` vazio).
+- Revisão sobre `46c751d..36c00db` e `648da16..5961dd8`, em `fase3-revisao-f1`. Devolvida, decide o coordenador. Aprovada, ele sobe a versão para 0.2.0; não se abre o PR antes.
+- de1e823 não passa o lint sozinho; corrigido em 5961dd8. Não se reescreve a história.
+- C1: `fase3-operacao`, ramo `pista/fase3/operacao`, base 5961dd8, BD `gestpro_f3_operacao`.
+- Regra para todos: nunca `rm -rf` com um caminho feito de variável sem ver primeiro o que lá está. O executor da F1 apagou assim `.claude/worktrees/v` e `/c`; nenhum worktree registado falta, e não se sabe se `v` existia fora do git.
+- Por provar: a tabela do apuramento a 800 px só se mediu no Chromium em macOS, com servidor simulado.
