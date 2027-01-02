@@ -45,6 +45,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         Map.entry("imprimirDocumento", IMPRESSAO), Map.entry("imprimirNotaDeCredito", IMPRESSAO), Map.entry("imprimirNotaDeDebito", IMPRESSAO), Map.entry("registarResultado", IMPRESSAO),
         Map.entry("descarregarFatura", IMPRESSAO), Map.entry("descarregarNotaDeCredito", IMPRESSAO), Map.entry("descarregarNotaDeDebito", IMPRESSAO),
         Map.entry("iniciarPeriodoProvisorio", "Fica na auditoria, mas só existe com uma cópia reposta noutro computador: prova-se em PeriodoProvisorioTest"),
+        Map.entry("decidirRequisicao", "A decisão diz quem a tomou"),
         Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"),
         Map.entry("fecharSessaoPos", "Só o próprio operador a fecha (SESSAO_POS_DE_OUTRO), e a sessão diz quem é"));
 
@@ -62,6 +63,12 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
     /** O que nunca pode aparecer na auditoria. */
     private final List<String> segredos = new ArrayList<>(List.of(PALAVRA_PASSE, "outra palavra-passe", PIN));
 
+    @Override
+    protected void alterarLicenca(Map<String, Object> licenca) {
+        super.alterarLicenca(licenca);
+        licenca.put("modulos", List.of("FATURACAO", "INVENTARIO", "CAIXA", "VENDAS_POS", "COMPRAS"));
+    }
+
     @Test
     void todasAsEscritasDeixamRastoDeQuemAsFez() {
         // Feito antes de cada teste, pelo cenário.
@@ -76,6 +83,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         armazensEContagens();
         terminais();
         documentos();
+        compras();
         series();
 
         var doContrato = OperacaoDoContrato.todas().stream().filter(o -> !o.porConstruir() && Set.of("ESCRITA", "MANUTENCAO", "ENCERRAMENTO").contains(o.classe())).map(OperacaoDoContrato::id).toList();
@@ -242,6 +250,32 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var divida = feito(201, pedir("POST", "/contas-a-pagar", admin, Map.of("id", UUID.randomUUID(), "fornecedor", fornecedor, "descricao", "Renda", "valor", "400", "contaDebito", "63232",
             "emitidaEm", relogio.agora, "venceEm", relogio.agora))).texto("id");
         audita("cancelarContaAPagar", "conta_pagar", "CANCELAR", () -> feito(200, pedir("POST", "/contas-a-pagar/" + divida + "/cancelamento", admin, Map.of("motivo", "Registada por engano"))));
+    }
+
+    private void compras() {
+        var eu = bd.fetchOne("SELECT id::text FROM utilizador WHERE nome_utilizador = 'admin'").get(0, String.class);
+        var niveis = List.of(Map.of("nivel", 1, "nome", "Gerência", "minimo", "0", "maximo", "1000", "quorum", "TODOS", "aprovadores", List.of(eu)));
+        var id = UUID.randomUUID();
+        audita("criarCircuito", "circuito_aprovacao", "CRIAR", () -> feito(201, pedir("POST", "/compras/circuitos", admin, Map.of("id", id, "tipo", "REQUISICAO_COMPRA", "nome", "Requisições", "activo", false, "niveis", niveis))));
+        audita("alterarCircuito", "circuito_aprovacao", "ALTERAR", () -> feito(200, pedir("PUT", "/compras/circuitos/" + id, admin, Map.of("nome", "Gerência", "activo", false, "niveis", niveis))));
+        audita("activarCircuito", "circuito_aprovacao", "ACTIVAR", () -> feito(200, pedir("POST", "/compras/circuitos/" + id + "/activacao", admin, Map.of("activo", true))));
+
+        var requisicao = UUID.randomUUID();
+        Map<String, Object> cabecalho = Map.of("data", relogio.agora.toString(), "departamento", "Loja", "justificacao", "Acabou o papel da loja");
+        feito(201, pedir("POST", "/compras/requisicoes", admin, com(cabecalho, "id", requisicao, "linhas", List.of(Map.of("descricao", "Papel", "unidadeMedida", "resma", "quantidade", "1", "precoEstimado", "1")))));
+        audita("alterarRequisicao", "requisicao_compra", "ALTERAR", () -> feito(200, pedir("PUT", "/compras/requisicoes/" + requisicao, admin, com(cabecalho, "departamento", "Armazém"))));
+        audita("submeterRequisicao", "requisicao_compra", "SUBMETER", () -> feito(200, pedir("POST", "/compras/requisicoes/" + requisicao + "/submissao", admin, null)));
+        audita("cancelarRequisicao", "requisicao_compra", "CANCELAR", () -> feito(200, pedir("POST", "/compras/requisicoes/" + requisicao + "/cancelamento", admin, Map.of("motivo", "Já há papel"))));
+
+        var fornecedor = feito(201, pedir("POST", "/fornecedores", admin, Map.of("codigo", "F" + unico(), "nome", "Papelaria", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30))).texto("id");
+        var cotacoes = new String[2];
+        for (int i = 0; i < 2; i++) cotacoes[i] = "/compras/cotacoes/" + feito(201, pedir("POST", "/compras/cotacoes", admin, Map.of("id", UUID.randomUUID(), "validaAte", "2100-01-01", "fornecedores", List.of(fornecedor),
+            "linhas", List.of(Map.of("descricao", "Papel", "unidadeMedida", "resma", "quantidade", "1"))))).texto("id");
+        audita("enviarCotacao", "cotacao_compra", "ENVIAR", () -> feito(200, pedir("POST", cotacoes[0] + "/envio", admin, null)));
+        audita("registarRespostaDaCotacao", "cotacao_compra", "RESPONDER", () -> feito(200, pedir("PUT", cotacoes[0] + "/respostas/" + fornecedor, admin,
+            Map.of("prazoEntregaDias", 7, "linhas", List.of(Map.of("ordem", 1, "precoUnitario", "1"))))));
+        audita("adjudicarCotacao", "cotacao_compra", "ADJUDICAR", () -> feito(200, pedir("POST", cotacoes[0] + "/adjudicacao", admin, Map.of("fornecedor", fornecedor))));
+        audita("cancelarCotacao", "cotacao_compra", "CANCELAR", () -> feito(200, pedir("POST", cotacoes[1] + "/cancelamento", admin, Map.of("motivo", "Engano"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */
