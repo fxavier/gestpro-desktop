@@ -92,6 +92,8 @@ jobs:
           pnpm build
           pnpm gerar-api
           git diff --exit-code -- src/api
+      - name: Ferramenta de carga
+        run: node --test carga/*.test.mjs
       - name: Ligação nativa
         working-directory: cliente/src-tauri
         run: |
