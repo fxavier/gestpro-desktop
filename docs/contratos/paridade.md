@@ -111,7 +111,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Stock movimentado no mês | Impede o fecho: `SISTEMA_INVENTARIO_POR_ESCOLHER` ou `INVENTARIO_NAO_REGULARIZADO` | Não impede |
 | Mês com operações isentas ou a 5% | `PRORATA_NAO_SUPORTADO` | Apura-se. Só se recusa se uma conta 4432x tiver saldo |
 | Conta do IVA com o saldo do lado contrário (devoluções acima das vendas) | Fica por saldar e o crédito perde-se | Salda-se, passa a 4438 e entra no mês seguinte |
-| Divergência nas linhas do apuramento do IVA | Base × taxa contra o lançado: dá os cêntimos do arredondamento (0,05 no cenário) | O lançado contra o IVA dos documentos, com sinal e só acima de 0,01: no cenário não há nenhuma |
+| Divergência nas linhas do apuramento do IVA | Compara o lançado com base × taxa: dá por divergência os cêntimos do arredondamento (0,05 no cenário) | Compara o lançado com o IVA dos documentos, e não com base × taxa; com sinal e só acima de 0,01: no cenário não há nenhuma |
 | Histórico das partidas do apuramento | Nulo | «Apuramento do IVA» |
 | Saldo na 4432 ou 4433 sem subconta ‡ | Ignora | Salda |
 | Saldo do mês na 443, 4434, 44343, 4435 ou 4438 ‡ | Ignora | Recusa |

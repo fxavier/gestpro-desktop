@@ -95,7 +95,11 @@ class FechoParidadeTest extends CenarioDoPos {
         "regularizarInventario", Razao.INVENTARIO, "lancarAMao", Razao.LANCAMENTO_A_MAO);
     private static final Map<String, String> IMPEDIMENTOS = Map.of("SESSAO_CAIXA_ABERTA", "CAIXA_ABERTO", "IVA_NAO_APURADO", "IVA_POR_APURAR", "PERIODO_ANTERIOR_ABERTO", "MES_ANTERIOR_ABERTO");
     private static final Set<String> DO_INVENTARIO = Set.of("SISTEMA_INVENTARIO_POR_ESCOLHER", "INVENTARIO_NAO_REGULARIZADO");
-    /** O que se compara em cada passo, ou que só o descreve. */
+    /**
+     * O que se compara em cada passo, ou que só o descreve. {@code estadosDosLancamentos} não se compara nos passos com valores próprios
+     * ({@link Proprio}) nem nos que aqui dão outra coisa: o lançamento do gespro não é o nosso, que pode ter outro número ou nem existir.
+     * O nosso confere-se com as partidas próprias.
+     */
     private static final Set<String> COMPARADOS = Set.of("nome", "op", "hora", "diferenca", "recusa", "campos", "impedimentos", "venda", "series", "saldos", "caixas", "sessoesPos", "vendas", "documentos",
         "notasCredito", "notasDebito", "lancamentos", "estadosDosLancamentos", "estornos", "movimentosCaixa", "movimentosStock", "apuramentos", "periodos", "fechos", "reaberturas");
     /** O que aqui não existe, e porquê. */
