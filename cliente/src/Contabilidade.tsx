@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { Campo, Dados, Espera, Titulo } from './comum';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro } from './dinheiro';
-import { dia, diaMais } from './maputo';
+import { dia, diaMais, porExtenso } from './maputo';
 import { Paginas } from './Paginas';
 import type { Esquemas } from './servidor';
 
@@ -96,8 +96,6 @@ function ContasDoPeriodo({ de, ate }: Periodo) {
     </div>
   );
 }
-
-const porExtenso = (data: string) => dia(`${data}T12:00:00Z`);
 
 export function LancamentosDaConta() {
   const { codigo, de, ate } = useParams({ strict: false }) as Periodo & { codigo: string };
