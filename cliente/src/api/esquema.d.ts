@@ -3149,6 +3149,8 @@ export interface components {
             baseDados: "OK" | "INDISPONIVEL";
             /** @description Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) */
             versao: string;
+            /** @description A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava */
+            ensaio?: boolean;
         };
         NomeUtilizador: string;
         PalavraPasse: string;

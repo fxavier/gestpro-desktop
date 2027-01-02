@@ -216,7 +216,35 @@ Cada tipo diz em `Series.Tipo` o que se lhe aplica. Acrescentar um tipo obriga a
 - Por fazer: depois de fixada, emitir ou encerrar com uma Licença da outra natureza recusa-se com `NATUREZA_DIFERENTE`. Consultar, exportar e importar a Licença continuam.
 - Depois de `ENCERRAR`, os quatro caracteres ficam no fim: `ENS-FAT-7F3K/2027`. Herdam-se só eles; `ENS-` vem da base, nunca de outra série.
 - Um programa anterior à V26 não lê um registo com `ENS-`. Não se repõe uma cópia de ensaio com ele.
-- Por confirmar: que o PDF, os talões e o CSV do mês aguentam o número mais comprido.
+- Por fazer: registar uma factura em papel (contingência) numa base que ainda não abriu nenhuma série também fixa a natureza, pela mesma regra, e com a Licença da outra recusa-se também com `NATUREZA_DIFERENTE`. Hoje esse caminho não passa por `Series.numerar`.
+- O número mais comprido cabe: `ENS-FAT-7F3K/2027/000001`, e mesmo com os dez algarismos a que `proximo_numero` pode chegar, sai inteiro e numa só linha no PDF e nos talões de 32, 42 e 48 colunas, também quando uma nota o refere (`NumeroMaisCompridoTest`). No CSV não há limite.
+
+### Marca de ensaio
+
+Por fazer. Um documento que saia sem ela não se corrige: o PDF guarda-se para sempre com o seu SHA-256, e o papel já está na mão do cliente. Por isso **quem escreve em `natureza`, o `ENS-` e esta marca entram na mesma versão**, e até lá não se emite nada numa Instalação de um cliente com uma Licença `DEMONSTRACAO`. Na mesma versão vai também a migração que grava `false` nas bases com séries e sem linha em `natureza`.
+
+Texto, sempre igual: **SEM VALOR FISCAL: DOCUMENTO DE ENSAIO**.
+
+**Basta a marca da base; o documento não ganha coluna.** `natureza` tem uma só linha, não se muda nem se apaga, e fixa-se na transacção da primeira série: numa base nunca há documentos das duas naturezas. Além disso, cada documento que numeramos já a leva no próprio número, e o número entra no hash. Uma coluna por documento só criava a hipótese de as duas não concordarem. O que tem de ficar gravado com a marca é o **PDF guardado**.
+
+| Onde | Como | Decide-se por |
+| --- | --- | --- |
+| PDF de factura e de notas | Desenhada ao gerar, e por isso **dentro do ficheiro guardado**: em todas as folhas, na margem de cima, à esquerda, e no título do ficheiro | número começado por `ENS-` |
+| Talão fiscal | Em destaque e centrada, antes de tudo o resto, e repetida no fim, antes do corte **[R]** | número começado por `ENS-` |
+| Resumo de caixa | Como no talão, só no topo **[R]** | `natureza` |
+| CSV dos documentos do mês | Última coluna, `marca`, em todas as linhas **[R]**: ver `exportacao.md` | `natureza` |
+| Exportação integral | Uma linha no `LEIA-ME.txt`; `dados/series-natureza.csv` já vai, e os PDF já levam a marca | `natureza` |
+| Ecrã | Uma faixa fixa em todos os ecrãs, também antes da sessão | `GET /saude`, campo `ensaio` |
+
+- **Não é como a marca do pacote de teste.** Essa põe-se só na cópia que se entrega, e o ficheiro guardado fica limpo. A de ensaio, se fosse assim, faltava na exportação e nas cópias de segurança, que levam o ficheiro guardado.
+- **Podem aparecer as três** no mesmo PDF. `Papel.marcar` escreve «PACOTE DE TESTE, SEM VALOR FISCAL» e «2.ª via» na mesma margem: com um documento de ensaio, essas ficam à direita, só na largura que a de ensaio deixa, para nunca se sobreporem.
+- **No talão vai em duas linhas**, «SEM VALOR FISCAL:» e «DOCUMENTO DE ENSAIO»: tem 37 caracteres, e há papel de 32 colunas.
+- Nos documentos decide-se pelo número, para quem os compõe não precisar da base e para um PDF gerado anos depois sair igual. Uma factura em papel não tem PDF nem talão nosso, e o número dela nunca tem a forma `ENS-…`; no CSV leva a marca da base.
+- **Vale para tudo o que se acrescentar**: um papel ou ficheiro novo que mostre valores ou documentos (mapa do IVA, encomendas, balancete) leva a marca numa base de ensaio. Quem o cria trata disso e prova-o.
+
+**Onde o cliente lê.** `GET /saude` ganha `ensaio`, que já hoje se pede antes da sessão e de tempos a tempos, como a faixa do pacote de teste. É `true` se `natureza` o disser; sem linha em `natureza` e sem séries, conforme o tipo da Licença em vigor; `false` em todos os outros casos. Sem base de dados não vem, e o cliente mantém o que mostrava. Não diz nada do cliente nem da Licença. Um Posto antigo ignora o campo e não mostra a faixa, e por isso esta versão tem de subir a menor (`x.y`), que já o obriga a actualizar-se.
+
+Provas: as três marcas juntas no PDF, legíveis e em todas as folhas; o SHA-256 do ficheiro guardado é o do ficheiro marcado, e é esse que vai na exportação e na cópia; factura, factura-recibo, as duas notas, talão nas três larguras e resumo de caixa; numa base normal nenhum octeto muda (`TaloesDeReferenciaTest` e os PDF de referência ficam como estão); `ensaio` antes e depois da primeira série, com e sem Licença.
 
 ## Registo externo de séries
 

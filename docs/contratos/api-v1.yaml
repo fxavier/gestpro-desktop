@@ -2850,6 +2850,7 @@ components:
         servidor: { type: string, enum: [OK] }
         baseDados: { type: string, enum: [OK, INDISPONIVEL] }
         versao: { type: string, description: Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) }
+        ensaio: { type: boolean, description: 'A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava' }
     NomeUtilizador: { type: string, pattern: '^[a-z0-9._-]{3,64}$' }
     PalavraPasse: { type: string, minLength: 10, maxLength: 128 }
     Papeis:
