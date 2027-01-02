@@ -29,3 +29,10 @@ export const hora = (instante: string) =>
 
 export const diaEHora = (instante: string) =>
   new Date(instante).toLocaleString('pt-PT', { timeZone: 'Africa/Maputo', dateStyle: 'short', timeStyle: 'short' });
+
+/** Um dia do contrato, sem horas: «2027-02-28» é «28/02/2027». */
+export const porExtenso = (data: string) => dia(`${data}T12:00:00Z`);
+
+/** «2027-02» é «fevereiro de 2027». */
+export const mesPorExtenso = (mes: string) =>
+  new Date(`${mes}-01T12:00:00Z`).toLocaleDateString('pt-PT', { timeZone: 'Africa/Maputo', month: 'long', year: 'numeric' });
