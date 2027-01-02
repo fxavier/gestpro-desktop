@@ -29,6 +29,12 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 
 Quotas: F2 2 executores e 2 revisores; F3 2 e 1; F4 1 e 1; R 1 explorador de cada vez.
 
+### Actualização, 2027-01-02, depois dos ecrãs de Compras
+- **F4:** ecrãs APPROVED em bfda98b, CI 53297835611 verde com a janela; `fase-4/integracao` = d35b34c. Paridade: 2.ª volta pede acertos de texto, três diferenças por declarar e uma guarda no teste; sem erros no código. Autorizada uma frase em `compras.md:235` (vencidas nos indicadores). A folga de 0,001 no pagamento não se observa no gespro (`dinheiro()` só aceita duas casas): nota, não linha. Junção com a pista B em `pista/fase4/fecho-verdadeiro`, por juntar d35b34c e rever.
+- **F1:** entregue em 5961dd8, CI leve 53298733731 verde. 3.ª e última volta pedida. Aprovada: versão 0.2.0 (coordenador) e matriz.
+- **C1:** mandada arrancar de 5961dd8.
+- **Regra nova:** nunca `rm -rf` sem ver primeiro o que lá está; pastas temporárias com o prefixo do agente. Dois enganos hoje, sem perda em commits nem worktrees registados.
+
 ## Zonas em série (coordenador)
 | O quê | Ramo | Estado |
 | --- | --- | --- |
