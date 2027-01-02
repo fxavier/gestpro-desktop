@@ -8,7 +8,8 @@ Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do c
 
 | Pista | Estado |
 | --- | --- |
-| 1 Contratos | do coordenador; em 2.ª revisão; A, B e C não se lançam ainda |
+| 1 Contratos | do coordenador. Base comum a916936 (PR #71, matriz 53237069076). A, C, D e E esperam por `pista/fase3/contratos-piloto` |
+| B Períodos e fecho | a correr: `pista/fase3/periodos`, worktree `fase3-periodos`, base a916936, BD `gestpro_f3_periodos`. B1 servidor (`briefing-b1.md`), depois B2 ecrãs. Integra por PR com a matriz completa verde; juntar antes origin/fase-3/integracao quando o #71 entrar |
 | 2 Apuramento | integrada: PR #66, 089dcae; 84221b1, CI 53218802329 |
 | 6 Guias | integrada: PR #67, a68007c; 786a751, CI 53219169602 |
 | 3 Paridade do fecho | integrada: PR #68, ab7fe81; bcf5cb5, CI 53219264919 |
@@ -17,7 +18,7 @@ Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do c
 
 `fase-3/integracao` = 1de098e, só com ficheiros novos sobre cb4db7a. As matrizes que os PR das pistas lançaram foram canceladas ao juntar. A matriz completa corre no PR em rascunho para `main`.
 
-PR #70 em rascunho para `main`; matriz completa 53225272824 lançada às 00:50 UTC de 2 de Janeiro, por confirmar: `../ci.sh 53225272824`. A de main (53217704335) ficou verde.
+PR #70 em rascunho para `main`; matriz completa 53225272824 verde. A de main (53217704335) ficou verde.
 
 Pedidos para as zonas em série, quando a fase 2 fechar:
 - `docs/contratos/paridade.md`: sai a linha do período fechado; muda a do custo das vendas; entram as tabelas do fecho (abaixo). Com isso, o passo que `FaturaParidadeTest` salta passa a correr e `SemFechoDePeriodosTest` sai, no commit que cria os períodos.
