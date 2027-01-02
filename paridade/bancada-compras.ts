@@ -227,7 +227,7 @@ export async function montarCompras(c: Reg) {
     criarPedido: async (p, x, hora) => {
       const r = v.CreatePedidoCompraSchema.parse({
         fornecedorId: id(p.fornecedor), data: hora, condicoesPagamento: p.condicoes, prazoEntregaDias: p.prazo,
-        dataEntregaPrevista: new Date(Date.parse(hora) + p.prazo * 86_400_000), enderecoEntrega: 'Estaleiro da Matola', itens: itens(p.linhas),
+        dataEntregaPrevista: new Date(Date.parse(hora) + p.prazo * 86_400_000), enderecoEntrega: 'Estaleiro da Matola', observacoes: p.observacoes, itens: itens(p.linhas),
       });
       ids.set(p.id, (await compras.criarPedido(r, x)).id);
     },

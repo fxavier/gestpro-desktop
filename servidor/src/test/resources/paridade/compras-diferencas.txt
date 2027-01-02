@@ -1,0 +1,506 @@
+justificação curta de mais | recusa | VALIDACAO em justificativa | PEDIDO_INVALIDO em justificacao | CODIGO
+submeter outra vez | recusa | TRANSICAO_INVALIDA | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+cancelar uma aprovada | requisicoes/REQ/2026/000001/motivoFim | (não há) | Obra adiada | MOTIVO_A_PARTE
+cancelar uma aprovada | requisicoes/REQ/2026/000001/observacoes | Obra adiada | null | MOTIVO_A_PARTE
+segundo circuito activo do mesmo tipo | recusa | WORKFLOW_ACTIVO_DUPLICADO | CIRCUITO_ACTIVO_REPETIDO | CODIGO
+circuito com o mesmo nome | recusa | WORKFLOW_DUPLICADO | CIRCUITO_EM_USO | CODIGO
+decide quem não é aprovador | recusa | NAO_ENCONTRADO | APROVACAO_ENCERRADA | CODIGO
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Director/aprovador | (não há) | Director | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Director/data | (não há) | null | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Director/estado | (não há) | PENDENTE | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Director/nivel | (não há) | 2 | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Director/observacoes | (não há) | null | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Financeiro/aprovador | (não há) | Financeiro | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Financeiro/data | (não há) | null | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Financeiro/estado | (não há) | PENDENTE | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Financeiro/nivel | (não há) | 2 | FOTOGRAFIA
+submeter: começa no nível 1 | requisicoes/REQ/2026/000003/aprovacoes/2 Financeiro/observacoes | (não há) | null | FOTOGRAFIA
+o mesmo aprovador outra vez | recusa | NAO_ENCONTRADO | APROVACAO_ENCERRADA | CODIGO
+rejeitar sem motivo | recusa | MOTIVO_OBRIGATORIO | PEDIDO_INVALIDO | CODIGO
+rejeitar | requisicoes/REQ/2026/000004/motivoFim | (não há) | Há em armazém | MOTIVO_DA_REJEICAO
+cancelar uma rejeitada | recusa | TRANSICAO_INVALIDA | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+uma rejeição basta, mesmo com TODOS | requisicoes/REQ/2026/000005/motivoFim | (não há) | Sem verba | MOTIVO_DA_REJEICAO
+cancelar a cotação | cotacoes/RFQ/2026/000001/motivoFim | (não há) | Aberta por engano | MOTIVO_A_PARTE
+cancelar a cotação | cotacoes/RFQ/2026/000001/observacoes | Cancelada: Aberta por engano | null | MOTIVO_A_PARTE
+responder antes de enviar | recusa | ESTADO_INVALIDO | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+adjudicar sem nenhuma resposta | recusa | TRANSICAO_INVALIDA | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+resposta com o mesmo item duas vezes | recusa | ITEM_FORA_DA_COTACAO | PEDIDO_INVALIDO | CODIGO
+converter antes de adjudicar | recusa | ESTADO_INVALIDO | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+converter outra vez | recusa | ESTADO_INVALIDO | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+converter, com preços cotados diferentes dos estimados | pedidos/PC/2026/000002/iva | 304.00 | 288.00 | CONVERSAO
+converter, com preços cotados diferentes dos estimados | pedidos/PC/2026/000002/linhas/0/precoUnitario | 95.00 | 90.00 | CONVERSAO
+converter, com preços cotados diferentes dos estimados | pedidos/PC/2026/000002/linhas/0/subtotal | 2204.00 | 2088.00 | CONVERSAO
+converter, com preços cotados diferentes dos estimados | pedidos/PC/2026/000002/subtotal | 1900.00 | 1800.00 | CONVERSAO
+converter, com preços cotados diferentes dos estimados | pedidos/PC/2026/000002/total | 2204.00 | 2088.00 | CONVERSAO
+confirmar um rascunho | recusa | TRANSICAO_INVALIDA | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+cancelar o pedido: a requisição fica convertida | pedidos/PC/2026/000001/motivoFecho | null | Obra suspensa | MOTIVO_A_PARTE
+cancelar o pedido: a requisição fica convertida | pedidos/PC/2026/000001/observacoes | Cancelado: Obra suspensa | null | MOTIVO_A_PARTE
+pedido sem linhas | recusa | VALIDACAO em itens | PEDIDO_INVALIDO em linhas | CODIGO
+receber antes de estar em trânsito | recusa | ESTADO_INVALIDO | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+cancelar um pedido em trânsito | recusa | TRANSICAO_INVALIDA | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+primeira recepção: uma rejeitada | contasPagar/CP/2026/000001/contaGasto | null | 211 | CONTA_DEBITADA
+primeira recepção: uma rejeitada | contasPagar/CP/2026/000001/dataVencimento | 2026-05-15T08:00:00.000Z | 2026-06-19T08:00:00.000Z | VENCIMENTO
+primeira recepção: uma rejeitada | contasPagar/CP/2026/000001/ivaPorTaxa | (não há) | 0.16 285.00 45.60; 0 33.33 0.00 | IVA_POR_TAXA
+primeira recepção: uma rejeitada | lancamentos/CP 2026-05 000001/partidas/0/historico | null | Reconhecimento CP/2026/000001 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+primeira recepção: uma rejeitada | lancamentos/CP 2026-05 000001/partidas/1/historico | null | Reconhecimento CP/2026/000001 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+primeira recepção: uma rejeitada | lancamentos/CP 2026-05 000001/partidas/2/historico | null | Reconhecimento CP/2026/000001 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+aceite e rejeitada não somam a recebida | recusa | VALIDACAO em itens.0 | PEDIDO_INVALIDO | CODIGO
+num armazém inactivo | recusa | LOCALIZACAO_INATIVA | ARMAZEM_INACTIVO | CODIGO
+segunda recepção | contasPagar/CP/2026/000002/contaGasto | null | 211 | CONTA_DEBITADA
+segunda recepção | contasPagar/CP/2026/000002/dataVencimento | 2026-05-16T08:00:00.000Z | 2026-06-20T08:00:00.000Z | VENCIMENTO
+segunda recepção | contasPagar/CP/2026/000002/ivaPorTaxa | (não há) | 0.16 285.00 45.60 | IVA_POR_TAXA
+segunda recepção | lancamentos/CP 2026-05 000002/partidas/0/historico | null | Reconhecimento CP/2026/000002 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+segunda recepção | lancamentos/CP 2026-05 000002/partidas/1/historico | null | Reconhecimento CP/2026/000002 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+segunda recepção | lancamentos/CP 2026-05 000002/partidas/2/historico | null | Reconhecimento CP/2026/000002 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+terceira recepção: fecha no total do pedido | contasPagar/CP/2026/000003/contaGasto | null | 211 | CONTA_DEBITADA
+terceira recepção: fecha no total do pedido | contasPagar/CP/2026/000003/dataVencimento | 2026-05-17T08:00:00.000Z | 2026-06-21T08:00:00.000Z | VENCIMENTO
+terceira recepção: fecha no total do pedido | contasPagar/CP/2026/000003/ivaPorTaxa | (não há) | 0.16 880.00 140.80; 0 66.66 0.00 | IVA_POR_TAXA
+terceira recepção: fecha no total do pedido | lancamentos/CP 2026-05 000003/partidas/0/historico | null | Reconhecimento CP/2026/000003 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+terceira recepção: fecha no total do pedido | lancamentos/CP 2026-05 000003/partidas/1/historico | null | Reconhecimento CP/2026/000003 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+terceira recepção: fecha no total do pedido | lancamentos/CP 2026-05 000003/partidas/2/historico | null | Reconhecimento CP/2026/000003 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+receber um pedido completo | recusa | ESTADO_INVALIDO | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+um de três | contasPagar/CP/2026/000004/contaGasto | null | 211 | CONTA_DEBITADA
+um de três | contasPagar/CP/2026/000004/dataVencimento | 2026-05-18T08:00:00.000Z | 2026-06-22T08:00:00.000Z | VENCIMENTO
+um de três | contasPagar/CP/2026/000004/ivaPorTaxa | (não há) | 0.16 33.00 5.28 | IVA_POR_TAXA
+um de três | lancamentos/CP 2026-05 000004/partidas/0/historico | null | Reconhecimento CP/2026/000004 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+um de três | lancamentos/CP 2026-05 000004/partidas/1/historico | null | Reconhecimento CP/2026/000004 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+um de três | lancamentos/CP 2026-05 000004/partidas/2/historico | null | Reconhecimento CP/2026/000004 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+dois de três: menos um cêntimo | contasPagar/CP/2026/000005/contaGasto | null | 211 | CONTA_DEBITADA
+dois de três: menos um cêntimo | contasPagar/CP/2026/000005/dataVencimento | 2026-05-18T08:05:00.000Z | 2026-06-22T08:05:00.000Z | VENCIMENTO
+dois de três: menos um cêntimo | contasPagar/CP/2026/000005/ivaPorTaxa | (não há) | 0.16 32.99 5.28 | IVA_POR_TAXA
+dois de três: menos um cêntimo | lancamentos/CP 2026-05 000005/partidas/0/historico | null | Reconhecimento CP/2026/000005 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+dois de três: menos um cêntimo | lancamentos/CP 2026-05 000005/partidas/1/historico | null | Reconhecimento CP/2026/000005 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+dois de três: menos um cêntimo | lancamentos/CP 2026-05 000005/partidas/2/historico | null | Reconhecimento CP/2026/000005 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+três de três | contasPagar/CP/2026/000006/contaGasto | null | 211 | CONTA_DEBITADA
+três de três | contasPagar/CP/2026/000006/dataVencimento | 2026-05-18T08:10:00.000Z | 2026-06-22T08:10:00.000Z | VENCIMENTO
+três de três | contasPagar/CP/2026/000006/ivaPorTaxa | (não há) | 0.16 33.00 5.28 | IVA_POR_TAXA
+três de três | lancamentos/CP 2026-05 000006/partidas/0/historico | null | Reconhecimento CP/2026/000006 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+três de três | lancamentos/CP 2026-05 000006/partidas/1/historico | null | Reconhecimento CP/2026/000006 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+três de três | lancamentos/CP 2026-05 000006/partidas/2/historico | null | Reconhecimento CP/2026/000006 — Recepção de mercadoria do pedido PC/2026/000004 | HISTORICO
+meia unidade | contasPagar/CP/2026/000007/contaGasto | null | 211 | CONTA_DEBITADA
+meia unidade | contasPagar/CP/2026/000007/dataVencimento | 2026-05-18T08:35:00.000Z | 2026-06-22T08:35:00.000Z | VENCIMENTO
+meia unidade | contasPagar/CP/2026/000007/ivaPorTaxa | (não há) | 0.16 5.09 0.81 | IVA_POR_TAXA
+meia unidade | lancamentos/CP 2026-05 000007/partidas/0/historico | null | Reconhecimento CP/2026/000007 — Recepção de mercadoria do pedido PC/2026/000005 | HISTORICO
+meia unidade | lancamentos/CP 2026-05 000007/partidas/1/historico | null | Reconhecimento CP/2026/000007 — Recepção de mercadoria do pedido PC/2026/000005 | HISTORICO
+meia unidade | lancamentos/CP 2026-05 000007/partidas/2/historico | null | Reconhecimento CP/2026/000007 — Recepção de mercadoria do pedido PC/2026/000005 | HISTORICO
+o resto: as dívidas somam menos 0,01 do que o pedido | contasPagar/CP/2026/000008/contaGasto | null | 211 | CONTA_DEBITADA
+o resto: as dívidas somam menos 0,01 do que o pedido | contasPagar/CP/2026/000008/dataVencimento | 2026-05-18T08:40:00.000Z | 2026-06-22T08:40:00.000Z | VENCIMENTO
+o resto: as dívidas somam menos 0,01 do que o pedido | contasPagar/CP/2026/000008/ivaPorTaxa | (não há) | 0.16 7.62 1.22 | IVA_POR_TAXA
+o resto: as dívidas somam menos 0,01 do que o pedido | lancamentos/CP 2026-05 000008/partidas/0/historico | null | Reconhecimento CP/2026/000008 — Recepção de mercadoria do pedido PC/2026/000005 | HISTORICO
+o resto: as dívidas somam menos 0,01 do que o pedido | lancamentos/CP 2026-05 000008/partidas/1/historico | null | Reconhecimento CP/2026/000008 — Recepção de mercadoria do pedido PC/2026/000005 | HISTORICO
+o resto: as dívidas somam menos 0,01 do que o pedido | lancamentos/CP 2026-05 000008/partidas/2/historico | null | Reconhecimento CP/2026/000008 — Recepção de mercadoria do pedido PC/2026/000005 | HISTORICO
+fechar sem ter recebido nada | recusa | TRANSICAO_INVALIDA | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+duas de cinco | contasPagar/CP/2026/000009/contaGasto | null | 211 | CONTA_DEBITADA
+duas de cinco | contasPagar/CP/2026/000009/dataVencimento | 2026-05-18T09:15:00.000Z | 2026-06-22T09:15:00.000Z | VENCIMENTO
+duas de cinco | contasPagar/CP/2026/000009/ivaPorTaxa | (não há) | 0.16 40.00 6.40 | IVA_POR_TAXA
+duas de cinco | lancamentos/CP 2026-05 000009/partidas/0/historico | null | Reconhecimento CP/2026/000009 — Recepção de mercadoria do pedido PC/2026/000006 | HISTORICO
+duas de cinco | lancamentos/CP 2026-05 000009/partidas/1/historico | null | Reconhecimento CP/2026/000009 — Recepção de mercadoria do pedido PC/2026/000006 | HISTORICO
+duas de cinco | lancamentos/CP 2026-05 000009/partidas/2/historico | null | Reconhecimento CP/2026/000009 — Recepção de mercadoria do pedido PC/2026/000006 | HISTORICO
+fechar sem motivo | recusa | VALIDACAO em motivo | PEDIDO_INVALIDO em motivo | CODIGO
+receber depois de fechado | recusa | ESTADO_INVALIDO | DOCUMENTO_NOUTRO_ESTADO | CODIGO
+conta a pagar com IVA dedutível, na data do documento | contasPagar/CP/2026/000010/ivaPorTaxa | (não há) | 0.16 1000.00 160.00 | IVA_POR_TAXA
+conta a pagar com IVA dedutível, na data do documento | lancamentos/CP 2026-05 000010/partidas/0/historico | null | Reconhecimento CP/2026/000010 — Manutenção da grua | HISTORICO
+conta a pagar com IVA dedutível, na data do documento | lancamentos/CP 2026-05 000010/partidas/1/conta | 44323 | 44311 | IVA_EM_44311
+conta a pagar com IVA dedutível, na data do documento | lancamentos/CP 2026-05 000010/partidas/1/historico | null | Reconhecimento CP/2026/000010 — Manutenção da grua | HISTORICO
+conta a pagar com IVA dedutível, na data do documento | lancamentos/CP 2026-05 000010/partidas/2/historico | null | Reconhecimento CP/2026/000010 — Manutenção da grua | HISTORICO
+conta a pagar sem IVA | lancamentos/CP 2026-05 000011/partidas/0/historico | null | Reconhecimento CP/2026/000011 — Táxi | HISTORICO
+conta a pagar sem IVA | lancamentos/CP 2026-05 000011/partidas/1/historico | null | Reconhecimento CP/2026/000011 — Táxi | HISTORICO
+IVA dedutível sem o número do documento | recusa | DOCUMENTO_FORNECEDOR_INCOMPLETO | PEDIDO_INVALIDO | CODIGO
+sem conta de gasto | recusa | CONTA_CONTABIL_OBRIGATORIA | PEDIDO_INVALIDO em contaDebito | SEM_CONTA
+ligada a um pedido | recusa | CONTA_PAGAR_PEDIDO_E_DA_RECEPCAO | PEDIDO_INVALIDO | CODIGO
+vencimento antes da emissão | recusa | VALIDACAO em dataVencimento | VENCIMENTO_ANTERIOR_A_EMISSAO | CODIGO
+valor com três casas | recusa | VALIDACAO em valorOriginal | PEDIDO_INVALIDO em valor | CODIGO
+cancelar a dívida de uma recepção | recusa | CONTA_PAGAR_DE_RECEPCAO | CONTA_DE_RECEPCAO | CODIGO
+cancelar: o lançamento contrário | lancamentos/CP 2026-05 000012/observacoes | Cancelamento CP/2026/000010: Factura trocada | (não há) | MOTIVO_DO_ESTORNO
+cancelar: o lançamento contrário | lancamentos/CP 2026-05 000012/partidas/0/historico | null | Reconhecimento CP/2026/000010 — Manutenção da grua | HISTORICO
+cancelar: o lançamento contrário | lancamentos/CP 2026-05 000012/partidas/1/conta | 44323 | 44311 | IVA_EM_44311
+cancelar: o lançamento contrário | lancamentos/CP 2026-05 000012/partidas/1/historico | null | Reconhecimento CP/2026/000010 — Manutenção da grua | HISTORICO
+cancelar: o lançamento contrário | lancamentos/CP 2026-05 000012/partidas/2/historico | null | Reconhecimento CP/2026/000010 — Manutenção da grua | HISTORICO
+cancelar outra vez | recusa | TRANSICAO_INVALIDA | CONTA_A_PAGAR_TERMINADA | CODIGO
+base e IVA que não somam o total, com tipo | recusa | PARTIDAS_DESEQUILIBRADAS | IVA_NAO_BATE | CODIGO
+mercadoria com documento: IVA dedutível de inventários | contasPagar/CP/2026/000012/ivaPorTaxa | (não há) | 0.16 500.00 80.00 | IVA_POR_TAXA
+mercadoria com documento: IVA dedutível de inventários | lancamentos/CP 2026-05 000013/partidas/0/historico | null | Reconhecimento CP/2026/000012 — Cimento comprado ao balcão | HISTORICO
+mercadoria com documento: IVA dedutível de inventários | lancamentos/CP 2026-05 000013/partidas/1/conta | 44321 | 44311 | IVA_EM_44311
+mercadoria com documento: IVA dedutível de inventários | lancamentos/CP 2026-05 000013/partidas/1/historico | null | Reconhecimento CP/2026/000012 — Cimento comprado ao balcão | HISTORICO
+mercadoria com documento: IVA dedutível de inventários | lancamentos/CP 2026-05 000013/partidas/2/historico | null | Reconhecimento CP/2026/000012 — Cimento comprado ao balcão | HISTORICO
+documento isento: uma partida a zero | contasPagar/CP/2026/000013/baseIva | 200.00 | null | ISENTO
+documento isento: uma partida a zero | contasPagar/CP/2026/000013/ivaPorTaxa | (não há) | 0 200.00 0.00 | IVA_POR_TAXA
+documento isento: uma partida a zero | contasPagar/CP/2026/000013/valorIva | 0.00 | null | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/0/historico | null | Reconhecimento CP/2026/000013 — Transporte de pessoal | HISTORICO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/1/conta | 44323 | 421 | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/1/historico | null | Reconhecimento CP/2026/000013 — Transporte de pessoal | HISTORICO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/1/tipo | DEBITO | CREDITO | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/1/valor | 0.00 | 200.00 | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/2/conta | 421 | (não há) | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/2/historico | null | (não há) | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/2/tipo | CREDITO | (não há) | ISENTO
+documento isento: uma partida a zero | lancamentos/CP 2026-05 000014/partidas/2/valor | 200.00 | (não há) | ISENTO
+conta que vence a 31 de Maio | lancamentos/CP 2026-05 000015/partidas/0/historico | null | Reconhecimento CP/2026/000014 — Renda do estaleiro | HISTORICO
+conta que vence a 31 de Maio | lancamentos/CP 2026-05 000015/partidas/1/historico | null | Reconhecimento CP/2026/000014 — Renda do estaleiro | HISTORICO
+conta que se cancela no mês seguinte | contasPagar/CP/2026/000015/ivaPorTaxa | (não há) | 0.16 200.00 32.00 | IVA_POR_TAXA
+conta que se cancela no mês seguinte | lancamentos/CP 2026-05 000016/partidas/0/historico | null | Reconhecimento CP/2026/000015 — Manutenção da grua | HISTORICO
+conta que se cancela no mês seguinte | lancamentos/CP 2026-05 000016/partidas/1/conta | 44323 | 44311 | IVA_EM_44311
+conta que se cancela no mês seguinte | lancamentos/CP 2026-05 000016/partidas/1/historico | null | Reconhecimento CP/2026/000015 — Manutenção da grua | HISTORICO
+conta que se cancela no mês seguinte | lancamentos/CP 2026-05 000016/partidas/2/historico | null | Reconhecimento CP/2026/000015 — Manutenção da grua | HISTORICO
+parte por transferência | lancamentos/BN 2026-05 000001/documentoTipo | Pagamento | PagamentoFornecedor | PAGAMENTO_FORNECEDOR
+parte por transferência | lancamentos/BN 2026-05 000001/partidas/0/historico | null | Pagamento PAG/2026/000001 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+parte por transferência | lancamentos/BN 2026-05 000001/partidas/1/historico | null | Pagamento PAG/2026/000001 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+um cêntimo a mais do que falta | recusa | PAGAMENTO_EXCEDIDO | PAGAMENTO_EXCEDE_SALDO | CODIGO
+M-Pesa por uma conta à ordem | recusa | CONTA_BANCARIA_INCOMPATIVEL | CONTA_BANCARIA_INVALIDA | CODIGO
+cheque sem conta bancária | recusa | VALIDACAO em contaBancariaId | CONTA_BANCARIA_INVALIDA | CODIGO
+o resto por M-Pesa | lancamentos/BN 2026-05 000002/documentoTipo | Pagamento | PagamentoFornecedor | PAGAMENTO_FORNECEDOR
+o resto por M-Pesa | lancamentos/BN 2026-05 000002/partidas/0/historico | null | Pagamento PAG/2026/000002 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+o resto por M-Pesa | lancamentos/BN 2026-05 000002/partidas/1/historico | null | Pagamento PAG/2026/000002 — Recepção de mercadoria do pedido PC/2026/000003 | HISTORICO
+pagar o que já está pago | recusa | ESTADO_INVALIDO | CONTA_A_PAGAR_TERMINADA | CODIGO
+numerário sem caixa aberto | recusa | SESSAO_CAIXA_NECESSARIA | SESSAO_CAIXA_FECHADA | CODIGO
+numerário com o caixa aberto | caixas/CXS/2026/000001/totalSaidas | 0.00 | 300.00 | SAIDAS_DO_CAIXA_ABERTO
+numerário com o caixa aberto | lancamentos/CX 2026-05 000001/documentoTipo | Pagamento | PagamentoFornecedor | PAGAMENTO_FORNECEDOR
+numerário com o caixa aberto | lancamentos/CX 2026-05 000001/partidas/0/historico | null | Pagamento PAG/2026/000003 — Táxi | HISTORICO
+numerário com o caixa aberto | lancamentos/CX 2026-05 000001/partidas/1/historico | null | Pagamento PAG/2026/000003 — Táxi | HISTORICO
+pagar uma conta cancelada | recusa | ESTADO_INVALIDO | CONTA_A_PAGAR_TERMINADA | CODIGO
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Director/aprovador | (não há) | Director | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Director/data | (não há) | null | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Director/estado | (não há) | PENDENTE | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Director/nivel | (não há) | 2 | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Director/observacoes | (não há) | null | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro/aprovador | (não há) | Financeiro | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro/data | (não há) | null | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro/estado | (não há) | PENDENTE | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro/nivel | (não há) | 2 | FOTOGRAFIA
+submeter a dos dois níveis | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro/observacoes | (não há) | null | FOTOGRAFIA
+o nível 1 decide outra vez | recusa | aceite | APROVACAO_ENCERRADA | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/1 Chefe B/data | 2026-05-13T08:30:00.000Z | null | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/1 Chefe B/estado | APROVADO | PENDENTE | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Director repetida/aprovador | Director | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Director repetida/data | null | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Director repetida/estado | PENDENTE | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Director repetida/nivel | 2 | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Director repetida/observacoes | null | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro repetida/aprovador | Financeiro | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro repetida/data | null | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro repetida/estado | PENDENTE | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro repetida/nivel | 2 | (não há) | NIVEL_CORRENTE
+o nível 1 decide outra vez | requisicoes/REQ/2026/000006/aprovacoes/2 Financeiro repetida/observacoes | null | (não há) | NIVEL_CORRENTE
+o Financeiro aprova e não chega | requisicoes/REQ/2026/000006/estado | EM_APROVACAO | APROVADA | NIVEL_CORRENTE
+cancelar em aprovação | recusa | TRANSICAO_INVALIDA | aceite | CANCELAR_EM_APROVACAO
+cancelar em aprovação | requisicoes/REQ/2026/000007/estado | EM_APROVACAO | CANCELADA | CANCELAR_EM_APROVACAO
+cancelar em aprovação | requisicoes/REQ/2026/000007/motivoFim | (não há) | Obra suspensa | CANCELAR_EM_APROVACAO
+Q6: adjudicar | recusa | aceite | COTACAO_INCOMPLETA | COTACAO_INCOMPLETA
+Q6: adjudicar | cotacoes/RFQ/2026/000007/estado | ADJUDICADA | RESPONDIDA | COTACAO_INCOMPLETA
+Q6: adjudicar | cotacoes/RFQ/2026/000007/vencedor | F2 | null | COTACAO_INCOMPLETA
+o total não é a soma das linhas | requisicoes/REQ/2026/000012/total | 30.03 | 30.04 | TOTAL_DA_REQUISICAO
+cancelar apaga as observações | requisicoes/REQ/2026/000012/motivoFim | (não há) | Já não é preciso | MOTIVO_A_PARTE
+cancelar apaga as observações | requisicoes/REQ/2026/000012/observacoes | Já não é preciso | Entregar na obra | MOTIVO_A_PARTE
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Director/aprovador | (não há) | Director | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Director/data | (não há) | null | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Director/estado | (não há) | PENDENTE | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Director/nivel | (não há) | 3 | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Director/observacoes | (não há) | null | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Financeiro/aprovador | (não há) | Financeiro | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Financeiro/data | (não há) | null | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Financeiro/estado | (não há) | PENDENTE | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Financeiro/nivel | (não há) | 3 | FOTOGRAFIA
+submeter a dos níveis 1 e 3 | requisicoes/REQ/2026/000013/aprovacoes/3 Financeiro/observacoes | (não há) | null | FOTOGRAFIA
+o nível 3 é saltado | requisicoes/REQ/2026/000013/estado | APROVADA | EM_APROVACAO | NIVEL_SALTADO
+enviar não pede aprovação | pedidos/PC/2026/000008/aprovacoes/1 Director/aprovador | (não há) | Director | PEDIDO_POR_APROVAR
+enviar não pede aprovação | pedidos/PC/2026/000008/aprovacoes/1 Director/data | (não há) | null | PEDIDO_POR_APROVAR
+enviar não pede aprovação | pedidos/PC/2026/000008/aprovacoes/1 Director/estado | (não há) | PENDENTE | PEDIDO_POR_APROVAR
+enviar não pede aprovação | pedidos/PC/2026/000008/aprovacoes/1 Director/nivel | (não há) | 1 | PEDIDO_POR_APROVAR
+enviar não pede aprovação | pedidos/PC/2026/000008/aprovacoes/1 Director/observacoes | (não há) | null | PEDIDO_POR_APROVAR
+confirmar sem aprovação | recusa | aceite | PEDIDO_EM_APROVACAO | PEDIDO_POR_APROVAR
+confirmar sem aprovação | pedidos/PC/2026/000008/estado | CONFIRMADO | ENVIADO | PEDIDO_POR_APROVAR
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/iva | 76.00 | 86.40 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/linhas/0/precoUnitario | 95.00 | 90.00 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/linhas/0/quantidade | 5.0000 | 6.0000 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/linhas/0/subtotal | 551.00 | 626.40 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/linhas/1/precoUnitario | 30.00 | 33.33 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/linhas/1/quantidade | 5.0000 | 6.0000 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/linhas/1/subtotal | 150.00 | 199.98 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/subtotal | 625.00 | 739.98 | CONVERSAO
+converter, com quantidades cotadas diferentes das pedidas | pedidos/PC/2026/000009/total | 701.00 | 826.38 | CONVERSAO
+adjudicar cinco dias depois da validade | recusa | aceite | COTACAO_VENCIDA | COTACAO_VENCIDA
+adjudicar cinco dias depois da validade | cotacoes/RFQ/2026/000004/estado | ADJUDICADA | RESPONDIDA | COTACAO_VENCIDA
+adjudicar cinco dias depois da validade | cotacoes/RFQ/2026/000004/vencedor | F1 | null | COTACAO_VENCIDA
+parte de uma conta já vencida | contasPagar/CP/2026/000012/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+parte de uma conta já vencida | contasPagar/CP/2026/000013/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+parte de uma conta já vencida | contasPagar/CP/2026/000014/estado | PARCIALMENTE_PAGA | VENCIDA | CONTA_VENCIDA
+parte de uma conta já vencida | contasPagar/CP/2026/000015/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+parte de uma conta já vencida | lancamentos/BN 2026-06 000001/documentoTipo | Pagamento | PagamentoFornecedor | PAGAMENTO_FORNECEDOR
+parte de uma conta já vencida | lancamentos/BN 2026-06 000001/partidas/0/historico | null | Pagamento PAG/2026/000004 — Renda do estaleiro | HISTORICO
+parte de uma conta já vencida | lancamentos/BN 2026-06 000001/partidas/1/historico | null | Pagamento PAG/2026/000004 — Renda do estaleiro | HISTORICO
+cancelar no mês seguinte: o lançamento contrário é de hoje | lancamentos/CP 2026-06 000001/observacoes | Cancelamento CP/2026/000015: Factura trocada | (não há) | MOTIVO_DO_ESTORNO
+cancelar no mês seguinte: o lançamento contrário é de hoje | lancamentos/CP 2026-06 000001/partidas/0/historico | null | Reconhecimento CP/2026/000015 — Manutenção da grua | HISTORICO
+cancelar no mês seguinte: o lançamento contrário é de hoje | lancamentos/CP 2026-06 000001/partidas/1/conta | 44323 | 44311 | IVA_EM_44311
+cancelar no mês seguinte: o lançamento contrário é de hoje | lancamentos/CP 2026-06 000001/partidas/1/historico | null | Reconhecimento CP/2026/000015 — Manutenção da grua | HISTORICO
+cancelar no mês seguinte: o lançamento contrário é de hoje | lancamentos/CP 2026-06 000001/partidas/2/historico | null | Reconhecimento CP/2026/000015 — Manutenção da grua | HISTORICO
+pedido para dois armazéns | contasPagar/CP/2026/000002/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000003/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000004/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000005/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000006/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000007/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000008/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+pedido para dois armazéns | contasPagar/CP/2026/000009/estado | ABERTA | VENCIDA | CONTA_VENCIDA
+base e IVA que não somam o total, sem tipo | recusa | aceite | PEDIDO_INVALIDO em iva.tipoAquisicao | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/baseIva | 1000.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/contaGasto | 63221 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/dataDocumento | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/dataEmissao | 2026-07-01T08:20:00.000Z | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/dataVencimento | 2026-07-31T00:00:00.000Z | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/descricao | Manutenção da grua | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/estado | ABERTA | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/fornecedor | F2 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/lancamento | CP 2026-07 000001 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/motivoCancelamento | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/nuitFornecedor | 400000102 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/numero | CP/2026/000016 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/numeroDocumento | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/observacoes | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/pedido | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/recepcao | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/taxaIva | 0.160000 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/tipoAquisicao | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/tipoDocumento | FACTURA | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/valorIva | 150.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/valorOriginal | 1160.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/valorPago | 0.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | contasPagar/CP/2026/000016/valorRestante | 1160.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/data | 2026-07-01T08:20:00.000Z | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/diario | CP | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/documento | CP/2026/000016 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/documentoTipo | ContaPagar | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/estado | LANCADO | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/estorna | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/historico | Reconhecimento CP/2026/000016 — Manutenção da grua | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/lancamento | CP 2026-07 000001 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/numero | 000001 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/observacoes | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/origem | COMPRA | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/0/conta | 63221 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/0/historico | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/0/tipo | DEBITO | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/0/valor | 1160.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/1/conta | 421 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/1/historico | null | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/1/tipo | CREDITO | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/partidas/1/valor | 1160.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/periodo | 2026-07 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/tipo | AUTOMATICO | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | lancamentos/CP 2026-07 000001/valorTotal | 1160.00 | (não há) | IVA_SEM_DOCUMENTO
+base e IVA que não somam o total, sem tipo | series/CP/2026 | 17 | 16 | IVA_SEM_DOCUMENTO
+converter com uma linha sem preço do vencedor | recusa | aceite | DOCUMENTO_NOUTRO_ESTADO | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/condicoesPagamento | 30 dias | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/cotacao | RFQ/2026/000007 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/data | 2026-07-01T08:25:00.000Z | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/desconto | 0.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/enderecoEntrega | A definir | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/entregaPrevista | 2026-07-08 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/entregaReal | null | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/estado | RASCUNHO | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/fornecedor | F2 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/iva | 84.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/desconto | 0.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/descricao | Cimento 50 kg | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/precoUnitario | 95.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/produto | A | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/quantidade | 5.0000 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/recebida | 0.0000 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/subtotal | 551.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/0/taxaIva | 0.160000 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/desconto | 0.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/descricao | Transporte | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/precoUnitario | 50.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/produto | null | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/quantidade | 1.0000 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/recebida | 0.0000 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/subtotal | 58.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/linhas/1/taxaIva | 0.160000 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/motivoFecho | null | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/numero | PC/2026/000012 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/observacoes | null | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/prazoEntregaDias | 7 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/requisicao | REQ/2026/000011 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/subtotal | 525.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | pedidos/PC/2026/000012/total | 609.00 | (não há) | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | requisicoes/REQ/2026/000011/estado | CONVERTIDA | APROVADA | COTACAO_INCOMPLETA
+converter com uma linha sem preço do vencedor | series/PC/2026 | 13 | 12 | COTACAO_INCOMPLETA
+converter a mesma cotação com outra requisição | recusa | aceite | COTACAO_JA_CONVERTIDA | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/condicoesPagamento | 30 dias | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/cotacao | RFQ/2026/000006 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/data | 2026-07-01T08:30:00.000Z | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/desconto | 0.00 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/enderecoEntrega | A definir | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/entregaPrevista | 2026-07-08 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/entregaReal | null | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/estado | RASCUNHO | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/fornecedor | F1 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/iva | 45.60 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/desconto | 0.00 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/descricao | Cimento 50 kg | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/precoUnitario | 95.00 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/produto | A | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/quantidade | 3.0000 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/recebida | 0.0000 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/subtotal | 330.60 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/linhas/0/taxaIva | 0.160000 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/motivoFecho | null | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/numero | PC/2026/000013 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/observacoes | null | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/prazoEntregaDias | 7 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/requisicao | REQ/2026/000010 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/subtotal | 285.00 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | pedidos/PC/2026/000013/total | 330.60 | (não há) | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | requisicoes/REQ/2026/000010/estado | CONVERTIDA | APROVADA | UMA_CONVERSAO
+converter a mesma cotação com outra requisição | series/PC/2026 | 14 | 12 | UMA_CONVERSAO
+desconto maior do que a linha | recusa | aceite | DESCONTO_EXCEDE_A_LINHA | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/condicoesPagamento | 30 dias | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/cotacao | null | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/data | 2026-07-01T08:35:00.000Z | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/desconto | 150.00 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/enderecoEntrega | Estaleiro da Matola | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/entregaPrevista | 2026-07-11 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/entregaReal | null | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/estado | RASCUNHO | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/fornecedor | F1 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/iva | -8.00 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/desconto | 150.00 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/descricao | Cimento 50 kg | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/precoUnitario | 100.00 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/produto | A | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/quantidade | 1.0000 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/recebida | 0.0000 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/subtotal | -58.00 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/linhas/0/taxaIva | 0.160000 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/motivoFecho | null | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/numero | PC/2026/000014 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/observacoes | null | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/prazoEntregaDias | 10 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/requisicao | null | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/subtotal | 100.00 | (não há) | DESCONTO
+desconto maior do que a linha | pedidos/PC/2026/000014/total | -58.00 | (não há) | DESCONTO
+desconto maior do que a linha | series/PC/2026 | 15 | 12 | DESCONTO
+preço com três casas | recusa | aceite | PEDIDO_INVALIDO em linhas[0].precoUnitario | CASAS
+preço com três casas | pedidos/PC/2026/000015/condicoesPagamento | 30 dias | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/cotacao | null | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/data | 2026-07-01T08:40:00.000Z | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/desconto | 0.00 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/enderecoEntrega | Estaleiro da Matola | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/entregaPrevista | 2026-07-11 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/entregaReal | null | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/estado | RASCUNHO | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/fornecedor | F1 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/iva | 16.00 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/desconto | 0.00 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/descricao | Cimento 50 kg | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/precoUnitario | 33.34 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/produto | A | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/quantidade | 3.0000 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/recebida | 0.0000 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/subtotal | 116.01 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/linhas/0/taxaIva | 0.160000 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/motivoFecho | null | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/numero | PC/2026/000015 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/observacoes | null | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/prazoEntregaDias | 10 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/requisicao | null | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/subtotal | 100.01 | (não há) | CASAS
+preço com três casas | pedidos/PC/2026/000015/total | 116.01 | (não há) | CASAS
+preço com três casas | series/PC/2026 | 16 | 12 | CASAS
+pedido a um fornecedor que não existe: o número perde-se | recusa | ERRO_INTERNO | NAO_ENCONTRADO | NUMERO_PERDIDO
+pedido a um fornecedor que não existe: o número perde-se | series/PC/2026 | 17 | 12 | NUMERO_PERDIDO
+dois armazéns na mesma recepção | recusa | aceite | PEDIDO_INVALIDO | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/baseIva | 20.00 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/contaGasto | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/dataDocumento | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/dataEmissao | 2026-07-02T08:00:00.000Z | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/dataVencimento | 2026-07-12T08:00:00.000Z | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/descricao | Recepção de mercadoria do pedido PC/2026/000011 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/estado | ABERTA | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/fornecedor | F1 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/lancamento | CP 2026-07 000002 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/motivoCancelamento | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/nuitFornecedor | 400000101 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/numero | CP/2026/000017 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/numeroDocumento | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/observacoes | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/pedido | PC/2026/000011 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/recepcao | PC/2026/000011 recepção 1 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/taxaIva | 0.160000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/tipoAquisicao | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/tipoDocumento | FACTURA | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/valorIva | 3.20 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/valorOriginal | 23.20 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/valorPago | 0.00 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | contasPagar/CP/2026/000017/valorRestante | 23.20 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/data | 2026-07-02T08:00:00.000Z | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/diario | CP | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/documento | CP/2026/000017 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/documentoTipo | ContaPagar | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/estado | LANCADO | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/estorna | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/historico | Reconhecimento CP/2026/000017 — Recepção de mercadoria do pedido PC/2026/000011 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/lancamento | CP 2026-07 000002 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/numero | 000002 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/observacoes | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/origem | COMPRA | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/0/conta | 211 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/0/historico | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/0/tipo | DEBITO | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/0/valor | 20.00 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/1/conta | 44311 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/1/historico | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/1/tipo | DEBITO | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/1/valor | 3.20 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/2/conta | 421 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/2/historico | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/2/tipo | CREDITO | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/partidas/2/valor | 23.20 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/periodo | 2026-07 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/tipo | AUTOMATICO | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | lancamentos/CP 2026-07 000002/valorTotal | 23.20 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | movimentosStock/ENTRADA A 1.00  L1 RecebimentoCompra PC/2026/000011 recepção 1  Comprador 2026-07-02T08:00:00.000Z #1 | existe | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | movimentosStock/ENTRADA A 1.00  L2 RecebimentoCompra PC/2026/000011 recepção 1  Comprador 2026-07-02T08:00:00.000Z #1 | existe | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | pedidos/PC/2026/000011/estado | RECEBIDO_TOTAL | EM_TRANSITO | UM_ARMAZEM
+dois armazéns na mesma recepção | pedidos/PC/2026/000011/linhas/0/recebida | 2.0000 | 0.0000 | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/data | 2026-07-02T08:00:00.000Z | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/estado | COMPLETO | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/guia | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/0/aceite | 1.0000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/0/descricao | Cimento 50 kg | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/0/motivoRejeicao | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/0/recebida | 1.0000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/0/rejeitada | 0.0000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/1/aceite | 1.0000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/1/descricao | Cimento 50 kg | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/1/motivoRejeicao | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/1/recebida | 1.0000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/itens/1/rejeitada | 0.0000 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/observacoes | null | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/recepcao | PC/2026/000011 recepção 1 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/responsavel | Comprador | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | recepcoes/PC/2026/000011 recepção 1/responsavelNome | Comprador | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | saldos/A em L1 | 21.25 | 20.25 | UM_ARMAZEM
+dois armazéns na mesma recepção | saldos/A em L2 | 1.00 | (não há) | UM_ARMAZEM
+dois armazéns na mesma recepção | series/CP/2026 | 18 | 16 | UM_ARMAZEM
+cancelar o pedido junta o motivo às observações | pedidos/PC/2027/000001/motivoFecho | null | Obra suspensa | MOTIVO_A_PARTE
+cancelar o pedido junta o motivo às observações | pedidos/PC/2027/000001/observacoes | Entregar de manhã\nCancelado: Obra suspensa | Entregar de manhã | MOTIVO_A_PARTE
+fim | saldos/A em L1 | 21.25 | 20.25 | aqui não se grava a recepção em dois armazéns
+fim | saldos/A em L2 | 1.00 | (não há) | aqui não se grava a recepção em dois armazéns
+fim | saldosDosMovimentos/A em L1 | 21.25 | 20.25 | aqui não se grava a recepção em dois armazéns
+fim | saldosDosMovimentos/A em L2 | 1.00 | (não há) | aqui não se grava a recepção em dois armazéns
+fim | series/PC/2026 | 17 | 12 | aqui recusam-se os cinco últimos pedidos, e uma recusa não gasta número
+fim | series/CP/2026 | 18 | 16 | aqui não se gravam a conta que não soma nem a recepção em dois armazéns
+fim | balancete desde 2026-05-01/44311 | 0.00 256.27 0.00 256.27 | 0.00 528.27 160.00 368.27 | as diferenças dos lançamentos
+fim | balancete desde 2026-05-01/44321 | 0.00 80.00 0.00 80.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-05-01/44323 | 0.00 192.00 160.00 32.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-06-01/44311 | 256.27 0.00 0.00 256.27 | 368.27 0.00 32.00 336.27 | as diferenças dos lançamentos
+fim | balancete desde 2026-06-01/44321 | 80.00 0.00 0.00 80.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-06-01/44323 | 32.00 0.00 32.00 0.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-01-01/44311 | 0.00 256.27 0.00 256.27 | 0.00 528.27 192.00 336.27 | as diferenças dos lançamentos
+fim | balancete desde 2026-01-01/44321 | 0.00 80.00 0.00 80.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-01-01/44323 | 0.00 192.00 192.00 0.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-07-01/211 | 2201.69 20.00 0.00 2221.69 | 2201.69 0.00 0.00 2201.69 | as diferenças dos lançamentos
+fim | balancete desde 2026-07-01/421 | 2624.03 0.00 1183.20 3807.23 | 2624.03 0.00 0.00 2624.03 | as diferenças dos lançamentos
+fim | balancete desde 2026-07-01/44311 | 256.27 3.20 0.00 259.47 | 336.27 0.00 0.00 336.27 | as diferenças dos lançamentos
+fim | balancete desde 2026-07-01/44321 | 80.00 0.00 0.00 80.00 | (não há) | as diferenças dos lançamentos
+fim | balancete desde 2026-07-01/63221 | 0.00 1160.00 0.00 1160.00 | (não há) | as diferenças dos lançamentos

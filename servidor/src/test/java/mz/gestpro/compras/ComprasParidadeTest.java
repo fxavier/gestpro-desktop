@@ -4,7 +4,6 @@ import static java.util.Map.entry;
 import static mz.gestpro.compras.ComprasParidadeTest.Diferenca.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -23,12 +22,15 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.dividas.PagamentoSemPermissaoDoMeio;
+import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
@@ -44,11 +46,14 @@ import tools.jackson.databind.json.JsonMapper;
  * que o gespro tem nesse momento, também no que o passo não devia ter mudado. Onde se faz de outra maneira de propósito, uma
  * {@link Diferenca} diz que valor tem de estar aqui em vez do dele: não basta ser diferente. Tudo o resto junta-se e falha no fim,
  * com o passo, o caminho e os dois valores.
+ *
+ * <p>O valor do gespro também se exige: compras-diferencas.txt diz, uma por linha, cada diferença declarada, com o valor exacto dos dois
+ * lados. Se alguma mudar, a lista obtida fica em build/compras-diferencas.txt, para se ler antes de a substituir.
  */
 @Import(PagamentoSemPermissaoDoMeio.class)
 @TestPropertySource(properties = {"teste.contexto=compras-paridade", "teste.inicio=2026-05-04T06:00:00Z"})
 class ComprasParidadeTest extends CenarioDeRecepcoes {
-    /** O que se faz de outra maneira de propósito, e onde está decidido: uma secção de compras.md, ou uma linha de paridade.md. */
+    /** O que se faz de outra maneira de propósito e o cenário prova, e onde está decidido. As outras linhas de paridade.md citam o seu teste. */
     enum Diferenca {
         // As que o cenário assinala no passo.
         MOTIVO_A_PARTE("Motivo de cancelar um documento de compra", "compras.md, 8"),
@@ -66,7 +71,7 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         IVA_SEM_DOCUMENTO("IVA de uma conta a pagar sem documento", "compras.md, 8: iva exige documento"),
         UMA_CONVERSAO("Converter duas vezes a mesma cotação", "compras.md, 10, n.º 11"),
         DESCONTO("Desconto maior do que a linha de um pedido", "compras.md, 7"),
-        CASAS("Casas a mais no preço", "compras.md, 8, Corpos"),
+        CASAS("Casas a mais no preço, na quantidade e no desconto", "compras.md, 8, Corpos"),
         NUMERO_PERDIDO("Número de um pedido que falha", "compras.md, 3: nenhum número se perde"),
         UM_ARMAZEM("Armazéns de uma recepção", "compras.md, 9, n.º 6"),
         // As que vieram depois do cenário, ou que o tempo traz: aparecem também em passos que ele não assinala.
@@ -77,34 +82,35 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         PAGAMENTO_FORNECEDOR("Documento de um pagamento a fornecedor", "compras.md, 6, Pagar"),
         CODIGO("Códigos das recusas de Compras", "compras.md, 7"),
         HISTORICO("Histórico das partidas de uma dívida ou de um pagamento", "o coordenador, em 2027-01-02"),
+        MOTIVO_DA_REJEICAO("Motivo de rejeitar uma requisição", "compras.md, 6, Aprovação"),
         MOTIVO_DO_ESTORNO("Motivo de cancelar uma conta a pagar", "o coordenador, em 2027-01-02: fica em conta_pagar_cancelamento"),
         SAIDAS_DO_CAIXA_ABERTO("Total de saídas de um caixa aberto", "o coordenador, em 2027-01-02: a bancada lê a coluna, que o gespro só escreve ao fechar"),
-        SEM_CONTA("Conta a pagar sem conta a debitar", "compras.md, 7"),
-        // As que o cenário não traz: prova-as outro teste.
-        MES_FECHADO("Factura de um mês fechado", "compras.md, 6, Conta à mão", "nucleo.dividas.DividasComMesFechadoTest.umaFacturaQueChegaDepoisDoFechoGuardaASuaDataELancaHoje"),
-        IVA_CONFERIDO("IVA de uma conta à mão contra a taxa", "compras.md, 10, n.º 16", "nucleo.dividas.ContasAMaoTest.oIvaConfereSeComATaxaComUmMeticalDeFolga"),
-        DOCUMENTO_REPETIDO("Mesmo documento do mesmo fornecedor", "compras.md, 6, Conta à mão", "nucleo.dividas.ContasAMaoTest.oMesmoDocumentoDoMesmoFornecedorSoEntraUmaVezPorAno"),
-        CONTAS_A_DEBITAR("Contas a debitar numa conta à mão", "compras.md, 10, n.º 14", "nucleo.dividas.ContasAMaoTest.haContasQueNaoServemParaUmaDespesa"),
-        PERMISSAO_DO_MEIO("Permissão do meio ao pagar a um fornecedor", "compras.md, 5", "nucleo.dividas.PagamentosTest.semAPermissaoDoMeioNaoSePaga"),
-        FORNECEDOR_DESACTIVADO("Enviar um pedido a um fornecedor desactivado", "compras.md, 8, Estados aceites", "compras.RecepcoesTest.umFornecedorDesactivadoSoNaoRecebePedidosNovos");
+        SEM_CONTA("Conta a pagar sem conta a debitar", "compras.md, 7");
 
         final String linha;
-        /** Nulo: é o cenário que a prova. */
-        final String teste;
 
         Diferenca(String linha, String decidida) {
-            this(linha, decidida, null);
-        }
-
-        Diferenca(String linha, String decidida, String teste) {
             this.linha = linha;
-            this.teste = teste;
             assert !decidida.isBlank();
         }
     }
 
-    private static final Set<Diferenca> SEM_AVISO = EnumSet.of(MOTIVO_A_PARTE, CONTA_VENCIDA, COTACAO_INCOMPLETA, IVA_EM_44311, IVA_POR_TAXA, FOTOGRAFIA, PAGAMENTO_FORNECEDOR, CODIGO,
+    private static final Set<Diferenca> SEM_AVISO = EnumSet.of(MOTIVO_DA_REJEICAO, CONTA_VENCIDA, COTACAO_INCOMPLETA, IVA_EM_44311, IVA_POR_TAXA, FOTOGRAFIA, PAGAMENTO_FORNECEDOR, CODIGO,
         HISTORICO, MOTIVO_DO_ESTORNO, SAIDAS_DO_CAIXA_ABERTO, SEM_CONTA);
+
+    /** A diferença que o cenário descreve em cada passo que assinala. */
+    private static final Map<String, Set<Diferenca>> AVISOS = Map.ofEntries(
+        entry("aqui o motivo tem campo próprio e as observações não mudam", EnumSet.of(MOTIVO_A_PARTE)),
+        entry("o pedido leva as linhas e os preços da cotação adjudicada; o gespro usa os da requisição", EnumSet.of(CONVERSAO)),
+        entry("vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia", EnumSet.of(VENCIMENTO, CONTA_DEBITADA)),
+        entry("aqui um documento isento regista-se pelo valor inteiro: a base e o IVA da conta ficam vazios e não há partida a zero. O bloco do IVA aceita-se, e a linha a 0% guarda-se por taxa", EnumSet.of(ISENTO)),
+        entry("depois de o nível passar, o outro aprovador ainda decide e o nível seguinte nasce em duplicado", EnumSet.of(NIVEL_CORRENTE)),
+        entry("aqui uma requisição em aprovação pode cancelar-se", EnumSet.of(CANCELAR_EM_APROVACAO)), entry("aqui o total é a soma das linhas arredondadas", EnumSet.of(TOTAL_DA_REQUISICAO)),
+        entry("aqui segue-se o nível seguinte que cobre o valor", EnumSet.of(NIVEL_SALTADO)), entry("aqui enviar o pedido abre a aprovação, e sem ela não se confirma", EnumSet.of(PEDIDO_POR_APROVAR)),
+        entry("aqui uma cotação fora de prazo está vencida e recusa-se", EnumSet.of(COTACAO_VENCIDA)), entry("aqui a situação calcula-se: continua vencida", EnumSet.of(CONTA_VENCIDA)),
+        entry("aqui não há base e IVA sem tipo de aquisição e documento: recusa-se", EnumSet.of(IVA_SEM_DOCUMENTO)), entry("aqui recusa-se se o vencedor não deu preço a todas as linhas", EnumSet.of(COTACAO_INCOMPLETA)),
+        entry("aqui uma cotação só se converte uma vez", EnumSet.of(UMA_CONVERSAO)), entry("aqui recusa-se", EnumSet.of(DESCONTO)), entry("aqui recusam-se as casas a mais", EnumSet.of(CASAS)),
+        entry("aqui a numeração não tem falhas", EnumSet.of(NUMERO_PERDIDO)), entry("aqui há um só armazém por recepção", EnumSet.of(UM_ARMAZEM)));
 
     /** Campos do gespro sem par aqui, porque lá têm sempre este valor (compras.md, 1, e «Estado da fatura; tipo e estado do lançamento»). Com outro, é uma diferença. */
     private static final Map<String, String> SEMPRE = Map.of("contasPagar tipoDocumento", "FACTURA", "pedidos entregaReal", "null", "pagamentos estado", "CONCLUIDO", "lancamentos observacoes", "null");
@@ -129,8 +135,8 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         entry("converter com uma linha sem preço do vencedor", entry("DOCUMENTO_NOUTRO_ESTADO", COTACAO_INCOMPLETA)), entry("converter a mesma cotação com outra requisição", entry("COTACAO_JA_CONVERTIDA", UMA_CONVERSAO)),
         entry("desconto maior do que a linha", entry("DESCONTO_EXCEDE_A_LINHA", DESCONTO)), entry("preço com três casas", entry("PEDIDO_INVALIDO", CASAS)),
         entry("pedido a um fornecedor que não existe: o número perde-se", entry("NAO_ENCONTRADO", NUMERO_PERDIDO)), entry("dois armazéns na mesma recepção", entry("PEDIDO_INVALIDO", UM_ARMAZEM)));
-    /** O campo que a recusa aponta. Vazio: não é de um campo só. */
-    private static final Map<String, String> CAMPOS = Map.of("justificativa", "justificacao", "itens", "linhas", "itens.0", "", "motivo", "motivo", "valorOriginal", "valor");
+    /** A conta do IVA de cada tipo de aquisição no gespro (conta-pagar.service.ts, MAPA_4432X). */
+    private static final Map<String, String> CONTA_DO_IVA = Map.of("INVENTARIOS", "44321", "ATIVOS", "44322", "OUTROS_BENS_SERVICOS", "44323");
 
     private static final Map<String, String> MEIOS = Map.of("TRANSFERENCIA_BANCARIA", "TRANSFERENCIA", "M-PESA", "MPESA", "NUMERARIO", "DINHEIRO", "CHEQUE", "CHEQUE");
     private static final Set<String> CONHECIDOS = Set.of("nome", "op", "hora", "diferenca", "recusa", "campos", "series", "saldos", "circuitos", "requisicoes", "cotacoes", "pedidos", "recepcoes", "contasPagar",
@@ -151,16 +157,26 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
     private Map<String, String> devido = new TreeMap<>();
     /** As diferenças deste momento, e quem as explica. */
     private Map<String, Map.Entry<String, Diferenca>> marcas = new HashMap<>();
+    /** O que o gespro tinha em cada uma quando se declarou. */
+    private final Map<String, String> nasMarcas = new HashMap<>();
     private final Set<String> jaDitas = new HashSet<>();
     private final List<String> porExplicar = new ArrayList<>();
+    /** Cada diferença declarada, com os dois valores: o que tem de estar em compras-diferencas.txt. */
+    private final List<String> declaradas = new ArrayList<>();
 
     /** Vale enquanto o gespro não mudar este valor outra vez. */
     private record Troca(String noGespro, String aqui, Diferenca porque) {}
 
+    @Override
+    protected void alterarLicenca(Map<String, Object> licenca) {
+        super.alterarLicenca(licenca);
+        licenca.put("validaAte", "2027-12-31T21:59:59Z"); // o cenário passa do ano
+    }
+
     @Test
-    void asMesmasComprasDaoOMesmoQueNoGespro() {
+    void asMesmasComprasDaoOMesmoQueNoGespro() throws Exception {
         preparar();
-        assertThat(referencia.get("passos")).hasSameSizeAs(cenario.get("passos")).hasSize(192);
+        assertThat(referencia.get("passos")).hasSameSizeAs(cenario.get("passos")).hasSize(194);
         int iguais = 0, soPosteriores = 0, assinalados = 0;
         var passosDe = new EnumMap<Diferenca, Integer>(Diferenca.class);
         for (int i = 0; i < cenario.get("passos").size(); i++) {
@@ -179,39 +195,33 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
 
             juntar(deles);
             trocar(nome, passo, deles);
-            vistas.addAll(calcularDevido());
+            vistas.addAll(calcularDevido(nome));
             comparar(nome, aqui());
 
             if (passo.has("diferenca")) {
                 // Também as que já vinham de trás, neste documento.
                 deles.properties().stream().filter(t -> t.getValue().isArray() && t.getValue().path(0).isObject()).map(t -> t.getKey() + "/" + t.getValue().get(0).valueStream().findFirst().orElseThrow().asString() + "/")
                     .forEach(d -> marcas.forEach((k, m) -> { if (k.startsWith(d)) vistas.add(m.getValue()); }));
-                assertThat(vistas.stream().anyMatch(d -> !EnumSet.of(CODIGO, FOTOGRAFIA, IVA_POR_TAXA, IVA_EM_44311, PAGAMENTO_FORNECEDOR, HISTORICO).contains(d))).as("%s: o cenário assinala uma diferença", nome).isTrue();
+                var assinaladas = AVISOS.get(texto(passo, "diferenca"));
+                if (!vistas.containsAll(assinaladas)) porExplicar.add(nome + " | o cenário assinala " + assinaladas + " | " + vistas);
                 assinalados++;
             } else {
-                assertThat(SEM_AVISO).as("%s: o cenário não assinala a diferença", nome).containsAll(vistas);
+                if (!SEM_AVISO.containsAll(vistas)) porExplicar.add(nome + " | o cenário não assinala a diferença | " + vistas);
                 if (vistas.isEmpty()) iguais++;
                 else soPosteriores++;
             }
             vistas.forEach(d -> passosDe.merge(d, 1, Integer::sum));
         }
         noFim();
+        Files.writeString(Path.of("build/compras-diferencas.txt"), String.join("\n", declaradas) + "\n");
         assertThat(porExplicar).as("diferenças que nenhum contrato declara: passo | caminho | gespro | aqui").isEmpty();
         // Uma diferença decidida que deixe de aparecer também se nota.
-        assertThat(passosDe.keySet()).containsExactlyInAnyOrderElementsOf(Stream.of(Diferenca.values()).filter(d -> d.teste == null).toList());
-        assertThat(List.of(iguais, soPosteriores, assinalados)).as("passos iguais, só com diferenças que o cenário não assinala, e assinalados").containsExactly(105, 54, 33);
+        assertThat(passosDe.keySet()).containsExactlyInAnyOrder(Diferenca.values());
+        assertThat(declaradas).as("passo | caminho | gespro | aqui | diferença").containsExactlyElementsOf(new ClassPathResource("paridade/compras-diferencas.txt").getContentAsString(StandardCharsets.UTF_8).lines().toList());
+        assertThat(List.of(iguais, soPosteriores, assinalados)).as("passos iguais, só com diferenças que o cenário não assinala, e assinalados").containsExactly(106, 54, 34);
     }
 
-    @Test
-    void oQueOCenarioNaoTrazTemOutroTeste() throws Exception {
-        for (var d : Diferenca.values()) if (d.teste != null) {
-            var ponto = d.teste.lastIndexOf('.');
-            var classe = Class.forName("mz.gestpro." + d.teste.substring(0, ponto), false, getClass().getClassLoader());
-            assertThat(classe.getDeclaredMethods()).as(d.linha).extracting(Method::getName).contains(d.teste.substring(ponto + 1));
-        }
-    }
-
-    /** Uma diferença sem linha em paridade.md, ou uma linha que já não é de nenhuma. */
+    /** Cada diferença tem a sua linha em paridade.md; as linhas que o cenário não prova citam um teste; e todo o teste citado existe e corre. */
     @Test
     void asDiferencasSaoAsDeParidade() throws Exception {
         var texto = Files.readString(Path.of("../docs/contratos/paridade.md"));
@@ -219,8 +229,24 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         assertThat(texto).contains(titulo);
         var seccao = texto.substring(texto.indexOf(titulo) + titulo.length()).split("\n## ")[0];
         // As duas primeiras linhas são o cabeçalho.
-        assertThat(seccao.lines().filter(l -> l.startsWith("| ")).skip(2).map(l -> l.substring(2, l.indexOf(" | ", 2))))
-            .containsExactlyInAnyOrderElementsOf(Stream.of(Diferenca.values()).map(d -> d.linha).toList());
+        var linhas = seccao.lines().filter(l -> l.startsWith("| ")).skip(2).collect(Collectors.toMap(l -> l.substring(2, l.indexOf(" | ", 2)), l -> l));
+        var doCenario = Stream.of(Diferenca.values()).map(d -> d.linha).toList();
+        assertThat(linhas.keySet()).containsAll(doCenario);
+        try (var ficheiros = Files.walk(Path.of("src/test/java"))) {
+            var classes = ficheiros.filter(f -> f.toString().endsWith("Test.java")).collect(Collectors.toMap(f -> f.getFileName().toString().replace(".java", ""),
+                f -> Path.of("src/test/java").relativize(f).toString().replace(".java", "").replaceAll("[/\\\\]", "."), (a, b) -> a + " e " + b));
+            for (var l : linhas.entrySet()) {
+                var citados = Pattern.compile("`(\\w+Test)\\.(\\w+)`").matcher(l.getValue()).results().toList();
+                if (!doCenario.contains(l.getKey())) assertThat(citados).as("%s: que teste a prova?", l.getKey()).isNotEmpty();
+                for (var c : citados) {
+                    assertThat(classes).as(l.getKey()).containsKey(c.group(1));
+                    var classe = Class.forName(classes.get(c.group(1)), false, getClass().getClassLoader());
+                    assertThat(classe.isAnnotationPresent(Disabled.class)).as(c.group()).isFalse();
+                    assertThat(classe.getDeclaredMethods()).as(c.group()).anyMatch(m -> m.getName().equals(c.group(2)) && !m.isAnnotationPresent(Disabled.class)
+                        && (m.isAnnotationPresent(Test.class) || m.isAnnotationPresent(ParameterizedTest.class)));
+                }
+            }
+        }
     }
 
     private void preparar() {
@@ -277,7 +303,7 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
             case "converter" -> criar(p, pedir("POST", "/compras/pedidos/conversao", quem, Map.of("id", novo(), "requisicao", id(p, "requisicao"), "cotacao", id(p, "cotacao"))));
             case "criarPedido" -> criar(p, pedir("POST", "/compras/pedidos", quem, com(Map.of("id", novo(), "fornecedor", id(p, "fornecedor"), "data", hora, "condicoesPagamento", texto(p, "condicoes"),
                 "prazoEntregaDias", p.get("prazo").asInt(), "entregaPrevista", Maputo.dia(Instant.parse(hora).plus(Duration.ofDays(p.get("prazo").asInt()))).toString(), "enderecoEntrega", "Estaleiro da Matola",
-                "linhas", linhas(p, "linhas")))));
+                "linhas", linhas(p, "linhas")), "observacoes", opcional(p, "observacoes"))));
             case "enviarPedido" -> doPedido(p, quem, "envio");
             case "confirmarPedido" -> doPedido(p, quem, "confirmacao");
             case "pedidoEmTransito" -> doPedido(p, quem, "transito");
@@ -359,12 +385,18 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         var esperado = contraria != null ? contraria.getKey() : CODIGOS_DO_PASSO.getOrDefault(nome, CODIGOS.getOrDefault(recusa, recusa));
         if (contraria != null) vistas.add(contraria.getValue());
         else if (!esperado.equals(recusa)) vistas.add(CODIGO);
-        if (codigo.equals("PEDIDO_INVALIDO") && nome.equals("sem conta de gasto")) assertThat(r.corpo().path("campos").propertyNames()).as(nome).containsExactly("contaDebito");
         if (!codigo.equals(esperado)) porExplicar.add(String.join(" | ", nome, "recusa", recusa + (esperado.equals(recusa) ? "" : ", que aqui seria " + esperado), codigo.isEmpty() ? "aceite" : r.corpo().toString()));
-        if (deles.has("campos") && codigo.equals("PEDIDO_INVALIDO")) {
-            var campos = deles.get("campos").valueStream().map(c -> CAMPOS.get(c.asString())).filter(c -> !c.isEmpty()).toList();
-            assertThat(r.corpo().path("campos").propertyNames()).as("%s: campos", nome).containsExactlyInAnyOrderElementsOf(campos);
-        }
+        else if (!esperado.equals(recusa)) declarar(nome, "recusa", comCampos(recusa, deles.path("campos").valueStream().map(JsonNode::asString)),
+            comCampos(codigo, codigo.isEmpty() ? Stream.of() : r.corpo().path("campos").propertyNames().stream()), contraria != null ? contraria.getValue() : CODIGO);
+    }
+
+    private static String comCampos(String codigo, Stream<String> campos) {
+        var nomes = campos.sorted().collect(Collectors.joining(", "));
+        return codigo.isEmpty() ? "aceite" : codigo + (nomes.isEmpty() ? "" : " em " + nomes);
+    }
+
+    private void declarar(String passo, String caminho, String gespro, String aqui, Object porque) {
+        declaradas.add(Stream.of(passo, caminho, gespro, aqui, porque.toString()).map(x -> x.replace("\n", "\\n")).collect(Collectors.joining(" | ")));
     }
 
     // ─── O que o gespro tem, e o que aqui fica em vez disso ──────────────────
@@ -444,7 +476,7 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         switch (nome) {
             case "cancelar uma aprovada", "cancelar apaga as observações" -> motivo("requisicoes", "motivoFim", "", passo, deles);
             case "cancelar a cotação" -> motivo("cotacoes", "motivoFim", "Cancelada: ", passo, deles);
-            case "cancelar o pedido: a requisição fica convertida" -> motivo("pedidos", "motivoFecho", "Cancelado: ", passo, deles);
+            case "cancelar o pedido: a requisição fica convertida", "cancelar o pedido junta o motivo às observações" -> motivo("pedidos", "motivoFecho", "Cancelado: ", passo, deles);
             // O gespro só cria o nível seguinte quando lá chega.
             case "submeter: começa no nível 1" -> List.of("2 Director", "2 Financeiro").forEach(a -> pendente(req + "000003", a, FOTOGRAFIA));
             case "submeter a dos dois níveis" -> List.of("2 Director", "2 Financeiro").forEach(a -> pendente(req + "000006", a, FOTOGRAFIA));
@@ -500,16 +532,17 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         for (var c : camposEValores) troca(documento + c.substring(0, c.indexOf(' ')), c.substring(c.indexOf(' ') + 1), porque);
     }
 
-    /** O gespro escreve o motivo por cima das observações. */
+    /** O gespro escreve o motivo nas observações: por cima das que havia na requisição, e a seguir a elas na cotação e no pedido. */
     private void motivo(String tabela, String campo, String prefixo, JsonNode passo, JsonNode deles) {
         var documento = tabela + "/" + texto(deles.get(tabela).get(0), "numero") + "/";
-        assertThat(gespro).containsEntry(documento + "observacoes", prefixo + texto(passo, "motivo"));
-        troca(documento + "observacoes", devido.get(documento + "observacoes"), MOTIVO_A_PARTE);
+        var havia = devido.get(documento + "observacoes");
+        assertThat(gespro).containsEntry(documento + "observacoes", (tabela.equals("requisicoes") || havia.equals(NULO) ? "" : havia + "\n") + prefixo + texto(passo, "motivo"));
+        troca(documento + "observacoes", havia, MOTIVO_A_PARTE);
         troca(documento + campo, texto(passo, "motivo"), MOTIVO_A_PARTE);
     }
 
     /** As trocas de cada passo, e por cima as que valem para todos os documentos. Devolve as diferenças que apareceram agora. */
-    private Set<Diferenca> calcularDevido() {
+    private Set<Diferenca> calcularDevido(String nome) {
         var d = new TreeMap<>(gespro);
         var agora = new HashMap<String, Map.Entry<String, Diferenca>>();
         trocas.forEach((k, t) -> mudar(d, agora, k, t.aqui(), t.porque()));
@@ -520,12 +553,13 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
             var v = d.get(k);
             var documento = k.substring(0, k.lastIndexOf('/') + 1);
             if (v.equals(SEMPRE.get(tabela + " " + campo))) d.remove(k);
-            if (tabela.equals("contasPagar") && campo.equals("dataVencimento") && !d.get(documento + "recepcao").equals(NULO))
+            if (tabela.equals("contasPagar") && campo.equals("dataVencimento") && !d.get(documento + "recepcao").equals(NULO)
+                && v.equals(instante(Instant.parse(d.get(documento + "dataEmissao")).plus(Duration.ofDays(Integer.parseInt(gespro.get("pedidos/" + d.get(documento + "pedido") + "/prazoEntregaDias")))))))
                 mudar(d, agora, k, instante(Instant.parse(d.get(documento + "dataEmissao")).plus(Duration.ofDays(cenario.get("fornecedores").get(d.get(documento + "fornecedor")).get("diasPagamento").asInt()))), VENCIMENTO);
-            if (tabela.equals("contasPagar") && campo.equals("contaGasto") && !d.get(documento + "recepcao").equals(NULO)) mudar(d, agora, k, "211", CONTA_DEBITADA);
-            if (tabela.equals("lancamentos") && campo.equals("conta") && v.startsWith("4432")) mudar(d, agora, k, "44311", IVA_EM_44311);
+            if (tabela.equals("contasPagar") && campo.equals("contaGasto") && v.equals(NULO) && !d.get(documento + "recepcao").equals(NULO)) mudar(d, agora, k, "211", CONTA_DEBITADA);
+            if (tabela.equals("lancamentos") && campo.equals("conta") && v.equals(contaDoIva(k.substring(0, k.indexOf("/partidas/"))))) mudar(d, agora, k, "44311", IVA_EM_44311);
             if (tabela.equals("lancamentos") && campo.equals("documentoTipo") && v.equals("Pagamento")) mudar(d, agora, k, "PagamentoFornecedor", PAGAMENTO_FORNECEDOR);
-            if (tabela.equals("lancamentos") && campo.equals("historico") && k.contains("/partidas/")) {
+            if (tabela.equals("lancamentos") && campo.equals("historico") && k.contains("/partidas/") && v.equals(NULO)) {
                 // O do lançamento; num estorno, o do lançamento que se estorna.
                 var lancamento = k.substring(0, k.indexOf("/partidas/"));
                 var original = gespro.get(lancamento + "/estorna");
@@ -535,7 +569,7 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
             if (tabela.equals("lancamentos") && campo.equals("observacoes") && v.equals("Cancelamento " + gespro.get("lancamentos/" + gespro.get(documento + "estorna") + "/documento") + ": Factura trocada")) mudar(d, agora, k, NADA, MOTIVO_DO_ESTORNO);
             if (tabela.equals("requisicoes") && campo.equals("estado") && v.equals("REJEITADA") && k.indexOf("/aprovacoes/") < 0)
                 mudar(d, agora, documento + "motivoFim", gespro.entrySet().stream().filter(a -> a.getKey().startsWith(documento + "aprovacoes/") && a.getValue().equals("REJEITADO"))
-                    .map(a -> gespro.get(a.getKey().replaceAll("estado$", "observacoes"))).findFirst().orElseThrow(), MOTIVO_A_PARTE);
+                    .map(a -> gespro.get(a.getKey().replaceAll("estado$", "observacoes"))).findFirst().orElseThrow(), MOTIVO_DA_REJEICAO);
         }
         for (var k : gespro.keySet()) if (k.startsWith("contasPagar/") && k.endsWith("/numero") && d.containsKey(k)) {
             var c = k.substring(0, k.lastIndexOf('/') + 1);
@@ -551,12 +585,22 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
             if (!porTaxa.isEmpty()) mudar(d, agora, c + "ivaPorTaxa", porTaxa, IVA_POR_TAXA);
         }
         var novas = EnumSet.noneOf(Diferenca.class);
-        agora.forEach((k, m) -> {
+        new TreeMap<>(agora).forEach((k, m) -> {
+            var deles = gespro.getOrDefault(k, NADA);
+            if (m.equals(marcas.get(k)) && deles.equals(nasMarcas.get(k))) return;
             if (!m.equals(marcas.get(k))) novas.add(m.getValue());
+            nasMarcas.put(k, deles);
+            declarar(nome, k, deles, m.getKey(), m.getValue());
         });
         marcas = agora;
         devido = d;
         return novas;
+    }
+
+    /** Num estorno, a da dívida que se estorna. */
+    private String contaDoIva(String lancamento) {
+        var estorna = gespro.get(lancamento + "/estorna");
+        return CONTA_DO_IVA.get(gespro.getOrDefault("contasPagar/" + gespro.get((estorna.equals(NULO) ? lancamento : "lancamentos/" + estorna) + "/documento") + "/tipoAquisicao", NULO));
     }
 
     private static void mudar(Map<String, String> d, Map<String, Map.Entry<String, Diferenca>> marcas, String caminho, String aqui, Diferenca porque) {
@@ -737,7 +781,7 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
         Map<String, String> somados = new TreeMap<>(bd.fetch("""
             SELECT p.sku || ' em ' || a.codigo, sum(CASE WHEN m.tipo LIKE '%ENTRADA' THEN m.quantidade ELSE -m.quantidade END)
             FROM movimento_stock m JOIN produto p ON p.id = m.produto JOIN armazem a ON a.id = m.armazem GROUP BY 1""").intoMap(r -> r.get(0, String.class), r -> casas(r.get(1, BigDecimal.class), 2)));
-        Map.of("series", seriesDaqui(), "saldos", saldosDaqui(), "saldosDosMovimentos", somados).forEach((onde, valores) -> {
+        new TreeMap<>(Map.of("series", seriesDaqui(), "saldos", saldosDaqui(), "saldosDosMovimentos", somados)).forEach((onde, valores) -> {
             var esperado = new TreeMap<String, String>();
             fim.get(onde).properties().stream().filter(v -> !onde.equals("series") || v.getValue().asInt() > 1).forEach(v -> esperado.put(v.getKey(), v.getValue().asString()));
             // O que o cenário diz que aqui acaba de outra maneira, e mais nada.
@@ -746,22 +790,48 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
                 assertThat(esperado).containsEntry(chave, texto(x, "gespro"));
                 if (x.get("aqui").isNull()) esperado.remove(chave);
                 else esperado.put(chave, texto(x, "aqui"));
+                declarar("fim", onde + "/" + chave, texto(x, "gespro"), x.get("aqui").isNull() ? NADA : texto(x, "aqui"), texto(x, "razao"));
             }
             if (!valores.equals(esperado)) porExplicar.add("fim | " + onde + " | " + esperado + " | " + valores);
         });
-        assertThat(fim.get("balancetes")).hasSize(3);
+        assertThat(fim.get("balancetes")).hasSize(4);
         for (var deles : fim.get("balancetes")) {
-            var nosso = feito(200, pedir("GET", "/contabilidade/balancete?de=" + texto(deles, "dataInicio") + "&ate=" + texto(deles, "dataFim"), admin, null)).corpo();
-            var esperado = contas(deles, "saldoAtual");
-            // IVA_EM_44311: o de 44321 e 44323 está todo em 44311.
-            for (var conta : List.of("44321", "44323")) {
-                var valores = esperado.remove(conta);
-                if (valores != null) esperado.merge("44311", valores, (a, b) -> IntStream.range(0, a.size()).mapToObj(i -> i == 0 ? a.get(0) : new BigDecimal(a.get(i)).add(new BigDecimal(b.get(i))).toPlainString()).toList());
-            }
+            var de = texto(deles, "dataInicio");
+            var nosso = feito(200, pedir("GET", "/contabilidade/balancete?de=" + de + "&ate=" + texto(deles, "dataFim"), admin, null)).corpo();
+            var antes = contas(deles, "saldoAtual");
+            var esperado = new TreeMap<>(antes);
+            var totais = new ArrayList<>(List.of(new BigDecimal(texto(deles, "totalDebitos")), new BigDecimal(texto(deles, "totalCreditos"))));
+            // O balancete daqui é o dele, menos as partidas que ele tem e mais as que aqui ficam em vez delas.
+            somar(gespro, -1, deles, esperado, totais);
+            somar(devido, 1, deles, esperado, totais);
+            esperado.values().removeIf(v -> v.stream().skip(1).allMatch(x -> new BigDecimal(x).signum() == 0));
+            antes.forEach((conta, v) -> {
+                var aqui = esperado.get(conta);
+                if (!v.equals(aqui)) declarar("fim", "balancete desde " + de + "/" + conta, String.join(" ", v.subList(1, 5)), aqui == null ? NADA : String.join(" ", aqui.subList(1, 5)), "as diferenças dos lançamentos");
+            });
             var obtido = contas(nosso, "saldoActual");
-            if (!obtido.equals(esperado)) porExplicar.add("fim | balancete desde " + texto(deles, "dataInicio") + " | " + esperado + " | " + obtido);
-            for (var t : List.of("totalDebitos", "totalCreditos")) if (!texto(nosso, t).equals(texto(deles, t))) porExplicar.add("fim | " + t + " desde " + texto(deles, "dataInicio") + " | " + texto(deles, t) + " | " + texto(nosso, t));
+            if (!obtido.equals(esperado)) porExplicar.add("fim | balancete desde " + de + " | " + esperado + " | " + obtido);
+            var somas = List.of(texto(nosso, "totalDebitos"), texto(nosso, "totalCreditos"));
+            if (!somas.equals(totais.stream().map(BigDecimal::toPlainString).toList())) porExplicar.add("fim | totais desde " + de + " | " + totais + " | " + somas);
         }
+    }
+
+    private static void somar(Map<String, String> estado, int sinal, JsonNode balancete, Map<String, List<String>> contas, List<BigDecimal> totais) {
+        estado.forEach((k, conta) -> {
+            if (!k.startsWith("lancamentos/") || !k.contains("/partidas/") || !k.endsWith("/conta")) return;
+            var partida = k.substring(0, k.length() - "conta".length());
+            var dia = Maputo.dia(Instant.parse(estado.get(k.substring(0, k.indexOf("/partidas/")) + "/data"))).toString();
+            if (dia.compareTo(texto(balancete, "dataFim")) > 0) return;
+            var valor = new BigDecimal(estado.get(partida + "valor")).multiply(BigDecimal.valueOf(sinal));
+            var aDebito = estado.get(partida + "tipo").equals("DEBITO");
+            var noSaldo = aDebito == !conta.startsWith("42") ? valor : valor.negate(); // só a 42 é de natureza credora, neste cenário
+            var antes = dia.compareTo(texto(balancete, "dataInicio")) < 0;
+            var zero = BigDecimal.ZERO;
+            var c = contas.getOrDefault(conta, List.of("", "0.00", "0.00", "0.00", "0.00")); // a que está toda a zeros não sai no balancete
+            var mais = List.of(antes ? noSaldo : zero, !antes && aDebito ? valor : zero, antes || aDebito ? zero : valor, noSaldo);
+            contas.put(conta, Stream.concat(Stream.of(c.getFirst()), IntStream.range(0, 4).mapToObj(i -> new BigDecimal(c.get(i + 1)).add(mais.get(i)).toPlainString())).toList());
+            if (!antes) totais.set(aDebito ? 0 : 1, totais.get(aDebito ? 0 : 1).add(valor));
+        });
     }
 
     /** Nome, saldo anterior, débitos, créditos e saldo de cada conta. */
