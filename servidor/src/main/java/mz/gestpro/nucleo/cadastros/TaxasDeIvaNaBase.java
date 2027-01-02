@@ -73,7 +73,8 @@ class TaxasDeIvaNaBase implements TaxasDeIva {
     }
 
     /** As emissões não se estorvam umas às outras; só um pacote espera por elas, e elas por ele. Prende-se antes de ler. */
-    void prender() {
+    @Override
+    public void prender() {
         bd.fetch("SELECT pg_advisory_xact_lock_shared(hashtext('nucleo:taxas'))");
     }
 

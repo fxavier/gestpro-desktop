@@ -27,6 +27,7 @@ import mz.gestpro.nucleo.Lancamentos.Lancamento;
 import mz.gestpro.nucleo.Lancamentos.Partida;
 import mz.gestpro.nucleo.Produtos;
 import mz.gestpro.nucleo.Series;
+import mz.gestpro.nucleo.TaxasDeIva;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,9 +67,10 @@ class VendasNaBase implements Vendas {
     private final NotasDeCredito notas;
     private final Liquidacoes liquidacoes;
     private final Saldos saldos;
+    private final TaxasDeIva taxas;
 
     VendasNaBase(Clock clock, Documentos documentos, Empresas empresas, Clientes clientes, Produtos produtos, Meios meios,
-            NotasDeCredito notas, Liquidacoes liquidacoes, Saldos saldos) {
+            NotasDeCredito notas, Liquidacoes liquidacoes, Saldos saldos, TaxasDeIva taxas) {
         this.clock = clock;
         this.documentos = documentos;
         this.empresas = empresas;
@@ -78,6 +80,7 @@ class VendasNaBase implements Vendas {
         this.notas = notas;
         this.liquidacoes = liquidacoes;
         this.saldos = saldos;
+        this.taxas = taxas;
     }
 
     @Override
@@ -133,6 +136,7 @@ class VendasNaBase implements Vendas {
         for (var l : linhas) exigir(l.quantidade().signum() > 0 && casas(l.quantidade()) <= 4);
         documentos.trancar("fatura", fatura);
         documentos.trancar("nota", nota);
+        taxas.prender();
         var anulacao = linhas.isEmpty();
         if (anulacao && notas.temPorLiquidar(fatura)) throw new Recusa(CodigoErro.VENDA_COM_NOTA_CREDITO);
         var porEmitir = notas.preparar(nota, new NotasDeCredito.Conteudo(fatura, motivo, clock.instant().truncatedTo(ChronoUnit.MILLIS), linhas));

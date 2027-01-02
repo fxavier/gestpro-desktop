@@ -253,7 +253,7 @@ public class SerieDocumento extends TableImpl<SerieDocumentoRecord> {
             Internal.createCheck(this, DSL.name("serie_documento_check"), "(((ultimo_hash IS NULL) = (ultimo_hash_completo IS NULL)))", true),
             Internal.createCheck(this, DSL.name("serie_documento_check1"), "(((encerrada_em IS NULL) = (encerrada_por IS NULL)))", true),
             Internal.createCheck(this, DSL.name("serie_documento_proximo_numero_check"), "((proximo_numero >= 1))", true),
-            Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'FATURA_RECIBO'::text, 'NOTA_CREDITO'::text, 'NOTA_DEBITO'::text, 'VENDA'::text, 'SESSAO_CAIXA'::text, 'CONTAGEM_STOCK'::text])))", true)
+            Internal.createCheck(this, DSL.name("serie_documento_tipo_check"), "((tipo = ANY (ARRAY['FATURA'::text, 'FATURA_RECIBO'::text, 'NOTA_CREDITO'::text, 'NOTA_DEBITO'::text, 'VENDA'::text, 'SESSAO_CAIXA'::text, 'CONTAGEM_STOCK'::text, 'REQUISICAO_COMPRA'::text, 'COTACAO_RFQ'::text, 'PEDIDO_COMPRA'::text, 'CONTA_PAGAR'::text, 'PAGAMENTO'::text])))", true)
         );
     }
 

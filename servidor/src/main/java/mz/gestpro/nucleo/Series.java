@@ -8,10 +8,10 @@ public interface Series {
     /**
      * Dá o número seguinte da série do ano de Maputo de {@code data}. A série fica trancada até ao fim da transacção,
      * por isso chama-se depois de todas as verificações: se a transacção falhar, o número não se gasta.
-     * Cria a série desse ano se faltar e for o ano corrente ou o seguinte. Outros anos: {@code SERIE_NAO_ENCONTRADA}.
+     * Cria a série desse ano se faltar e for o ano corrente ou o seguinte, e também o anterior nos tipos de Compras. Outros anos: {@code SERIE_NAO_ENCONTRADA}.
      * Recusa com {@code SERIES_POR_CONFIRMAR} ou {@code REGISTO_DE_SERIES_INDISPONIVEL} se o Registo externo o mandar, e com
      * esta última também depois do COMMIT: o documento existe, mas ainda não pode sair (docs/contratos/servidor.md).
-     * Recusa com {@code DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE} um dia de Maputo anterior ao do último documento.
+     * Recusa com {@code DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE} um dia de Maputo anterior ao do último documento, salvo nos tipos de Compras.
      */
     Numero numerar(Tipo tipo, Instant data);
 
@@ -45,16 +45,39 @@ public interface Series {
     }
 
     enum Tipo {
-        FATURA("FAT"), FATURA_RECIBO("FR"), NOTA_CREDITO("NC"), NOTA_DEBITO("ND"), VENDA("VND"), SESSAO_CAIXA("CXS"), CONTAGEM_STOCK("CTG");
+        FATURA("FAT", Regra.FISCAL), FATURA_RECIBO("FR", Regra.FISCAL), NOTA_CREDITO("NC", Regra.FISCAL), NOTA_DEBITO("ND", Regra.FISCAL),
+        VENDA("VND", Regra.DA_CASA), SESSAO_CAIXA("CXS", Regra.DA_CASA), CONTAGEM_STOCK("CTG", Regra.DA_CASA),
+        REQUISICAO_COMPRA("REQ", Regra.DE_COMPRAS), COTACAO_RFQ("RFQ", Regra.DE_COMPRAS), PEDIDO_COMPRA("PC", Regra.DE_COMPRAS),
+        CONTA_PAGAR("CP", Regra.DE_COMPRAS), PAGAMENTO("PAG", Regra.DE_COMPRAS);
+
+        /** O que se exige aos números. Os de Compras seguem documentos de outros, que chegam com a data deles. */
+        private enum Regra { FISCAL, DA_CASA, DE_COMPRAS }
 
         private final String prefixo;
+        private final Regra regra;
 
-        Tipo(String prefixo) {
+        Tipo(String prefixo, Regra regra) {
             this.prefixo = prefixo;
+            this.regra = regra;
         }
 
         public String prefixo() {
             return prefixo;
+        }
+
+        /** Cada documento encadeia-se no hash do anterior. */
+        public boolean comCadeia() {
+            return regra == Regra.FISCAL;
+        }
+
+        /** Recusa-se uma data anterior à do último documento. */
+        public boolean datasCrescentes() {
+            return regra != Regra.DE_COMPRAS;
+        }
+
+        /** Uma factura de Dezembro pode ser a primeira desse ano que se regista, já em Janeiro. */
+        public boolean nasceNoAnoAnterior() {
+            return regra == Regra.DE_COMPRAS;
         }
     }
 

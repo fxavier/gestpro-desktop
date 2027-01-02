@@ -12,6 +12,9 @@ public interface TaxasDeIva {
      */
     void exigirVigentes(Set<BigDecimal> taxas, Instant data);
 
+    /** Só a tranca de {@link #exigirVigentes}, para quem não lê taxas mas vai tomar o período, o caixa ou o stock: depois deles já era tarde. */
+    void prender();
+
     /**
      * Os dois dias contam, e são de Maputo.
      *
