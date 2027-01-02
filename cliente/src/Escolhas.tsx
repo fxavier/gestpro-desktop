@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { Escolha, Espera } from './comum';
-import { usePedir } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { Escolher } from './Escolher';
 import type { Esquemas } from './servidor';
 
@@ -71,6 +71,39 @@ export function EscolhaDeProduto({
       caminho="/produtos"
       detalhe={(p) => p.sku}
       escolher={escolher}
+    />
+  );
+}
+
+/** Um fornecedor para um formulário ou um filtro. Sem permissão para os consultar, diz porque não se escolhe. */
+export function EscolhaDeFornecedor({
+  rotulo = 'Fornecedor',
+  fornecedor,
+  escolher,
+  desactivados,
+}: {
+  rotulo?: string;
+  fornecedor?: Esquemas['Fornecedor'];
+  escolher: (fornecedor?: Esquemas['Fornecedor']) => void;
+  desactivados?: boolean;
+}) {
+  const { pode } = useSessao();
+  if (!pode('fornecedores:ver')) return <p className="aviso">Não tem permissão para consultar fornecedores.</p>;
+  return fornecedor ? (
+    <p>
+      Fornecedor: {fornecedor.nome}{' '}
+      <button type="button" className="secundario" autoFocus onClick={() => escolher(undefined)}>
+        Mudar de fornecedor
+      </button>
+    </p>
+  ) : (
+    <Escolher<Esquemas['Fornecedor']>
+      rotulo={rotulo}
+      foco={rotulo}
+      caminho="/fornecedores"
+      detalhe={(f) => `NUIT ${f.nuit}`}
+      escolher={escolher}
+      desactivados={desactivados}
     />
   );
 }

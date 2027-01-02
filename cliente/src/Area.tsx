@@ -20,6 +20,7 @@ import { Clientes } from './Clientes';
 import { Contingencia } from './Contingencia';
 import { Balancete, Lancamento, LancamentosDaConta } from './Contabilidade';
 import { ContaCorrente } from './ContaCorrente';
+import { AntiguidadeDasContas, ContaAPagar, ContasAPagar } from './ContasAPagar';
 import { ContasBancarias } from './ContasBancarias';
 import { Erro, Espera, Titulo } from './comum';
 import { Conta } from './Conta';
@@ -129,6 +130,9 @@ function criarRouter() {
       rota('/clientes/$id/conta-corrente', ContaCorrente),
       rota('/clientes/$id/historico', Historico),
       rota('/fornecedores', Fornecedores),
+      rota('/contas-a-pagar', ContasAPagar),
+      rota('/contas-a-pagar/antiguidade', AntiguidadeDasContas),
+      rota('/contas-a-pagar/$id', ContaAPagar),
       rota('/contas-bancarias', ContasBancarias),
       rota('/stock', Stock),
       rota('/movimentos', Movimentos),
@@ -278,6 +282,7 @@ function MenuDeAreas() {
   const inventario = usavel('INVENTARIO');
   const caixa = usavel('CAIXA');
   const pos = usavel('VENDAS_POS');
+  const compras = usavel('COMPRAS');
   const comPos = useOferece('VENDAS_POS');
   // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
   const comStock = useOferece('INVENTARIO');
@@ -287,6 +292,8 @@ function MenuDeAreas() {
     { para: '/produtos', nome: 'Produtos', visivel: pode('produtos:ver') },
     { para: '/categorias', nome: 'Categorias', visivel: !soVende && pode('produtos:ver') },
     { para: '/fornecedores', nome: 'Fornecedores', visivel: pode('fornecedores:ver') },
+    // Com ou sem Compras: o que se deve paga-se sempre.
+    { para: '/contas-a-pagar', nome: 'Contas a pagar', visivel: pode('fornecedores:ver') },
     { para: '/contas-bancarias', nome: 'Contas bancárias', visivel: pode('financas:banca:contas:leitura') },
     { para: '/balancete', nome: 'Balancete', visivel: !soVende && pode('financas:relatorios:leitura') },
     { para: '/facturas', nome: 'Facturas', visivel: faturacao && pode('faturacao:ver') },
