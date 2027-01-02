@@ -19,29 +19,31 @@ const APURAMENTO: Esquemas['ApuramentoDoIva'] = {
   id: 'a0000000-0000-0000-0000-000000000001',
   versao: 1,
   liquidado: '1776.80',
-  dedutivel: '0.00',
+  dedutivel: '8.00',
   regularizacoes: '-16.00',
   creditoAnterior: '100.00',
-  saldo: '1660.80',
+  saldo: '1652.80',
   semIvaDasCompras: true,
   lancamento: 'dddddddd-0000-0000-0000-000000000009',
   linhas: [
     { conta: '44331', taxa: '0.16', base: '11105.00', imposto: '1776.80' },
     { conta: '44331', taxa: '0', base: '750.00', imposto: '0.00' },
     { conta: '44341', imposto: '-16.00' },
-    { conta: '4437', imposto: '1660.80' },
+    { conta: '4437', imposto: '1652.80' },
   ],
   em: '2027-03-02T08:00:00Z',
   ...QUEM,
 };
-const DECLARADO = { ...APURAMENTO, declaracao: { entregueEm: '2027-03-09', referencia: 'M-77/2027' } };
+const DECLARADO = { ...APURAMENTO, declaracao: { entregueEm: '2027-03-09', referencia: 'M-77/2027', ...QUEM, porNome: 'Rui Declara', em: '2027-03-10T06:30:00Z' } };
+/** Estornado o primeiro, e apurado outra vez com mais um papel. */
+const OUTRA_VEZ = { ...APURAMENTO, id: 'a0000000-0000-0000-0000-000000000002', versao: 2, liquidado: '1792.80', saldo: '1668.80' };
 const FECHO: Esquemas['FechoDoPeriodo'] = {
   id: 'f0000000-0000-0000-0000-000000000001',
   versao: 1,
   apuramento: APURAMENTO.id,
   balancete: [
     { conta: '411', debitos: '5631.80', creditos: '0.00', saldo: '5731.80' },
-    { conta: '711', debitos: '0.00', creditos: '4855.00', saldo: '-4855.00' },
+    { conta: '711', debitos: '0.00', creditos: '4855.00', saldo: '4855.00' },
   ],
   semCustoDasVendas: true,
   em: '2027-03-09T10:00:00Z',
@@ -124,13 +126,17 @@ it('um mês saltado aparece fechado, com a razão por extenso e sem nada para fa
   expect(ecra.getByText('Fechado')).toBeVisible();
   expect(ecra.getByText(/Mês saltado: o IVA de um mês mais recente já está apurado.*não se apura nem se fecha/)).toBeVisible();
   expect(ecra.queryByRole('button', { name: /Apurar|Estornar|declaração|Fechar|Reabrir/ })).not.toBeInTheDocument();
+  expect(ecra.queryByRole('heading', { name: 'Fecho do mês' })).not.toBeInTheDocument();
 });
 
 it('o apuramento mostra as linhas, o saldo por extenso, quem o fez e o que não entra, e nunca diz «a pagar»', async () => {
   const { simulador } = servidor(APURADO);
   await abrirMes(simulador);
   const iva = regiao('Apuramento do IVA');
-  expect(iva.getByText('Saldo').nextSibling).toHaveTextContent(/1\s?660,80 MT, a favor do Estado/);
+  expect(iva.getByText('Saldo').nextSibling).toHaveTextContent(/1\s?652,80 MT, a favor do Estado/);
+  expect(iva.getByText('IVA dedutível').nextSibling).toHaveTextContent(/^8,00 MT$/);
+  expect(iva.getAllByText('Regularizações')[0]?.nextSibling).toHaveTextContent(/^-16,00 MT$/);
+  expect(iva.getByText('Crédito do mês anterior').nextSibling).toHaveTextContent(/^100,00 MT$/);
   expect(iva.getByText('Apurado').nextSibling).toHaveTextContent(/02\/03\/27.*10:00.*por Ana Admin/);
   expect(iva.getByText(/Não entra o IVA das compras/)).toBeVisible();
   const linhas = within(iva.getByRole('table', { name: 'Linhas do apuramento' })).getAllByRole('row');
@@ -148,12 +154,21 @@ it.each([
   expect(regiao('Apuramento do IVA').getByText('Saldo').nextSibling).toHaveTextContent(texto);
 });
 
-it('uma divergência nas linhas mostra-se e explica-se', async () => {
-  const linhas = [{ conta: '44331', taxa: '0.16', base: '100.00', imposto: '16.50', divergencia: '0.50' }];
+it.each([
+  ['0.50', /^IVA das vendas, lançado sem documento.*Divergência: 0,50 MT/, /Há 0,50 MT de IVA lançado a mais do que o dos documentos: mostre-o ao contabilista/],
+  ['-0.50', /^IVA das vendas, lançado sem documento.*Divergência: -0,50 MT/, /Há 0,50 MT de IVA lançado a menos do que o dos documentos: mostre-o ao contabilista/],
+])('uma divergência de %s diz-se na linha do que se lançou sem documento, e explica-se', async (divergencia, linha, explicacao) => {
+  const linhas = [
+    { conta: '44331', taxa: '0.16', base: '100.00', imposto: '16.00' },
+    { conta: '44331', imposto: divergencia, divergencia },
+  ];
   await abrirMes(servidor({ ...APURADO, apuramento: { ...APURAMENTO, linhas } }).simulador);
   const iva = regiao('Apuramento do IVA');
-  expect(iva.getByRole('columnheader', { name: 'Divergência (MT)' })).toBeVisible();
-  expect(iva.getByText(/mostre-a ao contabilista/)).toBeVisible();
+  const [, primeira, segunda] = within(iva.getByRole('table', { name: 'Linhas do apuramento' })).getAllByRole('row');
+  expect(primeira).toHaveTextContent(/^IVA liquidado nas vendas/);
+  expect(primeira).not.toHaveTextContent(/Divergência/);
+  expect(segunda).toHaveTextContent(linha);
+  expect(iva.getByText(explicacao)).toBeVisible();
 });
 
 it('do apuramento vai-se ao lançamento dele, só com permissão', async () => {
@@ -166,13 +181,15 @@ it('a declaração e o fecho mostram-se com o balancete gravado, quem fechou e o
   const aceite = 'Documento de teste, visto pelo suporte';
   await abrirMes(servidor({ ...FECHADO, apuramento: DECLARADO, fecho: { ...FECHO, integridadeAceite: aceite } }).simulador);
   expect(regiao('Apuramento do IVA').getByText('Declaração').nextSibling).toHaveTextContent('Entregue em 09/03/2027, referência M-77/2027');
+  expect(regiao('Apuramento do IVA').getByText('Declaração registada').nextSibling).toHaveTextContent(/10\/03\/27.*08:30.*por Rui Declara/);
   const fecho = regiao('Fecho do mês');
   expect(fecho.getByText('Fechado em').nextSibling).toHaveTextContent(/09\/03\/27.*12:00.*por Zeca Contas/);
   expect(fecho.getByText(/Não tem o custo das vendas/)).toBeVisible();
   expect(fecho.getByText(new RegExp(aceite))).toBeVisible();
   const linhas = within(fecho.getByRole('table', { name: 'Balancete guardado' })).getAllByRole('row');
   expect(linhas[1]).toHaveTextContent(/411.*5\s?631,80.*0,00.*5\s?731,80/);
-  expect(linhas[2]).toHaveTextContent(/711.*-4\s?855,00/);
+  expect(linhas[2]).toHaveTextContent(/711.*0,00.*4\s?855,00.*4\s?855,00/);
+  expect(linhas[2]).not.toHaveTextContent('-');
 });
 
 it('a última reabertura diz quem, quando e porquê', async () => {
@@ -215,6 +232,11 @@ it('por PIN não há nada disto', async () => {
 const APURAR = [...VER, 'financas:iva:apurar'];
 const DECLARAR = [...VER, 'financas:iva:declarar'];
 const clicar = async (u: UserEvent, nome: string) => u.click(await screen.findByRole('button', { name: nome }));
+/** A pergunta só aparece depois de se pedir o mês outra vez, e tem o nome do botão. */
+const perguntar = async (u: UserEvent, nome: string) => {
+  await clicar(u, nome);
+  await screen.findByRole('region', { name: nome });
+};
 const enviados = (s: Simulador, caminho: string) =>
   s.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/contabilidade/periodos/${MES}${caminho}`).map((p) => p.corpo);
 const consultas = (s: Simulador) => s.pedidos.filter((p) => p.caminho === `/contabilidade/periodos/${MES}`).length;
@@ -227,6 +249,8 @@ it('apurar mostra logo o apuramento, e antes avisa das facturas em papel', async
   };
   const utilizador = await abrirMes(simulador);
   expect(screen.getByText(/Registe primeiro as facturas em papel com data deste mês/)).toBeVisible();
+  expect(screen.getByText(/já não entram documentos com data deste mês nem dos anteriores/)).toBeVisible();
+  expect(screen.getByText(/Um mês anterior sem apuramento fica saltado/)).toBeVisible();
   await clicar(utilizador, 'Apurar o IVA');
   expect(await screen.findByText('IVA apurado. Confira as linhas e o saldo.')).toHaveFocus();
   expect(screen.getByRole('table', { name: 'Linhas do apuramento' })).toBeVisible();
@@ -279,7 +303,7 @@ it('estornar pede o motivo e confirmação, e o mês fica aberto', async () => {
     return resposta(200, estado.mes);
   };
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Estornar o apuramento');
+  await perguntar(utilizador, 'Estornar o apuramento');
   expect(screen.getByRole('heading', { name: 'Estornar o apuramento de fevereiro de 2027?' })).toHaveFocus();
   expect(enviados(simulador, '/iva/estorno')).toEqual([]);
   await preencher(utilizador, { Motivo: '  Faltava uma factura em papel ' });
@@ -295,7 +319,7 @@ it('um motivo curto demais fica no campo, com o que se escreveu', async () => {
   const mensagem = 'Tem de ter entre 10 e 500 caracteres.';
   simulador.rotas['POST /contabilidade/periodos/{mes}/iva/estorno'] = () => recusa('PEDIDO_INVALIDO', 400, { motivo: mensagem });
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Estornar o apuramento');
+  await perguntar(utilizador, 'Estornar o apuramento');
   await preencher(utilizador, { Motivo: 'engano' });
   await clicar(utilizador, 'Confirmar o estorno');
   await waitFor(() => expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription(expect.stringContaining(mensagem)));
@@ -306,7 +330,7 @@ it('estornar com o IVA de um mês mais recente apurado: diz porquê e fecha o fo
   const { simulador } = servidor(APURADO, APURAR);
   simulador.rotas['POST /contabilidade/periodos/{mes}/iva/estorno'] = () => recusa('PERIODO_SEGUINTE_APURADO', 409);
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Estornar o apuramento');
+  await perguntar(utilizador, 'Estornar o apuramento');
   await preencher(utilizador, { Motivo: 'Faltava uma factura' });
   const antes = consultas(simulador);
   await clicar(utilizador, 'Confirmar o estorno');
@@ -322,13 +346,13 @@ it('declarar diz que é definitivo, e depois já não se estorna', async () => {
     return resposta(200, estado.mes);
   };
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Registar a declaração');
+  await perguntar(utilizador, 'Registar a declaração');
   expect(screen.getByText(/É definitivo/)).toBeVisible();
   expect(screen.getByText(/O GestPro não entrega nada à AT/)).toBeVisible();
   await preencher(utilizador, { 'Entregue em': '2027-03-09', Referência: 'M-77/2027' });
   await clicar(utilizador, 'Confirmar a declaração');
   expect(await screen.findByText('Declaração registada.')).toHaveFocus();
-  expect(enviados(simulador, '/iva/declaracao')).toEqual([{ entregueEm: '2027-03-09', referencia: 'M-77/2027' }]);
+  expect(enviados(simulador, '/iva/declaracao')).toEqual([{ apuramento: APURAMENTO.id, entregueEm: '2027-03-09', referencia: 'M-77/2027' }]);
   expect(screen.queryByRole('button', { name: 'Registar a declaração' })).not.toBeInTheDocument();
   const estornar = screen.getByRole('button', { name: 'Estornar o apuramento' });
   expect(estornar).toBeDisabled();
@@ -339,7 +363,7 @@ it('uma declaração entregue antes de o mês acabar não se envia; a futura rec
   const { simulador } = servidor(APURADO, DECLARAR);
   simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => recusa('PEDIDO_INVALIDO', 400);
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Registar a declaração');
+  await perguntar(utilizador, 'Registar a declaração');
   await preencher(utilizador, { 'Entregue em': '2027-02-27', Referência: 'M-77/2027' });
   await clicar(utilizador, 'Confirmar a declaração');
   const erro = /Indique um dia entre 28\/02\/2027 e hoje/;
@@ -358,7 +382,7 @@ it('uma declaração já registada por outro: diz-se e mostra-se a dele', async 
     return recusa('IVA_JA_DECLARADO', 409);
   };
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Registar a declaração');
+  await perguntar(utilizador, 'Registar a declaração');
   await preencher(utilizador, { 'Entregue em': '2027-03-10', Referência: 'X' });
   await clicar(utilizador, 'Confirmar a declaração');
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.IVA_JA_DECLARADO);
@@ -400,11 +424,14 @@ it('em Leitura consulta-se, e as acções dizem porque não se fazem', async () 
   expect(screen.getByRole('table', { name: 'Linhas do apuramento' })).toBeVisible();
 });
 
-it('com o relógio atrasado não se apura', async () => {
-  const { simulador } = servidor({}, APURAR);
+it.each([
+  ['Apurar o IVA', {}],
+  ['Fechar o mês', APURADO],
+])('com o relógio atrasado, «%s» não se pode', async (nome, mes) => {
+  const { simulador } = servidor(mes, [...APURAR, 'financas:fechar_periodo']);
   simulador.rotas['GET /licenca'] = () => resposta(200, { ...LICENCA_VALIDA, relogioRecuado: true });
   await abrirMes(simulador);
-  const botao = screen.getByRole('button', { name: 'Apurar o IVA' });
+  const botao = screen.getByRole('button', { name: nome });
   await waitFor(() => expect(botao).toBeDisabled());
   expect(botao).toHaveAccessibleDescription(MENSAGENS_ERRO.RELOGIO_RECUADO);
 });
@@ -478,6 +505,14 @@ it('a verificação em falta faz-se daqui, e o que ela achar aparece logo', asyn
   expect(regiao(FALTA).getByRole('listitem')).toHaveTextContent(/não batem certo/);
 });
 
+it('antes de o mês acabar não se oferece a verificação: não servia para o fecho', async () => {
+  vi.setSystemTime(new Date('2027-02-20T08:00:00Z'));
+  await abrirMes(servidor({ impedimentos: [T('INTEGRIDADE_POR_VERIFICAR')] }, [...VER, 'faturacao:leitura']).simulador);
+  const item = within(regiao(FALTA).getByRole('listitem'));
+  expect(item.getByText(/Falta verificar as facturas/)).toBeVisible();
+  expect(item.queryByRole('button', { name: 'Verificar agora' })).not.toBeInTheDocument();
+});
+
 it('enquanto verifica, di-lo; e se falhar, diz porquê', async () => {
   const { simulador } = servidor({ ...APURADO, impedimentos: [T('INTEGRIDADE_POR_VERIFICAR')] }, [...VER, 'faturacao:leitura']);
   const { promessa, entregar } = adiada();
@@ -515,12 +550,13 @@ const responder = async (u: UserEvent, resposta: 'Sim' | 'Não') =>
   u.click(within(screen.getByRole('group', { name: PAPEIS })).getByRole('radio', { name: resposta }));
 const corposDoFecho = (s: Simulador) => enviados(s, '/fecho') as Esquemas['NovoFecho'][];
 
-/** Fecha como o servidor verdadeiro: o mesmo `id` devolve o que há. */
+/** Fecha como o servidor verdadeiro: o mesmo `id` devolve o fecho, e recusa-se se entretanto se reabriu. */
 function comFecho(mes: Partial<Detalhe> = APURADO, permissoes = FECHAR) {
   const { simulador, estado } = servidor(mes, permissoes);
   const usados = new Set<string>();
   const fechar = (corpo: unknown) => {
     const { id, integridadeAceite } = corpo as Esquemas['NovoFecho'];
+    if (usados.has(id) && estado.mes.fecho?.id !== id) return recusa('OPERACAO_JA_REGISTADA', 409);
     if (!usados.has(id)) estado.mes = { ...FECHADO, apuramento: estado.mes.apuramento, fecho: { ...FECHO, id, integridadeAceite }, impedimentos: [] };
     usados.add(id);
     return resposta<Detalhe>(201, estado.mes);
@@ -536,7 +572,7 @@ function comFecho(mes: Partial<Detalhe> = APURADO, permissoes = FECHAR) {
 it('antes de fechar lê-se o que o fecho não tem, e responde-se pelas facturas em papel', async () => {
   const { simulador } = comFecho();
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   expect(screen.getByRole('heading', { name: 'Fechar fevereiro de 2027?' })).toHaveFocus();
   const pergunta = regiao('Fechar o mês');
   expect(pergunta.getByText(/não entra nenhum lançamento com data deste mês nem dos anteriores/)).toBeVisible();
@@ -556,7 +592,7 @@ it('antes de fechar lê-se o que o fecho não tem, e responde-se pelas facturas 
 it('com papéis por registar diz como se registam, e só fecha sem eles quem o disser', async () => {
   const { simulador } = comFecho(APURADO, [...FECHAR, 'faturacao:contingencia:registar']);
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Sim');
   const pergunta = regiao('Fechar o mês');
   expect(pergunta.getByText(/estorne o apuramento, registe-as e apure outra vez/)).toBeVisible();
@@ -569,7 +605,7 @@ it('com papéis por registar diz como se registam, e só fecha sem eles quem o d
 
 it('com o IVA já declarado, os papéis já não entram e o fecho não se desfaz: diz as duas coisas', async () => {
   const utilizador = await abrirMes(comFecho({ ...APURADO, apuramento: DECLARADO }).simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   const pergunta = regiao('Fechar o mês');
   expect(pergunta.getByText(/já está declarado.*já não se reabre/)).toBeVisible();
   await responder(utilizador, 'Sim');
@@ -594,7 +630,7 @@ it('os impedimentos que vêm na recusa aparecem um a um, mesmo que já não se c
     });
   };
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   expect(await screen.findByText(MENSAGENS_ERRO.PERIODO_COM_IMPEDIMENTOS)).toBeVisible();
@@ -609,7 +645,7 @@ it('se a resposta do fecho se perder, repetir leva o mesmo id, mesmo saindo do e
   const { simulador, fechar } = comFecho();
   simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   expect(await screen.findByText(/Não se sabe se o mês ficou fechado. Repetir não o fecha duas vezes/)).toBeVisible();
@@ -619,7 +655,7 @@ it('se a resposta do fecho se perder, repetir leva o mesmo id, mesmo saindo do e
   simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => fechar(corpo);
   await utilizador.click(screen.getByRole('link', { name: 'Ver todos os meses' }));
   await utilizador.click(await screen.findByRole('link', { name: TITULO }));
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   await screen.findByText(/^Mês fechado/);
@@ -636,15 +672,15 @@ it('um fecho que afinal ficou feito, e depois se reabriu, não gasta o id no fec
     return Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
   };
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   await screen.findByRole('table', { name: 'Balancete guardado' });
-  await clicar(utilizador, 'Reabrir o mês');
+  await perguntar(utilizador, 'Reabrir o mês');
   await preencher(utilizador, { Motivo: 'Faltava um recebimento' });
   await clicar(utilizador, 'Confirmar a reabertura');
   await screen.findByText(/^Mês reaberto/);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   expect(await screen.findByText(/^Mês fechado/)).toBeVisible();
@@ -662,12 +698,14 @@ it('se outro reabriu o mês entretanto, a repetição não passa por fecho, e a 
     return Promise.reject({ codigo: 'RESPOSTA_INVALIDA' });
   };
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   await screen.findByText(/Não se sabe se o mês ficou fechado/);
   await clicar(utilizador, 'Confirmar o fecho');
-  expect(await screen.findByText(/o seu pedido tinha fechado este mês, mas depois alguém o reabriu/i)).toBeVisible();
+  expect(await screen.findByRole('alert')).toHaveTextContent(/o seu pedido tinha fechado este mês, mas entretanto foi reaberto/i);
+  expect(screen.queryByText(MENSAGENS_ERRO.OPERACAO_JA_REGISTADA)).not.toBeInTheDocument();
+  expect(screen.getByText('Última reabertura')).toBeVisible();
   expect(screen.queryByText(/^Mês fechado/)).not.toBeInTheDocument();
   await clicar(utilizador, 'Confirmar o fecho');
   await screen.findByText(/^Mês fechado/);
@@ -679,7 +717,7 @@ it('se outro reabriu o mês entretanto, a repetição não passa por fecho, e a 
 it('com a verificação em falha, quem pode reabrir fecha com motivo, e só se o aceitar', async () => {
   const { simulador } = comFecho({ ...APURADO, impedimentos: [T('INTEGRIDADE_FALHADA')] }, [...FECHAR, ...REABRIR]);
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   const confirmar = screen.getByRole('button', { name: 'Confirmar o fecho' });
   expect(confirmar).toBeDisabled();
@@ -707,7 +745,7 @@ it('aceitar a verificação não deixa passar o resto que falte', async () => {
 it('reabrir pede motivo, diz que o IVA continua apurado, e mostra quem reabriu', async () => {
   const { simulador } = comFecho(FECHADO, REABRIR);
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Reabrir o mês');
+  await perguntar(utilizador, 'Reabrir o mês');
   expect(screen.getByRole('heading', { name: 'Reabrir fevereiro de 2027?' })).toHaveFocus();
   expect(screen.getByText(/O IVA continua apurado.*é preciso também estornar o apuramento/)).toBeVisible();
   await preencher(utilizador, { Motivo: 'Faltava um recebimento' });
@@ -721,7 +759,7 @@ it('com um mês mais recente fechado, reabrir é recusado e diz qual reabrir pri
   const { simulador } = comFecho(FECHADO, REABRIR);
   simulador.rotas['POST /contabilidade/periodos/{mes}/reabertura'] = () => recusa('PERIODO_SEGUINTE_FECHADO', 409);
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Reabrir o mês');
+  await perguntar(utilizador, 'Reabrir o mês');
   await preencher(utilizador, { Motivo: 'Faltava um recebimento' });
   await clicar(utilizador, 'Confirmar a reabertura');
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_SEGUINTE_FECHADO);
@@ -782,7 +820,7 @@ it('se a rede cair a meio do fecho, o que se respondeu fica, e repetir leva o me
   const { simulador, fechar } = comFecho();
   simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => Promise.reject({ codigo: 'SERVIDOR_INACESSIVEL' });
   const utilizador = await abrirMes(simulador);
-  await clicar(utilizador, 'Fechar o mês');
+  await perguntar(utilizador, 'Fechar o mês');
   await responder(utilizador, 'Não');
   await clicar(utilizador, 'Confirmar o fecho');
   simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = ({ corpo }) => fechar(corpo);
@@ -791,4 +829,165 @@ it('se a rede cair a meio do fecho, o que se respondeu fica, e repetir leva o me
   await screen.findByText(/^Mês fechado/);
   const [primeiro, segundo] = corposDoFecho(simulador).map((c) => c.id);
   expect(segundo).toBe(primeiro);
+});
+
+it('o mapa do IVA guarda-se num ficheiro, também em Leitura, e diz-se onde ficou', async () => {
+  const { simulador } = servidor(APURADO);
+  simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_EM_LEITURA);
+  simulador.rotas['GET /contabilidade/periodos/{mes}/iva/mapa'] = () => Promise.resolve({ estado: 200, corpo: { ficheiro: '/t/iva.csv' } });
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Guardar o mapa do IVA (CSV)');
+  expect(await screen.findByText('Ficheiro guardado em /t/iva.csv')).toHaveFocus();
+});
+
+it('se o apuramento já tiver sido estornado, o mapa diz porque não sai, e sem apuramento não se oferece', async () => {
+  const { simulador, estado } = servidor(APURADO);
+  simulador.rotas['GET /contabilidade/periodos/{mes}/iva/mapa'] = () => {
+    estado.mes = { ...ABERTO, impedimentos: [] };
+    return Promise.resolve(recusa('PERIODO_NAO_APURADO', 409));
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Guardar o mapa do IVA (CSV)');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_NAO_APURADO);
+  expect(screen.queryByRole('button', { name: 'Guardar o mapa do IVA (CSV)' })).not.toBeInTheDocument();
+});
+
+it.each([
+  ['Registar a declaração', APURADO],
+  ['Estornar o apuramento', APURADO],
+  ['Fechar o mês', APURADO],
+  ['Reabrir o mês', FECHADO],
+] as const)('«%s» pede o mês outra vez, e a confirmação mostra o que veio', async (nome, mes) => {
+  const { simulador, estado } = servidor(mes, [...APURAR, ...DECLARAR, ...FECHAR, ...REABRIR]);
+  const utilizador = await abrirMes(simulador);
+  const antes = consultas(simulador);
+  await perguntar(utilizador, nome);
+  expect(consultas(simulador)).toBe(antes + 1);
+  let pergunta = regiao(nome);
+  expect(pergunta.getByText('Apuramento').nextSibling).toHaveTextContent(/^Versão 1, de 02\/03\/27.*10:00, por Ana Admin/);
+  expect(pergunta.getByText('Saldo').nextSibling).toHaveTextContent(/1\s?652,80 MT, a favor do Estado/);
+  expect(pergunta.getByText('Declaração').nextSibling).toHaveTextContent('Por registar');
+  expect(pergunta.queryByText(/mudou/)).not.toBeInTheDocument();
+  await clicar(utilizador, 'Voltar');
+
+  estado.mes = { ...estado.mes, apuramento: OUTRA_VEZ };
+  await perguntar(utilizador, nome);
+  pergunta = regiao(nome);
+  expect(pergunta.getByText(/Este mês mudou desde o que estava a ver/)).toBeVisible();
+  expect(pergunta.getByText('Apuramento').nextSibling).toHaveTextContent(/^Versão 2/);
+  expect(pergunta.getByText('Saldo').nextSibling).toHaveTextContent(/1\s?668,80 MT/);
+});
+
+it('fechar um mês já declarado mostra a declaração na confirmação', async () => {
+  const utilizador = await abrirMes(comFecho({ ...APURADO, apuramento: DECLARADO }).simulador);
+  await perguntar(utilizador, 'Fechar o mês');
+  expect(regiao('Fechar o mês').getByText('Declaração').nextSibling).toHaveTextContent('Entregue em 09/03/2027, referência M-77/2027');
+});
+
+it('sem se conseguir pedir o mês outra vez, não se confirma nada', async () => {
+  const { simulador } = servidor(APURADO, DECLARAR);
+  const utilizador = await abrirMes(simulador);
+  simulador.rotas['GET /contabilidade/periodos/{mes}'] = () => recusa('ERRO_INTERNO', 500);
+  await clicar(utilizador, 'Registar a declaração');
+  expect(await screen.findByText(/Não se conseguiu ver como está este mês agora/)).toBeVisible();
+  expect(screen.queryByRole('region', { name: 'Registar a declaração' })).not.toBeInTheDocument();
+});
+
+it.each([
+  ['Registar a declaração', APURADO, { ...APURADO, apuramento: DECLARADO }],
+  ['Estornar o apuramento', APURADO, ABERTO],
+  ['Fechar o mês', APURADO, { ...APURADO, impedimentos: [T('CAIXA_ABERTO', { terminais: TERMINAIS })] }],
+  ['Reabrir o mês', FECHADO, APURADO],
+] as const)('se entretanto já não se puder «%s», não se pergunta: diz-se que mudou', async (nome, antes, agora) => {
+  const { simulador, estado } = servidor(antes, [...APURAR, ...DECLARAR, ...FECHAR, ...REABRIR]);
+  const utilizador = await abrirMes(simulador);
+  estado.mes = { impedimentos: [], ...agora } as Detalhe;
+  await clicar(utilizador, nome);
+  expect(await screen.findByRole('alert')).toHaveTextContent(/Este mês mudou desde o que estava a ver/);
+  expect(screen.queryByRole('region', { name: nome })).not.toBeInTheDocument();
+});
+
+it('se o IVA se apurou outra vez antes de confirmar, mostra os valores novos, e só a confirmação seguinte os declara', async () => {
+  const { simulador, estado } = servidor(APURADO, DECLARAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = ({ corpo }) => {
+    if ((corpo as Esquemas['NovaDeclaracaoDoIva']).apuramento === OUTRA_VEZ.id) {
+      estado.mes = { ...APURADO, apuramento: { ...DECLARADO, ...OUTRA_VEZ }, impedimentos: [] };
+      return resposta(200, estado.mes);
+    }
+    estado.mes = { ...APURADO, apuramento: OUTRA_VEZ, impedimentos: [] };
+    return recusa('PERIODO_NAO_APURADO', 409);
+  };
+  const utilizador = await abrirMes(simulador);
+  await perguntar(utilizador, 'Registar a declaração');
+  await preencher(utilizador, { 'Entregue em': '2027-03-09', Referência: 'M-77/2027' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/O IVA deste mês foi apurado outra vez.*A declaração não ficou registada/);
+  const pergunta = regiao('Registar a declaração');
+  expect(pergunta.getByText('Apuramento').nextSibling).toHaveTextContent(/^Versão 2/);
+  expect(pergunta.getByText('Saldo').nextSibling).toHaveTextContent(/1\s?668,80 MT/);
+  expect(screen.getByLabelText('Referência')).toHaveValue('M-77/2027');
+  await clicar(utilizador, 'Confirmar a declaração');
+  expect(await screen.findByText('Declaração registada.')).toHaveFocus();
+  expect(enviados(simulador, '/iva/declaracao').map((c) => (c as Esquemas['NovaDeclaracaoDoIva']).apuramento)).toEqual([APURAMENTO.id, OUTRA_VEZ.id]);
+});
+
+it('se o apuramento se estornou antes de confirmar, diz-se, e já não há o que declarar', async () => {
+  const { simulador, estado } = servidor(APURADO, DECLARAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => {
+    estado.mes = { ...ABERTO, impedimentos: [] };
+    return recusa('PERIODO_NAO_APURADO', 409);
+  };
+  const utilizador = await abrirMes(simulador);
+  await perguntar(utilizador, 'Registar a declaração');
+  await preencher(utilizador, { 'Entregue em': '2027-03-09', Referência: 'M-77/2027' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/O apuramento que viu foi estornado.*A declaração não ficou registada/);
+  expect(screen.queryByRole('region', { name: 'Registar a declaração' })).not.toBeInTheDocument();
+});
+
+it('se o mês já foi reaberto e fechado outra vez por outro, a repetição di-lo na mesma', async () => {
+  const { simulador, estado } = comFecho();
+  const fechar = () => {
+    estado.mes = { ...FECHADO, impedimentos: [] };
+    return recusa('OPERACAO_JA_REGISTADA', 409);
+  };
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => fechar();
+  const utilizador = await abrirMes(simulador);
+  await perguntar(utilizador, 'Fechar o mês');
+  await responder(utilizador, 'Não');
+  await clicar(utilizador, 'Confirmar o fecho');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/entretanto foi reaberto/);
+  expect(screen.getByRole('table', { name: 'Balancete guardado' })).toBeVisible();
+});
+
+it('uma recusa do fecho não apaga o motivo que se escreveu', async () => {
+  const { simulador } = comFecho({ ...APURADO, impedimentos: [T('INTEGRIDADE_FALHADA')] }, [...FECHAR, ...REABRIR]);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/fecho'] = () => recusa('PERIODO_COM_IMPEDIMENTOS', 409);
+  const utilizador = await abrirMes(simulador);
+  const aceitar = async () => {
+    await perguntar(utilizador, 'Fechar o mês');
+    await responder(utilizador, 'Não');
+    await utilizador.click(screen.getByRole('checkbox', { name: /Aceito fechar/ }));
+  };
+  await aceitar();
+  await preencher(utilizador, { 'Motivo para fechar assim': 'Visto com o suporte' });
+  await clicar(utilizador, 'Confirmar o fecho');
+  await screen.findByRole('alert');
+  await aceitar();
+  expect(screen.getByLabelText('Motivo para fechar assim')).toHaveValue('Visto com o suporte');
+});
+
+it.each([
+  ['fechado', FECHADO],
+  ['saltado', { ...ABERTO, estado: 'FECHADO', saltado: true } as Periodo],
+])('num mês %s não se lê que o mês ainda pode mudar', async (_, mes) => {
+  await abrirMes(servidor(mes, [...VER, 'faturacao:exportar']).simulador);
+  const documentos = regiao('Documentos do mês');
+  expect(documentos.queryByText(/O mês ainda pode mudar/)).not.toBeInTheDocument();
+  expect(documentos.getByText(/Enquanto o mês estiver fechado, os documentos dele não mudam/)).toBeVisible();
+});
+
+it('num mês por fechar lê-se que ainda pode mudar', async () => {
+  await abrirMes(servidor(APURADO, [...VER, 'faturacao:exportar']).simulador);
+  expect(regiao('Documentos do mês').getByText(/O mês ainda pode mudar/)).toBeVisible();
 });

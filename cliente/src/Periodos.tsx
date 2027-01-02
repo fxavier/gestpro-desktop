@@ -110,9 +110,24 @@ export function Mes() {
 
 const FECHADO = 'Mês fechado. O balancete ficou guardado.';
 
+/** Um aviso que se dá na página, porque o formulário já não tem razão de ser. */
+class NaPagina extends Error {
+  override name = 'Aviso';
+}
+const naPagina = (mensagem: string) => new NaPagina(mensagem);
+
 /** Estas deixam o formulário aberto: corrige-se ou repete-se. As outras falam do estado do mês, e ele muda com elas. */
 const ficaNoFormulario = (falha: unknown) =>
-  !(falha instanceof Recusa) || falha.codigo === 'PEDIDO_INVALIDO' || falha.estado >= 500;
+  !(falha instanceof NaPagina) && (!(falha instanceof Recusa) || falha.codigo === 'PEDIDO_INVALIDO' || falha.estado >= 500);
+
+type Acto = 'estornar' | 'declarar' | 'fechar' | 'reabrir';
+/** O que se confirma é o que se leu agora, e não muda enquanto a pergunta estiver aberta. */
+type Pergunta = { acto: Acto; visto: Detalhe; mudou: boolean };
+
+const MUDOU = 'Este mês mudou desde o que estava a ver.';
+
+const assinatura = ({ estado, apuramento, fecho }: Detalhe) =>
+  [estado, apuramento?.id, apuramento?.declaracao?.em, fecho?.id].join();
 
 function DetalheDoMes({ mes }: { mes: string }) {
   const pedir = usePedir();
@@ -126,14 +141,24 @@ function DetalheDoMes({ mes }: { mes: string }) {
     queryKey: ['periodos', mes],
     queryFn: () => pedir<Detalhe>('GET', `/contabilidade/periodos/${mes}`),
   });
-  const [acto, setActo] = useState<'estornar' | 'declarar' | 'fechar' | 'reabrir'>();
+  const [pergunta, setPergunta] = useState<Pergunta>();
+  const [motivoDoFecho, setMotivoDoFecho] = useState('');
   const [aDecorrer, setADecorrer] = useState(false);
   const [aVerificar, setAVerificar] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [feito, setFeito] = useState('');
 
-  /** Aceite ou recusado, o que se mostra a seguir é o que o servidor disser agora. */
-  async function fazer(pedido: () => Promise<unknown>, mensagem: string, noFormulario = false) {
+  /**
+   * Aceite ou recusado, o que se mostra a seguir é o que o servidor disser agora.
+   *
+   * @param explicar o que dizer de uma recusa em vez do geral, com o mês já pedido outra vez. Um aviso fica no formulário
+   */
+  async function fazer(
+    pedido: () => Promise<unknown>,
+    mensagem: string,
+    noFormulario = false,
+    explicar: (recusa: Recusa, agora?: Detalhe) => unknown = (recusa) => recusa,
+  ) {
     setErro(null);
     setFeito('');
     setADecorrer(true);
@@ -151,24 +176,47 @@ function DetalheDoMes({ mes }: { mes: string }) {
     }
     await consultas.invalidateQueries();
     setADecorrer(false);
+    if (falha instanceof Recusa) {
+      const lido = consultas.getQueryState<Detalhe>(['periodos', mes]);
+      falha = explicar(falha, lido?.status === 'success' ? lido.data : undefined);
+    }
     if (falha && noFormulario && ficaNoFormulario(falha)) throw falha;
     if (falha) {
-      setActo(undefined);
+      setPergunta(undefined);
       setErro(falha);
       return;
     }
     mudarEFocar(() => {
-      setActo(undefined);
+      setPergunta(undefined);
       setFeito(typeof resultado === 'string' ? `${mensagem} ${resultado}` : mensagem);
     }, '[data-foco="feito"]');
   }
   const accao = (caminho: string, corpo?: unknown) => () => pedir('POST', `/contabilidade/periodos/${mes}${caminho}`, corpo);
-  const abrir = (qual: typeof acto) => {
+  // Uma verificação em falha é a única coisa que se pode aceitar, e só por quem também pode reabrir.
+  const falta = (d: Detalhe) => d.impedimentos.some((i) => i.codigo !== 'INTEGRIDADE_FALHADA' || !pode('financas:periodo:reabrir'));
+  const podeSer: Record<Acto, (d: Detalhe) => boolean> = {
+    estornar: (d) => d.estado === 'IVA_APURADO' && !d.apuramento?.declaracao,
+    declarar: (d) => !!d.apuramento && !d.apuramento.declaracao,
+    fechar: (d) => d.estado !== 'FECHADO' && !falta(d),
+    reabrir: (d) => !!d.fecho && !d.apuramento?.declaracao,
+  };
+  /** Antes de perguntar, pede o mês outra vez: entretanto outro Posto pode ter mexido nele. */
+  async function abrir(acto: Acto) {
     setErro(null);
     setFeito('');
-    setActo(qual);
-  };
-  const fechar = (foco: string) => mudarEFocar(() => setActo(undefined), `[data-foco="${foco}"]`);
+    setPergunta(undefined);
+    setADecorrer(true);
+    const { data: visto, error: falha } = await refetch();
+    setADecorrer(false);
+    if (falha || !visto) {
+      setErro(aviso('Não se conseguiu ver como está este mês agora, e por isso não se pode confirmar nada. Tente outra vez.'));
+    } else if (!podeSer[acto](visto)) {
+      setErro(aviso(`${MUDOU} Veja como está agora.`));
+    } else {
+      setPergunta({ acto, visto, mudou: !data || assinatura(visto) !== assinatura(data) });
+    }
+  }
+  const fechar = (foco: string) => mudarEFocar(() => setPergunta(undefined), `[data-foco="${foco}"]`);
 
   async function verificar() {
     setAVerificar(true);
@@ -176,21 +224,30 @@ function DetalheDoMes({ mes }: { mes: string }) {
     setAVerificar(false);
   }
 
+  const declarar = (apuramento: string, entregueEm: string, referencia: string) => {
+    const corpo: Esquemas['NovaDeclaracaoDoIva'] = { apuramento, entregueEm, referencia };
+    return fazer(accao('/iva/declaracao', corpo), 'Declaração registada.', true, (recusa, agora) => {
+      if (recusa.codigo !== 'PERIODO_NAO_APURADO' || !agora) return recusa;
+      if (!agora.apuramento) return naPagina('O apuramento que viu foi estornado, e o IVA deste mês está por apurar. A declaração não ficou registada.');
+      if (agora.apuramento.declaracao) return naPagina('O IVA deste mês foi apurado outra vez, e já está declarado. A sua declaração não ficou registada.');
+      setPergunta({ acto: 'declarar', visto: agora, mudou: true });
+      return aviso('O IVA deste mês foi apurado outra vez. A declaração não ficou registada: confira os valores novos antes de confirmar.');
+    });
+  };
+
   const fecho = useOperacao(`fecho ${mes}`);
   const ficouFechado = fecho.emDuvida && data?.fecho?.id === fecho.id();
   useEffect(() => {
-    // A resposta perdeu-se, mas o fecho é o nosso. Com o mesmo id, o fecho depois de uma reabertura não fazia nada.
+    // A resposta perdeu-se, mas o fecho é o nosso. Com o mesmo id, o fecho depois de uma reabertura era recusado.
     if (!ficouFechado) return;
     fecho.recomecar();
-    setActo(undefined);
+    setPergunta(undefined);
     setFeito(FECHADO);
   });
 
   const porAcabar = mes >= mesDeHoje();
   const faturacao = useModulos().data?.find((m) => m.codigo === 'FATURACAO')?.estado;
   const comFaturacao = faturacao === 'ACTIVO' || faturacao === 'LEITURA';
-  // Uma verificação em falha é a única coisa que se pode aceitar, e só por quem também pode reabrir.
-  const falta = data?.impedimentos.some((i) => i.codigo !== 'INTEGRIDADE_FALHADA' || !pode('financas:periodo:reabrir'));
   const declaracao = data?.apuramento?.declaracao;
   const nome = mesPorExtenso(mes);
   return (
@@ -221,8 +278,9 @@ function DetalheDoMes({ mes }: { mes: string }) {
             {data.estado === 'ABERTO' && pode('financas:iva:apurar') && (
               <>
                 <p>
-                  Registe primeiro as facturas em papel com data deste mês. Depois de apurar, já não se emite nem se
-                  regista nenhum documento com data dele, a não ser que se estorne o apuramento.
+                  Registe primeiro as facturas em papel com data deste mês. Depois de apurar, já não entram documentos
+                  com data deste mês nem dos anteriores, a não ser que se estorne o apuramento. Um mês anterior sem
+                  apuramento fica saltado: já não se apura nem se fecha.
                 </p>
                 <BotaoDeGravar razao={razaoComRelogio} disabled={aDecorrer} onClick={() => void fazer(accao('/iva'), 'IVA apurado. Confira as linhas e o saldo.')}>
                   Apurar o IVA
@@ -236,7 +294,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
                 </button>
               )}
               {data.apuramento && !declaracao && pode('financas:iva:declarar') && (
-                <BotaoDeGravar razao={razao} disabled={aDecorrer} data-foco="declarar" onClick={() => abrir('declarar')}>
+                <BotaoDeGravar razao={razao} disabled={aDecorrer} data-foco="declarar" onClick={() => void abrir('declarar')}>
                   Registar a declaração
                 </BotaoDeGravar>
               )}
@@ -246,13 +304,13 @@ function DetalheDoMes({ mes }: { mes: string }) {
                   razao={razao ?? (declaracao && MENSAGENS_ERRO.IVA_JA_DECLARADO)}
                   disabled={aDecorrer}
                   data-foco="estornar"
-                  onClick={() => abrir('estornar')}
+                  onClick={() => void abrir('estornar')}
                 >
                   Estornar o apuramento
                 </BotaoDeGravar>
               )}
             </div>
-            {acto === 'declarar' && data.apuramento && !declaracao && (
+            {pergunta?.acto === 'declarar' && data.apuramento && !declaracao && (
               <section aria-label="Registar a declaração">
                 <SubTitulo focar>Registar a declaração do IVA de {nome}?</SubTitulo>
                 <p>
@@ -260,6 +318,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
                   <strong>É definitivo.</strong> Depois não se altera nem se apaga, o apuramento já não se estorna e o mês,
                   depois de fechado, já não se reabre.
                 </p>
+                <Conferir {...pergunta} />
                 <Formulario
                   botao="Confirmar a declaração"
                   indisponivel={razao}
@@ -271,7 +330,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
                     if (!/^\d{4}-\d\d-\d\d$/.test(entregueEm) || entregueEm < ultimoDia(mes)) throw foraDoPrazo;
                     if (!referencia) throw recusaDoCampo('referencia', 'Indique a referência da entrega.');
                     try {
-                      await fazer(accao('/iva/declaracao', { entregueEm, referencia }), 'Declaração registada.', true);
+                      await declarar(pergunta.visto.apuramento?.id ?? '', entregueEm, referencia);
                     } catch (falha) {
                       // Um dia futuro: o servidor recusa-o sem dizer o campo.
                       const semCampos = falha instanceof Recusa && falha.codigo === 'PEDIDO_INVALIDO' && !Object.keys(falha.campos).length;
@@ -284,13 +343,14 @@ function DetalheDoMes({ mes }: { mes: string }) {
                 </Formulario>
               </section>
             )}
-            {acto === 'estornar' && data.estado === 'IVA_APURADO' && !declaracao && (
+            {pergunta?.acto === 'estornar' && data.estado === 'IVA_APURADO' && !declaracao && (
               <section aria-label="Estornar o apuramento">
                 <SubTitulo focar>Estornar o apuramento de {nome}?</SubTitulo>
                 <p>
                   Desfaz o apuramento com um lançamento contrário, e deixa emitir e registar outra vez documentos com data
                   deste mês. Para o fechar é preciso apurar de novo. Só se estorna o do último mês apurado.
                 </p>
+                <Conferir {...pergunta} />
                 <ComMotivo
                   botao="Confirmar o estorno"
                   razao={razao}
@@ -300,101 +360,113 @@ function DetalheDoMes({ mes }: { mes: string }) {
               </section>
             )}
           </Seccao>
-          <Seccao titulo="Fecho do mês">
-            {data.fecho ? <Fecho fecho={data.fecho} /> : !porqueFechado(data) && <p>Este mês não está fechado.</p>}
-            {data.reabertura && (
-              <Dados
-                linhas={[
-                  ['Última reabertura', quemEQuando(data.reabertura)],
-                  ['Motivo da reabertura', data.reabertura.motivo],
-                ]}
-              />
-            )}
-            {data.estado !== 'FECHADO' && (
-              <section aria-labelledby="falta">
-                <h3 id="falta">O que falta para fechar</h3>
-                <Impedimentos
-                  mes={mes}
-                  impedimentos={data.impedimentos}
-                  verificar={() => void verificar()}
-                  aDecorrer={aDecorrer}
-                  aVerificar={aVerificar}
-                  porAcabar={porAcabar}
+          {/* Fechado sem fecho próprio, não há aqui nada a dizer: a razão está em cima. */}
+          {(data.fecho || data.estado !== 'FECHADO') && (
+            <Seccao titulo="Fecho do mês">
+              {data.fecho ? <Fecho fecho={data.fecho} /> : <p>Este mês não está fechado.</p>}
+              {data.reabertura && (
+                <Dados
+                  linhas={[
+                    ['Última reabertura', quemEQuando(data.reabertura)],
+                    ['Motivo da reabertura', data.reabertura.motivo],
+                  ]}
                 />
-                {/* Um caixa fecha-se noutro Posto, e este ecrã não dá por isso. */}
-                <button type="button" className="secundario" onClick={() => void refetch()}>
-                  Ver outra vez o que falta
-                </button>
-              </section>
-            )}
-            <div className="accoes">
-              {data.estado !== 'FECHADO' && pode('financas:fechar_periodo') && (
-                <BotaoDeGravar
-                  razao={razaoComRelogio ?? (falta ? 'Ainda não se pode fechar. Veja em «O que falta para fechar».' : undefined)}
-                  disabled={aDecorrer}
-                  data-foco="fechar"
-                  onClick={() => abrir('fechar')}
-                >
-                  Fechar o mês
-                </BotaoDeGravar>
               )}
-              {data.fecho && pode('financas:periodo:reabrir') && (
-                <BotaoDeGravar
-                  className="secundario"
-                  razao={razao ?? (declaracao && MENSAGENS_ERRO.IVA_JA_DECLARADO)}
-                  disabled={aDecorrer}
-                  data-foco="reabrir"
-                  onClick={() => abrir('reabrir')}
-                >
-                  Reabrir o mês
-                </BotaoDeGravar>
+              {data.estado !== 'FECHADO' && (
+                <section aria-labelledby="falta">
+                  <h3 id="falta">O que falta para fechar</h3>
+                  <Impedimentos
+                    mes={mes}
+                    impedimentos={data.impedimentos}
+                    verificar={() => void verificar()}
+                    aDecorrer={aDecorrer}
+                    aVerificar={aVerificar}
+                    porAcabar={porAcabar}
+                  />
+                  {/* Um caixa fecha-se noutro Posto, e este ecrã não dá por isso. */}
+                  <button type="button" className="secundario" onClick={() => void refetch()}>
+                    Ver outra vez o que falta
+                  </button>
+                </section>
               )}
-            </div>
-            {acto === 'fechar' && data.estado !== 'FECHADO' && (
-              <Fechar
-                nome={nome}
-                declarado={!!declaracao}
-                falhada={data.impedimentos.some((i) => i.codigo === 'INTEGRIDADE_FALHADA')}
-                comContingencia={comFaturacao && pode('faturacao:contingencia:registar')}
-                emDuvida={fecho.emDuvida}
-                razao={razaoComRelogio}
-                voltar={() => fechar('fechar')}
-                enviar={(integridadeAceite) =>
-                  fazer(
-                    async () => {
-                      const corpo: Esquemas['NovoFecho'] = { id: fecho.id(), ...(integridadeAceite !== undefined && { integridadeAceite }) };
-                      const depois = await fecho.fazer(() => pedir<Detalhe>('POST', `/contabilidade/periodos/${mes}/fecho`, corpo));
-                      // O servidor devolve o fecho com este id, mesmo que já o tenham desfeito.
-                      if (depois.estado !== 'FECHADO') {
-                        throw aviso('O seu pedido tinha fechado este mês, mas depois alguém o reabriu. Veja porquê antes de o fechar outra vez.');
-                      }
-                    },
-                    FECHADO,
-                    true,
-                  )
-                }
-              />
-            )}
-            {acto === 'reabrir' && data.fecho && !declaracao && (
-              <section aria-label="Reabrir o mês">
-                <SubTitulo focar>Reabrir {nome}?</SubTitulo>
-                <p>
-                  Volta a aceitar recebimentos com data deste mês, e o balancete guardado deixa de valer. O IVA continua
-                  apurado: para emitir ou registar documentos com data deste mês é preciso também estornar o apuramento. Só
-                  se reabre o último mês fechado.
-                </p>
-                <ComMotivo
-                  botao="Confirmar a reabertura"
-                  razao={razao}
-                  voltar={() => fechar('reabrir')}
-                  enviar={(motivo) => fazer(accao('/reabertura', { motivo }), 'Mês reaberto. O IVA continua apurado.', true)}
+              <div className="accoes">
+                {data.estado !== 'FECHADO' && pode('financas:fechar_periodo') && (
+                  <BotaoDeGravar
+                    razao={razaoComRelogio ?? (falta(data) ? 'Ainda não se pode fechar. Veja em «O que falta para fechar».' : undefined)}
+                    disabled={aDecorrer}
+                    data-foco="fechar"
+                    onClick={() => void abrir('fechar')}
+                  >
+                    Fechar o mês
+                  </BotaoDeGravar>
+                )}
+                {data.fecho && pode('financas:periodo:reabrir') && (
+                  <BotaoDeGravar
+                    className="secundario"
+                    razao={razao ?? (declaracao && MENSAGENS_ERRO.IVA_JA_DECLARADO)}
+                    disabled={aDecorrer}
+                    data-foco="reabrir"
+                    onClick={() => void abrir('reabrir')}
+                  >
+                    Reabrir o mês
+                  </BotaoDeGravar>
+                )}
+              </div>
+              {pergunta?.acto === 'fechar' && data.estado !== 'FECHADO' && (
+                <Fechar
+                  nome={nome}
+                  conferir={<Conferir {...pergunta} />}
+                  motivo={motivoDoFecho}
+                  escrever={setMotivoDoFecho}
+                  declarado={!!declaracao}
+                  falhada={data.impedimentos.some((i) => i.codigo === 'INTEGRIDADE_FALHADA')}
+                  comContingencia={comFaturacao && pode('faturacao:contingencia:registar')}
+                  emDuvida={fecho.emDuvida}
+                  razao={razaoComRelogio}
+                  voltar={() => fechar('fechar')}
+                  enviar={(integridadeAceite) =>
+                    fazer(
+                      async () => {
+                        const corpo: Esquemas['NovoFecho'] = { id: fecho.id(), ...(integridadeAceite !== undefined && { integridadeAceite }) };
+                        await fecho.fazer(() => pedir<Detalhe>('POST', `/contabilidade/periodos/${mes}/fecho`, corpo));
+                        setMotivoDoFecho('');
+                      },
+                      FECHADO,
+                      true,
+                      (recusa, agora) => {
+                        if (recusa.codigo !== 'OPERACAO_JA_REGISTADA') return recusa;
+                        // O id só serve para um fecho, e esse desfez-se: o próximo leva outro.
+                        fecho.recomecar();
+                        return (agora?.estado === 'FECHADO' ? naPagina : aviso)(
+                          'O seu pedido tinha fechado este mês, mas entretanto foi reaberto. Veja porquê antes de o fechar outra vez.',
+                        );
+                      },
+                    )
+                  }
                 />
-              </section>
-            )}
-          </Seccao>
+              )}
+              {pergunta?.acto === 'reabrir' && data.fecho && !declaracao && (
+                <section aria-label="Reabrir o mês">
+                  <SubTitulo focar>Reabrir {nome}?</SubTitulo>
+                  <p>
+                    Volta a aceitar recebimentos com data deste mês, e o balancete guardado deixa de valer. O IVA continua
+                    apurado: para emitir ou registar documentos com data deste mês é preciso também estornar o apuramento. Só
+                    se reabre o último mês fechado.
+                  </p>
+                  <Conferir {...pergunta} />
+                  <ComMotivo
+                    botao="Confirmar a reabertura"
+                    razao={razao}
+                    voltar={() => fechar('reabrir')}
+                    enviar={(motivo) => fazer(accao('/reabertura', { motivo }), 'Mês reaberto. O IVA continua apurado.', true)}
+                  />
+                </section>
+              )}
+            </Seccao>
+          )}
           {comFaturacao && pode('faturacao:exportar') && (
             <Seccao titulo="Documentos do mês">
-              <ParaOContabilista mes={mes} />
+              <ParaOContabilista mes={mes} fechado={data.estado === 'FECHADO'} />
             </Seccao>
           )}
         </>
@@ -403,8 +475,29 @@ function DetalheDoMes({ mes }: { mes: string }) {
   );
 }
 
+function Conferir({ visto: { apuramento: a }, mudou }: Pergunta) {
+  return (
+    <>
+      {mudou && <p className="aviso urgente">{MUDOU} Confira os valores de agora.</p>}
+      {a && (
+        <Dados
+          linhas={[
+            ['Apuramento', `Versão ${a.versao}, de ${quemEQuando(a)}`],
+            ['Saldo', saldoPorExtenso(a.saldo)],
+            ['Declaração', declaradoEm(a)],
+          ]}
+        />
+      )}
+    </>
+  );
+}
+
 function Fechar(props: {
   nome: string;
+  conferir: ReactNode;
+  /** O motivo escrito numa tentativa anterior: uma recusa não o apaga. */
+  motivo: string;
+  escrever: (motivo: string) => void;
   declarado: boolean;
   falhada: boolean;
   comContingencia: boolean;
@@ -434,6 +527,7 @@ function Fechar(props: {
           ? 'O IVA deste mês já está declarado: depois de fechado, o mês já não se reabre.'
           : 'Só um administrador o reabre, com um motivo, e só enquanto o IVA não for declarado.'}
       </p>
+      {props.conferir}
       <div className="aviso">
         <p>É o fecho do IVA e das receitas, não um resultado:</p>
         <ul>
@@ -485,6 +579,8 @@ function Fechar(props: {
                 rotulo="Motivo para fechar assim"
                 name="integridadeAceite"
                 maxLength={500}
+                value={props.motivo}
+                onChange={(e) => props.escrever(e.target.value)}
                 ajuda="Pelo menos 10 caracteres. Fica no fecho e na auditoria."
               />
             )}
@@ -523,6 +619,9 @@ function Seccao({ titulo, children }: { titulo: string; children: ReactNode }) {
 
 const quemEQuando = ({ em, porNome }: { em: string; porNome: string }) => `${diaEHora(em)}, por ${porNome || 'utilizador desconhecido'}`;
 
+const declaradoEm = ({ declaracao: d }: Esquemas['ApuramentoDoIva']) =>
+  d ? `Entregue em ${porExtenso(d.entregueEm)}, referência ${d.referencia}` : 'Por registar';
+
 function saldoPorExtenso(saldo: string) {
   if (/^-?0+\.0+$/.test(saldo)) return `${emDinheiro(saldo)} MT: nada a favor do Estado nem da empresa`;
   return saldo.startsWith('-')
@@ -540,9 +639,10 @@ const DESCRICOES: Record<string, string> = {
 function Apuramento({ apuramento: a }: { apuramento: Esquemas['ApuramentoDoIva'] }) {
   const linhas = a.linhas.flatMap((l) => {
     const descricao = DESCRICOES[l.conta.slice(0, 4)];
-    return descricao ? [{ ...l, descricao }] : [];
+    const semDocumento = l.conta === '44331' && !l.taxa && !l.base;
+    return descricao ? [{ ...l, descricao: semDocumento ? 'IVA das vendas, lançado sem documento' : descricao }] : [];
   });
-  const diverge = linhas.some((l) => l.divergencia);
+  const divergencia = linhas.find((l) => l.divergencia)?.divergencia;
   return (
     <>
       <Dados
@@ -553,12 +653,8 @@ function Apuramento({ apuramento: a }: { apuramento: Esquemas['ApuramentoDoIva']
           ['Crédito do mês anterior', `${emDinheiro(a.creditoAnterior)} MT`],
           ['Saldo', saldoPorExtenso(a.saldo)],
           ['Apurado', quemEQuando(a)],
-          [
-            'Declaração',
-            a.declaracao
-              ? `Entregue em ${porExtenso(a.declaracao.entregueEm)}, referência ${a.declaracao.referencia}`
-              : 'Por registar',
-          ],
+          ['Declaração', declaradoEm(a)],
+          ['Declaração registada', a.declaracao && quemEQuando(a.declaracao)],
         ]}
       />
       {a.semIvaDasCompras && (
@@ -572,7 +668,7 @@ function Apuramento({ apuramento: a }: { apuramento: Esquemas['ApuramentoDoIva']
           <table aria-label="Linhas do apuramento">
             <thead>
               <tr>
-                {['Descrição', 'Conta', 'Taxa', 'Base (MT)', 'IVA (MT)', ...(diverge ? ['Divergência (MT)'] : [])].map((nome) => (
+                {['Descrição', 'Conta', 'Taxa', 'Base (MT)', 'IVA (MT)'].map((nome) => (
                   <th key={nome} scope="col">
                     {nome}
                   </th>
@@ -582,20 +678,26 @@ function Apuramento({ apuramento: a }: { apuramento: Esquemas['ApuramentoDoIva']
             <tbody>
               {linhas.map((l) => (
                 <tr key={`${l.conta} ${l.taxa}`}>
-                  <th scope="row">{l.descricao}</th>
+                  <th scope="row">
+                    {l.descricao}
+                    {/* Aqui, e não numa coluna: num ecrã estreito a última ficava fora de vista. */}
+                    {l.divergencia && <small> Divergência: {emDinheiro(l.divergencia)} MT</small>}
+                  </th>
                   <td>{l.conta}</td>
                   <td className="numero">{l.taxa && emPercentagem(l.taxa)}</td>
                   <td className="numero">{l.base && emDinheiro(l.base)}</td>
                   <td className="numero">{emDinheiro(l.imposto)}</td>
-                  {diverge && <td className="numero">{l.divergencia && emDinheiro(l.divergencia)}</td>}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
       )}
-      {diverge && (
-        <p className="aviso">Há uma divergência entre o IVA dos documentos e o que dão a base e a taxa: mostre-a ao contabilista.</p>
+      {divergencia && (
+        <p className="aviso">
+          Há {emDinheiro(divergencia.replace('-', ''))} MT de IVA lançado a {divergencia.startsWith('-') ? 'menos' : 'mais'} do
+          que o dos documentos: mostre-o ao contabilista.
+        </p>
       )}
       {a.lancamento && <VerLancamento id={a.lancamento} />}
     </>
