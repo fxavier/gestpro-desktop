@@ -122,6 +122,7 @@ Módulo `COMPRAS`, menos as de `/contas-a-pagar`, que são `NUCLEO`. Nenhuma pas
 - Quem recebe cria a dívida sem ter permissão de contas a pagar, como no gespro: é consequência da recepção, não uma escolha de quem recebe.
 - Criar e receber devolvem os valores calculados no servidor. O Posto nunca manda subtotais, totais, taxa de uma linha com produto, nem o valor da dívida.
 - O pagamento em numerário traz `abrirGaveta`, com a regra de `Gaveta.impulso`.
+- **Em Leitura o menu «Circuitos» não aparece a ninguém:** só o vê quem tem `compras:configurar`, que então não é efectiva. Cada documento mostra os seus níveis e decisões, e os circuitos vão na exportação integral.
 - Levam Auditoria os circuitos, a edição de requisição e de pedido, submeter e converter uma requisição, enviar, responder e adjudicar uma cotação, enviar, confirmar e pôr em trânsito um pedido, e todos os cancelamentos e fechos em falta. As decisões, recepções e pagamentos já dizem quem os fez.
 
 ## 6. Regras que os contratos fixam
