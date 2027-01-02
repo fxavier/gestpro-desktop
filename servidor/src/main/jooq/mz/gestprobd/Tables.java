@@ -83,6 +83,7 @@ import mz.gestprobd.tables.RegistoAcesso;
 import mz.gestprobd.tables.RegistoAuditoria;
 import mz.gestprobd.tables.RegistoExterno;
 import mz.gestprobd.tables.Relogio;
+import mz.gestprobd.tables.Renovacao;
 import mz.gestprobd.tables.RequisicaoCompra;
 import mz.gestprobd.tables.RequisicaoCompraLinha;
 import mz.gestprobd.tables.Restauro;
@@ -503,6 +504,11 @@ public class Tables {
      * The table <code>relogio</code>.
      */
     public static final Relogio RELOGIO = Relogio.RELOGIO;
+
+    /**
+     * The table <code>renovacao</code>.
+     */
+    public static final Renovacao RENOVACAO = Renovacao.RENOVACAO;
 
     /**
      * The table <code>requisicao_compra</code>.

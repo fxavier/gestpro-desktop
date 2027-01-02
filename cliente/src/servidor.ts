@@ -179,6 +179,8 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
     'Esta Instalação e a Licença não condizem: uma serve só para experimentar e a outra para trabalhar a sério. Importe a Licença certa.',
   ACTUALIZACAO_EM_CURSO: 'O servidor está a ser actualizado. Espere uns minutos e tente outra vez. Não o desligue.',
   DEMASIADAS_DESCARGAS: 'Há outros Postos a descarregar a actualização. Tente daqui a pouco.',
+  LICENCA_EM_FALTA: 'Importe primeiro a Licença desta Instalação: é ela que diz se a numeração é de ensaio.',
+  RENOVACAO_INDISPONIVEL: 'A renovação pela internet está desligada, ou esta versão não a tem. Importe o ficheiro da Licença.',
   DOCUMENTO_NOUTRO_ESTADO: 'O documento já não está no estado que esta operação exige.',
   CIRCUITO_EM_USO: 'Já existe um circuito com esse nome.',
   CIRCUITO_ACTIVO_REPETIDO: 'Já há um circuito activo para este tipo de documento.',

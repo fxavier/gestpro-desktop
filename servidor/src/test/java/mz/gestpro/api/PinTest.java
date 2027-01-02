@@ -29,7 +29,7 @@ import org.springframework.test.context.TestPropertySource;
 @Import(EndpointsDeTeste.AprovacoesDeTeste.class)
 class PinTest extends CenarioDaApi {
     /** Tudo a que um caixa entrado por PIN chega. Acrescentar uma linha é uma decisão. */
-    private static final Set<String> POR_PIN = Set.of("consultarSessao", "sair", "listarModulos", "consultarLicenca",
+    private static final Set<String> POR_PIN = Set.of("consultarSessao", "sair", "listarModulos", "consultarLicenca", "listarAvisos",
         "listarTerminais", "listarSessoesDeCaixa", "abrirCaixa", "consultarSessaoDeCaixa", "listarMovimentosDeCaixa", "reforcarCaixa", "sangrarCaixa", "fecharCaixa", "cancelarCaixa",
         "abrirSessaoPos", "fecharSessaoPos", "procurarProdutosPos", "listarVendas", "vender", "consultarVenda", "devolverVenda",
         "imprimirDocumento", "imprimirNotaDeCredito", "imprimirNotaDeDebito", "registarResultado", "folhaDeTeste", "imprimirResumoDeCaixa");

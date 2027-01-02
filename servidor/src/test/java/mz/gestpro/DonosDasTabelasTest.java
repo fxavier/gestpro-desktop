@@ -20,6 +20,7 @@ class DonosDasTabelasTest {
         entry("desbloqueio_aplicado", "licenciamento"),
         entry("modulo_desligado", "licenciamento"),
         entry("periodo_provisorio", "licenciamento"),
+        entry("renovacao", "licenciamento"),
         entry("utilizador", "identidade"),
         entry("falha_entrada", "identidade"),
         entry("permissao", "identidade"),
