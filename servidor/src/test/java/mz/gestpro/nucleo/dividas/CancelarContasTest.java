@@ -40,6 +40,23 @@ class CancelarContasTest extends CenarioDeDividas {
         registada(factura(numero, List.of("0.16 1000 160")));
     }
 
+    /** Quem saiu da empresa continua a ser quem pagou e quem cancelou. */
+    @Test
+    void oNomeDeQuemPagouOuCancelouFicaDepoisDeDesactivado() {
+        var saiu = entrarComo("ADMIN");
+        var id = feito(200, pedir("GET", "/sessao", saiu, null)).texto("id");
+        var paga = registada(conta()).texto("id");
+        feito(201, pedir("POST", "/contas-a-pagar/" + paga + "/pagamentos", saiu, porBanco("1", "CHEQUE", contaBancaria("BANCO", "121"))));
+        var cancelada = registada(conta()).texto("id");
+        feito(200, pedir("POST", "/contas-a-pagar/" + cancelada + "/cancelamento", saiu, java.util.Map.of("motivo", "Engano")));
+        feito(204, pedir("DELETE", "/utilizadores/" + id + "/activacao", admin, null));
+
+        var pagamento = consultar(paga).corpo().get("pagamentos").get(0);
+        assertThat(List.of(pagamento.get("autor").asString(), pagamento.get("porNome").asString())).containsExactly(id, "Uma Pessoa");
+        var fim = consultar(cancelada).corpo().get("cancelamento");
+        assertThat(List.of(fim.get("por").asString(), fim.get("porNome").asString())).containsExactly(id, "Uma Pessoa");
+    }
+
     @Test
     void semMotivoSemContaOuDeUmaRecepcaoRecusaSe() throws Exception {
         var id = registada(conta()).texto("id");
