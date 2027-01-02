@@ -419,3 +419,91 @@ it('um mês por acabar di-lo, e quem decide é o servidor', async () => {
   await clicar(utilizador, 'Apurar o IVA');
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_POR_TERMINAR);
 });
+
+const FALTA = 'O que falta para fechar';
+/** As permissões dos ecrãs a que os impedimentos levam. */
+const LA = ['financas:relatorios:leitura', 'core_tenancy:ver', 'faturacao:leitura', 'caixa:leitura'];
+const TERMINAIS = [
+  { id: 't1', nome: 'Balcão' },
+  { id: 't2', nome: 'Esplanada' },
+];
+const T = (codigo: Esquemas['Impedimento']['codigo'], dados: Esquemas['Impedimento']['dados'] = {}) => ({ codigo, dados });
+
+it.each([
+  ['IVA_POR_APURAR', T('IVA_POR_APURAR'), /O IVA deste mês está por apurar.*Apure-o em cima/, undefined],
+  ['MES_ANTERIOR_ABERTO', T('MES_ANTERIOR_ABERTO', { mes: '2026-12' }), /O mês de dezembro de 2026 está por fechar.*Feche primeiro esse mês/, 'Abrir dezembro de 2026'],
+  ['BALANCETE_DESEQUILIBRADO', T('BALANCETE_DESEQUILIBRADO'), /débitos e os créditos.*não são iguais.*contacte o suporte/, 'Ver o balancete do mês'],
+  ['SERIES_POR_CONFIRMAR', T('SERIES_POR_CONFIRMAR'), /numeração está por confirmar.*administrador/, 'Ver a numeração'],
+  ['INTEGRIDADE_POR_VERIFICAR', T('INTEGRIDADE_POR_VERIFICAR'), /Falta verificar as facturas e as notas.*depois de o mês acabar/, 'Ver a integridade das facturas'],
+  ['INTEGRIDADE_FALHADA', T('INTEGRIDADE_FALHADA'), /Há facturas ou notas que não batem certo/, 'Ver a integridade das facturas'],
+  ['CAIXA_ABERTO', T('CAIXA_ABERTO', { terminais: TERMINAIS }), /Há caixas abertos.*Balcão.*Esplanada.*Feche-os/, 'Ver as sessões de caixa'],
+] as const)('%s diz-se por extenso, com o que fazer, e a ligação só para quem lá pode entrar', async (codigo, impedimento, texto, ligacao) => {
+  const { simulador } = servidor({ impedimentos: [impedimento] }, [...APURAR, ...LA]);
+  const utilizador = await abrirMes(simulador);
+  const item = regiao(FALTA).getByRole('listitem');
+  expect(item).toHaveTextContent(texto);
+  expect(item).not.toHaveTextContent(codigo);
+  if (!ligacao) return;
+  await utilizador.click(within(item).getByRole('link', { name: ligacao }));
+  await waitFor(() => expect(screen.queryByRole('heading', { level: 1, name: TITULO })).not.toBeInTheDocument());
+});
+
+it.each([
+  ['BALANCETE_DESEQUILIBRADO', T('BALANCETE_DESEQUILIBRADO')],
+  ['SERIES_POR_CONFIRMAR', T('SERIES_POR_CONFIRMAR')],
+  ['INTEGRIDADE_POR_VERIFICAR', T('INTEGRIDADE_POR_VERIFICAR')],
+  ['INTEGRIDADE_FALHADA', T('INTEGRIDADE_FALHADA')],
+  ['CAIXA_ABERTO', T('CAIXA_ABERTO', { terminais: TERMINAIS })],
+])('%s: sem permissão no outro ecrã não há ligação nem botão', async (_, impedimento) => {
+  await abrirMes(servidor({ impedimentos: [impedimento] }).simulador);
+  const item = within(regiao(FALTA).getByRole('listitem'));
+  expect(item.queryByRole('link')).not.toBeInTheDocument();
+  expect(item.queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('quem não pode apurar lê a quem o pedir', async () => {
+  await abrirMes(servidor({ impedimentos: [T('IVA_POR_APURAR')] }).simulador);
+  expect(regiao(FALTA).getByRole('listitem')).toHaveTextContent(/Peça a quem o possa apurar/);
+});
+
+it('a verificação em falta faz-se daqui, e o que ela achar aparece logo', async () => {
+  const { simulador, estado } = servidor({ ...APURADO, impedimentos: [T('INTEGRIDADE_POR_VERIFICAR')] }, [...VER, 'faturacao:leitura']);
+  simulador.rotas['GET /faturas/integridade'] = () => {
+    estado.mes = { ...estado.mes, impedimentos: [T('INTEGRIDADE_FALHADA')] };
+    return resposta(200, { verificadas: 3, falhas: [{ numero: 'FAT/2027/000002', motivo: 'HASH_NAO_BATE' }] });
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Verificar agora');
+  expect(await screen.findByText(/^Verificação feita\./)).toHaveFocus();
+  expect(regiao(FALTA).getByRole('listitem')).toHaveTextContent(/não batem certo/);
+});
+
+it('enquanto verifica, di-lo; e se falhar, diz porquê', async () => {
+  const { simulador } = servidor({ ...APURADO, impedimentos: [T('INTEGRIDADE_POR_VERIFICAR')] }, [...VER, 'faturacao:leitura']);
+  const { promessa, entregar } = adiada();
+  simulador.rotas['GET /faturas/integridade'] = () => promessa;
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Verificar agora');
+  expect(screen.getByText(/A verificar\. Com muitos documentos pode demorar/)).toHaveAttribute('role', 'status');
+  entregar(recusa('ERRO_INTERNO', 500));
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.ERRO_INTERNO);
+});
+
+it('com a Faturação desligada não se oferece uma verificação que o servidor recusaria', async () => {
+  const permissoes = [...VER, 'faturacao:leitura', 'core_tenancy:modulos:configurar'];
+  const { simulador } = servidor({ ...APURADO, impedimentos: [T('INTEGRIDADE_POR_VERIFICAR')] }, permissoes);
+  simulador.rotas['GET /modulos'] = () => resposta(200, modulos({ FATURACAO: 'DESLIGADO' }));
+  await abrirMes(simulador);
+  const item = regiao(FALTA).getByRole('listitem');
+  expect(item).toHaveTextContent(/o Servidor também a faz sozinho/);
+  expect(within(item).queryByRole('button')).not.toBeInTheDocument();
+});
+
+it('sem nada em falta di-lo, e num mês fechado não se fala disso', async () => {
+  const { simulador, estado } = servidor(APURADO);
+  const utilizador = await abrirMes(simulador);
+  expect(regiao(FALTA).getByText('Não falta nada para fechar este mês.')).toBeVisible();
+  estado.mes = { ...FECHADO, impedimentos: [] };
+  await clicar(utilizador, 'Ver outra vez o que falta');
+  await waitFor(() => expect(screen.queryByRole('region', { name: FALTA })).not.toBeInTheDocument());
+});

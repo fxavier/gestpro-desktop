@@ -7,6 +7,7 @@ import { VerLancamento } from './Contabilidade';
 import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem } from './dinheiro';
 import { recusaDoCampo } from './formularios';
+import { Impedimentos } from './Impedimentos';
 import { diaEHora, mesPorExtenso, paraCampo, porExtenso, ultimoDia } from './maputo';
 import { SubTitulo } from './Registos';
 import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
@@ -122,6 +123,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
   });
   const [acto, setActo] = useState<'estornar' | 'declarar'>();
   const [aDecorrer, setADecorrer] = useState(false);
+  const [aVerificar, setAVerificar] = useState(false);
   const [erro, setErro] = useState<unknown>(null);
   const [feito, setFeito] = useState('');
 
@@ -157,6 +159,13 @@ function DetalheDoMes({ mes }: { mes: string }) {
   };
   const fechar = (foco: string) => mudarEFocar(() => setActo(undefined), `[data-foco="${foco}"]`);
 
+  async function verificar() {
+    setAVerificar(true);
+    await fazer(() => pedir('GET', '/faturas/integridade'), 'Verificação feita. O que falta para fechar já está actualizado.');
+    setAVerificar(false);
+  }
+
+  const porAcabar = mes >= mesDeHoje();
   const declaracao = data?.apuramento?.declaracao;
   const nome = mesPorExtenso(mes);
   return (
@@ -179,7 +188,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
           <Dados linhas={[['Estado', <strong>{ESTADOS[data.estado]}</strong>]]} />
           {porqueFechado(data) && <p className="aviso">{porqueFechado(data)}</p>}
           {/* Só se diz: o relógio deste Posto pode estar errado, e quem decide é o servidor. */}
-          {data.estado !== 'FECHADO' && mes >= mesDeHoje() && (
+          {data.estado !== 'FECHADO' && porAcabar && (
             <p className="aviso">Este mês ainda não acabou: só se apura e se fecha depois de {porExtenso(ultimoDia(mes))}.</p>
           )}
           <Seccao titulo="Apuramento do IVA">
@@ -270,6 +279,23 @@ function DetalheDoMes({ mes }: { mes: string }) {
                   ['Motivo da reabertura', data.reabertura.motivo],
                 ]}
               />
+            )}
+            {data.estado !== 'FECHADO' && (
+              <section aria-labelledby="falta">
+                <h3 id="falta">O que falta para fechar</h3>
+                <Impedimentos
+                  mes={mes}
+                  impedimentos={data.impedimentos}
+                  verificar={() => void verificar()}
+                  aDecorrer={aDecorrer}
+                  aVerificar={aVerificar}
+                  porAcabar={porAcabar}
+                />
+                {/* Um caixa fecha-se noutro Posto, e este ecrã não dá por isso. */}
+                <button type="button" className="secundario" onClick={() => void refetch()}>
+                  Ver outra vez o que falta
+                </button>
+              </section>
             )}
           </Seccao>
         </>
