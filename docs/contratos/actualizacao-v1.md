@@ -118,7 +118,7 @@ Operação HTTP: nenhuma. O resultado aparece em `/avisos` e no diagnóstico. Pr
 | `GET /postos/actualizacao?sistema=&arquitectura=&formato=&versao=` | CONSULTA, pública, sem Posto | manifesto (200) ou 204 |
 | `GET /postos/actualizacao/pacote?sistema=&arquitectura=&formato=` | CONSULTA, pública, sem Posto | o ficheiro, em fluxo |
 
-`sistema` `windows` ou `linux`; `arquitectura` `x86_64`; `formato` `nsis` ou `deb`. Outro valor: 204 e, no pacote, `NAO_ENCONTRADO`. Sem sessão porque um Posto antigo é bloqueado antes do login. Os valores escolhem numa lista fixa; nunca entram num caminho. No máximo 2 descargas ao mesmo tempo (`DEMASIADAS_DESCARGAS`, 429, com `Retry-After`).
+`sistema` `windows` ou `linux`; `arquitectura` `x86_64`; `formato` `nsis` ou `deb`. Outro valor: 204 e, no pacote, `NAO_ENCONTRADO`. Sem sessão porque um Posto antigo é bloqueado antes do login. Os valores escolhem numa lista fixa; nunca entram num caminho. No máximo 2 descargas ao mesmo tempo (`DEMASIADAS_DESCARGAS`, 429, com `Retry-After`). Cada uma tem no máximo 30 minutos **também no Servidor**, que passados eles a corta e liberta o lugar: sem isso, dois Postos parados a meio impediam os outros de se actualizar. Prova-se com um cliente que deixa de ler.
 
 ```json
 { "version": "1.1.0", "url": "https://<servidor>:8443/api/v1/postos/actualizacao/pacote?…", "signature": "<conteúdo do .sig>" }
