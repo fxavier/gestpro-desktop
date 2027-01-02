@@ -409,7 +409,7 @@ export interface paths {
         /**
          * @description CONTINUAR segue do último número que o registo prova, e os que a base perdeu ficam marcados como perdidos no restauro: SEM_PROVA se o registo faltar, for ilegível, de outra Instalação ou de outra história, mesmo que os números pareçam certos. Também SEM_PROVA se o destino das cópias já mostrou, desde que há o que decidir, que o registo está atrasado: tirar a pen ou pôr outra não o desfaz. DESTINO_DAS_COPIAS_INDISPONIVEL se ele não responder: repete-se, ou encerra-se.
          *     ENCERRAR fecha todas as séries abertas e abre outras com quatro caracteres ao acaso no nome, até ao ano seguinte. As que nascerem depois herdam esse nome.
-         *     LICENCA_EM_FALTA, só ao encerrar numa base que ainda não tem natureza, sem Licença desta Instalação nem a que veio na cópia: importa-se primeiro. Ainda não se dá: vem com as séries de ensaio (`servidor.md`).
+         *     LICENCA_EM_FALTA, só ao encerrar numa base que ainda não tem natureza, sem Licença desta Instalação nem a que veio na cópia: importa-se primeiro.
          *     NAO_ENCONTRADO se não houver nada por decidir. ENCERRAR aceita-se também sem nada por decidir quando há uma série aberta, sem números, com data mínima posterior a hoje, que encerrar solta (não há documentos desse tipo e ano com data futura): encerrou-se com o relógio adiantado, e as emissões dão DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE. REGISTO_DE_SERIES_INDISPONIVEL sem `decidido` nos detalhes: nada se decidiu. Com ele, a decisão ficou tomada mas o registo não se gravou: se vier também `repetir`, é preciso repetir a decisão; se não, acerta-se na emissão seguinte.
          */
         post: operations["decidirSeries"];
@@ -3245,7 +3245,7 @@ export interface components {
             baseDados: "OK" | "INDISPONIVEL";
             /** @description Versão do servidor. O Posto só opera com a mesma versão maior e menor (x.y) */
             versao: string;
-            /** @description A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Ainda não se envia. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava */
+            /** @description A base é de ensaio: nada do que emite tem valor fiscal, e todos os ecrãs o dizem. Falta também quando a base de dados não responde, e então mantém-se o que já se mostrava */
             ensaio?: boolean;
         };
         Avisos: {

@@ -45,7 +45,7 @@ Nunca vão palavras-passe, PIN, testemunhos, chaves, códigos nem o conteúdo da
 
 `GET /faturacao/documentos-do-mes/csv?mes=AAAA-MM` dá os documentos de `listarDocumentosDoMes` num CSV: uma linha por documento, com `base_<taxa>` e `iva_<taxa>` para cada taxa que o mês tenha. **Não é o ficheiro oficial da AT**, cujo formato não se conhece; o nome do ficheiro di-lo (`nao-oficial`). Segue as regras da Faturação: com o módulo desligado ou Indisponível não responde, e fica a exportação integral.
 
-Por fazer: uma última coluna, `marca`, com «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» em todas as linhas de uma base de ensaio, e vazia nas outras. **[R]** Vai sempre, para o ficheiro ter as mesmas colunas nas duas; e vai em cada linha, porque uma folha de cálculo ordena-se, filtra-se e junta-se a outras. Ver «Marca de ensaio» em `servidor.md`.
+A última coluna é `marca`, com «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» em todas as linhas de uma base de ensaio, e vazia nas outras. **[R]** Vai sempre, para o ficheiro ter as mesmas colunas nas duas; e vai em cada linha, porque uma folha de cálculo ordena-se, filtra-se e junta-se a outras. Ver «Marca de ensaio» em `servidor.md`.
 
 - Os valores são os do documento, sempre positivos. `efeito` é por quanto se multiplicam para somar o mês: `1`, `-1` numa nota de crédito e `0` num documento cancelado, mesmo que o cancelamento seja de outro mês.
 - `data_emissao` e `cancelado_em` são só o dia, `AAAA-MM-DD`, em Maputo.
