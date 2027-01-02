@@ -2375,7 +2375,6 @@ paths:
       x-modulo: COMPRAS
       x-classe: EMISSAO
       x-permissao: compras:pedido:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/ConversaoEmPedido' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PedidoDeCompra' } } } }

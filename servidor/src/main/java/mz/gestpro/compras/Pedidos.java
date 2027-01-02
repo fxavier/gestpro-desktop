@@ -105,6 +105,8 @@ class Pedidos {
     private final Clock clock;
     private final DocumentosDeCompra documentos;
     private final Aprovacoes aprovacoes;
+    private final Requisicoes requisicoes;
+    private final Cotacoes cotacoes;
     private final Fornecedores fornecedores;
     private final Produtos produtos;
     private final TaxasDeIva taxas;
@@ -112,11 +114,13 @@ class Pedidos {
     private final ContasAPagar contas;
     private final Auditoria auditoria;
 
-    Pedidos(DSLContext bd, Clock clock, DocumentosDeCompra documentos, Aprovacoes aprovacoes, Fornecedores fornecedores, Produtos produtos, TaxasDeIva taxas, Series series, ContasAPagar contas, Auditoria auditoria) {
+    Pedidos(DSLContext bd, Clock clock, DocumentosDeCompra documentos, Aprovacoes aprovacoes, Requisicoes requisicoes, Cotacoes cotacoes, Fornecedores fornecedores, Produtos produtos, TaxasDeIva taxas, Series series, ContasAPagar contas, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
         this.aprovacoes = aprovacoes;
+        this.requisicoes = requisicoes;
+        this.cotacoes = cotacoes;
         this.fornecedores = fornecedores;
         this.produtos = produtos;
         this.taxas = taxas;
@@ -136,6 +140,28 @@ class Pedidos {
         exigirActivo(n.fornecedor());
         if (n.linhas().stream().anyMatch(l -> l.liquido().signum() < 0)) throw new Recusa(CodigoErro.DESCONTO_EXCEDE_A_LINHA);
         return gravar(id, n.fornecedor(), n.data(), n.cabecalho(), comTaxas(n.linhas(), n.data()), null, null, autor);
+    }
+
+    /** As linhas são as da cotação e os preços os do vencedor. Cancelar depois o pedido não devolve a requisição. */
+    Pedido converter(UUID id, UUID requisicao, UUID cotacao, UUID autor) {
+        documentos.trancar("pedido", id);
+        var gravado = bd.fetchOne(PEDIDO_COMPRA, PEDIDO_COMPRA.ID.eq(id));
+        if (gravado != null) {
+            if (!cotacao.equals(gravado.getCotacao()) || !requisicao.equals(gravado.getRequisicao())) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+            return pedido(gravado);
+        }
+        requisicoes.converter(requisicao, autor);
+        var p = cotacoes.adjudicada(cotacao, requisicao);
+        exigirActivo(p.fornecedor());
+        var agora = Campos.instante(clock.instant());
+        var normal = p.linhas().stream().allMatch(l -> l.produto() != null) ? null : taxas.vigente("NORMAL", agora);
+        var linhas = IntStream.range(0, p.linhas().size()).mapToObj(i -> {
+            var l = p.linhas().get(i);
+            if (l.produto() == null && normal == null) throw new Recusa(CodigoErro.TAXA_IVA_SEM_VIGENCIA);
+            return new Linha(l.produto(), l.descricao(), l.unidadeMedida(), l.quantidade(), p.precos().get(i), new BigDecimal("0.00"), l.produto() == null ? normal : null, null);
+        }).toList();
+        var cabecalho = new Cabecalho(Objects.requireNonNullElse(p.condicoesPagamento(), "30 dias"), p.prazoEntregaDias(), documentos.hoje().plusDays(p.prazoEntregaDias()), "A definir", null);
+        return gravar(id, p.fornecedor(), agora, cabecalho, comTaxas(linhas, agora), requisicao, cotacao, autor);
     }
 
     private void exigirActivo(UUID fornecedor) {

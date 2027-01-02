@@ -77,6 +77,8 @@ class OperacoesDePedidos {
         }
     }
 
+    record Conversao(@NotNull(message = FALTA) UUID id, @NotNull(message = FALTA) UUID requisicao, @NotNull(message = FALTA) UUID cotacao) {}
+
     record DadosDoPedido(@NotNull(message = FALTA) @Pattern(regexp = DE_1_A_200, message = DE_1_A_200_INVALIDO) String condicoesPagamento,
         @NotNull(message = FALTA) @Min(value = 1, message = PRAZO_INVALIDO) @Max(value = 365, message = PRAZO_INVALIDO) Integer prazoEntregaDias, @NotNull(message = FALTA) LocalDate entregaPrevista,
         @NotNull(message = FALTA) @Pattern(regexp = DE_1_A_500, message = DE_1_A_500_INVALIDO) String enderecoEntrega, @Pattern(regexp = ATE_2000, message = ATE_2000_INVALIDO) String observacoes) {
@@ -143,6 +145,13 @@ class OperacoesDePedidos {
     @Operacao(classe = EMISSAO, modulo = COMPRAS, permissao = "compras:pedido:criar")
     Pedido criarPedidoDeCompra(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody NovoPedido p) {
         return pedidos.criar(p.id(), p.lido(), autor.id());
+    }
+
+    @PostMapping("/conversao")
+    @ResponseStatus(HttpStatus.CREATED)
+    @Operacao(classe = EMISSAO, modulo = COMPRAS, permissao = "compras:pedido:criar")
+    Pedido converterEmPedidoDeCompra(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @Valid @RequestBody Conversao p) {
+        return pedidos.converter(p.id(), p.requisicao(), p.cotacao(), autor.id());
     }
 
     @GetMapping("/{id}")
