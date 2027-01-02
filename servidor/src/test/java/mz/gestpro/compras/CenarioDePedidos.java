@@ -1,6 +1,7 @@
 package mz.gestpro.compras;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
 import java.util.Arrays;
 import java.util.List;
@@ -8,15 +9,22 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestprobd.DefaultSchema;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 /** Um pedido a um fornecedor, do rascunho à mercadoria. */
 abstract class CenarioDePedidos extends CenarioDeCotacoes {
     /** O que muda por se entrar, e não por se comprar. */
     private static final Set<String> DE_ACESSO = Set.of("sessao", "posto", "relogio", "registo_acesso", "pin", "falha_entrada");
+
+    @Autowired PlatformTransactionManager gestor;
 
     /** Sem produto, a 16%. */
     static Map<String, Object> livre(String quantidade, String preco, Object... mudancas) {
@@ -77,6 +85,20 @@ abstract class CenarioDePedidos extends CenarioDeCotacoes {
 
     static List<List<String>> lista(JsonNode documento, String lista, String... campos) {
         return documento.get(lista).valueStream().map(n -> campos(n, campos)).toList();
+    }
+
+    /** Toma {@code tranca}, faz {@code pedido} noutra ligação até ele parar à espera dela, corre {@code ver} e só então o deixa seguir. */
+    <T> T enquantoEspera(Runnable tranca, Callable<T> pedido, Runnable ver) throws Exception {
+        try (var fio = Executors.newSingleThreadExecutor()) {
+            return new TransactionTemplate(gestor).execute(t -> {
+                tranca.run();
+                var resposta = fio.submit(pedido);
+                await().pollInSameThread().until(() -> bd.fetchValue("SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))").equals(1L));
+                ver.run();
+                assertThat(resposta.isDone()).isFalse();
+                return resposta;
+            }).get();
+        }
     }
 
     /** Uma coluna, em texto. */

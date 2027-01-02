@@ -162,6 +162,10 @@ class EstadosDosPedidosTest extends CenarioDePedidos {
         var antes = novo("100");
         feito(200, aMeioDe(() -> pedidos.enviar(UUID.fromString(id(antes)), autor), () -> pedir("PUT", "/compras/circuitos/" + circuito, admin, dados(c, "niveis", List.of(nivel(9, "0", "1000", "TODOS", ana))))));
         assertThat(niveis(lido(antes))).containsExactly("7*");
+
+        var parado = novo("100");
+        feito(200, enquantoEspera(() -> circuitos.alterar(circuito, novos, autor), () -> passar(parado, "envio", null),
+            () -> assertThat(bd.fetch("SELECT id FROM pedido_compra WHERE id = ?::uuid FOR UPDATE NOWAIT", id(parado))).as("à espera do circuito, ainda não prendeu o pedido").hasSize(1)));
     }
 
     @Test

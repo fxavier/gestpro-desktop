@@ -2,7 +2,6 @@ package mz.gestpro.compras;
 
 import static mz.gestpro.contratos.CodigoErro.PERIODO_FECHADO;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.awaitility.Awaitility.await;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -10,12 +9,10 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Maputo;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
@@ -23,8 +20,6 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.TestPropertySource;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /** O mês fechado e o mês a fechar-se. Neste ramo ainda não há operação que feche um: {@link MesFechado} faz de conta. */
 @TestPropertySource(properties = "teste.contexto=compras-periodos")
@@ -52,8 +47,6 @@ class RecepcoesEPeriodosTest extends CenarioDeRecepcoes {
         }
     }
 
-    @Autowired PlatformTransactionManager gestor;
-
     @Test
     void numMesFechadoNaoEntraNadaNemSequerORejeitado() {
         var produto = criarProduto();
@@ -80,18 +73,10 @@ class RecepcoesEPeriodosTest extends CenarioDeRecepcoes {
         var p = aCaminho(List.of(doProduto(produto, "5", "10")));
         recebido(p, recepcao(chegou(1, "1")));
         var r = recepcao(chegou(1, "1"));
-        try (var fio = Executors.newSingleThreadExecutor()) {
-            var resposta = new TransactionTemplate(gestor).execute(t -> {
-                bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended('periodo:2027-01', 0))");
-                var emEspera = fio.submit(() -> receber(p, r));
-                await().pollInSameThread().until(() -> bd.fetchValue("SELECT count(*) FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid))").equals(1L));
-                assertThat(bd.fetch("SELECT produto FROM saldo_stock WHERE produto = ?::uuid FOR UPDATE NOWAIT", produto)).as("o stock está livre").hasSize(1);
-                assertThat(bd.fetch("SELECT id FROM serie_documento WHERE tipo = 'CONTA_PAGAR' FOR UPDATE NOWAIT")).as("a série está livre").isNotEmpty();
-                assertThat(emEspera.isDone()).isFalse();
-                return emEspera;
-            });
-            feito(201, resposta.get());
-        }
+        feito(201, enquantoEspera(() -> bd.fetch("SELECT pg_advisory_xact_lock(hashtextextended('periodo:2027-01', 0))"), () -> receber(p, r), () -> {
+            assertThat(bd.fetch("SELECT produto FROM saldo_stock WHERE produto = ?::uuid FOR UPDATE NOWAIT", produto)).as("o stock está livre").hasSize(1);
+            assertThat(bd.fetch("SELECT id FROM serie_documento WHERE tipo = 'CONTA_PAGAR' FOR UPDATE NOWAIT")).as("a série está livre").isNotEmpty();
+        }));
         assertThat(saldo(produto)).isEqualTo("2.0000");
     }
 }
