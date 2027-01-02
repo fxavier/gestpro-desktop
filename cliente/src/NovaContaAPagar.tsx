@@ -80,7 +80,10 @@ export function NovaContaAPagar({ fechar }: { fechar: () => void }) {
               if (linhas.slice(0, i).some((_, j) => dados(`iva.linhas[${j}].taxa`) === taxa)) {
                 throw recusaDoCampo(de('taxa'), 'Esta taxa já está noutra linha.');
               }
-              return { taxa, base: decimalDe(dados, de('base')) || '0', iva: decimalDe(dados, de('iva')) || '0' };
+              const linha = { taxa, base: decimalDe(dados, de('base')) || '0', iva: decimalDe(dados, de('iva')) || '0' };
+              // O servidor recusa-a sem dizer a linha.
+              if (!/[1-9]/.test(linha.base + linha.iva)) throw recusaDoCampo(de('base'), 'Indique a base, ou retire a linha.');
+              return linha;
             }),
           };
           return {

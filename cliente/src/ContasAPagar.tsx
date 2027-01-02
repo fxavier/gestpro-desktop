@@ -191,6 +191,18 @@ export function ContaAPagar() {
           ['Fornecedor', c.fornecedorNome],
           ['NUIT', c.fornecedorNuit],
           ['Descrição', c.descricao],
+          [
+            'Pedido de compra',
+            // Com Compras desligado o servidor tira a permissão: fica só o número.
+            c.pedido &&
+              (pode('compras:ver') ? (
+                <Link to="/compras/pedidos/$id" params={{ id: c.pedido.id }}>
+                  {c.pedido.numero}
+                </Link>
+              ) : (
+                c.pedido.numero
+              )),
+          ],
           ['Factura', c.documento && `${c.documento.numero}, de ${dia(c.documento.data)}`],
           ['Emissão', dia(c.emitidaEm)],
           ['Vence em', dia(c.venceEm)],
@@ -198,7 +210,7 @@ export function ContaAPagar() {
           ['Tipo de aquisição', c.tipoAquisicao && TIPOS_DE_AQUISICAO[c.tipoAquisicao]],
           ['Observações', c.observacoes],
           ['Situação', SITUACOES[c.situacao]],
-          ['Cancelada', c.cancelamento && `${diaEHora(c.cancelamento.em)}: ${c.cancelamento.motivo}`],
+          ['Cancelada', c.cancelamento && `${diaEHora(c.cancelamento.em)}, por ${c.cancelamento.porNome}: ${c.cancelamento.motivo}`],
         ]}
       />
       {c.ivaPorTaxa.length > 0 && (
@@ -264,13 +276,14 @@ export function ContaAPagar() {
       ) : (
         <div className="tabela">
           <table aria-label="Pagamentos">
-            <Cabecalhos nomes={['Número', 'Data', 'Meio', 'Referência', 'Observações', 'Valor (MT)']} />
+            <Cabecalhos nomes={['Número', 'Data', 'Meio', 'Pago por', 'Referência', 'Observações', 'Valor (MT)']} />
             <tbody>
               {c.pagamentos.map((p) => (
                 <tr key={p.id}>
                   <th scope="row">{p.numero}</th>
                   <td>{diaEHora(p.pagoEm)}</td>
                   <td>{MEIOS[p.meio]}</td>
+                  <td>{p.porNome}</td>
                   <td>{p.referencia}</td>
                   <td>{p.observacoes}</td>
                   <td className="numero">{emDinheiro(p.valor)}</td>

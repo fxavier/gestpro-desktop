@@ -51,8 +51,8 @@ const pedido = (outros: Partial<Pedido> = {}): Pedido => ({
   estado: 'RASCUNHO',
   criadoEm: '2026-12-10T08:00:00.000Z',
   linhas: [
-    { ordem: 1, produto: CIMENTO.id, descricao: CIMENTO.nome, unidadeMedida: 'saco', quantidade: '10.0000', precoUnitario: '485.50', desconto: '5.00', taxaIva: '0.16', total: '5626.00', recebida: '0.0000', emFalta: '10.0000' },
-    { ordem: 2, descricao: 'Lona', unidadeMedida: 'm2', quantidade: '2.5000', precoUnitario: '100.00', desconto: '0.00', taxaIva: '0.16', total: '290.00', recebida: '0.0000', emFalta: '2.5000' },
+    { ordem: 1, produto: CIMENTO.id, descricao: CIMENTO.nome, unidadeMedida: 'saco', quantidade: '10.0000', precoUnitario: '485.50', desconto: '5.00', taxaIva: '0.16', total: '5626.00', recebida: '0.0000', emFalta: '10.0000', controlaStock: true },
+    { ordem: 2, descricao: 'Lona', unidadeMedida: 'm2', quantidade: '2.5000', precoUnitario: '100.00', desconto: '0.00', taxaIva: '0.16', total: '290.00', recebida: '0.0000', emFalta: '2.5000', controlaStock: false },
   ],
   niveis: [],
   recepcoes: [],
@@ -188,6 +188,15 @@ it('sem circuito: envia, confirma e põe em trânsito', async () => {
   expect(screen.queryByRole('button', { name: 'Cancelar pedido' })).not.toBeInTheDocument();
 });
 
+it('com o fornecedor desactivado o envio é recusado, e diz qual é e o que fazer', async () => {
+  const s = servidor();
+  s.rotas['POST /compras/pedidos/{id}/envio'] = () => recusa('FORNECEDOR_INACTIVO', 409);
+  const u = await abrirPedido(s);
+  await clicar(u, 'Enviar');
+  expect(await screen.findByRole('alert')).toHaveTextContent(/O fornecedor Moçal, Lda\. está desactivado.*Active-o em «Fornecedores», ou cancele este pedido/);
+  expect(screen.getByRole('button', { name: 'Enviar' })).toBeEnabled();
+});
+
 it('com aprovações por decidir não se confirma à mão; quem é aprovador decide', async () => {
   const s = servidor({ p: pedido({ estado: 'ENVIADO', niveis: NIVEIS }) });
   s.rotas['POST /compras/pedidos/{id}/decisao'] = fica(s, pedido({ estado: 'CONFIRMADO' }));
@@ -213,10 +222,11 @@ it('recebe parte, com rejeitados; repetir manda a mesma recepção', async () =>
   s.rotas['POST /compras/pedidos/{id}/recepcoes'] = perdida;
   const u = await abrirPedido(s);
   await clicar(u, 'Receber mercadoria');
-  await escolher(u, 'Armazém', 'Porto');
+  expect(screen.queryByLabelText('Armazém')).not.toBeInTheDocument();
   await preencher(u, { 'Guia de remessa': 'GR 5' });
   const cimento = linhaDe(`1. ${CIMENTO.nome}`);
   await escrever(u, cimento, { Recebida: '4', Aceite: '3', Rejeitada: '0' });
+  await escolher(u, 'Armazém', 'Porto');
   await clicar(u, 'Rever a recepção');
   expect(await screen.findByRole('alert')).toHaveTextContent('Linha 1, Recebida: O aceite mais o rejeitado tem de dar o recebido.');
   await escrever(u, cimento, { Rejeitada: '1', 'Motivo da rejeição': 'Saco roto' });
@@ -249,15 +259,41 @@ it('«chegou tudo» preenche só o que falta', async () => {
   await clicar(u, 'Receber mercadoria');
   // A linha que já está completa não se volta a receber.
   expect(screen.queryByRole('group', { name: '2. Lona' })).not.toBeInTheDocument();
-  await screen.findByRole('option', { name: 'Sede' });
   await clicar(u, 'Rever a recepção');
   expect(await screen.findByRole('alert')).toHaveTextContent('Indique o que chegou em pelo menos uma linha.');
   await clicar(u, 'Chegou tudo o que falta');
+  await screen.findByRole('option', { name: 'Sede' });
   expect(linhaDe(`1. ${CIMENTO.nome}`).getByLabelText('Aceite')).toHaveValue('7');
   await clicar(u, 'Rever a recepção');
   await clicar(u, 'Confirmar e receber');
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.QUANTIDADE_EXCEDIDA));
   expect(corpos(s, '/compras/pedidos/p1/recepcoes')[0]).toMatchObject({ armazem: 'a1', linhas: [{ pedidoLinha: 1, recebida: '7', aceite: '7', rejeitada: '0' }] });
+});
+
+it('o armazém só se pede com stock aceite, e é o servidor que diz se falta', async () => {
+  const s = servidor({ p: pedido({ estado: 'EM_TRANSITO' }), permissoes: TUDO.filter((p) => p !== 'inventario:ver') });
+  s.rotas['POST /compras/pedidos/{id}/recepcoes'] = () => recusa('PEDIDO_INVALIDO', 400);
+  const u = await abrirPedido(s);
+  await clicar(u, 'Receber mercadoria');
+  // Nem o que não controla stock, nem o que se rejeitou por inteiro.
+  await escrever(u, linhaDe('2. Lona'), { Recebida: '1', Aceite: '1' });
+  await escrever(u, linhaDe(`1. ${CIMENTO.nome}`), { Recebida: '4', Aceite: '0', Rejeitada: '4' });
+  expect(screen.queryByText(/consultar armazéns/)).not.toBeInTheDocument();
+  await escrever(u, linhaDe(`1. ${CIMENTO.nome}`), { Aceite: '4', Rejeitada: '0' });
+  expect(screen.getByText('Não tem permissão para consultar armazéns.')).toBeVisible();
+  expect(screen.queryByLabelText('Armazém')).not.toBeInTheDocument();
+  await clicar(u, 'Rever a recepção');
+  await clicar(u, 'Confirmar e receber');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/compras/pedidos/p1/recepcoes')[0]).not.toHaveProperty('armazem');
+});
+
+it('sem permissão para consultar produtos, o novo pedido di-lo', async () => {
+  const s = servidor({ permissoes: TUDO.filter((p) => p !== 'produtos:ver') });
+  const u = await abrirArea(s, 'Pedidos de compra');
+  await clicar(u, 'Novo pedido');
+  expect(screen.getByText(/Não tem permissão para consultar produtos/)).toBeVisible();
+  expect(screen.queryByLabelText('Pesquisar produto')).not.toBeInTheDocument();
 });
 
 it('mostra cada recepção com a divergência e a dívida, e fecha em falta', async () => {

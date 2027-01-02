@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
-import { BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
+import { aviso, BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
 import { Cabecalhos, ComMotivo, diasDe, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
 import { useIndisponivel, useOferece, useTaxas } from './consultas';
 import { usePedir, useSessao } from './contexto';
@@ -17,7 +17,7 @@ import { dia, diaCivil, diaMais, inicioDoDia } from './maputo';
 import { decimalDe, useOperacao } from './operacao';
 import { comFiltros, Paginas } from './Paginas';
 import { Receber, Recepcoes } from './Recepcoes';
-import { MENSAGENS_ERRO, type Esquemas } from './servidor';
+import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 
 type Pedido = Esquemas['PedidoDeCompra'];
 
@@ -250,7 +250,15 @@ export function PedidoDeCompra() {
   const passar = (passo: string, mensagem: string) => {
     abrir(undefined);
     void executar(async () => {
-      await mudar<Pedido>('POST', `${caminho}/${passo}`);
+      try {
+        await mudar<Pedido>('POST', `${caminho}/${passo}`);
+      } catch (falha) {
+        // Aqui não há campo onde o escolher outra vez: diz-se qual é e o que se pode fazer.
+        if (!(falha instanceof Recusa) || falha.codigo !== 'FORNECEDOR_INACTIVO') throw falha;
+        throw aviso(
+          `O fornecedor ${p.fornecedorNome} está desactivado, e o pedido não se envia. Active-o em «Fornecedores», ou cancele este pedido e faça outro.`,
+        );
+      }
       setFeito(mensagem);
     });
   };

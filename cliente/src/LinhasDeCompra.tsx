@@ -64,8 +64,10 @@ export function Linhas({
   /** O que cada linha tem a mais, com o nome de cada campo; o produto, quando foi aqui escolhido. */
   campos: (nome: (campo: string) => string, comProduto: boolean) => ReactNode;
 }) {
+  const { pode } = useSessao();
   return (
     <>
+      {!pode('produtos:ver') && <p className="aviso">Não tem permissão para consultar produtos: descreva cada linha por palavras.</p>}
       {estado.linhas.map(({ chave, inicial }, i) => (
         <LinhaDeCompra
           key={chave}

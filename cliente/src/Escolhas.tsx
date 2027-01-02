@@ -20,18 +20,24 @@ export function useArmazens() {
   };
 }
 
-/** Um armazém para um formulário; os desactivados só onde se tira ou conta o que lá ficou. */
-export function EscolhaDeArmazem({
-  rotulo,
-  name,
-  inicial = 0,
-  desactivados,
-}: {
+interface ArmazemAEscolher {
   rotulo: string;
   name: string;
   inicial?: number;
   desactivados?: boolean;
-}) {
+}
+
+/**
+ * Um armazém para um formulário; os desactivados só onde se tira ou conta o que lá ficou. Sem permissão para os
+ * consultar, diz porque não se escolhe.
+ */
+export function EscolhaDeArmazem(props: ArmazemAEscolher) {
+  const { pode } = useSessao();
+  if (!pode('inventario:ver')) return <p className="aviso">Não tem permissão para consultar armazéns.</p>;
+  return <ListaDeArmazens {...props} />;
+}
+
+function ListaDeArmazens({ rotulo, name, inicial = 0, desactivados }: ArmazemAEscolher) {
   const { armazens, activos, erro, repetir } = useArmazens();
   const lista = desactivados ? [...activos, ...armazens.filter((a) => !a.activo)] : activos;
   if (erro) return <Espera erro={erro} repetir={repetir} />;

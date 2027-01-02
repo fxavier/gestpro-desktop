@@ -25,9 +25,9 @@ const CIRCUITO: Esquemas['Circuito'] = {
   ],
 };
 
-function servidor(permissoes = ['compras:configurar', 'compras:ver']) {
+function servidor(permissoes = ['compras:configurar', 'compras:ver'], compras: 'ACTIVO' | 'LEITURA' = 'ACTIVO') {
   const s = new Simulador();
-  s.rotas['GET /modulos'] = () => resposta(200, modulos({ COMPRAS: 'ACTIVO', INVENTARIO: 'ACTIVO' }));
+  s.rotas['GET /modulos'] = () => resposta(200, modulos({ COMPRAS: compras, INVENTARIO: 'ACTIVO' }));
   s.rotas['GET /compras/circuitos'] = () => resposta(200, [CIRCUITO]);
   s.rotas['GET /compras/aprovadores'] = () => resposta(200, [{ id: 'u1', nome: 'Ana' }, { id: 'u2', nome: 'Rui' }]);
   s.rotas['POST /compras/circuitos'] = () => resposta(201, CIRCUITO);
@@ -48,6 +48,21 @@ it('sem permissão para configurar não há circuitos', async () => {
   await entrar(u);
   await screen.findByRole('link', { name: 'Clientes' });
   expect(screen.queryByRole('link', { name: 'Circuitos de aprovação' })).not.toBeInTheDocument();
+});
+
+it('em Leitura, quem vê compras consulta os circuitos, sem nenhum botão para os mudar', async () => {
+  await abrirArea(servidor(['compras:ver'], 'LEITURA'), 'Circuitos de aprovação');
+  const linha = (await screen.findByRole('rowheader', { name: CIRCUITO.nome })).closest('tr') as HTMLElement;
+  expect(linha).toHaveTextContent(/1\. Chefia, de 0,00 a 50\s?000,00 MT.*Ana/);
+  expect(screen.getByText(MENSAGENS_ERRO.MODULO_EM_LEITURA)).toBeVisible();
+  expect(screen.queryByRole('button', { name: /Novo circuito|Alterar|Activar|Desactivar/ })).not.toBeInTheDocument();
+});
+
+it('em Leitura, se o servidor não deixa ler os circuitos, diz que falta a permissão', async () => {
+  const s = servidor(['compras:ver'], 'LEITURA');
+  s.rotas['GET /compras/circuitos'] = () => recusa('SEM_PERMISSAO', 403);
+  await abrirArea(s, 'Circuitos de aprovação');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.SEM_PERMISSAO);
 });
 
 it('cria um circuito com dois níveis; repetir manda o mesmo pedido', async () => {

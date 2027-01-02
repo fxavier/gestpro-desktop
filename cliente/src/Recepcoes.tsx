@@ -21,12 +21,13 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
   const mudar = useMudar('pedido-de-compra');
   const operacao = useOperacao(caminho);
   const razao = useIndisponivel('emitir', 'COMPRAS');
-  const { pode } = useSessao();
   const [aoAbrir] = useState(() => paraCampo(operacao.guardado || new Date().toISOString()));
   const [tudo, setTudo] = useState(0);
   // As que faltavam ao abrir: repetir depois de uma resposta perdida não pode mudar as linhas do formulário.
   const [porReceber] = useState(() => p.linhas.filter((l) => /[1-9]/.test(l.emFalta)));
-  const comProdutos = porReceber.some((l) => l.produto);
+  // O aceite de cada linha, só para saber se é preciso armazém: o que segue lê-se do formulário.
+  const [aceites, setAceites] = useState<Record<number, string>>({});
+  const pedeArmazem = porReceber.some((l) => l.controlaStock && /[1-9]/.test(aceites[l.ordem] ?? ''));
   const nomeDa = (ordem: number) => p.linhas.find((l) => l.ordem === ordem)?.descricao;
   return (
     <section aria-label="Receber mercadoria">
@@ -86,14 +87,15 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
           defaultValue={aoAbrir}
           ajuda="Quando a mercadoria chegou: nem futura, nem anterior ao pedido."
         />
-        {comProdutos &&
-          (pode('inventario:ver') ? (
-            <EscolhaDeArmazem rotulo="Armazém" name="armazem" />
-          ) : (
-            <p className="aviso">Não tem permissão para consultar armazéns: só pode receber o que não controla stock.</p>
-          ))}
         <Campo rotulo="Guia de remessa" name="guia" maxLength={100} />
-        <button type="button" className="secundario" onClick={() => setTudo(tudo + 1)}>
+        <button
+          type="button"
+          className="secundario"
+          onClick={() => {
+            setTudo(tudo + 1);
+            setAceites(Object.fromEntries(porReceber.map((l) => [l.ordem, l.emFalta])));
+          }}
+        >
           Chegou tudo o que falta
         </button>
         {porReceber.map((l, i) => {
@@ -109,13 +111,14 @@ export function Receber({ pedido: p, fechar, feito }: { pedido: Pedido; fechar: 
                 Em falta: {emQuantidade(l.emFalta)} {l.unidadeMedida}
               </p>
               <Campo rotulo="Recebida" name={nome('recebida')} inputMode="decimal" defaultValue={falta} />
-              <Campo rotulo="Aceite" name={nome('aceite')} inputMode="decimal" defaultValue={falta} />
+              <Campo rotulo="Aceite" name={nome('aceite')} inputMode="decimal" defaultValue={falta} onChange={(e) => setAceites({ ...aceites, [l.ordem]: e.target.value })} />
               <Campo rotulo="Rejeitada" name={nome('rejeitada')} inputMode="decimal" defaultValue={tudo ? '0' : undefined} />
               <Campo rotulo="Motivo da rejeição" name={nome('motivoRejeicao')} maxLength={500} />
               <Campo rotulo="Observações da linha" name={nome('observacoes')} maxLength={2000} />
             </fieldset>
           );
         })}
+        {pedeArmazem && <EscolhaDeArmazem rotulo="Armazém" name="armazem" />}
         <Campo rotulo="Observações" name="observacoes" maxLength={2000} />
       </FormularioDeDocumento>
     </section>

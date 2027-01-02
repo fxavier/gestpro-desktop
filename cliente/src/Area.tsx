@@ -28,7 +28,7 @@ import { Conta } from './Conta';
 import { Contagem, Contagens } from './Contagens';
 import { avisosDasCopias, Copias, useCopias } from './Copias';
 import { DocumentosDoMes } from './DocumentosDoMes';
-import { useModulos, useOferece } from './consultas';
+import { useEmLeitura, useModulos, useOferece } from './consultas';
 import { ContextoSessao, usePedir, useSessao } from './contexto';
 import { CotacaoDeCompra, Cotacoes } from './Cotacoes';
 import { ProvedorDeEmissao } from './emissao';
@@ -297,6 +297,7 @@ function MenuDeAreas() {
   const comPos = useOferece('VENDAS_POS');
   // Em Leitura o servidor tira a permissão de gravar, e o ecrã continua para dizer porquê.
   const comStock = useOferece('INVENTARIO');
+  const comprasEmLeitura = useEmLeitura('COMPRAS');
   const areas = [
     { para: '/empresa', nome: 'Empresa', visivel: pode('core_tenancy:ver') },
     { para: '/clientes', nome: 'Clientes', visivel: pode('clientes:ver') },
@@ -322,7 +323,7 @@ function MenuDeAreas() {
     { para: '/compras/requisicoes', nome: 'Requisições de compra', visivel: compras && pode('compras:ver') },
     { para: '/compras/cotacoes', nome: 'Cotações', visivel: compras && pode('compras:ver') },
     { para: '/compras/pedidos', nome: 'Pedidos de compra', visivel: compras && pode('compras:ver') },
-    { para: '/compras/circuitos', nome: 'Circuitos de aprovação', visivel: compras && pode('compras:configurar') },
+    { para: '/compras/circuitos', nome: 'Circuitos de aprovação', visivel: compras && (pode('compras:configurar') || (comprasEmLeitura && pode('compras:ver'))) },
     {
       para: '/importacao',
       nome: 'Importação',

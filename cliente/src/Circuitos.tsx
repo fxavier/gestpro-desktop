@@ -2,8 +2,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useContext, useId, useState } from 'react';
 import { BotaoDeGravar, Campo, ContextoCampos, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
 import { Cabecalhos, obrigatorio, QUORUNS } from './compras';
-import { useIndisponivel, useOferece } from './consultas';
-import { usePedir } from './contexto';
+import { useEmLeitura, useIndisponivel } from './consultas';
+import { usePedir, useSessao } from './contexto';
 import { emCentimos, emDinheiro } from './dinheiro';
 import { recusaDoCampo } from './formularios';
 import { decimalDe, JaRegistada, useOperacao } from './operacao';
@@ -21,7 +21,8 @@ const TIPOS: Record<Circuito['tipo'], string> = {
 export function Circuitos() {
   const pedir = usePedir();
   const consultas = useQueryClient();
-  const oferece = useOferece('COMPRAS');
+  const { pode } = useSessao();
+  const emLeitura = useEmLeitura('COMPRAS');
   const razao = useIndisponivel('gravar', 'COMPRAS');
   const { aDecorrer, erro, executar } = useAccao();
   const [aberto, setAberto] = useState<Circuito | 'novo'>();
@@ -30,7 +31,8 @@ export function Circuitos() {
     queryKey: ['circuitos'],
     queryFn: () => pedir<Circuito[]>('GET', '/compras/circuitos'),
   });
-  const configura = oferece('compras:configurar');
+  // Em Leitura só se consulta. A sessão pode ainda trazer a permissão de antes.
+  const configura = pode('compras:configurar') && !emLeitura;
   const abrir = (qual: typeof aberto) => {
     setFeito('');
     setAberto(qual);
@@ -58,7 +60,7 @@ export function Circuitos() {
       ) : (
         <div className="tabela">
           <table aria-label="Circuitos de aprovação">
-            <Cabecalhos nomes={['Nome', 'Para aprovar', 'Níveis', 'Situação', 'Acções']} />
+            <Cabecalhos nomes={['Nome', 'Para aprovar', 'Níveis', 'Situação', ...(configura ? ['Acções'] : [])]} />
             <tbody>
               {data.map((c) => (
                 <tr key={c.id}>
@@ -73,33 +75,31 @@ export function Circuitos() {
                     ))}
                   </td>
                   <td>{c.activo ? 'Activo' : 'Desactivado'}</td>
-                  <td>
-                    {configura && (
-                      <>
-                        <BotaoDeGravar className="secundario" razao={razao} aria-label={`Alterar ${c.nome}`} onClick={() => abrir(c)}>
-                          Alterar
-                        </BotaoDeGravar>{' '}
-                        <BotaoDeGravar
-                          className="secundario"
-                          razao={razao}
-                          disabled={aDecorrer}
-                          aria-label={`${c.activo ? 'Desactivar' : 'Activar'} ${c.nome}`}
-                          onClick={() => {
-                            setFeito('');
-                            void executar(async () => {
-                              try {
-                                await pedir('POST', `/compras/circuitos/${c.id}/activacao`, { activo: !c.activo });
-                              } finally {
-                                await consultas.invalidateQueries();
-                              }
-                            });
-                          }}
-                        >
-                          {c.activo ? 'Desactivar' : 'Activar'}
-                        </BotaoDeGravar>
-                      </>
-                    )}
-                  </td>
+                  {configura && (
+                    <td>
+                      <BotaoDeGravar className="secundario" razao={razao} aria-label={`Alterar ${c.nome}`} onClick={() => abrir(c)}>
+                        Alterar
+                      </BotaoDeGravar>{' '}
+                      <BotaoDeGravar
+                        className="secundario"
+                        razao={razao}
+                        disabled={aDecorrer}
+                        aria-label={`${c.activo ? 'Desactivar' : 'Activar'} ${c.nome}`}
+                        onClick={() => {
+                          setFeito('');
+                          void executar(async () => {
+                            try {
+                              await pedir('POST', `/compras/circuitos/${c.id}/activacao`, { activo: !c.activo });
+                            } finally {
+                              await consultas.invalidateQueries();
+                            }
+                          });
+                        }}
+                      >
+                        {c.activo ? 'Desactivar' : 'Activar'}
+                      </BotaoDeGravar>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

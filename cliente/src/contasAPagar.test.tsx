@@ -53,6 +53,7 @@ const PAGAMENTO: Esquemas['PagamentoAoFornecedor'] = {
   referencia: 'TRF 9',
   lancamento: 'l2',
   autor: 'u1',
+  porNome: 'Rui Tesoureiro',
 };
 const resumo = (c: Esquemas['ContaAPagar']): Esquemas['ResumoDaContaAPagar'] => ({ ...c, documento: c.documento?.numero });
 
@@ -124,7 +125,7 @@ it('o documento mostra o IVA por taxa, o que falta e os pagamentos', async () =>
   await abrirConta(s);
   expect(screen.getByText('FT 77, de 10/12/2026')).toBeVisible();
   expect(within(screen.getByRole('table', { name: 'IVA por taxa' })).getAllByRole('row')[2]).toHaveTextContent('16%1000,00160,00');
-  expect(within(screen.getByRole('table', { name: 'Pagamentos' })).getAllByRole('row')[1]).toHaveTextContent(/PAG\/2026\/000001.*Transferência.*TRF 9.*1000,00/);
+  expect(within(screen.getByRole('table', { name: 'Pagamentos' })).getAllByRole('row')[1]).toHaveTextContent(/PAG\/2026\/000001.*Transferência.*Rui Tesoureiro.*TRF 9.*1000,00/);
   expect(screen.getByText('1210,00 MT')).toBeVisible();
   // Com pagamentos já não se cancela.
   expect(screen.queryByRole('button', { name: 'Cancelar conta' })).not.toBeInTheDocument();
@@ -210,6 +211,7 @@ it('o IVA sem o número da factura, ou com a mesma taxa duas vezes, não chega a
   await clicar(u, 'Rever a conta');
   expect(await screen.findByRole('alert')).toHaveTextContent('Número da factura: Para separar o IVA, indique o número da factura.');
   await preencher(u, { 'Número da factura': 'FT 77' });
+  await preencher(u, { 'Base (MT)': '1000' });
   await clicar(u, 'Juntar taxa');
   await clicar(u, 'Rever a conta');
   await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('IVA, linha 2, Taxa: Esta taxa já está noutra linha.'));
@@ -289,12 +291,12 @@ it('cancela com motivo, e a recusa aparece', async () => {
   await preencher(u, { 'Motivo do cancelamento': 'Factura errada' });
   await clicar(u, 'Confirmar cancelamento');
   expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.CONTA_COM_PAGAMENTOS);
-  const fim = conta({ situacao: 'CANCELADA', cancelamento: { motivo: 'Factura errada', por: 'u1', em: '2026-12-20T10:00:00.000Z' } });
+  const fim = conta({ situacao: 'CANCELADA', cancelamento: { motivo: 'Factura errada', por: 'u1', porNome: 'Ana Admin', em: '2026-12-20T10:00:00.000Z' } });
   s.rotas['POST /contas-a-pagar/{id}/cancelamento'] = () => resposta(200, fim);
   s.rotas['GET /contas-a-pagar/{id}'] = () => resposta(200, fim);
   await clicar(u, 'Confirmar cancelamento');
   expect(await screen.findByText('Conta cancelada.')).toBeVisible();
-  expect(screen.getByText(/Factura errada/)).toBeVisible();
+  expect(screen.getByText(/20\/12\/26, 12:00, por Ana Admin: Factura errada/)).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Pagar' })).not.toBeInTheDocument();
   expect(corpos(s, '/contas-a-pagar/c1/cancelamento')[1]).toEqual({ motivo: 'Factura errada' });
 });
@@ -304,6 +306,36 @@ it('a que nasceu de uma recepção paga-se, e não se cancela', async () => {
   expect(screen.getByText(/Nasceu de uma recepção/)).toBeVisible();
   expect(screen.getByRole('button', { name: 'Pagar' })).toBeEnabled();
   expect(screen.queryByRole('button', { name: 'Cancelar conta' })).not.toBeInTheDocument();
+});
+
+const DE_RECEPCAO = conta({ recepcao: 'r1', documento: undefined, pedido: { id: 'p9', numero: 'PC/2026/000009' } });
+
+it('a que nasceu de uma recepção leva ao pedido', async () => {
+  const s = servidor({ permissoes: [...TUDO, 'compras:ver'], c: DE_RECEPCAO });
+  const u = await abrirConta(s);
+  await u.click(screen.getByRole('link', { name: 'PC/2026/000009' }));
+  await waitFor(() => expect(s.pedidos.map((p) => p.caminho)).toContain('/compras/pedidos/p9'));
+});
+
+it('quem não pode abrir pedidos vê o número, sem ligação', async () => {
+  await abrirConta(servidor({ c: DE_RECEPCAO }));
+  expect(screen.getByText('PC/2026/000009')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'PC/2026/000009' })).not.toBeInTheDocument();
+});
+
+it('uma conta à mão não fala de pedido nenhum', async () => {
+  await abrirConta(servidor({ permissoes: [...TUDO, 'compras:ver'] }));
+  expect(screen.queryByText('Pedido de compra')).not.toBeInTheDocument();
+});
+
+it('uma linha de IVA toda a zero não chega a seguir', async () => {
+  const s = servidor();
+  const u = await abrirArea(s, 'Contas a pagar');
+  await preencherConta(u);
+  await u.click(screen.getByLabelText('Separar o IVA da factura'));
+  await clicar(u, 'Rever a conta');
+  expect(await screen.findByRole('alert')).toHaveTextContent('IVA, linha 1, Base: Indique a base, ou retire a linha.');
+  expect(corpos(s, '/contas-a-pagar')).toEqual([]);
 });
 
 it('quem só vê não cria, não paga nem cancela', async () => {
