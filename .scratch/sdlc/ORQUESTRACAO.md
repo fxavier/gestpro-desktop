@@ -15,13 +15,14 @@ Pedido: `docs/prompts/09-orquestracao.md`. Briefing comum: `orquestrador.md`. In
 | cb4db7a (`main`) | PR #45, a fase 2, por ordem do utilizador; `main` local actualizada | só difere de 256c451 no `CLAUDE.md` (#46); matriz de `main` verde, 53217704335 |
 | 1de098e (`fase-3/integracao`) | PR #66 a #69: apuramento, guias, paridade do fecho, carga. Só ficheiros novos | CI leve verde em cada pista; matriz completa do PR #70 verde, 13 em 13, 53225272824 |
 | 7b6085f (`fase-3/integracao`) | PR #71: base comum das fases 3 e 4, V24 a V30, e interfaces | 13 em 13 em a916936 (mesma árvore), 53237069076, à 2.ª tentativa por falta de máquina no macOS |
+| d43f640 (`fase-3/integracao`) | PR #72: contratos do piloto, V31 e V32 | 13 em 13 em d808f96 (mesma árvore), 53250043415, à 1.ª tentativa; revisão aprovada à 2.ª volta |
 
 ## Frentes
 | Frente | Agente | Base | Registo |
 | --- | --- | --- | --- |
 | F2 fechar a fase 2 | **fechada e em `main`** (cb4db7a) | c103b99 | fase-2-primeira-versao/RUN.md |
 | F3 piloto | orq-fase3: primeira parte integrada (1de098e). **Pista B (fecho de períodos)**: servidor devolvido por um ponto e em correcção, ecrãs em revisão. **Marca de ensaio (F1) lançada** de d808f96; A, C, D e E a seguir | a916936 | fase-3-piloto/RUN.md |
-| Série comum F3 e F4 (coordenador) | base comum **integrada** em 7b6085f (PR #71). `pista/fase3/contratos-piloto` (V31 e V32) **aprovada** à 2.ª volta em 22a59b0, mais um acerto de texto meu em d808f96; PR para `fase-3/integracao`, matriz completa 53250043415 a correr. Ao integrar libertam-se A, C, D e E, com a marca de ensaio à frente. V33 entregue à pista da marca de ensaio (F1); próxima livre: V34. Delegado na pista B da F3, só isto: `guardar_mapa_do_iva`, fecho repetido depois de reaberto (`OPERACAO_JA_REGISTADA`), autor da declaração na resposta, e as linhas do fecho em `paridade.md`, `periodos.md` e `servidor.md`. À espera do utilizador: o texto novo de `tipo` em `licenca-v1.md` (deixa de ser informativo), que também afecta o Licenciador | cb4db7a | esta tabela |
+| Série comum F3 e F4 (coordenador) | base comum **integrada** em 7b6085f (PR #71). `pista/fase3/contratos-piloto` (V31 e V32) **aprovada** à 2.ª volta em 22a59b0, mais um acerto de texto meu em d808f96; **integrada** em d43f640 (PR #72). Libertadas A, C, D e E, com a marca de ensaio à frente. V33 entregue à pista da marca de ensaio (F1); próxima livre: V34. Delegado na pista B da F3, só isto: `guardar_mapa_do_iva`, fecho repetido depois de reaberto (`OPERACAO_JA_REGISTADA`), autor da declaração na resposta, e as linhas do fecho em `paridade.md`, `periodos.md` e `servidor.md`. À espera do utilizador: o texto novo de `tipo` em `licenca-v1.md` (deixa de ser informativo), que também afecta o Licenciador | cb4db7a | esta tabela |
 | F4 Compras | orq-compras: **implementação lançada**, integração em `fase-4/integracao`; só entra em `fase-3/integracao` depois da pista B | a916936 | fase-4-compras/RUN.md |
 | R reconhecimento | **fechada** (b1c514c) | — | reconhecimento/RUN.md |
 
