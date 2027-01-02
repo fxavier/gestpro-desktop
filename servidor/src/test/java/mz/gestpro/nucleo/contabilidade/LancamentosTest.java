@@ -60,13 +60,13 @@ class LancamentosTest {
         var id = registar("CX", "2024-05-10T10:00:00Z");
         var autor = UUID.randomUUID();
         var quando = Instant.parse("2024-06-01T10:00:00Z");
-        var contrario = new TransactionTemplate(gestor).execute(t -> lancamentos.estornar(id, quando, autor));
+        var contrario = estornar(id, quando, autor);
         var original = bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(id));
         var l = bd.fetchSingle(LANCAMENTO, LANCAMENTO.ID.eq(contrario));
         assertThat(List.of(l.getEstorna(), l.getDocumentoId(), l.getDocumentoTipo(), l.getDiario(), l.getPeriodo(), l.getData(), l.getHistorico(), l.getOrigem(), l.getCriadoPor(), l.getValorTotal()))
             .containsExactly(id, id, "Lancamento", "CX", "2024-06", quando, "ESTORNO: " + original.getHistorico(), original.getOrigem(), autor, original.getValorTotal());
         assertThat(partidas(contrario)).isNotEmpty().isEqualTo(partidas(id).stream().map(p -> p.contains("DEBITO") ? p.replace("DEBITO", "CREDITO") : p.replace("CREDITO", "DEBITO")).toList());
-        assertThatThrownBy(() -> new TransactionTemplate(gestor).execute(t -> lancamentos.estornar(id, quando, autor))).hasMessageContaining("estorna");
+        assertThatThrownBy(() -> estornar(id, quando, autor)).hasMessageContaining("estorna");
         assertThatThrownBy(() -> lancamentos.estornar(id, quando, autor)).isInstanceOf(IllegalTransactionStateException.class);
     }
 
@@ -103,7 +103,9 @@ class LancamentosTest {
             for (int i = 0; i < 50; i++) {
                 boolean falha = i % 5 == 0;
                 tarefas.add(() -> new TransactionTemplate(gestor).execute(t -> {
-                    var id = lancamentos.registar(simples("OP", "2026-05-15T10:00:00Z", "1.00"));
+                    var l = simples("OP", "2026-05-15T10:00:00Z", "1.00");
+                    lancamentos.exigirPeriodoAberto(l.data(), true);
+                    var id = lancamentos.registar(l);
                     if (falha) t.setRollbackOnly();
                     return id;
                 }));
@@ -205,7 +207,17 @@ class LancamentosTest {
     }
 
     private UUID registar(Lancamento l) {
-        return new TransactionTemplate(gestor).execute(t -> lancamentos.registar(l));
+        return new TransactionTemplate(gestor).execute(t -> {
+            lancamentos.exigirPeriodoAberto(l.data(), true);
+            return lancamentos.registar(l);
+        });
+    }
+
+    private UUID estornar(UUID id, Instant quando, UUID autor) {
+        return new TransactionTemplate(gestor).execute(t -> {
+            lancamentos.exigirPeriodoAberto(quando, true);
+            return lancamentos.estornar(id, quando, autor);
+        });
     }
 
     private String numerado(UUID id) {

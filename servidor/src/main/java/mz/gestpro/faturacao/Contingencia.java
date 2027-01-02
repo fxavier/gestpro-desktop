@@ -24,6 +24,7 @@ import mz.gestpro.faturacao.Documentos.Numerado;
 import mz.gestpro.faturacao.Faturas.Conteudo;
 import mz.gestpro.faturacao.Vendas.Meio;
 import mz.gestpro.nucleo.Clientes;
+import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Maputo;
 import mz.gestpro.nucleo.Series;
 import mz.gestpro.nucleo.TaxasDeIva;
@@ -53,9 +54,10 @@ class Contingencia {
     private final TaxasDeIva taxas;
     private final Meios meios;
     private final Recebimentos recebimentos;
+    private final Lancamentos lancamentos;
     private final Auditoria auditoria;
 
-    Contingencia(DSLContext bd, Clock clock, Documentos documentos, Faturas faturas, Clientes clientes, TaxasDeIva taxas, Meios meios, Recebimentos recebimentos, Auditoria auditoria) {
+    Contingencia(DSLContext bd, Clock clock, Documentos documentos, Faturas faturas, Clientes clientes, TaxasDeIva taxas, Meios meios, Recebimentos recebimentos, Lancamentos lancamentos, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
         this.documentos = documentos;
@@ -64,6 +66,7 @@ class Contingencia {
         this.taxas = taxas;
         this.meios = meios;
         this.recebimentos = recebimentos;
+        this.lancamentos = lancamentos;
         this.auditoria = auditoria;
     }
 
@@ -89,7 +92,8 @@ class Contingencia {
             return registada.get();
         }
         // O dinheiro entra hoje, na gaveta que está aberta hoje, seja de que dia for o papel.
-        var hoje = Maputo.dia(clock.instant());
+        var agora = clock.instant();
+        var hoje = Maputo.dia(agora);
         if (pagos.stream().anyMatch(p -> !Maputo.dia(p.recebidoEm()).equals(hoje))) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         var consumidorFinal = pedido.cliente().equals(Clientes.CONSUMIDOR_FINAL);
         if (consumidorFinal && Documento.somar(pagos, Recebimentos.Pedido::valor).compareTo(total) != 0)
@@ -99,6 +103,9 @@ class Contingencia {
         pagos.stream().map(p -> p.id().toString()).sorted().forEach(p -> documentos.trancar("recebimento", UUID.fromString(p)));
         var cliente = consumidorFinal ? clientes.obter(pedido.cliente()) : clientes.paraCredito(pedido.cliente());
         taxas.exigirVigentes(LinhaDeFatura.taxas(pedido.linhas()), pedido.dataEmissao());
+        // O mês do papel e o do dinheiro, do mais antigo para o mais recente. Depois do caixa já era tarde.
+        lancamentos.exigirPeriodoAberto(pedido.dataEmissao(), true);
+        if (!pagos.isEmpty()) lancamentos.exigirPeriodoAberto(agora, false);
         for (var p : pagos) if (p.por().meio() == Meio.DINHEIRO) meios.exigirAberta(p.por().sessaoCaixa(), autor.posto());
         var d = documentos.gravar(faturas.nova(id, pedido), faturas.registos(id, pedido.linhas()), pedido.dataEmissao(), cliente, autor.id(), Faturas::lancamento, () -> seguinte(numero));
         auditoria.registar("fatura", id.toString(), "REGISTAR_CONTINGENCIA", Map.of(),

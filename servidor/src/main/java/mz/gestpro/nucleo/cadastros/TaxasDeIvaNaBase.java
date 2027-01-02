@@ -72,6 +72,12 @@ class TaxasDeIvaNaBase implements TaxasDeIva {
         if (!taxas.stream().allMatch(t -> vigentes.stream().anyMatch(v -> v.compareTo(t) == 0))) throw new Recusa(CodigoErro.TAXA_IVA_SEM_VIGENCIA);
     }
 
+    @Override
+    public BigDecimal vigente(String categoria, Instant data) {
+        prender();
+        return bd.select(TAXA_IVA.TAXA).from(TAXA_IVA).where(TAXA_IVA.CATEGORIA.eq(categoria), vigora(Maputo.dia(data))).fetchOne(TAXA_IVA.TAXA);
+    }
+
     /** As emissões não se estorvam umas às outras; só um pacote espera por elas, e elas por ele. Prende-se antes de ler. */
     @Override
     public void prender() {

@@ -95,6 +95,7 @@ class NotasDeDebito {
         var conta = pedido.contaCredito();
         if (conta == null || !conta.startsWith(pedido.natureza().classe()) || !lancamentos.aceita(conta)) throw new Recusa(CodigoErro.CONTA_CREDITO_INVALIDA);
         taxas.exigirVigentes(pedido.linhas().stream().map(LinhaDeFatura::taxaIva).collect(Collectors.toSet()), pedido.dataEmissao());
+        lancamentos.exigirPeriodoAberto(pedido.dataEmissao(), true);
         if (Documento.somar(pedido.linhas(), LinhaDeFatura::total).signum() == 0) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
 
         var c = NOTA_DEBITO.newRecord();
@@ -136,6 +137,7 @@ class NotasDeDebito {
         var nota = trancar(id);
         if (estado(id) != Estado.EMITIDA) throw new Recusa(CodigoErro.NOTA_JA_TERMINADA);
         var agora = clock.instant();
+        NotasDeCredito.exigirQueSePossaCancelar(lancamentos, nota.getDataEmissao(), agora, CodigoErro.ND_PERIODO_IVA_APURADO);
         var c = bd.newRecord(NOTA_DEBITO_CANCELAMENTO);
         c.setNota(id);
         c.setMotivo(motivo);

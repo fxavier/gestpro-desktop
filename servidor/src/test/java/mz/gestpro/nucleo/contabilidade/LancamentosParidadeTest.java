@@ -63,8 +63,11 @@ class LancamentosParidadeTest {
     }
 
     private UUID registar(JsonNode l) {
-        return new TransactionTemplate(gestor).execute(t -> lancamentos.registar(new Lancamento(texto(l, "diario"), Instant.parse(texto(l, "data")),
-            texto(l, "origem"), "FATURA", UUID.randomUUID(), texto(l, "historico"), UUID.randomUUID(), partidas(l))));
+        var data = Instant.parse(texto(l, "data"));
+        return new TransactionTemplate(gestor).execute(t -> {
+            lancamentos.exigirPeriodoAberto(data, true);
+            return lancamentos.registar(new Lancamento(texto(l, "diario"), data, texto(l, "origem"), "FATURA", UUID.randomUUID(), texto(l, "historico"), UUID.randomUUID(), partidas(l)));
+        });
     }
 
     private static List<Partida> partidas(JsonNode lancamento) {

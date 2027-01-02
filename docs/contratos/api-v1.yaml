@@ -2146,6 +2146,46 @@ components:
         - PERIODO_PROVISORIO_INDISPONIVEL
         - PERIODO_PROVISORIO_JA_USADO
         - EXPORTACAO_EM_CURSO
+        - PERIODO_FECHADO
+        - PERIODO_IVA_APURADO
+        - PERIODO_POR_TERMINAR
+        - PERIODO_COM_IMPEDIMENTOS
+        - PERIODO_JA_FECHADO
+        - PERIODO_NAO_FECHADO
+        - PERIODO_SEGUINTE_FECHADO
+        - PERIODO_JA_APURADO
+        - PERIODO_NAO_APURADO
+        - PERIODO_ANTERIOR_POR_APURAR
+        - PERIODO_SEGUINTE_APURADO
+        - IVA_JA_DECLARADO
+        - NC_PERIODO_IVA_APURADO
+        - ND_PERIODO_IVA_APURADO
+        - PRORATA_NAO_SUPORTADO
+        - NATUREZA_DIFERENTE
+        - ACTUALIZACAO_EM_CURSO
+        - DEMASIADAS_DESCARGAS
+        - DOCUMENTO_NOUTRO_ESTADO
+        - CIRCUITO_EM_USO
+        - CIRCUITO_ACTIVO_REPETIDO
+        - APROVADOR_SEM_PERMISSAO
+        - APROVACAO_ENCERRADA
+        - PEDIDO_EM_APROVACAO
+        - FORNECEDOR_INACTIVO
+        - COTACAO_SEM_FORNECEDORES
+        - FORNECEDOR_NAO_CONVIDADO
+        - COTACAO_VENCIDA
+        - VENCEDOR_SEM_RESPOSTA
+        - COTACAO_DE_OUTRA_REQUISICAO
+        - COTACAO_INCOMPLETA
+        - COTACAO_JA_CONVERTIDA
+        - QUANTIDADE_EXCEDIDA
+        - RECEPCAO_ANTERIOR_AO_PEDIDO
+        - CONTA_DEBITO_INVALIDA
+        - IVA_NAO_BATE
+        - DOCUMENTO_DO_FORNECEDOR_REPETIDO
+        - CONTA_DE_RECEPCAO
+        - CONTA_COM_PAGAMENTOS
+        - CONTA_A_PAGAR_TERMINADA
     AvisoDeCredito:
       type: object
       description: |
@@ -2687,7 +2727,7 @@ components:
         armazem: { type: string, format: uuid }
         tipo: { type: string, enum: [ENTRADA, SAIDA, TRANSFERENCIA_ENTRADA, TRANSFERENCIA_SAIDA] }
         quantidade: { $ref: '#/components/schemas/Quantidade' }
-        documentoTipo: { type: string, enum: [Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual] }
+        documentoTipo: { type: string, enum: [Venda, DevolucaoVenda, AjusteInventario, StockInicial, Perda, Manual, RecebimentoCompra] }
         documento: { type: string, format: uuid }
         motivo: { type: string }
         criadoPor: { type: string, format: uuid }

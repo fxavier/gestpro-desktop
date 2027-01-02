@@ -128,6 +128,7 @@ const ORIGENS: Record<Esquemas['MovimentoDeStock']['documentoTipo'], string> = {
   StockInicial: 'Stock inicial',
   Perda: 'Perda',
   Manual: 'Manual',
+  RecebimentoCompra: 'Recepção de compra',
 };
 
 type Movimento = 'entrada' | 'saida' | 'transferencia';
