@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { aviso, BotaoDeGravar, Campo, Confirmar, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
-import { Cabecalhos, ComMotivo, diasDe, hoje, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
+import { Cabecalhos, CampoDeData, ComMotivo, diasDe, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
 import { useIndisponivel, useOferece } from './consultas';
 import { usePedir } from './contexto';
 import { ConversaoEmPedido } from './ConversaoEmPedido';
@@ -10,7 +10,7 @@ import { emDinheiro, emQuantidade } from './dinheiro';
 import { EscolhaDeFornecedor } from './Escolhas';
 import { ESTADOS_DE_COTACAO } from './estadosDeCompra';
 import { FormularioDeDocumento } from './FormularioDeDocumento';
-import { opcionais, recusaDoCampo } from './formularios';
+import { opcionais } from './formularios';
 import { Linhas, nasLinhasDoEcra, opcionalDaLinha, useLinhas } from './LinhasDeCompra';
 import { dia, diaCivil, diaEHora } from './maputo';
 import { decimalDe, useOperacao } from './operacao';
@@ -117,13 +117,6 @@ export function CotacoesDaRequisicao({ requisicao }: { requisicao: Esquemas['Req
   );
 }
 
-function lerValidade(dados: (nome: string) => string) {
-  const validaAte = obrigatorio(dados, 'validaAte', 'Indique a data.');
-  // O servidor recusa-a sem dizer o campo.
-  if (validaAte < hoje()) throw recusaDoCampo('validaAte', 'Pelo relógio deste computador, a validade já passou.');
-  return validaAte;
-}
-
 function NovaCotacao({ requisicao, fechar }: { requisicao?: Esquemas['Requisicao']; fechar: () => void }) {
   const navegar = useNavigate();
   const mudar = useMudar('cotacao');
@@ -146,7 +139,7 @@ function NovaCotacao({ requisicao, fechar }: { requisicao?: Esquemas['Requisicao
         montar={(dados) => ({
           id: operacao.id(),
           ...(requisicao && { requisicao: requisicao.id }),
-          validaAte: lerValidade(dados),
+          validaAte: obrigatorio(dados, 'validaAte', 'Indique a data.'),
           ...opcionais(dados, 'observacoes'),
           fornecedores: convidados.map((f) => f.id),
           linhas: linhas.ler(dados, (de) => opcionalDaLinha(dados, de, 'especificacoes')),
@@ -166,7 +159,7 @@ function NovaCotacao({ requisicao, fechar }: { requisicao?: Esquemas['Requisicao
           await navegar({ to: '/compras/cotacoes/$id', params: { id: c.id } });
         }}
       >
-        <Campo rotulo="Válida até" name="validaAte" type="date" ajuda="De hoje em diante. Depois desse dia já não se responde nem se adjudica." />
+        <CampoDeData validade rotulo="Válida até" name="validaAte" type="date" ajuda="De hoje em diante. Depois desse dia já não se responde nem se adjudica." />
         <fieldset>
           <legend>Fornecedores a convidar</legend>
           {convidados.length > 0 && (

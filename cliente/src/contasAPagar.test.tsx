@@ -377,21 +377,41 @@ it('retirar uma linha do IVA não muda a taxa que se escolheu na seguinte', asyn
   await waitFor(() => expect(corpos(s, '/contas-a-pagar')[0]).toMatchObject({ iva: { linhas: [{ taxa: '0.05', base: '1000' }] } }));
 });
 
-it('nem a factura nem o pagamento podem ter data futura', async () => {
+const FUTURA = /Pelo relógio deste computador, esta data é futura/;
+
+
+it('uma factura com data futura pelo relógio do Posto segue com um aviso, e a recusa é a do servidor', async () => {
   const s = servidor();
-  const amanha = diaMais(new Date().toISOString(), 1);
+  s.rotas['POST /contas-a-pagar'] = () => recusa('PEDIDO_INVALIDO', 400);
   const u = await abrirArea(s, 'Contas a pagar');
   await preencherConta(u);
-  await preencher(u, { 'Data da factura': amanha });
+  const data = screen.getByLabelText('Data da factura');
+  expect(data).not.toHaveAccessibleDescription(FUTURA);
+  await preencher(u, { 'Data da factura': diaMais(new Date().toISOString(), 1) });
+  expect(data).toHaveAccessibleDescription(FUTURA);
   await clicar(u, 'Rever a conta');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data da factura: Pelo relógio deste computador, esta data é futura.');
-  expect(screen.getByLabelText('Data da factura')).toBeInvalid();
-  await u.click(screen.getByRole('link', { name: 'CP/2026/000001' }));
+  await clicar(u, 'Confirmar e registar');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/contas-a-pagar')).toHaveLength(1);
+  expect(data).toHaveAccessibleDescription(FUTURA);
+  expect(data).toBeValid();
+});
+
+it('um pagamento com data futura pelo relógio do Posto segue com um aviso, e a recusa é a do servidor', async () => {
+  const s = servidor();
+  s.rotas['POST /contas-a-pagar/{id}/pagamentos'] = () => recusa('PEDIDO_INVALIDO', 400);
+  const u = await abrirConta(s);
   await clicar(u, 'Pagar');
-  await preencher(u, { 'Data do pagamento (hora de Maputo)': `${amanha}T08:00` });
+  await screen.findByRole('option', { name: 'Balcão' });
+  const data = screen.getByLabelText('Data do pagamento (hora de Maputo)');
+  expect(data).not.toHaveAccessibleDescription(FUTURA);
+  await preencher(u, { 'Data do pagamento (hora de Maputo)': `${diaMais(new Date().toISOString(), 1)}T08:00` });
   await clicar(u, 'Rever o pagamento');
-  expect(await screen.findByRole('alert')).toHaveTextContent('Data do pagamento: Pelo relógio deste computador, esta data é futura.');
-  expect(screen.getByLabelText('Data do pagamento (hora de Maputo)')).toBeInvalid();
+  await clicar(u, 'Confirmar e pagar');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PEDIDO_INVALIDO);
+  expect(corpos(s, '/contas-a-pagar/c1/pagamentos')).toHaveLength(1);
+  expect(data).toHaveAccessibleDescription(FUTURA);
+  expect(data).toBeValid();
 });
 
 it('o mês que conta é o da factura, e não o da emissão da conta', async () => {

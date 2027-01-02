@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { BotaoDeGravar, Campo, Dados, Escolha, Espera, Titulo } from './comum';
-import { Cabecalhos, ComMotivo, escrito, Indicadores, naoFutura, useMudar } from './compras';
+import { Cabecalhos, CampoDeData, ComMotivo, escrito, Indicadores, useMudar } from './compras';
 import { useIndisponivel } from './consultas';
 import { VerLancamento } from './Contabilidade';
 import { usePedir, useSessao } from './contexto';
@@ -321,7 +321,6 @@ function Pagar({ conta, fechar, feito }: { conta: Conta; fechar: () => void; fei
           if (!valor) throw recusaDoCampo('valor', 'Indique o valor.');
           const pagoEm = operacao.instante(dados('pagoEm'));
           if (!pagoEm) throw recusaDoCampo('pagoEm', 'Indique a data e a hora.');
-          naoFutura('pagoEm', pagoEm);
           return { id: operacao.id(), valor, pagoEm, ...meioDoPedido(dados), ...opcionais(dados, 'referencia', 'observacoes') };
         }}
         resumo={(pedido) => (
@@ -343,7 +342,7 @@ function Pagar({ conta, fechar, feito }: { conta: Conta; fechar: () => void; fei
         }}
       >
         <Campo rotulo="Valor (MT)" name="valor" inputMode="decimal" defaultValue={conta.emFalta.replace('.', ',')} />
-        <Campo
+        <CampoDeData
           rotulo="Data do pagamento (hora de Maputo)"
           name="pagoEm"
           type="datetime-local"

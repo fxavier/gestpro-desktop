@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Campo, Escolha, Espera } from './comum';
-import { escrito, naoFutura, obrigatorio, useMudar } from './compras';
+import { CampoDeData, escrito, obrigatorio, useMudar } from './compras';
 import { useIndisponivel, useTaxas } from './consultas';
 import { usePedir } from './contexto';
 import { EscolhaDaTaxa, EscolhaDeFornecedor } from './Escolhas';
@@ -67,7 +67,6 @@ export function NovaContaAPagar({ fechar }: { fechar: () => void }) {
           const contaDebito = obrigatorio(dados, 'contaDebito', 'Escolha a conta a debitar.');
           const emitidaEm = inicioDoDia(dados('emitidaEm'));
           if (!emitidaEm) throw recusaDoCampo('emitidaEm', 'Indique a data.');
-          naoFutura('emitidaEm', emitidaEm);
           const venceEm = inicioDoDia(dados('venceEm'));
           if (!venceEm) throw recusaDoCampo('venceEm', 'Indique a data.');
           const numero = dados('documento.numero').trim();
@@ -114,7 +113,7 @@ export function NovaContaAPagar({ fechar }: { fechar: () => void }) {
         <EscolhaDeFornecedor fornecedor={fornecedor} escolher={setFornecedor} desactivados />
         <Campo rotulo="Descrição" name="descricao" maxLength={500} />
         <Campo rotulo="Número da factura" name="documento.numero" maxLength={100} ajuda="Em branco, se não há factura." />
-        <Campo
+        <CampoDeData
           rotulo="Data da factura"
           name="emitidaEm"
           type="date"
