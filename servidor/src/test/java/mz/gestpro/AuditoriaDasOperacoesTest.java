@@ -45,7 +45,7 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         Map.entry("imprimirDocumento", IMPRESSAO), Map.entry("imprimirNotaDeCredito", IMPRESSAO), Map.entry("imprimirNotaDeDebito", IMPRESSAO), Map.entry("registarResultado", IMPRESSAO),
         Map.entry("descarregarFatura", IMPRESSAO), Map.entry("descarregarNotaDeCredito", IMPRESSAO), Map.entry("descarregarNotaDeDebito", IMPRESSAO),
         Map.entry("iniciarPeriodoProvisorio", "Fica na auditoria, mas só existe com uma cópia reposta noutro computador: prova-se em PeriodoProvisorioTest"),
-        Map.entry("decidirRequisicao", "A decisão diz quem a tomou"),
+        Map.entry("decidirRequisicao", "A decisão diz quem a tomou"), Map.entry("decidirPedidoDeCompra", "A decisão diz quem a tomou"),
         Map.entry("abrirSessaoPos", "A sessão POS diz de que operador é; não muda configuração nem cadastro"),
         Map.entry("fecharSessaoPos", "Só o próprio operador a fecha (SESSAO_POS_DE_OUTRO), e a sessão diz quem é"));
 
@@ -276,6 +276,16 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
             Map.of("prazoEntregaDias", 7, "linhas", List.of(Map.of("ordem", 1, "precoUnitario", "1"))))));
         audita("adjudicarCotacao", "cotacao_compra", "ADJUDICAR", () -> feito(200, pedir("POST", cotacoes[0] + "/adjudicacao", admin, Map.of("fornecedor", fornecedor))));
         audita("cancelarCotacao", "cotacao_compra", "CANCELAR", () -> feito(200, pedir("POST", cotacoes[1] + "/cancelamento", admin, Map.of("motivo", "Engano"))));
+
+        Map<String, Object> entrega = Map.of("condicoesPagamento", "30 dias", "prazoEntregaDias", 7, "entregaPrevista", "2100-01-01", "enderecoEntrega", "Loja");
+        var pedidos = new String[2];
+        for (int i = 0; i < 2; i++) pedidos[i] = "/compras/pedidos/" + feito(201, pedir("POST", "/compras/pedidos", admin, com(entrega, "id", UUID.randomUUID(), "fornecedor", fornecedor, "data", relogio.agora,
+            "linhas", List.of(Map.of("descricao", "Papel", "unidadeMedida", "resma", "quantidade", "2", "precoUnitario", "1", "taxaIva", "0.16"))))).texto("id");
+        audita("alterarPedidoDeCompra", "pedido_compra", "ALTERAR", () -> feito(200, pedir("PUT", pedidos[0], admin, com(entrega, "enderecoEntrega", "Armazém"))));
+        audita("enviarPedidoDeCompra", "pedido_compra", "ENVIAR", () -> feito(200, pedir("POST", pedidos[0] + "/envio", admin, null)));
+        audita("confirmarPedidoDeCompra", "pedido_compra", "CONFIRMAR", () -> feito(200, pedir("POST", pedidos[0] + "/confirmacao", admin, null)));
+        audita("porPedidoDeCompraEmTransito", "pedido_compra", "POR_EM_TRANSITO", () -> feito(200, pedir("POST", pedidos[0] + "/transito", admin, null)));
+        audita("cancelarPedidoDeCompra", "pedido_compra", "CANCELAR", () -> feito(200, pedir("POST", pedidos[1] + "/cancelamento", admin, Map.of("motivo", "Engano"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */
