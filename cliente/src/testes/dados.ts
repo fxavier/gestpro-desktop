@@ -94,3 +94,37 @@ export const IMPRESSORA = {
   colunas: 42 as const,
   paginaDeCodigo: { nome: 'IBM860' as const, numero: 3 },
 };
+
+export const MOCAL: Esquemas['Fornecedor'] = {
+  id: 'eeeeeeee-0000-0000-0000-000000000001',
+  activo: true,
+  codigo: 'F001',
+  nome: 'Moçal, Lda.',
+  tipo: 'JURIDICA',
+  nuit: '400000022',
+  diasPagamento: 15,
+};
+
+/** O primeiro nível já aprovou; no segundo faltam a Ana, que é quem entra nos testes, e o Zeca. */
+export const NIVEIS: Esquemas['NivelDeAprovacao'][] = [
+  {
+    nivel: 1,
+    nome: 'Chefia',
+    quorum: 'QUALQUER_UM',
+    corrente: false,
+    aprovadores: [{ id: 'u5', nome: 'Carla' }],
+    decisoes: [{ por: 'u5', aprovada: true, observacoes: 'De acordo', em: '2026-12-11T08:00:00.000Z' }],
+  },
+  {
+    nivel: 2,
+    nome: 'Direcção',
+    quorum: 'TODOS',
+    corrente: true,
+    aprovadores: [
+      { id: ADMIN.id, nome: 'Ana' },
+      { id: 'u6', nome: 'Rui' },
+      { id: 'u7', nome: 'Zeca' },
+    ],
+    decisoes: [{ por: 'u6', aprovada: true, em: '2026-12-11T09:00:00.000Z' }],
+  },
+];

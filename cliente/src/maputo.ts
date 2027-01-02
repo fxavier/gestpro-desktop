@@ -29,3 +29,9 @@ export const hora = (instante: string) =>
 
 export const diaEHora = (instante: string) =>
   new Date(instante).toLocaleString('pt-PT', { timeZone: 'Africa/Maputo', dateStyle: 'short', timeStyle: 'short' });
+
+/** O instante em que um dia começa em Maputo: uma data sem hora vai sempre igual, e nada do mesmo dia lhe fica antes. */
+export const inicioDoDia = (valor: string) => (valor ? doCampo(`${valor}T00:00`) : '');
+
+/** Um dia do contrato, «AAAA-MM-DD». */
+export const diaCivil = (valor: string) => dia(inicioDoDia(valor));
