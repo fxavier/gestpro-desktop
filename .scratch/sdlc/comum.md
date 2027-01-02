@@ -44,3 +44,6 @@ Acceptance: each item of your brief → the test that proves it, or "not proven"
 UB metrics: "not run: <reason>" is acceptable (advisory)
 Actions: action — why. Number of red/green iterations.
 Proposed glossary terms / contract changes / follow-ups / risks
+
+## Vez na máquina
+Nenhum lote prende a tranca mais de 10 minutos: divide-se, e cada mutação corre só a classe que a deve apanhar. Junta numa só vez as classes pequenas. O que o CI leve já provou no mesmo commit não se repete aqui.
