@@ -59,8 +59,10 @@ class OperacoesDePeriodos {
     record NovoFecho(@NotNull(message = FALTA) UUID id,
         @Size(min = 10, max = 500, message = "Tem de ter entre 10 e 500 caracteres.") @Pattern(regexp = LIMPO, message = SEM_NULO) String integridadeAceite) {}
 
-    record Declaracao(@NotNull(message = FALTA) LocalDate entregueEm,
+    record NovaDeclaracao(@NotNull(message = FALTA) UUID apuramento, @NotNull(message = FALTA) LocalDate entregueEm,
         @NotNull(message = FALTA) @Size(min = 1, max = 100, message = "Tem de ter entre 1 e 100 caracteres.") @Pattern(regexp = LIMPO, message = SEM_NULO) String referencia) {}
+
+    record Declaracao(LocalDate entregueEm, String referencia, UUID por, String porNome, Instant em) {}
 
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record Linha(String conta, String taxa, String base, String imposto, String divergencia) {}
@@ -125,8 +127,8 @@ class OperacoesDePeriodos {
 
     @PostMapping("/{mes}/iva/declaracao")
     @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "financas:iva:declarar")
-    PeriodoComImpedimentos declararIva(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable String mes, @Valid @RequestBody Declaracao p) {
-        apuramentos.declarar(mes(mes), p.entregueEm(), comTexto(p.referencia()), autor.id());
+    PeriodoComImpedimentos declararIva(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable String mes, @Valid @RequestBody NovaDeclaracao p) {
+        apuramentos.declarar(mes(mes), p.apuramento(), p.entregueEm(), comTexto(p.referencia()), autor.id());
         return consultar(mes(mes));
     }
 
@@ -187,6 +189,7 @@ class OperacoesDePeriodos {
     private List<Periodo> mostrar(Historia h, Collection<YearMonth> quais) {
         var ids = new HashSet<UUID>();
         h.apurados().values().forEach(a -> ids.add(a.getPor()));
+        h.declaracoes().values().forEach(d -> ids.add(d.getPor()));
         h.fechados().values().forEach(f -> ids.add(f.getPor()));
         h.reabertos().values().forEach(r -> ids.add(r.getPor()));
         var nomes = pessoas.nomes(ids);
@@ -206,7 +209,7 @@ class OperacoesDePeriodos {
         var d = h.declaracoes().get(a.getId());
         return new Apuramento(a.getId(), a.getVersao(), texto(a.getLiquidado()), texto(a.getDedutivel()), texto(a.getRegularizacoes()), texto(a.getCreditoAnterior()), texto(a.getSaldo()),
             a.getSemIvaDasCompras(), a.getLancamento(), linhas.stream().map(l -> new Linha(l.getConta(), l.getTaxa() == null ? null : curta(l.getTaxa()).toPlainString(), texto(l.getBase()),
-                texto(l.getImposto()), texto(l.getDivergencia()))).toList(), a.getPor(), nome(nomes, a.getPor()), a.getEm(), d == null ? null : new Declaracao(d.getEntregueEm(), d.getReferencia()));
+                texto(l.getImposto()), texto(l.getDivergencia()))).toList(), a.getPor(), nome(nomes, a.getPor()), a.getEm(), d == null ? null : new Declaracao(d.getEntregueEm(), d.getReferencia(), d.getPor(), nome(nomes, d.getPor()), d.getEm()));
     }
 
     private Map<UUID, List<ApuramentoIvaLinhaRecord>> linhas(List<ApuramentoIvaRecord> apuramentos) {

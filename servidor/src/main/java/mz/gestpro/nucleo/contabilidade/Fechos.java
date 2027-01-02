@@ -61,20 +61,19 @@ class Fechos {
     }
 
     /**
-     * O mesmo {@code id} no mesmo mês é um pedido repetido, e não faz nada.
+     * O mesmo {@code id} é um pedido repetido, e não faz nada, enquanto esse fecho estiver em vigor. Gasto noutro mês, ou num fecho que se
+     * reabriu, recusa-se: quem repete não pode ler que o mês está fechado.
      *
      * @param integridadeAceite porque se fecha com a verificação em falha, ou nulo. Só fica gravado se foi preciso
      */
     void fechar(YearMonth mes, UUID id, String integridadeAceite, UtilizadorAutenticado autor) {
         if (integridadeAceite != null && !autor.permissoes().contains(REABRIR)) throw new Recusa(CodigoErro.SEM_PERMISSAO);
         periodos.tomar(mes);
-        var anterior = bd.fetchOptional(FECHO_PERIODO, FECHO_PERIODO.ID.eq(id));
-        if (anterior.isPresent()) {
-            if (!anterior.get().getPeriodo().equals(mes.toString())) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
-            return;
-        }
-        apuramentos.exigirAcabado(mes);
         var historia = meses.ler();
+        var emVigor = historia.fechados().get(mes);
+        if (emVigor != null && emVigor.getId().equals(id)) return;
+        if (bd.fetchExists(FECHO_PERIODO, FECHO_PERIODO.ID.eq(id))) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
+        apuramentos.exigirAcabado(mes);
         if (historia.estado(mes) == Estado.FECHADO) throw new Recusa(CodigoErro.PERIODO_JA_FECHADO);
         var balancete = balancete(mes);
         var impedimentos = impedimentos(historia, mes, balancete);

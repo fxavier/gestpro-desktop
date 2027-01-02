@@ -49,8 +49,18 @@ abstract class CenarioDePeriodos extends CenarioComDinheiro {
         return periodo("POST", "/" + mes + "/iva/estorno", Map.of("motivo", MOTIVO));
     }
 
+    /** O apuramento que está à vista, ou um qualquer se não houver nenhum. */
+    Object apuramento(String mes) {
+        var visto = mes(mes).get("apuramento");
+        return visto == null ? UUID.randomUUID() : visto.get("id").asString();
+    }
+
     R declarar(String mes, String dia) {
-        return periodo("POST", "/" + mes + "/iva/declaracao", Map.of("entregueEm", dia, "referencia", "AT-" + mes));
+        return declarar(mes, dia, apuramento(mes));
+    }
+
+    R declarar(String mes, String dia, Object apuramento) {
+        return periodo("POST", "/" + mes + "/iva/declaracao", Map.of("apuramento", apuramento, "entregueEm", dia, "referencia", "AT-" + mes));
     }
 
     R fechar(String mes) {

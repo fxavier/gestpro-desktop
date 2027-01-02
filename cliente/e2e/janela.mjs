@@ -655,7 +655,7 @@ try {
     assert.deepEqual([mesFechado.estado, mesFechado.fecho.id], ['FECHADO', fechoDoMes.id]);
     assert.deepEqual(await aceite(directa, 'POST', `${doPeriodo}/fecho`, fechoDoMes), mesFechado, 'Repetir o pedido deu outro fecho');
     assert.equal((await aceite(directa, 'POST', `${doPeriodo}/reabertura`, { motivo: 'Fim da prova do fecho' })).estado, 'IVA_APURADO');
-    assert.equal((await aceite(directa, 'POST', `${doPeriodo}/fecho`, fechoDoMes)).estado, 'IVA_APURADO', 'Com o id já gasto não fecha');
+    assert.equal(await codigoDe('POST', `${doPeriodo}/fecho`, fechoDoMes), 'OPERACAO_JA_REGISTADA', 'Com o id já gasto não fecha');
     assert.equal((await aceite(directa, 'POST', `${doPeriodo}/iva/estorno`, { motivo: 'Fim da prova do fecho' })).estado, 'ABERTO');
     passo('Apurar, fechar sem duplicar, reabrir e estornar o mês passado');
 

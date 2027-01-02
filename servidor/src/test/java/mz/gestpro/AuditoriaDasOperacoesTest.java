@@ -251,7 +251,8 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         feito(200, pedir("GET", "/faturas/integridade", admin, null));
         audita("fecharPeriodo", "fecho_periodo", "FECHAR", () -> feito(201, pedir("POST", mes + "/fecho", admin, Map.of("id", UUID.randomUUID()))));
         audita("reabrirPeriodo", "fecho_periodo", "REABRIR", () -> feito(200, pedir("POST", mes + "/reabertura", admin, motivo)));
-        audita("declararIva", "apuramento_iva", "DECLARAR", () -> feito(200, pedir("POST", mes + "/iva/declaracao", admin, Map.of("entregueEm", "2027-01-10", "referencia", "AT-1"))));
+        var apuramento = feito(200, pedir("GET", mes, admin, null)).corpo().get("apuramento").get("id").asString();
+        audita("declararIva", "apuramento_iva", "DECLARAR", () -> feito(200, pedir("POST", mes + "/iva/declaracao", admin, Map.of("apuramento", apuramento, "entregueEm", "2027-01-10", "referencia", "AT-1"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */

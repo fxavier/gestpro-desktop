@@ -192,12 +192,36 @@ class ApurarIvaTest extends CenarioDePeriodos {
         apurado(DEZEMBRO);
         recusado(PEDIDO_INVALIDO, () -> declarar(DEZEMBRO, "2025-12-30"));
         recusado(PEDIDO_INVALIDO, () -> declarar(DEZEMBRO, "2026-01-16"));
-        recusado(PEDIDO_INVALIDO, () -> periodo("POST", "/" + DEZEMBRO + "/iva/declaracao", Map.of("entregueEm", "2026-01-10", "referencia", " ")));
-        recusado(PEDIDO_INVALIDO, () -> periodo("POST", "/" + DEZEMBRO + "/iva/declaracao", Map.of("referencia", "AT-1")));
+        var certo = Map.of("apuramento", apuramento(DEZEMBRO), "entregueEm", "2026-01-10", "referencia", "AT-1");
+        recusado(PEDIDO_INVALIDO, () -> periodo("POST", "/" + DEZEMBRO + "/iva/declaracao", com(certo, "referencia", " ")));
+        for (var falta : certo.keySet()) {
+            var incompleto = new java.util.HashMap<>(certo);
+            incompleto.remove(falta);
+            assertThat(recusado(PEDIDO_INVALIDO, () -> periodo("POST", "/" + DEZEMBRO + "/iva/declaracao", incompleto)).corpo().get("campos").propertyNames()).containsExactly(falta);
+        }
+        // Quem declara é quem tem a sessão: não se diz no pedido.
+        recusado(PEDIDO_INVALIDO, () -> periodo("POST", "/" + DEZEMBRO + "/iva/declaracao", com(certo, "por", UUID.randomUUID())));
         var r = feito(200, declarar(DEZEMBRO, "2026-01-15")).corpo();
-        assertThat(campos(r.get("apuramento").get("declaracao"), "entregueEm", "referencia")).containsExactly("2026-01-15", "AT-2025-12");
+        assertThat(campos(r.get("apuramento").get("declaracao"), "entregueEm", "referencia", "por", "porNome", "em"))
+            .containsExactly("2026-01-15", "AT-2025-12", autor.toString(), "Ana", relogio.agora.toString());
         recusado(IVA_JA_DECLARADO, () -> declarar(DEZEMBRO, "2026-01-15"));
         recusado(IVA_JA_DECLARADO, () -> estornar(DEZEMBRO));
+    }
+
+    /** Quem declara viu um apuramento no ecrã. Se entretanto já é outro, não se grava a declaração de números que ninguém viu. */
+    @Test
+    void soSeDeclaraOApuramentoQueSeViu() {
+        ir("2025-12-20T10:00:00Z");
+        vendido(DIA_20_DE_DEZEMBRO, "1");
+        ir("2026-01-15T08:00:00Z");
+        var visto = apurado(DEZEMBRO).get("id").asString();
+        feito(200, estornar(DEZEMBRO));
+        recusado(PERIODO_NAO_APURADO, () -> declarar(DEZEMBRO, "2026-01-15", visto));
+        feito(201, registar(papel("2025-12-28")));
+        var novo = apurado(DEZEMBRO).get("id").asString();
+        recusado(PERIODO_NAO_APURADO, () -> declarar(DEZEMBRO, "2026-01-15", visto));
+        assertThat(mes(DEZEMBRO).get("apuramento").has("declaracao")).isFalse();
+        assertThat(feito(200, declarar(DEZEMBRO, "2026-01-15", novo)).corpo().get("apuramento").get("declaracao").get("entregueEm").asString()).isEqualTo("2026-01-15");
     }
 
     /** Os cêntimos que se perdem em cada factura não são um erro. O IVA lançado sem documento é, e para os dois lados. */
@@ -284,12 +308,12 @@ class ApurarIvaTest extends CenarioDePeriodos {
             assertThat(pedir("GET", "/contabilidade/periodos/" + DEZEMBRO, quem, null).estado()).as(papel).isEqualTo(200);
             semPermissao(quem, "iva", null);
             semPermissao(quem, "iva/estorno", Map.of("motivo", MOTIVO));
-            semPermissao(quem, "iva/declaracao", Map.of("entregueEm", "2026-01-02", "referencia", "AT"));
+            semPermissao(quem, "iva/declaracao", Map.of("apuramento", UUID.randomUUID(), "entregueEm", "2026-01-02", "referencia", "AT"));
         }
         var gestor = entrarComo("GESTOR");
         assertThat(pedir("POST", "/contabilidade/periodos/" + DEZEMBRO + "/iva", gestor, null).texto("porNome")).isEqualTo("Uma Pessoa");
-        semPermissao(gestor, "iva/declaracao", Map.of("entregueEm", "2026-01-02", "referencia", "AT"));
-        assertThat(pedir("POST", "/contabilidade/periodos/" + DEZEMBRO + "/iva/declaracao", entrarComo("FINANCEIRO"), Map.of("entregueEm", "2026-01-02", "referencia", "AT")).estado()).isEqualTo(200);
+        semPermissao(gestor, "iva/declaracao", Map.of("apuramento", UUID.randomUUID(), "entregueEm", "2026-01-02", "referencia", "AT"));
+        assertThat(pedir("POST", "/contabilidade/periodos/" + DEZEMBRO + "/iva/declaracao", entrarComo("FINANCEIRO"), Map.of("apuramento", apuramento(DEZEMBRO), "entregueEm", "2026-01-02", "referencia", "AT")).estado()).isEqualTo(200);
     }
 
     private void semPermissao(String quem, String operacao, Object corpo) {

@@ -246,7 +246,7 @@ class FechoParidadeTest extends CenarioDoPos {
             case "processarDevolucao" -> devolver(quem, ids.get("V1"), com(parte(0, "1", por("DINHEIRO", "116")), "motivo", "Devolução NDV/2026/00000" + texto(p, "devolucao").substring(1) + ": DEFEITO"));
             case "apurar" -> pedir("POST", periodo + "/iva", quem, null);
             case "estornarApuramento" -> pedir("POST", periodo + "/iva/estorno", quem, Map.of("motivo", texto(p, "motivo")));
-            case "declarar" -> pedir("POST", periodo + "/iva/declaracao", quem, Map.of("entregueEm", texto(p, "data").substring(0, 10), "referencia", texto(p, "referencia")));
+            case "declarar" -> pedir("POST", periodo + "/iva/declaracao", quem, Map.of("apuramento", texto(periodo(p).get("apuramento"), "id"), "entregueEm", texto(p, "data").substring(0, 10), "referencia", texto(p, "referencia")));
             case "fechar" -> fechar(quem, periodo);
             case "reabrir" -> pedir("POST", periodo + "/reabertura", quem, Map.of("motivo", texto(p, "motivo")));
             default -> throw new AssertionError("Operação desconhecida: " + p);

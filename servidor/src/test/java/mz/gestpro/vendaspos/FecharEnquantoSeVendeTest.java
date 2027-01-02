@@ -41,8 +41,8 @@ class FecharEnquantoSeVendeTest extends CenarioDoPos {
         return periodo(mes + "/iva/estorno", Map.of("motivo", "Faltava um papel do mês"));
     }
 
-    private R declarar(String mes) {
-        return periodo(mes + "/iva/declaracao", Map.of("entregueEm", "2026-04-02", "referencia", "AT-" + mes));
+    private R declarar(String mes, String apuramento) {
+        return periodo(mes + "/iva/declaracao", Map.of("apuramento", apuramento, "entregueEm", "2026-04-02", "referencia", "AT-" + mes));
     }
 
     private R fechar(String mes, UUID id) {
@@ -223,13 +223,13 @@ class FecharEnquantoSeVendeTest extends CenarioDoPos {
     @Test
     void umADeclararEOutroAEstornarVaoUmDepoisDoOutro() throws Exception {
         vendas();
-        feito(201, apurar(JANEIRO));
-        var c = aMeio(() -> estornar(JANEIRO), "apuramento_iva_estorno", () -> declarar(JANEIRO));
+        var visto = feito(201, apurar(JANEIRO)).texto("id");
+        var c = aMeio(() -> estornar(JANEIRO), "apuramento_iva_estorno", () -> declarar(JANEIRO, visto));
         feito(200, c.primeiro());
         assertThat(c.segundo().codigo()).isEqualTo(PERIODO_NAO_APURADO);
         assertThat(c.esperou()).isTrue();
-        feito(201, apurar(JANEIRO));
-        c = aMeio(() -> declarar(JANEIRO), "apuramento_iva_declaracao", () -> estornar(JANEIRO));
+        var novo = feito(201, apurar(JANEIRO)).texto("id");
+        c = aMeio(() -> declarar(JANEIRO, novo), "apuramento_iva_declaracao", () -> estornar(JANEIRO));
         feito(200, c.primeiro());
         assertThat(c.segundo().codigo()).isEqualTo(IVA_JA_DECLARADO);
         assertThat(c.esperou()).isTrue();

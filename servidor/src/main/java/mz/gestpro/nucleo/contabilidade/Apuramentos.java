@@ -149,11 +149,12 @@ class Apuramentos {
         auditoria.registar(TABELA, apuramento.getId().toString(), "ESTORNAR", Map.of(), Map.of("mes", mes.toString(), "motivo", motivo), autor);
     }
 
-    void declarar(YearMonth mes, LocalDate entregueEm, String referencia, UUID autor) {
+    /** @param visto o apuramento que quem declara tinha à frente: se já for outro, são números que ninguém viu */
+    void declarar(YearMonth mes, UUID visto, LocalDate entregueEm, String referencia, UUID autor) {
         periodos.tomar(mes);
         var historia = meses.ler();
         var apuramento = historia.apurados().get(mes);
-        if (apuramento == null) throw new Recusa(CodigoErro.PERIODO_NAO_APURADO);
+        if (apuramento == null || !apuramento.getId().equals(visto)) throw new Recusa(CodigoErro.PERIODO_NAO_APURADO);
         if (historia.declarado(mes)) throw new Recusa(CodigoErro.IVA_JA_DECLARADO);
         if (entregueEm.isBefore(mes.atEndOfMonth()) || entregueEm.isAfter(Maputo.dia(hora.agora()))) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
 

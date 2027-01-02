@@ -134,9 +134,12 @@ class FecharMesTest extends CenarioDePeriodos {
         recusado(OPERACAO_JA_REGISTADA, () -> fechar(JANEIRO, id));
         assertThat(campos(mes(JANEIRO), "estado", "fecho")).containsExactly("IVA_APURADO", null);
 
-        // Repetido depois de reaberto, diz o que há: nem fecha outra vez nem finge que está fechado.
+        // Reaberto, o id está gasto: nem fecha outra vez, nem finge que está fechado, nem depois de outro o fechar.
         feito(200, reabrir(DEZEMBRO));
-        assertThat(campos(feito(201, fechar(DEZEMBRO, id)).corpo(), "estado", "fecho")).containsExactly("IVA_APURADO", null);
+        recusado(OPERACAO_JA_REGISTADA, () -> fechar(DEZEMBRO, id));
+        assertThat(campos(mes(DEZEMBRO), "estado", "fecho")).containsExactly("IVA_APURADO", null);
+        fechado(DEZEMBRO);
+        recusado(OPERACAO_JA_REGISTADA, () -> fechar(DEZEMBRO, id));
         recusado(PEDIDO_INVALIDO, () -> periodo("POST", "/" + DEZEMBRO + "/fecho", Map.of()));
     }
 
