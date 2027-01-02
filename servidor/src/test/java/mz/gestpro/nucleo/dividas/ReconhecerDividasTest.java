@@ -21,7 +21,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.IllegalTransactionStateException;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** A dívida que nasce de uma recepção. Ainda não há recepções: pede-se pela interface, como elas vão pedir. */
+/** A dívida que nasce de uma recepção. Pede-se pela interface, como as recepções pedem. */
 class ReconhecerDividasTest extends CenarioDeDividas {
     private static final UUID AUTOR = UUID.randomUUID();
 

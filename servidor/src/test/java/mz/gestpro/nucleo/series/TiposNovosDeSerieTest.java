@@ -18,8 +18,8 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 /**
- * Um tipo de série que um programa novo traz, numa base que um anterior já repôs ou encerrou. Ainda não há operações de Compras:
- * numera-se pelo serviço {@link Series}, numa transacção do teste.
+ * Um tipo de série que um programa novo traz, numa base que um anterior já repôs ou encerrou. Aqui não se passa pelas
+ * operações de Compras: numera-se pelo serviço {@link Series}, numa transacção do teste.
  */
 class TiposNovosDeSerieTest extends CenarioDeReposicao {
     private static final List<String> NOVOS = List.of("REQ", "RFQ", "PC", "CP", "PAG");

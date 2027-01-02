@@ -14,7 +14,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.IllegalTransactionStateException;
 
-/** O que Compras vai chamar ao receber. Ainda não há recepções: aqui o documento é um id qualquer. */
+/** O que Compras chama ao receber. Aqui o documento é um id qualquer. */
 @TestPropertySource(properties = "teste.contexto=stock-recepcao")
 class StockDaRecepcaoTest extends CenarioDeInventario {
     private static Recebida de(String produto, String quantidade, String custo) {

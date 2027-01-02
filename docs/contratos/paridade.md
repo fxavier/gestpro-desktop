@@ -150,7 +150,7 @@ Uma folga do gespro não é diferença, porque nunca se observa: ao pagar, aceit
 | Linhas e preços de um pedido convertido | Os da requisição | Os da cotação adjudicada. Também `ConversaoTest.asLinhasSaoDaCotacaoAosPrecosDoVencedor` |
 | Vencimento da dívida de uma recepção | Data mais o prazo de entrega do pedido | Data mais os dias de pagamento do fornecedor |
 | Conta debitada por uma recepção | Vazia na dívida | 211, gravada na dívida |
-| Conta a pagar sem IVA à taxa normal | Base e IVA gravados. Com tipo de aquisição, o IVA vai a 4432x seja qual for a taxa; só num documento isento essa partida é de zero | **[R][C]** Valor inteiro na conta debitada, base e IVA vazios, sem partida de IVA; as linhas por taxa guardam-se. Também `ContasAMaoTest.semIvaDaTaxaNormalNaoHaBaseNemIva` |
+| Conta a pagar sem IVA à taxa normal | Base e IVA gravados. Com tipo de aquisição, o IVA vai a 4432x seja qual for a taxa; só num documento isento essa partida é de zero (só lido no código: as outras taxas) | **[R][C]** Valor inteiro na conta debitada, base e IVA vazios, sem partida de IVA; as linhas por taxa guardam-se. Também `ContasAMaoTest.semIvaDaTaxaNormalNaoHaBaseNemIva` |
 | Decidir num nível que já passou | Aceita, e duplica o nível seguinte | `APROVACAO_ENCERRADA`: só o nível corrente decide. Também `AprovacoesTest.osNiveisDecidemPorOrdemEUmDeCadaVez` |
 | Cancelar uma requisição em aprovação | Recusado | Aceite |
 | Total de uma requisição | Arredonda-se no fim | A soma das linhas arredondadas |
@@ -177,7 +177,7 @@ Uma folga do gespro não é diferença, porque nunca se observa: ao pagar, aceit
 | Conta à mão com IVA num mês com o IVA apurado | `PERIODO_IVA_APURADO`, ao registar e ao cancelar *(lido, não corrido)* | Aceite até o mês fechar, porque o IVA vai a 44311: `DividasComIvaApuradoTest.numMesApuradoEPorFecharRegistaSePagaSeECancelaSe` |
 | Motivo de cancelar uma conta a pagar | Na conta e nas observações do estorno | Só no cancelamento da conta; o lançamento não tem observações. Também `CancelarContasTest.estornaComADataDeHojeELibertaODocumento` |
 | Histórico das partidas de uma dívida ou de um pagamento | Vazio | O do lançamento; num estorno, o do lançamento que se estorna |
-| Total de saídas de um caixa aberto | A coluna só se escreve ao fechar: até lá 0,00, embora a lista o mostre somado | Somado a cada leitura |
+| Total de saídas de um caixa aberto | A coluna só se escreve ao fechar: até lá 0,00, embora a lista o mostre somado (só lido no código: a lista) | Somado a cada leitura |
 | Documento de um pagamento a fornecedor | `Pagamento` | `PagamentoFornecedor` |
 | Permissão do meio ao pagar a um fornecedor | Só o numerário a exige (`caixa:operar`). O cenário corre a recusa em numerário; que os outros meios não a exigem foi só *(lido, não corrido)* | Todos: `caixa:operar` em dinheiro, `financas:banca:escrita` nos outros: `PagamentosTest.semAPermissaoDoMeioNaoSePaga` |
 | Desconto maior do que a linha de um pedido | Aceite | `DESCONTO_EXCEDE_A_LINHA` |
