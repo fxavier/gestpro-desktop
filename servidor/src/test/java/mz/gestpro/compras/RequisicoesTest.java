@@ -229,4 +229,12 @@ class RequisicoesTest extends CenarioDeCompras {
     private JsonNode lista(String filtros) {
         return feito(200, pedir("GET", "/compras/requisicoes" + filtros, admin, null)).corpo();
     }
+
+    /** É facultativa: lida como vazia, ficava MEDIA sem ninguém a escolher. */
+    @Test
+    void aPrioridadeVemPeloNome() {
+        var antes = gravado();
+        assertThat(Stream.of(0, "0", "", " ").map(p -> pedir("POST", "/compras/requisicoes", admin, requisicao("prioridade", p)).codigo())).containsOnly(PEDIDO_INVALIDO);
+        assertThat(gravado()).isEqualTo(antes);
+    }
 }
