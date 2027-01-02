@@ -30,7 +30,7 @@ JSON em UTF-8. Instantes em RFC 3339, sempre em UTC com `Z`.
 | `versao` | inteiro | `1` |
 | `licencaId` | UUID | identifica esta emissão |
 | `revisao` | inteiro ≥ 1 | cresce a cada emissão para a mesma Instalação |
-| `tipo` | texto | `PRODUCAO` ou `DEMONSTRACAO`. Informativo |
+| `tipo` | texto | `PRODUCAO` ou `DEMONSTRACAO`. Decide se a base é de ensaio: ver «Tipo da licença» |
 | `edicao` | texto | Informativo. **Nenhuma decisão o usa** |
 | `periodicidade` | texto | `SEMESTRAL` ou `ANUAL`. Informativo: quem manda é `validaAte` |
 | `cliente` | objecto | `nome` e `nuit` (9 algarismos) |
@@ -77,6 +77,16 @@ Calcula-se a cada pedido, nunca se grava. «Agora» é o mais recente de dois in
 Em `VALIDA` e `TOLERANCIA` o direito é a lista `modulos`. Em `LEITURA` não há direito a nenhum módulo além do Núcleo, e a Instalação inteira só consulta. A falta do ficheiro dá `LEITURA` de imediato, sem Tolerância.
 
 O ficheiro guardado volta a ser verificado (regras 1 a 9) no arranque e sempre que muda.
+
+## Tipo da licença
+
+Uma base fica de ensaio, ou normal, com a primeira série que abre ou a primeira factura em papel que regista, pelo `tipo` da licença. **Não volta a mudar.** As regras completas estão em [`servidor.md`](servidor.md), «Séries de ensaio» e «Marca de ensaio».
+
+- Com `DEMONSTRACAO`, todos os números que o servidor dá começam por `ENS-` e os documentos dizem «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO».
+- Depois disso, uma licença do outro tipo importa-se na mesma, e pode consultar-se e exportar-se. Emitir, registar facturas em papel e encerrar séries recusa-se com `NATUREZA_DIFERENTE`.
+- Para passar do ensaio ao trabalho a sério é preciso uma base nova. O Licenciador avisa antes de emitir, para a mesma Instalação, uma Revisão de tipo diferente da anterior.
+
+O ficheiro, a verificação ao importar e os vectores não mudam com isto.
 
 ## Relógio
 

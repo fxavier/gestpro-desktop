@@ -75,4 +75,4 @@ Servidor falso: sem rede, lento, resposta cortada, maior do que 1 MB, redireccio
 
 ## Pedidos ao Licenciador (entrega o dono)
 
-1. A forma exacta dos dois passos e do texto assinado. 2. Uma só resposta para os três casos. 3. De onde vem a chave pública de cada Instalação. 4. O domínio. 5. Limite de pedidos que aceite um por hora. 6. Aceitar `revisao` = `0` de uma Instalação que ainda não tem Licença, e devolver a que houver para ela.
+1. A forma exacta dos dois passos e do texto assinado. 2. Uma só resposta para os três casos. 3. De onde vem a chave pública de cada Instalação. 4. O domínio. 5. Limite de pedidos que aceite um por hora. 6. Aceitar `revisao` = `0` de uma Instalação que ainda não tem Licença, e devolver a que houver para ela. 7. Avisar antes de emitir, para a mesma Instalação, uma Revisão de `tipo` diferente da anterior (`licenca-v1.md`, «Tipo da licença»).
