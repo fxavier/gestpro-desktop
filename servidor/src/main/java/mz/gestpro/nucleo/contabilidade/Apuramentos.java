@@ -42,6 +42,7 @@ class Apuramentos {
     private static final String TABELA = "apuramento_iva";
     /** Onde a Faturação lança todo o IVA das vendas, seja qual for a taxa. */
     private static final String DAS_VENDAS = "44331";
+    private static final BigDecimal TOLERANCIA = new BigDecimal("0.01");
 
     record Linha(String conta, BigDecimal taxa, BigDecimal base, BigDecimal imposto, BigDecimal divergencia) {}
 
@@ -104,17 +105,17 @@ class Apuramentos {
 
     /**
      * Uma linha por taxa, com a base e o IVA dos documentos, e uma por cada outra conta saldada. O que a conta das vendas tiver a mais
-     * ou a menos do que os documentos sai numa linha sem base, para a soma dar sempre o que se lançou.
+     * ou a menos do que os documentos sai numa linha sem base, para a soma dar sempre o que se lançou, e é essa a divergência.
      */
     static List<Linha> linhas(List<Partida> partidas, List<DocumentosComIva.BasePorTaxa> bases) {
         var linhas = new ArrayList<Linha>();
         var semDocumento = partidas.stream().filter(p -> p.conta().equals(DAS_VENDAS)).map(Apuramentos::imposto).findFirst().orElse(BigDecimal.ZERO);
         for (var b : bases) {
             if (b.base().signum() == 0 && b.iva().signum() == 0) continue;
-            linhas.add(new Linha(DAS_VENDAS, b.taxa(), b.base(), b.iva(), ApuramentoDoIva.divergencia(b.base(), b.taxa(), b.iva())));
+            linhas.add(new Linha(DAS_VENDAS, b.taxa(), b.base(), b.iva(), null));
             semDocumento = semDocumento.subtract(b.iva());
         }
-        if (semDocumento.signum() != 0) linhas.add(new Linha(DAS_VENDAS, null, null, semDocumento, null));
+        if (semDocumento.signum() != 0) linhas.add(new Linha(DAS_VENDAS, null, null, semDocumento, semDocumento.abs().compareTo(TOLERANCIA) > 0 ? semDocumento : null));
         // A 4435 é só de passagem.
         partidas.stream().filter(p -> !p.conta().equals(DAS_VENDAS) && !p.conta().equals("4435")).forEach(p -> linhas.add(new Linha(p.conta(), null, null, imposto(p), null)));
         return linhas;

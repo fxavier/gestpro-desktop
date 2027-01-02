@@ -51,6 +51,8 @@ class FechoParidadeTest extends CenarioDoPos {
         MES_POR_ACABAR,
         /** Aqui nenhum mês precisa de ser criado. */
         EXERCICIO,
+        /** O gespro compara o lançado com base × taxa, e dá por divergência os cêntimos do arredondamento. Aqui compara-se com o IVA dos documentos. */
+        DIVERGENCIA,
         /** No gespro pede-se, aprova-se e processa-se, e tem número próprio. */
         DEVOLUCAO_NUM_PASSO,
         /** No gespro as partidas do apuramento, dos recebimentos e das devoluções não têm histórico. */
@@ -135,7 +137,7 @@ class FechoParidadeTest extends CenarioDoPos {
         correr("fecho-so-16", PROPRIOS_SO_16, Map.of(73, new Resultado("PERIODO_SEGUINTE_FECHADO", List.of()), 74, new Resultado("PERIODO_JA_FECHADO", List.of())), Map.of(73, Razao.SO_O_ULTIMO, 74, Razao.SO_O_ULTIMO));
         assertThat(series).containsEntry("FAT/2026", 8).containsEntry("NC/2026", 5);
         noFim(0, "FECHADO");
-        assertThat(aceites).containsExactlyInAnyOrder(Razao.INVENTARIO, Razao.CREDITO_DAS_DEVOLUCOES, Razao.SO_O_ULTIMO, Razao.LANCAMENTO_A_MAO, Razao.DEVOLUCAO_NUM_PASSO, Razao.HISTORICO_VAZIO,
+        assertThat(aceites).containsExactlyInAnyOrder(Razao.INVENTARIO, Razao.CREDITO_DAS_DEVOLUCOES, Razao.SO_O_ULTIMO, Razao.LANCAMENTO_A_MAO, Razao.DIVERGENCIA, Razao.DEVOLUCAO_NUM_PASSO, Razao.HISTORICO_VAZIO,
             Razao.DOCUMENTO_DO_RECEBIMENTO, Razao.INTEGRIDADE_POR_VERIFICAR, Razao.CODIGOS);
     }
 
@@ -330,6 +332,7 @@ class FechoParidadeTest extends CenarioDoPos {
             var a = periodo(passo).get("apuramento");
             assertThat(List.of(texto(a, "liquidado"), texto(a, "creditoAnterior"), texto(a, "saldo"), texto(a, "versao"))).as(qual).isEqualTo(List.of(proprio.liquidado(), proprio.credito(), proprio.saldo(), "1"));
             assertThat(a.get("linhas").valueStream().map(FechoParidadeTest::linhaDoApuramento)).as(qual).containsExactlyInAnyOrderElementsOf(proprio.linhas());
+            assertThat(a.get("linhas")).as(qual).noneMatch(l -> l.has("divergencia"));
         } else if (!diverge) for (var a : lista(gespro, "apuramentos")) compararApuramento(qual, passo, a, gespro);
         if (fez && texto(passo, "op").equals("fechar")) compararFecho(qual, passo, gespro);
         for (var r : lista(gespro, "reaberturas")) if (fez) assertThat(campos(periodo(passo).get("reabertura"), "motivo", "porNome", "em")).as(qual).isEqualTo(List.of(texto(r, "motivo"), texto(r, "por"), instante(r, "em")));
@@ -376,8 +379,13 @@ class FechoParidadeTest extends CenarioDoPos {
         }
         assertThat(campos(a, "liquidado", "dedutivel", "regularizacoes", "creditoAnterior", "saldo", "porNome")).as(qual).isEqualTo(campos(gespro, "liquidado", "dedutivel", "regularizacoes", "creditoAnterior", "saldo", "por"));
         assertThat(a.has("lancamento")).as(qual).isEqualTo(!gespro.get("lancamento").isNull());
-        assertThat(a.get("linhas").valueStream().map(l -> linhaDoApuramento(l) + " " + l.path("divergencia").asString("-"))).as(qual).containsExactlyInAnyOrderElementsOf(
-            gespro.get("linhas").valueStream().map(l -> linhaDoApuramento(l) + " " + (l.get("divergencia").isNull() ? "-" : texto(l, "divergencia"))).toList());
+        assertThat(a.get("linhas").valueStream().map(FechoParidadeTest::linhaDoApuramento)).as(qual).containsExactlyInAnyOrderElementsOf(gespro.get("linhas").valueStream().map(FechoParidadeTest::linhaDoApuramento).toList());
+        for (var l : gespro.get("linhas")) if (!l.get("divergencia").isNull()) {
+            aceites.add(Razao.DIVERGENCIA);
+            // Dez linhas de 0,03, todas sem IVA.
+            assertThat(texto(l, "divergencia")).as(qual).isEqualTo("0.05");
+        }
+        assertThat(a.get("linhas")).as("%s: nos cenários todo o IVA tem documento", qual).noneMatch(l -> l.has("divergencia"));
     }
 
     /** O do gespro só traz as contas que mexeram no mês, e o saldo dele é a diferença das duas colunas. O nosso traz todas, com o saldo acumulado. */

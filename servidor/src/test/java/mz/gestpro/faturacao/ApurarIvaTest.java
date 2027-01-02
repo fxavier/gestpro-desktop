@@ -42,7 +42,7 @@ class ApurarIvaTest extends CenarioDePeriodos {
         var a = apurado(DEZEMBRO);
 
         assertThat(totais(a)).isEqualTo("26.00 0.00 0.00 0.00 26.00");
-        assertThat(linhas(a)).containsExactly("44331 0.16 100.30 16.00 0.05", "44331 0.05 200.00 10.00 null", "44331 0 750.00 0.00 null", "4437 null null 26.00 null");
+        assertThat(linhas(a)).containsExactly("44331 0.16 100.30 16.00 null", "44331 0.05 200.00 10.00 null", "44331 0 750.00 0.00 null", "4437 null null 26.00 null");
         assertThat(campos(a, "versao", "semIvaDasCompras", "por", "porNome", "em", "declaracao")).containsExactly("1", "true", autor.toString(), "Ana", "2026-01-02T08:00:00Z", null);
         assertThat(lancamento(a.get("lancamento").asString())).containsExactly("OP AJUSTE ApuramentoIva Apuramento IVA 2025-12", "44331 DEBITO 26.00", "4435 CREDITO 26.00", "4435 DEBITO 26.00", "4437 CREDITO 26.00");
         var l = pedir("GET", "/contabilidade/lancamentos/" + a.get("lancamento").asString(), admin, null);
@@ -200,10 +200,29 @@ class ApurarIvaTest extends CenarioDePeriodos {
         recusado(IVA_JA_DECLARADO, () -> estornar(DEZEMBRO));
     }
 
+    /** Os cêntimos que se perdem em cada factura não são um erro. O IVA lançado sem documento é, e para os dois lados. */
+    @Test
+    void aDivergenciaEOQueOsDocumentosNaoExplicam() {
+        ir("2025-12-20T10:00:00Z");
+        for (int i = 0; i < 5; i++)
+            emitida(fatura("dataEmissao", DIA_20_DE_DEZEMBRO, "dataVencimento", em("2026-07-20T10:00:00Z"), "linhas", List.of(linha("quantidade", "1", "precoUnitario", "10.03"))));
+        ir("2026-01-02T08:00:00Z");
+        assertThat(linhas(apurado(DEZEMBRO))).containsExactly("44331 0.16 50.15 8.00 null", "4437 null null 8.00 null");
+
+        feito(200, estornar(DEZEMBRO));
+        aMao(DIA_20_DE_DEZEMBRO, true, "421", "44331", "5.00");
+        assertThat(linhas(apurado(DEZEMBRO))).containsExactly("44331 0.16 50.15 8.00 null", "44331 null null 5.00 5.00", "4437 null null 13.00 null");
+        assertThat(new String(pedirBytes("/contabilidade/periodos/" + DEZEMBRO + "/iva/mapa", admin).corpo(), StandardCharsets.UTF_8)).contains("\"44331\";;;5,00;5,00");
+
+        feito(200, estornar(DEZEMBRO));
+        aMao(DIA_20_DE_DEZEMBRO, true, "44331", "421", "10.00");
+        assertThat(linhas(apurado(DEZEMBRO))).containsExactly("44331 0.16 50.15 8.00 null", "44331 null null -5.00 -5.00", "4437 null null 3.00 null");
+    }
+
     /** Ninguém lança na 4432x. Se alguém lá pusesse IVA, o pro rata não se sabe fazer. */
     @Test
     void ivaDedutivelNaoSeSabeApurar() {
-        aMao(em("2025-12-15T10:00:00Z"), true, "44321", "48.00");
+        aMao(em("2025-12-15T10:00:00Z"), true, "44321", "421", "48.00");
         ir("2026-01-02T08:00:00Z");
         recusado(PRORATA_NAO_SUPORTADO, () -> apurar(DEZEMBRO));
     }
@@ -213,19 +232,19 @@ class ApurarIvaTest extends CenarioDePeriodos {
     void oIvaDasComprasNaoImpedeApurarEFicaOndeEstava() {
         ir("2025-12-20T10:00:00Z");
         vendido(DIA_20_DE_DEZEMBRO, "1");
-        aMao(DIA_20_DE_DEZEMBRO, false, "44311", "48.00");
+        aMao(DIA_20_DE_DEZEMBRO, false, "44311", "421", "48.00");
         ir("2026-01-02T08:00:00Z");
         assertThat(totais(apurado(DEZEMBRO))).isEqualTo("16.00 0.00 0.00 0.00 16.00");
         assertThat(balancete(DEZEMBRO)).contains("44311 48.00 0.00 48.00");
-        aMao(DIA_20_DE_DEZEMBRO, false, "44311", "10.00"); // uma recepção que chega depois ainda entra
+        aMao(DIA_20_DE_DEZEMBRO, false, "44311", "421", "10.00"); // uma recepção que chega depois ainda entra
         assertThat(saldo(DEZEMBRO, "44311")).isEqualTo("58.00");
     }
 
-    private void aMao(Instant quando, boolean fiscal, String conta, String valor) {
+    private void aMao(Instant quando, boolean fiscal, String debito, String credito, String valor) {
         transaccao.executeWithoutResult(t -> {
             lancamentos.exigirPeriodoAberto(quando, fiscal);
             lancamentos.registar(new Lancamento("OP", quando, "COMPRA", "RecebimentoCompra", UUID.randomUUID(), "Compra", autor,
-                List.of(new Partida(conta, Lado.DEBITO, new BigDecimal(valor), "Compra"), new Partida("421", Lado.CREDITO, new BigDecimal(valor), "Compra"))));
+                List.of(new Partida(debito, Lado.DEBITO, new BigDecimal(valor), "Compra"), new Partida(credito, Lado.CREDITO, new BigDecimal(valor), "Compra"))));
         });
     }
 
