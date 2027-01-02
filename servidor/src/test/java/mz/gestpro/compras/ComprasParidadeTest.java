@@ -7,6 +7,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.lang.reflect.Method;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -207,6 +209,18 @@ class ComprasParidadeTest extends CenarioDeRecepcoes {
             var classe = Class.forName("mz.gestpro." + d.teste.substring(0, ponto), false, getClass().getClassLoader());
             assertThat(classe.getDeclaredMethods()).as(d.linha).extracting(Method::getName).contains(d.teste.substring(ponto + 1));
         }
+    }
+
+    /** Uma diferença sem linha em paridade.md, ou uma linha que já não é de nenhuma. */
+    @Test
+    void asDiferencasSaoAsDeParidade() throws Exception {
+        var texto = Files.readString(Path.of("../docs/contratos/paridade.md"));
+        var titulo = "\n## Diferenças esperadas de Compras\n";
+        assertThat(texto).contains(titulo);
+        var seccao = texto.substring(texto.indexOf(titulo) + titulo.length()).split("\n## ")[0];
+        // As duas primeiras linhas são o cabeçalho.
+        assertThat(seccao.lines().filter(l -> l.startsWith("| ")).skip(2).map(l -> l.substring(2, l.indexOf(" | ", 2))))
+            .containsExactlyInAnyOrderElementsOf(Stream.of(Diferenca.values()).map(d -> d.linha).toList());
     }
 
     private void preparar() {
