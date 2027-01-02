@@ -664,7 +664,7 @@ function Apuramento({ apuramento: a }: { apuramento: Esquemas['ApuramentoDoIva']
         </p>
       )}
       {linhas.length > 0 && (
-        <div className="tabela">
+        <div className="tabela justa">
           <table aria-label="Linhas do apuramento">
             <thead>
               <tr>
@@ -717,7 +717,7 @@ function Fecho({ fecho: f }: { fecho: Esquemas['FechoDoPeriodo'] }) {
       {f.integridadeAceite && (
         <p className="aviso urgente">Fechou-se com documentos que não batiam certo. Motivo: {f.integridadeAceite}</p>
       )}
-      <div className="tabela">
+      <div className="tabela justa">
         <table aria-label="Balancete guardado">
           <caption>Balancete guardado no fecho</caption>
           <thead>

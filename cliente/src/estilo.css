@@ -327,6 +327,18 @@ dd {
   overflow-x: auto;
 }
 
+/* Com valores de milhões, a última coluna ficava fora de vista numa janela estreita. */
+@media (max-width: 60rem) {
+  .justa {
+    font-size: 0.875rem;
+  }
+
+  .justa th,
+  .justa td {
+    padding-inline: 0.35rem;
+  }
+}
+
 .paginas {
   display: flex;
   gap: 0.75rem;
