@@ -27,8 +27,9 @@ if [ ! -f "$COPIA/.pronto" ]; then
   touch "$COPIA/.pronto"
 fi
 APP=$COPIA/apps/erp
-for f in fatura operacoes defeitos; do cp "$RAIZ/paridade/$f.test.ts" "$APP/test/integration/paridade-$f.test.ts"; done
+for f in fatura operacoes defeitos compras; do cp "$RAIZ/paridade/$f.test.ts" "$APP/test/integration/paridade-$f.test.ts"; done
 cp "$RAIZ/paridade/bancada.ts" "$APP/test/integration/paridade-bancada.ts"
+cp "$RAIZ/paridade/bancada-compras.ts" "$APP/test/integration/paridade-bancada-compras.ts"
 
 # Um PostgreSQL só deste programa, visível só nesta máquina. Cada cenário corre numa base sua.
 docker run -d --name "$PG" -e POSTGRES_PASSWORD=paridade -p 127.0.0.1::5432 postgres:17-alpine >/dev/null
@@ -51,13 +52,14 @@ correr() {
 }
 if [ "$MODO" = defeitos ]; then correr defeitos defeitos; exit; fi
 FALHOU=0
-for c in fatura stock pos; do
+for c in fatura stock pos compras; do
+  case $c in stock | pos) TESTE=operacoes ;; *) TESTE=$c ;; esac
   SAIDA=$COPIA/$c.json; rm -f "$SAIDA"
-  correr "$([ $c = fatura ] && echo fatura || echo operacoes)" "$c" "$DADOS/$c-cenario.json" "$SAIDA"
+  correr "$TESTE" "$c" "$DADOS/$c-cenario.json" "$SAIDA"
   if [ "$MODO" = gravar ]; then continue
   elif diff -u "$DADOS/$c-$COMMIT.json" "$SAIDA"; then echo "Referência confirmada: $c."
   else echo "A referência de $c não bate com o gespro." >&2; FALHOU=1; fi
 done
 # Só depois de todos correrem: uma falha a meio não deixa referências misturadas.
-if [ "$MODO" = gravar ]; then for c in fatura stock pos; do cp "$COPIA/$c.json" "$DADOS/$c-$COMMIT.json"; done; fi
+if [ "$MODO" = gravar ]; then for c in fatura stock pos compras; do cp "$COPIA/$c.json" "$DADOS/$c-$COMMIT.json"; done; fi
 exit $FALHOU

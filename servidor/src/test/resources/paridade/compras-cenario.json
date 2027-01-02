@@ -1,0 +1,4256 @@
+{
+ "inicio": "2026-05-04T06:00:00Z",
+ "empresa": {
+  "nome": "Construções Índico, Lda",
+  "nuit": "400123456",
+  "endereco": "Av. 24 de Julho, 100",
+  "cidade": "Maputo",
+  "provincia": "Maputo",
+  "telefone": "840000000",
+  "email": "geral@indico.example",
+  "regimeIva": "NORMAL"
+ },
+ "utilizadores": [
+  "Comprador",
+  "Chefe A",
+  "Chefe B",
+  "Director",
+  "Financeiro"
+ ],
+ "permissoes": {
+  "Financeiro": [
+   "caixa:operar"
+  ]
+ },
+ "terminais": {
+  "T1": {
+   "nome": "Balcão 1"
+  }
+ },
+ "categorias": {
+  "Geral": null
+ },
+ "produtos": {
+  "A": {
+   "nome": "Cimento 50 kg",
+   "categoria": "Geral",
+   "precoVenda": "120.00",
+   "taxaIva": "0.16"
+  },
+  "B": {
+   "nome": "Livro escolar",
+   "categoria": "Geral",
+   "precoVenda": "120.00",
+   "taxaIva": "0"
+  }
+ },
+ "armazens": {
+  "L1": {
+   "nome": "Depósito"
+  },
+  "L2": {
+   "nome": "Loja"
+  },
+  "LX": {
+   "nome": "Encerrado",
+   "ativa": false
+  }
+ },
+ "clientes": {},
+ "fornecedores": {
+  "F1": {
+   "nome": "Cimentos do Sul, Lda",
+   "nuit": "400000101",
+   "email": "f1@fornecedor.example",
+   "diasPagamento": 45
+  },
+  "F2": {
+   "nome": "Materiais & Filhos",
+   "nuit": "400000102",
+   "email": "f2@fornecedor.example",
+   "diasPagamento": 30
+  },
+  "F3": {
+   "nome": "Não convidado, Lda",
+   "nuit": "400000103",
+   "email": "f3@fornecedor.example",
+   "diasPagamento": 30
+  }
+ },
+ "contasBancarias": {
+  "BANCO": {
+   "banco": "BCI",
+   "agencia": "Sede",
+   "numeroConta": "0001",
+   "tipoConta": "CORRENTE",
+   "conta": "121"
+  },
+  "CARTEIRA": {
+   "banco": "Vodacom",
+   "agencia": "M-Pesa",
+   "numeroConta": "840000000",
+   "tipoConta": "CARTEIRA_MOVEL",
+   "conta": "122"
+  }
+ },
+ "passos": [
+  {
+   "nome": "requisição sem circuito",
+   "op": "criarRequisicao",
+   "hora": "2026-05-04T06:05:00.000Z",
+   "id": "R1",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 5,
+     "precoEstimado": 90
+    }
+   ],
+   "esperado": {
+    "requisicoes": [
+     {
+      "numero": "REQ/2026/000001",
+      "estado": "RASCUNHO",
+      "total": "450.00"
+     }
+    ],
+    "series": {
+     "REQ/2026": 2
+    }
+   }
+  },
+  {
+   "nome": "justificação curta de mais",
+   "op": "criarRequisicao",
+   "hora": "2026-05-04T06:10:00.000Z",
+   "id": "NADA",
+   "justificativa": "Obra",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoEstimado": 90
+    }
+   ],
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "submeter sem circuito aprova logo",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-04T06:15:00.000Z",
+   "requisicao": "R1",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "submeter outra vez",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-04T06:20:00.000Z",
+   "requisicao": "R1",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "cancelar uma aprovada",
+   "op": "cancelarRequisicao",
+   "hora": "2026-05-04T06:25:00.000Z",
+   "requisicao": "R1",
+   "motivo": "Obra adiada",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "CANCELADA",
+      "observacoes": "Obra adiada"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "criar o circuito de requisições",
+   "op": "criarCircuito",
+   "hora": "2026-05-04T06:30:00.000Z",
+   "id": "CIRCUITO",
+   "nomeCircuito": "Compras",
+   "tipo": "REQUISICAO_COMPRA",
+   "niveis": [
+    {
+     "nivel": 1,
+     "nome": "Nível 1",
+     "valorMinimo": 0,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "QUALQUER_UM",
+     "aprovadores": [
+      "Chefe A",
+      "Chefe B"
+     ]
+    },
+    {
+     "nivel": 2,
+     "nome": "Nível 2",
+     "valorMinimo": 1000.01,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "TODOS",
+     "aprovadores": [
+      "Director",
+      "Financeiro"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "segundo circuito activo do mesmo tipo",
+   "op": "criarCircuito",
+   "hora": "2026-05-04T06:35:00.000Z",
+   "id": "NADA",
+   "nomeCircuito": "Outro",
+   "tipo": "REQUISICAO_COMPRA",
+   "niveis": [
+    {
+     "nivel": 1,
+     "nome": "Nível 1",
+     "valorMinimo": 0,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "QUALQUER_UM",
+     "aprovadores": [
+      "Chefe A",
+      "Chefe B"
+     ]
+    },
+    {
+     "nivel": 2,
+     "nome": "Nível 2",
+     "valorMinimo": 1000.01,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "TODOS",
+     "aprovadores": [
+      "Director",
+      "Financeiro"
+     ]
+    }
+   ],
+   "esperado": {
+    "recusa": "WORKFLOW_ACTIVO_DUPLICADO"
+   }
+  },
+  {
+   "nome": "circuito com o mesmo nome",
+   "op": "criarCircuito",
+   "hora": "2026-05-04T06:40:00.000Z",
+   "id": "NADA",
+   "nomeCircuito": "Compras",
+   "tipo": "PEDIDO_COMPRA",
+   "niveis": [
+    {
+     "nivel": 1,
+     "nome": "Nível 1",
+     "valorMinimo": 0,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "QUALQUER_UM",
+     "aprovadores": [
+      "Chefe A",
+      "Chefe B"
+     ]
+    },
+    {
+     "nivel": 2,
+     "nome": "Nível 2",
+     "valorMinimo": 1000.01,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "TODOS",
+     "aprovadores": [
+      "Director",
+      "Financeiro"
+     ]
+    }
+   ],
+   "esperado": {
+    "recusa": "WORKFLOW_DUPLICADO"
+   }
+  },
+  {
+   "nome": "requisição no limite do nível 1",
+   "op": "criarRequisicao",
+   "hora": "2026-05-04T06:45:00.000Z",
+   "id": "R2",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 10,
+     "precoEstimado": 95
+    },
+    {
+     "descricao": "Transporte",
+     "quantidade": 1,
+     "precoEstimado": 50
+    }
+   ],
+   "esperado": {
+    "requisicoes": [
+     {
+      "total": "1000.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "submeter: só o nível 1",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-04T06:50:00.000Z",
+   "requisicao": "R2",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "EM_APROVACAO",
+      "aprovacoes": [
+       {
+        "nivel": 1,
+        "aprovador": "Chefe A",
+        "estado": "PENDENTE"
+       },
+       {
+        "nivel": 1,
+        "aprovador": "Chefe B",
+        "estado": "PENDENTE"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "decide quem não é aprovador",
+   "op": "decidir",
+   "hora": "2026-05-04T06:55:00.000Z",
+   "utilizador": "Comprador",
+   "requisicao": "R2",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "recusa": "NAO_ENCONTRADO"
+   }
+  },
+  {
+   "nome": "basta um: aprovada",
+   "op": "decidir",
+   "hora": "2026-05-04T07:00:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R2",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "o segundo aprovador chega tarde",
+   "op": "decidir",
+   "hora": "2026-05-04T07:05:00.000Z",
+   "utilizador": "Chefe B",
+   "requisicao": "R2",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "recusa": "APROVACAO_ENCERRADA"
+   }
+  },
+  {
+   "nome": "requisição acima do nível 1",
+   "op": "criarRequisicao",
+   "hora": "2026-05-04T07:10:00.000Z",
+   "id": "R3",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 20,
+     "precoEstimado": 95
+    }
+   ],
+   "esperado": {
+    "requisicoes": [
+     {
+      "total": "1900.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "submeter: começa no nível 1",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-04T07:15:00.000Z",
+   "requisicao": "R3"
+  },
+  {
+   "nome": "o nível 1 passa ao nível 2",
+   "op": "decidir",
+   "hora": "2026-05-04T07:20:00.000Z",
+   "utilizador": "Chefe B",
+   "requisicao": "R3",
+   "nivel": 1,
+   "decisao": "APROVADO"
+  },
+  {
+   "nome": "o primeiro dos dois não chega",
+   "op": "decidir",
+   "hora": "2026-05-04T07:25:00.000Z",
+   "utilizador": "Director",
+   "requisicao": "R3",
+   "nivel": 2,
+   "decisao": "APROVADO"
+  },
+  {
+   "nome": "o mesmo aprovador outra vez",
+   "op": "decidir",
+   "hora": "2026-05-04T07:30:00.000Z",
+   "utilizador": "Director",
+   "requisicao": "R3",
+   "nivel": 2,
+   "decisao": "APROVADO",
+   "esperado": {
+    "recusa": "NAO_ENCONTRADO"
+   }
+  },
+  {
+   "nome": "com os dois, aprovada",
+   "op": "decidir",
+   "hora": "2026-05-04T07:35:00.000Z",
+   "utilizador": "Financeiro",
+   "requisicao": "R3",
+   "nivel": 2,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "requisição para rejeitar",
+   "op": "criarRequisicao",
+   "hora": "2026-05-04T07:40:00.000Z",
+   "id": "R4",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "submeter a que vai ser rejeitada",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-04T07:45:00.000Z",
+   "requisicao": "R4"
+  },
+  {
+   "nome": "rejeitar sem motivo",
+   "op": "decidir",
+   "hora": "2026-05-04T07:50:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R4",
+   "nivel": 1,
+   "decisao": "REJEITADO",
+   "esperado": {
+    "recusa": "MOTIVO_OBRIGATORIO"
+   }
+  },
+  {
+   "nome": "rejeitar",
+   "op": "decidir",
+   "hora": "2026-05-04T07:55:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R4",
+   "nivel": 1,
+   "decisao": "REJEITADO",
+   "observacoes": "Há em armazém",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "REJEITADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar uma rejeitada",
+   "op": "cancelarRequisicao",
+   "hora": "2026-05-04T08:00:00.000Z",
+   "requisicao": "R4",
+   "motivo": "Tarde de mais",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "requisição acima de todas as bandas",
+   "op": "criarRequisicao",
+   "hora": "2026-05-04T08:05:00.000Z",
+   "id": "R5",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 2000,
+     "precoEstimado": 95
+    }
+   ],
+   "esperado": {
+    "requisicoes": [
+     {
+      "total": "190000.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "fora das bandas decide o nível mais alto",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-04T08:10:00.000Z",
+   "requisicao": "R5",
+   "esperado": {
+    "requisicoes": [
+     {
+      "aprovacoes": [
+       {
+        "nivel": 2,
+        "aprovador": "Director"
+       },
+       {
+        "nivel": 2,
+        "aprovador": "Financeiro"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "uma rejeição basta, mesmo com TODOS",
+   "op": "decidir",
+   "hora": "2026-05-04T08:15:00.000Z",
+   "utilizador": "Financeiro",
+   "requisicao": "R5",
+   "nivel": 2,
+   "decisao": "REJEITADO",
+   "observacoes": "Sem verba",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "REJEITADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cotação sem convidados",
+   "op": "criarCotacao",
+   "hora": "2026-05-04T12:00:00.000Z",
+   "id": "Q0",
+   "validade": "2026-05-20T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1
+    }
+   ],
+   "fornecedores": []
+  },
+  {
+   "nome": "enviar sem convidados",
+   "op": "enviarCotacao",
+   "hora": "2026-05-04T12:05:00.000Z",
+   "cotacao": "Q0",
+   "esperado": {
+    "recusa": "COTACAO_SEM_FORNECEDORES"
+   }
+  },
+  {
+   "nome": "cancelar a cotação",
+   "op": "cancelarCotacao",
+   "hora": "2026-05-04T12:10:00.000Z",
+   "cotacao": "Q0",
+   "motivo": "Aberta por engano",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam"
+  },
+  {
+   "nome": "cotação a dois fornecedores",
+   "op": "criarCotacao",
+   "hora": "2026-05-04T12:15:00.000Z",
+   "id": "Q1",
+   "requisicao": "R2",
+   "validade": "2026-05-20T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 10
+    },
+    {
+     "descricao": "Transporte",
+     "quantidade": 1
+    }
+   ],
+   "fornecedores": [
+    "F1",
+    "F2"
+   ]
+  },
+  {
+   "nome": "responder antes de enviar",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T12:20:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F1",
+   "prazo": 7,
+   "condicoes": "45 dias",
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 95
+    },
+    {
+     "descricao": "Transporte",
+     "precoUnitario": 50
+    }
+   ],
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "enviar",
+   "op": "enviarCotacao",
+   "hora": "2026-05-04T12:25:00.000Z",
+   "cotacao": "Q1"
+  },
+  {
+   "nome": "adjudicar sem nenhuma resposta",
+   "op": "adjudicar",
+   "hora": "2026-05-04T12:30:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F1",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "responde quem não foi convidado",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T12:35:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F3",
+   "prazo": 5,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 80
+    }
+   ],
+   "esperado": {
+    "recusa": "FORNECEDOR_NAO_CONVIDADO"
+   }
+  },
+  {
+   "nome": "resposta com o mesmo item duas vezes",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T12:40:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F1",
+   "prazo": 5,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 80
+    },
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 81
+    }
+   ],
+   "esperado": {
+    "recusa": "ITEM_FORA_DA_COTACAO"
+   }
+  },
+  {
+   "nome": "primeira resposta, aos preços estimados",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T12:45:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F1",
+   "prazo": 7,
+   "condicoes": "45 dias",
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 95
+    },
+    {
+     "descricao": "Transporte",
+     "precoUnitario": 50
+    }
+   ],
+   "esperado": {
+    "cotacoes": [
+     {
+      "estado": "RESPONDIDA",
+      "fornecedores": [
+       {
+        "fornecedor": "F1",
+        "valorTotal": "1000.00"
+       },
+       {
+        "fornecedor": "F2",
+        "valorTotal": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "adjudicar a quem não respondeu",
+   "op": "adjudicar",
+   "hora": "2026-05-04T12:50:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F2",
+   "esperado": {
+    "recusa": "VENCEDOR_SEM_RESPOSTA"
+   }
+  },
+  {
+   "nome": "segunda resposta",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T12:55:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F2",
+   "prazo": 3,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 94,
+     "marca": "Dugongo"
+    },
+    {
+     "descricao": "Transporte",
+     "precoUnitario": 70
+    }
+   ],
+   "esperado": {
+    "cotacoes": [
+     {
+      "fornecedores": [
+       {
+        "valorTotal": "1000.00"
+       },
+       {
+        "valorTotal": "1010.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter antes de adjudicar",
+   "op": "converter",
+   "hora": "2026-05-04T13:00:00.000Z",
+   "id": "NADA",
+   "requisicao": "R2",
+   "cotacao": "Q1",
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "adjudicar",
+   "op": "adjudicar",
+   "hora": "2026-05-04T13:05:00.000Z",
+   "cotacao": "Q1",
+   "fornecedor": "F1",
+   "esperado": {
+    "cotacoes": [
+     {
+      "estado": "ADJUDICADA",
+      "vencedor": "F1"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter com a cotação de outra requisição",
+   "op": "converter",
+   "hora": "2026-05-04T13:10:00.000Z",
+   "id": "NADA",
+   "requisicao": "R3",
+   "cotacao": "Q1",
+   "esperado": {
+    "recusa": "COTACAO_DE_OUTRA_REQUISICAO"
+   }
+  },
+  {
+   "nome": "converter, com preços cotados iguais aos estimados",
+   "op": "converter",
+   "hora": "2026-05-04T13:15:00.000Z",
+   "id": "P1",
+   "requisicao": "R2",
+   "cotacao": "Q1",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "1000.00",
+      "desconto": "0.00",
+      "iva": "160.00",
+      "total": "1160.00",
+      "numero": "PC/2026/000001",
+      "fornecedor": "F1",
+      "condicoesPagamento": "45 dias",
+      "prazoEntregaDias": 7
+     }
+    ],
+    "requisicoes": [
+     {
+      "estado": "CONVERTIDA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter outra vez",
+   "op": "converter",
+   "hora": "2026-05-04T13:20:00.000Z",
+   "id": "NADA",
+   "requisicao": "R2",
+   "cotacao": "Q1",
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "segunda cotação",
+   "op": "criarCotacao",
+   "hora": "2026-05-04T13:25:00.000Z",
+   "id": "Q2",
+   "requisicao": "R3",
+   "validade": "2026-05-20T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 20
+    }
+   ],
+   "fornecedores": [
+    "F1",
+    "F2"
+   ]
+  },
+  {
+   "nome": "enviar a segunda",
+   "op": "enviarCotacao",
+   "hora": "2026-05-04T13:30:00.000Z",
+   "cotacao": "Q2"
+  },
+  {
+   "nome": "resposta mais cara",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T13:35:00.000Z",
+   "cotacao": "Q2",
+   "fornecedor": "F1",
+   "prazo": 7,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 97.5
+    }
+   ],
+   "esperado": {
+    "cotacoes": [
+     {
+      "fornecedores": [
+       {
+        "valorTotal": "1950.00"
+       },
+       {
+        "valorTotal": null
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "resposta mais barata do que o estimado",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T13:40:00.000Z",
+   "cotacao": "Q2",
+   "fornecedor": "F2",
+   "prazo": 12,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 92
+    }
+   ],
+   "esperado": {
+    "cotacoes": [
+     {
+      "fornecedores": [
+       {
+        "valorTotal": "1950.00"
+       },
+       {
+        "valorTotal": "1840.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "a nova resposta substitui a anterior",
+   "op": "responderCotacao",
+   "hora": "2026-05-04T13:45:00.000Z",
+   "cotacao": "Q2",
+   "fornecedor": "F2",
+   "prazo": 14,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 90
+    }
+   ],
+   "esperado": {
+    "cotacoes": [
+     {
+      "fornecedores": [
+       {
+        "valorTotal": "1950.00"
+       },
+       {
+        "valorTotal": "1800.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "adjudicar à mais barata",
+   "op": "adjudicar",
+   "hora": "2026-05-04T13:50:00.000Z",
+   "cotacao": "Q2",
+   "fornecedor": "F2"
+  },
+  {
+   "nome": "converter, com preços cotados diferentes dos estimados",
+   "op": "converter",
+   "hora": "2026-05-04T13:55:00.000Z",
+   "id": "P2",
+   "requisicao": "R3",
+   "cotacao": "Q2",
+   "diferenca": "o pedido leva as linhas e os preços da cotação adjudicada; o gespro usa os da requisição",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "1900.00",
+      "desconto": "0.00",
+      "iva": "304.00",
+      "total": "2204.00",
+      "numero": "PC/2026/000002",
+      "fornecedor": "F2",
+      "condicoesPagamento": "30 dias",
+      "prazoEntregaDias": 14
+     }
+    ]
+   }
+  },
+  {
+   "nome": "confirmar um rascunho",
+   "op": "confirmarPedido",
+   "hora": "2026-05-04T14:00:00.000Z",
+   "pedido": "P1",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "enviar o pedido convertido",
+   "op": "enviarPedido",
+   "hora": "2026-05-04T14:05:00.000Z",
+   "pedido": "P1"
+  },
+  {
+   "nome": "cancelar o pedido: a requisição fica convertida",
+   "op": "cancelarPedido",
+   "hora": "2026-05-04T14:10:00.000Z",
+   "pedido": "P1",
+   "motivo": "Obra suspensa",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
+   "esperado": {
+    "pedidos": [
+     {
+      "estado": "CANCELADO"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pedido com desconto, isento e serviço",
+   "op": "criarPedido",
+   "hora": "2026-05-04T14:15:00.000Z",
+   "id": "P3",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 10,
+     "precoUnitario": 100,
+     "desconto": 50,
+     "taxaIva": 0.16
+    },
+    {
+     "produto": "B",
+     "descricao": "Livro escolar",
+     "quantidade": 3,
+     "precoUnitario": 33.33,
+     "desconto": 0,
+     "taxaIva": 0
+    },
+    {
+     "descricao": "Transporte",
+     "quantidade": 1,
+     "precoUnitario": 500,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "1599.99",
+      "desconto": "50.00",
+      "iva": "232.00",
+      "total": "1781.99",
+      "numero": "PC/2026/000003",
+      "linhas": [
+       {
+        "subtotal": "1102.00"
+       },
+       {
+        "subtotal": "99.99"
+       },
+       {
+        "subtotal": "580.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pedido sem linhas",
+   "op": "criarPedido",
+   "hora": "2026-05-04T14:20:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [],
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "P3: enviar",
+   "op": "enviarPedido",
+   "hora": "2026-05-04T14:25:00.000Z",
+   "pedido": "P3"
+  },
+  {
+   "nome": "P3: confirmar",
+   "op": "confirmarPedido",
+   "hora": "2026-05-04T14:30:00.000Z",
+   "pedido": "P3"
+  },
+  {
+   "nome": "receber antes de estar em trânsito",
+   "op": "receber",
+   "hora": "2026-05-04T14:35:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "P3: em trânsito",
+   "op": "pedidoEmTransito",
+   "hora": "2026-05-04T14:40:00.000Z",
+   "pedido": "P3"
+  },
+  {
+   "nome": "cancelar um pedido em trânsito",
+   "op": "cancelarPedido",
+   "hora": "2026-05-04T14:45:00.000Z",
+   "pedido": "P3",
+   "motivo": "Tarde de mais",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "primeira recepção: uma rejeitada",
+   "op": "receber",
+   "hora": "2026-05-05T08:00:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 4,
+     "aceite": 3,
+     "rejeitada": 1,
+     "motivo": "Embalagem rasgada"
+    },
+    {
+     "descricao": "Livro escolar",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "guia": "GR-101",
+   "observacoes": "Chegou com chuva",
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000001",
+      "estado": "ABERTA",
+      "valorOriginal": "363.93",
+      "valorPago": "0.00",
+      "valorRestante": "363.93",
+      "baseIva": "318.33",
+      "valorIva": "45.60",
+      "taxaIva": null,
+      "dataVencimento": "2026-05-15T08:00:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "363.93",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "318.33"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "45.60"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "363.93"
+       }
+      ]
+     }
+    ],
+    "recepcoes": [
+     {
+      "estado": "COM_DIVERGENCIA"
+     }
+    ],
+    "saldos": {
+     "A em L1": "3.00",
+     "B em L1": "1.00"
+    },
+    "movimentosStock": [
+     {
+      "produto": "A",
+      "quantidade": "3.00",
+      "de": null,
+      "para": "L1",
+      "documentoTipo": "RecebimentoCompra"
+     },
+     {
+      "produto": "B",
+      "quantidade": "1.00",
+      "de": null,
+      "para": "L1",
+      "documentoTipo": "RecebimentoCompra"
+     }
+    ],
+    "pedidos": [
+     {
+      "estado": "RECEBIDO_PARCIAL",
+      "linhas": [
+       {
+        "recebida": "3.0000"
+       },
+       {
+        "recebida": "1.0000"
+       },
+       {
+        "recebida": "0.0000"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "mais do que falta",
+   "op": "receber",
+   "hora": "2026-05-05T08:05:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 8,
+     "aceite": 7,
+     "rejeitada": 1,
+     "motivo": "Embalagem rasgada"
+    }
+   ],
+   "esperado": {
+    "recusa": "QUANTIDADE_EXCEDIDA"
+   }
+  },
+  {
+   "nome": "mais do que falta, em duas linhas do mesmo item",
+   "op": "receber",
+   "hora": "2026-05-05T08:10:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 4,
+     "aceite": 4,
+     "rejeitada": 0
+    },
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 4,
+     "aceite": 4,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "QUANTIDADE_EXCEDIDA"
+   }
+  },
+  {
+   "nome": "aceite e rejeitada não somam a recebida",
+   "op": "receber",
+   "hora": "2026-05-05T08:15:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 3,
+     "aceite": 2,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "num armazém inactivo",
+   "op": "receber",
+   "hora": "2026-05-05T08:20:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "LX",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "LOCALIZACAO_INATIVA"
+   }
+  },
+  {
+   "nome": "num armazém que não existe",
+   "op": "receber",
+   "hora": "2026-05-05T08:25:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L9",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "NAO_ENCONTRADO"
+   }
+  },
+  {
+   "nome": "segunda recepção",
+   "op": "receber",
+   "hora": "2026-05-06T08:00:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 3,
+     "aceite": 3,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000002",
+      "estado": "ABERTA",
+      "valorOriginal": "330.60",
+      "valorPago": "0.00",
+      "valorRestante": "330.60",
+      "baseIva": "285.00",
+      "valorIva": "45.60",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-16T08:00:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "330.60",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "285.00"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "45.60"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "330.60"
+       }
+      ]
+     }
+    ],
+    "recepcoes": [
+     {
+      "estado": "COMPLETO"
+     }
+    ],
+    "saldos": {
+     "A em L1": "6.00"
+    }
+   }
+  },
+  {
+   "nome": "terceira recepção: fecha no total do pedido",
+   "op": "receber",
+   "hora": "2026-05-07T08:00:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 2,
+     "aceite": 2,
+     "rejeitada": 0
+    },
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 2,
+     "aceite": 2,
+     "rejeitada": 0
+    },
+    {
+     "descricao": "Livro escolar",
+     "armazem": "L1",
+     "recebida": 2,
+     "aceite": 2,
+     "rejeitada": 0
+    },
+    {
+     "descricao": "Transporte",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000003",
+      "estado": "ABERTA",
+      "valorOriginal": "1087.46",
+      "valorPago": "0.00",
+      "valorRestante": "1087.46",
+      "baseIva": "946.66",
+      "valorIva": "140.80",
+      "taxaIva": null,
+      "dataVencimento": "2026-05-17T08:00:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "1087.46",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "946.66"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "140.80"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "1087.46"
+       }
+      ]
+     }
+    ],
+    "saldos": {
+     "A em L1": "10.00",
+     "B em L1": "3.00"
+    },
+    "movimentosStock": [
+     {
+      "produto": "A",
+      "quantidade": "2.00",
+      "de": null,
+      "para": "L1",
+      "documentoTipo": "RecebimentoCompra"
+     },
+     {
+      "produto": "A",
+      "quantidade": "2.00",
+      "de": null,
+      "para": "L1",
+      "documentoTipo": "RecebimentoCompra"
+     },
+     {
+      "produto": "B",
+      "quantidade": "2.00",
+      "de": null,
+      "para": "L1",
+      "documentoTipo": "RecebimentoCompra"
+     }
+    ],
+    "pedidos": [
+     {
+      "estado": "RECEBIDO_TOTAL",
+      "linhas": [
+       {
+        "recebida": "10.0000"
+       },
+       {
+        "recebida": "3.0000"
+       },
+       {
+        "recebida": "1.0000"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "receber um pedido completo",
+   "op": "receber",
+   "hora": "2026-05-07T08:05:00.000Z",
+   "pedido": "P3",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "pedido que não se divide por três",
+   "op": "criarPedido",
+   "hora": "2026-05-07T08:10:00.000Z",
+   "id": "P4",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 3,
+     "precoUnitario": 33.33,
+     "desconto": 1,
+     "taxaIva": 0.16
+    }
+   ],
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "99.99",
+      "desconto": "1.00",
+      "iva": "15.84",
+      "total": "114.83"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "P4: enviar",
+   "op": "enviarPedido",
+   "hora": "2026-05-07T08:15:00.000Z",
+   "pedido": "P4"
+  },
+  {
+   "nome": "P4: confirmar",
+   "op": "confirmarPedido",
+   "hora": "2026-05-07T08:20:00.000Z",
+   "pedido": "P4"
+  },
+  {
+   "nome": "P4: em trânsito",
+   "op": "pedidoEmTransito",
+   "hora": "2026-05-07T08:25:00.000Z",
+   "pedido": "P4"
+  },
+  {
+   "nome": "um de três",
+   "op": "receber",
+   "hora": "2026-05-08T08:00:00.000Z",
+   "pedido": "P4",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000004",
+      "estado": "ABERTA",
+      "valorOriginal": "38.28",
+      "valorPago": "0.00",
+      "valorRestante": "38.28",
+      "baseIva": "33.00",
+      "valorIva": "5.28",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-18T08:00:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "38.28",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "33.00"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "5.28"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "38.28"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "dois de três: menos um cêntimo",
+   "op": "receber",
+   "hora": "2026-05-08T08:05:00.000Z",
+   "pedido": "P4",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000005",
+      "estado": "ABERTA",
+      "valorOriginal": "38.27",
+      "valorPago": "0.00",
+      "valorRestante": "38.27",
+      "baseIva": "32.99",
+      "valorIva": "5.28",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-18T08:05:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "38.27",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "32.99"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "5.28"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "38.27"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "três de três",
+   "op": "receber",
+   "hora": "2026-05-08T08:10:00.000Z",
+   "pedido": "P4",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000006",
+      "estado": "ABERTA",
+      "valorOriginal": "38.28",
+      "valorPago": "0.00",
+      "valorRestante": "38.28",
+      "baseIva": "33.00",
+      "valorIva": "5.28",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-18T08:10:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "38.28",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "33.00"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "5.28"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "38.28"
+       }
+      ]
+     }
+    ],
+    "pedidos": [
+     {
+      "estado": "RECEBIDO_TOTAL"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pedido com quantidade fraccionária",
+   "op": "criarPedido",
+   "hora": "2026-05-08T08:15:00.000Z",
+   "id": "P5",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1.25,
+     "precoUnitario": 10.17,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "12.71",
+      "desconto": "0.00",
+      "iva": "2.03",
+      "total": "14.75"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "P5: enviar",
+   "op": "enviarPedido",
+   "hora": "2026-05-08T08:20:00.000Z",
+   "pedido": "P5"
+  },
+  {
+   "nome": "P5: confirmar",
+   "op": "confirmarPedido",
+   "hora": "2026-05-08T08:25:00.000Z",
+   "pedido": "P5"
+  },
+  {
+   "nome": "P5: em trânsito",
+   "op": "pedidoEmTransito",
+   "hora": "2026-05-08T08:30:00.000Z",
+   "pedido": "P5"
+  },
+  {
+   "nome": "meia unidade",
+   "op": "receber",
+   "hora": "2026-05-08T08:35:00.000Z",
+   "pedido": "P5",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 0.5,
+     "aceite": 0.5,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000007",
+      "estado": "ABERTA",
+      "valorOriginal": "5.90",
+      "valorPago": "0.00",
+      "valorRestante": "5.90",
+      "baseIva": "5.09",
+      "valorIva": "0.81",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-18T08:35:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "5.90",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "5.09"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "0.81"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "5.90"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "o resto: as dívidas somam menos 0,01 do que o pedido",
+   "op": "receber",
+   "hora": "2026-05-08T08:40:00.000Z",
+   "pedido": "P5",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 0.75,
+     "aceite": 0.75,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000008",
+      "estado": "ABERTA",
+      "valorOriginal": "8.84",
+      "valorPago": "0.00",
+      "valorRestante": "8.84",
+      "baseIva": "7.62",
+      "valorIva": "1.22",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-18T08:40:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "8.84",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "7.62"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "1.22"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "8.84"
+       }
+      ]
+     }
+    ],
+    "pedidos": [
+     {
+      "estado": "RECEBIDO_TOTAL"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pedido que fica em falta",
+   "op": "criarPedido",
+   "hora": "2026-05-08T08:45:00.000Z",
+   "id": "P6",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 5,
+     "precoUnitario": 20,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "100.00",
+      "desconto": "0.00",
+      "iva": "16.00",
+      "total": "116.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "P6: enviar",
+   "op": "enviarPedido",
+   "hora": "2026-05-08T08:50:00.000Z",
+   "pedido": "P6"
+  },
+  {
+   "nome": "P6: confirmar",
+   "op": "confirmarPedido",
+   "hora": "2026-05-08T08:55:00.000Z",
+   "pedido": "P6"
+  },
+  {
+   "nome": "P6: em trânsito",
+   "op": "pedidoEmTransito",
+   "hora": "2026-05-08T09:00:00.000Z",
+   "pedido": "P6"
+  },
+  {
+   "nome": "só rejeitados: nem stock nem dívida",
+   "op": "receber",
+   "hora": "2026-05-08T09:05:00.000Z",
+   "pedido": "P6",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 2,
+     "aceite": 0,
+     "rejeitada": 2,
+     "motivo": "Embalagem rasgada"
+    }
+   ],
+   "esperado": {
+    "recepcoes": [
+     {
+      "estado": "COM_DIVERGENCIA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "fechar sem ter recebido nada",
+   "op": "fecharEmFalta",
+   "hora": "2026-05-08T09:10:00.000Z",
+   "pedido": "P6",
+   "motivo": "Não entrega",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "duas de cinco",
+   "op": "receber",
+   "hora": "2026-05-08T09:15:00.000Z",
+   "pedido": "P6",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 2,
+     "aceite": 2,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "vencimento: o gespro soma o prazo de entrega do pedido; aqui os dias de pagamento do fornecedor. E a conta debitada, 211, fica gravada na dívida; no gespro fica vazia",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000009",
+      "estado": "ABERTA",
+      "valorOriginal": "46.40",
+      "valorPago": "0.00",
+      "valorRestante": "46.40",
+      "baseIva": "40.00",
+      "valorIva": "6.40",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-05-18T09:15:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "46.40",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "40.00"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "6.40"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "46.40"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "fechar sem motivo",
+   "op": "fecharEmFalta",
+   "hora": "2026-05-08T09:20:00.000Z",
+   "pedido": "P6",
+   "motivo": " ",
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "fechar em falta: não lança nada",
+   "op": "fecharEmFalta",
+   "hora": "2026-05-08T09:25:00.000Z",
+   "pedido": "P6",
+   "motivo": "O fornecedor deixou de produzir",
+   "esperado": {
+    "pedidos": [
+     {
+      "estado": "FECHADO_EM_FALTA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "receber depois de fechado",
+   "op": "receber",
+   "hora": "2026-05-08T09:30:00.000Z",
+   "pedido": "P6",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "linha com desconto de 100%",
+   "op": "criarPedido",
+   "hora": "2026-05-08T09:35:00.000Z",
+   "id": "P7",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 4,
+     "precoUnitario": 25,
+     "desconto": 100,
+     "taxaIva": 0.16
+    }
+   ],
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "100.00",
+      "desconto": "100.00",
+      "iva": "0.00",
+      "total": "0.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "P7: enviar",
+   "op": "enviarPedido",
+   "hora": "2026-05-08T09:40:00.000Z",
+   "pedido": "P7"
+  },
+  {
+   "nome": "P7: confirmar",
+   "op": "confirmarPedido",
+   "hora": "2026-05-08T09:45:00.000Z",
+   "pedido": "P7"
+  },
+  {
+   "nome": "P7: em trânsito",
+   "op": "pedidoEmTransito",
+   "hora": "2026-05-08T09:50:00.000Z",
+   "pedido": "P7"
+  },
+  {
+   "nome": "oferta: entra stock, não há dívida nem número",
+   "op": "receber",
+   "hora": "2026-05-08T09:55:00.000Z",
+   "pedido": "P7",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 4,
+     "aceite": 4,
+     "rejeitada": 0
+    }
+   ],
+   "esperado": {
+    "saldos": {
+     "A em L1": "20.25"
+    },
+    "pedidos": [
+     {
+      "estado": "RECEBIDO_TOTAL"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "conta a pagar com IVA dedutível, na data do documento",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:00:00.000Z",
+   "id": "C1",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 1160,
+   "base": 1000,
+   "taxa": 0.16,
+   "iva": 160,
+   "tipoAquisicao": "OUTROS_BENS_SERVICOS",
+   "documento": "FT 2026/77",
+   "dataDocumento": "2026-05-08T00:00:00.000Z",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000010",
+      "valorOriginal": "1160.00",
+      "baseIva": "1000.00",
+      "valorIva": "160.00",
+      "tipoAquisicao": "OUTROS_BENS_SERVICOS",
+      "nuitFornecedor": "400000102",
+      "contaGasto": "63221"
+     }
+    ],
+    "lancamentos": [
+     {
+      "data": "2026-05-08T00:00:00.000Z",
+      "valorTotal": "1160.00",
+      "partidas": [
+       {
+        "conta": "63221",
+        "tipo": "DEBITO",
+        "valor": "1000.00"
+       },
+       {
+        "conta": "44323",
+        "tipo": "DEBITO",
+        "valor": "160.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "1160.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "conta a pagar sem IVA",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:05:00.000Z",
+   "id": "C2",
+   "fornecedor": "F2",
+   "descricao": "Táxi",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63223",
+   "valor": 300,
+   "observacoes": "Recibo entregue em mão",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000011",
+      "valorOriginal": "300.00",
+      "baseIva": null,
+      "valorIva": null,
+      "taxaIva": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "partidas": [
+       {
+        "conta": "63223",
+        "tipo": "DEBITO",
+        "valor": "300.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "300.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "IVA dedutível sem o número do documento",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:10:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 1160,
+   "base": 1000,
+   "taxa": 0.16,
+   "iva": 160,
+   "tipoAquisicao": "OUTROS_BENS_SERVICOS",
+   "esperado": {
+    "recusa": "DOCUMENTO_FORNECEDOR_INCOMPLETO"
+   }
+  },
+  {
+   "nome": "sem conta de gasto",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:15:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": null,
+   "valor": 10,
+   "esperado": {
+    "recusa": "CONTA_CONTABIL_OBRIGATORIA"
+   }
+  },
+  {
+   "nome": "ligada a um pedido",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:20:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 10,
+   "pedido": "P3",
+   "esperado": {
+    "recusa": "CONTA_PAGAR_PEDIDO_E_DA_RECEPCAO"
+   }
+  },
+  {
+   "nome": "vencimento antes da emissão",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:25:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-05-01T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 10,
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "valor com três casas",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:30:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 10.005,
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "cancelar a dívida de uma recepção",
+   "op": "cancelarContaPagar",
+   "hora": "2026-05-11T08:35:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "motivo": "Engano",
+   "esperado": {
+    "recusa": "CONTA_PAGAR_DE_RECEPCAO"
+   }
+  },
+  {
+   "nome": "cancelar: o lançamento contrário",
+   "op": "cancelarContaPagar",
+   "hora": "2026-05-11T08:40:00.000Z",
+   "contaPagar": "C1",
+   "motivo": "Factura trocada",
+   "esperado": {
+    "contasPagar": [
+     {
+      "estado": "CANCELADA"
+     }
+    ],
+    "lancamentos": [
+     {
+      "estado": "ESTORNADO"
+     },
+     {
+      "tipo": "ESTORNO",
+      "data": "2026-05-11T08:40:00.000Z",
+      "valorTotal": "1160.00",
+      "partidas": [
+       {
+        "conta": "63221",
+        "tipo": "CREDITO",
+        "valor": "1000.00"
+       },
+       {
+        "conta": "44323",
+        "tipo": "CREDITO",
+        "valor": "160.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "DEBITO",
+        "valor": "1160.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar outra vez",
+   "op": "cancelarContaPagar",
+   "hora": "2026-05-11T08:45:00.000Z",
+   "contaPagar": "C1",
+   "motivo": "Factura trocada",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "base e IVA que não somam o total, com tipo",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:50:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 1160,
+   "base": 1000,
+   "taxa": 0.16,
+   "iva": 150,
+   "tipoAquisicao": "OUTROS_BENS_SERVICOS",
+   "documento": "FT 2026/78",
+   "dataDocumento": "2026-05-11T00:00:00.000Z",
+   "esperado": {
+    "recusa": "PARTIDAS_DESEQUILIBRADAS"
+   }
+  },
+  {
+   "nome": "mercadoria com documento: IVA dedutível de inventários",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T08:55:00.000Z",
+   "id": "C3",
+   "fornecedor": "F1",
+   "descricao": "Cimento comprado ao balcão",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "211",
+   "valor": 580,
+   "base": 500,
+   "taxa": 0.16,
+   "iva": 80,
+   "tipoAquisicao": "INVENTARIOS",
+   "documento": "FT 2026/12",
+   "dataDocumento": "2026-05-11T00:00:00.000Z",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000012",
+      "tipoAquisicao": "INVENTARIOS"
+     }
+    ],
+    "lancamentos": [
+     {
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "500.00"
+       },
+       {
+        "conta": "44321",
+        "tipo": "DEBITO",
+        "valor": "80.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "580.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "documento isento: uma partida a zero",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T09:00:00.000Z",
+   "id": "C4",
+   "fornecedor": "F2",
+   "descricao": "Transporte de pessoal",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63223",
+   "valor": 200,
+   "base": 200,
+   "taxa": 0,
+   "iva": 0,
+   "tipoAquisicao": "OUTROS_BENS_SERVICOS",
+   "documento": "FT 2026/13",
+   "dataDocumento": "2026-05-11T00:00:00.000Z",
+   "diferenca": "aqui um documento isento regista-se pelo valor inteiro, sem o bloco do IVA: base, taxa, IVA e tipo de aquisição ficam vazios e não há partida a zero. Com o bloco recusa-se (IVA_NAO_DEDUTIVEL)",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000013",
+      "valorIva": "0.00"
+     }
+    ],
+    "lancamentos": [
+     {
+      "partidas": [
+       {
+        "conta": "63223",
+        "tipo": "DEBITO",
+        "valor": "200.00"
+       },
+       {
+        "conta": "44323",
+        "tipo": "DEBITO",
+        "valor": "0.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "200.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "conta que vence a 31 de Maio",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T09:05:00.000Z",
+   "id": "C5",
+   "fornecedor": "F2",
+   "descricao": "Renda do estaleiro",
+   "vencimento": "2026-05-31T00:00:00.000Z",
+   "conta": "63232",
+   "valor": 400,
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000014",
+      "dataVencimento": "2026-05-31T00:00:00.000Z"
+     }
+    ],
+    "lancamentos": [
+     {
+      "partidas": [
+       {
+        "conta": "63232",
+        "tipo": "DEBITO",
+        "valor": "400.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "400.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "conta que se cancela no mês seguinte",
+   "op": "criarContaPagar",
+   "hora": "2026-05-11T09:10:00.000Z",
+   "id": "C6",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-06-10T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 232,
+   "base": 200,
+   "taxa": 0.16,
+   "iva": 32,
+   "tipoAquisicao": "OUTROS_BENS_SERVICOS",
+   "documento": "FT 2026/79",
+   "dataDocumento": "2026-05-11T00:00:00.000Z",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000015"
+     }
+    ],
+    "lancamentos": [
+     {
+      "periodo": "2026-05",
+      "partidas": [
+       {
+        "conta": "63221",
+        "tipo": "DEBITO",
+        "valor": "200.00"
+       },
+       {
+        "conta": "44323",
+        "tipo": "DEBITO",
+        "valor": "32.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "232.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "parte por transferência",
+   "op": "pagar",
+   "hora": "2026-05-12T08:00:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "valor": 163.93,
+   "forma": "TRANSFERENCIA_BANCARIA",
+   "utilizador": "Financeiro",
+   "contaBancaria": "BANCO",
+   "referencia": "TRF-1",
+   "observacoes": "Primeira prestação",
+   "esperado": {
+    "pagamentos": [
+     {
+      "numero": "PAG/2026/000001",
+      "valor": "163.93",
+      "estado": "CONCLUIDO"
+     }
+    ],
+    "contasPagar": [
+     {
+      "estado": "PARCIALMENTE_PAGA",
+      "valorPago": "163.93",
+      "valorRestante": "200.00"
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "BN",
+      "origem": "PAGAMENTO",
+      "valorTotal": "163.93",
+      "partidas": [
+       {
+        "conta": "421",
+        "tipo": "DEBITO",
+        "valor": "163.93"
+       },
+       {
+        "conta": "121",
+        "tipo": "CREDITO",
+        "valor": "163.93"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "um cêntimo a mais do que falta",
+   "op": "pagar",
+   "hora": "2026-05-12T08:05:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "valor": 200.01,
+   "forma": "TRANSFERENCIA_BANCARIA",
+   "utilizador": "Financeiro",
+   "contaBancaria": "BANCO",
+   "esperado": {
+    "recusa": "PAGAMENTO_EXCEDIDO"
+   }
+  },
+  {
+   "nome": "M-Pesa por uma conta à ordem",
+   "op": "pagar",
+   "hora": "2026-05-12T08:10:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "valor": 200,
+   "forma": "M-PESA",
+   "utilizador": "Financeiro",
+   "contaBancaria": "BANCO",
+   "esperado": {
+    "recusa": "CONTA_BANCARIA_INCOMPATIVEL"
+   }
+  },
+  {
+   "nome": "cheque sem conta bancária",
+   "op": "pagar",
+   "hora": "2026-05-12T08:15:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "valor": 200,
+   "forma": "CHEQUE",
+   "utilizador": "Financeiro",
+   "esperado": {
+    "recusa": "VALIDACAO"
+   }
+  },
+  {
+   "nome": "o resto por M-Pesa",
+   "op": "pagar",
+   "hora": "2026-05-12T08:20:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "valor": 200,
+   "forma": "M-PESA",
+   "utilizador": "Financeiro",
+   "contaBancaria": "CARTEIRA",
+   "esperado": {
+    "pagamentos": [
+     {
+      "numero": "PAG/2026/000002",
+      "valor": "200.00",
+      "estado": "CONCLUIDO"
+     }
+    ],
+    "contasPagar": [
+     {
+      "estado": "PAGA",
+      "valorPago": "363.93",
+      "valorRestante": "0.00"
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "BN",
+      "origem": "PAGAMENTO",
+      "valorTotal": "200.00",
+      "partidas": [
+       {
+        "conta": "421",
+        "tipo": "DEBITO",
+        "valor": "200.00"
+       },
+       {
+        "conta": "122",
+        "tipo": "CREDITO",
+        "valor": "200.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pagar o que já está pago",
+   "op": "pagar",
+   "hora": "2026-05-12T08:25:00.000Z",
+   "contaPagar": "CP/2026/000001",
+   "valor": 0.01,
+   "forma": "TRANSFERENCIA_BANCARIA",
+   "utilizador": "Financeiro",
+   "contaBancaria": "BANCO",
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "numerário sem permissão",
+   "op": "pagar",
+   "hora": "2026-05-12T08:30:00.000Z",
+   "contaPagar": "C2",
+   "valor": 300,
+   "forma": "NUMERARIO",
+   "utilizador": "Comprador",
+   "esperado": {
+    "recusa": "MEIO_PAGAMENTO_SEM_PERMISSAO"
+   }
+  },
+  {
+   "nome": "numerário sem caixa aberto",
+   "op": "pagar",
+   "hora": "2026-05-12T08:35:00.000Z",
+   "contaPagar": "C2",
+   "valor": 300,
+   "forma": "NUMERARIO",
+   "utilizador": "Financeiro",
+   "esperado": {
+    "recusa": "SESSAO_CAIXA_NECESSARIA"
+   }
+  },
+  {
+   "nome": "abrir o caixa",
+   "op": "abrirCaixa",
+   "hora": "2026-05-12T08:40:00.000Z",
+   "utilizador": "Financeiro",
+   "id": "CX1",
+   "terminal": "T1",
+   "fundo": 500
+  },
+  {
+   "nome": "numerário com o caixa aberto",
+   "op": "pagar",
+   "hora": "2026-05-12T08:45:00.000Z",
+   "contaPagar": "C2",
+   "valor": 300,
+   "forma": "NUMERARIO",
+   "utilizador": "Financeiro",
+   "esperado": {
+    "pagamentos": [
+     {
+      "numero": "PAG/2026/000003",
+      "valor": "300.00",
+      "estado": "CONCLUIDO"
+     }
+    ],
+    "contasPagar": [
+     {
+      "estado": "PAGA",
+      "valorPago": "300.00",
+      "valorRestante": "0.00"
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CX",
+      "origem": "PAGAMENTO",
+      "valorTotal": "300.00",
+      "partidas": [
+       {
+        "conta": "421",
+        "tipo": "DEBITO",
+        "valor": "300.00"
+       },
+       {
+        "conta": "111",
+        "tipo": "CREDITO",
+        "valor": "300.00"
+       }
+      ]
+     }
+    ],
+    "movimentosCaixa": [
+     {
+      "caixa": "CXS/2026/000001",
+      "tipo": "PAGAMENTO",
+      "valor": "300.00",
+      "documento": "PAG/2026/000003"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar uma conta com pagamentos",
+   "op": "cancelarContaPagar",
+   "hora": "2026-05-12T08:50:00.000Z",
+   "contaPagar": "C2",
+   "motivo": "Engano",
+   "esperado": {
+    "recusa": "CONTA_COM_PAGAMENTOS"
+   }
+  },
+  {
+   "nome": "pagar uma conta cancelada",
+   "op": "pagar",
+   "hora": "2026-05-12T08:55:00.000Z",
+   "utilizador": "Financeiro",
+   "contaPagar": "C1",
+   "valor": 10,
+   "forma": "NUMERARIO",
+   "esperado": {
+    "recusa": "ESTADO_INVALIDO"
+   }
+  },
+  {
+   "nome": "fechar o caixa certo: 500,00 − 300,00",
+   "op": "fecharCaixa",
+   "hora": "2026-05-12T09:00:00.000Z",
+   "utilizador": "Financeiro",
+   "caixa": "CX1",
+   "contado": 200,
+   "esperado": {
+    "caixas": [
+     {
+      "estado": "FECHADA",
+      "diferenca": "0.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cotação cuja validade vai passar",
+   "op": "criarCotacao",
+   "hora": "2026-05-13T08:00:00.000Z",
+   "id": "Q3",
+   "validade": "2026-05-20T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1
+    }
+   ],
+   "fornecedores": [
+    "F1"
+   ]
+  },
+  {
+   "nome": "enviar a que vai expirar",
+   "op": "enviarCotacao",
+   "hora": "2026-05-13T08:05:00.000Z",
+   "cotacao": "Q3"
+  },
+  {
+   "nome": "resposta dentro do prazo",
+   "op": "responderCotacao",
+   "hora": "2026-05-13T08:10:00.000Z",
+   "cotacao": "Q3",
+   "fornecedor": "F1",
+   "prazo": 7,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 95
+    }
+   ]
+  },
+  {
+   "nome": "requisição em que o nível 1 decide duas vezes",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T08:15:00.000Z",
+   "id": "R6",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 20,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "submeter a dos dois níveis",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T08:20:00.000Z",
+   "requisicao": "R6"
+  },
+  {
+   "nome": "o nível 1 decide",
+   "op": "decidir",
+   "hora": "2026-05-13T08:25:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R6",
+   "nivel": 1,
+   "decisao": "APROVADO"
+  },
+  {
+   "nome": "o nível 1 decide outra vez",
+   "op": "decidir",
+   "hora": "2026-05-13T08:30:00.000Z",
+   "utilizador": "Chefe B",
+   "requisicao": "R6",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "diferenca": "depois de o nível passar, o outro aprovador ainda decide e o nível seguinte nasce em duplicado"
+  },
+  {
+   "nome": "o Director aprova",
+   "op": "decidir",
+   "hora": "2026-05-13T08:35:00.000Z",
+   "utilizador": "Director",
+   "requisicao": "R6",
+   "nivel": 2,
+   "decisao": "APROVADO",
+   "diferenca": "depois de o nível passar, o outro aprovador ainda decide e o nível seguinte nasce em duplicado"
+  },
+  {
+   "nome": "o Financeiro aprova e não chega",
+   "op": "decidir",
+   "hora": "2026-05-13T08:40:00.000Z",
+   "utilizador": "Financeiro",
+   "requisicao": "R6",
+   "nivel": 2,
+   "decisao": "APROVADO",
+   "diferenca": "depois de o nível passar, o outro aprovador ainda decide e o nível seguinte nasce em duplicado",
+   "esperado": {
+    "requisicoes": [
+     {
+      "numero": "REQ/2026/000006"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "requisição só submetida",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T08:45:00.000Z",
+   "id": "R10",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "submeter a que se quer cancelar",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T08:50:00.000Z",
+   "requisicao": "R10",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "EM_APROVACAO"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar em aprovação",
+   "op": "cancelarRequisicao",
+   "hora": "2026-05-13T08:55:00.000Z",
+   "requisicao": "R10",
+   "motivo": "Obra suspensa",
+   "diferenca": "aqui uma requisição em aprovação pode cancelar-se",
+   "esperado": {
+    "recusa": "TRANSICAO_INVALIDA"
+   }
+  },
+  {
+   "nome": "requisição com um isento",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T09:00:00.000Z",
+   "id": "R11",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 5,
+     "precoEstimado": 95
+    },
+    {
+     "produto": "B",
+     "descricao": "Livro escolar",
+     "quantidade": 5,
+     "precoEstimado": 30
+    }
+   ],
+   "esperado": {
+    "requisicoes": [
+     {
+      "total": "625.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "R11: submeter",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T09:05:00.000Z",
+   "requisicao": "R11"
+  },
+  {
+   "nome": "R11: aprovar",
+   "op": "decidir",
+   "hora": "2026-05-13T09:10:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R11",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "Q4: cotação",
+   "op": "criarCotacao",
+   "hora": "2026-05-13T09:15:00.000Z",
+   "id": "Q4",
+   "requisicao": "R11",
+   "validade": "2026-07-31T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 6
+    },
+    {
+     "produto": "B",
+     "descricao": "Livro escolar",
+     "quantidade": 6
+    }
+   ],
+   "fornecedores": [
+    "F2"
+   ]
+  },
+  {
+   "nome": "Q4: enviar",
+   "op": "enviarCotacao",
+   "hora": "2026-05-13T09:20:00.000Z",
+   "cotacao": "Q4"
+  },
+  {
+   "nome": "Q4: resposta",
+   "op": "responderCotacao",
+   "hora": "2026-05-13T09:25:00.000Z",
+   "cotacao": "Q4",
+   "fornecedor": "F2",
+   "prazo": 7,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 90
+    },
+    {
+     "descricao": "Livro escolar",
+     "precoUnitario": 33.33
+    }
+   ]
+  },
+  {
+   "nome": "Q4: adjudicar",
+   "op": "adjudicar",
+   "hora": "2026-05-13T09:30:00.000Z",
+   "cotacao": "Q4",
+   "fornecedor": "F2"
+  },
+  {
+   "nome": "requisição para uma cotação solta",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T09:35:00.000Z",
+   "id": "R12",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 2,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "R12: submeter",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T09:40:00.000Z",
+   "requisicao": "R12"
+  },
+  {
+   "nome": "R12: aprovar",
+   "op": "decidir",
+   "hora": "2026-05-13T09:45:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R12",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "Q5: cotação",
+   "op": "criarCotacao",
+   "hora": "2026-05-13T09:50:00.000Z",
+   "id": "Q5",
+   "requisicao": null,
+   "validade": "2026-07-31T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 2
+    }
+   ],
+   "fornecedores": [
+    "F1"
+   ]
+  },
+  {
+   "nome": "Q5: enviar",
+   "op": "enviarCotacao",
+   "hora": "2026-05-13T09:55:00.000Z",
+   "cotacao": "Q5"
+  },
+  {
+   "nome": "Q5: resposta",
+   "op": "responderCotacao",
+   "hora": "2026-05-13T10:00:00.000Z",
+   "cotacao": "Q5",
+   "fornecedor": "F1",
+   "prazo": 7,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 95
+    }
+   ]
+  },
+  {
+   "nome": "Q5: adjudicar",
+   "op": "adjudicar",
+   "hora": "2026-05-13T10:05:00.000Z",
+   "cotacao": "Q5",
+   "fornecedor": "F1"
+  },
+  {
+   "nome": "segunda requisição para a mesma cotação",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T10:10:00.000Z",
+   "id": "R13",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 3,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "R13: submeter",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T10:15:00.000Z",
+   "requisicao": "R13"
+  },
+  {
+   "nome": "R13: aprovar",
+   "op": "decidir",
+   "hora": "2026-05-13T10:20:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R13",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "requisição cotada só em parte",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T10:25:00.000Z",
+   "id": "R14",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 5,
+     "precoEstimado": 95
+    },
+    {
+     "descricao": "Transporte",
+     "quantidade": 1,
+     "precoEstimado": 50
+    }
+   ],
+   "esperado": {
+    "requisicoes": [
+     {
+      "total": "525.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "R14: submeter",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T10:30:00.000Z",
+   "requisicao": "R14"
+  },
+  {
+   "nome": "R14: aprovar",
+   "op": "decidir",
+   "hora": "2026-05-13T10:35:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R14",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "Q6: cotação",
+   "op": "criarCotacao",
+   "hora": "2026-05-13T10:40:00.000Z",
+   "id": "Q6",
+   "requisicao": "R14",
+   "validade": "2026-07-31T00:00:00.000Z",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 5
+    },
+    {
+     "descricao": "Transporte",
+     "quantidade": 1
+    }
+   ],
+   "fornecedores": [
+    "F2"
+   ]
+  },
+  {
+   "nome": "Q6: enviar",
+   "op": "enviarCotacao",
+   "hora": "2026-05-13T10:45:00.000Z",
+   "cotacao": "Q6"
+  },
+  {
+   "nome": "Q6: resposta",
+   "op": "responderCotacao",
+   "hora": "2026-05-13T10:50:00.000Z",
+   "cotacao": "Q6",
+   "fornecedor": "F2",
+   "prazo": 7,
+   "respostas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "precoUnitario": 90
+    }
+   ]
+  },
+  {
+   "nome": "Q6: adjudicar",
+   "op": "adjudicar",
+   "hora": "2026-05-13T10:55:00.000Z",
+   "cotacao": "Q6",
+   "fornecedor": "F2"
+  },
+  {
+   "nome": "o total não é a soma das linhas",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T11:00:00.000Z",
+   "id": "R7",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1.5,
+     "precoEstimado": 10.01
+    },
+    {
+     "descricao": "Transporte",
+     "quantidade": 1.5,
+     "precoEstimado": 10.01
+    }
+   ],
+   "observacoes": "Entregar na obra",
+   "diferenca": "aqui o total é a soma das linhas arredondadas",
+   "esperado": {
+    "requisicoes": [
+     {
+      "total": "30.03",
+      "itens": [
+       {
+        "subtotal": "15.02"
+       },
+       {
+        "subtotal": "15.02"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar apaga as observações",
+   "op": "cancelarRequisicao",
+   "hora": "2026-05-13T11:05:00.000Z",
+   "requisicao": "R7",
+   "motivo": "Já não é preciso",
+   "diferenca": "aqui o motivo tem campo próprio e as observações não mudam",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "CANCELADA",
+      "observacoes": "Já não é preciso"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "editar o circuito: os níveis 1 e 3 cobrem o mesmo valor",
+   "op": "editarCircuito",
+   "hora": "2026-05-13T11:10:00.000Z",
+   "circuito": "CIRCUITO",
+   "nomeCircuito": "Compras",
+   "tipo": "REQUISICAO_COMPRA",
+   "niveis": [
+    {
+     "nivel": 1,
+     "nome": "Nível 1",
+     "valorMinimo": 0,
+     "valorMaximo": 5000,
+     "tipoAprovacao": "QUALQUER_UM",
+     "aprovadores": [
+      "Chefe A"
+     ]
+    },
+    {
+     "nivel": 2,
+     "nome": "Nível 2",
+     "valorMinimo": 5000.01,
+     "valorMaximo": 10000,
+     "tipoAprovacao": "QUALQUER_UM",
+     "aprovadores": [
+      "Director"
+     ]
+    },
+    {
+     "nivel": 3,
+     "nome": "Nível 3",
+     "valorMinimo": 0,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "MAIORIA",
+     "aprovadores": [
+      "Director",
+      "Financeiro"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "requisição para os níveis 1 e 3",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T11:15:00.000Z",
+   "id": "R8",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 10,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "submeter a dos níveis 1 e 3",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T11:20:00.000Z",
+   "requisicao": "R8"
+  },
+  {
+   "nome": "o nível 3 é saltado",
+   "op": "decidir",
+   "hora": "2026-05-13T11:25:00.000Z",
+   "utilizador": "Chefe A",
+   "requisicao": "R8",
+   "nivel": 1,
+   "decisao": "APROVADO",
+   "diferenca": "aqui segue-se o nível seguinte que cobre o valor",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "requisição só do nível 3",
+   "op": "criarRequisicao",
+   "hora": "2026-05-13T11:30:00.000Z",
+   "id": "R9",
+   "justificativa": "Material para a obra da Matola",
+   "itens": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 200,
+     "precoEstimado": 95
+    }
+   ]
+  },
+  {
+   "nome": "submeter a do nível 3",
+   "op": "submeterRequisicao",
+   "hora": "2026-05-13T11:35:00.000Z",
+   "requisicao": "R9"
+  },
+  {
+   "nome": "maioria de dois: basta um",
+   "op": "decidir",
+   "hora": "2026-05-13T11:40:00.000Z",
+   "utilizador": "Director",
+   "requisicao": "R9",
+   "nivel": 3,
+   "decisao": "APROVADO",
+   "esperado": {
+    "requisicoes": [
+     {
+      "estado": "APROVADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "circuito de pedidos",
+   "op": "criarCircuito",
+   "hora": "2026-05-13T11:45:00.000Z",
+   "id": "CPEDIDOS",
+   "nomeCircuito": "Pedidos",
+   "tipo": "PEDIDO_COMPRA",
+   "niveis": [
+    {
+     "nivel": 1,
+     "nome": "Nível 1",
+     "valorMinimo": 0,
+     "valorMaximo": 100000,
+     "tipoAprovacao": "QUALQUER_UM",
+     "aprovadores": [
+      "Director"
+     ]
+    }
+   ]
+  },
+  {
+   "nome": "pedido com circuito activo",
+   "op": "criarPedido",
+   "hora": "2026-05-13T11:50:00.000Z",
+   "id": "P8",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoUnitario": 100,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ]
+  },
+  {
+   "nome": "enviar não pede aprovação",
+   "op": "enviarPedido",
+   "hora": "2026-05-13T11:55:00.000Z",
+   "pedido": "P8",
+   "diferenca": "aqui enviar o pedido abre a aprovação, e sem ela não se confirma",
+   "esperado": {
+    "pedidos": [
+     {
+      "numero": "PC/2026/000008",
+      "estado": "ENVIADO"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "confirmar sem aprovação",
+   "op": "confirmarPedido",
+   "hora": "2026-05-13T12:00:00.000Z",
+   "pedido": "P8",
+   "diferenca": "aqui enviar o pedido abre a aprovação, e sem ela não se confirma",
+   "esperado": {
+    "pedidos": [
+     {
+      "estado": "CONFIRMADO"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "desactivar o circuito de pedidos",
+   "op": "desactivarCircuito",
+   "hora": "2026-05-13T12:05:00.000Z",
+   "circuito": "CPEDIDOS",
+   "esperado": {
+    "circuitos": [
+     {
+      "nome": "Pedidos",
+      "activo": false
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter, com quantidades cotadas diferentes das pedidas",
+   "op": "converter",
+   "hora": "2026-05-13T12:10:00.000Z",
+   "id": "P9",
+   "requisicao": "R11",
+   "cotacao": "Q4",
+   "diferenca": "o pedido leva as linhas e os preços da cotação adjudicada; o gespro usa os da requisição",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "625.00",
+      "desconto": "0.00",
+      "iva": "76.00",
+      "total": "701.00",
+      "numero": "PC/2026/000009",
+      "linhas": [
+       {
+        "quantidade": "5.0000",
+        "taxaIva": "0.160000"
+       },
+       {
+        "quantidade": "5.0000",
+        "taxaIva": "0.000000"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter com uma cotação sem requisição",
+   "op": "converter",
+   "hora": "2026-05-13T12:15:00.000Z",
+   "id": "P10",
+   "requisicao": "R12",
+   "cotacao": "Q5",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "190.00",
+      "desconto": "0.00",
+      "iva": "30.40",
+      "total": "220.40",
+      "numero": "PC/2026/000010"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "adjudicar cinco dias depois da validade",
+   "op": "adjudicar",
+   "hora": "2026-05-25T08:00:00.000Z",
+   "cotacao": "Q3",
+   "fornecedor": "F1",
+   "diferenca": "aqui uma cotação fora de prazo está vencida e recusa-se",
+   "esperado": {
+    "cotacoes": [
+     {
+      "estado": "ADJUDICADA"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "parte de uma conta já vencida",
+   "op": "pagar",
+   "hora": "2026-06-15T08:00:00.000Z",
+   "contaPagar": "C5",
+   "valor": 150,
+   "forma": "TRANSFERENCIA_BANCARIA",
+   "utilizador": "Financeiro",
+   "contaBancaria": "BANCO",
+   "diferenca": "aqui a situação calcula-se: continua vencida",
+   "esperado": {
+    "pagamentos": [
+     {
+      "numero": "PAG/2026/000004",
+      "valor": "150.00",
+      "estado": "CONCLUIDO"
+     }
+    ],
+    "contasPagar": [
+     {
+      "estado": "PARCIALMENTE_PAGA",
+      "valorPago": "150.00",
+      "valorRestante": "250.00"
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "BN",
+      "origem": "PAGAMENTO",
+      "valorTotal": "150.00",
+      "partidas": [
+       {
+        "conta": "421",
+        "tipo": "DEBITO",
+        "valor": "150.00"
+       },
+       {
+        "conta": "121",
+        "tipo": "CREDITO",
+        "valor": "150.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "cancelar no mês seguinte: o lançamento contrário é de hoje",
+   "op": "cancelarContaPagar",
+   "hora": "2026-06-15T08:05:00.000Z",
+   "contaPagar": "C6",
+   "motivo": "Factura trocada",
+   "esperado": {
+    "contasPagar": [
+     {
+      "estado": "CANCELADA"
+     }
+    ],
+    "lancamentos": [
+     {
+      "estado": "ESTORNADO"
+     },
+     {
+      "tipo": "ESTORNO",
+      "periodo": "2026-06",
+      "data": "2026-06-15T08:05:00.000Z",
+      "partidas": [
+       {
+        "conta": "63221",
+        "tipo": "CREDITO",
+        "valor": "200.00"
+       },
+       {
+        "conta": "44323",
+        "tipo": "CREDITO",
+        "valor": "32.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "DEBITO",
+        "valor": "232.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pedido para dois armazéns",
+   "op": "criarPedido",
+   "hora": "2026-07-01T08:00:00.000Z",
+   "id": "P11",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 2,
+     "precoUnitario": 10,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "20.00",
+      "desconto": "0.00",
+      "iva": "3.20",
+      "total": "23.20",
+      "numero": "PC/2026/000011"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "P11: enviar",
+   "op": "enviarPedido",
+   "hora": "2026-07-01T08:05:00.000Z",
+   "pedido": "P11"
+  },
+  {
+   "nome": "P11: confirmar",
+   "op": "confirmarPedido",
+   "hora": "2026-07-01T08:10:00.000Z",
+   "pedido": "P11"
+  },
+  {
+   "nome": "P11: em trânsito",
+   "op": "pedidoEmTransito",
+   "hora": "2026-07-01T08:15:00.000Z",
+   "pedido": "P11"
+  },
+  {
+   "nome": "base e IVA que não somam o total, sem tipo",
+   "op": "criarContaPagar",
+   "hora": "2026-07-01T08:20:00.000Z",
+   "id": "C7",
+   "fornecedor": "F2",
+   "descricao": "Manutenção da grua",
+   "vencimento": "2026-07-31T00:00:00.000Z",
+   "conta": "63221",
+   "valor": 1160,
+   "base": 1000,
+   "taxa": 0.16,
+   "iva": 150,
+   "diferenca": "aqui não há base e IVA sem tipo de aquisição e documento: recusa-se",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000016",
+      "valorOriginal": "1160.00",
+      "baseIva": "1000.00",
+      "valorIva": "150.00"
+     }
+    ],
+    "lancamentos": [
+     {
+      "partidas": [
+       {
+        "conta": "63221",
+        "tipo": "DEBITO",
+        "valor": "1160.00"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "1160.00"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter com uma linha sem preço do vencedor",
+   "op": "converter",
+   "hora": "2026-07-01T08:25:00.000Z",
+   "id": "P12",
+   "requisicao": "R14",
+   "cotacao": "Q6",
+   "diferenca": "aqui recusa-se se o vencedor não deu preço a todas as linhas",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "525.00",
+      "desconto": "0.00",
+      "iva": "84.00",
+      "total": "609.00",
+      "numero": "PC/2026/000012"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "converter a mesma cotação com outra requisição",
+   "op": "converter",
+   "hora": "2026-07-01T08:30:00.000Z",
+   "id": "P13",
+   "requisicao": "R13",
+   "cotacao": "Q5",
+   "diferenca": "aqui uma cotação só se converte uma vez",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "285.00",
+      "desconto": "0.00",
+      "iva": "45.60",
+      "total": "330.60",
+      "numero": "PC/2026/000013"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "desconto maior do que a linha",
+   "op": "criarPedido",
+   "hora": "2026-07-01T08:35:00.000Z",
+   "id": "P14",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoUnitario": 100,
+     "desconto": 150,
+     "taxaIva": 0.16
+    }
+   ],
+   "diferenca": "aqui recusa-se",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "100.00",
+      "desconto": "150.00",
+      "iva": "-8.00",
+      "total": "-58.00"
+     }
+    ]
+   }
+  },
+  {
+   "nome": "preço com três casas",
+   "op": "criarPedido",
+   "hora": "2026-07-01T08:40:00.000Z",
+   "id": "P15",
+   "fornecedor": "F1",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 3,
+     "precoUnitario": 33.335,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "diferenca": "aqui recusam-se as casas a mais",
+   "esperado": {
+    "pedidos": [
+     {
+      "subtotal": "100.01",
+      "desconto": "0.00",
+      "iva": "16.00",
+      "total": "116.01",
+      "linhas": [
+       {
+        "precoUnitario": "33.34"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "nome": "pedido a um fornecedor que não existe: o número perde-se",
+   "op": "criarPedido",
+   "hora": "2026-07-01T08:45:00.000Z",
+   "id": "NADA",
+   "fornecedor": "F9",
+   "condicoes": "30 dias",
+   "prazo": 10,
+   "linhas": [
+    {
+     "produto": "A",
+     "descricao": "Cimento 50 kg",
+     "quantidade": 1,
+     "precoUnitario": 100,
+     "desconto": 0,
+     "taxaIva": 0.16
+    }
+   ],
+   "diferenca": "aqui a numeração não tem falhas",
+   "esperado": {
+    "recusa": "ERRO_INTERNO"
+   },
+   "rasto": {
+    "series": {
+     "PC/2026": 17
+    }
+   }
+  },
+  {
+   "nome": "dois armazéns na mesma recepção",
+   "op": "receber",
+   "hora": "2026-07-02T08:00:00.000Z",
+   "pedido": "P11",
+   "linhas": [
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L1",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    },
+    {
+     "descricao": "Cimento 50 kg",
+     "armazem": "L2",
+     "recebida": 1,
+     "aceite": 1,
+     "rejeitada": 0
+    }
+   ],
+   "diferenca": "aqui há um só armazém por recepção",
+   "esperado": {
+    "contasPagar": [
+     {
+      "numero": "CP/2026/000017",
+      "estado": "ABERTA",
+      "valorOriginal": "23.20",
+      "valorPago": "0.00",
+      "valorRestante": "23.20",
+      "baseIva": "20.00",
+      "valorIva": "3.20",
+      "taxaIva": "0.160000",
+      "dataVencimento": "2026-07-12T08:00:00.000Z",
+      "tipoAquisicao": null,
+      "numeroDocumento": null,
+      "contaGasto": null
+     }
+    ],
+    "lancamentos": [
+     {
+      "diario": "CP",
+      "origem": "COMPRA",
+      "valorTotal": "23.20",
+      "partidas": [
+       {
+        "conta": "211",
+        "tipo": "DEBITO",
+        "valor": "20.00"
+       },
+       {
+        "conta": "44311",
+        "tipo": "DEBITO",
+        "valor": "3.20"
+       },
+       {
+        "conta": "421",
+        "tipo": "CREDITO",
+        "valor": "23.20"
+       }
+      ]
+     }
+    ],
+    "saldos": {
+     "A em L1": "21.25",
+     "A em L2": "1.00"
+    },
+    "movimentosStock": [
+     {
+      "produto": "A",
+      "quantidade": "1.00",
+      "de": null,
+      "para": "L1",
+      "documentoTipo": "RecebimentoCompra"
+     },
+     {
+      "produto": "A",
+      "quantidade": "1.00",
+      "de": null,
+      "para": "L2",
+      "documentoTipo": "RecebimentoCompra"
+     }
+    ]
+   }
+  }
+ ],
+ "balancetes": [
+  [
+   "2026-05-01",
+   "2026-05-31"
+  ],
+  [
+   "2026-06-01",
+   "2026-06-30"
+  ],
+  [
+   "2026-01-01",
+   "2026-06-30"
+  ]
+ ],
+ "esperadoFim": {
+  "saldos": {
+   "A em L1": "21.25",
+   "A em L2": "1.00",
+   "B em L1": "3.00"
+  },
+  "series": {
+   "CP/2026": 18,
+   "PAG/2026": 5,
+   "PC/2026": 17,
+   "REQ/2026": 15,
+   "RFQ/2026": 8,
+   "CXS/2026": 2
+  },
+  "contas": [
+   {
+    "111": [
+     "0.00",
+     "300.00"
+    ],
+    "121": [
+     "0.00",
+     "163.93"
+    ],
+    "122": [
+     "0.00",
+     "200.00"
+    ],
+    "211": [
+     "2201.69",
+     "0.00"
+    ],
+    "421": [
+     "1823.93",
+     "4829.96"
+    ],
+    "44311": [
+     "256.27",
+     "0.00"
+    ],
+    "44321": [
+     "80.00",
+     "0.00"
+    ],
+    "44323": [
+     "192.00",
+     "160.00"
+    ],
+    "63221": [
+     "1200.00",
+     "1000.00"
+    ],
+    "63223": [
+     "500.00",
+     "0.00"
+    ],
+    "63232": [
+     "400.00",
+     "0.00"
+    ]
+   },
+   {
+    "121": [
+     "0.00",
+     "150.00"
+    ],
+    "421": [
+     "382.00",
+     "0.00"
+    ],
+    "44323": [
+     "0.00",
+     "32.00"
+    ],
+    "63221": [
+     "0.00",
+     "200.00"
+    ]
+   },
+   {
+    "111": [
+     "0.00",
+     "300.00"
+    ],
+    "121": [
+     "0.00",
+     "313.93"
+    ],
+    "122": [
+     "0.00",
+     "200.00"
+    ],
+    "211": [
+     "2201.69",
+     "0.00"
+    ],
+    "421": [
+     "2205.93",
+     "4829.96"
+    ],
+    "44311": [
+     "256.27",
+     "0.00"
+    ],
+    "44321": [
+     "80.00",
+     "0.00"
+    ],
+    "44323": [
+     "192.00",
+     "192.00"
+    ],
+    "63221": [
+     "1200.00",
+     "1200.00"
+    ],
+    "63223": [
+     "500.00",
+     "0.00"
+    ],
+    "63232": [
+     "400.00",
+     "0.00"
+    ]
+   }
+  ]
+ },
+ "diferencasFim": [
+  {
+   "onde": [
+    "series",
+    "PC/2026"
+   ],
+   "gespro": 17,
+   "aqui": 12,
+   "razao": "aqui recusam-se os cinco últimos pedidos, e uma recusa não gasta número"
+  },
+  {
+   "onde": [
+    "series",
+    "CP/2026"
+   ],
+   "gespro": 18,
+   "aqui": 16,
+   "razao": "aqui não se gravam a conta que não soma nem a recepção em dois armazéns"
+  },
+  {
+   "onde": [
+    "saldos",
+    "A em L1"
+   ],
+   "gespro": "21.25",
+   "aqui": "20.25",
+   "razao": "aqui não se grava a recepção em dois armazéns"
+  },
+  {
+   "onde": [
+    "saldos",
+    "A em L2"
+   ],
+   "gespro": "1.00",
+   "aqui": null,
+   "razao": "aqui não se grava a recepção em dois armazéns"
+  },
+  {
+   "onde": [
+    "saldosDosMovimentos",
+    "A em L1"
+   ],
+   "gespro": "21.25",
+   "aqui": "20.25",
+   "razao": "aqui não se grava a recepção em dois armazéns"
+  },
+  {
+   "onde": [
+    "saldosDosMovimentos",
+    "A em L2"
+   ],
+   "gespro": "1.00",
+   "aqui": null,
+   "razao": "aqui não se grava a recepção em dois armazéns"
+  }
+ ]
+}
