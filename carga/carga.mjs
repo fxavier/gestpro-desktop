@@ -144,7 +144,7 @@ function licenciador() {
         versao: 1,
         licencaId: randomUUID(),
         revisao,
-        tipo: 'DEMONSTRACAO',
+        tipo: 'PRODUCAO',
         edicao: 'A_MEDIDA',
         periodicidade: 'ANUAL',
         cliente: { nome: 'Prova de carga', nuit: '400000000' },

@@ -72,7 +72,7 @@ async function aceite(metodo, caminho, opcoes) {
 function licenca(instalacao) {
   const agora = new Date();
   const conteudo = {
-    versao: 1, licencaId: randomUUID(), revisao: 1, tipo: 'DEMONSTRACAO', edicao: 'A_MEDIDA', periodicidade: 'ANUAL',
+    versao: 1, licencaId: randomUUID(), revisao: 1, tipo: 'PRODUCAO', edicao: 'A_MEDIDA', periodicidade: 'ANUAL',
     cliente: { nome: 'Exemplo, Lda.', nuit: '400000000' },
     instalacao: { id: instalacao.id, chavePublica: instalacao.chavePublica },
     modulos: ['FATURACAO'], limites: { utilizadores: 5, postos: 3, armazens: null },
