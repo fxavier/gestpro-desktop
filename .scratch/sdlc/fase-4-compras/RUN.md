@@ -28,11 +28,11 @@ A implementação arrancou por indicação do coordenador, sobre a base comum da
 | A. Dívidas e pagamentos | pista/fase4/dividas | a7efec6fed195cc51 | **integrada** (93e3d6b). Volta 2 APPROVED sobre 6cf004f; 4947083 só junta a base, CI leve verde |
 | B. Circuitos, requisições, cotações | pista/fase4/requisicoes | a5be782b5f185fa04 | **integrada** (b057ee1; testes em a9d142b). APPROVED sobre 70e844a. 580dc61: 13 mutações mortas, CI leve verde |
 | C. Pedidos, conversão, recepção | pista/fase4/pedidos | a765750c1271f9cb6 | **integrada** (6093def e f6fc6a4). APPROVED sobre 94193aa, fac2561 e 745b970 (`JsonEstrito`), CI leve verde em 745b970 |
-| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | 55cb9a4: volta 1 CHANGES NEEDED (revisor aa400925eb1a582bc), 1 importante e 8 menores, a corrigir |
-| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | a714d07 (com os ecrãs em 55cb9a4): **execução verde 53284718947**, com a janela; instaladores saltados. Repete-se depois das correcções dos ecrãs. Traz a linha do `ci.yml` |
-| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 58181d7, CI leve verde: 105 passos iguais, 87 com diferença declarada, 0 por decidir. 34 linhas aceites pelo coordenador, com três acertos a fazer; depois, revisão |
+| E. Ecrãs | pista/fase4/ecras | ada943a12f43c9f39 | **integrada** (30301cd). APPROVED na volta 2 sobre e56db7d (revisor aa400925eb1a582bc). Acertos pequenos a seguir |
+| J. Percurso com a janela | pista/fase4/janela-compras | ada943a12f43c9f39 | **integrada** (30301cd). 6095c3b: execução verde 53292763457, com a janela, as correcções e a base. Falta juntar uma linha a 5% sem produto |
+| F. Paridade em Java | pista/fase4/paridade-java | abc97388aadeb9f62 | 3cf08e5: volta 1 CHANGES NEEDED (revisor a85b12761cd832af7): o teste não exigia o lado do gespro nas diferenças, e três linhas estavam erradas. A corrigir, com procura sistemática e `gerar.sh` no CI. As linhas vão ao coordenador antes de integrar |
 
-C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b junta B e C sem ter corrido no CI: nada mais entra antes de uma pista que o contenha ficar verde. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
+C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b ficou provado em 6095c3b. Depois, percurso de ponta a ponta. Entrar em `fase-3/integracao` só depois da pista B da F3, e a matriz completa só com o acordo do coordenador.
 
 **Saídas de Compras que têm de levar «SEM VALOR FISCAL: DOCUMENTO DE ENSAIO» numa base de ensaio** (para a pista da marca; aqui não se fez):
 - exportação integral: os ficheiros `compras-*` e os das contas a pagar e pagamentos;
@@ -40,7 +40,7 @@ C junta A e B; F junta C. Ordem para integrar: A, B, C, F, E e J. a9d142b junta 
 Nenhum ecrã de Compras imprime nem gera PDF, e nenhum tem exportação própria. Um pedido impresso para o fornecedor não está no contrato: se vier a existir, entra nesta lista.
 
 ## Percurso de Compras, pela janela e contra o servidor verdadeiro
-Execução 53284718947 (a714d07), Ubuntu, `cliente/e2e/compras.mjs`. O dia de loja corre antes, inteiro. Passos:
+Execuções 53284718947 (a714d07) e 53292763457 (6095c3b, com as correcções dos ecrãs), Ubuntu, `cliente/e2e/compras.mjs`. O dia de loja corre antes, inteiro. Passos:
 1. circuito de aprovação activo; requisição criada e submetida, à espera;
 2. aprovada pela aprovadora do nível, que não é quem pediu;
 3. cotação com a resposta de dois fornecedores, adjudicada à mais barata;
