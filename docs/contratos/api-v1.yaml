@@ -2603,7 +2603,6 @@ paths:
         Recusas: CONTA_DE_RECEPCAO, CONTA_COM_PAGAMENTOS, CONTA_A_PAGAR_TERMINADA.
       x-classe: ESCRITA
       x-permissao: compras:conta-pagar:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }

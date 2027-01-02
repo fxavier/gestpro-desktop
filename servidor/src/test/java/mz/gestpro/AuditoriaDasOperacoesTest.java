@@ -238,6 +238,10 @@ class AuditoriaDasOperacoesTest extends CenarioDaApi {
         var debito = feito(201, pedir("POST", "/notas-debito", admin, Map.of("id", UUID.randomUUID(), "cliente", cliente, "natureza", "JUROS_MORA", "motivo", "Atraso", "dataEmissao", relogio.agora,
             "linhas", List.of(Map.of("descricao", "Juros", "quantidade", "1", "precoUnitario", "100", "desconto", "0", "taxaIva", "0.16"))))).texto("id");
         audita("cancelarNotaDeDebito", "nota_debito", "CANCELAR", () -> feito(200, pedir("POST", "/notas-debito/" + debito + "/cancelamento", admin, Map.of("motivo", "Emitida por engano"))));
+        var fornecedor = feito(201, pedir("POST", "/fornecedores", admin, Map.of("codigo", "F" + unico(), "nome", "Credor", "tipo", "JURIDICA", "nuit", unico(), "diasPagamento", 30))).texto("id");
+        var divida = feito(201, pedir("POST", "/contas-a-pagar", admin, Map.of("id", UUID.randomUUID(), "fornecedor", fornecedor, "descricao", "Renda", "valor", "400", "contaDebito", "63232",
+            "emitidaEm", relogio.agora, "venceEm", relogio.agora))).texto("id");
+        audita("cancelarContaAPagar", "conta_pagar", "CANCELAR", () -> feito(200, pedir("POST", "/contas-a-pagar/" + divida + "/cancelamento", admin, Map.of("motivo", "Registada por engano"))));
     }
 
     /** No fim: sem o ficheiro do registo, só encerrando as séries. */

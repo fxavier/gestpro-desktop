@@ -5,6 +5,7 @@ import static mz.gestprobd.Tables.CONTA_PAGAR_CANCELAMENTO;
 import static mz.gestprobd.Tables.CONTA_PAGAR_IVA;
 import static mz.gestprobd.Tables.CONTA_PGC;
 import static mz.gestprobd.Tables.FORNECEDOR;
+import static mz.gestprobd.Tables.PAGAMENTO_FORNECEDOR;
 import static org.jooq.impl.DSL.notExists;
 import static org.jooq.impl.DSL.selectOne;
 
@@ -23,6 +24,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.ContasAPagar;
@@ -73,14 +75,16 @@ class ContasNaBase implements ContasAPagar {
     private final TaxasDeIva taxas;
     private final Series series;
     private final Lancamentos lancamentos;
+    private final Auditoria auditoria;
 
-    ContasNaBase(DSLContext bd, Clock clock, Fornecedores fornecedores, TaxasDeIva taxas, Series series, Lancamentos lancamentos) {
+    ContasNaBase(DSLContext bd, Clock clock, Fornecedores fornecedores, TaxasDeIva taxas, Series series, Lancamentos lancamentos, Auditoria auditoria) {
         this.bd = bd;
         this.clock = clock;
         this.fornecedores = fornecedores;
         this.taxas = taxas;
         this.series = series;
         this.lancamentos = lancamentos;
+        this.auditoria = auditoria;
     }
 
     private static String gravada(Origem origem) {
@@ -159,6 +163,29 @@ class ContasNaBase implements ContasAPagar {
             lancamentos.exigirPeriodoAberto(agora, false);
         }
         gravar(c, p.iva(), lancaEm);
+    }
+
+    /** Quem paga e quem cancela esperam aqui um pelo outro. O que já se pagou lê-se depois, noutra instrução. */
+    ContaPagarRecord trancar(UUID id) {
+        return bd.selectFrom(CONTA_PAGAR).where(CONTA_PAGAR.ID.eq(id)).forNoKeyUpdate().fetchOptional().orElseThrow(() -> new Recusa(CodigoErro.NAO_ENCONTRADO));
+    }
+
+    /** A de uma recepção não se cancela: a mercadoria está em stock. */
+    void cancelar(UUID id, String motivo, UUID autor) {
+        var c = trancar(id);
+        if (c.getOrigemTipo() != null) throw new Recusa(CodigoErro.CONTA_DE_RECEPCAO);
+        if (bd.fetchExists(CONTA_PAGAR_CANCELAMENTO, CONTA_PAGAR_CANCELAMENTO.CONTA.eq(id))) throw new Recusa(CodigoErro.CONTA_A_PAGAR_TERMINADA);
+        if (bd.fetchExists(PAGAMENTO_FORNECEDOR, PAGAMENTO_FORNECEDOR.CONTA.eq(id))) throw new Recusa(CodigoErro.CONTA_COM_PAGAMENTOS);
+        var agora = clock.instant();
+        lancamentos.exigirPeriodoAberto(agora, false);
+        var fim = bd.newRecord(CONTA_PAGAR_CANCELAMENTO);
+        fim.setConta(id);
+        fim.setMotivo(motivo);
+        fim.setLancamento(lancamentos.estornar(c.getLancamento(), agora, autor));
+        fim.setAutor(autor);
+        fim.setCanceladaEm(agora);
+        fim.insert();
+        auditoria.registar("conta_pagar", id.toString(), "CANCELAR", Map.of("cancelada", false), Map.of("cancelada", true, "motivo", motivo), autor);
     }
 
     private NovaConta pedido(ContaPagarRecord c) {

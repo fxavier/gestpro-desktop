@@ -1,5 +1,6 @@
 package mz.gestpro.nucleo.dividas;
 
+import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.YearMonth;
@@ -44,6 +45,17 @@ class DividasComMesFechadoTest extends CenarioDeDividas {
         assertThat(registada(conta("emitidaEm", DEZEMBRO)).texto("lancadaEm")).isEqualTo(DEZEMBRO);
     }
 
+    /** O estorno leva a data de hoje: o mês da conta pode já ter fechado, o de hoje não. */
+    @Test
+    void cancelarUmaContaDeUmMesFechadoEstornaHoje() {
+        var conta = registada(conta("emitidaEm", DEZEMBRO)).texto("id");
+        meses.fechado = YearMonth.of(2027, 1);
+        recusa(PERIODO_FECHADO, () -> cancelar(conta, "Engano"));
+        meses.fechado = YearMonth.of(2026, 12);
+        feito(200, cancelar(conta, "Engano"));
+        assertThat(ler("SELECT l.periodo FROM conta_pagar_cancelamento c JOIN lancamento l ON l.id = c.lancamento WHERE c.conta = ?::uuid", conta)).containsExactly("2027-01");
+    }
+
     /** A taxa normal é a do dia do documento, e não uma constante: 16% até dia 9, 17% desde dia 10. */
     @Test
     void separaSeOIvaDaTaxaNormalDoDiaDoDocumento() {
@@ -52,6 +64,6 @@ class DividasComMesFechadoTest extends CenarioDeDividas {
         var depois = Map.of("numero", "FT " + unico(), "data", "2027-01-09T22:00:00Z");
         assertThat(registada(factura("x", List.of("0.16 100 16"), "documento", antes)).texto("iva")).isEqualTo("16.00");
         assertThat(registada(factura("x", List.of("0.17 100 17"), "documento", depois)).texto("iva")).isEqualTo("17.00");
-        recusa(mz.gestpro.contratos.CodigoErro.TAXA_IVA_SEM_VIGENCIA, () -> registar(factura("x", List.of("0.16 100 16"), "documento", Map.of("numero", "FT " + unico(), "data", "2027-01-09T22:00:00Z"))));
+        recusa(TAXA_IVA_SEM_VIGENCIA, () -> registar(factura("x", List.of("0.16 100 16"), "documento", Map.of("numero", "FT " + unico(), "data", "2027-01-09T22:00:00Z"))));
     }
 }

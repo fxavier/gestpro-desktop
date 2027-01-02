@@ -3,6 +3,7 @@ package mz.gestpro.nucleo.dividas;
 import static mz.gestpro.contratos.Modulo.NUCLEO;
 import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestpro.contratos.Operacao.Classe.EMISSAO;
+import static mz.gestpro.contratos.Operacao.Classe.ESCRITA;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import jakarta.validation.Valid;
@@ -75,6 +76,12 @@ class OperacoesDeContasAPagar {
         }
     }
 
+    record MotivoDeCompra(@NotNull(message = FALTA) @Pattern(regexp = DE_1_A_500, message = TAMANHO) String motivo) {
+        MotivoDeCompra {
+            motivo = aparar(motivo);
+        }
+    }
+
     @JsonInclude(JsonInclude.Include.NON_NULL)
     record PagamentoAoFornecedor(UUID id, String numero, String valor, Instant pagoEm, String meio, UUID contaBancaria, UUID sessaoCaixa, String referencia, String observacoes, UUID lancamento, UUID autor) {
         static PagamentoAoFornecedor de(PagamentoFornecedorRecord p) {
@@ -141,5 +148,12 @@ class OperacoesDeContasAPagar {
     @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "fornecedores:ver")
     ContaAPagar consultarContaAPagar(@PathVariable UUID id) {
         return ContaAPagar.de(saldos.conta(id));
+    }
+
+    @PostMapping("/{id}/cancelamento")
+    @Operacao(classe = ESCRITA, modulo = NUCLEO, permissao = "compras:conta-pagar:cancelar")
+    ContaAPagar cancelarContaAPagar(@RequestAttribute(UtilizadorAutenticado.ATRIBUTO) UtilizadorAutenticado autor, @PathVariable UUID id, @Valid @RequestBody MotivoDeCompra p) {
+        contas.cancelar(id, p.motivo(), autor.id());
+        return consultarContaAPagar(id);
     }
 }

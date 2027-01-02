@@ -56,6 +56,10 @@ abstract class CenarioDeDividas extends CenarioDaApi {
         return feito(201, registar(conta));
     }
 
+    R cancelar(Object conta, String motivo) {
+        return pedir("POST", "/contas-a-pagar/" + conta + "/cancelamento", admin, com(Map.of(), "motivo", motivo));
+    }
+
     R consultar(Object conta) {
         return feito(200, pedir("GET", "/contas-a-pagar/" + conta, admin, null));
     }
