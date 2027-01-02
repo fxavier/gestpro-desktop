@@ -2635,7 +2635,6 @@ paths:
         Da que vence primeiro para a que vence depois, 50 por página.
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       parameters:
         - { name: pesquisa, in: query, description: 'Parte do número, do documento ou do nome do fornecedor', schema: { type: string, maxLength: 100 } }
         - { name: situacao, in: query, schema: { type: string, enum: [ABERTA, PARCIALMENTE_PAGA, VENCIDA, PAGA, CANCELADA] } }
@@ -2654,7 +2653,6 @@ paths:
         Recusas: CONTA_DEBITO_INVALIDA, IVA_NAO_BATE, TAXA_IVA_SEM_VIGENCIA, VENCIMENTO_ANTERIOR_A_EMISSAO, DOCUMENTO_DO_FORNECEDOR_REPETIDO.
       x-classe: EMISSAO
       x-permissao: compras:conta-pagar:criar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovaContaAPagar' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
@@ -2666,7 +2664,6 @@ paths:
         As contas do plano que servem para registar uma dívida à mão, por código, sem páginas: as que aceitam lançamentos, menos as que começam por 11, 12, 42 ou 443.
       x-classe: CONSULTA
       x-permissao: compras:conta-pagar:criar
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/ContaADebitar' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2677,7 +2674,6 @@ paths:
         Por fornecedor, em dias civis de Maputo depois do vencimento. Só o que está em falta.
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { type: array, items: { $ref: '#/components/schemas/AntiguidadeDoFornecedor' } } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2687,7 +2683,6 @@ paths:
       operationId: consultarContaAPagar
       x-classe: CONSULTA
       x-permissao: fornecedores:ver
-      x-por-construir: true
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
         default: { $ref: '#/components/responses/Erro' }
@@ -2700,7 +2695,6 @@ paths:
         Recusas: CONTA_DE_RECEPCAO, CONTA_COM_PAGAMENTOS, CONTA_A_PAGAR_TERMINADA.
       x-classe: ESCRITA
       x-permissao: compras:conta-pagar:cancelar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/MotivoDeCompra' } } } }
       responses:
         '200': { description: Resultado, content: { application/json: { schema: { $ref: '#/components/schemas/ContaAPagar' } } } }
@@ -2715,7 +2709,6 @@ paths:
         Recusas: CONTA_A_PAGAR_TERMINADA, PAGAMENTO_EXCEDE_SALDO, PAGAMENTO_ANTERIOR_A_EMISSAO, PERIODO_FECHADO.
       x-classe: EMISSAO
       x-permissao: compras:pagamento:registar
-      x-por-construir: true
       requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/NovoPagamentoAoFornecedor' } } } }
       responses:
         '201': { description: Criado, content: { application/json: { schema: { $ref: '#/components/schemas/PagamentoAoFornecedorFeito' } } } }
