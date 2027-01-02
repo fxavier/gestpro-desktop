@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { Esquemas } from './servidor';
-import { abrir, abrirArea, comSessao, entrar } from './testes/apoio';
-import { comPermissoes } from './testes/dados';
-import { daqui, modulos, OPERADOR, resposta, Simulador } from './testes/simulador';
+import type { UserEvent } from '@testing-library/user-event';
+import { MENSAGENS_ERRO, type Esquemas } from './servidor';
+import { abrir, abrirArea, comSessao, entrar, preencher } from './testes/apoio';
+import { comPermissoes, LICENCA_EM_LEITURA } from './testes/dados';
+import { adiada, daqui, LICENCA_VALIDA, modulos, OPERADOR, recusa, resposta, Simulador } from './testes/simulador';
 
 type Periodo = Esquemas['Periodo'];
 type Detalhe = Esquemas['PeriodoComImpedimentos'];
@@ -209,4 +210,212 @@ it('por PIN não há nada disto', async () => {
   await screen.findByRole('link', { name: 'Sessões de caixa' });
   expect(screen.queryByRole('link', { name: AREA })).not.toBeInTheDocument();
   expect(simulador.pedidos.some((p) => p.caminho.startsWith('/contabilidade'))).toBe(false);
+});
+
+const APURAR = [...VER, 'financas:iva:apurar'];
+const DECLARAR = [...VER, 'financas:iva:declarar'];
+const clicar = async (u: UserEvent, nome: string) => u.click(await screen.findByRole('button', { name: nome }));
+const enviados = (s: Simulador, caminho: string) =>
+  s.pedidos.filter((p) => p.metodo === 'POST' && p.caminho === `/contabilidade/periodos/${MES}${caminho}`).map((p) => p.corpo);
+const consultas = (s: Simulador) => s.pedidos.filter((p) => p.caminho === `/contabilidade/periodos/${MES}`).length;
+
+it('apurar mostra logo o apuramento, e antes avisa das facturas em papel', async () => {
+  const { simulador, estado } = servidor({}, APURAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva'] = () => {
+    estado.mes = { ...APURADO, impedimentos: [] };
+    return resposta(201, APURAMENTO);
+  };
+  const utilizador = await abrirMes(simulador);
+  expect(screen.getByText(/Registe primeiro as facturas em papel com data deste mês/)).toBeVisible();
+  await clicar(utilizador, 'Apurar o IVA');
+  expect(await screen.findByText('IVA apurado. Confira as linhas e o saldo.')).toHaveFocus();
+  expect(screen.getByRole('table', { name: 'Linhas do apuramento' })).toBeVisible();
+  expect(enviados(simulador, '/iva')).toHaveLength(1);
+});
+
+it('dois cliques em apurar dão um só pedido', async () => {
+  const { simulador } = servidor({}, APURAR);
+  const { promessa, entregar } = adiada();
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva'] = () => promessa;
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Apurar o IVA');
+  await clicar(utilizador, 'Apurar o IVA');
+  entregar(resposta(201, APURAMENTO));
+  await screen.findByText(/IVA apurado\. Confira/);
+  expect(enviados(simulador, '/iva')).toHaveLength(1);
+});
+
+it('com um mês anterior por apurar, a recusa diz qual e leva lá', async () => {
+  const { simulador } = servidor({}, APURAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva'] = () =>
+    resposta<Esquemas['Erro']>(409, { type: 'about:blank', title: '', status: 409, codigo: 'PERIODO_ANTERIOR_POR_APURAR', detalhes: { mes: '2026-12' } });
+  const utilizador = await abrirMes(simulador);
+  const antes = consultas(simulador);
+  await clicar(utilizador, 'Apurar o IVA');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_ANTERIOR_POR_APURAR);
+  expect(screen.getByRole('alert')).toHaveFocus();
+  expect(consultas(simulador)).toBeGreaterThan(antes);
+  await utilizador.click(screen.getByRole('link', { name: 'Abrir dezembro de 2026' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Dezembro de 2026' })).toHaveFocus();
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
+it('se outro já tiver apurado, diz-se, e o ecrã mostra o que ele fez', async () => {
+  const { simulador, estado } = servidor({}, APURAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva'] = () => {
+    estado.mes = { ...APURADO, impedimentos: [] };
+    return recusa('PERIODO_JA_APURADO', 409);
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Apurar o IVA');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_JA_APURADO);
+  expect(await screen.findByRole('table', { name: 'Linhas do apuramento' })).toBeVisible();
+});
+
+it('estornar pede o motivo e confirmação, e o mês fica aberto', async () => {
+  const { simulador, estado } = servidor(APURADO, APURAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/estorno'] = () => {
+    estado.mes = { ...ABERTO, impedimentos: [] };
+    return resposta(200, estado.mes);
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Estornar o apuramento');
+  expect(screen.getByRole('heading', { name: 'Estornar o apuramento de fevereiro de 2027?' })).toHaveFocus();
+  expect(enviados(simulador, '/iva/estorno')).toEqual([]);
+  await preencher(utilizador, { Motivo: '  Faltava uma factura em papel ' });
+  await clicar(utilizador, 'Confirmar o estorno');
+  expect(await screen.findByText(/^Apuramento estornado\./)).toHaveFocus();
+  expect(enviados(simulador, '/iva/estorno')).toEqual([{ motivo: 'Faltava uma factura em papel' }]);
+  expect(screen.getByText('O IVA deste mês não está apurado.')).toBeVisible();
+  expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument();
+});
+
+it('um motivo curto demais fica no campo, com o que se escreveu', async () => {
+  const { simulador } = servidor(APURADO, APURAR);
+  const mensagem = 'Tem de ter entre 10 e 500 caracteres.';
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/estorno'] = () => recusa('PEDIDO_INVALIDO', 400, { motivo: mensagem });
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Estornar o apuramento');
+  await preencher(utilizador, { Motivo: 'engano' });
+  await clicar(utilizador, 'Confirmar o estorno');
+  await waitFor(() => expect(screen.getByLabelText('Motivo')).toHaveAccessibleDescription(expect.stringContaining(mensagem)));
+  expect(screen.getByLabelText('Motivo')).toHaveValue('engano');
+});
+
+it('estornar com o IVA de um mês mais recente apurado: diz porquê e fecha o formulário', async () => {
+  const { simulador } = servidor(APURADO, APURAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/estorno'] = () => recusa('PERIODO_SEGUINTE_APURADO', 409);
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Estornar o apuramento');
+  await preencher(utilizador, { Motivo: 'Faltava uma factura' });
+  const antes = consultas(simulador);
+  await clicar(utilizador, 'Confirmar o estorno');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_SEGUINTE_APURADO);
+  expect(screen.queryByLabelText('Motivo')).not.toBeInTheDocument();
+  expect(consultas(simulador)).toBeGreaterThan(antes);
+});
+
+it('declarar diz que é definitivo, e depois já não se estorna', async () => {
+  const { simulador, estado } = servidor(APURADO, [...DECLARAR, ...APURAR]);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => {
+    estado.mes = { ...APURADO, apuramento: DECLARADO, impedimentos: [] };
+    return resposta(200, estado.mes);
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Registar a declaração');
+  expect(screen.getByText(/É definitivo/)).toBeVisible();
+  expect(screen.getByText(/O GestPro não entrega nada à AT/)).toBeVisible();
+  await preencher(utilizador, { 'Entregue em': '2027-03-09', Referência: 'M-77/2027' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  expect(await screen.findByText('Declaração registada.')).toHaveFocus();
+  expect(enviados(simulador, '/iva/declaracao')).toEqual([{ entregueEm: '2027-03-09', referencia: 'M-77/2027' }]);
+  expect(screen.queryByRole('button', { name: 'Registar a declaração' })).not.toBeInTheDocument();
+  const estornar = screen.getByRole('button', { name: 'Estornar o apuramento' });
+  expect(estornar).toBeDisabled();
+  expect(estornar).toHaveAccessibleDescription(MENSAGENS_ERRO.IVA_JA_DECLARADO);
+});
+
+it('uma declaração entregue antes de o mês acabar não se envia; a futura recusa-a o servidor, e diz-se no campo', async () => {
+  const { simulador } = servidor(APURADO, DECLARAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => recusa('PEDIDO_INVALIDO', 400);
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Registar a declaração');
+  await preencher(utilizador, { 'Entregue em': '2027-02-27', Referência: 'M-77/2027' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  const erro = /Indique um dia entre 28\/02\/2027 e hoje/;
+  await waitFor(() => expect(screen.getByLabelText('Entregue em')).toHaveAccessibleDescription(expect.stringMatching(erro)));
+  expect(enviados(simulador, '/iva/declaracao')).toEqual([]);
+  await preencher(utilizador, { 'Entregue em': '2027-03-11' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  await waitFor(() => expect(enviados(simulador, '/iva/declaracao')).toHaveLength(1));
+  await waitFor(() => expect(screen.getByLabelText('Entregue em')).toHaveAccessibleDescription(expect.stringMatching(erro)));
+});
+
+it('uma declaração já registada por outro: diz-se e mostra-se a dele', async () => {
+  const { simulador, estado } = servidor(APURADO, DECLARAR);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva/declaracao'] = () => {
+    estado.mes = { ...APURADO, apuramento: DECLARADO, impedimentos: [] };
+    return recusa('IVA_JA_DECLARADO', 409);
+  };
+  const utilizador = await abrirMes(simulador);
+  await clicar(utilizador, 'Registar a declaração');
+  await preencher(utilizador, { 'Entregue em': '2027-03-10', Referência: 'X' });
+  await clicar(utilizador, 'Confirmar a declaração');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.IVA_JA_DECLARADO);
+  expect(screen.getByText(/referência M-77\/2027/)).toBeVisible();
+});
+
+it('pode declarar-se depois do fecho', async () => {
+  await abrirMes(servidor(FECHADO, DECLARAR).simulador);
+  expect(await screen.findByRole('button', { name: 'Registar a declaração' })).toBeEnabled();
+});
+
+const ACCOES = ['Apurar o IVA', 'Estornar o apuramento', 'Registar a declaração'];
+const visiveis = () => ACCOES.filter((nome) => screen.queryByRole('button', { name: nome }));
+
+it.each([
+  ['só consulta', VER, [], []],
+  ['financas:iva:apurar', APURAR, ['Apurar o IVA'], ['Estornar o apuramento']],
+  ['financas:iva:declarar', DECLARAR, [], ['Registar a declaração']],
+] as const)('no IVA, com %s só se vê o que se pode fazer', async (_, permissoes, aberto, apurado) => {
+  const { simulador, estado } = servidor({}, [...permissoes]);
+  const utilizador = await abrirMes(simulador);
+  expect(visiveis()).toEqual(aberto);
+  estado.mes = { ...APURADO, impedimentos: [] };
+  await utilizador.click(screen.getByRole('link', { name: 'Ver todos os meses' }));
+  await utilizador.click(await screen.findByRole('link', { name: TITULO }));
+  await screen.findByRole('table', { name: 'Linhas do apuramento' });
+  expect(visiveis()).toEqual(apurado);
+});
+
+it('em Leitura consulta-se, e as acções dizem porque não se fazem', async () => {
+  const { simulador } = servidor(APURADO, [...APURAR, ...DECLARAR]);
+  simulador.rotas['GET /licenca'] = () => resposta(200, LICENCA_EM_LEITURA);
+  await abrirMes(simulador);
+  for (const nome of ['Estornar o apuramento', 'Registar a declaração']) {
+    const botao = await screen.findByRole('button', { name: nome });
+    await waitFor(() => expect(botao).toBeDisabled());
+    expect(botao).toHaveAccessibleDescription(MENSAGENS_ERRO.INSTALACAO_EM_LEITURA);
+  }
+  expect(screen.getByRole('table', { name: 'Linhas do apuramento' })).toBeVisible();
+});
+
+it('com o relógio atrasado não se apura', async () => {
+  const { simulador } = servidor({}, APURAR);
+  simulador.rotas['GET /licenca'] = () => resposta(200, { ...LICENCA_VALIDA, relogioRecuado: true });
+  await abrirMes(simulador);
+  const botao = screen.getByRole('button', { name: 'Apurar o IVA' });
+  await waitFor(() => expect(botao).toBeDisabled());
+  expect(botao).toHaveAccessibleDescription(MENSAGENS_ERRO.RELOGIO_RECUADO);
+});
+
+it('um mês por acabar di-lo, e quem decide é o servidor', async () => {
+  const { simulador } = servidor({}, APURAR);
+  simulador.rotas['GET /contabilidade/periodos'] = () => resposta(200, []);
+  simulador.rotas['POST /contabilidade/periodos/{mes}/iva'] = () => recusa('PERIODO_POR_TERMINAR', 409);
+  const utilizador = await abrirArea(simulador, AREA);
+  await clicar(utilizador, 'Abrir o mês');
+  expect(await screen.findByText(/Este mês ainda não acabou: só se apura e se fecha depois de 31\/03\/2027/)).toBeVisible();
+  await clicar(utilizador, 'Apurar o IVA');
+  expect(await screen.findByRole('alert')).toHaveTextContent(MENSAGENS_ERRO.PERIODO_POR_TERMINAR);
 });

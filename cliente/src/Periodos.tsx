@@ -1,13 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
-import { useId, type ReactNode } from 'react';
-import { Campo, Dados, Erro, Espera, Formulario, Titulo } from './comum';
+import { useId, useState, type ReactNode } from 'react';
+import { BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, mudarEFocar, Titulo } from './comum';
+import { useIndisponivel } from './consultas';
 import { VerLancamento } from './Contabilidade';
-import { usePedir } from './contexto';
+import { usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem } from './dinheiro';
 import { recusaDoCampo } from './formularios';
-import { diaEHora, mesPorExtenso, paraCampo, porExtenso } from './maputo';
-import type { Esquemas } from './servidor';
+import { diaEHora, mesPorExtenso, paraCampo, porExtenso, ultimoDia } from './maputo';
+import { SubTitulo } from './Registos';
+import { MENSAGENS_ERRO, Recusa, type Esquemas } from './servidor';
 
 type Periodo = Esquemas['Periodo'];
 type Detalhe = Esquemas['PeriodoComImpedimentos'];
@@ -21,6 +23,8 @@ function porqueFechado({ estado, saltado, fecho }: Periodo) {
   }
   return estado === 'FECHADO' && !fecho ? 'Ficou fechado com o fecho de um mês mais recente.' : undefined;
 }
+
+const mesDeHoje = () => paraCampo(new Date().toISOString()).slice(0, 7);
 
 const tituloDoMes = (mes: string) => mesPorExtenso(mes).replace(/^./, (letra) => letra.toUpperCase());
 
@@ -88,7 +92,7 @@ export function Periodos() {
             await navegar({ to: '/periodos/$mes', params: { mes } });
           }}
         >
-          <Campo rotulo="Mês" name="mes" type="month" defaultValue={paraCampo(new Date().toISOString()).slice(0, 7)} />
+          <Campo rotulo="Mês" name="mes" type="month" defaultValue={mesDeHoje()} />
         </Formulario>
       </section>
     </>
@@ -101,18 +105,72 @@ export function Mes() {
   return <DetalheDoMes key={mes} mes={mes} />;
 }
 
+/** Estas deixam o formulário aberto: corrige-se ou repete-se. As outras falam do estado do mês, e ele muda com elas. */
+const ficaNoFormulario = (falha: unknown) =>
+  !(falha instanceof Recusa) || falha.codigo === 'PEDIDO_INVALIDO' || falha.estado >= 500;
+
 function DetalheDoMes({ mes }: { mes: string }) {
   const pedir = usePedir();
+  const { pode } = useSessao();
+  const consultas = useQueryClient();
+  const razao = useIndisponivel('gravar');
+  // Apurar e fechar dependem de que dia é: com o relógio atrasado o servidor recusa.
+  const razaoComRelogio = useIndisponivel('emitir', 'NUCLEO');
   const { data, error, refetch } = useQuery({
     queryKey: ['periodos', mes],
     queryFn: () => pedir<Detalhe>('GET', `/contabilidade/periodos/${mes}`),
   });
+  const [acto, setActo] = useState<'estornar' | 'declarar'>();
+  const [aDecorrer, setADecorrer] = useState(false);
+  const [erro, setErro] = useState<unknown>(null);
+  const [feito, setFeito] = useState('');
+
+  /** Aceite ou recusado, o que se mostra a seguir é o que o servidor disser agora. */
+  async function fazer(pedido: () => Promise<unknown>, mensagem: string, noFormulario = false) {
+    setErro(null);
+    setFeito('');
+    setADecorrer(true);
+    let falha: unknown;
+    try {
+      await pedido();
+    } catch (recusa) {
+      falha = recusa;
+    }
+    await consultas.invalidateQueries();
+    setADecorrer(false);
+    if (falha && noFormulario && ficaNoFormulario(falha)) throw falha;
+    if (falha) {
+      setActo(undefined);
+      setErro(falha);
+      return;
+    }
+    mudarEFocar(() => {
+      setActo(undefined);
+      setFeito(mensagem);
+    }, '[data-foco="feito"]');
+  }
+  const accao = (caminho: string, corpo?: unknown) => () => pedir('POST', `/contabilidade/periodos/${mes}${caminho}`, corpo);
+  const abrir = (qual: typeof acto) => {
+    setErro(null);
+    setFeito('');
+    setActo(qual);
+  };
+  const fechar = (foco: string) => mudarEFocar(() => setActo(undefined), `[data-foco="${foco}"]`);
+
+  const declaracao = data?.apuramento?.declaracao;
+  const nome = mesPorExtenso(mes);
   return (
     <>
       <Titulo>{tituloDoMes(mes)}</Titulo>
       <p>
         <Link to="/periodos">Ver todos os meses</Link>
       </p>
+      <Erro erro={erro} />
+      {feito && (
+        <p role="status" tabIndex={-1} data-foco="feito">
+          {feito}
+        </p>
+      )}
       {!data ? (
         <Espera erro={error} repetir={refetch} />
       ) : (
@@ -120,8 +178,88 @@ function DetalheDoMes({ mes }: { mes: string }) {
           <Erro erro={error} semFoco />
           <Dados linhas={[['Estado', <strong>{ESTADOS[data.estado]}</strong>]]} />
           {porqueFechado(data) && <p className="aviso">{porqueFechado(data)}</p>}
+          {/* Só se diz: o relógio deste Posto pode estar errado, e quem decide é o servidor. */}
+          {data.estado !== 'FECHADO' && mes >= mesDeHoje() && (
+            <p className="aviso">Este mês ainda não acabou: só se apura e se fecha depois de {porExtenso(ultimoDia(mes))}.</p>
+          )}
           <Seccao titulo="Apuramento do IVA">
             {data.apuramento ? <Apuramento apuramento={data.apuramento} /> : <p>O IVA deste mês não está apurado.</p>}
+            {data.estado === 'ABERTO' && pode('financas:iva:apurar') && (
+              <>
+                <p>
+                  Registe primeiro as facturas em papel com data deste mês. Depois de apurar, já não se emite nem se
+                  regista nenhum documento com data dele, a não ser que se estorne o apuramento.
+                </p>
+                <BotaoDeGravar razao={razaoComRelogio} disabled={aDecorrer} onClick={() => void fazer(accao('/iva'), 'IVA apurado. Confira as linhas e o saldo.')}>
+                  Apurar o IVA
+                </BotaoDeGravar>
+              </>
+            )}
+            <div className="accoes">
+              {data.apuramento && !declaracao && pode('financas:iva:declarar') && (
+                <BotaoDeGravar razao={razao} disabled={aDecorrer} data-foco="declarar" onClick={() => abrir('declarar')}>
+                  Registar a declaração
+                </BotaoDeGravar>
+              )}
+              {data.estado === 'IVA_APURADO' && pode('financas:iva:apurar') && (
+                <BotaoDeGravar
+                  className="secundario"
+                  razao={razao ?? (declaracao && MENSAGENS_ERRO.IVA_JA_DECLARADO)}
+                  disabled={aDecorrer}
+                  data-foco="estornar"
+                  onClick={() => abrir('estornar')}
+                >
+                  Estornar o apuramento
+                </BotaoDeGravar>
+              )}
+            </div>
+            {acto === 'declarar' && data.apuramento && !declaracao && (
+              <section aria-label="Registar a declaração">
+                <SubTitulo focar>Registar a declaração do IVA de {nome}?</SubTitulo>
+                <p>
+                  O GestPro não entrega nada à AT: isto só regista que a declaração já foi entregue, por fora.{' '}
+                  <strong>É definitivo.</strong> Depois não se altera nem se apaga, o apuramento já não se estorna e o mês,
+                  depois de fechado, já não se reabre.
+                </p>
+                <Formulario
+                  botao="Confirmar a declaração"
+                  indisponivel={razao}
+                  desistir={{ botao: 'Voltar', aoDesistir: () => fechar('declarar') }}
+                  enviar={async (dados) => {
+                    const entregueEm = dados('entregueEm');
+                    const referencia = dados('referencia').trim();
+                    const foraDoPrazo = recusaDoCampo('entregueEm', `Indique um dia entre ${porExtenso(ultimoDia(mes))} e hoje.`);
+                    if (!/^\d{4}-\d\d-\d\d$/.test(entregueEm) || entregueEm < ultimoDia(mes)) throw foraDoPrazo;
+                    if (!referencia) throw recusaDoCampo('referencia', 'Indique a referência da entrega.');
+                    try {
+                      await fazer(accao('/iva/declaracao', { entregueEm, referencia }), 'Declaração registada.', true);
+                    } catch (falha) {
+                      // Um dia futuro: o servidor recusa-o sem dizer o campo.
+                      const semCampos = falha instanceof Recusa && falha.codigo === 'PEDIDO_INVALIDO' && !Object.keys(falha.campos).length;
+                      throw semCampos ? foraDoPrazo : falha;
+                    }
+                  }}
+                >
+                  <Campo rotulo="Entregue em" name="entregueEm" type="date" min={ultimoDia(mes)} />
+                  <Campo rotulo="Referência" name="referencia" maxLength={100} ajuda="O número ou código do comprovativo da entrega." />
+                </Formulario>
+              </section>
+            )}
+            {acto === 'estornar' && data.estado === 'IVA_APURADO' && !declaracao && (
+              <section aria-label="Estornar o apuramento">
+                <SubTitulo focar>Estornar o apuramento de {nome}?</SubTitulo>
+                <p>
+                  Desfaz o apuramento com um lançamento contrário, e deixa emitir e registar outra vez documentos com data
+                  deste mês. Para o fechar é preciso apurar de novo. Só se estorna o do último mês apurado.
+                </p>
+                <ComMotivo
+                  botao="Confirmar o estorno"
+                  razao={razao}
+                  voltar={() => fechar('estornar')}
+                  enviar={(motivo) => fazer(accao('/iva/estorno', { motivo }), 'Apuramento estornado. O mês voltou a estar aberto.', true)}
+                />
+              </section>
+            )}
           </Seccao>
           <Seccao titulo="Fecho do mês">
             {data.fecho ? <Fecho fecho={data.fecho} /> : !porqueFechado(data) && <p>Este mês não está fechado.</p>}
@@ -137,6 +275,19 @@ function DetalheDoMes({ mes }: { mes: string }) {
         </>
       )}
     </>
+  );
+}
+
+function ComMotivo(props: { botao: string; razao?: string; voltar: () => void; enviar: (motivo: string) => Promise<void> }) {
+  return (
+    <Formulario
+      botao={props.botao}
+      indisponivel={props.razao}
+      desistir={{ botao: 'Voltar', aoDesistir: props.voltar }}
+      enviar={(dados) => props.enviar(dados('motivo').trim())}
+    >
+      <Campo rotulo="Motivo" name="motivo" maxLength={500} ajuda="Pelo menos 10 caracteres. Fica na auditoria." />
+    </Formulario>
   );
 }
 
