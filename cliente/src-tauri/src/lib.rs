@@ -69,6 +69,17 @@ async fn guardar_documentos_do_mes(
 }
 
 #[tauri::command]
+async fn guardar_mapa_do_iva(
+    app: AppHandle,
+    servidor: State<'_, Servidor>,
+    testemunho: String,
+    mes: String,
+) -> Result<Resposta, Falha> {
+    let transferencias = app.path().download_dir().ok();
+    documentos::guardar_mapa_do_iva(&servidor, transferencias, testemunho, mes).await
+}
+
+#[tauri::command]
 fn obter_ligacao(servidor: State<'_, Servidor>) -> Option<Ligacao> {
     servidor.obter()
 }
@@ -87,6 +98,7 @@ pub fn executar() -> tauri::Result<()> {
             guardar_diagnostico,
             guardar_exportacao,
             guardar_documentos_do_mes,
+            guardar_mapa_do_iva,
             obter_ligacao,
             definir_ligacao,
             comandos::listar_impressoras,

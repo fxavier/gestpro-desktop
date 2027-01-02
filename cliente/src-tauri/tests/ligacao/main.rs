@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 
 use gestpro_cliente::documentos::{
     Documentos, guardar_diagnostico, guardar_documentos_do_mes, guardar_exportacao,
+    guardar_mapa_do_iva,
 };
 use gestpro_cliente::ligacao::{Documento, Falha, Ligacao, Limites, Pedido, Servidor};
 use serde_json::{Value, json};
@@ -949,6 +950,61 @@ async fn os_documentos_do_mes_pedem_so_um_mes() {
     };
     let nome = ficheiro.file_name().expect("nome").to_string_lossy();
     assert!(nome.starts_with("gestpro-documentos-2027-01-nao-oficial-") && nome.ends_with(".csv"));
+}
+
+#[tokio::test]
+async fn o_mapa_do_iva_pede_so_um_mes() {
+    let teste = ServidorDeTeste::novo(com_tipo("200 OK", "text/csv;charset=UTF-8", "a;b")).await;
+    let propria = Pasta::nova();
+    let cliente = Servidor::abrir(&propria.0, LIMITES);
+    cliente.definir(teste.ligacao()).await.expect("ligação");
+    let pasta = transferencias();
+    let guardar = |mes: &str| {
+        let pasta = Some(pasta.0.clone());
+        guardar_mapa_do_iva(&cliente, pasta, "segredo".to_owned(), mes.to_owned())
+    };
+    for mau in ["", "2027-1", "2027-01/x", "../../..", "2027/01", "abcd-ef"] {
+        assert_eq!(
+            guardar(mau).await.err(),
+            Some(Falha::PedidoRecusado),
+            "{mau}"
+        );
+    }
+    assert!(!teste.recebido().contains("periodos"));
+    let resposta = guardar("2027-01").await.expect("resposta");
+    let recebido = teste.recebido();
+    assert!(
+        recebido.contains("GET /api/v1/contabilidade/periodos/2027-01/iva/mapa HTTP/1.1\r\n"),
+        "{recebido}"
+    );
+    let [ficheiro] = &ficheiros(&pasta)[..] else {
+        panic!("um ficheiro");
+    };
+    assert_eq!(
+        serde_json::to_value(resposta).expect("json"),
+        json!({ "estado": 200, "corpo": { "ficheiro": ficheiro.to_str().expect("texto") } })
+    );
+    assert_eq!(std::fs::read(ficheiro).expect("ler"), b"a;b");
+    let nome = ficheiro.file_name().expect("nome").to_string_lossy();
+    assert!(nome.starts_with("gestpro-iva-2027-01-") && nome.ends_with(".csv"));
+}
+
+#[tokio::test]
+async fn um_mapa_do_iva_cortado_nao_deixa_nada() {
+    let cortado = "HTTP/1.1 200 OK\r\nContent-Type: text/csv\r\nContent-Length: 100\r\n\r\na;b";
+    let teste = ServidorDeTeste::novo(em_bruto(cortado)).await;
+    let propria = Pasta::nova();
+    let cliente = Servidor::abrir(&propria.0, LIMITES);
+    cliente.definir(teste.ligacao()).await.expect("ligação");
+    let pasta = transferencias();
+    let obtido = guardar_mapa_do_iva(
+        &cliente,
+        Some(pasta.0.clone()),
+        "segredo".to_owned(),
+        "2027-01".to_owned(),
+    );
+    assert_eq!(obtido.await.err(), Some(Falha::ServidorInacessivel));
+    assert!(ficheiros(&pasta).is_empty());
 }
 
 /// O segredo do Posto de cada pedido que chegou, por ordem. Um pedido sem ele falha o teste.

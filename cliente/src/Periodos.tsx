@@ -4,7 +4,7 @@ import { useEffect, useId, useState, type ReactNode } from 'react';
 import { aviso, BotaoDeGravar, Campo, Dados, Erro, Espera, Formulario, mudarEFocar, Titulo } from './comum';
 import { useIndisponivel, useModulos } from './consultas';
 import { VerLancamento } from './Contabilidade';
-import { usePedir, useSessao } from './contexto';
+import { useDescargas, usePedir, useSessao } from './contexto';
 import { emDinheiro, emPercentagem } from './dinheiro';
 import { ParaOContabilista } from './DocumentosDoMes';
 import { recusaDoCampo } from './formularios';
@@ -118,6 +118,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
   const pedir = usePedir();
   const { pode } = useSessao();
   const consultas = useQueryClient();
+  const { mapaDoIva } = useDescargas();
   const razao = useIndisponivel('gravar');
   // Apurar e fechar dependem de que dia é: com o relógio atrasado o servidor recusa.
   const razaoComRelogio = useIndisponivel('emitir', 'NUCLEO');
@@ -137,8 +138,9 @@ function DetalheDoMes({ mes }: { mes: string }) {
     setFeito('');
     setADecorrer(true);
     let falha: unknown;
+    let resultado: unknown;
     try {
-      await pedido();
+      resultado = await pedido();
     } catch (recusa) {
       falha = recusa;
       // Os que vêm na recusa são os verdadeiros, mesmo que a seguir não se consiga pedir o mês outra vez.
@@ -157,7 +159,7 @@ function DetalheDoMes({ mes }: { mes: string }) {
     }
     mudarEFocar(() => {
       setActo(undefined);
-      setFeito(mensagem);
+      setFeito(typeof resultado === 'string' ? `${mensagem} ${resultado}` : mensagem);
     }, '[data-foco="feito"]');
   }
   const accao = (caminho: string, corpo?: unknown) => () => pedir('POST', `/contabilidade/periodos/${mes}${caminho}`, corpo);
@@ -228,6 +230,11 @@ function DetalheDoMes({ mes }: { mes: string }) {
               </>
             )}
             <div className="accoes">
+              {data.apuramento && (
+                <button type="button" className="secundario" disabled={aDecorrer} onClick={() => void fazer(() => mapaDoIva(mes), 'Ficheiro guardado em')}>
+                  Guardar o mapa do IVA (CSV)
+                </button>
+              )}
               {data.apuramento && !declaracao && pode('financas:iva:declarar') && (
                 <BotaoDeGravar razao={razao} disabled={aDecorrer} data-foco="declarar" onClick={() => abrir('declarar')}>
                   Registar a declaração
