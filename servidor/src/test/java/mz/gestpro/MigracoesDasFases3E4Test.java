@@ -72,6 +72,12 @@ class MigracoesDasFases3E4Test {
         assertThatThrownBy(() -> bd.transaction(t -> papel(t.dsl(), numero, 9))).hasMessageContaining("contingencia");
     }
 
+    /** Antes da V26 aceitava-se: a regra nova não pode impedir uma base de se actualizar. */
+    @Test
+    void umPapelAntigoComAFormaDosDeEnsaioNaoImpedeAMigracao() {
+        assertThat(bd.fetchValue("SELECT count(*) FROM fatura WHERE numero = 'ENS-FAT/2027/000001'")).isEqualTo(1L);
+    }
+
     @Test
     void umPapelQueSoComecaPorEnsAceitaSe() {
         desfeita(d -> papel(d, "ENS-12", 9));
@@ -184,7 +190,20 @@ class MigracoesDasFases3E4Test {
             recusa(d, "DELETE FROM pedido_compra_linha", "só aceita acréscimos");
             recusa(d, "UPDATE pedido_compra SET estado = 'CANCELADO'", "pedido_compra_check");
             recusa(d, "UPDATE pedido_compra SET total = 12", "pedido_compra_check");
-            recusa(d, "UPDATE pedido_compra SET cotacao = gen_random_uuid()", "pedido_compra_check");
+            recusa(d, "UPDATE pedido_compra SET requisicao = gen_random_uuid()", "pedido_compra_check");
+        });
+    }
+
+    @Test
+    void umaCotacaoSemRequisicaoTambemDaUmPedidoESoUm() {
+        desfeita(d -> {
+            var cotacao = UUID.randomUUID();
+            d.execute("INSERT INTO cotacao_compra (id, serie, sequencia, numero, data, valida_ate, estado, criada_por, criada_em) VALUES (?, ?, 1, 'RFQ/2027/000001', now(), now(), 'RASCUNHO', ?, now())",
+                cotacao, serie(d, "COTACAO_RFQ", "RFQ"), NINGUEM);
+            var serie = serie(d, "PEDIDO_COMPRA", "PC");
+            d.execute("UPDATE pedido_compra SET cotacao = ? WHERE id = ?", cotacao, encomendar(d, serie, 1));
+            var outro = encomendar(d, serie, 2);
+            recusa(d, () -> d.execute("UPDATE pedido_compra SET cotacao = ? WHERE id = ?", cotacao, outro), "pedido_compra_cotacao_key");
         });
     }
 
@@ -224,6 +243,7 @@ class MigracoesDasFases3E4Test {
             movimento(d, "ENTRADA", "StockInicial", "NULL", "12.5");
             movimento(d, "SAIDA", "Venda", "gen_random_uuid()", "NULL");
             papel(d, "A/123", 1);
+            papel(d, "ENS-FAT/2027/000001", 2);
         });
     }
 

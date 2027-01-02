@@ -355,7 +355,7 @@ public class PedidoCompra extends TableImpl<PedidoCompraRecord> {
         return Arrays.asList(
             Internal.createCheck(this, DSL.name("pedido_compra_check"), "(((desconto >= (0)::numeric) AND (desconto <= subtotal)))", true),
             Internal.createCheck(this, DSL.name("pedido_compra_check1"), "((abs((total - ((subtotal - desconto) + iva))) <= 0.01))", true),
-            Internal.createCheck(this, DSL.name("pedido_compra_check2"), "(((requisicao IS NULL) = (cotacao IS NULL)))", true),
+            Internal.createCheck(this, DSL.name("pedido_compra_check2"), "(((requisicao IS NULL) OR (cotacao IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("pedido_compra_check3"), "(((estado = ANY (ARRAY['FECHADO_EM_FALTA'::text, 'CANCELADO'::text])) = (motivo_fim IS NOT NULL)))", true),
             Internal.createCheck(this, DSL.name("pedido_compra_estado_check"), "((estado = ANY (ARRAY['RASCUNHO'::text, 'ENVIADO'::text, 'CONFIRMADO'::text, 'EM_TRANSITO'::text, 'RECEBIDO_PARCIAL'::text, 'RECEBIDO_TOTAL'::text, 'FECHADO_EM_FALTA'::text, 'CANCELADO'::text])))", true),
             Internal.createCheck(this, DSL.name("pedido_compra_iva_check"), "((iva >= (0)::numeric))", true),

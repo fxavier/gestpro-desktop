@@ -125,13 +125,13 @@ CREATE TABLE pedido_compra (
     numero              text           NOT NULL UNIQUE, -- PC/2027/000001
     data                timestamptz(3) NOT NULL,
     fornecedor          uuid           NOT NULL REFERENCES fornecedor,
-    -- Só a conversão os põe, sempre aos dois. Cada requisição e cada cotação dão um só pedido, mesmo que ele se cancele.
+    -- Só a conversão os põe; a cotação pode não ter requisição. Cada requisição e cada cotação dão um só pedido, mesmo que ele se cancele.
     requisicao          uuid           UNIQUE REFERENCES requisicao_compra,
     cotacao             uuid           UNIQUE REFERENCES cotacao_compra,
     subtotal            numeric(18,2)  NOT NULL,
     desconto            numeric(18,2)  NOT NULL CHECK (desconto BETWEEN 0 AND subtotal),
     iva                 numeric(18,2)  NOT NULL CHECK (iva >= 0),
-    -- Arredonda-se de uma vez, como no gespro: pode diferir um cêntimo de subtotal − desconto + iva (G-17).
+    -- Arredonda-se de uma vez, como no gespro: pode diferir um cêntimo de subtotal − desconto + iva.
     total               numeric(18,2)  NOT NULL CHECK (abs(total - (subtotal - desconto + iva)) <= 0.01),
     condicoes_pagamento text           NOT NULL, -- só texto: o vencimento sai dos dias de pagamento do fornecedor
     prazo_entrega_dias  integer        NOT NULL CHECK (prazo_entrega_dias > 0),
@@ -143,7 +143,7 @@ CREATE TABLE pedido_compra (
     criado_por          uuid           NOT NULL,
     criado_em           timestamptz    NOT NULL,
     UNIQUE (serie, sequencia),
-    CHECK ((requisicao IS NULL) = (cotacao IS NULL)),
+    CHECK (requisicao IS NULL OR cotacao IS NOT NULL),
     CHECK ((estado IN ('FECHADO_EM_FALTA', 'CANCELADO')) = (motivo_fim IS NOT NULL))
 );
 CREATE INDEX pedido_compra_data ON pedido_compra (criado_em DESC, id);

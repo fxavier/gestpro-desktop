@@ -117,9 +117,12 @@ class MesFechadoTest extends CenarioComDinheiro {
         recusa(ND_PERIODO_IVA_APURADO, () -> cancelar("notas-debito", debito));
     }
 
-    /** O estorno de uma nota leva a data de hoje: o mês da nota estar aberto não chega. */
+    /**
+     * Apurar um mês fecha os saltados antes dele; estorná-lo reabre-os. O mês de hoje não se pode recusar com o da nota aberto, porque
+     * fecha com ele os anteriores: o 200 do fim prova que também se tomou, senão o lançamento do estorno falhava como defeito.
+     */
     @Test
-    void cancelarExigeTambemOMesDeHoje() {
+    void umaNotaDeUmMesSaltadoSoSeCancelaQuandoEleReabre() {
         var debito = debitada(debito("dataEmissao", HOJE)).texto("id");
         relogio.agora = em("2026-07-03T10:00:00Z");
         admin = entrar("admin");
@@ -130,7 +133,10 @@ class MesFechadoTest extends CenarioComDinheiro {
         apurar("2026-06");
         assertThat(cancelar("notas-debito", debito).codigo()).isEqualTo(ND_PERIODO_IVA_APURADO);
         bd.execute("INSERT INTO apuramento_iva_estorno SELECT id, NULL, 'motivo certo', por, em FROM apuramento_iva WHERE periodo = '2026-06'");
+        assertThat(cancelar("notas-debito", debito).codigo()).as("Junho voltou a ficar saltado").isEqualTo(ND_PERIODO_IVA_APURADO);
         assertThat(retrato()).isEqualTo(antes);
+        bd.execute("INSERT INTO apuramento_iva_estorno SELECT id, NULL, 'motivo certo', por, em FROM apuramento_iva WHERE periodo = '2026-07'");
+        assertThat(cancelar("notas-debito", debito).estado()).isEqualTo(200);
     }
 
     @Test
