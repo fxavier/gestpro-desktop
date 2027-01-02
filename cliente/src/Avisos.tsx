@@ -55,13 +55,22 @@ function comALicenca(itens: Aviso[], licenca: Licenca, configura: boolean): Avis
   return certos;
 }
 
+/** O que pára a venda e a Licença também diz. Se falta na lista, a fonte não respondeu, e isso o caixa não pode perder. */
+function comOQuePara(itens: Aviso[], licenca: Licenca, configura: boolean): Aviso[] {
+  const certos = licenca.situacao === 'LEITURA' ? comALicenca(itens, licenca, configura) : itens;
+  if (!licenca.relogioRecuado || certos.some(({ codigo }) => codigo === 'RELOGIO_RECUADO')) return certos;
+  return [{ codigo: 'RELOGIO_RECUADO', gravidade: 'URGENTE', dados: {} }, ...certos];
+}
+
 /** Os que se mostram agora; nulo enquanto não se sabe. */
 function useAvisosDeAgora() {
   const { data, dataUpdatedAt, error, refetch } = useAvisos();
   const licenca = useLicenca();
   const configura = useSessao().pode('core_tenancy:configurar');
   const maisRecente = licenca.desde > dataUpdatedAt;
-  const itens = licenca.data && maisRecente ? comALicenca(data?.itens ?? [], licenca.data, configura) : (data?.itens ?? []);
+  let itens = data?.itens ?? [];
+  if (licenca.data && maisRecente) itens = comALicenca(itens, licenca.data, configura);
+  if (licenca.data) itens = comOQuePara(itens, licenca.data, configura);
   return { itens, error, refetch, conhecidos: !!data || !!error };
 }
 
@@ -80,6 +89,7 @@ function useAvisosEmDia(refetch: ReturnType<typeof useAvisos>['refetch']) {
   useReleituraPorUso('avisos', refetch);
   useEffect(() => {
     const interessa = ({ queryKey }: { queryKey: readonly unknown[] }) => MUDAM_AVISOS.includes(String(queryKey[0]));
+    // Pelo conteúdo e não pela referência: o que nenhum ecrã usa sai da memória ao fim de 5 minutos, e volta noutro objecto.
     const lidos = new Map(cache.getQueryCache().findAll({ predicate: interessa }).map((q) => [q.queryHash, JSON.stringify(q.state.data)]));
     return cache.getQueryCache().subscribe((evento) => {
       if (evento.type !== 'updated' || evento.action.type !== 'success') return;
@@ -88,7 +98,8 @@ function useAvisosEmDia(refetch: ReturnType<typeof useAvisos>['refetch']) {
       const agora = JSON.stringify(state.data);
       const antes = lidos.get(queryHash);
       lidos.set(queryHash, agora);
-      if (antes !== undefined && antes !== agora) void refetch();
+      // O primeiro pedido pode ainda estar no ar, com o que havia antes: sem o cancelar, este juntava-se-lhe.
+      if (antes !== undefined && antes !== agora) void cache.cancelQueries({ queryKey: ['avisos'] }).then(() => refetch());
       // O servidor já responde: a falha de há pouco não fica à espera de que alguém carregue no botão.
       else if (cache.getQueryState(['avisos'])?.status === 'error') void refetch({ cancelRefetch: false });
     });

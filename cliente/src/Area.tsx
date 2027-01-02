@@ -339,8 +339,8 @@ function Inicio() {
   const { pode, porPin } = useSessao();
   const jaAvisado = useJaAvisado();
   const configura = pode('core_tenancy:configurar');
-  // Os de administração o servidor só os manda a quem configura: aos outros continua a ser o Início que os diz.
-  const porDizer = (codigo?: string) => !codigo || !jaAvisado(codigo);
+  // Os de administração o servidor só os manda a quem configura: aos outros é o Início que os diz, sem esperar por ele.
+  const porDizer = (codigo?: string) => !configura || !codigo || !jaAvisado(codigo);
   const avisarQuem = !configura && 'Avise o administrador. ';
   const { duvida, confirmar } = useCodigo();
   const consulta = !porPin && pode('core_tenancy:ver');

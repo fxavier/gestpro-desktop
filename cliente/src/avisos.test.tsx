@@ -280,6 +280,57 @@ it('enquanto os avisos não chegam, o Início não diz o que vai aparecer na fai
   expect(await screen.findByText(AS_COPIAS)).toBeVisible();
 });
 
+it('a quem não configura o Início diz logo o que sabe, sem esperar pelos avisos; menos as séries, que também vêm na faixa', async () => {
+  const simulador = servidor('GESTOR');
+  comCopias({ atrasada: true })(simulador);
+  comVerificacao({ feitaEm: daqui(-1), automatica: true, resultado: FALHAS })(simulador);
+  comRegisto({ situacao: 'POR_CONFIRMAR', motivo: 'REPOSICAO' })(simulador);
+  const lenta = adiada();
+  simulador.rotas['GET /avisos'] = () => lenta.promessa;
+  await noInicio(simulador, 'GESTOR');
+  expect(vezes(AS_COPIAS)).toBe(1);
+  expect(vezes(/Há facturas ou notas que não batem certo/)).toBe(1);
+  expect(vezes(/A numeração está por confirmar/)).toBe(0);
+  lenta.entregar(resposta(200, { itens: [aviso('SERIES_POR_CONFIRMAR', 'URGENTE', { motivo: 'REPOSICAO' })] }));
+  await waitFor(() => expect(vezes(/A numeração está por confirmar/)).toBe(1));
+  expect(vezes(AS_COPIAS)).toBe(1);
+});
+
+/** O caixa não pode perder o que lhe pára a venda por uma fonte não ter respondido. */
+it.each([
+  ['a Leitura', comLicenca(LICENCA_EM_LEITURA), /Instalação em Leitura\./],
+  ['o relógio recuado', comLicenca({ relogioRecuado: true }), /O relógio do servidor está atrasado/],
+  ['os dois', comLicenca({ ...LICENCA_EM_LEITURA, relogioRecuado: true }), /Instalação em Leitura\.|O relógio do servidor está atrasado/],
+])('por PIN, %s aparece mesmo que a fonte do licenciamento falhe, à entrada e noutro ecrã', async (nome, preparar, texto) => {
+  const simulador = servidor('OPERADOR por PIN');
+  const quantos = nome === 'os dois' ? 2 : 1;
+  preparar(simulador);
+  // Chega depois da Licença: a falha dela é mais recente do que o que o Posto sabe.
+  simulador.rotas['GET /avisos'] = () => new Promise((pronto) => setTimeout(() => pronto(resposta(200, { itens: [] })), 10));
+  const utilizador = await noInicio(simulador, 'OPERADOR por PIN');
+  expect(vezes(texto)).toBe(quantos);
+  await utilizador.click(screen.getByRole('link', { name: 'Impressora' }));
+  await assentar();
+  expect(vezes(texto)).toBe(quantos);
+  expect(pedidos(simulador)).toBe(1);
+});
+
+it('se a Licença muda com o primeiro pedido ainda no ar, vale a resposta do que se pediu depois', async () => {
+  const simulador = servidor();
+  const primeira = adiada();
+  simulador.rotas['GET /avisos'] = () => primeira.promessa;
+  const utilizador = await noInicio(simulador);
+  comLicenca({ revisao: 4 })(simulador);
+  avisar(simulador, 'ADMIN', [aviso('TAXAS_ANTIGAS', 'AVISO', { dias: 200 })]);
+  await utilizador.click(screen.getByRole('link', { name: 'Licença' }));
+  await waitFor(() => expect(zona()).toHaveTextContent('As taxas têm 200 dias'));
+  primeira.entregar(resposta(200, { itens: [aviso('DISCO_CHEIO', 'AVISO', { livres: 2 ** 30 })] }));
+  await assentar();
+  expect(zona()).toHaveTextContent('As taxas têm 200 dias');
+  expect(zona()).not.toHaveTextContent('O disco');
+  expect(pedidos(simulador)).toBe(2);
+});
+
 it('mudar de ecrã não os volta a pedir', async () => {
   const simulador = servidor();
   const utilizador = await noInicio(simulador);
@@ -341,5 +392,19 @@ describe('com o ecrã parado', () => {
     await waitFor(() => expect(zona()).toHaveTextContent('Restam 1024 MB'));
     await mexer();
     expect(pedidos(simulador)).toBe(2);
+  });
+
+  it('voltar a um ecrã passados mais de cinco minutos, com tudo igual, não os pede outra vez', async () => {
+    const simulador = servidor();
+    await noInicio(simulador);
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const copias = () => simulador.pedidos.filter((p) => p.caminho === '/copias').length;
+    fireEvent.click(screen.getByRole('link', { name: 'Impressora' }));
+    await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+    const antes = copias();
+    fireEvent.click(screen.getByRole('link', { name: 'Início' }));
+    await act(() => vi.advanceTimersByTimeAsync(1000));
+    expect(copias()).toBe(antes + 1);
+    expect(pedidos(simulador)).toBe(1);
   });
 });

@@ -20,7 +20,7 @@ public record Aviso(String codigo, Gravidade gravidade, Instant desde, Map<Strin
 - `dados` só leva números, datas e códigos, num só nível, com as chaves da segunda tabela e mais nenhuma. Uma chave nova é compatível; mudar o sentido de uma, ou tirá-la, não é. Nunca nomes, NUIT nem caminhos: isto vai também no diagnóstico.
 - O texto e o «o que fazer» são do cliente, por código. Um código que o cliente não conheça mostra «Há um aviso que esta versão não conhece. Actualize este Posto.»
 - **Quem vê:** os que pedem acção de administração só aparecem a quem tem `core_tenancy:configurar`, que só o ADMIN tem. `core_tenancy:ver` não serve: é de todos os papéis. O que pára a venda aparece a todos: `DISCO_CHEIO` urgente, `RELOGIO_RECUADO`, `SERIES_POR_CONFIRMAR` e `INSTALACAO_EM_LEITURA`, que já hoje é assim. Aos outros diz-se só que chamem o administrador. Filtra o servidor.
-- O cliente pede ao entrar e de 15 em 15 minutos, e não a cada ecrã.
+- O cliente pede ao entrar e, enquanto alguém o usa, de 15 em 15 minutos, e não a cada ecrã: um pedido sozinho renovava uma sessão abandonada.
 
 | Código | Gravidade e quando (a ajustar no piloto) | O que fazer | Fonte |
 | --- | --- | --- | --- |
