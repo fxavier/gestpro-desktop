@@ -44,11 +44,11 @@ export function ecraDe({ api, janela, ELEMENTO, ate, elemento, aVista, clicar, p
   /** O valor de um termo numa lista de dados. */
   const dado = (termo, valor) => elemento(`//main//dl/div[dt[normalize-space()="${termo}"] and dd[normalize-space()="${valor}"]]`);
 
-  async function escolher(rotulo, opcao) {
-    await clicar(`${controlo(rotulo)}/option[normalize-space()="${opcao}"]`);
+  async function escolher(rotulo, opcao, dentro = '') {
+    await clicar(`${dentro}${controlo(rotulo)}/option[normalize-space()="${opcao}"]`);
     const marcada = await janela('POST', '/execute/sync', {
       script: 'return arguments[0].selectedOptions[0]?.textContent',
-      args: [{ [ELEMENTO]: await elemento(controlo(rotulo)) }],
+      args: [{ [ELEMENTO]: await elemento(dentro + controlo(rotulo)) }],
     });
     assert.equal(marcada, opcao, `«${rotulo}» não ficou com a opção escolhida`);
   }

@@ -344,6 +344,8 @@ export function Formulario(props: {
 interface Rotulado {
   rotulo: string;
   ajuda?: string;
+  /** O que convém saber do que se escreveu. Não é um erro, e não impede de enviar. */
+  aviso?: string;
   /** Erro visto pela própria interface; sem ele, mostra-se o do servidor para o mesmo nome. */
   erro?: string;
 }
@@ -352,6 +354,7 @@ interface Rotulado {
 function Moldado({
   rotulo,
   ajuda,
+  aviso,
   erro,
   name,
   children,
@@ -362,12 +365,17 @@ function Moldado({
   const id = useId();
   const doServidor = useContext(ContextoCampos)[name ?? ''];
   const mensagem = erro ?? doServidor;
-  const descricao = [ajuda && `${id}-ajuda`, mensagem && `${id}-erro`].filter(Boolean).join(' ');
+  const descricao = [ajuda && `${id}-ajuda`, aviso && `${id}-aviso`, mensagem && `${id}-erro`].filter(Boolean).join(' ');
   return (
     <div className="campo">
       <label htmlFor={id}>{rotulo}</label>
       {children({ id, 'aria-describedby': descricao || undefined, 'aria-invalid': mensagem ? true : undefined })}
       {ajuda && <small id={`${id}-ajuda`}>{ajuda}</small>}
+      {aviso && (
+        <p id={`${id}-aviso`} className="aviso">
+          {aviso}
+        </p>
+      )}
       {mensagem && (
         <small id={`${id}-erro`} className="erro-campo">
           {mensagem}
@@ -377,9 +385,9 @@ function Moldado({
   );
 }
 
-export function Campo({ rotulo, ajuda, erro, ...input }: InputHTMLAttributes<HTMLInputElement> & Rotulado) {
+export function Campo({ rotulo, ajuda, aviso, erro, ...input }: InputHTMLAttributes<HTMLInputElement> & Rotulado) {
   return (
-    <Moldado rotulo={rotulo} ajuda={ajuda} erro={erro} name={input.name}>
+    <Moldado rotulo={rotulo} ajuda={ajuda} aviso={aviso} erro={erro} name={input.name}>
       {(atributos) => <input {...atributos} autoComplete="off" spellCheck={false} {...input} />}
     </Moldado>
   );

@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { useState } from 'react';
 import { aviso, BotaoDeGravar, Campo, Dados, Erro, Escolha, Espera, Formulario, Titulo, useAccao } from './comum';
-import { Cabecalhos, ComMotivo, diasDe, Indicadores, naoFutura, obrigatorio, Opcoes, useMudar } from './compras';
+import { Cabecalhos, CampoDeData, ComMotivo, diasDe, Indicadores, obrigatorio, Opcoes, useMudar } from './compras';
 import { useIndisponivel, useOferece, useTaxas } from './consultas';
 import { usePedir, useSessao } from './contexto';
 import { Aprovacao } from './Decisoes';
@@ -153,7 +153,6 @@ function NovoPedido({ fechar }: { fechar: () => void }) {
           if (!fornecedor) throw recusaDoCampo('fornecedor', 'Escolha um fornecedor.');
           const quando = inicioDoDia(dados('data'));
           if (!quando) throw recusaDoCampo('data', 'Indique a data.');
-          naoFutura('data', quando);
           return {
             id: operacao.id(),
             fornecedor: fornecedor.id,
@@ -198,7 +197,7 @@ function NovoPedido({ fechar }: { fechar: () => void }) {
         }}
       >
         <EscolhaDeFornecedor fornecedor={fornecedor} escolher={setFornecedor} />
-        <Campo rotulo="Data" name="data" type="date" value={data} onChange={(e) => setData(e.target.value)} ajuda="Não pode ser futura." />
+        <CampoDeData rotulo="Data" name="data" type="date" value={data} onChange={(e) => setData(e.target.value)} ajuda="Não pode ser futura." />
         <CamposDoCabecalho data={data} />
         <Linhas
           estado={linhas}
