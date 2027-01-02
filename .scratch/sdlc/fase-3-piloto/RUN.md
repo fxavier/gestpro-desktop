@@ -10,7 +10,7 @@ Integração: `fase-3/integracao` (de cb4db7a; worktree fase3-integracao é do c
 | --- | --- |
 | 1 Contratos | tudo em `fase-3/integracao` d43f640 (#71, #72) |
 | B | um só ramo, `pista/fase3/periodos`, worktree `fase3-periodos`, BD `gestpro_f3_periodos`: b80a5e5 = servidor corrigido (bace230, CI leve 53255255504 verde) + ecrãs (6a10821) + d43f640. B3 a correr (`briefing-b3.md`, executor a9d5257187c8fe66d): achados dos ecrãs, comando nativo, fecho repetido, quem declarou, contratos |
-| B, revisão | worktree `fase3-revisao-b1`. Servidor em 2.ª volta (ac70ee4c601a64a9f). Ecrãs DEVOLVIDOS na 1.ª (a6b7ca8e9d639a21b): a 2.ª volta é sobre a B3 |
+| B, revisão | worktree `fase3-revisao-b1`. Servidor APROVADO na 2.ª volta em b80a5e5 (ac70ee4c601a64a9f; 7 mutações em 7, 108 testes). Falta a revisão final, sobre a B3: ecrãs (2.ª volta, a6b7ca8e9d639a21b), parte nativa e o que mudar no servidor depois de b80a5e5 (`declararIva`, fecho repetido, autor da declaração). No CI leve do commit final confirmar verdes: AuditoriaDasOperacoes, RestauroDasSeries, FaturaParidade, Utilizadores, RelogioDaInstalacao |
 | B, integração | um só PR para `fase-3/integracao`, com a matriz completa, reservada para a B: **pedir vez ao coordenador**, com o commit aprovado e CI leve verde nele |
 | F1 séries e marca de ensaio | `pista/fase3/ensaio`, worktree `fase3-ensaio`, BD `gestpro_f3_ensaio`: 990ce89 = abf4525 (CI leve 53259567673) + d43f640. Falta a V33 (autorizada; só no mesmo PR), rever, e a marca no mapa do IVA depois de a B entrar |
 | A, C, D, E | libertadas, pela ordem do plano e quando houver lugar |
