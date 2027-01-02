@@ -102,3 +102,44 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Armazém inactivo | Aceita movimentos | Recusa entradas, transferências para lá e vendas. Deixa sair, e deixa contar: um excedente contado entra |
 | Transferência | Sem tipo de documento | `Manual` |
 | Deixar de controlar stock | Não existe | `PRODUTO_COM_STOCK` com saldo ou numa contagem aberta |
+
+## Diferenças esperadas de Compras
+
+`ComprasParidadeTest` repete pela API os 192 passos de `compras-cenario.json` e compara com `compras-4362766.json`: 105 dão o mesmo, campo a campo, e nos outros cada valor diferente é o que esta tabela diz. Prova as linhas sem outro teste indicado. As marcas **[R]** e **[C]** são as de `compras.md`.
+
+| Diferença | gespro | Aqui |
+| --- | --- | --- |
+| Motivo de cancelar um documento de compra | Substitui as observações | Campo próprio; as observações não mudam. Também `RequisicoesTest.cancelaSeAntesEDepoisDeAprovada` |
+| Linhas e preços de um pedido convertido | Os da requisição | Os da cotação adjudicada. Também `ConversaoTest.asLinhasSaoDaCotacaoAosPrecosDoVencedor` |
+| Vencimento da dívida de uma recepção | Data mais o prazo de entrega do pedido | Data mais os dias de pagamento do fornecedor |
+| Conta debitada por uma recepção | Vazia na dívida | 211, gravada na dívida |
+| Conta a pagar sem IVA à taxa normal | Base e IVA gravados, e uma partida a zero | **[R][C]** Valor inteiro na conta debitada, base e IVA vazios, sem partida a zero; as linhas por taxa guardam-se. Também `ContasAMaoTest.semIvaDaTaxaNormalNaoHaBaseNemIva` |
+| Decidir num nível que já passou | Aceita, e duplica o nível seguinte | `APROVACAO_ENCERRADA`: só o nível corrente decide. Também `AprovacoesTest.osNiveisDecidemPorOrdemEUmDeCadaVez` |
+| Cancelar uma requisição em aprovação | Recusado | Aceite |
+| Total de uma requisição | Arredonda-se no fim | A soma das linhas arredondadas |
+| Nível que não é o seguinte | Salta-se, e a requisição fica aprovada | Segue-se o nível seguinte que cobre o valor |
+| Níveis de aprovação por decidir | Cada nível nasce quando lá se chega | Nascem todos ao submeter ou enviar. Também `AprovacoesTest.mudarOuDesactivarOCircuitoNaoMexeNoQueJaCorre` |
+| Pedido com circuito activo | Envia-se e confirma-se sem aprovação | Enviar abre a aprovação; antes dela, `PEDIDO_EM_APROVACAO`. Também `EstadosDosPedidosTest.comCircuitoSoOUltimoQuorumConfirma` |
+| Enviar um pedido a um fornecedor desactivado | Aceita | `FORNECEDOR_INACTIVO`, só no envio; depois confirma-se, recebe-se e paga-se na mesma: `RecepcoesTest.umFornecedorDesactivadoSoNaoRecebePedidosNovos` |
+| Cotação com a validade passada | Adjudica-se | `COTACAO_VENCIDA`. Também `CotacoesNoTempoTest.aValidadeAcabaAMeiaNoiteDeMaputo` |
+| Adjudicar a quem não deu preço a tudo | Aceita e converte | `COTACAO_INCOMPLETA` |
+| Converter duas vezes a mesma cotação | Aceita com outra requisição | `COTACAO_JA_CONVERTIDA` |
+| Conta a pagar vencida | Paga em parte, deixa de estar vencida | Calcula-se: continua vencida. Também `DividasNoTempoTest.venceMeiaNoiteDeMaputoDepoisDoDia` |
+| IVA de uma conta a pagar sem documento | Aceita base e IVA sem tipo, mesmo que não somem | `PEDIDO_INVALIDO`: o IVA exige tipo de aquisição e documento |
+| IVA de uma conta a pagar à mão | 44321 ou 44323, conforme o tipo de aquisição | **[R][C]** 44311, e só o da taxa normal; o resto vai ao gasto. Também `ContasAMaoTest.soOIvaDaTaxaNormalSeSeparaEOResteVaiAoGasto` e `nadaVaiParaOIvaDedutivel` |
+| IVA de cada taxa numa dívida | Uma só taxa por conta | Base e IVA de cada taxa |
+| IVA de uma conta à mão contra a taxa | Não se confere | **[R]** `IVA_NAO_BATE` com mais de 1,00 de diferença em cada taxa: `ContasAMaoTest.oIvaConfereSeComATaxaComUmMeticalDeFolga` |
+| Mesmo documento do mesmo fornecedor | Entra as vezes que se quiser | Uma vez por ano; depois, `DOCUMENTO_DO_FORNECEDOR_REPETIDO`: `ContasAMaoTest.oMesmoDocumentoDoMesmoFornecedorSoEntraUmaVezPorAno` |
+| Contas a debitar numa conta à mão | Qualquer uma | `CONTA_DEBITO_INVALIDA` em 11, 12, 42 e 443: `ContasAMaoTest.haContasQueNaoServemParaUmaDespesa` |
+| Conta a pagar sem conta a debitar | `CONTA_CONTABIL_OBRIGATORIA` | `PEDIDO_INVALIDO`, no campo `contaDebito`. Também `ContasAMaoTest.oQueFaltaOuNaoCabeRecusaSe` |
+| Factura de um mês fechado | Recusada | **[R]** Guarda a sua data e lança-se no dia do registo: `DividasComMesFechadoTest.umaFacturaQueChegaDepoisDoFechoGuardaASuaDataELancaHoje`. Uma recepção num mês fechado recusa-se: `RecepcoesEPeriodosTest.numMesFechadoNaoEntraNadaNemSequerORejeitado` |
+| Motivo de cancelar uma conta a pagar | Na conta e nas observações do estorno | Só no cancelamento da conta; o lançamento não tem observações. Também `CancelarContasTest.estornaComADataDeHojeELibertaODocumento` |
+| Histórico das partidas de uma dívida ou de um pagamento | Vazio | O do lançamento; num estorno, o do lançamento que se estorna |
+| Total de saídas de um caixa aberto | A coluna só se escreve ao fechar: até lá 0,00, embora a lista o mostre somado | Somado a cada leitura |
+| Documento de um pagamento a fornecedor | `Pagamento` | `PagamentoFornecedor` |
+| Permissão do meio ao pagar a um fornecedor | Só o numerário a exige (`caixa:operar`) | Todos: `caixa:operar` em dinheiro, `financas:banca:escrita` nos outros: `PagamentosTest.semAPermissaoDoMeioNaoSePaga` |
+| Desconto maior do que a linha de um pedido | Aceite | `DESCONTO_EXCEDE_A_LINHA` |
+| Casas a mais no preço | Aceites | `PEDIDO_INVALIDO` |
+| Número de um pedido que falha | Perde-se | Não se gasta |
+| Armazéns de uma recepção | Um por linha | Um por recepção; com mais, `PEDIDO_INVALIDO` |
+| Códigos das recusas de Compras | Os do gespro | Os da secção 7 de `compras.md` |
