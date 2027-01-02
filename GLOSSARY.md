@@ -16,6 +16,10 @@ _Evitar_: Terminal, cliente, máquina
 Um ponto de venda, com as suas próprias sessões de caixa. Mantém o histórico quando se troca o Posto onde funciona.
 _Evitar_: Posto, caixa
 
+**Base de ensaio**:
+Uma Instalação para experimentar e aprender, com uma Licença de demonstração. Todos os seus números começam por `ENS-`, nada do que emite tem valor fiscal, e nunca passa a ser a sério: para isso instala-se outra.
+_Evitar_: Modo de teste, demonstração, sandbox
+
 **Emparelhamento**:
 O acto de juntar um Posto à Instalação, autorizado por um administrador com um código de uso único.
 _Evitar_: Registo, activação
@@ -59,6 +63,34 @@ _Evitar_: Série manual
 
 **Registo externo de séries**:
 A prova, guardada no servidor mas fora da base de dados, do último número emitido em cada série. Só ela permite continuar uma série depois de um restauro. A cópia que vai com as cópias de segurança pode estar atrasada, por isso não prova.
+
+**Apuramento do IVA**:
+As contas do IVA das vendas de um mês acabado, saldadas num só lançamento. A partir daí não se emite nada com data desse mês. Não conta o IVA das compras, por isso não diz quanto há a pagar.
+_Evitar_: Fecho do IVA, IVA a pagar
+
+**Estorno do apuramento**:
+Desfaz o último apuramento, enquanto o mês não estiver fechado nem declarado, e deixa emitir nele outra vez.
+_Evitar_: Anulação, reabertura
+
+**Declaração do IVA**:
+O registo de que a declaração de um mês apurado foi entregue, fora do GestPro. É definitivo.
+_Evitar_: Submissão, envio à AT
+
+**Fecho do mês**:
+O acto que impede qualquer lançamento num mês e nos anteriores, com o balancete guardado. É o fecho do IVA e das receitas, não um resultado.
+_Evitar_: Encerramento, fecho de contas, fecho do caixa
+
+**Reabertura**:
+Desfaz o último Fecho do mês, com um motivo. Não desfaz o Apuramento do IVA.
+_Evitar_: Estorno
+
+**Mês saltado**:
+Um mês sem apuramento próprio, anterior ao último apurado. Já não aceita lançamentos, não se apura nem se fecha.
+_Evitar_: Mês em falta
+
+**Impedimento**:
+O que ainda falta acabar para se poder fechar um mês, como um caixa aberto ou o IVA por apurar.
+_Evitar_: Erro, bloqueio
 
 **Código de recuperação**:
 O código impresso, entregue ao cliente na instalação, que abre as cópias de segurança e repõe o acesso do administrador.

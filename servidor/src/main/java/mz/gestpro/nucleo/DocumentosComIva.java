@@ -2,6 +2,7 @@ package mz.gestpro.nucleo;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 import mz.gestpro.nucleo.TaxasDeIva.Vigencia;
@@ -15,6 +16,14 @@ public interface DocumentosComIva {
 
     /** Por ordem de emissão, 50 por página. */
     List<Afectado> listarAfectados(List<Vigencia> tabela, int pagina);
+
+    /**
+     * Facturas mais notas de débito menos notas de crédito do mês de Maputo, por taxa, da maior para a menor; podem dar negativo. Um
+     * documento cancelado noutro mês conta no dele e desconta no do cancelamento, como os lançamentos.
+     */
+    List<BasePorTaxa> basePorTaxa(YearMonth mes);
+
+    record BasePorTaxa(BigDecimal taxa, BigDecimal base, BigDecimal iva) {}
 
     /** @param taxas só as que não vigoravam nesse dia, da maior para a menor */
     record Afectado(UUID id, String tipo, String numero, Instant dataEmissao, List<BigDecimal> taxas) {}

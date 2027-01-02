@@ -76,6 +76,8 @@ class NotasDeCredito {
             if (!conteudo(emitida.get()).equals(pedido)) throw new Recusa(CodigoErro.OPERACAO_JA_REGISTADA);
             return emitida.get();
         }
+        // Aqui, e não em emitir(PorEmitir): o POS chama essa já com o caixa e o stock presos, e tomou o período ao preparar.
+        lancamentos.exigirPeriodoAberto(pedido.dataEmissao(), true);
         return emitir(preparar(id, pedido), autor);
     }
 
@@ -181,17 +183,24 @@ class NotasDeCredito {
 
     /** Só enquanto não se fez nada ao valor dela. O documento fica; o lançamento desfaz-se com outro, de hoje. */
     void cancelar(UUID id, String motivo, UUID autor) {
-        trancar(id);
+        var nota = trancar(id);
         if (estado(id) != Estado.EMITIDA) throw new Recusa(CodigoErro.NOTA_JA_TERMINADA);
         var agora = clock.instant();
+        exigirQueSePossaCancelar(lancamentos, nota.getDataEmissao(), agora, CodigoErro.NC_PERIODO_IVA_APURADO);
         var c = bd.newRecord(NOTA_CREDITO_CANCELAMENTO);
         c.setNota(id);
         c.setMotivo(motivo);
-        c.setLancamento(lancamentos.estornar(bd.fetchSingle(NOTA_CREDITO, NOTA_CREDITO.ID.eq(id)).getLancamento(), agora, autor));
+        c.setLancamento(lancamentos.estornar(nota.getLancamento(), agora, autor));
         c.setAutor(autor);
         c.setCanceladaEm(agora);
         c.insert();
         auditoria.registar("nota_credito", id.toString(), "CANCELAR", Map.of("estado", Estado.EMITIDA), Map.of("estado", Estado.CANCELADA, "motivo", motivo), autor);
+    }
+
+    /** O IVA de uma nota de um mês já apurado ou fechado está na declaração: corrige-se com outro documento. O estorno é de hoje, e o mês de hoje toma-se depois. */
+    static void exigirQueSePossaCancelar(Lancamentos lancamentos, Instant emissao, Instant agora, CodigoErro recusa) {
+        if (!lancamentos.aceitaLancamento(emissao, true)) throw new Recusa(recusa);
+        lancamentos.exigirPeriodoAberto(agora, true);
     }
 
     /** A fatura primeiro: é a ordem de docs/contratos/servidor.md. */

@@ -405,7 +405,7 @@ public class Fatura extends TableImpl<FaturaRecord> {
     @Override
     public List<Check<FaturaRecord>> getChecks() {
         return Arrays.asList(
-            Internal.createCheck(this, DSL.name("contingencia"), "(((serie IS NOT NULL) OR ((tipo = 'FATURA'::text) AND (recebido_na_emissao = (0)::numeric) AND (numero ~ '^[0-9A-Z][0-9A-Z ./-]{0,29}$'::text) AND (numero ~ '[0-9]'::text) AND (numero !~ '^(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+$'::text))))", true),
+            Internal.createCheck(this, DSL.name("contingencia"), "(((serie IS NOT NULL) OR ((tipo = 'FATURA'::text) AND (recebido_na_emissao = (0)::numeric) AND (numero ~ '^[0-9A-Z][0-9A-Z ./-]{0,29}$'::text) AND (numero ~ '[0-9]'::text) AND (numero !~ '^(ENS-)?(FAT|FR)(-[0-9A-Z]{4})?/[0-9]{4}/[0-9]+$'::text)))) NOT VALID", true),
             Internal.createCheck(this, DSL.name("fatura_check"), "((data_vencimento >= data_emissao))", true),
             Internal.createCheck(this, DSL.name("fatura_check1"), "((total = (subtotal + iva_total)))", true),
             Internal.createCheck(this, DSL.name("fatura_hash_check"), "((hash ~ '^[0-9a-f]{64}$'::text))", true),

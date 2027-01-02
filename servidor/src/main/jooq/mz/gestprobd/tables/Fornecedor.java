@@ -12,14 +12,22 @@ import java.util.UUID;
 
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.ContaPagar.ContaPagarPath;
+import mz.gestprobd.tables.CotacaoCompra.CotacaoCompraPath;
+import mz.gestprobd.tables.CotacaoCompraFornecedor.CotacaoCompraFornecedorPath;
+import mz.gestprobd.tables.PedidoCompra.PedidoCompraPath;
 import mz.gestprobd.tables.records.FornecedorRecord;
 
 import org.jooq.Check;
 import org.jooq.Condition;
 import org.jooq.Field;
+import org.jooq.ForeignKey;
+import org.jooq.InverseForeignKey;
 import org.jooq.Name;
+import org.jooq.Path;
 import org.jooq.PlainSQL;
 import org.jooq.QueryPart;
+import org.jooq.Record;
 import org.jooq.SQL;
 import org.jooq.Schema;
 import org.jooq.Stringly;
@@ -145,6 +153,39 @@ public class Fornecedor extends TableImpl<FornecedorRecord> {
         this(DSL.name("fornecedor"), null);
     }
 
+    public <O extends Record> Fornecedor(Table<O> path, ForeignKey<O, FornecedorRecord> childPath, InverseForeignKey<O, FornecedorRecord> parentPath) {
+        super(path, childPath, parentPath, FORNECEDOR);
+    }
+
+    /**
+     * A subtype implementing {@link Path} for simplified path-based joins.
+     */
+    public static class FornecedorPath extends Fornecedor implements Path<FornecedorRecord> {
+
+        private static final long serialVersionUID = 1L;
+        public <O extends Record> FornecedorPath(Table<O> path, ForeignKey<O, FornecedorRecord> childPath, InverseForeignKey<O, FornecedorRecord> parentPath) {
+            super(path, childPath, parentPath);
+        }
+        private FornecedorPath(Name alias, Table<FornecedorRecord> aliased) {
+            super(alias, aliased);
+        }
+
+        @Override
+        public FornecedorPath as(String alias) {
+            return new FornecedorPath(DSL.name(alias), this);
+        }
+
+        @Override
+        public FornecedorPath as(Name alias) {
+            return new FornecedorPath(alias, this);
+        }
+
+        @Override
+        public FornecedorPath as(Table<?> alias) {
+            return new FornecedorPath(alias.getUnqualifiedName(), this);
+        }
+    }
+
     @Override
     public Schema getSchema() {
         return aliased() ? null : DefaultSchema.DEFAULT_SCHEMA;
@@ -158,6 +199,52 @@ public class Fornecedor extends TableImpl<FornecedorRecord> {
     @Override
     public List<UniqueKey<FornecedorRecord>> getUniqueKeys() {
         return Arrays.asList(Keys.FORNECEDOR_CODIGO_KEY, Keys.FORNECEDOR_NUIT_KEY);
+    }
+
+    private transient ContaPagarPath _contaPagar;
+
+    /**
+     * Get the implicit to-many join path to the <code>conta_pagar</code> table
+     */
+    public ContaPagarPath contaPagar() {
+        if (_contaPagar == null)
+            _contaPagar = new ContaPagarPath(this, null, Keys.CONTA_PAGAR__CONTA_PAGAR_FORNECEDOR_FKEY.getInverseKey());
+
+        return _contaPagar;
+    }
+
+    private transient CotacaoCompraFornecedorPath _cotacaoCompraFornecedor;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>cotacao_compra_fornecedor</code> table
+     */
+    public CotacaoCompraFornecedorPath cotacaoCompraFornecedor() {
+        if (_cotacaoCompraFornecedor == null)
+            _cotacaoCompraFornecedor = new CotacaoCompraFornecedorPath(this, null, Keys.COTACAO_COMPRA_FORNECEDOR__COTACAO_COMPRA_FORNECEDOR_FORNECEDOR_FKEY.getInverseKey());
+
+        return _cotacaoCompraFornecedor;
+    }
+
+    private transient PedidoCompraPath _pedidoCompra;
+
+    /**
+     * Get the implicit to-many join path to the <code>pedido_compra</code>
+     * table
+     */
+    public PedidoCompraPath pedidoCompra() {
+        if (_pedidoCompra == null)
+            _pedidoCompra = new PedidoCompraPath(this, null, Keys.PEDIDO_COMPRA__PEDIDO_COMPRA_FORNECEDOR_FKEY.getInverseKey());
+
+        return _pedidoCompra;
+    }
+
+    /**
+     * Get the implicit many-to-many join path to the
+     * <code>cotacao_compra</code> table
+     */
+    public CotacaoCompraPath cotacaoCompra() {
+        return cotacaoCompraFornecedor().cotacaoCompra();
     }
 
     @Override

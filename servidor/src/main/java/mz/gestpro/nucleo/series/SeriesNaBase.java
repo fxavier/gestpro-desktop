@@ -39,20 +39,21 @@ class SeriesNaBase implements Series {
     public Numero numerar(Tipo tipo, Instant data) {
         var dia = Maputo.dia(data);
         var anoCorrente = Maputo.dia(clock.instant()).getYear();
-        var criada = dia.getYear() == anoCorrente || dia.getYear() == anoCorrente + 1 ? criarSeFaltar(tipo, dia.getYear()) : null;
+        var nasce = dia.getYear() == anoCorrente || dia.getYear() == anoCorrente + 1 || dia.getYear() == anoCorrente - 1 && tipo.nasceNoAnoAnterior();
+        var criada = nasce ? criarSeFaltar(tipo, dia.getYear()) : null;
 
         var trancada = bd.selectFrom(SERIE_DOCUMENTO)
             .where(SERIE_DOCUMENTO.TIPO.eq(tipo.name()), SERIE_DOCUMENTO.ANO.eq(dia.getYear()), SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).forUpdate().fetchOptional();
         var minhas = registo.antesDeNumerar(criada);
         var serie = trancada.orElseThrow(() -> new Recusa(CodigoErro.SERIE_NAO_ENCONTRADA));
-        if (serie.getUltimaData() != null && dia.isBefore(serie.getUltimaData()))
-            throw new Recusa(CodigoErro.DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
+        var recua = serie.getUltimaData() != null && dia.isBefore(serie.getUltimaData());
+        if (recua && tipo.datasCrescentes()) throw new Recusa(CodigoErro.DATA_ANTERIOR_AO_ULTIMO_DOCUMENTO_DA_SERIE);
 
         // Dois números da mesma série num só COMMIT deixavam o registo dois atrás, como se fosse antigo.
         if (!minhas.add(serie.getId()) && !serie.getId().equals(criada)) throw new IllegalStateException("Uma transacção só numera uma vez em cada série");
         int sequencia = serie.getProximoNumero();
         // O hash é o do documento que ainda não existe: fica vazio até selar.
-        bd.update(SERIE_DOCUMENTO).set(SERIE_DOCUMENTO.PROXIMO_NUMERO, sequencia + 1).set(SERIE_DOCUMENTO.ULTIMA_DATA, dia)
+        bd.update(SERIE_DOCUMENTO).set(SERIE_DOCUMENTO.PROXIMO_NUMERO, sequencia + 1).set(SERIE_DOCUMENTO.ULTIMA_DATA, recua ? serie.getUltimaData() : dia)
             .setNull(SERIE_DOCUMENTO.ULTIMO_HASH).setNull(SERIE_DOCUMENTO.ULTIMO_HASH_COMPLETO).where(SERIE_DOCUMENTO.ID.eq(serie.getId())).execute();
         return new Numero(serie.getId(), sequencia, "%s/%06d".formatted(RegistoDeSeries.chave(serie), sequencia), serie.getUltimoHash(), serie.getUltimoHashCompleto());
     }
@@ -85,16 +86,20 @@ class SeriesNaBase implements Series {
     }
 
     /**
-     * O id da que criou, ou nulo se já havia. Herda o prefixo da última série aberta do mesmo tipo: depois de se encerrarem
-     * séries, o prefixo simples não volta em ano nenhum, por mais errado que estivesse o relógio ao decidir.
+     * O id da que criou, ou nulo se já havia. Herda o sufixo da última série aberta do mesmo tipo e, se este ainda não tiver nenhuma,
+     * o de outra qualquer: depois de se encerrarem séries, o prefixo simples não volta em ano nenhum, por mais errado que estivesse o
+     * relógio ao decidir, nem com um tipo que o programa que as encerrou não conhecia.
      */
     private UUID criarSeFaltar(Tipo tipo, int ano) {
+        // A do INSERT, mais cedo: quem espera por um ENCERRAR só depois lê o sufixo que ele deixou.
+        bd.execute("LOCK TABLE serie_documento IN ROW EXCLUSIVE MODE");
+        var abertas = bd.selectFrom(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.ENCERRADA_EM.isNull()).orderBy(SERIE_DOCUMENTO.ANO.desc(), SERIE_DOCUMENTO.PREFIXO).fetch();
+        var sufixo = abertas.stream().filter(s -> s.getTipo().equals(tipo.name())).findFirst().map(RegistoDeSeries::sufixo)
+            .orElseGet(() -> abertas.stream().map(RegistoDeSeries::sufixo).filter(x -> !x.isEmpty()).findFirst().orElse(""));
         var id = UUID.randomUUID();
-        var prefixo = bd.select(SERIE_DOCUMENTO.PREFIXO).from(SERIE_DOCUMENTO).where(SERIE_DOCUMENTO.TIPO.eq(tipo.name()), SERIE_DOCUMENTO.ENCERRADA_EM.isNull())
-            .orderBy(SERIE_DOCUMENTO.ANO.desc()).limit(1).fetchOptional(SERIE_DOCUMENTO.PREFIXO).orElse(tipo.prefixo());
         return bd.insertInto(SERIE_DOCUMENTO)
             .set(SERIE_DOCUMENTO.ID, id).set(SERIE_DOCUMENTO.TIPO, tipo.name())
-            .set(SERIE_DOCUMENTO.PREFIXO, prefixo).set(SERIE_DOCUMENTO.ANO, ano)
+            .set(SERIE_DOCUMENTO.PREFIXO, tipo.prefixo() + sufixo).set(SERIE_DOCUMENTO.ANO, ano)
             .onConflictDoNothing().execute() == 0 ? null : id;
     }
 }

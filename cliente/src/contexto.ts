@@ -55,6 +55,7 @@ export interface Descargas {
   exportacao: () => Promise<string>;
   /** `mes` é AAAA-MM. */
   documentosDoMes: (mes: string) => Promise<string>;
+  mapaDoIva: (mes: string) => Promise<string>;
 }
 
 export const ContextoDescargas = createContext<Descargas | null>(null);

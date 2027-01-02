@@ -30,6 +30,10 @@ class TaxasDeIvaTest extends CenarioDaApi {
         var seguinte = Instant.parse("2030-06-30T22:00:00Z");
         taxas.exigirVigentes(antiga, ultimo);
         taxas.exigirVigentes(nova, seguinte);
+        assertThat(taxas.vigente("NORMAL", ultimo)).isEqualByComparingTo("0.16");
+        assertThat(taxas.vigente("NORMAL", seguinte)).isEqualByComparingTo("0.17");
+        assertThat(taxas.vigente("NORMAL", Instant.parse("2022-12-31T21:59:59Z"))).isNull();
+        assertThat(taxas.vigente("OUTRA", ultimo)).isNull();
         assertThatThrownBy(() -> taxas.exigirVigentes(nova, ultimo)).hasMessage("TAXA_IVA_SEM_VIGENCIA");
         assertThatThrownBy(() -> taxas.exigirVigentes(antiga, seguinte)).hasMessage("TAXA_IVA_SEM_VIGENCIA");
     }

@@ -75,13 +75,7 @@ pub async fn guardar_documentos_do_mes(
     testemunho: String,
     mes: String,
 ) -> Result<Resposta, Falha> {
-    // Vai no caminho do pedido e no nome do ficheiro.
-    let e_um_mes = mes.len() == 7
-        && mes.bytes().enumerate().all(|(i, b)| match i {
-            4 => b == b'-',
-            _ => b.is_ascii_digit(),
-        });
-    if !e_um_mes {
+    if !e_um_mes(&mes) {
         return Err(Falha::PedidoRecusado);
     }
     let caminho = format!("/faturacao/documentos-do-mes/csv?mes={mes}");
@@ -95,6 +89,31 @@ pub async fn guardar_documentos_do_mes(
         &nome,
     )
     .await
+}
+
+/// O mapa do IVA apurado de um mês, `AAAA-MM`, tal como ficou gravado.
+pub async fn guardar_mapa_do_iva(
+    servidor: &Servidor,
+    pasta: Option<PathBuf>,
+    testemunho: String,
+    mes: String,
+) -> Result<Resposta, Falha> {
+    if !e_um_mes(&mes) {
+        return Err(Falha::PedidoRecusado);
+    }
+    let caminho = format!("/contabilidade/periodos/{mes}/iva/mapa");
+    let nome = format!("iva-{mes}");
+    let csv = ("text/csv", "csv");
+    guardar(servidor, pasta, testemunho, caminho, csv, &nome).await
+}
+
+/// Vai no caminho do pedido e no nome do ficheiro.
+fn e_um_mes(mes: &str) -> bool {
+    mes.len() == 7
+        && mes.bytes().enumerate().all(|(i, b)| match i {
+            4 => b == b'-',
+            _ => b.is_ascii_digit(),
+        })
 }
 
 /// Grava nas Transferências, onde o utilizador o encontra, à medida que chega. Só tem o nome final depois de inteiro, e

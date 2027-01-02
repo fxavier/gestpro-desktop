@@ -71,6 +71,7 @@ class OrigemTest extends CenarioDeReposicao {
     void asInstalacoesDeAntesSaoNormais() {
         parar();
         naBase(b -> {
+            voltarAV23(b);
             b.execute("DROP TABLE origem");
             return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23");
         });
@@ -93,6 +94,7 @@ class OrigemTest extends CenarioDeReposicao {
             arrancar();
             parar();
             naBase(b -> {
+                voltarAV23(b);
                 b.execute("DROP TABLE origem");
                 return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23");
             });

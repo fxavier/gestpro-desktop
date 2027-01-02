@@ -22,11 +22,13 @@ import mz.gestpro.nucleo.Clientes;
 import mz.gestpro.nucleo.Clientes.Adquirente;
 import mz.gestpro.nucleo.Empresas;
 import mz.gestpro.nucleo.Gaveta;
+import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Lancamentos.Lado;
 import mz.gestpro.nucleo.Lancamentos.Lancamento;
 import mz.gestpro.nucleo.Lancamentos.Partida;
 import mz.gestpro.nucleo.Produtos;
 import mz.gestpro.nucleo.Series;
+import mz.gestpro.nucleo.TaxasDeIva;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -66,9 +68,11 @@ class VendasNaBase implements Vendas {
     private final NotasDeCredito notas;
     private final Liquidacoes liquidacoes;
     private final Saldos saldos;
+    private final TaxasDeIva taxas;
+    private final Lancamentos lancamentos;
 
     VendasNaBase(Clock clock, Documentos documentos, Empresas empresas, Clientes clientes, Produtos produtos, Meios meios,
-            NotasDeCredito notas, Liquidacoes liquidacoes, Saldos saldos) {
+            NotasDeCredito notas, Liquidacoes liquidacoes, Saldos saldos, TaxasDeIva taxas, Lancamentos lancamentos) {
         this.clock = clock;
         this.documentos = documentos;
         this.empresas = empresas;
@@ -78,6 +82,8 @@ class VendasNaBase implements Vendas {
         this.notas = notas;
         this.liquidacoes = liquidacoes;
         this.saldos = saldos;
+        this.taxas = taxas;
+        this.lancamentos = lancamentos;
     }
 
     @Override
@@ -95,6 +101,7 @@ class VendasNaBase implements Vendas {
         var isenta = empresas.emitente().regimeIva().equals("ISENTO");
         var data = clock.instant().truncatedTo(ChronoUnit.MILLIS);
         var vendidos = produtos.obter(linhas.stream().map(Linha::produto).collect(Collectors.toSet()), data);
+        lancamentos.exigirPeriodoAberto(data, true);
         if (vendidos.values().stream().anyMatch(p -> !p.activo())) throw new Recusa(CodigoErro.PRODUTO_INACTIVO);
         if (vendidos.values().stream().anyMatch(p -> p.taxaIva() == null)) throw new Recusa(CodigoErro.TAXA_IVA_SEM_VIGENCIA);
 
@@ -133,9 +140,12 @@ class VendasNaBase implements Vendas {
         for (var l : linhas) exigir(l.quantidade().signum() > 0 && casas(l.quantidade()) <= 4);
         documentos.trancar("fatura", fatura);
         documentos.trancar("nota", nota);
+        taxas.prender();
+        var agora = clock.instant().truncatedTo(ChronoUnit.MILLIS);
+        lancamentos.exigirPeriodoAberto(agora, true);
         var anulacao = linhas.isEmpty();
         if (anulacao && notas.temPorLiquidar(fatura)) throw new Recusa(CodigoErro.VENDA_COM_NOTA_CREDITO);
-        var porEmitir = notas.preparar(nota, new NotasDeCredito.Conteudo(fatura, motivo, clock.instant().truncatedTo(ChronoUnit.MILLIS), linhas));
+        var porEmitir = notas.preparar(nota, new NotasDeCredito.Conteudo(fatura, motivo, agora, linhas));
         empresas.emitente();
         return new Credito(porEmitir, anulacao, liquidacoes.aDevolver(fatura, porEmitir.total()), autor);
     }

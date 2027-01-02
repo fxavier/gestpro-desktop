@@ -16,8 +16,12 @@ import java.time.Instant;
 import java.time.YearMonth;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.regex.Pattern;
+import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Recusa;
 import mz.gestpro.nucleo.Lancamentos;
 import mz.gestpro.nucleo.Maputo;
 import org.jooq.DSLContext;
@@ -27,28 +31,64 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class LancamentosNaBase implements Lancamentos {
+    /** IVA dedutível, liquidado e regularizações: o que o apuramento salda. */
+    private static final Pattern DO_IVA = Pattern.compile("443[234]");
+
     private final DSLContext bd;
     private final Clock clock;
+    private final Periodos periodos;
 
-    LancamentosNaBase(DSLContext bd, Clock clock) {
+    LancamentosNaBase(DSLContext bd, Clock clock, Periodos periodos) {
         this.bd = bd;
         this.clock = clock;
+        this.periodos = periodos;
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void exigirPeriodoAberto(Instant data, boolean fiscal) {
+        var mes = mes(data);
+        periodos.partilhar(mes);
+        var estado = periodos.estado(mes);
+        if (!estado.aceita(fiscal)) throw new Recusa(estado == Periodos.Estado.FECHADO ? CodigoErro.PERIODO_FECHADO : CodigoErro.PERIODO_IVA_APURADO, Map.of("mes", mes.toString()));
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public boolean aceitaLancamento(Instant data, boolean fiscal) {
+        periodos.partilhar(mes(data));
+        return periodos.estado(mes(data)).aceita(fiscal);
     }
 
     /** Sem transacção aberta o diário soltava-se antes de o documento existir: por isso é obrigatória. */
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID registar(Lancamento l) {
-        return gravar(l, null);
+        return gravar(l, null, false);
+    }
+
+    /** O do apuramento do IVA, e o do estorno dele: entram num mês já apurado, que a todos os outros se recusa. Quem chama tem o mês só para si. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    UUID registarDoApuramento(Lancamento l) {
+        return gravar(l, null, true);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    UUID estornarDoApuramento(UUID lancamento, Instant data, UUID autor) {
+        return estornar(lancamento, data, autor, true);
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID estornar(UUID lancamento, Instant data, UUID autor) {
+        return estornar(lancamento, data, autor, false);
+    }
+
+    private UUID estornar(UUID lancamento, Instant data, UUID autor, boolean doApuramento) {
         var l = bd.selectFrom(LANCAMENTO).where(LANCAMENTO.ID.eq(lancamento)).fetchSingle();
         var contrarias = bd.selectFrom(PARTIDA).where(PARTIDA.LANCAMENTO.eq(lancamento)).orderBy(PARTIDA.ORDEM)
             .fetch(p -> new Partida(p.getConta(), Lado.valueOf(p.getLado()) == Lado.DEBITO ? Lado.CREDITO : Lado.DEBITO, p.getValor(), p.getHistorico()));
-        return gravar(new Lancamento(l.getDiario(), data, l.getOrigem(), ESTORNO, lancamento, "ESTORNO: " + l.getHistorico(), autor, contrarias), lancamento);
+        return gravar(new Lancamento(l.getDiario(), data, l.getOrigem(), ESTORNO, lancamento, "ESTORNO: " + l.getHistorico(), autor, contrarias), lancamento, doApuramento);
     }
 
     @Override
@@ -57,11 +97,15 @@ class LancamentosNaBase implements Lancamentos {
         return bd.fetchExists(CONTA_PGC, CONTA_PGC.CODIGO.eq(conta), CONTA_PGC.ACEITA_LANCAMENTO.isTrue());
     }
 
-    private UUID gravar(Lancamento l, UUID estorna) {
+    private UUID gravar(Lancamento l, UUID estorna, boolean doApuramento) {
         var total = verificar(l.partidas());
         // A base arredonda aos microssegundos, o que podia empurrar a data para o mês seguinte ao do período.
         var data = l.data().truncatedTo(ChronoUnit.MICROS);
-        var periodo = YearMonth.from(Maputo.dia(data)).toString();
+        var mes = mes(data);
+        var periodo = mes.toString();
+        // Não é aqui que se recusa: quem chama já perguntou, no seu lugar da ordem das trancas. As contas conferem-se para apanhar quem perguntou mal.
+        var fiscal = !doApuramento && l.partidas().stream().anyMatch(p -> DO_IVA.matcher(p.conta()).lookingAt());
+        if (!periodos.estado(mes).aceita(fiscal)) throw new IllegalStateException("O mês " + mes + " já não aceita este lançamento");
 
         exigir(bd.selectFrom(DIARIO).where(DIARIO.CODIGO.eq(l.diario())).forUpdate().fetchOptional().isPresent(), "Diário desconhecido: " + l.diario());
         // Numa instrução à parte: só assim vê o que gravou quem tinha a tranca antes.
@@ -97,6 +141,10 @@ class LancamentosNaBase implements Lancamentos {
             .from(LANCAMENTO).leftJoin(PARTIDA).on(PARTIDA.LANCAMENTO.eq(LANCAMENTO.ID))
             .where(LANCAMENTO.DOCUMENTO_TIPO.eq(documentoTipo)).groupBy(LANCAMENTO.ID).orderBy(LANCAMENTO.DATA, LANCAMENTO.NUMERO)
             .fetch(l -> new DeDocumento(l.value1(), l.value2(), l.value3(), l.value4()));
+    }
+
+    private static YearMonth mes(Instant data) {
+        return YearMonth.from(Maputo.dia(data));
     }
 
     /** Antes de trancar o diário. Devolve o total, que é o de cada lado. */

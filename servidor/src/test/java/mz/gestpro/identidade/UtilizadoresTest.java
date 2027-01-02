@@ -12,10 +12,12 @@ import static mz.gestpro.identidade.ApoioDeIdentidade.aoMesmoTempo;
 import static mz.gestpro.identidade.ApoioDeIdentidade.recusa;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 import mz.gestpro.contratos.Autenticacao;
+import mz.gestpro.contratos.Pessoas;
 import mz.gestpro.contratos.UtilizadoresActivos;
 import mz.gestpro.identidade.ApoioDeIdentidade.Instalacao;
 import org.jooq.DSLContext;
@@ -32,6 +34,7 @@ class UtilizadoresTest {
     @Autowired Utilizadores utilizadores;
     @Autowired UtilizadoresActivos activos;
     @Autowired Autenticacao autenticacao;
+    @Autowired Pessoas pessoas;
     @Autowired DSLContext bd;
     @Autowired @Lazy Instalacao instalacao;
     UUID admin;
@@ -63,6 +66,20 @@ class UtilizadoresTest {
         assertThat(acesso.entrar(instalacao.novoPosto(), "maria.jose", PALAVRA_PASSE).utilizador().papeis()).containsExactlyInAnyOrder("OPERADOR", "FINANCEIRO");
 
         recusa(NOME_UTILIZADOR_EM_USO, () -> utilizadores.criar(admin, "maria.jose", "Outra", PALAVRA_PASSE, Set.of("LEITURA")));
+    }
+
+    @Test
+    void osOutrosModulosSabemQuemSaoEQuemPodeOQue() {
+        var ze = utilizadores.criar(admin, "pessoa.ze", "Zé", PALAVRA_PASSE, Set.of("FINANCEIRO", "GESTOR"));
+        var eva = utilizadores.criar(admin, "pessoa.eva", "Eva", PALAVRA_PASSE, Set.of("FINANCEIRO"));
+        var rui = utilizadores.criar(admin, "pessoa.rui", "Rui", PALAVRA_PASSE, Set.of("LEITURA"));
+
+        assertThat(pessoas.nomes(Set.of(ze.id(), rui.id(), UUID.randomUUID()))).isEqualTo(Map.of(ze.id(), "Zé", rui.id(), "Rui"));
+        assertThat(pessoas.activasCom("financas:fechar_periodo")).as("por nome, uma vez cada").containsSubsequence(new Pessoas.Pessoa(eva.id(), "Eva"), new Pessoas.Pessoa(ze.id(), "Zé"))
+            .doesNotHaveDuplicates().doesNotContain(new Pessoas.Pessoa(rui.id(), "Rui"));
+        utilizadores.desactivar(admin, eva.id());
+        assertThat(pessoas.activasCom("financas:fechar_periodo")).extracting(Pessoas.Pessoa::id).contains(ze.id()).doesNotContain(eva.id());
+        assertThat(pessoas.nomes(Set.of(eva.id()))).as("quem saiu continua a ter nome").containsValue("Eva");
     }
 
     @Test

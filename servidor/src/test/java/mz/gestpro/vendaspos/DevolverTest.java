@@ -3,10 +3,14 @@ package mz.gestpro.vendaspos;
 import static mz.gestpro.contratos.CodigoErro.*;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import mz.gestpro.PostosDeTeste;
 import org.junit.jupiter.api.Test;
 
@@ -40,6 +44,42 @@ class DevolverTest extends CenarioDoPos {
         recusa(VENDA_JA_ANULADA, () -> devolver(gestor.quem(), v, devolucao()));
         recusa(VENDA_JA_ANULADA, () -> devolver(gestor.quem(), v, parte(0, "1", por("CARTAO", "116"))));
         assertThat(valor(String.class, "SELECT operacao || ' ' || (depois ->> 'motivo') FROM registo_auditoria WHERE entidade = 'venda' AND entidade_id = '" + v + "'")).isEqualTo("ANULAR " + MOTIVO);
+    }
+
+    /**
+     * As taxas têm o seu lugar na ordem das trancas, antes do período e do caixa, também em quem as não lê. Enquanto se importa um
+     * pacote, a devolução espera; e espera sem o caixa preso, para não parar quem recebe nele.
+     */
+    @Test
+    void umaDevolucaoAEsperaDasTaxasNaoPrendeOCaixa() throws Exception {
+        var b = balcao("GESTOR", "500");
+        var p = comStock("10");
+        var v = vendida(b, venda(b, List.of(linha(p, "1")), por("DINHEIRO", "116"))).texto("id");
+        var aCredito = com(venda(b, List.of(linha(p, "1")), por("CREDITO", "116")), "cliente", cliente());
+        vendida(b, aCredito);
+        var presas = new CountDownLatch(1);
+        var largar = new CountDownLatch(1);
+        // A tranca de quem importa um pacote.
+        var importacao = CompletableFuture.runAsync(() -> bd.transaction(t -> {
+            t.dsl().fetch("SELECT pg_advisory_xact_lock(hashtext('nucleo:taxas'))");
+            presas.countDown();
+            esperar(largar);
+        }));
+        try {
+            esperar(presas);
+            var devolucao = CompletableFuture.supplyAsync(() -> devolver(b.quem(), v, devolucao(por("DINHEIRO", "116"))));
+            assertThat(esperarPorTranca(devolucao)).isTrue();
+            var recebimento = CompletableFuture.supplyAsync(() -> pedir("POST", "/faturas/" + aCredito.get("id") + "/recebimentos", b.quem(),
+                Map.of("id", UUID.randomUUID(), "valor", "116", "meio", "DINHEIRO", "sessaoCaixa", b.caixa(), "recebidoEm", INICIO)));
+            assertThat(recebimento).succeedsWithin(Duration.ofSeconds(10)).satisfies(r -> assertThat(r.estado()).as("%s", r.corpo()).isEqualTo(201));
+            assertThat(devolucao).isNotDone();
+            largar.countDown();
+            feito(201, devolucao.get(20, TimeUnit.SECONDS));
+        } finally {
+            largar.countDown();
+        }
+        importacao.get(20, TimeUnit.SECONDS);
+        assertThat(esperado(b.caixa())).isEqualTo("616.00");
     }
 
     /** O impulso da gaveta só vem na resposta a quem devolveu. */

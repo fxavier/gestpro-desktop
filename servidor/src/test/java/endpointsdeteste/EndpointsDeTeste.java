@@ -2,12 +2,14 @@ package endpointsdeteste;
 
 import static mz.gestpro.contratos.Operacao.Classe.*;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import mz.gestpro.contratos.Auditoria;
 import mz.gestpro.contratos.Modulo;
 import mz.gestpro.contratos.CodigoErro;
+import mz.gestpro.contratos.Impedimento;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
 import mz.gestpro.contratos.UtilizadorAutenticado;
@@ -80,6 +82,13 @@ public class EndpointsDeTeste {
             dentro.set(TransactionSynchronizationManager.isActualTransactionActive());
             utilizadores.criar(autor.id(), "desfeito", "Desfeito", "palavra-passe boa", java.util.Set.of("OPERADOR"));
             throw new Recusa(CodigoErro.NAO_ENCONTRADO);
+        }
+
+        @PostMapping("/impedimentos")
+        @Operacao(classe = ESCRITA, modulo = Modulo.NUCLEO)
+        void impedimentos() {
+            throw new Recusa(List.of(new Impedimento("IVA_POR_APURAR", Map.of()),
+                new Impedimento("CAIXA_ABERTO", Map.of("terminais", List.of(Map.of("id", "1", "nome", "Balcão"))))));
         }
 
         @GetMapping("/sem-declaracao")

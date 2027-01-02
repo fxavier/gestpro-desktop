@@ -34,8 +34,11 @@ class RelogioDaInstalacaoTest extends CenarioDeLicenciamento {
         licenca.actual();
         licenca.consultar();
         assertThat(relogio.recuado()).isTrue();
+        assertThat(relogio.agora()).as("para o fecho do mês vale o que já se viu").isEqualTo(INICIO.plus(DIA));
         agora.instante = INICIO.plus(DIA);
         assertThat(relogio.recuado()).isFalse();
+        agora.instante = INICIO.plus(DIA).plusSeconds(1);
+        assertThat(relogio.agora()).isEqualTo(agora.instante);
     }
 
     @Test

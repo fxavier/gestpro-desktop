@@ -8,7 +8,6 @@ Cada uma tem o seu teste, menos as que são só funções por fazer (assinaladas
 
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
-| Período fechado | `PERIODO_FECHADO` | Ainda não há fecho. A fatura sai: prova-o `SemFechoDePeriodosTest`. O teste do cenário salta este passo, senão mudava os números seguintes |
 | Moeda | `MOEDA_NAO_SUPORTADA` se não for MZN | O pedido não tem moeda, é sempre MZN: mandá-la dá `PEDIDO_INVALIDO` |
 | Desconto maior do que a linha | `VALIDACAO` | `DESCONTO_EXCEDE_A_LINHA` |
 | Taxa reduzida de 5% | Recusada: só conhece 0% e 16% | Aceite desde 2023-01-01 |
@@ -40,6 +39,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 
 | Diferença | gespro | Aqui |
 | --- | --- | --- |
+| `OPERADOR` e `LEITURA` não consultam folhas salariais nem recibos | Ambos com `rh:payroll:read` | Sem ela: os salários de todos só os vêem `ADMIN`, `GESTOR` e `FINANCEIRO` |
 | `OPERADOR` cria e altera produtos | Com `produtos:write` | Com `produtos:criar` e `produtos:editar`, que são as que o servidor verifica |
 | Fechar ou cancelar o caixa de outra pessoa | Ninguém pode | Quem tiver `caixa:fechar_de_outro` (ADMIN e GESTOR), ou com a aprovação por PIN de quem a tem; senão `APROVACAO_NECESSARIA`. A Auditoria guarda quem fechou e quem aprovou |
 | Vender no caixa de outra pessoa | `SESSAO_CAIXA_DE_OUTRO_UTILIZADOR` | O caixa é do terminal: cada operador vende nele com a sua sessão POS |
@@ -56,7 +56,7 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Serviços | Precisam de stock para se venderem | `controlaStock` falso: vendem-se sem stock |
 | Código de barras | Pode repetir-se | Único |
 | Movimento manual | Pode dizer que é uma venda | Só `Manual`, `Perda` e `StockInicial` |
-| Custo das vendas | Acerto mensal | Não há: faltam as compras e o fecho de períodos |
+| Custo das vendas | Acerto mensal | Não há: faltam as compras. O fecho grava `sem_custo_das_vendas` |
 | Permissões `caixa:configurar` e `pos:configurar` | Não existem | ADMIN e GESTOR |
 | Preço, taxa e desconto no POS | Os que o Posto mandar | Os do produto; sem desconto |
 | Quem anula ou devolve com vários caixas abertos | Sai de um qualquer | Sai do caixa onde tem a sessão POS |
@@ -101,3 +101,34 @@ O teste Java trata à parte os passos com `diferenca`. A venda a 5% salta-se, pa
 | Armazém inactivo | Aceita movimentos | Recusa entradas, transferências para lá e vendas. Deixa sair, e deixa contar: um excedente contado entra |
 | Transferência | Sem tipo de documento | `Manual` |
 | Deixar de controlar stock | Não existe | `PRODUTO_COM_STOCK` com saldo ou numa contagem aberta |
+
+## Diferenças esperadas do fecho do mês
+
+`paridade/gerar-fecho.sh` corre o gespro sobre dois cenários, `fecho-so-16` e `fecho-com-isenta`, e o `FechoParidadeTest` repete-os pela API. Nas linhas com ‡ o nosso lado tem teste, mas os cenários não confirmam o do gespro: lê-se só no código dele. A linha com † não tem teste: diz o que não existe aqui.
+
+| Diferença | gespro | Aqui |
+| --- | --- | --- |
+| Stock movimentado no mês | Impede o fecho: `SISTEMA_INVENTARIO_POR_ESCOLHER` ou `INVENTARIO_NAO_REGULARIZADO` | Não impede |
+| Mês com operações isentas ou a 5% | `PRORATA_NAO_SUPORTADO` | Apura-se. Só se recusa se uma conta 4432x tiver saldo. Os cenários só têm isentas; as vendas a 5% prova-as `ApurarIvaTest.apuraPorTaxaESaldaAsContasNoUltimoInstanteDoMes` |
+| Conta do IVA com o saldo do lado contrário (devoluções acima das vendas) | Fica por saldar e o crédito perde-se | Salda-se, passa a 4438 e entra no mês seguinte |
+| Divergência nas linhas do apuramento do IVA | Compara o lançado com base × taxa: dá por divergência os cêntimos do arredondamento (0,05 no cenário) | Compara o lançado com o IVA dos documentos, e não com base × taxa; com sinal e só acima de 0,01: no cenário não há nenhuma |
+| Histórico das partidas do apuramento | Nulo | «Apuramento do IVA» |
+| Histórico das partidas dos recebimentos | Nulo | O do lançamento |
+| Documento do lançamento do apuramento ‡ | `PeriodoContabil`, o mês | `ApuramentoIva`, o apuramento. A referência não guarda o tipo, e por isso o cenário não o compara |
+| Saldo na 4432 ou 4433 sem subconta ‡ | Ignora | Salda |
+| Saldo do mês na 443, 4434, 44343, 4435 ou 4438 ‡ | Ignora | Não apura, com erro do servidor: nenhuma operação deixa lá saldo, e por isso é um defeito e não uma recusa com código |
+| Mês por acabar | Apura-se e fecha-se | `PERIODO_POR_TERMINAR` |
+| Mês anterior por fechar | Só conta dentro do mesmo ano | Conta também de um ano para o outro |
+| Apurar e estornar fora de ordem ‡ | Aceita | Recusa |
+| Reabrir | Qualquer mês fechado | Só o último |
+| Impedimentos do fecho | Uma lista de códigos, sem um código geral. Três têm outro nome: `SESSAO_CAIXA_ABERTA`, `IVA_NAO_APURADO`, `PERIODO_ANTERIOR_ABERTO` | `PERIODO_COM_IMPEDIMENTOS`, com a lista: `CAIXA_ABERTO`, `IVA_POR_APURAR`, `MES_ANTERIOR_ABERTO` |
+| Impedimentos do gespro que aqui não se aplicam † | `RASCUNHOS_NO_PERIODO` e `PERIODO_COM_RASCUNHOS`; `DOCUMENTO_SEM_LANCAMENTO`; `VENDAS_POS_POR_INTEGRAR`; `RECONCILIACAO_EM_ANDAMENTO`; `INVENTARIO_REGULARIZACAO_DESACTUALIZADA` | Não existem, porque esses estados também não. Pela mesma ordem: não há lançamentos nem documentos fiscais em rascunho; um documento fiscal, mesmo em papel, grava-se com o lançamento dele e a base obriga a tê-lo; uma venda lança sempre logo; não há reconciliação bancária (volta a ver-se com a Tesouraria); o fecho não tem custo das vendas |
+| Estornar ou declarar fora de estado | `TRANSICAO_INVALIDA` | `IVA_JA_DECLARADO` ou `PERIODO_NAO_APURADO` |
+| Data da entrega da declaração ‡ | Sem limites | Anterior ao fim do mês ou futura, `PEDIDO_INVALIDO` |
+| Exercício e período 13 | Criam-se | Não existem |
+| Lançamentos à mão | Há | Não há |
+| Devolução no POS | Número próprio (NDV), que entra no motivo da nota e nos históricos | Sem número: o motivo é o do pedido |
+| Verificação dos documentos antes de fechar | Não se exige | Exige-se, depois do fim do mês: `INTEGRIDADE_POR_VERIFICAR` |
+| Caixa aberto antes do mês ‡ | Só impedem os do próprio mês | Também impede |
+| Balancete gravado no fecho | Só as contas com movimento, com o saldo do mês | Todas as que têm movimento ou saldo, com o saldo acumulado |
+| Histórico da devolução em dinheiro | «Devolução em numerário da nota de crédito» | «Devolução da nota de crédito» |

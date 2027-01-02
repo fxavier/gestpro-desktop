@@ -62,6 +62,8 @@ class Liquidacoes {
         Recebimentos.exigirDepoisDaEmissao(agora, n.getDataEmissao());
         var aDevolver = aDevolver(n.getFatura(), n.getTotal());
         var saidas = new ArrayList<Saida>();
+        // Também para só abater: não lança nada, mas muda o que o mês deixa em aberto.
+        lancamentos.exigirPeriodoAberto(agora, false);
         if (aDevolver.signum() > 0) {
             if (por == null) throw new Recusa(CodigoErro.DEVOLUCAO_SEM_MEIO, Map.of("aDevolver", aDevolver.toPlainString()));
             saidas.add(new Saida(por, meios.resolver(por, autor).conta(), aDevolver));

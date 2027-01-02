@@ -7,6 +7,7 @@ export const ligacaoTauri: LigacaoNativa & ImpressoraNativa = {
   guardarDiagnostico: (testemunho) => invoke('guardar_diagnostico', { testemunho }),
   guardarExportacao: (testemunho) => invoke('guardar_exportacao', { testemunho }),
   guardarDocumentosDoMes: (mes, testemunho) => invoke('guardar_documentos_do_mes', { testemunho, mes }),
+  guardarMapaDoIva: (mes, testemunho) => invoke('guardar_mapa_do_iva', { testemunho, mes }),
   obterLigacao: () => invoke('obter_ligacao'),
   definirLigacao: (ligacao) => invoke('definir_ligacao', { ligacao }),
   listarImpressoras: () => invoke('listar_impressoras'),

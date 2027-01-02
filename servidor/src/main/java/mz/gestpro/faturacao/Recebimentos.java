@@ -122,6 +122,7 @@ class Recebimentos {
     private Recebido receber(UUID fatura, UUID nota, String deQue, Pedido p, Instant registadoEm, UtilizadorAutenticado autor) {
         var destino = meios.resolver(p.por(), autor);
         var emDinheiro = p.por().meio() == Meio.DINHEIRO;
+        lancamentos.exigirPeriodoAberto(p.recebidoEm(), false);
         if (emDinheiro) meios.exigirAberta(p.por().sessaoCaixa(), autor.posto());
         var historico = "Recebimento " + deQue;
         var r = bd.newRecord(RECEBIMENTO);
@@ -161,10 +162,11 @@ class Recebimentos {
         if (naoCobrado && meio != Meio.CHEQUE && meio != Meio.TRANSFERENCIA) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
         // Com a fatura trancada. O que uma nota já devolveu por conta de um cheque sem cobertura volta a ser dívida do cliente. De uma nota de débito nunca se devolve nada: só se anula o recebimento, e uma vez.
         if (!naoCobrado && r.getFatura() != null && !saldos.podeAnular(r.getFatura(), r.getValor())) throw new Recusa(CodigoErro.RECEBIMENTO_JA_DEVOLVIDO);
+        var agora = clock.instant();
+        lancamentos.exigirPeriodoAberto(agora, false);
         if (emDinheiro) meios.exigirAbertaComSaldo(sessaoCaixa, autor.posto(), r.getValor());
         else if (sessaoCaixa != null) throw new Recusa(CodigoErro.PEDIDO_INVALIDO);
 
-        var agora = clock.instant();
         var a = bd.newRecord(RECEBIMENTO_ANULACAO);
         a.setRecebimento(id);
         a.setMotivo(motivo);

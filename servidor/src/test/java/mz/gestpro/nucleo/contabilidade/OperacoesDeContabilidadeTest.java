@@ -168,7 +168,9 @@ class OperacoesDeContabilidadeTest {
     }
 
     private UUID registar(String diario, String data, Partida... partidas) {
-        return new TransactionTemplate(gestor).execute(t -> lancamentos.registar(new Lancamento(diario, Instant.parse(data), "VENDA", "FATURA",
-            UUID.randomUUID(), "Fatura", UUID.randomUUID(), List.of(partidas))));
+        return new TransactionTemplate(gestor).execute(t -> {
+            lancamentos.exigirPeriodoAberto(Instant.parse(data), true);
+            return lancamentos.registar(new Lancamento(diario, Instant.parse(data), "VENDA", "FATURA", UUID.randomUUID(), "Fatura", UUID.randomUUID(), List.of(partidas)));
+        });
     }
 }

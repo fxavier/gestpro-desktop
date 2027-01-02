@@ -14,6 +14,11 @@ import java.util.UUID;
 import mz.gestprobd.DefaultSchema;
 import mz.gestprobd.Indexes;
 import mz.gestprobd.Keys;
+import mz.gestprobd.tables.ApuramentoIva.ApuramentoIvaPath;
+import mz.gestprobd.tables.ApuramentoIvaEstorno.ApuramentoIvaEstornoPath;
+import mz.gestprobd.tables.ContaPagar.ContaPagarPath;
+import mz.gestprobd.tables.ContaPagarCancelamento.ContaPagarCancelamentoPath;
+import mz.gestprobd.tables.ContaPagarDocumento.ContaPagarDocumentoPath;
 import mz.gestprobd.tables.Diario.DiarioPath;
 import mz.gestprobd.tables.Fatura.FaturaPath;
 import mz.gestprobd.tables.NotaCredito.NotaCreditoPath;
@@ -21,6 +26,7 @@ import mz.gestprobd.tables.NotaCreditoCancelamento.NotaCreditoCancelamentoPath;
 import mz.gestprobd.tables.NotaCreditoLiquidacao.NotaCreditoLiquidacaoPath;
 import mz.gestprobd.tables.NotaDebito.NotaDebitoPath;
 import mz.gestprobd.tables.NotaDebitoCancelamento.NotaDebitoCancelamentoPath;
+import mz.gestprobd.tables.PagamentoFornecedor.PagamentoFornecedorPath;
 import mz.gestprobd.tables.Partida.PartidaPath;
 import mz.gestprobd.tables.Recebimento.RecebimentoPath;
 import mz.gestprobd.tables.RecebimentoAnulacao.RecebimentoAnulacaoPath;
@@ -249,6 +255,70 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
         return _lancamento;
     }
 
+    private transient ApuramentoIvaEstornoPath _apuramentoIvaEstorno;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>apuramento_iva_estorno</code> table
+     */
+    public ApuramentoIvaEstornoPath apuramentoIvaEstorno() {
+        if (_apuramentoIvaEstorno == null)
+            _apuramentoIvaEstorno = new ApuramentoIvaEstornoPath(this, null, Keys.APURAMENTO_IVA_ESTORNO__APURAMENTO_IVA_ESTORNO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _apuramentoIvaEstorno;
+    }
+
+    private transient ApuramentoIvaPath _apuramentoIva;
+
+    /**
+     * Get the implicit to-many join path to the <code>apuramento_iva</code>
+     * table
+     */
+    public ApuramentoIvaPath apuramentoIva() {
+        if (_apuramentoIva == null)
+            _apuramentoIva = new ApuramentoIvaPath(this, null, Keys.APURAMENTO_IVA__APURAMENTO_IVA_LANCAMENTO_FKEY.getInverseKey());
+
+        return _apuramentoIva;
+    }
+
+    private transient ContaPagarCancelamentoPath _contaPagarCancelamento;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>conta_pagar_cancelamento</code> table
+     */
+    public ContaPagarCancelamentoPath contaPagarCancelamento() {
+        if (_contaPagarCancelamento == null)
+            _contaPagarCancelamento = new ContaPagarCancelamentoPath(this, null, Keys.CONTA_PAGAR_CANCELAMENTO__CONTA_PAGAR_CANCELAMENTO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _contaPagarCancelamento;
+    }
+
+    private transient ContaPagarDocumentoPath _contaPagarDocumento;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>conta_pagar_documento</code> table
+     */
+    public ContaPagarDocumentoPath contaPagarDocumento() {
+        if (_contaPagarDocumento == null)
+            _contaPagarDocumento = new ContaPagarDocumentoPath(this, null, Keys.CONTA_PAGAR_DOCUMENTO__CONTA_PAGAR_DOCUMENTO_LANCAMENTO_FKEY.getInverseKey());
+
+        return _contaPagarDocumento;
+    }
+
+    private transient ContaPagarPath _contaPagar;
+
+    /**
+     * Get the implicit to-many join path to the <code>conta_pagar</code> table
+     */
+    public ContaPagarPath contaPagar() {
+        if (_contaPagar == null)
+            _contaPagar = new ContaPagarPath(this, null, Keys.CONTA_PAGAR__CONTA_PAGAR_LANCAMENTO_FKEY.getInverseKey());
+
+        return _contaPagar;
+    }
+
     private transient FaturaPath _fatura;
 
     /**
@@ -322,6 +392,19 @@ public class Lancamento extends TableImpl<LancamentoRecord> {
             _notaDebito = new NotaDebitoPath(this, null, Keys.NOTA_DEBITO__NOTA_DEBITO_LANCAMENTO_FKEY.getInverseKey());
 
         return _notaDebito;
+    }
+
+    private transient PagamentoFornecedorPath _pagamentoFornecedor;
+
+    /**
+     * Get the implicit to-many join path to the
+     * <code>pagamento_fornecedor</code> table
+     */
+    public PagamentoFornecedorPath pagamentoFornecedor() {
+        if (_pagamentoFornecedor == null)
+            _pagamentoFornecedor = new PagamentoFornecedorPath(this, null, Keys.PAGAMENTO_FORNECEDOR__PAGAMENTO_FORNECEDOR_LANCAMENTO_FKEY.getInverseKey());
+
+        return _pagamentoFornecedor;
     }
 
     private transient PartidaPath _partida;

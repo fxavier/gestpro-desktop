@@ -92,6 +92,7 @@ class CopiaDeOutroTipoTest extends CenarioDeCopias {
 
     private void comoAntesDaV23() {
         naBase(b -> {
+            voltarAV23(b);
             b.execute("DROP TABLE origem");
             return b.execute("DELETE FROM flyway_schema_history WHERE version::int >= 23");
         });

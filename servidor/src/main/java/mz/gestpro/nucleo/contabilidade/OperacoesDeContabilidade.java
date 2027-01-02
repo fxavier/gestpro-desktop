@@ -5,8 +5,6 @@ import static mz.gestpro.contratos.Operacao.Classe.CONSULTA;
 import static mz.gestprobd.Tables.CONTA_PGC;
 import static mz.gestprobd.Tables.LANCAMENTO;
 import static mz.gestprobd.Tables.PARTIDA;
-import static org.jooq.impl.DSL.coalesce;
-import static org.jooq.impl.DSL.sum;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -16,11 +14,8 @@ import java.util.UUID;
 import mz.gestpro.contratos.CodigoErro;
 import mz.gestpro.contratos.Operacao;
 import mz.gestpro.contratos.Recusa;
-import mz.gestpro.nucleo.Lancamentos.Lado;
 import mz.gestpro.nucleo.Maputo;
-import org.jooq.Condition;
 import org.jooq.DSLContext;
-import org.jooq.Field;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,9 +41,11 @@ class OperacoesDeContabilidade {
     private static final int POR_PAGINA = 50;
 
     private final DSLContext bd;
+    private final Balancetes balancetes;
 
-    OperacoesDeContabilidade(DSLContext bd) {
+    OperacoesDeContabilidade(DSLContext bd, Balancetes balancetes) {
         this.bd = bd;
+        this.balancetes = balancetes;
     }
 
     @GetMapping("/lancamentos/{id}")
@@ -65,29 +62,9 @@ class OperacoesDeContabilidade {
     @GetMapping("/balancete")
     @Operacao(classe = CONSULTA, modulo = NUCLEO, permissao = "financas:relatorios:leitura")
     Balancete consultarBalancete(@RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate de, @RequestParam @DateTimeFormat(pattern = "uuuu-MM-dd") LocalDate ate) {
-        var inicio = inicio(de, ate);
-        var fim = fim(ate);
-
-        var antes = LANCAMENTO.DATA.lt(inicio);
-        var durante = LANCAMENTO.DATA.ge(inicio);
-        var debitos = soma(Lado.DEBITO, durante);
-        var creditos = soma(Lado.CREDITO, durante);
-        var anteriores = soma(Lado.DEBITO, antes).minus(soma(Lado.CREDITO, antes));
-        var linhas = bd.select(CONTA_PGC.CODIGO, CONTA_PGC.NOME, CONTA_PGC.NATUREZA, anteriores, debitos, creditos)
-            .from(PARTIDA).join(LANCAMENTO).on(LANCAMENTO.ID.eq(PARTIDA.LANCAMENTO)).join(CONTA_PGC).on(CONTA_PGC.CODIGO.eq(PARTIDA.CONTA))
-            .where(LANCAMENTO.DATA.lt(fim))
-            .groupBy(CONTA_PGC.CODIGO)
-            .having(debitos.ne(BigDecimal.ZERO).or(creditos.ne(BigDecimal.ZERO)).or(anteriores.ne(BigDecimal.ZERO)))
-            .orderBy(CONTA_PGC.CODIGO.collate("C"))
-            .fetch();
-
-        var contas = linhas.map(c -> {
-            var devedora = c.value3().equals("DEVEDORA");
-            var anterior = devedora ? c.value4() : c.value4().negate();
-            var movimento = devedora ? c.value5().subtract(c.value6()) : c.value6().subtract(c.value5());
-            return new ContaDoBalancete(c.value1(), c.value2(), texto(anterior), texto(c.value5()), texto(c.value6()), texto(anterior.add(movimento)));
-        });
-        return new Balancete(contas, texto(total(linhas.getValues(debitos))), texto(total(linhas.getValues(creditos))));
+        var linhas = balancetes.entre(inicio(de, ate), fim(ate));
+        var contas = linhas.stream().map(c -> new ContaDoBalancete(c.codigo(), c.nome(), texto(c.saldoAnterior()), texto(c.debitos()), texto(c.creditos()), texto(c.saldo()))).toList();
+        return new Balancete(contas, texto(Balancetes.total(linhas, Balancetes.Conta::debitos)), texto(Balancetes.total(linhas, Balancetes.Conta::creditos)));
     }
 
     /** O número só é único no seu diário e mês, e um lançamento pode ter duas partidas da conta: a ordem usa tudo, para nenhuma linha mudar de página. */
@@ -114,14 +91,6 @@ class OperacoesDeContabilidade {
 
     private static Instant fim(LocalDate ate) {
         return ate.plusDays(1).atStartOfDay(Maputo.FUSO).toInstant();
-    }
-
-    private static Field<BigDecimal> soma(Lado lado, Condition quando) {
-        return coalesce(sum(PARTIDA.VALOR).filterWhere(PARTIDA.LADO.eq(lado.name()), quando), BigDecimal.ZERO);
-    }
-
-    private static BigDecimal total(List<BigDecimal> valores) {
-        return valores.stream().reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private static String texto(BigDecimal valor) {

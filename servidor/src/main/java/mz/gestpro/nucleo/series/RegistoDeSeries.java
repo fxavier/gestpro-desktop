@@ -11,7 +11,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -60,8 +59,8 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
     static final String MOSTRADO = "series/mostrado.json";
     private static final long ESPACO_MINIMO = 200L << 20;
     private static final int VERSAO = 1;
-    private static final Set<Tipo> SEM_CADEIA = EnumSet.of(Tipo.VENDA, Tipo.SESSAO_CAIXA, Tipo.CONTAGEM_STOCK);
-    private static final Pattern CHAVE = Pattern.compile("([A-Z]+)(-[A-Z0-9]{4})?/([0-9]{4})");
+    /** «ENS-» marca uma base de ensaio (docs/contratos/servidor.md); nenhum tipo pode ter esse prefixo. */
+    private static final Pattern CHAVE = Pattern.compile("(?:ENS-)?([A-Z]+)(-[A-Z0-9]{4})?/([0-9]{4})");
     private static final JsonMapper JSON = JsonMapper.shared();
     private static final Logger LOG = LoggerFactory.getLogger(RegistoDeSeries.class);
 
@@ -505,7 +504,7 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
     private static boolean valida(Optional<Nome> nome, Entrada e) {
         if (nome.isEmpty() || e == null || e.ultimo() == null || e.ultimo() < 0 || e.ultimo() == Integer.MAX_VALUE) return false;
         if ((e.hash() == null) != (e.hashCompleto() == null)) return false;
-        return e.ultimo() == 0 || e.data() != null && (e.hash() != null || e.encerrada() || SEM_CADEIA.contains(nome.get().tipo()));
+        return e.ultimo() == 0 || e.data() != null && (e.hash() != null || e.encerrada() || !nome.get().tipo().comCadeia());
     }
 
     /** Chama-se depois de comparar: aqui um número nunca desce. */
@@ -553,6 +552,12 @@ class RegistoDeSeries implements RegistoExterno, RegistoParaCopiar, SmartInitial
 
     static String chave(SerieDocumentoRecord s) {
         return s.getPrefixo() + "/" + s.getAno();
+    }
+
+    /** O que um ENCERRAR juntou ao prefixo do tipo, com o traço. Vazio numa base que nunca encerrou. */
+    static String sufixo(SerieDocumentoRecord s) {
+        var m = CHAVE.matcher(chave(s));
+        return m.matches() && m.group(2) != null ? m.group(2) : "";
     }
 
     static int ultimo(SerieDocumentoRecord s) {

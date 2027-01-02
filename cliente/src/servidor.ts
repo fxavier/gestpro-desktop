@@ -14,6 +14,8 @@ export class Recusa extends Error {
     readonly codigo?: CodigoErro,
     readonly campos: Record<string, string> = {},
     readonly detalhes: Record<string, string> = {},
+    /** Só com PERIODO_COM_IMPEDIMENTOS. */
+    readonly impedimentos: Esquemas['Impedimento'][] = [],
   ) {
     super(codigo ?? `HTTP ${estado}`);
   }
@@ -157,6 +159,51 @@ export const MENSAGENS_ERRO: Record<CodigoErro, string> = {
     'Não há um Período provisório para iniciar. Só existe num computador novo, depois de repor uma cópia que traga a Licença do anterior ainda dentro da Tolerância.',
   PERIODO_PROVISORIO_JA_USADO: 'O Período provisório desta Licença já foi usado. Peça a Licença desta Instalação.',
   EXPORTACAO_EM_CURSO: 'Já há uma exportação a decorrer, neste ou noutro Posto. Espere que acabe e exporte outra vez.',
+  PERIODO_FECHADO: 'Esse mês já está fechado. Para lançar, use uma data de um mês aberto.',
+  PERIODO_IVA_APURADO:
+    'O IVA desse mês já está apurado. Use uma data de um mês por apurar. O apuramento só se pode estornar enquanto o mês não for declarado nem fechado.',
+  PERIODO_POR_TERMINAR: 'Esse mês ainda não acabou.',
+  PERIODO_COM_IMPEDIMENTOS: 'Ainda há o que acabar antes de fechar este mês.',
+  PERIODO_JA_FECHADO: 'Este mês já está fechado.',
+  PERIODO_NAO_FECHADO: 'Este mês não está fechado.',
+  PERIODO_SEGUINTE_FECHADO: 'Há um mês mais recente fechado. Reabra primeiro esse.',
+  PERIODO_JA_APURADO: 'O IVA deste mês já está apurado.',
+  PERIODO_NAO_APURADO: 'O IVA deste mês não está apurado.',
+  PERIODO_ANTERIOR_POR_APURAR: 'Há um mês anterior com movimentos e com o IVA por apurar. Apure primeiro esse.',
+  PERIODO_SEGUINTE_APURADO: 'O IVA de um mês mais recente já está apurado.',
+  IVA_JA_DECLARADO: 'A declaração do IVA deste mês já foi entregue.',
+  NC_PERIODO_IVA_APURADO: 'A nota de crédito é de um mês com o IVA apurado ou fechado: não se cancela. Corrija com outro documento.',
+  ND_PERIODO_IVA_APURADO: 'A nota de débito é de um mês com o IVA apurado ou fechado: não se cancela. Corrija com outro documento.',
+  PRORATA_NAO_SUPORTADO: 'Há IVA dedutível neste mês, e esta versão ainda não o sabe apurar. Contacte o suporte.',
+  NATUREZA_DIFERENTE:
+    'Esta Instalação e a Licença não condizem: uma serve só para experimentar e a outra para trabalhar a sério. Importe a Licença certa.',
+  ACTUALIZACAO_EM_CURSO: 'O servidor está a ser actualizado. Espere uns minutos e tente outra vez. Não o desligue.',
+  DEMASIADAS_DESCARGAS: 'Há outros Postos a descarregar a actualização. Tente daqui a pouco.',
+  LICENCA_EM_FALTA: 'Importe primeiro a Licença desta Instalação: é ela que diz se a numeração é de ensaio.',
+  RENOVACAO_INDISPONIVEL: 'A renovação pela internet está desligada, ou esta versão não a tem. Importe o ficheiro da Licença.',
+  DOCUMENTO_NOUTRO_ESTADO: 'O documento já não está no estado que esta operação exige.',
+  CIRCUITO_EM_USO: 'Já existe um circuito com esse nome.',
+  CIRCUITO_ACTIVO_REPETIDO: 'Já há um circuito activo para este tipo de documento.',
+  APROVADOR_SEM_PERMISSAO: 'Um dos aprovadores está desactivado ou não pode aprovar compras.',
+  APROVACAO_ENCERRADA: 'Este documento já não espera a sua decisão.',
+  PEDIDO_EM_APROVACAO: 'O pedido ainda espera aprovação.',
+  FORNECEDOR_INACTIVO: 'O fornecedor está desactivado.',
+  COTACAO_SEM_FORNECEDORES:
+    'Esta cotação não tem fornecedores, e já não se podem juntar. Cancele-a e crie outra com os fornecedores a convidar.',
+  FORNECEDOR_NAO_CONVIDADO: 'Este fornecedor não foi convidado para a cotação.',
+  COTACAO_VENCIDA: 'A validade da cotação já passou.',
+  VENCEDOR_SEM_RESPOSTA: 'Este fornecedor ainda não respondeu.',
+  COTACAO_DE_OUTRA_REQUISICAO: 'A cotação pertence a outra requisição.',
+  COTACAO_INCOMPLETA: 'Este fornecedor não deu preço a todas as linhas da cotação.',
+  COTACAO_JA_CONVERTIDA: 'Esta cotação já deu um pedido.',
+  QUANTIDADE_EXCEDIDA: 'Recebe-se mais do que falta entregar.',
+  RECEPCAO_ANTERIOR_AO_PEDIDO: 'A mercadoria não pode ter chegado antes do pedido.',
+  CONTA_DEBITO_INVALIDA: 'Esta conta não serve para registar uma despesa.',
+  IVA_NAO_BATE: 'A base, a taxa e o IVA não batem com o valor.',
+  DOCUMENTO_DO_FORNECEDOR_REPETIDO: 'Esta factura do fornecedor já foi registada.',
+  CONTA_DE_RECEPCAO: 'Esta dívida nasceu de uma recepção e não se cancela.',
+  CONTA_COM_PAGAMENTOS: 'A conta já tem pagamentos.',
+  CONTA_A_PAGAR_TERMINADA: 'Esta conta já foi paga ou cancelada.',
 };
 
 export const MENSAGENS_LIGACAO: Record<CodigoFalhaLigacao, string> = {
